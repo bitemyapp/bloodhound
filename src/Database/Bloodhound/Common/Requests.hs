@@ -60,6 +60,8 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Searching
     searchAll,
+    multiSearch,
+    multiSearchByIndex,
     searchByIndex,
     searchByIndices,
     searchByIndexTemplate,
@@ -928,6 +930,46 @@ searchByIndices ixs =
   dispatchSearch [renderedIxs, "_search"]
   where
     renderedIxs = T.intercalate (T.singleton ',') (map unIndexName (toList ixs))
+
+encodeMultiSearch :: NonEmpty MultiSearchItem -> L.ByteString
+encodeMultiSearch items = toLazyByteString result
+  where
+    result = mappend encodedItems (byteString "\n")
+    encodedItems = foldr encodeItem mempty items
+    encodeItem :: MultiSearchItem -> Builder -> Builder
+    encodeItem item acc =
+      acc
+        <> lazyByteString (encode (header item))
+        <> byteString "\n"
+        <> lazyByteString (encode (multiSearchItemSearch item))
+        <> byteString "\n"
+    header item = case multiSearchItemIndex item of
+      Just idx -> object ["index" .= object ["_index" .= idx]]
+      Nothing -> object ["index" .= object []]
+
+dispatchMultiSearch ::
+  (FromJSON a) =>
+  Endpoint ->
+  NonEmpty MultiSearchItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+dispatchMultiSearch endpoint items =
+  post endpoint (encodeMultiSearch items)
+
+multiSearch ::
+  (FromJSON a) =>
+  NonEmpty MultiSearchItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearch = dispatchMultiSearch ["_msearch"]
+
+multiSearchByIndex ::
+  (FromJSON a) =>
+  IndexName ->
+  NonEmpty Search ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchByIndex indexName searches =
+  dispatchMultiSearch [unIndexName indexName, "_msearch"] items
+  where
+    items = fmap (MultiSearchItem Nothing) searches
 
 dispatchSearchTemplate ::
   (FromJSON a) =>

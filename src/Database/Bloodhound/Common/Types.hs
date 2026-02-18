@@ -21,6 +21,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Analysis as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes as Reexport

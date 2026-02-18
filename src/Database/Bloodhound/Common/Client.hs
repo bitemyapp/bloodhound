@@ -65,6 +65,8 @@ module Database.Bloodhound.Common.Client
 
     -- ** Searching
     searchAll,
+    multiSearch,
+    multiSearchByIndex,
     searchByIndex,
     searchByIndices,
     searchByIndexTemplate,
@@ -566,12 +568,21 @@ searchByIndex indexName search = performBHRequest $ Requests.searchByIndex index
 searchByIndices :: forall a m. (MonadBH m, FromJSON a) => NonEmpty IndexName -> Search -> m (SearchResult a)
 searchByIndices ixs search = performBHRequest $ Requests.searchByIndices ixs search
 
--- | 'searchByIndexTemplate', given a 'SearchTemplate' and an 'IndexName', will perform that search
---  within an index on an Elasticsearch server.
---
--- >>> let query = SearchTemplateSource "{\"query\": { \"match\" : { \"{{my_field}}\" : \"{{my_value}}\" } }, \"size\" : \"{{my_size}}\"}"
--- >>> let search = mkSearchTemplate (Right query) Nothing
--- >>> response <- runBH' $ searchByIndexTemplate testIndex search
+multiSearch ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  NonEmpty MultiSearchItem ->
+  m (MultiSearchResponse a)
+multiSearch items = performBHRequest $ Requests.multiSearch items
+
+multiSearchByIndex ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  NonEmpty Search ->
+  m (MultiSearchResponse a)
+multiSearchByIndex indexName searches = performBHRequest $ Requests.multiSearchByIndex indexName searches
+
 searchByIndexTemplate ::
   forall a m.
   (MonadBH m, FromJSON a) =>
