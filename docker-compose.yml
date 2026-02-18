@@ -1,20 +1,15 @@
-version: "2"
 services:
   elasticsearch1:
     image: docker.elastic.co/elasticsearch/elasticsearch:7.17.25
     container_name: elasticsearch1
+    hostname: elasticsearch1
     environment:
       - node.name=elasticsearch1
       - cluster.name=docker-cluster
-      - bootstrap.memory_lock=true
+      - bootstrap.memory_lock=false
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
-      - discovery.seed_hosts=elasticsearch2
-      - cluster.initial_master_nodes=elasticsearch1,elasticsearch2
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-    mem_limit: 1g
+      - discovery.type=single-node
+    mem_limit: 2g
     ports:
       - 9200:9200
     networks:
@@ -22,20 +17,107 @@ services:
 
   elasticsearch2:
     image: docker.elastic.co/elasticsearch/elasticsearch:7.17.25
+    container_name: elasticsearch2
+    hostname: elasticsearch2
     environment:
       - node.name=elasticsearch2
       - cluster.name=docker-cluster
-      - bootstrap.memory_lock=true
+      - bootstrap.memory_lock=false
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
-      - discovery.seed_hosts=elasticsearch1
-      - cluster.initial_master_nodes=elasticsearch1,elasticsearch2
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-    mem_limit: 1g
+      - discovery.type=single-node
+    mem_limit: 2g
+    networks:
+      - esnet
+
+  elasticsearch8:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    container_name: elasticsearch8
+    hostname: elasticsearch8
+    environment:
+      - node.name=elasticsearch8
+      - cluster.name=docker-cluster
+      - bootstrap.memory_lock=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - xpack.ml.enabled=false
+      - xpack.watcher.enabled=false
+      - discovery.type=single-node
+    mem_limit: 2g
+    ports:
+      - 9201:9200
+    networks:
+      - esnet
+
+  elasticsearch9:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+    container_name: elasticsearch9
+    hostname: elasticsearch9
+    environment:
+      - node.name=elasticsearch9
+      - cluster.name=docker-cluster
+      - bootstrap.memory_lock=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - xpack.ml.enabled=false
+      - xpack.watcher.enabled=false
+      - discovery.type=single-node
+    mem_limit: 2g
+    ports:
+      - 9202:9200
+    networks:
+      - esnet
+
+  opensearch1:
+    image: opensearchproject/opensearch:1.3.19
+    container_name: opensearch1
+    hostname: opensearch1
+    environment:
+      - node.name=opensearch1
+      - cluster.name=docker-cluster
+      - bootstrap.memory_lock=false
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      - DISABLE_SECURITY_PLUGIN=true
+      - discovery.type=single-node
+    mem_limit: 2g
+    ports:
+      - 9203:9200
+    networks:
+      - esnet
+
+  opensearch2:
+    image: opensearchproject/opensearch:2.19.0
+    container_name: opensearch2
+    hostname: opensearch2
+    environment:
+      - node.name=opensearch2
+      - cluster.name=docker-cluster
+      - bootstrap.memory_lock=false
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      - DISABLE_SECURITY_PLUGIN=true
+      - discovery.type=single-node
+    mem_limit: 2g
+    ports:
+      - 9204:9200
+    networks:
+      - esnet
+
+  opensearch3:
+    image: opensearchproject/opensearch:3.0.0
+    container_name: opensearch3
+    hostname: opensearch3
+    environment:
+      - node.name=opensearch3
+      - cluster.name=docker-cluster
+      - bootstrap.memory_lock=false
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      - DISABLE_SECURITY_PLUGIN=true
+      - discovery.type=single-node
+    mem_limit: 2g
+    ports:
+      - 9205:9200
     networks:
       - esnet
 
 networks:
   esnet:
+    driver: bridge

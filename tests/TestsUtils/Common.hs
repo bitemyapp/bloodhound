@@ -9,16 +9,17 @@ import qualified Data.Text as T
 import qualified Data.Versions as Versions
 import Lens.Micro (toListOf)
 import qualified Network.HTTP.Types.Status as NHTS
+import System.Environment (lookupEnv)
 import TestsUtils.Import
 
-testServer :: Server
-testServer = Server "http://localhost:9200"
+testServer :: IO Server
+testServer = maybe (pure $ Server "http://localhost:9200") pure . lookupEnv "ES_TEST_SERVER"
 
 testIndex :: IndexName
 testIndex = [qqIndexName|bloodhound-tests-twitter-1|]
 
 withTestEnv :: BH IO a -> IO a
-withTestEnv = withBH defaultManagerSettings testServer
+withTestEnv action = testServer >>= withBH defaultManagerSettings <*> pure action
 
 data Location = Location
   { lat :: Double,
