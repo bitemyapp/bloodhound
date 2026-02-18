@@ -117,6 +117,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Cluster
     getClusterHealth,
+    getClusterState,
 
     -- ** Request Utilities
     encodeBulkOperations,
@@ -368,6 +369,9 @@ getNodesStats sel =
 
 getClusterHealth :: BHRequest StatusDependant ClusterHealth
 getClusterHealth = get ["_cluster", "health"]
+
+getClusterState :: BHRequest StatusDependant ClusterState
+getClusterState = get ["_cluster", "state"]
 
 createIndex :: IndexSettings -> IndexName -> BHRequest StatusDependant Acknowledged
 createIndex indexSettings indexName =

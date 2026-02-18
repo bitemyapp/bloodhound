@@ -180,9 +180,10 @@ endpoints:
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html
 
     cluster-state:
-      status: missing
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getClusterState
+      tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html
-      change: cluster-state-endpoint
 
   snapshots:
     get-snapshot-repos:

@@ -122,6 +122,7 @@ module Database.Bloodhound.Common.Client
 
     -- ** Cluster
     getClusterHealth,
+    getClusterState,
 
     -- ** Request Utilities
     Requests.encodeBulkOperations,
@@ -284,6 +285,9 @@ getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 
 getClusterHealth :: (MonadBH m) => m ClusterHealth
 getClusterHealth = performBHRequest Requests.getClusterHealth
+
+getClusterState :: (MonadBH m) => m ClusterState
+getClusterState = performBHRequest Requests.getClusterState
 
 createIndex :: (MonadBH m) => IndexSettings -> IndexName -> m Acknowledged
 createIndex indexSettings indexName = performBHRequest $ Requests.createIndex indexSettings indexName
