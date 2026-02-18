@@ -18,3 +18,5 @@ build-docs.*
 .env
 result
 test-failure-report
+AGENTS.md
+openspec
