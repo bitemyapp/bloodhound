@@ -174,9 +174,10 @@ endpoints:
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html
 
     cluster-health:
-      status: missing
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getClusterHealth
+      tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html
-      change: cluster-health-endpoint
 
     cluster-state:
       status: missing

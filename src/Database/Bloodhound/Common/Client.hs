@@ -120,6 +120,9 @@ module Database.Bloodhound.Common.Client
     getNodesInfo,
     getNodesStats,
 
+    -- ** Cluster
+    getClusterHealth,
+
     -- ** Request Utilities
     Requests.encodeBulkOperations,
     Requests.encodeBulkOperation,
@@ -279,13 +282,9 @@ getNodesInfo sel = performBHRequest $ Requests.getNodesInfo sel
 getNodesStats :: (MonadBH m) => NodeSelection -> m NodesStats
 getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 
--- | 'createIndex' will create an index given a 'Server', 'IndexSettings', and an 'IndexName'.
---
--- >>> response <- runBH' $ createIndex defaultIndexSettings (IndexName "didimakeanindex")
--- >>> isSuccess response
--- True
--- >>> runBH' $ indexExists (IndexName "didimakeanindex")
--- True
+getClusterHealth :: (MonadBH m) => m ClusterHealth
+getClusterHealth = performBHRequest Requests.getClusterHealth
+
 createIndex :: (MonadBH m) => IndexSettings -> IndexName -> m Acknowledged
 createIndex indexSettings indexName = performBHRequest $ Requests.createIndex indexSettings indexName
 

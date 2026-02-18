@@ -52,6 +52,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
       Database.Bloodhound.Internal.Versions.Common.Types.Analysis
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
+      Database.Bloodhound.Internal.Versions.Common.Types.Cluster
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -132,6 +133,7 @@ test-suite bloodhound-tests
       Test.HighlightsSpec
       Test.IndicesSpec
       Test.JSONSpec
+      Test.ClusterHealthSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.NodesSpec

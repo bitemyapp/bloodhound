@@ -115,6 +115,9 @@ module Database.Bloodhound.Common.Requests
     getNodesInfo,
     getNodesStats,
 
+    -- ** Cluster
+    getClusterHealth,
+
     -- ** Request Utilities
     encodeBulkOperations,
     encodeBulkOperation,
@@ -363,21 +366,13 @@ getNodesStats sel =
     selToSeg (NodeByHost (Server s)) = s
     selToSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 
--- | 'createIndex' will create an index given a 'Server', 'IndexSettings', and an 'IndexName'.
---
--- >>> response <- runBH' $ createIndex defaultIndexSettings (IndexName "didimakeanindex")
--- >>> isSuccess response
--- True
--- >>> runBH' $ indexExists (IndexName "didimakeanindex")
--- True
+getClusterHealth :: BHRequest StatusDependant ClusterHealth
+getClusterHealth = get ["_cluster", "health"]
+
 createIndex :: IndexSettings -> IndexName -> BHRequest StatusDependant Acknowledged
 createIndex indexSettings indexName =
   put [unIndexName indexName] $ encode indexSettings
 
--- | Create an index, providing it with any number of settings. This
---  is more expressive than 'createIndex' but makes is more verbose
---  for the common case of configuring only the shard count and
---  replica count.
 createIndexWith ::
   [UpdatableIndexSetting] ->
   -- | shard count

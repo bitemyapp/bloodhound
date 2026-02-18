@@ -19,6 +19,7 @@ import Database.Bloodhound.Internal.Client.Doc as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Analysis as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Cluster as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport
