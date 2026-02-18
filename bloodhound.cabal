@@ -37,12 +37,21 @@ library
       Database.Bloodhound.ElasticSearch7.Client
       Database.Bloodhound.ElasticSearch7.Requests
       Database.Bloodhound.ElasticSearch7.Types
+      Database.Bloodhound.ElasticSearch8.Client
+      Database.Bloodhound.ElasticSearch8.Requests
+      Database.Bloodhound.ElasticSearch8.Types
+      Database.Bloodhound.ElasticSearch9.Client
+      Database.Bloodhound.ElasticSearch9.Requests
+      Database.Bloodhound.ElasticSearch9.Types
       Database.Bloodhound.OpenSearch1.Client
       Database.Bloodhound.OpenSearch1.Requests
       Database.Bloodhound.OpenSearch1.Types
       Database.Bloodhound.OpenSearch2.Client
       Database.Bloodhound.OpenSearch2.Requests
       Database.Bloodhound.OpenSearch2.Types
+      Database.Bloodhound.OpenSearch3.Client
+      Database.Bloodhound.OpenSearch3.Requests
+      Database.Bloodhound.OpenSearch3.Types
   other-modules:
       Database.Bloodhound.Internal.Client.BHRequest
       Database.Bloodhound.Internal.Client.Doc

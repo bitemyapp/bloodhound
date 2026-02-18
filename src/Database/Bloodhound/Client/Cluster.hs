@@ -69,8 +69,11 @@ class (Functor m, Applicative m, MonadIO m, MonadCatch m) => MonadBH m where
 -- | Backend (i.e. implementation) the queries are ran against
 data BackendType
   = ElasticSearch7
+  | ElasticSearch8
+  | ElasticSearch9
   | OpenSearch1
   | OpenSearch2
+  | OpenSearch3
   | -- | unknown, can be anything
     Dynamic
 
