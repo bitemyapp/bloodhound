@@ -56,6 +56,8 @@ module Database.Bloodhound.Common.Client
     updateDocument,
     updateByQuery,
     getDocument,
+    getDocuments,
+    getDocumentsMulti,
     documentExists,
     deleteDocument,
     deleteByQuery,
@@ -539,7 +541,19 @@ bulk ops = performBHRequest $ Requests.bulk @StatusDependant ops
 getDocument :: (MonadBH m, FromJSON a) => IndexName -> DocId -> m (EsResult a)
 getDocument indexName docId = performBHRequest $ Requests.getDocument indexName docId
 
--- | 'documentExists' enables you to check if a document exists.
+getDocuments ::
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  [DocId] ->
+  m (MultiGetResponse a)
+getDocuments indexName docIds = performBHRequest $ Requests.getDocuments indexName docIds
+
+getDocumentsMulti ::
+  (MonadBH m, FromJSON a) =>
+  MultiGet ->
+  m (MultiGetResponse a)
+getDocumentsMulti body = performBHRequest $ Requests.getDocumentsMulti body
+
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId
 

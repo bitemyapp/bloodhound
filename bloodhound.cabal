@@ -73,6 +73,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Wildcard
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
       Database.Bloodhound.Internal.Versions.Common.Types.Script
+      Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Search
       Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
@@ -131,6 +132,7 @@ test-suite bloodhound-tests
       Test.HighlightsSpec
       Test.IndicesSpec
       Test.JSONSpec
+      Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.NodesSpec
       Test.PointInTimeSpec

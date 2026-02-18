@@ -1,0 +1,284 @@
+version: "1.0"
+last_updated: "2026-02-18T12:00:00Z"
+
+# Coverage analysis for Common (shared) endpoints
+# These are implemented in src/Database/Bloodhound/Common/
+
+endpoints:
+  search:
+    _search:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:searchByIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html
+
+    _msearch:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:multiSearch,multiSearchByIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search.html
+
+    _count:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:countByIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-count.html
+
+    _suggest:
+      status: implemented
+      location: Database.Bloodhound.Internal.Versions.Common.Types.Suggest
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-suggesters.html
+      note: Suggest types implemented, integrated into Search
+
+    scroll:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getInitialScroll,advanceScroll
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/paginate-search-results.html
+
+    search_after:
+      status: implemented
+      location: Database.Bloodhound.Internal.Versions.Common.Types.Search:searchAfterKey
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/paginate-search-results.html
+
+    highlight:
+      status: implemented
+      location: Database.Bloodhound.Internal.Versions.Common.Types.Highlight
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-highlighting.html
+
+  indices:
+    create-index:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:createIndex,createIndexWith
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html
+
+    delete-index:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-delete-index.html
+
+    index-exists:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:indexExists
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-exists.html
+
+    open-index:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:openIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html
+
+    close-index:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:closeIndex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html
+
+    put-mapping:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:putMapping
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-put-mapping.html
+      note: Deprecated in ES7+, types removed
+
+    update-settings:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:updateIndexSettings
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html
+
+    get-settings:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getIndexSettings
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-settings.html
+
+    create-alias:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:createIndexAlias
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html
+
+    delete-alias:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteIndexAlias
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html
+
+  documents:
+    index-document:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:indexDocument
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html
+
+    get-document:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getDocument
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html
+
+    update-document:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:updateDocument
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update.html
+
+    delete-document:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteDocument
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete.html
+
+    update-by-query:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:updateByQuery
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html
+
+    delete-by-query:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteByQuery
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html
+
+    bulk:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:bulk
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html
+
+    mget:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getDocuments,getDocumentsMulti
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html
+
+  cluster:
+    nodes-info:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getNodesInfo
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html
+
+    nodes-stats:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getNodesStats
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html
+
+    cluster-health:
+      status: missing
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html
+      change: cluster-health-endpoint
+
+    cluster-state:
+      status: missing
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html
+      change: cluster-state-endpoint
+
+  snapshots:
+    get-snapshot-repos:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getSnapshotRepos
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    create-snapshot-repo:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:updateSnapshotRepo
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    verify-snapshot-repo:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:verifySnapshotRepo
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    delete-snapshot-repo:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteSnapshotRepo
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    create-snapshot:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:createSnapshot
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    get-snapshots:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getSnapshots
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    delete-snapshot:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteSnapshot
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+    restore-snapshot:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:restoreSnapshot
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-snapshots.html
+
+  reindex:
+    reindex:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:reindex
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html
+
+    reindex-async:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:reindexAsync
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html
+
+  templates:
+    search-template:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:searchByIndexTemplate
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-template.html
+
+    put-template:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:putTemplate
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-templates.html
+
+    get-template:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getTemplate
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-templates.html
+
+    delete-template:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:deleteTemplate
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-templates.html
+
+  scripts:
+    put-script:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:putScript
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html
+
+    get-script:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getScript
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html

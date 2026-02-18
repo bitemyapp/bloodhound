@@ -51,6 +51,8 @@ module Database.Bloodhound.Common.Requests
     updateDocument,
     updateByQuery,
     getDocument,
+    getDocuments,
+    getDocumentsMulti,
     documentExists,
     deleteDocument,
     deleteByQuery,
@@ -882,7 +884,23 @@ getDocument :: (FromJSON a) => IndexName -> DocId -> BHRequest StatusIndependant
 getDocument indexName (DocId docId) =
   get [unIndexName indexName, "_doc", docId]
 
--- | 'documentExists' enables you to check if a document exists.
+getDocuments ::
+  (FromJSON a) =>
+  IndexName ->
+  [DocId] ->
+  BHRequest StatusIndependant (MultiGetResponse a)
+getDocuments indexName docIds =
+  post [unIndexName indexName, "_mget"] (encode body)
+  where
+    body = MultiGet $ map (MultiGetDoc Nothing) docIds
+
+getDocumentsMulti ::
+  (FromJSON a) =>
+  MultiGet ->
+  BHRequest StatusIndependant (MultiGetResponse a)
+getDocumentsMulti body =
+  post ["_mget"] (encode body)
+
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =
   doesExist [unIndexName indexName, "_doc", docId]
