@@ -91,9 +91,12 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Sort
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
-      Database.Bloodhound.Internal.Versions.Common.Types.Units
-      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
-      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
+       Database.Bloodhound.Internal.Versions.Common.Types.Units
+       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
+       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
+       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
+       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
+       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Paths_bloodhound
   autogen-modules:
       Paths_bloodhound
@@ -145,8 +148,11 @@ test-suite bloodhound-tests
       Test.JSONSpec
       Test.ClusterHealthSpec
       Test.ClusterStateSpec
+      Test.DataStreamsSpec
+      Test.ISMSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
+      Test.NeuralSearchSpec
       Test.NodesSpec
       Test.PointInTimeSpec
       Test.QuerySpec
