@@ -10,6 +10,7 @@
     - feat: add `TermsAggregationTarget` sum type with `TermsAggregationTargetField` and `TermsAggregationTargetScript` constructors
     - feat: add `openPointInTime` and `closePointInTime` for OpenSearch3
     - feat: add `neuralSearch` for OpenSearch3
+    - feat: add `putISMPolicy` for OpenSearch3
 
 
 0.25.0.0
