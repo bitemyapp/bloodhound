@@ -13,7 +13,9 @@ import System.Environment (lookupEnv)
 import TestsUtils.Import
 
 testServer :: IO Server
-testServer = maybe (pure $ Server "http://localhost:9200") pure . lookupEnv "ES_TEST_SERVER"
+testServer = do
+  env <- lookupEnv "ES_TEST_SERVER"
+  return $ maybe (Server "http://localhost:9200") (Server . T.pack) env
 
 testIndex :: IndexName
 testIndex = [qqIndexName|bloodhound-tests-twitter-1|]

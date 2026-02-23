@@ -1,11 +1,10 @@
 module Database.Bloodhound.OpenSearch3.Types
   ( module Reexport,
+    OpenPointInTimeResponse(..),
+    ClosePointInTime(..),
+    ClosePointInTimeResponse(..)
   )
 where
 
 import Database.Bloodhound.Common.Types as Reexport
-
--- OS3-specific types will be added here when implemented:
--- - Neural search types
--- - Flow Framework types
--- - Enhanced k-NN types
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime as Reexport

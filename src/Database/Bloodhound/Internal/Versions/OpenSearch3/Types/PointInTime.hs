@@ -8,12 +8,12 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime where
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
-import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (POSIXTime)
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (POSIXMS)
 
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oos3PitId :: Text,
     oos3Shards :: ShardResult,
-    oos3CreationTime :: POSIXTime
+    oos3CreationTime :: POSIXMS
   }
   deriving stock (Eq, Show)
 
@@ -35,7 +35,7 @@ openPointInTimeIdLens = lens oos3PitId (\x y -> x {oos3PitId = y})
 openPointInTimeShardsLens :: Lens' OpenPointInTimeResponse ShardResult
 openPointInTimeShardsLens = lens oos3Shards (\x y -> x {oos3Shards = y})
 
-openPointInTimeCreationTimeLens :: Lens' OpenPointInTimeResponse POSIXTime
+openPointInTimeCreationTimeLens :: Lens' OpenPointInTimeResponse POSIXMS
 openPointInTimeCreationTimeLens = lens oos3CreationTime (\x y -> x {oos3CreationTime = y})
 
 data ClosePointInTime = ClosePointInTime

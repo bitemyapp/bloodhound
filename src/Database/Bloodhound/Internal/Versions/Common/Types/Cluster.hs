@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE LambdaCase #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
   ( -- * Cluster Health

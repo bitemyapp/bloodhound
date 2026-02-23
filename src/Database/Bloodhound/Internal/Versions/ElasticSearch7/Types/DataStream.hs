@@ -5,7 +5,8 @@
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
-  ( DataStream(..),
+  ( DataStreamName(..),
+    DataStream(..),
     DataStreamStatus(..),
     DataStreamTimestampField(..),
     DataStreamIndex(..),
@@ -21,9 +22,11 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
   ) where
 
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.Common.Types.Indices (DataStreamName, TemplateName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Indices (TemplateName)
 import GHC.Generics
+
+newtype DataStreamName = DataStreamName Text deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 data DataStreamStatus = Green | Yellow | Red
   deriving stock (Eq, Show, Generic)

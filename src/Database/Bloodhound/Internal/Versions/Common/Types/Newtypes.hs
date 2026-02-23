@@ -267,6 +267,10 @@ newtype MaxChildren = MaxChildren Int deriving newtype (Eq, Show, FromJSON, ToJS
 
 -- | Newtype wrapper to parse ES's concerning tendency to in some APIs return a floating point number of milliseconds since epoch ಠ_ಠ
 newtype POSIXMS = POSIXMS {posixMS :: UTCTime}
+  deriving stock (Eq, Show)
+
+instance ToJSON POSIXMS where
+  toJSON (POSIXMS t) = toJSON t
 
 instance FromJSON POSIXMS where
   parseJSON = withScientific "POSIXMS" (return . parse)

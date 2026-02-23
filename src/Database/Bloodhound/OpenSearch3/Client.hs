@@ -1,19 +1,116 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 module Database.Bloodhound.OpenSearch3.Client
   ( module Reexport,
+    pitSearch,
+    openPointInTime,
+    closePointInTime,
+    neuralSearchByIndices,
+    neuralSearchByIndex,
   )
 where
 
+import Control.Monad
+import Data.Aeson
+import Data.Monoid
+import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
+import qualified Database.Bloodhound.OpenSearch3.Requests as Requests
 import Database.Bloodhound.OpenSearch3.Types
+import Prelude hiding (filter, head)
 
--- | OpenSearch 3 client module.
--- Currently re-exports all Common functionality.
--- OS3-specific features will be added here.
+-- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
+-- 'IndexName'. Note that this will consume the entire search result set and
+-- will be doing O(n) list appends so this may not be suitable for large
+-- result sets. In that case, the point in time API should be used directly
+-- with `openPointInTime` and `closePointInTime`.
 --
--- OS3-specific notes:
--- - Enhanced neural search
--- - Flow Framework
--- - New k-NN capabilities
+-- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
+-- which requires a non-empty 'sortBody' field in the provided 'Search' value.
+-- Otherwise, 'pitSearch' will fail to return all matching documents.
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+pitSearch ::
+  forall a m.
+  (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  Search ->
+  m [Hit a]
+pitSearch indexName search = do
+  openResp <- openPointInTime indexName
+  case openResp of
+    Left e -> throwEsError e
+    Right OpenPointInTimeResponse {..} -> do
+      let searchPIT = search {pointInTime = Just (PointInTime oos3PitId "1m")}
+      hits <- pitAccumulator searchPIT []
+      closeResp <- closePointInTime (ClosePointInTime oos3PitId)
+      case closeResp of
+        Left _ -> return []
+        Right (ClosePointInTimeResponse False _) ->
+          error "failed to close point in time (PIT)"
+        Right (ClosePointInTimeResponse True _) -> return hits
+  where
+    pitAccumulator :: Search -> [Hit a] -> m [Hit a]
+    pitAccumulator search' oldHits = do
+      resp <- tryPerformBHRequest $ Requests.searchAll search'
+      case resp of
+        Left _ -> return []
+        Right searchResult -> case hits (searchHits searchResult) of
+          [] -> return oldHits
+          newHits -> case (hitSort $ last newHits, pitId searchResult) of
+            (Nothing, Nothing) ->
+              error "no point in time (PIT) ID or last sort value"
+            (Just _, Nothing) -> error "no point in time (PIT) ID"
+            (Nothing, _) -> return (oldHits <> newHits)
+            (Just lastSort, Just pitId') -> do
+              let newSearch =
+                    search'
+                      { pointInTime = Just (PointInTime pitId' "1m"),
+                        searchAfterKey = Just lastSort
+                      }
+              pitAccumulator newSearch (oldHits <> newHits)
+
+-- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
+-- Note that the point in time should be closed with 'closePointInTime' as soon
+-- as it is no longer needed.
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+openPointInTime ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTime indexName = performBHRequest $ Requests.openPointInTime indexName
+
+-- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+closePointInTime ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  ClosePointInTime ->
+  m (ParsedEsResponse ClosePointInTimeResponse)
+closePointInTime q = performBHRequest $ Requests.closePointInTime q
+
+-- | 'neuralSearchByIndices' executes a neural search against a list of indices.
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/search-plugins/neural-search/>.
+neuralSearchByIndices ::
+  (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
+  [IndexName] ->
+  Search ->
+  m (ParsedEsResponse (SearchResult a))
+neuralSearchByIndices indices search = performBHRequest $ Requests.neuralSearch indices search
+
+-- | 'neuralSearchByIndex' executes a neural search against a single index.
+neuralSearchByIndex ::
+  (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
+  IndexName ->
+  Search ->
+  m (ParsedEsResponse (SearchResult a))
+neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
