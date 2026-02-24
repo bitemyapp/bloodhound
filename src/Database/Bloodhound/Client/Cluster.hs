@@ -208,8 +208,11 @@ unsafePerformBH = runStaticBH
 -- | Dependently-typed version of 'BackendType'
 data SBackendType :: BackendType -> Type where
   SElasticSearch7 :: SBackendType 'ElasticSearch7
+  SElasticSearch8 :: SBackendType 'ElasticSearch8
+  SElasticSearch9 :: SBackendType 'ElasticSearch9
   SOpenSearch1 :: SBackendType 'OpenSearch1
   SOpenSearch2 :: SBackendType 'OpenSearch2
+  SOpenSearch3 :: SBackendType 'OpenSearch3
 
 -- | Run an action given an actual backend
 withDynamicBH ::
@@ -220,6 +223,9 @@ withDynamicBH ::
 withDynamicBH backend f =
   case backend of
     ElasticSearch7 -> unsafePerformBH $ f SElasticSearch7
+    ElasticSearch8 -> unsafePerformBH $ f SElasticSearch8
+    ElasticSearch9 -> unsafePerformBH $ f SElasticSearch9
     OpenSearch1 -> unsafePerformBH $ f SOpenSearch1
     OpenSearch2 -> unsafePerformBH $ f SOpenSearch2
+    OpenSearch3 -> unsafePerformBH $ f SOpenSearch3
     Dynamic -> throwEsError $ EsError Nothing "Cannot perform on a 'Dynamic' backend"

@@ -23,6 +23,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Cluster as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ClusterState as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Knn as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport

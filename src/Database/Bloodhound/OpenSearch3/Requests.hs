@@ -7,19 +7,20 @@ module Database.Bloodhound.OpenSearch3.Requests
     openPointInTime,
     closePointInTime,
     neuralSearch,
+    knnSearch,
   )
 where
 
 import Data.Aeson
+import Data.Aeson.Text (encodeToLazyText)
+import qualified Data.Text as T
+import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
-import Database.Bloodhound.OpenSearch3.Types
+import Database.Bloodhound.Common.Types
 import Database.Bloodhound.Internal.Utils.Requests
-import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
+import Database.Bloodhound.OpenSearch3.Types
 import Prelude hiding (filter, head)
-import qualified Data.Text as T
-
-import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
 
 -- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
 -- Note that the point in time should be closed with 'closePointInTime' as soon
@@ -61,3 +62,20 @@ neuralSearch indices search =
       if null indices
         then baseEndpoint
         else withQueries baseEndpoint [("index", Just $ T.intercalate "," $ map unIndexName indices)]
+
+-- | 'knnSearch' executes a k-NN vector search request for OpenSearch 3+
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/knn-search>.
+knnSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  KnnQuery ->
+  Search ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+knnSearch indexName knnQuery search =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode search)
+  where
+    endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
+    knnJSON = TL.toStrict $ encodeToLazyText knnQuery

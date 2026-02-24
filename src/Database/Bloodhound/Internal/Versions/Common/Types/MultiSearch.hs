@@ -13,16 +13,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
     multiSearchItemIndexLens,
     multiSearchItemSearchLens,
     multiSearchResponsesLens,
+    encodeMultiSearchItems,
   )
 where
 
 import Data.Aeson
-import qualified Data.Aeson as A
-import qualified Data.Aeson.Key as A
-import qualified Data.Aeson.Types as A
 import Data.ByteString.Builder (Builder, byteString, lazyByteString, toLazyByteString)
 import qualified Data.ByteString.Lazy as L
-import Data.List.NonEmpty (NonEmpty)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
@@ -71,7 +68,7 @@ encodeMultiSearchItems items = toLazyByteString result
         <> lazyByteString (encode (multiSearchItemSearch item))
         <> byteString "\n"
 
-instance FromJSON a => FromJSON (MultiSearchResponse a) where
+instance (FromJSON a) => FromJSON (MultiSearchResponse a) where
   parseJSON = withObject "MultiSearchResponse" $ \o -> do
     responses <- o .: "responses"
     parsedResponses <- mapM parseJSON responses

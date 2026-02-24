@@ -1,14 +1,12 @@
+{-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
-{-# LANGUAGE DerivingStrategies #-}
-{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 
 module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Client.Doc (DocVersion)
-import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (POSIXMS)
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oos3PitId :: Text,

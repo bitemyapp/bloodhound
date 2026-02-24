@@ -10,14 +10,20 @@ module Database.Bloodhound.OpenSearch3.Client
     closePointInTime,
     neuralSearchByIndices,
     neuralSearchByIndex,
+    knnSearch,
   )
 where
 
 import Control.Monad
 import Data.Aeson
+import Data.Aeson.Text (encodeToLazyText)
 import Data.Monoid
+import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
+import Database.Bloodhound.Internal.Utils.Requests
+import Database.Bloodhound.Internal.Versions.Common.Types.Knn
+import Database.Bloodhound.Internal.Versions.Common.Types.Search
 import qualified Database.Bloodhound.OpenSearch3.Requests as Requests
 import Database.Bloodhound.OpenSearch3.Types
 import Prelude hiding (filter, head)
@@ -114,3 +120,20 @@ neuralSearchByIndex ::
   Search ->
   m (ParsedEsResponse (SearchResult a))
 neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
+
+-- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+
+--
+-- For more information see
+-- <https://opensearch.org/docs/latest/knn-search>.
+knnSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  KnnQuery ->
+  Search ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+knnSearch indexName knnQuery search =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode search)
+  where
+    endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
+    knnJSON = TL.toStrict $ encodeToLazyText knnQuery

@@ -129,6 +129,6 @@ instance ToJSON ClusterState where
         "state_uuid" .= clusterStateStateUuid,
         "nodes" .= clusterStateNodes
       ]
-        ++ ["master_node" .= clusterStateMasterNode | Just v <- [clusterStateMasterNode]]
-        ++ ["metadata" .= clusterStateMetadata | Just v <- [clusterStateMetadata]]
-        ++ ["routing_table" .= clusterStateRoutingTable | Just v <- [clusterStateRoutingTable]]
+        ++ ["master_node" .= clusterStateMasterNode | Just _ <- [clusterStateMasterNode]]
+        ++ ["metadata" .= clusterStateMetadata | Just _ <- [clusterStateMetadata]]
+        ++ ["routing_table" .= clusterStateRoutingTable | Just _ <- [clusterStateRoutingTable]]

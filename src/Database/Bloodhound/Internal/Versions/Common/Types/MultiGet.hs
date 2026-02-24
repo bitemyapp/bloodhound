@@ -13,6 +13,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
     multiGetDocIdLens,
     multiGetDocIndexLens,
     multiGetDocsLens,
+    multiGetResponseDocsLens,
   )
 where
 
@@ -58,7 +59,7 @@ newtype MultiGetResponse a = MultiGetResponse
 multiGetResponseDocsLens :: Lens' (MultiGetResponse a) [EsResult a]
 multiGetResponseDocsLens = lens multiGetResponseDocs (\x y -> x {multiGetResponseDocs = y})
 
-instance FromJSON a => FromJSON (MultiGetResponse a) where
+instance (FromJSON a) => FromJSON (MultiGetResponse a) where
   parseJSON = withObject "MultiGetResponse" $ \o -> do
     docs <- o .: "docs"
     MultiGetResponse <$> mapM parseJSON docs

@@ -30,9 +30,12 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Versions as Versions
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
-import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES2
+import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
+import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
+import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
 import Database.Bloodhound.OpenSearch2.Types
+import qualified Database.Bloodhound.OpenSearch3.Client as ClientOS3
 import Lens.Micro (toListOf)
 import Prelude hiding (filter, head)
 
@@ -73,6 +76,9 @@ pitSearch ::
   m [Hit a]
 pitSearch backend indexName search =
   case backend of
-    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES2.pitSearch indexName search
+    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES7.pitSearch indexName search
+    SElasticSearch8 -> unsafePerformBH @'ElasticSearch8 $ ClientES8.pitSearch indexName search
+    SElasticSearch9 -> unsafePerformBH @'ElasticSearch9 $ ClientES9.pitSearch indexName search
     SOpenSearch1 -> throwEsError $ EsError Nothing "pitSearch is not supported by OpenSearch1"
     SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName search
+    SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName search
