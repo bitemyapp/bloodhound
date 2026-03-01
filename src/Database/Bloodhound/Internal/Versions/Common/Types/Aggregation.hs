@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -36,6 +37,12 @@ data Aggregation
   | AvgAgg AvgAggregation
   | MedianAbsoluteDeviationAgg MedianAbsoluteDeviationAggregation
   | CompositeAgg CompositeAggregation
+  | MinAgg MinAggregation
+  | MaxAgg MaxAggregation
+  | HistogramAgg HistogramAggregation
+  | RangeAgg RangeAggregation
+  | NestedAgg NestedAggregation
+  | PercentileAgg PercentileAggregation
   deriving stock (Eq, Show)
 
 aggregationTermsAggPrism :: Prism' Aggregation TermsAggregation
@@ -140,6 +147,54 @@ aggregationCompositeAggPrism = prism CompositeAgg extract
     extract s =
       case s of
         CompositeAgg x -> Right x
+        _ -> Left s
+
+aggregationMinAggPrism :: Prism' Aggregation MinAggregation
+aggregationMinAggPrism = prism MinAgg extract
+  where
+    extract s =
+      case s of
+        MinAgg x -> Right x
+        _ -> Left s
+
+aggregationMaxAggPrism :: Prism' Aggregation MaxAggregation
+aggregationMaxAggPrism = prism MaxAgg extract
+  where
+    extract s =
+      case s of
+        MaxAgg x -> Right x
+        _ -> Left s
+
+aggregationHistogramAggPrism :: Prism' Aggregation HistogramAggregation
+aggregationHistogramAggPrism = prism HistogramAgg extract
+  where
+    extract s =
+      case s of
+        HistogramAgg x -> Right x
+        _ -> Left s
+
+aggregationRangeAggPrism :: Prism' Aggregation RangeAggregation
+aggregationRangeAggPrism = prism RangeAgg extract
+  where
+    extract s =
+      case s of
+        RangeAgg x -> Right x
+        _ -> Left s
+
+aggregationNestedAggPrism :: Prism' Aggregation NestedAggregation
+aggregationNestedAggPrism = prism NestedAgg extract
+  where
+    extract s =
+      case s of
+        NestedAgg x -> Right x
+        _ -> Left s
+
+aggregationPercentileAggPrism :: Prism' Aggregation PercentileAggregation
+aggregationPercentileAggPrism = prism PercentileAgg extract
+  where
+    extract s =
+      case s of
+        PercentileAgg x -> Right x
         _ -> Left s
 
 instance ToJSON Aggregation where
@@ -255,6 +310,62 @@ instance ToJSON Aggregation where
     omitNulls ["median_absolute_deviation" .= omitNulls ["field" .= n], "missing" .= m]
   toJSON (CompositeAgg agg) =
     object ["composite" .= agg]
+  toJSON (MinAgg (MinAggregation field missing)) =
+    omitNulls
+      [ "min"
+        .= omitNulls
+          [ "field" .= field,
+            "missing" .= missing
+          ]
+      ]
+  toJSON (MaxAgg (MaxAggregation field missing)) =
+    omitNulls
+      [ "max"
+        .= omitNulls
+          [ "field" .= field,
+            "missing" .= missing
+          ]
+      ]
+  toJSON (HistogramAgg (HistogramAggregation field interval missing minDocCount extendedBounds hardBounds offset keyed aggs)) =
+    omitNulls
+      [ "histogram"
+        .= omitNulls
+          [ "field" .= field,
+            "interval" .= interval,
+            "missing" .= missing,
+            "min_doc_count" .= minDocCount,
+            "extended_bounds" .= extendedBounds,
+            "hard_bounds" .= hardBounds,
+            "offset" .= offset,
+            "keyed" .= keyed
+          ],
+        "aggs" .= aggs
+      ]
+  toJSON (RangeAgg a) =
+    object
+      [ "range" .= a
+      ]
+  toJSON (NestedAgg (NestedAggregation path aggs)) =
+    omitNulls
+      [ "nested"
+        .= omitNulls
+          [ "path" .= path
+          ],
+        "aggs" .= aggs
+      ]
+  toJSON (PercentileAgg (PercentileAggregation field percents tdigest hdr missing keyed aggs)) =
+    omitNulls
+      [ "percentiles"
+        .= omitNulls
+          [ "field" .= field,
+            "percents" .= percents,
+            "tdigest" .= tdigest,
+            "hdr" .= hdr,
+            "missing" .= missing,
+            "keyed" .= keyed
+          ],
+        "aggs" .= aggs
+      ]
 
 data TopHitsAggregation = TopHitsAggregation
   { taFrom :: Maybe From,
@@ -652,6 +763,225 @@ instance ToJSON CompositeAggregation where
 mkCompositeAggregation :: [CompositeAggregationSource] -> CompositeAggregation
 mkCompositeAggregation sources = CompositeAggregation Nothing sources Nothing
 
+-- | Create a MinAggregation with default values
+mkMinAggregation :: FieldName -> MinAggregation
+mkMinAggregation field = MinAggregation field Nothing
+
+-- | Create a MaxAggregation with default values
+mkMaxAggregation :: FieldName -> MaxAggregation
+mkMaxAggregation field = MaxAggregation field Nothing
+
+-- | Create a HistogramAggregation with required field and interval
+mkHistogramAggregation :: FieldName -> Double -> HistogramAggregation
+mkHistogramAggregation field interval = HistogramAggregation field interval Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+
+-- | Create a RangeAggregation with required field and ranges
+mkRangeAggregation :: FieldName -> NonEmpty RangeAggregationRange -> RangeAggregation
+mkRangeAggregation field ranges = RangeAggregation field Nothing Nothing ranges Nothing
+
+-- | Create a NestedAggregation with required path
+mkNestedAggregation :: FieldName -> NestedAggregation
+mkNestedAggregation path = NestedAggregation path Nothing
+
+-- | Create a PercentileAggregation with default values
+mkPercentileAggregation :: FieldName -> PercentileAggregation
+mkPercentileAggregation field = PercentileAggregation field Nothing Nothing Nothing Nothing Nothing Nothing
+
+-- | Create a RangeAggregationRange from a single value (RangeFrom)
+mkRangeAggregationRangeFrom :: Double -> RangeAggregationRange
+mkRangeAggregationRangeFrom = RangeFrom
+
+-- | Create a RangeAggregationRange from a single value (RangeTo)
+mkRangeAggregationRangeTo :: Double -> RangeAggregationRange
+mkRangeAggregationRangeTo = RangeTo
+
+-- | Create a RangeAggregationRange with both from and to values
+mkRangeAggregationRangeFromTo :: Double -> Double -> RangeAggregationRange
+mkRangeAggregationRangeFromTo = RangeFromTo
+
+-- | Create a HistogramExtendedBounds with min value
+mkHistogramExtendedBoundsMin :: Double -> HistogramExtendedBounds
+mkHistogramExtendedBoundsMin = HistogramExtendedBoundsMin
+
+-- | Create a HistogramExtendedBounds with max value
+mkHistogramExtendedBoundsMax :: Double -> HistogramExtendedBounds
+mkHistogramExtendedBoundsMax = HistogramExtendedBoundsMax
+
+-- | Create a HistogramHardBounds with min value
+mkHistogramHardBoundsMin :: Double -> HistogramHardBounds
+mkHistogramHardBoundsMin = HistogramHardBoundsMin
+
+-- | Create a HistogramHardBounds with max value
+mkHistogramHardBoundsMax :: Double -> HistogramHardBounds
+mkHistogramHardBoundsMax = HistogramHardBoundsMax
+
+-- | Single-value metrics aggregation that returns the minimum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-min-aggregation.html>
+data MinAggregation = MinAggregation
+  { minAggregationField :: FieldName,
+    minAggregationMissing :: Maybe Missing
+  }
+  deriving stock (Eq, Show)
+
+minAggregationFieldLens :: Lens' MinAggregation FieldName
+minAggregationFieldLens = lens minAggregationField (\x y -> x {minAggregationField = y})
+
+minAggregationMissingLens :: Lens' MinAggregation (Maybe Missing)
+minAggregationMissingLens = lens minAggregationMissing (\x y -> x {minAggregationMissing = y})
+
+-- | Single-value metrics aggregation that returns the maximum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-max-aggregation.html>
+data MaxAggregation = MaxAggregation
+  { maxAggregationField :: FieldName,
+    maxAggregationMissing :: Maybe Missing
+  }
+  deriving stock (Eq, Show)
+
+maxAggregationFieldLens :: Lens' MaxAggregation FieldName
+maxAggregationFieldLens = lens maxAggregationField (\x y -> x {maxAggregationField = y})
+
+maxAggregationMissingLens :: Lens' MaxAggregation (Maybe Missing)
+maxAggregationMissingLens = lens maxAggregationMissing (\x y -> x {maxAggregationMissing = y})
+
+-- | Multi-bucket values source based aggregation for numeric values. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-histogram-aggregation.html>
+data HistogramAggregation = HistogramAggregation
+  { histogramField :: FieldName,
+    histogramInterval :: Double,
+    histogramMissing :: Maybe Missing,
+    histogramMinDocCount :: Maybe Int,
+    histogramExtendedBounds :: Maybe HistogramExtendedBounds,
+    histogramHardBounds :: Maybe HistogramHardBounds,
+    histogramOffset :: Maybe Double,
+    histogramKeyed :: Maybe Keyed,
+    histogramAggs :: Maybe Aggregations
+  }
+  deriving stock (Eq, Show)
+
+histogramFieldLens :: Lens' HistogramAggregation FieldName
+histogramFieldLens = lens histogramField (\x y -> x {histogramField = y})
+
+histogramIntervalLens :: Lens' HistogramAggregation Double
+histogramIntervalLens = lens histogramInterval (\x y -> x {histogramInterval = y})
+
+histogramMissingLens :: Lens' HistogramAggregation (Maybe Missing)
+histogramMissingLens = lens histogramMissing (\x y -> x {histogramMissing = y})
+
+histogramMinDocCountLens :: Lens' HistogramAggregation (Maybe Int)
+histogramMinDocCountLens = lens histogramMinDocCount (\x y -> x {histogramMinDocCount = y})
+
+histogramExtendedBoundsLens :: Lens' HistogramAggregation (Maybe HistogramExtendedBounds)
+histogramExtendedBoundsLens = lens histogramExtendedBounds (\x y -> x {histogramExtendedBounds = y})
+
+histogramHardBoundsLens :: Lens' HistogramAggregation (Maybe HistogramHardBounds)
+histogramHardBoundsLens = lens histogramHardBounds (\x y -> x {histogramHardBounds = y})
+
+histogramOffsetLens :: Lens' HistogramAggregation (Maybe Double)
+histogramOffsetLens = lens histogramOffset (\x y -> x {histogramOffset = y})
+
+histogramKeyedLens :: Lens' HistogramAggregation (Maybe Keyed)
+histogramKeyedLens = lens histogramKeyed (\x y -> x {histogramKeyed = y})
+
+histogramAggsLens :: Lens' HistogramAggregation (Maybe Aggregations)
+histogramAggsLens = lens histogramAggs (\x y -> x {histogramAggs = y})
+
+data HistogramExtendedBounds = HistogramExtendedBoundsMin Double | HistogramExtendedBoundsMax Double
+  deriving stock (Eq, Show)
+
+data HistogramHardBounds = HistogramHardBoundsMin Double | HistogramHardBoundsMax Double
+  deriving stock (Eq, Show)
+
+-- | Multi-bucket value source based aggregation for numeric ranges. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-range-aggregation.html>
+data RangeAggregationRange = RangeFrom Double | RangeTo Double | RangeFromTo Double Double | RangeFromAndTo Double Double
+  deriving stock (Eq, Show)
+
+data RangeAggregation = RangeAggregation
+  { rangeAggregationField :: FieldName,
+    rangeAggregationFormat :: Maybe Text,
+    rangeAggregationKeyed :: Maybe Keyed,
+    rangeAggregationRanges :: NonEmpty RangeAggregationRange,
+    rangeAggregationAggs :: Maybe Aggregations
+  }
+  deriving stock (Eq, Show)
+
+rangeAggregationFieldLens :: Lens' RangeAggregation FieldName
+rangeAggregationFieldLens = lens rangeAggregationField (\x y -> x {rangeAggregationField = y})
+
+rangeAggregationFormatLens :: Lens' RangeAggregation (Maybe Text)
+rangeAggregationFormatLens = lens rangeAggregationFormat (\x y -> x {rangeAggregationFormat = y})
+
+rangeAggregationKeyedLens :: Lens' RangeAggregation (Maybe Keyed)
+rangeAggregationKeyedLens = lens rangeAggregationKeyed (\x y -> x {rangeAggregationKeyed = y})
+
+rangeAggregationRangesLens :: Lens' RangeAggregation (NonEmpty RangeAggregationRange)
+rangeAggregationRangesLens = lens rangeAggregationRanges (\x y -> x {rangeAggregationRanges = y})
+
+rangeAggregationAggsLens :: Lens' RangeAggregation (Maybe Aggregations)
+rangeAggregationAggsLens = lens rangeAggregationAggs (\x y -> x {rangeAggregationAggs = y})
+
+-- | Bucket aggregation for nested documents. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-nested-aggregation.html>
+data NestedAggregation = NestedAggregation
+  { nestedPath :: FieldName,
+    nestedAggs :: Maybe Aggregations
+  }
+  deriving stock (Eq, Show)
+
+nestedPathLens :: Lens' NestedAggregation FieldName
+nestedPathLens = lens nestedPath (\x y -> x {nestedPath = y})
+
+nestedAggsLens :: Lens' NestedAggregation (Maybe Aggregations)
+nestedAggsLens = lens nestedAggs (\x y -> x {nestedAggs = y})
+
+-- | Multi-value metrics aggregation for percentiles. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-percentile-aggregation.html>
+data Tdigested = Tdigested
+  { tdigestCompression :: Maybe Int,
+    tdigestExecutionHint :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+tdigestCompressionLens :: Lens' Tdigested (Maybe Int)
+tdigestCompressionLens = lens tdigestCompression (\x y -> x {tdigestCompression = y})
+
+tdigestExecutionHintLens :: Lens' Tdigested (Maybe Text)
+tdigestExecutionHintLens = lens tdigestExecutionHint (\x y -> x {tdigestExecutionHint = y})
+
+data Hdr = Hdr
+  { hdrNumberOfSignificantValueDigits :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+hdrNumberOfSignificantValueDigitsLens :: Lens' Hdr (Maybe Int)
+hdrNumberOfSignificantValueDigitsLens = lens hdrNumberOfSignificantValueDigits (\x y -> x {hdrNumberOfSignificantValueDigits = y})
+
+data PercentileAggregation = PercentileAggregation
+  { percentileAggregationField :: FieldName,
+    percentileAggregationPercents :: Maybe (NonEmpty Double),
+    percentileAggregationTdigest :: Maybe Tdigested,
+    percentileAggregationHdr :: Maybe Hdr,
+    percentileAggregationMissing :: Maybe Missing,
+    percentileAggregationKeyed :: Maybe Keyed,
+    percentileAggregationAggs :: Maybe Aggregations
+  }
+  deriving stock (Eq, Show)
+
+percentileAggregationFieldLens :: Lens' PercentileAggregation FieldName
+percentileAggregationFieldLens = lens percentileAggregationField (\x y -> x {percentileAggregationField = y})
+
+percentileAggregationPercentsLens :: Lens' PercentileAggregation (Maybe (NonEmpty Double))
+percentileAggregationPercentsLens = lens percentileAggregationPercents (\x y -> x {percentileAggregationPercents = y})
+
+percentileAggregationTdigestLens :: Lens' PercentileAggregation (Maybe Tdigested)
+percentileAggregationTdigestLens = lens percentileAggregationTdigest (\x y -> x {percentileAggregationTdigest = y})
+
+percentileAggregationHdrLens :: Lens' PercentileAggregation (Maybe Hdr)
+percentileAggregationHdrLens = lens percentileAggregationHdr (\x y -> x {percentileAggregationHdr = y})
+
+percentileAggregationMissingLens :: Lens' PercentileAggregation (Maybe Missing)
+percentileAggregationMissingLens = lens percentileAggregationMissing (\x y -> x {percentileAggregationMissing = y})
+
+percentileAggregationKeyedLens :: Lens' PercentileAggregation (Maybe Keyed)
+percentileAggregationKeyedLens = lens percentileAggregationKeyed (\x y -> x {percentileAggregationKeyed = y})
+
+percentileAggregationAggsLens :: Lens' PercentileAggregation (Maybe Aggregations)
+percentileAggregationAggsLens = lens percentileAggregationAggs (\x y -> x {percentileAggregationAggs = y})
+
 type AggregationResults = M.Map Key Value
 
 class BucketAggregation a where
@@ -1015,6 +1345,43 @@ searchHitsMaxScoreLens = lens maxScore (\x y -> x {maxScore = y})
 
 searchHitsHitsLens :: Lens' (SearchHits a) [Hit a]
 searchHitsHitsLens = lens hits (\x y -> x {hits = y})
+
+instance ToJSON HistogramExtendedBounds where
+  toJSON (HistogramExtendedBoundsMin d) = object ["min" .= d]
+  toJSON (HistogramExtendedBoundsMax d) = object ["max" .= d]
+
+instance ToJSON HistogramHardBounds where
+  toJSON (HistogramHardBoundsMin d) = object ["min" .= d]
+  toJSON (HistogramHardBoundsMax d) = object ["max" .= d]
+
+instance ToJSON RangeAggregationRange where
+  toJSON (RangeFrom d) = object ["from" .= d]
+  toJSON (RangeTo d) = object ["to" .= d]
+  toJSON (RangeFromTo d1 d2) = object ["from" .= d1, "to" .= d2]
+  toJSON (RangeFromAndTo d1 d2) = object ["from" .= d1, "to" .= d2]
+
+instance ToJSON RangeAggregation where
+  toJSON RangeAggregation {..} =
+    omitNulls
+      [ "field" .= rangeAggregationField,
+        "format" .= rangeAggregationFormat,
+        "keyed" .= rangeAggregationKeyed,
+        "ranges" .= toList rangeAggregationRanges,
+        "aggs" .= rangeAggregationAggs
+      ]
+
+instance ToJSON Tdigested where
+  toJSON Tdigested {..} =
+    omitNulls
+      [ "compression" .= tdigestCompression,
+        "execution_hint" .= tdigestExecutionHint
+      ]
+
+instance ToJSON Hdr where
+  toJSON Hdr {..} =
+    omitNulls
+      [ "number_of_significant_value_digits" .= hdrNumberOfSignificantValueDigits
+      ]
 
 type SearchAfterKey = [Aeson.Value]
 

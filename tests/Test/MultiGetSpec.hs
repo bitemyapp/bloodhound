@@ -12,7 +12,7 @@ spec =
       withTestEnv $ do
         _ <- insertData
         _ <- insertOther
-        result <- getDocuments @BH @Tweet testIndex [DocId "1", DocId "2"]
+        result <- performBHRequest (getDocuments @Tweet) testIndex [DocId "1", DocId "2"]
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-get failed"
           Right resp -> do
@@ -22,7 +22,7 @@ spec =
     it "returns found status for existing documents" $
       withTestEnv $ do
         _ <- insertData
-        result <- getDocuments @BH @Tweet testIndex [DocId "1"]
+        result <- performBHRequest (getDocuments @Tweet) testIndex [DocId "1"]
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-get failed"
           Right resp -> do
@@ -34,7 +34,7 @@ spec =
     it "returns not found for missing documents" $
       withTestEnv $ do
         _ <- insertData
-        result <- getDocuments @BH @Tweet testIndex [DocId "nonexistent"]
+        result <- performBHRequest (getDocuments @Tweet) testIndex [DocId "nonexistent"]
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-get failed"
           Right resp -> do
@@ -46,7 +46,7 @@ spec =
     it "handles mixed found and not found documents" $
       withTestEnv $ do
         _ <- insertData
-        result <- getDocuments @BH @Tweet testIndex [DocId "1", DocId "nonexistent"]
+        result <- performBHRequest (getDocuments @Tweet) testIndex [DocId "1", DocId "nonexistent"]
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-get failed"
           Right resp -> do

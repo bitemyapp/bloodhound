@@ -49,9 +49,9 @@ library
       Database.Bloodhound.OpenSearch2.Client
       Database.Bloodhound.OpenSearch2.Requests
       Database.Bloodhound.OpenSearch2.Types
-      Database.Bloodhound.OpenSearch3.Client
-      Database.Bloodhound.OpenSearch3.Requests
-      Database.Bloodhound.OpenSearch3.Types
+       Database.Bloodhound.OpenSearch3.Client
+       Database.Bloodhound.OpenSearch3.Requests
+       Database.Bloodhound.OpenSearch3.Types
   other-modules:
       Database.Bloodhound.Internal.Client.BHRequest
       Database.Bloodhound.Internal.Client.Doc

@@ -3,6 +3,7 @@
 module TestsUtils.Import
   ( module X,
     module TestsUtils.Import,
+    isRight,
   )
 where
 
@@ -38,6 +39,10 @@ import Text.Pretty.Simple as X (pPrint)
 
 noDuplicates :: (Eq a) => [a] -> Bool
 noDuplicates xs = L.nub xs == xs
+
+isRight :: Either a b -> Bool
+isRight (Right _) = True
+isRight _ = False
 
 getSource :: EsResult a -> Maybe a
 getSource = fmap _source . foundResult

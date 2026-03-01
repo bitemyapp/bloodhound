@@ -4,6 +4,7 @@ module Test.AggregationSpec (spec) where
 
 import Control.Error (fmapL, note)
 import qualified Data.Map as M
+import qualified Data.Text as T
 import qualified Database.Bloodhound
 import TestsUtils.Common
 import TestsUtils.Import
@@ -163,3 +164,70 @@ spec =
         res <- searchTweets search
         liftIO $
           fmap aggregations res `shouldBe` Right (Just (M.fromList [docCountPair "missing_agg" 1]))
+
+    it "can execute min aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let minAgg = MinAgg (mkMinAggregation (FieldName "age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "min_age" minAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("min_age", object ["value" .= Number 0])]))
+
+    it "can execute max aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let maxAgg = MaxAgg (mkMaxAggregation (FieldName "age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "max_age" maxAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("max_age", object ["value" .= Number 10000])]))
+
+    it "can execute histogram aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let histogram = HistogramAgg (mkHistogramAggregation (FieldName "age") 1000)
+        let search = mkAggregateSearch Nothing (mkAggregations "age_histogram" histogram)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_histogram", object ["doc_count" .= Number 2])]))
+
+    it "can execute range aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let rangeAgg = RangeAgg (mkRangeAggregation (FieldName "age") (RangeFrom 0 :| [RangeFromTo 0 1000, RangeFrom 10000]))
+        let search = mkAggregateSearch Nothing (mkAggregations "age_ranges" rangeAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_ranges", object ["doc_count" .= Number 2])]))
+
+    it "can execute nested aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let nestedAgg = NestedAgg (mkNestedAggregation (FieldName "comments"))
+        let search = mkAggregateSearch Nothing (mkAggregations "comments_nested" nestedAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("comments_nested", object ["doc_count" .= Number 2])]))
+
+    it "can execute percentile aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let percentileAgg = PercentileAgg (mkPercentileAggregation (FieldName "age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "age_percentiles" percentileAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_percentiles", object ["values" .= object []])]))
+
