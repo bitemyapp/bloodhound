@@ -15,7 +15,219 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
 
+-- | Path to reference another aggregation or metric in pipeline aggregations
+newtype BucketsPath = BucketsPath Text
+  deriving stock (Eq, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+bucketsPathText :: BucketsPath -> Text
+bucketsPathText (BucketsPath t) = t
+
+-- | Policy for handling gaps in pipeline aggregation data
+data GapPolicy = GapPolicySkip | GapPolicyInsertZeros | GapPolicyKeepValues
+  deriving stock (Eq, Show)
+
+gapPolicyToText :: GapPolicy -> Text
+gapPolicyToText GapPolicySkip = "skip"
+gapPolicyToText GapPolicyInsertZeros = "insert_zeros"
+gapPolicyToText GapPolicyKeepValues = "keep_values"
+
+gapPolicyFromText :: Text -> Maybe GapPolicy
+gapPolicyFromText "skip" = Just GapPolicySkip
+gapPolicyFromText "insert_zeros" = Just GapPolicyInsertZeros
+gapPolicyFromText "keep_values" = Just GapPolicyKeepValues
+gapPolicyFromText _ = Nothing
+
+instance ToJSON GapPolicy where
+  toJSON = toJSON . gapPolicyToText
+
+instance FromJSON GapPolicy where
+  parseJSON = withText "GapPolicy" $ \t -> case gapPolicyFromText t of
+    Just gp -> pure gp
+    Nothing -> fail $ "Invalid GapPolicy: " <> show t
+
+bucketsPathLens :: Lens' BucketsPath Text
+bucketsPathLens = lens bucketsPathText (\_ y -> BucketsPath y)
+
+gapPolicyLens :: Lens' GapPolicy GapPolicy
+gapPolicyLens = lens id (\_ y -> y)
+
 type Aggregations = M.Map Key Aggregation
+
+-- | Avg bucket aggregation
+data AvgBucketAggregation = AvgBucketAggregation
+  { avgBucketBucketsPath :: BucketsPath,
+    avgBucketGapPolicy :: Maybe GapPolicy,
+    avgBucketFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+avgBucketBucketsPathLens :: Lens' AvgBucketAggregation BucketsPath
+avgBucketBucketsPathLens = lens avgBucketBucketsPath (\x y -> x {avgBucketBucketsPath = y})
+
+avgBucketGapPolicyLens :: Lens' AvgBucketAggregation (Maybe GapPolicy)
+avgBucketGapPolicyLens = lens avgBucketGapPolicy (\x y -> x {avgBucketGapPolicy = y})
+
+avgBucketFormatLens :: Lens' AvgBucketAggregation (Maybe Text)
+avgBucketFormatLens = lens avgBucketFormat (\x y -> x {avgBucketFormat = y})
+
+-- | Sum bucket aggregation
+data SumBucketAggregation = SumBucketAggregation
+  { sumBucketBucketsPath :: BucketsPath,
+    sumBucketGapPolicy :: Maybe GapPolicy,
+    sumBucketFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+sumBucketBucketsPathLens :: Lens' SumBucketAggregation BucketsPath
+sumBucketBucketsPathLens = lens sumBucketBucketsPath (\x y -> x {sumBucketBucketsPath = y})
+
+sumBucketGapPolicyLens :: Lens' SumBucketAggregation (Maybe GapPolicy)
+sumBucketGapPolicyLens = lens sumBucketGapPolicy (\x y -> x {sumBucketGapPolicy = y})
+
+sumBucketFormatLens :: Lens' SumBucketAggregation (Maybe Text)
+sumBucketFormatLens = lens sumBucketFormat (\x y -> x {sumBucketFormat = y})
+
+-- | Min bucket aggregation
+data MinBucketAggregation = MinBucketAggregation
+  { minBucketBucketsPath :: BucketsPath,
+    minBucketGapPolicy :: Maybe GapPolicy,
+    minBucketFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+minBucketBucketsPathLens :: Lens' MinBucketAggregation BucketsPath
+minBucketBucketsPathLens = lens minBucketBucketsPath (\x y -> x {minBucketBucketsPath = y})
+
+minBucketGapPolicyLens :: Lens' MinBucketAggregation (Maybe GapPolicy)
+minBucketGapPolicyLens = lens minBucketGapPolicy (\x y -> x {minBucketGapPolicy = y})
+
+minBucketFormatLens :: Lens' MinBucketAggregation (Maybe Text)
+minBucketFormatLens = lens minBucketFormat (\x y -> x {minBucketFormat = y})
+
+-- | Max bucket aggregation
+data MaxBucketAggregation = MaxBucketAggregation
+  { maxBucketBucketsPath :: BucketsPath,
+    maxBucketGapPolicy :: Maybe GapPolicy,
+    maxBucketFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+maxBucketBucketsPathLens :: Lens' MaxBucketAggregation BucketsPath
+maxBucketBucketsPathLens = lens maxBucketBucketsPath (\x y -> x {maxBucketBucketsPath = y})
+
+maxBucketGapPolicyLens :: Lens' MaxBucketAggregation (Maybe GapPolicy)
+maxBucketGapPolicyLens = lens maxBucketGapPolicy (\x y -> x {maxBucketGapPolicy = y})
+
+maxBucketFormatLens :: Lens' MaxBucketAggregation (Maybe Text)
+maxBucketFormatLens = lens maxBucketFormat (\x y -> x {maxBucketFormat = y})
+
+-- | Stats bucket aggregation
+data StatsBucketAggregation = StatsBucketAggregation
+  { statsBucketBucketsPath :: BucketsPath,
+    statsBucketGapPolicy :: Maybe GapPolicy,
+    statsBucketFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+statsBucketBucketsPathLens :: Lens' StatsBucketAggregation BucketsPath
+statsBucketBucketsPathLens = lens statsBucketBucketsPath (\x y -> x {statsBucketBucketsPath = y})
+
+statsBucketGapPolicyLens :: Lens' StatsBucketAggregation (Maybe GapPolicy)
+statsBucketGapPolicyLens = lens statsBucketGapPolicy (\x y -> x {statsBucketGapPolicy = y})
+
+statsBucketFormatLens :: Lens' StatsBucketAggregation (Maybe Text)
+statsBucketFormatLens = lens statsBucketFormat (\x y -> x {statsBucketFormat = y})
+
+-- | Derivative aggregation
+data DerivativeAggregation = DerivativeAggregation
+  { derivativeBucketsPath :: BucketsPath,
+    derivativeGapPolicy :: Maybe GapPolicy,
+    derivativeFormat :: Maybe Text,
+    derivativeUnit :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+derivativeBucketsPathLens :: Lens' DerivativeAggregation BucketsPath
+derivativeBucketsPathLens = lens derivativeBucketsPath (\x y -> x {derivativeBucketsPath = y})
+
+derivativeGapPolicyLens :: Lens' DerivativeAggregation (Maybe GapPolicy)
+derivativeGapPolicyLens = lens derivativeGapPolicy (\x y -> x {derivativeGapPolicy = y})
+
+derivativeFormatLens :: Lens' DerivativeAggregation (Maybe Text)
+derivativeFormatLens = lens derivativeFormat (\x y -> x {derivativeFormat = y})
+
+derivativeUnitLens :: Lens' DerivativeAggregation (Maybe Text)
+derivativeUnitLens = lens derivativeUnit (\x y -> x {derivativeUnit = y})
+
+-- | Cumulative sum aggregation
+data CumulativeSumAggregation = CumulativeSumAggregation
+  { cumulativeSumBucketsPath :: BucketsPath,
+    cumulativeSumFormat :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+cumulativeSumBucketsPathLens :: Lens' CumulativeSumAggregation BucketsPath
+cumulativeSumBucketsPathLens = lens cumulativeSumBucketsPath (\x y -> x {cumulativeSumBucketsPath = y})
+
+cumulativeSumFormatLens :: Lens' CumulativeSumAggregation (Maybe Text)
+cumulativeSumFormatLens = lens cumulativeSumFormat (\x y -> x {cumulativeSumFormat = y})
+
+instance ToJSON AvgBucketAggregation where
+  toJSON (AvgBucketAggregation bp gap fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt
+      ]
+
+instance ToJSON SumBucketAggregation where
+  toJSON (SumBucketAggregation bp gap fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt
+      ]
+
+instance ToJSON MinBucketAggregation where
+  toJSON (MinBucketAggregation bp gap fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt
+      ]
+
+instance ToJSON MaxBucketAggregation where
+  toJSON (MaxBucketAggregation bp gap fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt
+      ]
+
+instance ToJSON StatsBucketAggregation where
+  toJSON (StatsBucketAggregation bp gap fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt
+      ]
+
+instance ToJSON DerivativeAggregation where
+  toJSON (DerivativeAggregation bp gap fmt unit) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "gap_policy" .= gap,
+        "format" .= fmt,
+        "unit" .= unit
+      ]
+
+instance ToJSON CumulativeSumAggregation where
+  toJSON (CumulativeSumAggregation bp fmt) =
+    omitNulls
+      [ "buckets_path" .= bucketsPathText bp,
+        "format" .= fmt
+      ]
 
 emptyAggregations :: Aggregations
 emptyAggregations = M.empty
@@ -43,6 +255,13 @@ data Aggregation
   | RangeAgg RangeAggregation
   | NestedAgg NestedAggregation
   | PercentileAgg PercentileAggregation
+  | AvgBucketAgg AvgBucketAggregation
+  | SumBucketAgg SumBucketAggregation
+  | MinBucketAgg MinBucketAggregation
+  | MaxBucketAgg MaxBucketAggregation
+  | StatsBucketAgg StatsBucketAggregation
+  | DerivativeAgg DerivativeAggregation
+  | CumulativeSumAgg CumulativeSumAggregation
   deriving stock (Eq, Show)
 
 aggregationTermsAggPrism :: Prism' Aggregation TermsAggregation
@@ -313,32 +532,32 @@ instance ToJSON Aggregation where
   toJSON (MinAgg (MinAggregation field missing)) =
     omitNulls
       [ "min"
-        .= omitNulls
-          [ "field" .= field,
-            "missing" .= missing
-          ]
+          .= omitNulls
+            [ "field" .= field,
+              "missing" .= missing
+            ]
       ]
   toJSON (MaxAgg (MaxAggregation field missing)) =
     omitNulls
       [ "max"
-        .= omitNulls
-          [ "field" .= field,
-            "missing" .= missing
-          ]
+          .= omitNulls
+            [ "field" .= field,
+              "missing" .= missing
+            ]
       ]
   toJSON (HistogramAgg (HistogramAggregation field interval missing minDocCount extendedBounds hardBounds offset keyed aggs)) =
     omitNulls
       [ "histogram"
-        .= omitNulls
-          [ "field" .= field,
-            "interval" .= interval,
-            "missing" .= missing,
-            "min_doc_count" .= minDocCount,
-            "extended_bounds" .= extendedBounds,
-            "hard_bounds" .= hardBounds,
-            "offset" .= offset,
-            "keyed" .= keyed
-          ],
+          .= omitNulls
+            [ "field" .= field,
+              "interval" .= interval,
+              "missing" .= missing,
+              "min_doc_count" .= minDocCount,
+              "extended_bounds" .= extendedBounds,
+              "hard_bounds" .= hardBounds,
+              "offset" .= offset,
+              "keyed" .= keyed
+            ],
         "aggs" .= aggs
       ]
   toJSON (RangeAgg a) =
@@ -348,24 +567,31 @@ instance ToJSON Aggregation where
   toJSON (NestedAgg (NestedAggregation path aggs)) =
     omitNulls
       [ "nested"
-        .= omitNulls
-          [ "path" .= path
-          ],
+          .= omitNulls
+            [ "path" .= path
+            ],
         "aggs" .= aggs
       ]
   toJSON (PercentileAgg (PercentileAggregation field percents tdigest hdr missing keyed aggs)) =
     omitNulls
       [ "percentiles"
-        .= omitNulls
-          [ "field" .= field,
-            "percents" .= percents,
-            "tdigest" .= tdigest,
-            "hdr" .= hdr,
-            "missing" .= missing,
-            "keyed" .= keyed
-          ],
+          .= omitNulls
+            [ "field" .= field,
+              "percents" .= percents,
+              "tdigest" .= tdigest,
+              "hdr" .= hdr,
+              "missing" .= missing,
+              "keyed" .= keyed
+            ],
         "aggs" .= aggs
       ]
+  toJSON (AvgBucketAgg a) = object ["avg_bucket" .= a]
+  toJSON (SumBucketAgg a) = object ["sum_bucket" .= a]
+  toJSON (MinBucketAgg a) = object ["min_bucket" .= a]
+  toJSON (MaxBucketAgg a) = object ["max_bucket" .= a]
+  toJSON (StatsBucketAgg a) = object ["stats_bucket" .= a]
+  toJSON (DerivativeAgg a) = object ["derivative" .= a]
+  toJSON (CumulativeSumAgg a) = object ["cumulative_sum" .= a]
 
 data TopHitsAggregation = TopHitsAggregation
   { taFrom :: Maybe From,
@@ -691,6 +917,33 @@ mkStatsAggregation = StatisticsAggregation Basic
 
 mkExtendedStatsAggregation :: FieldName -> StatisticsAggregation
 mkExtendedStatsAggregation = StatisticsAggregation Extended
+
+mkSumAggregation :: FieldName -> SumAggregation
+mkSumAggregation (FieldName n) = SumAggregation (FieldName n)
+
+mkAvgAggregation :: FieldName -> AvgAggregation
+mkAvgAggregation (FieldName n) = AvgAggregation (FieldName n) Nothing
+
+mkAvgBucketAggregation :: BucketsPath -> AvgBucketAggregation
+mkAvgBucketAggregation bp = AvgBucketAggregation bp Nothing Nothing
+
+mkSumBucketAggregation :: BucketsPath -> SumBucketAggregation
+mkSumBucketAggregation bp = SumBucketAggregation bp Nothing Nothing
+
+mkMinBucketAggregation :: BucketsPath -> MinBucketAggregation
+mkMinBucketAggregation bp = MinBucketAggregation bp Nothing Nothing
+
+mkMaxBucketAggregation :: BucketsPath -> MaxBucketAggregation
+mkMaxBucketAggregation bp = MaxBucketAggregation bp Nothing Nothing
+
+mkStatsBucketAggregation :: BucketsPath -> StatsBucketAggregation
+mkStatsBucketAggregation bp = StatsBucketAggregation bp Nothing Nothing
+
+mkDerivativeAggregation :: BucketsPath -> DerivativeAggregation
+mkDerivativeAggregation bp = DerivativeAggregation bp Nothing Nothing Nothing
+
+mkCumulativeSumAggregation :: BucketsPath -> CumulativeSumAggregation
+mkCumulativeSumAggregation bp = CumulativeSumAggregation bp Nothing
 
 data CompositeAggregationSourceAggregation
   = CompositeTermsAgg TermsAggregation

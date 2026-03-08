@@ -6,6 +6,7 @@ import Control.Error (fmapL, note)
 import qualified Data.Map as M
 import qualified Data.Text as T
 import qualified Database.Bloodhound
+import Database.Bloodhound.Types (BucketsPath)
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -230,4 +231,88 @@ spec =
         res <- searchTweets search'
         liftIO $
           fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_percentiles", object ["values" .= object []])]))
+
+    it "can execute avg bucket aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let sumAgg = SumAgg (mkSumAggregation (FieldName "age"))
+        let avgBucketAgg = AvgBucketAgg (mkAvgBucketAggregation (BucketsPath "ages>sum_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" sumAgg <> mkAggregations "avg_ages" avgBucketAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("avg_ages", object ["value" .= Number 0])]))
+
+    it "can execute sum bucket aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let avgAgg = AvgAgg (mkAvgAggregation (FieldName "age"))
+        let sumBucketAgg = SumBucketAgg (mkSumBucketAggregation (BucketsPath "ages>avg_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" avgAgg <> mkAggregations "sum_ages" sumBucketAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("sum_ages", object ["value" .= Number 0])]))
+
+    it "can execute min bucket aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let maxAgg = MaxAgg (mkMaxAggregation (FieldName "age"))
+        let minBucketAgg = MinBucketAgg (mkMinBucketAggregation (BucketsPath "ages>max_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" maxAgg <> mkAggregations "min_ages" minBucketAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("min_ages", object ["value" .= Number 0])]))
+
+    it "can execute max bucket aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let minAgg = MinAgg (mkMinAggregation (FieldName "age"))
+        let maxBucketAgg = MaxBucketAgg (mkMaxBucketAggregation (BucketsPath "ages>min_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" minAgg <> mkAggregations "max_ages" maxBucketAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("max_ages", object ["value" .= Number 0])]))
+
+    it "can execute stats bucket aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let sumAgg = SumAgg (mkSumAggregation (FieldName "age"))
+        let statsBucketAgg = StatsBucketAgg (mkStatsBucketAggregation (BucketsPath "ages>sum_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" sumAgg <> mkAggregations "stats_ages" statsBucketAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("stats_ages", object ["count" .= Number 0])]))
+
+    it "can execute derivative aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let sumAgg = SumAgg (mkSumAggregation (FieldName "age"))
+        let derivativeAgg = DerivativeAgg (mkDerivativeAggregation (BucketsPath "ages>sum_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" sumAgg <> mkAggregations "derivatives" derivativeAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("derivatives", object ["value" .= Number 0])]))
+
+    it "can execute cumulative sum aggregation" $
+      withTestEnv $ do
+        _ <- insertData
+        let sumAgg = SumAgg (mkSumAggregation (FieldName "age"))
+        let cumulativeSumAgg = CumulativeSumAgg (mkCumulativeSumAggregation (BucketsPath "ages>sum_age"))
+        let search = mkAggregateSearch Nothing (mkAggregations "ages" sumAgg <> mkAggregations "cumulative" cumulativeSumAgg)
+        let search' = search {Database.Bloodhound.from = From 0, size = Size 0}
+        searchExpectAggs search'
+        res <- searchTweets search'
+        liftIO $
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("cumulative", object ["value" .= Number 0])]))
 
