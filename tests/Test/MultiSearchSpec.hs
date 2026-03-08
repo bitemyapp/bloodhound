@@ -17,7 +17,7 @@ spec =
         let query2 = TermQuery (Term "user" "notmyapp") Nothing
         let search2 = mkSearch (Just query2) Nothing
         let items = MultiSearchItem Nothing search1 :| [MultiSearchItem Nothing search2]
-        result <- performBHRequest $ multiSearch @Tweet items
+        result <- tryPerformBHRequest $ multiSearch @Tweet items
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-search failed"
           Right resp -> do
@@ -30,16 +30,17 @@ spec =
         let query1 = TermQuery (Term "user" "bitemyapp") Nothing
         let search1 = mkSearch (Just query1) Nothing
         let query2 = MatchAllQuery Nothing
-        let search2 = mkSearch (Just (QueryMatchQuery query2)) Nothing
+        let search2 = mkSearch (Just query2) Nothing
         let searches = search1 :| [search2]
-        result <- performBHRequest $ multiSearchByIndex @Tweet testIndex searches
+        result <- tryPerformBHRequest $ multiSearchByIndex @Tweet testIndex searches
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-search by index failed"
           Right resp -> do
             let responses = multiSearchResponses resp
             liftIO $ length responses `shouldBe` 2
             let firstResult = head responses
-            liftIO $ (hitsTotal . searchHits $ firstResult) `shouldSatisfy` (> 0)
+            let hitsCount = value . hitsTotal . searchHits $ firstResult
+            liftIO $ hitsCount `shouldSatisfy` (> 0)
 
     it "handles searches on different indices" $
       withTestEnv $ do
@@ -53,7 +54,7 @@ spec =
               MultiSearchItem (Just testIndex) search1
                 :| [ MultiSearchItem (Just testIndex) search2
                       ]
-        result <- performBHRequest $ multiSearch @Tweet items
+        result <- tryPerformBHRequest $ multiSearch @Tweet items
         case result of
           Left _ -> liftIO $ expectationFailure "Multi-search failed"
           Right resp -> do

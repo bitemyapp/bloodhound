@@ -132,8 +132,7 @@ knnSearch ::
   Search ->
   BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
 knnSearch indexName knnQuery search =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode search)
+  post @StatusDependant endpoint (encode search)
   where
     endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
     knnJSON = TL.toStrict $ encodeToLazyText knnQuery

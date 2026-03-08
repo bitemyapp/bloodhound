@@ -15,14 +15,14 @@ spec =
         _ <- insertData
         let knnQuery =
               KnnQuery
-                (KnnByIndex "tweets")
-                "vector"
+                (KnnByIndex testIndex)
+                (FieldName "vector")
                 [[0.1, 0.2, 0.3, 0.4, 0.5]]
                 3
                 Nothing
                 Nothing
         let search = mkSearch Nothing Nothing
-        result <- performBHRequest $ knnSearch "tweets" knnQuery search
+        result <- tryPerformBHRequest $ knnSearch @Tweet testIndex knnQuery search
         liftIO $ result `shouldSatisfy` isRight
 
     it "executes k-NN search with optional parameters" $
@@ -30,12 +30,12 @@ spec =
         _ <- insertData
         let knnQuery =
               KnnQuery
-                (KnnByIndex "tweets")
-                "vector"
+                (KnnByIndex testIndex)
+                (FieldName "vector")
                 [[0.1, 0.2, 0.3, 0.4, 0.5]]
                 5
                 (Just 100)
                 (Just 1048576)
         let search = mkSearch Nothing Nothing
-        result <- performBHRequest $ knnSearch "tweets" knnQuery search
+        result <- tryPerformBHRequest $ knnSearch @Tweet testIndex knnQuery search
         liftIO $ result `shouldSatisfy` isRight

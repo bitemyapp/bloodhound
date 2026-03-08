@@ -2,8 +2,12 @@
 
 module TestsUtils.Import
   ( module X,
-    module TestsUtils.Import,
     isRight,
+    noDuplicates,
+    getSource,
+    grabFirst,
+    when',
+    headMay,
   )
 where
 
