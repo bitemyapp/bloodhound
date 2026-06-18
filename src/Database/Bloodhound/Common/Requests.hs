@@ -1236,7 +1236,10 @@ mkSearch query filter =
       terminateAfter = Nothing,
       stats = Nothing,
       searchPipeline = Nothing,
-      storedFields = Nothing
+      storedFields = Nothing,
+      runtimeMappings = Nothing,
+      rescore = Nothing,
+      collapse = Nothing
     }
 
 -- | 'mkAggregateSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1276,7 +1279,10 @@ mkAggregateSearch query mkSearchAggs =
       terminateAfter = Nothing,
       stats = Nothing,
       searchPipeline = Nothing,
-      storedFields = Nothing
+      storedFields = Nothing,
+      runtimeMappings = Nothing,
+      rescore = Nothing,
+      collapse = Nothing
     }
 
 -- | 'mkHighlightSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1315,7 +1321,10 @@ mkHighlightSearch query searchHighlights =
       terminateAfter = Nothing,
       stats = Nothing,
       searchPipeline = Nothing,
-      storedFields = Nothing
+      storedFields = Nothing,
+      runtimeMappings = Nothing,
+      rescore = Nothing,
+      collapse = Nothing
     }
 
 -- | 'mkSearchTemplate' is a helper function for defaulting additional fields of a 'SearchTemplate'

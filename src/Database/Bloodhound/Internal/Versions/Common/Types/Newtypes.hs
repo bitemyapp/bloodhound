@@ -78,7 +78,7 @@ import GHC.Generics
 import Language.Haskell.TH
 import Language.Haskell.TH.Quote
 
-newtype From = From Int deriving newtype (Eq, Show, ToJSON)
+newtype From = From Int deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 newtype Size = Size Int deriving newtype (Eq, Show, ToJSON, FromJSON)
 

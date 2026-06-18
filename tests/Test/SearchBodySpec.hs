@@ -10,6 +10,7 @@ import Data.Aeson
   )
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
+import Data.HashMap.Strict (singleton)
 import Data.List (sort)
 import Data.Text (Text)
 import Database.Bloodhound.Common.Requests (mkSearch)
@@ -31,6 +32,13 @@ hasKey _ _ = False
 
 spec :: Spec
 spec = do
+  specSearchBodyScalar
+  specRuntimeMappings
+  specRescore
+  specCollapse
+
+specSearchBodyScalar :: Spec
+specSearchBodyScalar = do
   describe "TrackTotalHits JSON instances" $ do
     it "TrackTotalHitsAll renders as Boolean true" $ do
       toJSON TrackTotalHitsAll `shouldBe` Bool True
@@ -195,3 +203,327 @@ spec = do
 -- | Compare HashMaps by their key sets (order-independent).
 sortKeys :: KM.KeyMap Value -> [K.Key]
 sortKeys = sort . KM.keys
+
+-- ---------------------------------------------------------------------------
+-- bloodhound-04f.7.1.1: runtimeMappings
+-- ---------------------------------------------------------------------------
+
+specRuntimeMappings :: Spec
+specRuntimeMappings = do
+  describe "RuntimeType JSON instances" $ do
+    it "renders every constructor as the expected lowercase string" $ do
+      toJSON RuntimeTypeBoolean `shouldBe` String "boolean"
+      toJSON RuntimeTypeDate `shouldBe` String "date"
+      toJSON RuntimeTypeDouble `shouldBe` String "double"
+      toJSON RuntimeTypeKeyword `shouldBe` String "keyword"
+      toJSON RuntimeTypeLong `shouldBe` String "long"
+      toJSON RuntimeTypeIP `shouldBe` String "ip"
+
+    it "FromJSON round-trips every constructor" $ do
+      decode (encode RuntimeTypeBoolean) `shouldBe` Just RuntimeTypeBoolean
+      decode (encode RuntimeTypeDate) `shouldBe` Just RuntimeTypeDate
+      decode (encode RuntimeTypeDouble) `shouldBe` Just RuntimeTypeDouble
+      decode (encode RuntimeTypeKeyword) `shouldBe` Just RuntimeTypeKeyword
+      decode (encode RuntimeTypeLong) `shouldBe` Just RuntimeTypeLong
+      decode (encode RuntimeTypeIP) `shouldBe` Just RuntimeTypeIP
+
+  describe "RuntimeScript JSON instances" $ do
+    it "round-trips with source only" $ do
+      let rs = RuntimeScript {runtimeScriptSource = "doc['x'].value", runtimeScriptParams = Nothing, runtimeScriptLang = Nothing}
+      decode (encode rs) `shouldBe` Just rs
+
+    it "round-trips with source + lang" $ do
+      let rs =
+            RuntimeScript
+              { runtimeScriptSource = "emit(doc['x'].value * params['factor'])",
+                runtimeScriptParams = Nothing,
+                runtimeScriptLang = Just "painless"
+              }
+      decode (encode rs) `shouldBe` Just rs
+
+    it "uses the lang wire key" $ do
+      let rs = RuntimeScript "doc['x'].value" Nothing (Just "expression")
+      lookupKey "lang" (toJSON rs) `shouldBe` Just (String "expression")
+
+  describe "RuntimeMapping JSON instances" $ do
+    it "round-trips type-only mapping" $ do
+      let rm = RuntimeMapping {runtimeMappingType = RuntimeTypeKeyword, runtimeMappingScript = Nothing}
+      decode (encode rm) `shouldBe` Just rm
+
+    it "round-trips mapping with script" $ do
+      let rm =
+            RuntimeMapping
+              { runtimeMappingType = RuntimeTypeLong,
+                runtimeMappingScript =
+                  Just
+                    RuntimeScript
+                      { runtimeScriptSource = "emit(doc['x'].value)",
+                        runtimeScriptParams = Nothing,
+                        runtimeScriptLang = Nothing
+                      }
+              }
+      decode (encode rm) `shouldBe` Just rm
+
+  describe "RuntimeMappings JSON instances" $ do
+    it "renders as a bare JSON object keyed by field name" $ do
+      let rms =
+            RuntimeMappings $
+              singleton
+                "day_of_week"
+                RuntimeMapping
+                  { runtimeMappingType = RuntimeTypeKeyword,
+                    runtimeMappingScript =
+                      Just
+                        RuntimeScript
+                          { runtimeScriptSource = "emit(doc['timestamp'].value.dayOfWeekEnum)",
+                            runtimeScriptParams = Nothing,
+                            runtimeScriptLang = Nothing
+                          }
+                  }
+      case toJSON rms of
+        Object o -> do
+          KM.member (K.fromText "day_of_week") o `shouldBe` True
+        _ -> error "expected object"
+
+    it "round-trips a single-entry map" $ do
+      let rms =
+            RuntimeMappings $
+              singleton "qoy" $
+                RuntimeMapping
+                  { runtimeMappingType = RuntimeTypeDouble,
+                    runtimeMappingScript = Nothing
+                  }
+      decode (encode rms) `shouldBe` Just rms
+
+  describe "Search body JSON: runtimeMappings field" $ do
+    let base = mkSearch Nothing Nothing :: Search
+
+    it "omits runtime_mappings when Nothing" $ do
+      hasKey "runtime_mappings" (toJSON base) `shouldBe` False
+
+    it "renders runtime_mappings when set" $ do
+      let s =
+            base
+              { runtimeMappings =
+                  Just $
+                    RuntimeMappings $
+                      singleton "day_of_week" $
+                        RuntimeMapping
+                          { runtimeMappingType = RuntimeTypeKeyword,
+                            runtimeMappingScript = Nothing
+                          }
+              }
+      hasKey "runtime_mappings" (toJSON s) `shouldBe` True
+
+    it "runtimeMappingsLens round-trips" $ do
+      let s = mkSearch Nothing Nothing & runtimeMappingsLens ?~ RuntimeMappings (singleton "x" (RuntimeMapping RuntimeTypeBoolean Nothing))
+      s ^. runtimeMappingsLens
+        `shouldBe` Just (RuntimeMappings (singleton "x" (RuntimeMapping RuntimeTypeBoolean Nothing)))
+
+-- ---------------------------------------------------------------------------
+-- bloodhound-04f.7.1.2: rescore
+-- ---------------------------------------------------------------------------
+
+specRescore :: Spec
+specRescore = do
+  describe "RescoreScoreMode JSON instances" $ do
+    it "renders every constructor as the expected string" $ do
+      toJSON RescoreScoreModeAvg `shouldBe` String "avg"
+      toJSON RescoreScoreModeMax `shouldBe` String "max"
+      toJSON RescoreScoreModeMin `shouldBe` String "min"
+      toJSON RescoreScoreModeTotal `shouldBe` String "total"
+      toJSON RescoreScoreModeMultiply `shouldBe` String "multiply"
+
+    it "FromJSON round-trips every constructor" $ do
+      decode (encode RescoreScoreModeAvg) `shouldBe` Just RescoreScoreModeAvg
+      decode (encode RescoreScoreModeMax) `shouldBe` Just RescoreScoreModeMax
+      decode (encode RescoreScoreModeMin) `shouldBe` Just RescoreScoreModeMin
+      decode (encode RescoreScoreModeTotal) `shouldBe` Just RescoreScoreModeTotal
+      decode (encode RescoreScoreModeMultiply) `shouldBe` Just RescoreScoreModeMultiply
+
+    it "FromJSON accepts sum as an alias for total" $ do
+      decode "\"sum\"" `shouldBe` Just RescoreScoreModeTotal
+
+  describe "RescoreQuery JSON instances" $ do
+    it "round-trips a minimal rescore query" $ do
+      let rq =
+            RescoreQuery
+              { rescoreQueryRescoreQuery = MatchAllQuery Nothing,
+                rescoreQueryQueryWeight = Nothing,
+                rescoreQueryRescoreQueryWeight = Nothing,
+                rescoreQueryScoreMode = Nothing
+              }
+      decode (encode rq) `shouldBe` Just rq
+
+    it "round-trips a fully-populated rescore query" $ do
+      let rq =
+            RescoreQuery
+              { rescoreQueryRescoreQuery = MatchAllQuery Nothing,
+                rescoreQueryQueryWeight = Just 0.7,
+                rescoreQueryRescoreQueryWeight = Just 1.2,
+                rescoreQueryScoreMode = Just RescoreScoreModeMax
+              }
+      decode (encode rq) `shouldBe` Just rq
+
+    it "uses the rescore_query wire key" $ do
+      lookupKey "rescore_query" (toJSON (RescoreQuery (MatchAllQuery Nothing) Nothing Nothing Nothing))
+        `shouldBe` Just (toJSON (MatchAllQuery Nothing :: Query))
+
+    it "uses the score_mode wire key" $ do
+      lookupKey "score_mode" (toJSON (RescoreQuery (MatchAllQuery Nothing) Nothing Nothing (Just RescoreScoreModeAvg)))
+        `shouldBe` Just (String "avg")
+
+  describe "Rescore JSON instances" $ do
+    it "round-trips a rescore clause" $ do
+      let r =
+            Rescore
+              { rescoreWindowSize = Just 100,
+                rescoreQueryBody =
+                  RescoreQuery
+                    { rescoreQueryRescoreQuery = MatchAllQuery Nothing,
+                      rescoreQueryQueryWeight = Just 0.5,
+                      rescoreQueryRescoreQueryWeight = Nothing,
+                      rescoreQueryScoreMode = Just RescoreScoreModeTotal
+                    }
+              }
+      decode (encode r) `shouldBe` Just r
+
+    it "uses the window_size wire key" $ do
+      lookupKey "window_size" (toJSON (Rescore (Just 50) (RescoreQuery (MatchAllQuery Nothing) Nothing Nothing Nothing)))
+        `shouldBe` Just (Number 50)
+
+    it "uses the query wire key" $ do
+      hasKey "query" (toJSON (Rescore Nothing (RescoreQuery (MatchAllQuery Nothing) Nothing Nothing Nothing)))
+        `shouldBe` True
+
+  describe "Search body JSON: rescore field" $ do
+    let base = mkSearch Nothing Nothing :: Search
+
+    it "omits rescore when Nothing" $ do
+      hasKey "rescore" (toJSON base) `shouldBe` False
+
+    it "renders rescore as a JSON array when set" $ do
+      let s =
+            base
+              { rescore =
+                  Just
+                    [ Rescore
+                        { rescoreWindowSize = Just 10,
+                          rescoreQueryBody =
+                            RescoreQuery
+                              { rescoreQueryRescoreQuery = MatchAllQuery Nothing,
+                                rescoreQueryQueryWeight = Nothing,
+                                rescoreQueryRescoreQueryWeight = Nothing,
+                                rescoreQueryScoreMode = Just RescoreScoreModeAvg
+                              }
+                        }
+                    ]
+              }
+          rendered = toJSON s
+          isRescoreArray = case lookupKey "rescore" rendered of
+            Just (Array _) -> True
+            _ -> False
+      isRescoreArray `shouldBe` True
+
+    it "rescoreLens round-trips" $ do
+      let clause = Rescore Nothing (RescoreQuery (MatchAllQuery Nothing) Nothing Nothing Nothing)
+          s = mkSearch Nothing Nothing & rescoreLens ?~ [clause]
+      s ^. rescoreLens `shouldBe` Just [clause]
+
+-- ---------------------------------------------------------------------------
+-- bloodhound-04f.7.1.3: collapse
+-- ---------------------------------------------------------------------------
+
+specCollapse :: Spec
+specCollapse = do
+  describe "CollapseInnerHits JSON instances" $ do
+    it "round-trips an empty config" $ do
+      let ih = CollapseInnerHits {collapseInnerHitsName = Nothing, collapseInnerHitsSize = Nothing, collapseInnerHitsFrom = Nothing, collapseInnerHitsCollapse = Nothing}
+      decode (encode ih) `shouldBe` Just ih
+
+    it "round-trips a populated config" $ do
+      let ih =
+            CollapseInnerHits
+              { collapseInnerHitsName = Just "latest_per_group",
+                collapseInnerHitsSize = Just 3,
+                collapseInnerHitsFrom = Just (From 0),
+                collapseInnerHitsCollapse = Nothing
+              }
+      decode (encode ih) `shouldBe` Just ih
+
+    it "uses the name and size wire keys" $ do
+      let ih = CollapseInnerHits {collapseInnerHitsName = Just "g1", collapseInnerHitsSize = Just 5, collapseInnerHitsFrom = Nothing, collapseInnerHitsCollapse = Nothing}
+      lookupKey "name" (toJSON ih) `shouldBe` Just (String "g1")
+      lookupKey "size" (toJSON ih) `shouldBe` Just (Number 5)
+
+  describe "Collapse JSON instances" $ do
+    it "round-trips a minimal collapse" $ do
+      let c =
+            Collapse
+              { collapseField = FieldName "category",
+                collapseInnerHits = Nothing,
+                collapseMaxConcurrentGroupSearches = Nothing
+              }
+      decode (encode c) `shouldBe` Just c
+
+    it "round-trips a populated collapse with inner_hits and max_concurrent" $ do
+      let c =
+            Collapse
+              { collapseField = FieldName "user.id",
+                collapseInnerHits =
+                  Just
+                    [ CollapseInnerHits
+                        { collapseInnerHitsName = Just "last_tweets",
+                          collapseInnerHitsSize = Just 5,
+                          collapseInnerHitsFrom = Nothing,
+                          collapseInnerHitsCollapse = Nothing
+                        }
+                    ],
+                collapseMaxConcurrentGroupSearches = Just 4
+              }
+      decode (encode c) `shouldBe` Just c
+
+    it "round-trips nested collapse inside inner_hits (ES-correct shape)" $ do
+      let innerCollapse =
+            Collapse
+              { collapseField = FieldName "user.id",
+                collapseInnerHits = Nothing,
+                collapseMaxConcurrentGroupSearches = Nothing
+              }
+          ih =
+            CollapseInnerHits
+              { collapseInnerHitsName = Just "by_location",
+                collapseInnerHitsSize = Just 3,
+                collapseInnerHitsFrom = Nothing,
+                collapseInnerHitsCollapse = Just innerCollapse
+              }
+          outer =
+            Collapse
+              { collapseField = FieldName "geo.country_name",
+                collapseInnerHits = Just [ih],
+                collapseMaxConcurrentGroupSearches = Nothing
+              }
+      decode (encode outer) `shouldBe` Just outer
+
+    it "uses the field wire key" $ do
+      lookupKey "field" (toJSON (Collapse (FieldName "host.name") Nothing Nothing))
+        `shouldBe` Just (String "host.name")
+
+    it "uses the max_concurrent_group_searches wire key" $ do
+      lookupKey "max_concurrent_group_searches" (toJSON (Collapse (FieldName "x") Nothing (Just 8)))
+        `shouldBe` Just (Number 8)
+
+  describe "Search body JSON: collapse field" $ do
+    let base = mkSearch Nothing Nothing :: Search
+
+    it "omits collapse when Nothing" $ do
+      hasKey "collapse" (toJSON base) `shouldBe` False
+
+    it "renders collapse when set" $ do
+      let s = base {collapse = Just (Collapse (FieldName "user.id") Nothing Nothing)}
+      hasKey "collapse" (toJSON s) `shouldBe` True
+
+    it "collapseLens round-trips" $ do
+      let c = Collapse (FieldName "x") Nothing Nothing
+          s = mkSearch Nothing Nothing & collapseLens ?~ c
+      s ^. collapseLens `shouldBe` Just c

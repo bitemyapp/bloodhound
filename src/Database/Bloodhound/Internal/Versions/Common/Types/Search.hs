@@ -31,6 +31,23 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     TrackSortScores,
     unpackId,
 
+    -- * Search body: runtime mappings (.7.1.1)
+    RuntimeType (..),
+    RuntimeScript (..),
+    RuntimeMapping (..),
+    RuntimeMappings (..),
+    runtimeTypeText,
+
+    -- * Search body: rescore (.7.1.2)
+    RescoreScoreMode (..),
+    RescoreQuery (..),
+    Rescore (..),
+    rescoreScoreModeText,
+
+    -- * Search body: collapse (.7.1.3)
+    Collapse (..),
+    CollapseInnerHits (..),
+
     -- * Optics
     tookLens,
     timedOutLens,
@@ -59,6 +76,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     statsLens,
     searchPipelineLens,
     storedFieldsLens,
+    runtimeMappingsLens,
+    rescoreLens,
+    collapseLens,
     soAllowNoIndicesLens,
     soExpandWildcardsLens,
     soIgnoreUnavailableLens,
@@ -165,7 +185,32 @@ data Search = Search
     -- 'fields' for new code. Note: an empty list is elided by the
     -- renderer ('omitNulls') and is byte-for-byte indistinguishable
     -- from 'Nothing' on the wire.
-    storedFields :: Maybe [FieldName]
+    storedFields :: Maybe [FieldName],
+    -- | Runtime field definitions evaluated at query time. Renders the
+    -- top-level @\"runtime_mappings\"@ body field as a JSON object keyed
+    -- by field name. See the
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/runtime-search-request.html ES docs>.
+    --
+    -- /Warning/: OpenSearch does not accept @runtime_mappings@ in the
+    -- search body — runtime fields are configured via the index mappings
+    -- endpoint instead. Setting this field on an OpenSearch backend will
+    -- be rejected by the server. The field is included in the common
+    -- record for caller convenience; backend-aware gating is tracked as a
+    -- follow-up. Same gating prose as 'searchPipeline' and
+    -- 'soCancelAfterTimeInterval'.
+    runtimeMappings :: Maybe RuntimeMappings,
+    -- | Multi-level rescoring. Renders the top-level @\"rescore\"@ body
+    -- field as a JSON array of 'Rescore' clauses. See the
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-api-body-rescore ES docs>
+    -- and the
+    -- <https://docs.opensearch.org/latest/api-reference/search/ OpenSearch docs>.
+    rescore :: Maybe [Rescore],
+    -- | Field collapsing for result grouping. Renders the top-level
+    -- @\"collapse\"@ body field. See the
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/collapse-search-results.html ES docs>
+    -- and the
+    -- <https://docs.opensearch.org/latest/search-plugins/collapse/ OpenSearch docs>.
+    collapse :: Maybe Collapse
   }
   deriving stock (Eq, Show)
 
@@ -200,6 +245,9 @@ instance ToJSON Search where
         sStats
         sSearchPipeline
         sStoredFields
+        sRuntimeMappings
+        sRescore
+        sCollapse
       ) =
       omitNulls
         [ "query" .= querySlot,
@@ -226,7 +274,10 @@ instance ToJSON Search where
           "terminate_after" .= sTerminateAfter,
           "stats" .= sStats,
           "search_pipeline" .= sSearchPipeline,
-          "stored_fields" .= sStoredFields
+          "stored_fields" .= sStoredFields,
+          "runtime_mappings" .= sRuntimeMappings,
+          "rescore" .= sRescore,
+          "collapse" .= sCollapse
         ]
       where
         -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
@@ -520,6 +571,15 @@ searchPipelineLens = lens searchPipeline (\x y -> x {searchPipeline = y})
 storedFieldsLens :: Lens' Search (Maybe [FieldName])
 storedFieldsLens = lens storedFields (\x y -> x {storedFields = y})
 
+runtimeMappingsLens :: Lens' Search (Maybe RuntimeMappings)
+runtimeMappingsLens = lens runtimeMappings (\x y -> x {runtimeMappings = y})
+
+rescoreLens :: Lens' Search (Maybe [Rescore])
+rescoreLens = lens rescore (\x y -> x {rescore = y})
+
+collapseLens :: Lens' Search (Maybe Collapse)
+collapseLens = lens collapse (\x y -> x {collapse = y})
+
 -- | Top-level @track_total_hits@ body field. Elasticsearch and OpenSearch
 -- accept three shapes for this field: a boolean (@true@ = exact count,
 -- @false@ = skip counting) or a positive integer (accurate up to @N@,
@@ -751,3 +811,256 @@ instance FromJSON DocvalueField where
   parseJSON (String fn) = pure $ DocvalueFieldName $ FieldName fn
   parseJSON (Object o) = DocvalueFieldNameAndFormat <$> o .: "field" <*> o .: "format"
   parseJSON _ = empty
+
+-- ---------------------------------------------------------------------------
+-- Search body: runtime mappings (.7.1.1)
+-- ---------------------------------------------------------------------------
+
+-- | Runtime field type for a 'RuntimeMapping'. Both Elasticsearch and
+-- OpenSearch (via the mappings endpoint) accept the same six types.
+data RuntimeType
+  = RuntimeTypeBoolean
+  | RuntimeTypeDate
+  | RuntimeTypeDouble
+  | RuntimeTypeKeyword
+  | RuntimeTypeLong
+  | RuntimeTypeIP
+  deriving stock (Eq, Show)
+
+-- | Wire rendering of a 'RuntimeType' value (single source of truth for
+-- both 'ToJSON' and 'FromJSON').
+runtimeTypeText :: RuntimeType -> Text
+runtimeTypeText RuntimeTypeBoolean = "boolean"
+runtimeTypeText RuntimeTypeDate = "date"
+runtimeTypeText RuntimeTypeDouble = "double"
+runtimeTypeText RuntimeTypeKeyword = "keyword"
+runtimeTypeText RuntimeTypeLong = "long"
+runtimeTypeText RuntimeTypeIP = "ip"
+
+instance ToJSON RuntimeType where
+  toJSON = String . runtimeTypeText
+
+instance FromJSON RuntimeType where
+  parseJSON (String "boolean") = pure RuntimeTypeBoolean
+  parseJSON (String "date") = pure RuntimeTypeDate
+  parseJSON (String "double") = pure RuntimeTypeDouble
+  parseJSON (String "keyword") = pure RuntimeTypeKeyword
+  parseJSON (String "long") = pure RuntimeTypeLong
+  parseJSON (String "ip") = pure RuntimeTypeIP
+  parseJSON _ = empty
+
+-- | A Painless \/ expression script that computes the runtime field value.
+data RuntimeScript = RuntimeScript
+  { runtimeScriptSource :: Text,
+    runtimeScriptParams :: Maybe (HM.HashMap Text Value),
+    runtimeScriptLang :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RuntimeScript where
+  toJSON RuntimeScript {..} =
+    omitNulls
+      [ "source" .= runtimeScriptSource,
+        "params" .= runtimeScriptParams,
+        "lang" .= runtimeScriptLang
+      ]
+
+instance FromJSON RuntimeScript where
+  parseJSON = withObject "RuntimeScript" $ \o ->
+    RuntimeScript
+      <$> o
+        .: "source"
+      <*> o
+        .:? "params"
+      <*> o
+        .:? "lang"
+
+-- | Definition of a single runtime field: its type and optional script.
+data RuntimeMapping = RuntimeMapping
+  { runtimeMappingType :: RuntimeType,
+    runtimeMappingScript :: Maybe RuntimeScript
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RuntimeMapping where
+  toJSON RuntimeMapping {..} =
+    omitNulls
+      [ "type" .= runtimeMappingType,
+        "script" .= runtimeMappingScript
+      ]
+
+instance FromJSON RuntimeMapping where
+  parseJSON = withObject "RuntimeMapping" $ \o ->
+    RuntimeMapping
+      <$> o
+        .: "type"
+      <*> o
+        .:? "script"
+
+-- | A map of field name to 'RuntimeMapping'. Renders as a bare JSON object
+-- (not wrapped in a key) so that it can be placed directly under the
+-- @\"runtime_mappings\"@ body field.
+newtype RuntimeMappings = RuntimeMappings (HM.HashMap Text RuntimeMapping)
+  deriving stock (Eq, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+-- ---------------------------------------------------------------------------
+-- Search body: rescore (.7.1.2)
+-- ---------------------------------------------------------------------------
+
+-- | Score combination mode for a 'RescoreQuery'. Controls how the original
+-- query score and the rescore query score are merged.
+data RescoreScoreMode
+  = RescoreScoreModeAvg
+  | RescoreScoreModeMax
+  | RescoreScoreModeMin
+  | RescoreScoreModeTotal
+  | RescoreScoreModeMultiply
+  deriving stock (Eq, Show)
+
+-- | Wire rendering of a 'RescoreScoreMode'.
+rescoreScoreModeText :: RescoreScoreMode -> Text
+rescoreScoreModeText RescoreScoreModeAvg = "avg"
+rescoreScoreModeText RescoreScoreModeMax = "max"
+rescoreScoreModeText RescoreScoreModeMin = "min"
+rescoreScoreModeText RescoreScoreModeTotal = "total"
+rescoreScoreModeText RescoreScoreModeMultiply = "multiply"
+
+instance ToJSON RescoreScoreMode where
+  toJSON = String . rescoreScoreModeText
+
+instance FromJSON RescoreScoreMode where
+  parseJSON (String "avg") = pure RescoreScoreModeAvg
+  parseJSON (String "max") = pure RescoreScoreModeMax
+  parseJSON (String "min") = pure RescoreScoreModeMin
+  parseJSON (String "total") = pure RescoreScoreModeTotal
+  -- ES accepts "sum" as an alias for "total"
+  parseJSON (String "sum") = pure RescoreScoreModeTotal
+  parseJSON (String "multiply") = pure RescoreScoreModeMultiply
+  parseJSON _ = empty
+
+-- | The rescore query body. Lives under the @\"query\"@ key of a 'Rescore'
+-- clause.
+data RescoreQuery = RescoreQuery
+  { rescoreQueryRescoreQuery :: Query,
+    rescoreQueryQueryWeight :: Maybe Double,
+    rescoreQueryRescoreQueryWeight :: Maybe Double,
+    rescoreQueryScoreMode :: Maybe RescoreScoreMode
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RescoreQuery where
+  toJSON RescoreQuery {..} =
+    omitNulls
+      [ "rescore_query" .= rescoreQueryRescoreQuery,
+        "query_weight" .= rescoreQueryQueryWeight,
+        "rescore_query_weight" .= rescoreQueryRescoreQueryWeight,
+        "score_mode" .= rescoreQueryScoreMode
+      ]
+
+instance FromJSON RescoreQuery where
+  parseJSON = withObject "RescoreQuery" $ \o ->
+    RescoreQuery
+      <$> o
+        .: "rescore_query"
+      <*> o
+        .:? "query_weight"
+      <*> o
+        .:? "rescore_query_weight"
+      <*> o
+        .:? "score_mode"
+
+-- | A single rescore clause. The top-level @\"rescore\"@ body field is a
+-- JSON array of these.
+data Rescore = Rescore
+  { rescoreWindowSize :: Maybe Int,
+    rescoreQueryBody :: RescoreQuery
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON Rescore where
+  toJSON Rescore {..} =
+    omitNulls
+      [ "window_size" .= rescoreWindowSize,
+        "query" .= rescoreQueryBody
+      ]
+
+instance FromJSON Rescore where
+  parseJSON = withObject "Rescore" $ \o ->
+    Rescore
+      <$> o
+        .:? "window_size"
+      <*> o
+        .: "query"
+
+-- ---------------------------------------------------------------------------
+-- Search body: collapse (.7.1.3)
+-- ---------------------------------------------------------------------------
+
+-- | Configuration for returning inner hits within a collapsed group.
+-- Mirrors a subset of the top-level 'Search' hit options. Distinct from
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Query"'s @InnerHits@
+-- (used by nested queries) which only carries @from@ and @size@; a future
+-- refactor could unify the two.
+--
+-- The @sort@ option is not yet modelled here because 'SortSpec' lacks a
+-- 'FromJSON' instance; add it once the Sort module is made round-trippable.
+data CollapseInnerHits = CollapseInnerHits
+  { collapseInnerHitsName :: Maybe Text,
+    collapseInnerHitsSize :: Maybe Int,
+    collapseInnerHitsFrom :: Maybe From,
+    -- | Second-level collapse applied to this inner_hits group. Per the
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/collapse-search-results.html ES docs>,
+    -- nested collapse lives inside @inner_hits@, not at the top level.
+    collapseInnerHitsCollapse :: Maybe Collapse
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON CollapseInnerHits where
+  toJSON CollapseInnerHits {..} =
+    omitNulls
+      [ "name" .= collapseInnerHitsName,
+        "size" .= collapseInnerHitsSize,
+        "from" .= collapseInnerHitsFrom,
+        "collapse" .= collapseInnerHitsCollapse
+      ]
+
+instance FromJSON CollapseInnerHits where
+  parseJSON = withObject "CollapseInnerHits" $ \o ->
+    CollapseInnerHits
+      <$> o
+        .:? "name"
+      <*> o
+        .:? "size"
+      <*> o
+        .:? "from"
+      <*> o
+        .:? "collapse"
+
+-- | Field collapsing groups results by a field value, returning only the
+-- top-ranked document per group. Second-level collapse is configured on
+-- 'collapseInnerHits', not here (per the ES wire format).
+data Collapse = Collapse
+  { collapseField :: FieldName,
+    collapseInnerHits :: Maybe [CollapseInnerHits],
+    collapseMaxConcurrentGroupSearches :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON Collapse where
+  toJSON Collapse {..} =
+    omitNulls
+      [ "field" .= collapseField,
+        "inner_hits" .= collapseInnerHits,
+        "max_concurrent_group_searches" .= collapseMaxConcurrentGroupSearches
+      ]
+
+instance FromJSON Collapse where
+  parseJSON = withObject "Collapse" $ \o ->
+    Collapse
+      <$> o
+        .: "field"
+      <*> o
+        .:? "inner_hits"
+      <*> o
+        .:? "max_concurrent_group_searches"
