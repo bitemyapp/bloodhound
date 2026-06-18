@@ -1,12 +1,12 @@
-{-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
 module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM where
 
-import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
+import Database.Bloodhound.Internal.Utils.Imports
 
 -- | 'ISMPolicy' is a wrapper around a JSON value representing the policy definition.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
@@ -29,7 +29,8 @@ instance FromJSON PutISMPolicyResponse where
     putISMPolicyResponseVersion <- v .: "_version"
     putISMPolicyResponsePrimaryTerm <- v .: "_primary_term"
     putISMPolicyResponseSeqNo <- v .: "_seq_no"
-    putISMPolicyResponsePolicy <- v .: "policy"
+    envelope <- v .: "policy"
+    putISMPolicyResponsePolicy <- envelope .: "policy"
     return PutISMPolicyResponse {..}
 
 instance ToJSON PutISMPolicyResponse where
@@ -39,5 +40,5 @@ instance ToJSON PutISMPolicyResponse where
         "_version" .= putISMPolicyResponseVersion,
         "_primary_term" .= putISMPolicyResponsePrimaryTerm,
         "_seq_no" .= putISMPolicyResponseSeqNo,
-        "policy" .= putISMPolicyResponsePolicy
+        "policy" .= object ["policy" .= putISMPolicyResponsePolicy]
       ]

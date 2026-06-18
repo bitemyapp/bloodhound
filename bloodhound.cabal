@@ -98,7 +98,9 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Paths_bloodhound
   autogen-modules:
@@ -148,6 +150,7 @@ test-suite bloodhound-tests
       Test.DocumentsSpec
       Test.HighlightsSpec
       Test.IndicesSpec
+      Test.ISMSpec
       Test.JSONSpec
       Test.ClusterHealthSpec
       Test.ClusterStateSpec

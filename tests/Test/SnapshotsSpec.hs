@@ -5,6 +5,7 @@
 
 module Test.SnapshotsSpec (spec) where
 
+import Control.Monad.Catch (MonadMask, bracket, bracket_, finally)
 import qualified Data.Aeson.KeyMap as X
 import qualified Data.List as L
 import qualified Data.Text as T

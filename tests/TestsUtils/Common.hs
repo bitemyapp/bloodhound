@@ -4,17 +4,16 @@
 
 module TestsUtils.Common where
 
+import Control.Exception (SomeException, try)
 import qualified Data.List as L
 import qualified Data.Map as M
 import qualified Data.Text as T
 import qualified Data.Versions as Versions
-import Control.Exception (try, SomeException)
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Lens.Micro (toListOf)
 import qualified Network.HTTP.Types.Status as NHTS
 import System.Environment (lookupEnv)
 import TestsUtils.Import
-
-import Database.Bloodhound.Client.Cluster (BackendType(..))
 
 testServer :: IO Server
 testServer = do
@@ -318,8 +317,14 @@ is v = getServerVersion >>= \x -> return $ x == v
 esOnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
 esOnlyIT = withMajorVersionIT (>= 6)
 
+os1OnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
+os1OnlyIT = withMajorVersionIT (== 1)
+
 os2OnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
 os2OnlyIT = withMajorVersionIT (== 2)
+
+os3OnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
+os3OnlyIT = withMajorVersionIT (== 3)
 
 withMajorVersionIT :: (HasCallStack, Example a) => (Word -> Bool) -> IO (String -> a -> SpecWith (Arg a))
 withMajorVersionIT p = do
@@ -340,7 +345,7 @@ fetchMajorVersion =
 -- | Returns Nothing if server is unreachable or unknown
 detectBackendType :: IO (Maybe BackendType)
 detectBackendType = do
-  result <- Control.Exception.try :: IO (Either Control.Exception.SomeException NodesInfo) $ withTestEnv $ performBHRequest $ getNodesInfo LocalNode
+  result <- Control.Exception.try (withTestEnv $ performBHRequest $ getNodesInfo LocalNode) :: IO (Either Control.Exception.SomeException NodesInfo)
   case result of
     Left _ -> pure Nothing
     Right nodesResponse -> do
@@ -357,12 +362,13 @@ detectBackendType = do
 
 -- | Run spec only if current backend matches one of the supported backends.
 -- | If not, all tests are marked pending with an informative message.
-backendSpecific :: HasCallStack => [BackendType] -> SpecWith a -> SpecWith a
+backendSpecific :: (HasCallStack) => [BackendType] -> SpecWith a -> SpecWith a
 backendSpecific supported spec = do
   detected <- runIO detectBackendType
   case detected of
-    Just backend | backend `elem` supported ->
-      spec
+    Just backend
+      | backend `elem` supported ->
+          spec
     Just other ->
       before_ (pendingWith $ "Requires " <> formatBackends supported <> " but running on " <> show other) spec
     Nothing ->

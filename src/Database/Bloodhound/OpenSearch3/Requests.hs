@@ -8,11 +8,13 @@ module Database.Bloodhound.OpenSearch3.Requests
     closePointInTime,
     neuralSearch,
     knnSearch,
+    putISMPolicy,
   )
 where
 
 import Data.Aeson
 import Data.Aeson.Text (encodeToLazyText)
+import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
@@ -79,3 +81,13 @@ knnSearch indexName knnQuery search =
   where
     endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
     knnJSON = TL.toStrict $ encodeToLazyText knnQuery
+
+-- | 'putISMPolicy' creates or updates an ISM policy.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicy ::
+  Text ->
+  ISMPolicy ->
+  BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicy policyName policy =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", policyName]) (encode policy)

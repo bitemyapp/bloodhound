@@ -4,6 +4,7 @@
 
 module Test.IndicesSpec where
 
+import Control.Exception (finally)
 import qualified Data.List as L
 import qualified Data.Map as M
 import TestsUtils.Common

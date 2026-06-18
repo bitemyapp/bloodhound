@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch3.Client
     neuralSearchByIndices,
     neuralSearchByIndex,
     knnSearch,
+    putISMPolicy,
   )
 where
 
@@ -18,6 +19,7 @@ import Control.Monad
 import Data.Aeson
 import Data.Aeson.Text (encodeToLazyText)
 import Data.Monoid
+import Data.Text (Text)
 import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
@@ -136,3 +138,12 @@ knnSearch indexName knnQuery search =
   where
     endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
     knnJSON = TL.toStrict $ encodeToLazyText knnQuery
+
+-- | 'putISMPolicy' creates or updates an ISM policy.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Text ->
+  ISMPolicy ->
+  m (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicy policyName policy = performBHRequest $ Requests.putISMPolicy policyName policy

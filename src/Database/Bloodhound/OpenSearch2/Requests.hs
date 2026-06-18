@@ -1,14 +1,17 @@
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 module Database.Bloodhound.OpenSearch2.Requests
   ( module Reexport,
     openPointInTime,
     closePointInTime,
+    putISMPolicy,
   )
 where
 
 import Data.Aeson
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
@@ -38,3 +41,13 @@ closePointInTime ::
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_search", "point_in_time"] (encode q)
+
+-- | 'putISMPolicy' creates or updates an ISM policy.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicy ::
+  Text ->
+  ISMPolicy ->
+  BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicy policyName policy =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", policyName]) (encode policy)

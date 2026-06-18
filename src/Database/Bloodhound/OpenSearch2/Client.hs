@@ -8,12 +8,14 @@ module Database.Bloodhound.OpenSearch2.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    putISMPolicy,
   )
 where
 
 import Control.Monad
 import Data.Aeson
 import Data.Monoid
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
@@ -94,3 +96,12 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
+
+-- | 'putISMPolicy' creates or updates an ISM policy.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Text ->
+  ISMPolicy ->
+  m (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicy policyName policy = performBHRequest $ Requests.putISMPolicy policyName policy
