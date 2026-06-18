@@ -117,6 +117,87 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
       encode KnnEngineLucene `shouldBe` "\"lucene\""
       decode "\"faiss\"" `shouldBe` Just (KnnEngineFaiss :: OpenSearchKnnEngine)
 
+  describe "OpenSearchKnnQuery radial-search variants" $ do
+    it "max_distance variant emits max_distance and no k in the clause body" $ do
+      let clause = mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 1.5
+      let json = encode clause
+      json `shouldSatisfy` hasKey "knn"
+      json `shouldSatisfy` hasKnnNestedUnderField vectorField
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode json))
+      KM.lookup "max_distance" knnDict `shouldBe` Just (Number 1.5)
+      knnDict `shouldSatisfy` not . KM.member "k"
+      knnDict `shouldSatisfy` not . KM.member "min_score"
+
+    it "min_score variant emits min_score and no k in the clause body" $ do
+      let clause = mkOpenSearchKnnQueryByMinScore vectorField queryVector 0.8
+      let json = encode clause
+      json `shouldSatisfy` hasKey "knn"
+      json `shouldSatisfy` hasKnnNestedUnderField vectorField
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode json))
+      KM.lookup "min_score" knnDict `shouldBe` Just (Number 0.8)
+      knnDict `shouldSatisfy` not . KM.member "k"
+      knnDict `shouldSatisfy` not . KM.member "max_distance"
+
+    it "k variant still emits k (regression)" $ do
+      let clause = mkOpenSearchKnnQuery vectorField queryVector 3
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
+      KM.lookup "k" knnDict `shouldBe` Just (Number 3)
+      knnDict `shouldSatisfy` not . KM.member "max_distance"
+      knnDict `shouldSatisfy` not . KM.member "min_score"
+
+    it "preserves optional fields on the max_distance variant" $ do
+      let clause =
+            (mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 1.5)
+              { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
+                osknnBoost = Just 1.2,
+                osknnMethodParameters =
+                  Just $
+                    OpenSearchKnnMethodParameters
+                      { osknnEfSearch = Just 100,
+                        osknnNprobes = Nothing
+                      }
+              }
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
+      KM.lookup "max_distance" knnDict `shouldBe` Just (Number 1.5)
+      knnDict `shouldSatisfy` KM.member "filter"
+      knnDict `shouldSatisfy` KM.member "boost"
+      knnDict `shouldSatisfy` KM.member "method_parameters"
+
+    it "round-trips a minimal max_distance query" $ do
+      let clause = mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 1.5
+      decode (encode clause) `shouldBe` Just clause
+
+    it "round-trips a fully-populated min_score query" $ do
+      let clause =
+            (mkOpenSearchKnnQueryByMinScore vectorField queryVector 0.8)
+              { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
+                osknnBoost = Just 1.2,
+                osknnMethodParameters =
+                  Just $
+                    OpenSearchKnnMethodParameters
+                      { osknnEfSearch = Nothing,
+                        osknnNprobes = Just 10
+                      }
+              }
+      decode (encode clause) `shouldBe` Just clause
+
+    it "FromJSON picks KnnTerminationByK / ByMaxDistance / ByMinScore by present key" $ do
+      decode (encode (object ["k" .= Number 3]))
+        `shouldBe` Just (KnnTerminationByK 3 :: OpenSearchKnnQueryTermination)
+      decode (encode (object ["max_distance" .= Number 1.5]))
+        `shouldBe` Just (KnnTerminationByMaxDistance 1.5 :: OpenSearchKnnQueryTermination)
+      decode (encode (object ["min_score" .= Number 0.8]))
+        `shouldBe` Just (KnnTerminationByMinScore 0.8 :: OpenSearchKnnQueryTermination)
+
+    it "ToJSON OpenSearchKnnQueryTermination emits the single expected key" $ do
+      encode (KnnTerminationByK 3) `shouldBe` "{\"k\":3}"
+      encode (KnnTerminationByMaxDistance 1.5) `shouldBe` "{\"max_distance\":1.5}"
+      encode (KnnTerminationByMinScore 0.8) `shouldBe` "{\"min_score\":0.8}"
+
+    it "rejects a termination object with none of the expected keys" $ do
+      let v = encode (object ["other" .= Number 1])
+      decode v `shouldBe` (Nothing :: Maybe OpenSearchKnnQueryTermination)
+
   describe "Search.osKnnBody integration" $ do
     it "when osKnnBody is set, emits it under the top-level query slot" $ do
       let clause = mkOpenSearchKnnQuery vectorField queryVector 3
@@ -174,6 +255,24 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
                   { osknnBoost = Just 1.0,
                     osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing))
                   }
+          searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
+          let topHit = headMay $ hits $ searchHits searchResult
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+
+      it "radial search by max_distance returns the nearest neighbour" $
+        withTestEnv $ do
+          insertOsKnnData
+          let search = mkSearch Nothing Nothing
+              clause = mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 2.0
+          searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
+          let topHit = headMay $ hits $ searchHits searchResult
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+
+      it "radial search by min_score returns the nearest neighbour" $
+        withTestEnv $ do
+          insertOsKnnData
+          let search = mkSearch Nothing Nothing
+              clause = mkOpenSearchKnnQueryByMinScore vectorField queryVector 0.5
           searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
           let topHit = headMay $ hits $ searchHits searchResult
           liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")

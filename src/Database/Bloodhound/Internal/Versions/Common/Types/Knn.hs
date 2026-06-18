@@ -11,9 +11,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Knn
 
     -- * OpenSearch k-NN
     OpenSearchKnnQuery (..),
+    OpenSearchKnnQueryTermination (..),
     OpenSearchKnnMethodParameters (..),
     OpenSearchKnnEngine (..),
     mkOpenSearchKnnQuery,
+    mkOpenSearchKnnQueryByMaxDistance,
+    mkOpenSearchKnnQueryByMinScore,
   )
 where
 
@@ -222,20 +225,62 @@ instance FromJSON OpenSearchKnnMethodParameters where
 -- the ES 'KnnQuery' which lives at the top-level @\"knn\"@ array — OpenSearch
 -- nests the kNN clause inside @query@ with the field name as the dict key.
 --
--- Scope note: this type covers the k-based search shape only. Radial search
--- variants (max_distance / min_score, mutually exclusive with k) are tracked
--- in bead @bloodhound-hg7@.
+-- The termination strategy is encoded by 'osknnTermination': k-based, radial
+-- @max_distance@ (L2 \/ cosine space), or radial @min_score@ (inner product
+-- space). The three are mutually exclusive by construction on the encode
+-- path because OpenSearch rejects requests carrying more than one of them
+-- with
 --
--- See <https://docs.opensearch.org/latest/search-plugins/knn/search/>.
+-- > "requires exactly one of k, distance or score"
+--
+-- See 'mkOpenSearchKnnQuery' for the k-based smart constructor and
+-- 'mkOpenSearchKnnQueryByMaxDistance' \/ 'mkOpenSearchKnnQueryByMinScore'
+-- for the radial variants.
+--
+-- See <https://docs.opensearch.org/latest/search-plugins/knn/search/>
+-- and <https://docs.opensearch.org/latest/search-plugins/knn/radial-search/>.
 data OpenSearchKnnQuery = OpenSearchKnnQuery
   { osknnField :: FieldName,
     osknnVector :: [Double],
-    osknnK :: Int,
+    osknnTermination :: OpenSearchKnnQueryTermination,
     osknnFilter :: Maybe Filter,
     osknnBoost :: Maybe Double,
     osknnMethodParameters :: Maybe OpenSearchKnnMethodParameters
   }
   deriving stock (Eq, Show)
+
+-- | Termination strategy for an 'OpenSearchKnnQuery'. OpenSearch kNN exposes
+-- three mutually exclusive shapes:
+--
+-- * 'KnnTerminationByK' — top-k nearest neighbours (the classic shape).
+-- * 'KnnTerminationByMaxDistance' — radial search in L2 \/ cosine space:
+--   return every vector whose distance to the query vector is @<= max_distance@.
+-- * 'KnnTerminationByMinScore' — radial search in inner product space:
+--   return every vector whose similarity score is @>= min_score@.
+--
+-- Sending more than one of these in the same clause fails at query time with
+-- @requires exactly one of k, distance or score@; the sum type makes that
+-- constraint unrepresentable by construction on the encode path.
+--
+-- See <https://docs.opensearch.org/latest/search-plugins/knn/radial-search/>.
+data OpenSearchKnnQueryTermination
+  = KnnTerminationByK Int
+  | KnnTerminationByMaxDistance Double
+  | KnnTerminationByMinScore Double
+  deriving stock (Eq, Show)
+
+instance ToJSON OpenSearchKnnQueryTermination where
+  toJSON (KnnTerminationByK k) = object ["k" .= k]
+  toJSON (KnnTerminationByMaxDistance d) = object ["max_distance" .= d]
+  toJSON (KnnTerminationByMinScore s) = object ["min_score" .= s]
+
+instance FromJSON OpenSearchKnnQueryTermination where
+  parseJSON = withObject "OpenSearchKnnQueryTermination" $ \o ->
+    (KnnTerminationByK <$> o .: "k")
+      <|> (KnnTerminationByMaxDistance <$> o .: "max_distance")
+      <|> (KnnTerminationByMinScore <$> o .: "min_score")
+      <|> fail
+        "OpenSearchKnnQueryTermination: expected exactly one of k, max_distance, min_score"
 
 -- | Smart constructor for 'OpenSearchKnnQuery' that defaults every optional
 -- field to 'Nothing'. Preferred over the positional constructor.
@@ -248,7 +293,45 @@ mkOpenSearchKnnQuery field vector k =
   OpenSearchKnnQuery
     { osknnField = field,
       osknnVector = vector,
-      osknnK = k,
+      osknnTermination = KnnTerminationByK k,
+      osknnFilter = Nothing,
+      osknnBoost = Nothing,
+      osknnMethodParameters = Nothing
+    }
+
+-- | Smart constructor for the radial-search 'OpenSearchKnnQuery' variant
+-- (@max_distance@, L2 \/ cosine space). Defaults every optional field to
+-- 'Nothing'. Mutually exclusive with k at the OpenSearch query level —
+-- enforced here by the 'OpenSearchKnnQueryTermination' sum.
+mkOpenSearchKnnQueryByMaxDistance ::
+  FieldName ->
+  [Double] ->
+  Double ->
+  OpenSearchKnnQuery
+mkOpenSearchKnnQueryByMaxDistance field vector maxDistance =
+  OpenSearchKnnQuery
+    { osknnField = field,
+      osknnVector = vector,
+      osknnTermination = KnnTerminationByMaxDistance maxDistance,
+      osknnFilter = Nothing,
+      osknnBoost = Nothing,
+      osknnMethodParameters = Nothing
+    }
+
+-- | Smart constructor for the radial-search 'OpenSearchKnnQuery' variant
+-- (@min_score@, inner product space). Defaults every optional field to
+-- 'Nothing'. Mutually exclusive with k at the OpenSearch query level —
+-- enforced here by the 'OpenSearchKnnQueryTermination' sum.
+mkOpenSearchKnnQueryByMinScore ::
+  FieldName ->
+  [Double] ->
+  Double ->
+  OpenSearchKnnQuery
+mkOpenSearchKnnQueryByMinScore field vector minScore =
+  OpenSearchKnnQuery
+    { osknnField = field,
+      osknnVector = vector,
+      osknnTermination = KnnTerminationByMinScore minScore,
       osknnFilter = Nothing,
       osknnBoost = Nothing,
       osknnMethodParameters = Nothing
@@ -258,6 +341,15 @@ mkOpenSearchKnnQuery field vector k =
 -- object key.
 fieldNameKey :: FieldName -> AK.Key
 fieldNameKey (FieldName t) = AK.fromText t
+
+-- | Flatten an 'OpenSearchKnnQueryTermination' into the single Aeson pair
+-- that lives alongside the other clause-body fields. Used by the
+-- 'OpenSearchKnnQuery' ToJSON instance so that @k@ \/ @max_distance@ \/
+-- @min_score@ appear at the same level as @vector@, @filter@, etc.
+terminationPair :: OpenSearchKnnQueryTermination -> (AK.Key, Value)
+terminationPair (KnnTerminationByK k) = ("k", toJSON k)
+terminationPair (KnnTerminationByMaxDistance d) = ("max_distance", toJSON d)
+terminationPair (KnnTerminationByMinScore s) = ("min_score", toJSON s)
 
 instance ToJSON OpenSearchKnnQuery where
   toJSON OpenSearchKnnQuery {..} =
@@ -271,7 +363,7 @@ instance ToJSON OpenSearchKnnQuery where
       clauseBody =
         omitNulls
           [ "vector" .= osknnVector,
-            "k" .= osknnK,
+            terminationPair osknnTermination,
             "filter" .= osknnFilter,
             "boost" .= osknnBoost,
             "method_parameters" .= osknnMethodParameters
@@ -289,7 +381,7 @@ instance FromJSON OpenSearchKnnQuery where
           "OpenSearchKnnQuery clause body"
           ( \clause -> do
               fieldVector <- clause .:? "vector" .!= []
-              fieldK <- clause .: "k"
+              fieldTermination <- parseJSON (Object clause)
               fieldFilter <- clause .:? "filter"
               fieldBoost <- clause .:? "boost"
               fieldMethod <- clause .:? "method_parameters"
@@ -297,7 +389,7 @@ instance FromJSON OpenSearchKnnQuery where
                 OpenSearchKnnQuery
                   (FieldName (AK.toText fieldKey))
                   fieldVector
-                  fieldK
+                  fieldTermination
                   fieldFilter
                   fieldBoost
                   fieldMethod
