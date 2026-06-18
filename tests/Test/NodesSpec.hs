@@ -1,7 +1,10 @@
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
 module Test.NodesSpec (spec) where
 
+import Data.Aeson (decode)
+import Test.Hspec (Spec, describe, it, shouldBe)
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
@@ -25,3 +28,22 @@ spec = do
         -- parsing. Node stats is so variable, there's not much I can
         -- assert here.
         liftIO $ length nodesStats `shouldBe` 1
+
+  describe "ThreadPoolType FromJSON" $ do
+    it "parses \"resizable\" as ThreadPoolResizable" $
+      decode "\"resizable\"" `shouldBe` Just ThreadPoolResizable
+
+    it "parses \"scaling\" as ThreadPoolScaling" $
+      decode "\"scaling\"" `shouldBe` Just ThreadPoolScaling
+
+    it "parses \"fixed\" as ThreadPoolFixed" $
+      decode "\"fixed\"" `shouldBe` Just ThreadPoolFixed
+
+    it "parses \"cached\" as ThreadPoolCached" $
+      decode "\"cached\"" `shouldBe` Just ThreadPoolCached
+
+    it "parses \"fixed_auto_queue_size\" as ThreadPoolFixedAutoQueueSize" $
+      decode "\"fixed_auto_queue_size\"" `shouldBe` Just ThreadPoolFixedAutoQueueSize
+
+    it "rejects unknown thread pool types" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe ThreadPoolType)

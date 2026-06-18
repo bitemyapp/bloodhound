@@ -1571,6 +1571,7 @@ data ThreadPoolType
   | ThreadPoolFixed
   | ThreadPoolCached
   | ThreadPoolFixedAutoQueueSize
+  | ThreadPoolResizable
   deriving stock (Eq, Show)
 
 data NodeJVMInfo = NodeJVMInfo
@@ -2440,6 +2441,7 @@ instance FromJSON ThreadPoolType where
       parse "fixed" = return ThreadPoolFixed
       parse "cached" = return ThreadPoolCached
       parse "fixed_auto_queue_size" = return ThreadPoolFixedAutoQueueSize
+      parse "resizable" = return ThreadPoolResizable
       parse e = fail ("Unexpected thread pool type" <> T.unpack e)
 
 instance FromJSON NodeTransportInfo where
