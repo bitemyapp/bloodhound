@@ -83,7 +83,9 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.SimpleQueryString
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Wildcard
       Database.Bloodhound.Internal.Versions.Common.Types.Knn
+      Database.Bloodhound.Internal.Versions.Common.Types.OpType
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
+      Database.Bloodhound.Internal.Versions.Common.Types.Refresh
       Database.Bloodhound.Internal.Versions.Common.Types.Script
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
@@ -149,6 +151,7 @@ test-suite bloodhound-tests
       Test.CountSpec
       Test.DocumentsSpec
       Test.HighlightsSpec
+      Test.IndexDocumentParamsSpec
       Test.IndicesSpec
       Test.ISMSpec
       Test.JSONSpec

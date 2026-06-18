@@ -9,6 +9,7 @@ import Data.List.NonEmpty
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
+import Database.Bloodhound.Internal.Versions.Common.Types.OpType (OpType (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Query)
 import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)
 import GHC.Generics
@@ -135,7 +136,7 @@ reindexSliceMaxLens = lens reindexSliceMax (\x y -> x {reindexSliceMax = y})
 data ReindexDest = ReindexDest
   { reindexDestIndex :: IndexName,
     reindexDestVersionType :: Maybe VersionType,
-    reindexDestOpType :: Maybe ReindexOpType
+    reindexDestOpType :: Maybe OpType
   }
   deriving stock (Eq, Show, Generic)
 
@@ -160,7 +161,7 @@ reindexDestIndexLens = lens reindexDestIndex (\x y -> x {reindexDestIndex = y})
 reindexDestVersionTypeLens :: Lens' ReindexDest (Maybe VersionType)
 reindexDestVersionTypeLens = lens reindexDestVersionType (\x y -> x {reindexDestVersionType = y})
 
-reindexDestOpTypeLens :: Lens' ReindexDest (Maybe ReindexOpType)
+reindexDestOpTypeLens :: Lens' ReindexDest (Maybe OpType)
 reindexDestOpTypeLens = lens reindexDestOpType (\x y -> x {reindexDestOpType = y})
 
 data VersionType
@@ -186,20 +187,13 @@ instance FromJSON VersionType where
     "external_gte" -> pure VersionTypeExternalGTE
     s -> fail $ "Expected one of [internal, external, external_gt, external_gte], found: " <> show s
 
-data ReindexOpType
-  = OpCreate
-  | OpIndex
-  deriving stock (Eq, Show, Generic)
+-- | Deprecated backwards-compatibility alias for the now-shared 'OpType'.
+-- Kept until the next major version so that existing imports
+-- (@Database.Bloodhound.Common.Types.Reindex.ReindexOpType@) keep
+-- compiling. New code should use 'OpType' directly.
+{-# DEPRECATED ReindexOpType "Use Database.Bloodhound.Common.Types.OpType instead." #-}
 
-instance FromJSON ReindexOpType where
-  parseJSON = withText "ReindexOpType" $ \case
-    "create" -> pure OpCreate
-    "index" -> pure OpIndex
-    s -> fail $ "Expected one of [create, index], found: " <> show s
-
-instance ToJSON ReindexOpType where
-  toJSON OpCreate = String "create"
-  toJSON OpIndex = String "index"
+type ReindexOpType = OpType
 
 data ReindexScript = ReindexScript
   { reindexScriptLanguage :: ScriptLanguage,

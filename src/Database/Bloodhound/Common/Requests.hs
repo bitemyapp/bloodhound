@@ -131,6 +131,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Request Utilities
     encodeBulkOperations,
     encodeBulkOperation,
+    indexQueryString,
 
     -- * BHResponse-handling tools
     isVersionConflict,
@@ -781,12 +782,56 @@ updateByQuery indexName q mScript =
 -}
 indexQueryString :: IndexDocumentSettings -> DocId -> [(Text, Maybe Text)]
 indexQueryString cfg (DocId docId) =
-  versionCtlParams cfg <> routeParams
+  versionCtlParams cfg
+    <> routeParams
+    <> opTypeParams
+    <> pipelineParams
+    <> refreshParams
+    <> waitForActiveShardsParams
+    <> ifSeqNoParams
+    <> requireAliasParams
   where
     routeParams = case idsJoinRelation cfg of
       Nothing -> []
       Just (ParentDocument _ _) -> [("routing", Just docId)]
       Just (ChildDocument _ _ (DocId pid)) -> [("routing", Just pid)]
+    opTypeParams = case idsOpType cfg of
+      Just opType -> [("op_type", Just (renderOpType opType))]
+      Nothing -> []
+    pipelineParams = case idsPipeline cfg of
+      Just pipeline -> [("pipeline", Just pipeline)]
+      Nothing -> []
+    refreshParams = case idsRefresh cfg of
+      Just policy -> [("refresh", Just (renderRefreshPolicy policy))]
+      Nothing -> []
+    waitForActiveShardsParams = case idsWaitForActiveShards cfg of
+      Just count -> [("wait_for_active_shards", Just (renderActiveShardCount count))]
+      Nothing -> []
+    requireAliasParams = case idsRequireAlias cfg of
+      Just flag -> [("require_alias", Just (boolText flag))]
+      Nothing -> []
+    -- Sequence number and primary term: ES requires both to be set
+    -- together for optimistic concurrency control. If the caller sets
+    -- only one, we still emit it — the server will then respond with
+    -- HTTP 400, which is much louder than silently dropping the check
+    -- (the previous behaviour would have indexed without OCC, hiding
+    -- the caller's mistake). See
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html#docs-index-api-if-seq-no>.
+    ifSeqNoParams = case (idsIfSeqNo cfg, idsIfPrimaryTerm cfg) of
+      (Just seqNo, Just primaryTerm) ->
+        [ ("if_seq_no", Just (showText seqNo)),
+          ("if_primary_term", Just (showText primaryTerm))
+        ]
+      (Just seqNo, Nothing) ->
+        [ ("if_seq_no", Just (showText seqNo))
+        ]
+      (Nothing, Just primaryTerm) ->
+        [ ("if_primary_term", Just (showText primaryTerm))
+        ]
+      (Nothing, Nothing) -> []
+    boolText :: Bool -> Text
+    boolText True = "true"
+    boolText False = "false"
 
 encodeDocument :: (ToJSON doc) => IndexDocumentSettings -> doc -> Value
 encodeDocument cfg document =

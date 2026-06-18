@@ -44,6 +44,12 @@
 - bd-pull (bead: bloodhound-hg7)
   - feat: add `OpenSearchKnnQueryTermination` sum type (`KnnTerminationByK`, `KnnTerminationByMaxDistance`, `KnnTerminationByMinScore`) and the `mkOpenSearchKnnQueryByMaxDistance` / `mkOpenSearchKnnQueryByMinScore` smart constructors. OpenSearch 3.x kNN supports radial search via `max_distance` (L2/cosine space) and `min_score` (inner product space), mutually exclusive with `k` — sending more than one fails at query time with `requires exactly one of k, distance or score`. The sum type makes that constraint unrepresentable at the Haskell level.
   - breaking: `OpenSearchKnnQuery` record field `osknnK :: Int` is replaced by `osknnTermination :: OpenSearchKnnQueryTermination`. The `mkOpenSearchKnnQuery` signature is unchanged (still `FieldName -> [Double] -> Int -> OpenSearchKnnQuery`) — it now routes its `Int` argument through `KnnTerminationByK`. Per-engine typed `method_parameters` is still tracked in `bloodhound-jxb`.
+- bd-pull (bead: bloodhound-04f.7.6)
+  - feat: add `op_type`, `pipeline`, `refresh`, `wait_for_active_shards`, `if_seq_no`, `if_primary_term`, and `require_alias` URI params to `IndexDocumentSettings`, with lenses for each (`indexDocumentSettingsOpTypeLens`, `...PipelineLens`, `...RefreshLens`, `...WaitForActiveShardsLens`, `...IfSeqNoLens`, `...IfPrimaryTermLens`, `...RequireAliasLens`). `defaultIndexDocumentSettings` emits no new params so existing `indexDocument` traffic is byte-identical.
+  - feat: `if_seq_no` / `if_primary_term` are sent through to Elasticsearch independently when the caller sets only one of them. ES then rejects the request with HTTP 400 rather than the library silently dropping the optimistic-concurrency check.
+  - breaking: `IndexDocumentSettings` gains 7 fields. All positional `IndexDocumentSettings vc jr` constructions must switch to record-update against `defaultIndexDocumentSettings` (which is now record-syntax internally for forwards compatibility).
+  - feat: extract shared `OpType` and `RefreshPolicy` modules (`Database.Bloodhound.Internal.Versions.Common.Types.OpType` / `.Refresh`) for reuse across Index / Update / Bulk / Reindex APIs. Both are re-exported from `Database.Bloodhound.Common.Types`.
+  - breaking (soft): `Reindex.ReindexOpType` is now a deprecated type alias for `OpType`. Existing imports of `ReindexOpType(..)` keep working through the alias; the constructors `OpCreate` / `OpIndex` are unchanged. New code should use `OpType` directly.
 
 
 

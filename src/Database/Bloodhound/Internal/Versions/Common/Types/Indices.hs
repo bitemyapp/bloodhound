@@ -79,6 +79,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexAliasSummaryCreateLens,
     indexDocumentSettingsVersionControlLens,
     indexDocumentSettingsJoinRelationLens,
+    indexDocumentSettingsOpTypeLens,
+    indexDocumentSettingsPipelineLens,
+    indexDocumentSettingsRefreshLens,
+    indexDocumentSettingsWaitForActiveShardsLens,
+    indexDocumentSettingsIfSeqNoLens,
+    indexDocumentSettingsIfPrimaryTermLens,
+    indexDocumentSettingsRequireAliasLens,
 
     -- * CreateIndexOptions optics
     cioSettingsLens,
@@ -98,14 +105,16 @@ import qualified Data.HashMap.Strict as HM
 import Data.Maybe (mapMaybe)
 import qualified Data.Text as T
 import qualified Data.Traversable as DT
-import Data.Word (Word32)
+import Data.Word (Word32, Word64)
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
 import Database.Bloodhound.Internal.Versions.Common.Types.Analysis
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes
+import Database.Bloodhound.Internal.Versions.Common.Types.OpType (OpType)
 import Database.Bloodhound.Internal.Versions.Common.Types.Query
+import Database.Bloodhound.Internal.Versions.Common.Types.Refresh (RefreshPolicy)
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
 import GHC.Generics
 
@@ -890,9 +899,53 @@ data JoinRelation
 -- | 'IndexDocumentSettings' are special settings supplied when indexing
 -- a document. For the best backwards compatiblity when new fields are
 -- added, you should probably prefer to start with 'defaultIndexDocumentSettings'
+-- and override individual fields via the @...Lens@ accessors.
+--
+-- Beyond the legacy 'idsVersionControl' and 'idsJoinRelation' fields,
+-- the record now also carries every documented URI parameter of the
+-- Index API (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html>):
+--
+--   * 'idsOpType' — @op_type@ (=@index@/=@create@)
+--   * 'idsPipeline' — @pipeline@
+--   * 'idsRefresh' — @refresh@ (=@false@/=@true@/=@wait_for@)
+--   * 'idsWaitForActiveShards' — @wait_for_active_shards@
+--   * 'idsIfSeqNo' / 'idsIfPrimaryTerm' — @if_seq_no@ / @if_primary_term@
+--     (must be set together for optimistic concurrency)
+--   * 'idsRequireAlias' — @require_alias@
 data IndexDocumentSettings = IndexDocumentSettings
   { idsVersionControl :: VersionControl,
-    idsJoinRelation :: Maybe JoinRelation
+    idsJoinRelation :: Maybe JoinRelation,
+    -- | @op_type@ URI parameter. When set to 'Just' 'OpCreate' the
+    -- server will reject (HTTP 409) an index request that would
+    -- overwrite an existing document. 'Just' 'OpIndex' is the
+    -- server default and is equivalent to 'Nothing'.
+    idsOpType :: Maybe OpType,
+    -- | @pipeline@ URI parameter — id of an ingest pipeline to apply
+    -- before indexing.
+    idsPipeline :: Maybe Text,
+    -- | @refresh@ URI parameter — controls shard refresh behaviour
+    -- after the write.
+    idsRefresh :: Maybe RefreshPolicy,
+    -- | @wait_for_active_shards@ URI parameter — number of active shard
+    -- copies required before the operation returns. Uses the shared
+    -- 'ActiveShardCount' type so @"all"@ and numeric counts are both
+    -- representable.
+    idsWaitForActiveShards :: Maybe ActiveShardCount,
+    -- | @if_seq_no@ — perform the write only if the document's current
+    -- sequence number matches. Should be set together with
+    -- 'idsIfPrimaryTerm' for optimistic concurrency control. If only
+    -- one of the two is set, the partial pair is sent verbatim and
+    -- Elasticsearch responds with HTTP 400 — by design, so caller
+    -- mistakes are not silently swallowed.
+    idsIfSeqNo :: Maybe Word64,
+    -- | @if_primary_term@ — companion to 'idsIfSeqNo'. See its
+    -- documentation for the half-set behaviour.
+    idsIfPrimaryTerm :: Maybe Word64,
+    -- | @require_alias@ — when set to @Just True@, the destination
+    -- index name must be an alias (used by data-stream write targets).
+    -- @Nothing@ and @Just False@ are equivalent on the wire and allow
+    -- both concrete indexes and aliases.
+    idsRequireAlias :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -902,9 +955,46 @@ indexDocumentSettingsVersionControlLens = lens idsVersionControl (\x y -> x {ids
 indexDocumentSettingsJoinRelationLens :: Lens' IndexDocumentSettings (Maybe JoinRelation)
 indexDocumentSettingsJoinRelationLens = lens idsJoinRelation (\x y -> x {idsJoinRelation = y})
 
--- | Reasonable default settings. Chooses no version control and no parent.
+indexDocumentSettingsOpTypeLens :: Lens' IndexDocumentSettings (Maybe OpType)
+indexDocumentSettingsOpTypeLens = lens idsOpType (\x y -> x {idsOpType = y})
+
+indexDocumentSettingsPipelineLens :: Lens' IndexDocumentSettings (Maybe Text)
+indexDocumentSettingsPipelineLens = lens idsPipeline (\x y -> x {idsPipeline = y})
+
+indexDocumentSettingsRefreshLens :: Lens' IndexDocumentSettings (Maybe RefreshPolicy)
+indexDocumentSettingsRefreshLens = lens idsRefresh (\x y -> x {idsRefresh = y})
+
+indexDocumentSettingsWaitForActiveShardsLens :: Lens' IndexDocumentSettings (Maybe ActiveShardCount)
+indexDocumentSettingsWaitForActiveShardsLens =
+  lens idsWaitForActiveShards (\x y -> x {idsWaitForActiveShards = y})
+
+indexDocumentSettingsIfSeqNoLens :: Lens' IndexDocumentSettings (Maybe Word64)
+indexDocumentSettingsIfSeqNoLens = lens idsIfSeqNo (\x y -> x {idsIfSeqNo = y})
+
+indexDocumentSettingsIfPrimaryTermLens :: Lens' IndexDocumentSettings (Maybe Word64)
+indexDocumentSettingsIfPrimaryTermLens = lens idsIfPrimaryTerm (\x y -> x {idsIfPrimaryTerm = y})
+
+indexDocumentSettingsRequireAliasLens :: Lens' IndexDocumentSettings (Maybe Bool)
+indexDocumentSettingsRequireAliasLens = lens idsRequireAlias (\x y -> x {idsRequireAlias = y})
+
+-- | Reasonable default settings. Chooses no version control, no parent,
+-- and omits every newer URI parameter (op_type, pipeline, refresh,
+-- wait_for_active_shards, if_seq_no, if_primary_term, require_alias)
+-- so that the resulting request is byte-for-byte identical to the
+-- pre-existing @indexDocument@ behaviour.
 defaultIndexDocumentSettings :: IndexDocumentSettings
-defaultIndexDocumentSettings = IndexDocumentSettings NoVersionControl Nothing
+defaultIndexDocumentSettings =
+  IndexDocumentSettings
+    { idsVersionControl = NoVersionControl,
+      idsJoinRelation = Nothing,
+      idsOpType = Nothing,
+      idsPipeline = Nothing,
+      idsRefresh = Nothing,
+      idsWaitForActiveShards = Nothing,
+      idsIfSeqNo = Nothing,
+      idsIfPrimaryTerm = Nothing,
+      idsRequireAlias = Nothing
+    }
 
 -- | Number of shard copies that must be active before a create-index (or
 -- similar) operation returns, sent as the @wait_for_active_shards@ URI
