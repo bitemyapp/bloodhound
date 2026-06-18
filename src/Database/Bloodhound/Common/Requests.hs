@@ -1226,7 +1226,17 @@ mkSearch query filter =
       suggestBody = Nothing,
       pointInTime = Nothing,
       knnBody = Nothing,
-      osKnnBody = Nothing
+      osKnnBody = Nothing,
+      trackTotalHits = Nothing,
+      timeout = Nothing,
+      minScore = Nothing,
+      explain = Nothing,
+      searchVersion = Nothing,
+      seqNoPrimaryTerm = Nothing,
+      terminateAfter = Nothing,
+      stats = Nothing,
+      searchPipeline = Nothing,
+      storedFields = Nothing
     }
 
 -- | 'mkAggregateSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1256,7 +1266,17 @@ mkAggregateSearch query mkSearchAggs =
       suggestBody = Nothing,
       pointInTime = Nothing,
       knnBody = Nothing,
-      osKnnBody = Nothing
+      osKnnBody = Nothing,
+      trackTotalHits = Nothing,
+      timeout = Nothing,
+      minScore = Nothing,
+      explain = Nothing,
+      searchVersion = Nothing,
+      seqNoPrimaryTerm = Nothing,
+      terminateAfter = Nothing,
+      stats = Nothing,
+      searchPipeline = Nothing,
+      storedFields = Nothing
     }
 
 -- | 'mkHighlightSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1285,7 +1305,17 @@ mkHighlightSearch query searchHighlights =
       suggestBody = Nothing,
       pointInTime = Nothing,
       knnBody = Nothing,
-      osKnnBody = Nothing
+      osKnnBody = Nothing,
+      trackTotalHits = Nothing,
+      timeout = Nothing,
+      minScore = Nothing,
+      explain = Nothing,
+      searchVersion = Nothing,
+      seqNoPrimaryTerm = Nothing,
+      terminateAfter = Nothing,
+      stats = Nothing,
+      searchPipeline = Nothing,
+      storedFields = Nothing
     }
 
 -- | 'mkSearchTemplate' is a helper function for defaulting additional fields of a 'SearchTemplate'

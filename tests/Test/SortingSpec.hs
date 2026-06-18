@@ -32,7 +32,17 @@ spec =
                   suggestBody = Nothing,
                   pointInTime = Nothing,
                   knnBody = Nothing,
-                  osKnnBody = Nothing
+                  osKnnBody = Nothing,
+                  trackTotalHits = Nothing,
+                  timeout = Nothing,
+                  minScore = Nothing,
+                  explain = Nothing,
+                  searchVersion = Nothing,
+                  seqNoPrimaryTerm = Nothing,
+                  terminateAfter = Nothing,
+                  stats = Nothing,
+                  searchPipeline = Nothing,
+                  storedFields = Nothing
                 }
         result <- searchTweets search
         let myTweet = result >>= grabFirst

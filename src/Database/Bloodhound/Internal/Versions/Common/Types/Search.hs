@@ -21,6 +21,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     SearchTemplateSource (..),
     SearchType (..),
     SearchOptions (..),
+    TrackTotalHits (..),
     defaultSearchOptions,
     expandWildcardsText,
     timeUnitsSuffix,
@@ -48,6 +49,16 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     getTemplateScriptFoundLens,
     knnBodyLens,
     osKnnBodyLens,
+    trackTotalHitsLens,
+    timeoutLens,
+    minScoreLens,
+    explainLens,
+    searchVersionLens,
+    seqNoPrimaryTermLens,
+    terminateAfterLens,
+    statsLens,
+    searchPipelineLens,
+    storedFieldsLens,
     soAllowNoIndicesLens,
     soExpandWildcardsLens,
     soIgnoreUnavailableLens,
@@ -110,7 +121,51 @@ data Search = Search
     -- and overrides 'queryBody'. A caller-supplied 'filterBody' is preserved
     -- by being merged into the kNN clause's own @filter@ field (which OS
     -- supports natively). See 'osKnnBodyLens'.
-    osKnnBody :: Maybe OpenSearchKnnQuery
+    osKnnBody :: Maybe OpenSearchKnnQuery,
+    -- | Number of hits to accurately count for the response, default
+    -- @true@ (= 'TrackTotalHitsAll' on the server). Use
+    -- 'TrackTotalHitsUpTo' to cap the count for performance on large
+    -- result sets, or 'TrackTotalHitsOff' to skip counting entirely.
+    trackTotalHits :: Maybe TrackTotalHits,
+    -- | Per-search timeout, e.g. @\"1s\"@. Renders the top-level
+    -- @\"timeout\"@ body field. Note that this is distinct from the
+    -- 'soCancelAfterTimeInterval' URI parameter.
+    timeout :: Maybe Text,
+    -- | Discard documents scoring below this threshold before sorting
+    -- \/ pagination. Renders @\"min_score\"@.
+    minScore :: Maybe Double,
+    -- | When @True@, include score computation details in each hit.
+    -- Renders @\"explain\"@.
+    explain :: Maybe Bool,
+    -- | When @True@, return a @_version@ field for each hit. Renders
+    -- @\"version\"@. The field is named @searchVersion@ to avoid a clash
+    -- with 'Status.version'; migrating the library to
+    -- @DuplicateRecordFields@ is tracked separately.
+    searchVersion :: Maybe Bool,
+    -- | When @True@, return @_seq_no@ and @_primary_term@ for each hit.
+    -- Renders @\"seq_no_primary_term\"@. See also the URI-level
+    -- 'soSeqNoPrimaryTerm'.
+    seqNoPrimaryTerm :: Maybe Bool,
+    -- | Maximum number of documents to collect per shard. Renders
+    -- @\"terminate_after\"@. Server-side default is no limit.
+    terminateAfter :: Maybe Int,
+    -- | Associative tags for the search, surfaced in
+    -- @\/_nodes\/stats\/_searches@. Renders @\"stats\"@ as a JSON array.
+    -- Note: an empty list is elided by the renderer ('omitNulls') and is
+    -- byte-for-byte indistinguishable from 'Nothing' on the wire.
+    stats :: Maybe [Text],
+    -- | OpenSearch-only. Selects the registered search pipeline to
+    -- apply to the request. Renders @\"search_pipeline\"@.
+    --
+    -- /Warning/: Elasticsearch does not recognise this body field and
+    -- will reject the request if it is set on an ES backend.
+    searchPipeline :: Maybe Text,
+    -- | Deprecated since ES 7.0 in favour of 'fields', but still
+    -- supported by both backends. Renders @\"stored_fields\"@. Use
+    -- 'fields' for new code. Note: an empty list is elided by the
+    -- renderer ('omitNulls') and is byte-for-byte indistinguishable
+    -- from 'Nothing' on the wire.
+    storedFields :: Maybe [FieldName]
   }
   deriving stock (Eq, Show)
 
@@ -135,6 +190,16 @@ instance ToJSON Search where
         pPointInTime
         sKnn
         sOsKnn
+        sTrackTotalHits
+        sTimeout
+        sMinScore
+        sExplain
+        sSearchVersion
+        sSeqNoPrimaryTerm
+        sTerminateAfter
+        sStats
+        sSearchPipeline
+        sStoredFields
       ) =
       omitNulls
         [ "query" .= querySlot,
@@ -151,7 +216,17 @@ instance ToJSON Search where
           "_source" .= sSource,
           "suggest" .= sSuggest,
           "pit" .= pPointInTime,
-          "knn" .= sKnn
+          "knn" .= sKnn,
+          "track_total_hits" .= sTrackTotalHits,
+          "timeout" .= sTimeout,
+          "min_score" .= sMinScore,
+          "explain" .= sExplain,
+          "version" .= sSearchVersion,
+          "seq_no_primary_term" .= sSeqNoPrimaryTerm,
+          "terminate_after" .= sTerminateAfter,
+          "stats" .= sStats,
+          "search_pipeline" .= sSearchPipeline,
+          "stored_fields" .= sStoredFields
         ]
       where
         -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
@@ -414,6 +489,64 @@ knnBodyLens = lens knnBody (\x y -> x {knnBody = y})
 
 osKnnBodyLens :: Lens' Search (Maybe OpenSearchKnnQuery)
 osKnnBodyLens = lens osKnnBody (\x y -> x {osKnnBody = y})
+
+trackTotalHitsLens :: Lens' Search (Maybe TrackTotalHits)
+trackTotalHitsLens = lens trackTotalHits (\x y -> x {trackTotalHits = y})
+
+timeoutLens :: Lens' Search (Maybe Text)
+timeoutLens = lens timeout (\x y -> x {timeout = y})
+
+minScoreLens :: Lens' Search (Maybe Double)
+minScoreLens = lens minScore (\x y -> x {minScore = y})
+
+explainLens :: Lens' Search (Maybe Bool)
+explainLens = lens explain (\x y -> x {explain = y})
+
+searchVersionLens :: Lens' Search (Maybe Bool)
+searchVersionLens = lens searchVersion (\x y -> x {searchVersion = y})
+
+seqNoPrimaryTermLens :: Lens' Search (Maybe Bool)
+seqNoPrimaryTermLens = lens seqNoPrimaryTerm (\x y -> x {seqNoPrimaryTerm = y})
+
+terminateAfterLens :: Lens' Search (Maybe Int)
+terminateAfterLens = lens terminateAfter (\x y -> x {terminateAfter = y})
+
+statsLens :: Lens' Search (Maybe [Text])
+statsLens = lens stats (\x y -> x {stats = y})
+
+searchPipelineLens :: Lens' Search (Maybe Text)
+searchPipelineLens = lens searchPipeline (\x y -> x {searchPipeline = y})
+
+storedFieldsLens :: Lens' Search (Maybe [FieldName])
+storedFieldsLens = lens storedFields (\x y -> x {storedFields = y})
+
+-- | Top-level @track_total_hits@ body field. Elasticsearch and OpenSearch
+-- accept three shapes for this field: a boolean (@true@ = exact count,
+-- @false@ = skip counting) or a positive integer (accurate up to @N@,
+-- estimated beyond). See the
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#track-total-hits ES docs>
+-- and the
+-- <https://docs.opensearch.org/latest/api-reference/search/ OpenSearch docs>.
+data TrackTotalHits
+  = -- | Render @track_total_hits: true@ — count the exact total.
+    TrackTotalHitsAll
+  | -- | Render @track_total_hits: false@ — skip counting; @hits.total@ is
+    -- @null@ in the response.
+    TrackTotalHitsOff
+  | -- | Render @track_total_hits: N@ — count accurately up to @N@, estimate
+    -- beyond. Useful for capping query planning cost on large matches.
+    TrackTotalHitsUpTo Int
+  deriving stock (Eq, Show)
+
+instance ToJSON TrackTotalHits where
+  toJSON TrackTotalHitsAll = Bool True
+  toJSON TrackTotalHitsOff = Bool False
+  toJSON (TrackTotalHitsUpTo n) = toJSON n
+
+instance FromJSON TrackTotalHits where
+  parseJSON (Bool True) = pure TrackTotalHitsAll
+  parseJSON (Bool False) = pure TrackTotalHitsOff
+  parseJSON v = TrackTotalHitsUpTo <$> parseJSON v
 
 -- | Merge a caller-supplied 'Filter' into an 'OpenSearchKnnQuery'\'s own
 -- @filter@ field. If both are set, they are combined as a bool query's
