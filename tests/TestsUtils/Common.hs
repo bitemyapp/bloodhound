@@ -13,6 +13,7 @@ import qualified Data.Text as T
 import qualified Data.Versions as Versions
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Lens.Micro (toListOf)
+import qualified Network.HTTP.Types.Method as NHTM
 import qualified Network.HTTP.Types.Status as NHTS
 import System.Environment (lookupEnv)
 import TestsUtils.Import
@@ -392,6 +393,73 @@ insertKnnData = do
   _ <- performBHRequest $ indexDocument knnTestIndex defaultIndexDocumentSettings exampleKnnDocA (DocId "a")
   _ <- performBHRequest $ indexDocument knnTestIndex defaultIndexDocumentSettings exampleKnnDocB (DocId "b")
   _ <- performBHRequest $ refreshIndex knnTestIndex
+  return ()
+
+-- ---------------------------------------------------------------------------
+-- - OpenSearch k-NN test fixtures
+-- ---------------------------------------------------------------------------
+
+-- | Dedicated index for OpenSearch kNN tests. OS uses a different field type
+-- (@knn_vector@ vs ES's @dense_vector@) and requires @index.knn: true@.
+osKnnTestIndex :: IndexName
+osKnnTestIndex = [qqIndexName|bloodhound-tests-os-knn-1|]
+
+-- | Mapping declaring @vector@ as an OpenSearch @knn_vector@. The
+-- @index.knn: true@ setting is applied via 'osKnnIndexSettings'.
+osKnnDocMapping :: Value
+osKnnDocMapping =
+  object
+    [ "properties"
+        .= object
+          [ "label" .= object ["type" .= ("keyword" :: Text)],
+            "vector"
+              .= object
+                [ "type" .= ("knn_vector" :: Text),
+                  "dimension" .= (5 :: Int)
+                ]
+          ]
+    ]
+
+-- | OpenSearch-specific index settings that enable the kNN plugin.
+osKnnIndexSettings :: Value
+osKnnIndexSettings =
+  object
+    [ "settings"
+        .= object ["index.knn" .= True],
+      "mappings" .= osKnnDocMapping
+    ]
+
+-- | Reset the OpenSearch kNN test index. Uses a raw JSON body because the
+-- common 'IndexSettings' type does not model @index.knn@.
+resetOsKnnIndex :: BH IO ()
+resetOsKnnIndex = do
+  _ <- tryEsError deleteOsKnnExampleIndex
+  _ <- createOsKnnExampleIndex
+  return ()
+
+deleteOsKnnExampleIndex :: BH IO (BHResponse StatusDependant Acknowledged, Acknowledged)
+deleteOsKnnExampleIndex =
+  performBHRequest $ keepBHResponse $ deleteIndex osKnnTestIndex
+
+createOsKnnExampleIndex :: BH IO (BHResponse StatusDependant Value, Value)
+createOsKnnExampleIndex = do
+  result <-
+    tryPerformBHRequest $
+      keepBHResponse $
+        mkFullRequest @StatusDependant @Value NHTM.methodPut (mkEndpoint [unIndexName osKnnTestIndex]) (encode osKnnIndexSettings)
+  case result of
+    Left e
+      | T.isSuffixOf "already exists" (errorMessage e) -> return (error "TODO rewrite this part too", object ["acknowledged" .= True])
+      | otherwise -> throwEsError e
+    Right ack -> return ack
+
+-- | Seed the OS kNN index with two known documents.
+insertOsKnnData :: BH IO ()
+insertOsKnnData = do
+  _ <- tryEsError resetOsKnnIndex
+  _ <- performBHRequest $ indexDocument osKnnTestIndex defaultIndexDocumentSettings exampleKnnDocA (DocId "a")
+  _ <- performBHRequest $ indexDocument osKnnTestIndex defaultIndexDocumentSettings exampleKnnDocB (DocId "b")
+  _ <- performBHRequest $ refreshIndex osKnnTestIndex
   return ()
 
 is :: Versions.Version -> IO Bool

@@ -8,10 +8,18 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Knn
     KnnQueryVectorBuilder (..),
     KnnInnerHits (..),
     mkKnnQuery,
+
+    -- * OpenSearch k-NN
+    OpenSearchKnnQuery (..),
+    OpenSearchKnnMethodParameters (..),
+    OpenSearchKnnEngine (..),
+    mkOpenSearchKnnQuery,
   )
 where
 
 import Data.Aeson
+import qualified Data.Aeson.Key as AK
+import qualified Data.Aeson.KeyMap as KM
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
@@ -147,3 +155,151 @@ instance FromJSON KnnQuery where
         .:? "query_vector_builder"
       <*> obj
         .:? "inner_hits"
+
+-- ---------------------------------------------------------------------------
+-- OpenSearch k-NN clause
+-- ---------------------------------------------------------------------------
+
+-- | OpenSearch k-NN engine selection. Set in the index mapping's
+-- @method.definition@, not in the search body. Exported here so library users
+-- building kNN-enabled index mappings have a typed representation.
+--
+-- See <https://docs.opensearch.org/latest/search-plugins/knn/knn-index/>.
+data OpenSearchKnnEngine
+  = KnnEngineFaiss
+  | KnnEngineNmslib
+  | KnnEngineLucene
+  deriving stock (Eq, Show)
+
+instance ToJSON OpenSearchKnnEngine where
+  toJSON KnnEngineFaiss = String "faiss"
+  toJSON KnnEngineNmslib = String "nmslib"
+  toJSON KnnEngineLucene = String "lucene"
+
+instance FromJSON OpenSearchKnnEngine where
+  parseJSON (String "faiss") = pure KnnEngineFaiss
+  parseJSON (String "nmslib") = pure KnnEngineNmslib
+  parseJSON (String "lucene") = pure KnnEngineLucene
+  parseJSON v = typeMismatch "OpenSearchKnnEngine (faiss|nmslib|lucene)" v
+
+-- | OpenSearch kNN @method_parameters@. Both fields are accepted by the parser
+-- but only one is valid per engine at query time: @ef_search@ for faiss/nmslib
+-- HNSW, @nprobes@ for Lucene IVF. Sending the wrong one for the index's engine
+-- fails at query time. The bundled shape is preserved for round-trip fidelity;
+-- engine-coupled safety tracked in bead @bloodhound-jxb@.
+--
+-- See <https://docs.opensearch.org/latest/search-plugins/knn/search/#method-parameters>.
+data OpenSearchKnnMethodParameters = OpenSearchKnnMethodParameters
+  { osknnEfSearch :: Maybe Int,
+    osknnNprobes :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON OpenSearchKnnMethodParameters where
+  toJSON OpenSearchKnnMethodParameters {..} =
+    omitNulls
+      [ "ef_search" .= osknnEfSearch,
+        "nprobes" .= osknnNprobes
+      ]
+
+instance FromJSON OpenSearchKnnMethodParameters where
+  parseJSON = withObject "OpenSearchKnnMethodParameters" $ \obj ->
+    OpenSearchKnnMethodParameters
+      <$> obj
+        .:? "ef_search"
+      <*> obj
+        .:? "nprobes"
+
+-- | A single OpenSearch k-NN clause for vector similarity search.
+--
+-- Serialized as the OS-specific query shape:
+--
+-- @
+-- { "knn": { "<field>": { "vector": [...], "k": N, "filter": ..., "boost": ..., "method_parameters": ... } } }
+-- @
+--
+-- which 'Search' places under the top-level @"query"@ key. Note that — unlike
+-- the ES 'KnnQuery' which lives at the top-level @\"knn\"@ array — OpenSearch
+-- nests the kNN clause inside @query@ with the field name as the dict key.
+--
+-- Scope note: this type covers the k-based search shape only. Radial search
+-- variants (max_distance / min_score, mutually exclusive with k) are tracked
+-- in bead @bloodhound-hg7@.
+--
+-- See <https://docs.opensearch.org/latest/search-plugins/knn/search/>.
+data OpenSearchKnnQuery = OpenSearchKnnQuery
+  { osknnField :: FieldName,
+    osknnVector :: [Double],
+    osknnK :: Int,
+    osknnFilter :: Maybe Filter,
+    osknnBoost :: Maybe Double,
+    osknnMethodParameters :: Maybe OpenSearchKnnMethodParameters
+  }
+  deriving stock (Eq, Show)
+
+-- | Smart constructor for 'OpenSearchKnnQuery' that defaults every optional
+-- field to 'Nothing'. Preferred over the positional constructor.
+mkOpenSearchKnnQuery ::
+  FieldName ->
+  [Double] ->
+  Int ->
+  OpenSearchKnnQuery
+mkOpenSearchKnnQuery field vector k =
+  OpenSearchKnnQuery
+    { osknnField = field,
+      osknnVector = vector,
+      osknnK = k,
+      osknnFilter = Nothing,
+      osknnBoost = Nothing,
+      osknnMethodParameters = Nothing
+    }
+
+-- | Render the field name as an Aeson 'AK.Key' so it can be used as a JSON
+-- object key.
+fieldNameKey :: FieldName -> AK.Key
+fieldNameKey (FieldName t) = AK.fromText t
+
+instance ToJSON OpenSearchKnnQuery where
+  toJSON OpenSearchKnnQuery {..} =
+    object
+      [ "knn"
+          .= object
+            [ fieldNameKey osknnField .= clauseBody
+            ]
+      ]
+    where
+      clauseBody =
+        omitNulls
+          [ "vector" .= osknnVector,
+            "k" .= osknnK,
+            "filter" .= osknnFilter,
+            "boost" .= osknnBoost,
+            "method_parameters" .= osknnMethodParameters
+          ]
+
+instance FromJSON OpenSearchKnnQuery where
+  parseJSON = withObject "OpenSearchKnnQuery" $ \obj -> do
+    knnObj <- obj .: "knn"
+    case KM.toList knnObj of
+      [(fieldKey, clauseVal)] -> withClauseBody fieldKey clauseVal
+      _ -> fail "OpenSearchKnnQuery: expected a single-field knn object"
+    where
+      withClauseBody fieldKey clauseVal =
+        withObject
+          "OpenSearchKnnQuery clause body"
+          ( \clause -> do
+              fieldVector <- clause .:? "vector" .!= []
+              fieldK <- clause .: "k"
+              fieldFilter <- clause .:? "filter"
+              fieldBoost <- clause .:? "boost"
+              fieldMethod <- clause .:? "method_parameters"
+              return $
+                OpenSearchKnnQuery
+                  (FieldName (AK.toText fieldKey))
+                  fieldVector
+                  fieldK
+                  fieldFilter
+                  fieldBoost
+                  fieldMethod
+          )
+          clauseVal

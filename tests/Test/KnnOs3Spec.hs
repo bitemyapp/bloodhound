@@ -2,20 +2,178 @@
 
 module Test.KnnOs3Spec (spec) where
 
+import Data.Aeson
+import Data.Aeson.Key (Key)
+import qualified Data.Aeson.Key as AK
+import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (fromJust, isJust)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Database.Bloodhound.OpenSearch3.Client
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import TestsUtils.Common
 import TestsUtils.Import
 
--- Note: the OS3 knnSearch endpoint is still broken — it targets the
--- non-existent @/{index}/_knn_search@ path and stashes the knn JSON in an
--- @?index=...@ query param. OpenSearch uses @POST /{index}/_search@ with a
--- knn clause nested inside @query@ (a different shape from ES). That fix,
--- including a dedicated @OpenSearchKnnQuery@ type, is tracked by bead
--- @bloodhound-04f.1.3@.
+vectorField :: FieldName
+vectorField = FieldName "vector"
+
+queryVector :: [Double]
+queryVector = [0.1, 0.2, 0.3, 0.4, 0.5]
+
+hasKey :: Key -> LBS.ByteString -> Bool
+hasKey k bs = case decode bs of
+  Just (Object obj) -> k `KM.member` obj
+  _ -> False
+
+-- | Walk into a nested dict path, returning the inner Value if reachable.
+walk :: [Key] -> Value -> Maybe Value
+walk [] v = Just v
+walk (k : ks) (Object obj) = case KM.lookup k obj of
+  Just v -> walk ks v
+  Nothing -> Nothing
+walk _ _ = Nothing
+
+-- | True iff the encoded OpenSearchKnnQuery produces the OS-correct shape
+-- @{"knn": {<field>: {...}}}@ with the field name as a dict key.
+hasKnnNestedUnderField :: FieldName -> LBS.ByteString -> Bool
+hasKnnNestedUnderField (FieldName f) bs =
+  case decode bs of
+    Just (Object obj) -> case KM.lookup "knn" obj of
+      Just (Object knnObj) -> KM.member (AK.fromText f) knnObj
+      _ -> False
+    _ -> False
+
 spec :: Spec
-spec =
-  describe "k-NN Search API - OpenSearch 3" $
-    backendSpecific [OpenSearch3] $
-      it "is pending until bead bloodhound-04f.1.3 fixes the OS3 endpoint" $
-        pendingWith "OS3 knnSearch still targets /_knn_search — see bead bloodhound-04f.1.3"
+spec = describe "k-NN Search API - OpenSearch 3" $ do
+  describe "OpenSearchKnnQuery body shape" $ do
+    it "serializes as query.knn.<field> with the field name as the dict key" $ do
+      let clause = mkOpenSearchKnnQuery vectorField queryVector 3
+      let json = encode clause
+      json `shouldSatisfy` hasKey "knn"
+      json `shouldSatisfy` hasKnnNestedUnderField vectorField
+      -- No ES-style wrapper.
+      json `shouldNotSatisfy` hasKey "field"
+      json `shouldNotSatisfy` hasKey "query_vector"
+
+    it "omits Nothing optional fields from the clause body" $ do
+      let clause = mkOpenSearchKnnQuery vectorField queryVector 3
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
+      knnDict `shouldSatisfy` not . KM.member "filter"
+      knnDict `shouldSatisfy` not . KM.member "boost"
+      knnDict `shouldSatisfy` not . KM.member "method_parameters"
+
+    it "includes filter, boost, method_parameters when set" $ do
+      let clause =
+            (mkOpenSearchKnnQuery vectorField queryVector 5)
+              { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
+                osknnBoost = Just 1.2,
+                osknnMethodParameters =
+                  Just $
+                    OpenSearchKnnMethodParameters
+                      { osknnEfSearch = Just 100,
+                        osknnNprobes = Nothing
+                      }
+              }
+      let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
+      knnDict `shouldSatisfy` KM.member "filter"
+      knnDict `shouldSatisfy` KM.member "boost"
+      knnDict `shouldSatisfy` KM.member "method_parameters"
+
+    it "serializes method_parameters with ef_search" $ do
+      let clause =
+            (mkOpenSearchKnnQuery vectorField queryVector 5)
+              { osknnMethodParameters =
+                  Just $
+                    OpenSearchKnnMethodParameters
+                      { osknnEfSearch = Just 100,
+                        osknnNprobes = Just 10
+                      }
+              }
+      let Just (Object methodParams) = walk ["knn", AK.fromText "vector", "method_parameters"] (fromJust (decode (encode clause)))
+      KM.lookup "ef_search" methodParams `shouldBe` Just (Number 100)
+      KM.lookup "nprobes" methodParams `shouldBe` Just (Number 10)
+
+    it "round-trips a minimal OpenSearchKnnQuery through ToJSON/FromJSON" $ do
+      let clause = mkOpenSearchKnnQuery vectorField queryVector 3
+      decode (encode clause) `shouldBe` Just clause
+
+    it "round-trips a fully-populated OpenSearchKnnQuery through ToJSON/FromJSON" $ do
+      let clause =
+            (mkOpenSearchKnnQuery vectorField queryVector 5)
+              { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
+                osknnBoost = Just 1.2,
+                osknnMethodParameters =
+                  Just $
+                    OpenSearchKnnMethodParameters
+                      { osknnEfSearch = Just 100,
+                        osknnNprobes = Nothing
+                      }
+              }
+      decode (encode clause) `shouldBe` Just clause
+
+    it "serializes OpenSearchKnnEngine as lowercase faiss/nmslib/lucene" $ do
+      encode KnnEngineFaiss `shouldBe` "\"faiss\""
+      encode KnnEngineNmslib `shouldBe` "\"nmslib\""
+      encode KnnEngineLucene `shouldBe` "\"lucene\""
+      decode "\"faiss\"" `shouldBe` Just (KnnEngineFaiss :: OpenSearchKnnEngine)
+
+  describe "Search.osKnnBody integration" $ do
+    it "when osKnnBody is set, emits it under the top-level query slot" $ do
+      let clause = mkOpenSearchKnnQuery vectorField queryVector 3
+      let search = (mkSearch Nothing Nothing) {osKnnBody = Just clause}
+      let json = encode search
+      json `shouldSatisfy` hasKey "query"
+      let Just (Object queryObj) = walk ["query"] (fromJust (decode json))
+      queryObj `shouldSatisfy` KM.member "knn"
+
+    it "when osKnnBody is Nothing, falls back to queryBody/filterBody logic" $ do
+      let search = mkSearch Nothing Nothing
+      let json = encode search
+      json `shouldNotSatisfy` hasKey "query"
+
+  describe "endpoint shape" $ do
+    it "POSTs to /{index}/_search (not /_knn_search)" $ do
+      let bareReq = OS3Requests.knnSearch @KnnDoc osKnnTestIndex (mkOpenSearchKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      getRawEndpoint (bhRequestEndpoint bareReq)
+        `shouldBe` [unIndexName osKnnTestIndex, "_search"]
+
+    it "carries no ?index= query string (the old bug)" $ do
+      let bareReq = OS3Requests.knnSearch @KnnDoc osKnnTestIndex (mkOpenSearchKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      getRawEndpointQueries (bhRequestEndpoint bareReq) `shouldBe` []
+
+    it "embeds the knn clause in the request body as query.knn.<field>" $ do
+      let bareReq = OS3Requests.knnSearch @KnnDoc osKnnTestIndex (mkOpenSearchKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      let body = bhRequestBody bareReq
+      body `shouldSatisfy` isJust
+      let Just bodyBytes = body
+      case decode bodyBytes of
+        Just (Object obj) -> case KM.lookup "query" obj of
+          Just (Object q) -> case KM.lookup "knn" q of
+            Just (Object knn) -> KM.member (AK.fromText "vector") knn `shouldBe` True
+            _ -> expectationFailure "missing knn key inside query"
+          _ -> expectationFailure "missing query key"
+        _ -> expectationFailure "body did not decode to Object"
+
+  describe "live integration (requires OS3 backend with index.knn=true)" $
+    backendSpecific [OpenSearch3] $ do
+      it "returns the nearest neighbour document" $
+        withTestEnv $ do
+          insertOsKnnData
+          let search = mkSearch Nothing Nothing
+              clause = mkOpenSearchKnnQuery vectorField queryVector 3
+          searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
+          let topHit = headMay $ hits $ searchHits searchResult
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+
+      it "supports optional filter and boost fields" $
+        withTestEnv $ do
+          insertOsKnnData
+          let search = mkSearch Nothing Nothing
+              clause =
+                (mkOpenSearchKnnQuery vectorField queryVector 5)
+                  { osknnBoost = Just 1.0,
+                    osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing))
+                  }
+          searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
+          let topHit = headMay $ hits $ searchHits searchResult
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")

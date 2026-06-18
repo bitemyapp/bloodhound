@@ -34,7 +34,8 @@ spec =
                   source = Nothing,
                   suggestBody = Nothing,
                   pointInTime = Nothing,
-                  knnBody = Nothing
+                  knnBody = Nothing,
+                  osKnnBody = Nothing
                 }
         when (majorVersion == 2) $
           liftIO $

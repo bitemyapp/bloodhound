@@ -43,6 +43,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     getTemplateScriptIdLens,
     getTemplateScriptFoundLens,
     knnBodyLens,
+    osKnnBodyLens,
   )
 where
 
@@ -85,7 +86,12 @@ data Search = Search
     pointInTime :: Maybe PointInTime,
     -- | Top-level kNN clauses (ES8+\/ES9+). Serialized as the @\"knn\"@ array
     -- at the root of the search body. Each 'KnnQuery' is a bare clause.
-    knnBody :: Maybe [KnnQuery]
+    knnBody :: Maybe [KnnQuery],
+    -- | OpenSearch k-NN clause. When set, owns the top-level @\"query\"@ slot
+    -- and overrides 'queryBody'. A caller-supplied 'filterBody' is preserved
+    -- by being merged into the kNN clause's own @filter@ field (which OS
+    -- supports natively). See 'osKnnBodyLens'.
+    osKnnBody :: Maybe OpenSearchKnnQuery
   }
   deriving stock (Eq, Show)
 
@@ -109,9 +115,10 @@ instance ToJSON Search where
         sSuggest
         pPointInTime
         sKnn
+        sOsKnn
       ) =
       omitNulls
-        [ "query" .= query',
+        [ "query" .= querySlot,
           "sort" .= sort,
           "aggregations" .= searchAggs,
           "highlight" .= highlight,
@@ -128,6 +135,15 @@ instance ToJSON Search where
           "knn" .= sKnn
         ]
       where
+        -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
+        -- dropping a caller-supplied 'filterBody', merge it into the kNN
+        -- clause's own @filter@ field (which OS supports natively). 'queryBody'
+        -- cannot be merged and is overridden with a documented warning in the
+        -- Haddock for 'osKnnBody'.
+        querySlot =
+          case sOsKnn of
+            Just osknn -> Just (toJSON (mergeFilterIntoOsKnn sFilter osknn))
+            Nothing -> fmap toJSON query'
         query' = case sFilter of
           Nothing -> mquery
           Just x ->
@@ -249,6 +265,25 @@ pitIdLens = lens pitId (\x y -> x {pitId = y})
 
 knnBodyLens :: Lens' Search (Maybe [KnnQuery])
 knnBodyLens = lens knnBody (\x y -> x {knnBody = y})
+
+osKnnBodyLens :: Lens' Search (Maybe OpenSearchKnnQuery)
+osKnnBodyLens = lens osKnnBody (\x y -> x {osKnnBody = y})
+
+-- | Merge a caller-supplied 'Filter' into an 'OpenSearchKnnQuery'\'s own
+-- @filter@ field. If both are set, they are combined as a bool query's
+-- @filter@ clause (AND semantics). If only one is set, that one wins. If
+-- neither is set, the result has no @filter@.
+mergeFilterIntoOsKnn :: Maybe Filter -> OpenSearchKnnQuery -> OpenSearchKnnQuery
+mergeFilterIntoOsKnn sFilter osknn =
+  osknn {osknnFilter = combinedFilter}
+  where
+    combinedFilter =
+      case (sFilter, osknnFilter osknn) of
+        (Nothing, inner) -> inner
+        (outer, Nothing) -> outer
+        (Just outer, Just inner) ->
+          Just . Filter . QueryBoolQuery $
+            mkBoolQuery [] [outer, inner] [] []
 
 newtype ScrollId
   = ScrollId Text

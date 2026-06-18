@@ -1136,7 +1136,8 @@ mkSearch query filter =
       source = Nothing,
       suggestBody = Nothing,
       pointInTime = Nothing,
-      knnBody = Nothing
+      knnBody = Nothing,
+      osKnnBody = Nothing
     }
 
 -- | 'mkAggregateSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1165,7 +1166,8 @@ mkAggregateSearch query mkSearchAggs =
       source = Nothing,
       suggestBody = Nothing,
       pointInTime = Nothing,
-      knnBody = Nothing
+      knnBody = Nothing,
+      osKnnBody = Nothing
     }
 
 -- | 'mkHighlightSearch' is a helper function that defaults everything in a 'Search' except for
@@ -1193,7 +1195,8 @@ mkHighlightSearch query searchHighlights =
       source = Nothing,
       suggestBody = Nothing,
       pointInTime = Nothing,
-      knnBody = Nothing
+      knnBody = Nothing,
+      osKnnBody = Nothing
     }
 
 -- | 'mkSearchTemplate' is a helper function for defaulting additional fields of a 'SearchTemplate'

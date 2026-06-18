@@ -31,6 +31,12 @@
   - breaking: `Search` record gains a `knnBody :: Maybe [KnnQuery]` field. All positional `Search { ... }` constructions must add `knnBody = ...`. The smart constructors `mkSearch`/`mkAggregateSearch`/`mkHighlightSearch` already default it to `Nothing`.
   - feat: add `KnnQueryVectorBuilder` sum type (modelling ES's `text_embedding` shape), `KnnInnerHits` opaque wrapper, `mkKnnQuery` smart constructor, and `knnBodyLens`.
   - feat: `Search.knnBody` enables multi-clause kNN search and hybrid retrieval (kNN + textual query) per the ES8.17 spec.
+- bd-pull (bead: bloodhound-04f.1.3)
+  - fix: `knnSearch` for OS3 now correctly POSTs to `/{index}/_search` with the knn clause nested as `query.knn.<field>` in the body. Previously it POSTed to the ES-specific non-existent `/{index}/_knn_search` endpoint with the knn JSON in an `?index=` query parameter. OpenSearch uses a fundamentally different body shape from ES: kNN is nested inside `query` with the field name as the dict key, not a top-level array.
+  - breaking: OS3 `knnSearch` now takes an `OpenSearchKnnQuery` instead of the shared `KnnQuery`. The ES `KnnQuery` shape cannot serialize the OS body correctly.
+  - breaking: OS3 `knnSearch` return type changed from `BHRequest StatusDependant (ParsedEsResponse (SearchResult a))` to `m (SearchResult a)`, aligning it with the ES8/ES9 fixes.
+  - breaking: `Search` record gains an `osKnnBody :: Maybe OpenSearchKnnQuery` field. When set, owns the top-level `query` slot; a caller-supplied `filterBody` is preserved by being merged into the kNN clause's own `filter` field (OS-native). `queryBody` is overridden.
+  - feat: add `OpenSearchKnnQuery` type (field, vector, k, filter, boost, method_parameters), `OpenSearchKnnEngine` sum type (faiss/nmslib/lucene), `OpenSearchKnnMethodParameters`, `mkOpenSearchKnnQuery`, `osKnnBodyLens`. Scope is the k-based search shape; radial search variants (max_distance/min_score, mutually exclusive with k) are tracked in bead `bloodhound-hg7`; per-engine typed method_parameters in bead `bloodhound-jxb`. Initial full-scope attempt had wrong fields (similarity, search_size, rescore_vector) that OS3 rejects — these were trimmed after live-backend verification.
 
 
 

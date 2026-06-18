@@ -123,21 +123,19 @@ neuralSearchByIndex ::
   m (ParsedEsResponse (SearchResult a))
 neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
 
--- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+
+-- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+.
 --
--- For more information see
--- <https://opensearch.org/docs/latest/knn-search>.
+-- OpenSearch kNN uses the standard @POST \/{index}\/_search@ body with a knn
+-- clause nested inside @query@ (different shape from ES8+ which uses a
+-- top-level knn array). See 'OpenSearchKnnQuery' for the body shape and
+-- <https://docs.opensearch.org/latest/search-plugins/knn/search/> for the spec.
 knnSearch ::
-  (FromJSON a) =>
+  (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   IndexName ->
-  KnnQuery ->
+  OpenSearchKnnQuery ->
   Search ->
-  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
-knnSearch indexName knnQuery search =
-  post @StatusDependant endpoint (encode search)
-  where
-    endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
-    knnJSON = TL.toStrict $ encodeToLazyText knnQuery
+  m (SearchResult a)
+knnSearch indexName osknnQuery search = performBHRequest $ Requests.knnSearch indexName osknnQuery search
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>

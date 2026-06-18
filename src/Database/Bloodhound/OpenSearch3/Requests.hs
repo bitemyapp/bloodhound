@@ -13,10 +13,8 @@ module Database.Bloodhound.OpenSearch3.Requests
 where
 
 import Data.Aeson
-import Data.Aeson.Text (encodeToLazyText)
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
@@ -25,8 +23,6 @@ import Database.Bloodhound.OpenSearch3.Types
 import Prelude hiding (filter, head)
 
 -- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
--- Note that the point in time should be closed with 'closePointInTime' as soon
--- as it is no longer needed.
 --
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
@@ -65,22 +61,29 @@ neuralSearch indices search =
         then baseEndpoint
         else withQueries baseEndpoint [("index", Just $ T.intercalate "," $ map unIndexName indices)]
 
--- | 'knnSearch' executes a k-NN vector search request for OpenSearch 3+
+-- | 'knnSearch' executes a k-NN vector search against a single index for
+-- OpenSearch 3+.
+--
+-- OpenSearch does not expose a @\/{index}\/_knn_search@ endpoint (that path is
+-- Elasticsearch-specific and was never wired up correctly here before). kNN
+-- search in OpenSearch uses the standard @POST \/{index}\/_search@ body with
+-- the kNN clause nested inside @query@ as @\"query\": {\"knn\": {<field>: {...}}}@.
+-- This function injects the supplied 'OpenSearchKnnQuery' via 'Search.osKnnBody'
+-- (which 'Search.toJSON' renders at the @query@ slot) and POSTs to @\/_search@.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/knn-search>.
+-- <https://docs.opensearch.org/latest/search-plugins/knn/search/>.
 knnSearch ::
   (FromJSON a) =>
   IndexName ->
-  KnnQuery ->
+  OpenSearchKnnQuery ->
   Search ->
-  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
-knnSearch indexName knnQuery search =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode search)
+  BHRequest StatusDependant (SearchResult a)
+knnSearch indexName osknnQuery search =
+  post @StatusDependant endpoint (encode searchWithKnn)
   where
-    endpoint = withQueries (mkEndpoint [unIndexName indexName, "_knn_search"]) [("index", Just knnJSON)]
-    knnJSON = TL.toStrict $ encodeToLazyText knnQuery
+    endpoint = mkEndpoint [unIndexName indexName, "_search"]
+    searchWithKnn = search {osKnnBody = Just osknnQuery}
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
