@@ -19,6 +19,9 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Indices
     createIndex,
+    createIndexOptions,
+    createIndexOptionsBody,
+    createIndexOptionsParams,
     createIndexWith,
     flushIndex,
     deleteIndex,
@@ -167,7 +170,7 @@ import qualified Data.ByteString.Lazy.Char8 as L
 import Data.Foldable (toList)
 import qualified Data.List as LS (foldl')
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Monoid
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -401,6 +404,60 @@ createIndexWith updates shards indexName =
                     : [u | Object u <- toJSON <$> updates]
                 )
           ]
+
+-- | Create an index using the full 'CreateIndexOptions' record, exposing
+-- every body field (@settings@, @mappings@, @aliases@) and URI parameter
+-- (@wait_for_active_shards@, @master_timeout@, @timeout@) accepted by
+-- @PUT \/\<index\>@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html>).
+-- This is a superset of 'createIndex' \/ 'createIndexWith'.
+--
+-- Passing @'defaultCreateIndexOptions' { 'cioSettings' = 'Just' s }@ is
+-- byte-for-byte identical to @'createIndex' s@ for the body, and adds no
+-- URI parameters.
+createIndexOptions ::
+  CreateIndexOptions ->
+  IndexName ->
+  BHRequest StatusDependant Acknowledged
+createIndexOptions opts indexName =
+  put endpoint body
+  where
+    endpoint =
+      [unIndexName indexName]
+        `withQueries` createIndexOptionsParams opts
+    body = fromMaybe emptyBody (createIndexOptionsBody opts)
+
+-- | Render the 'CreateIndexOptions' body fields (@settings@, @mappings@,
+-- @aliases@) as a single JSON object, returning 'Nothing' when all three
+-- are absent (the caller then sends an empty body and lets the server
+-- apply its defaults).
+createIndexOptionsBody :: CreateIndexOptions -> Maybe L.ByteString
+createIndexOptionsBody opts =
+  case (cioSettings opts, cioMappings opts, cioAliases opts) of
+    (Nothing, Nothing, Nothing) -> Nothing
+    _ -> Just . encode . Object $ deepMerge objects
+  where
+    objects :: [X.KeyMap Value]
+    objects =
+      catMaybes
+        [ jsonObject <$> cioSettings opts,
+          X.singleton "mappings" <$> cioMappings opts,
+          X.singleton "aliases" . Object <$> cioAliases opts
+        ]
+
+-- | Render the 'CreateIndexOptions' URI parameters
+-- (@wait_for_active_shards@, @master_timeout@, @timeout@) as a list of
+-- @(key, value)@ pairs suitable for 'withQueries'. 'Nothing' fields are
+-- omitted, so 'defaultCreateIndexOptions' produces an empty list.
+createIndexOptionsParams :: CreateIndexOptions -> [(Text, Maybe Text)]
+createIndexOptionsParams opts =
+  catMaybes
+    [ ("wait_for_active_shards",) . Just . renderActiveShardCount <$> cioWaitForActiveShards opts,
+      ("master_timeout",) . Just . renderDuration <$> cioMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> cioTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 -- | 'flushIndex' will flush an index given a 'Server' and an 'IndexName'.
 flushIndex :: IndexName -> BHRequest StatusDependant ShardResult

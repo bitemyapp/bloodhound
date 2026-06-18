@@ -5,6 +5,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Units
     Interval (..),
     TimeInterval (..),
     FixedInterval (..),
+    TimeUnits (..),
     TimeZoneOffset (..),
     TimeOffset (..),
     ExtendedBounds (..),
@@ -12,6 +13,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Units
     kilobytes,
     megabytes,
     parseStringInterval,
+    timeUnitsSuffix,
     fixedIntervalDurationLens,
     fixedIntervalUnitLens,
     timeZoneOffsetHoursLens,
@@ -131,6 +133,45 @@ fixedIntervalUnitLens = lens fixedIntervalUnit (\x y -> x {fixedIntervalUnit = y
 
 instance ToJSON FixedInterval where
   toJSON (FixedInterval duration unit) = String (showText duration <> T.pack (show unit))
+
+-- | Coarse time units accepted in URI parameters such as @timeout@,
+-- @master_timeout@, or @cancel_after_time_interval@. The set matches
+-- both the Elasticsearch and OpenSearch time-unit grammars
+-- (e.g. <https://www.elastic.co/guide/en/elasticsearch/reference/current/api-conventions.html#time-units>).
+data TimeUnits
+  = TimeUnitDays
+  | TimeUnitHours
+  | TimeUnitMinutes
+  | TimeUnitSeconds
+  | TimeUnitMilliseconds
+  | TimeUnitMicroseconds
+  | TimeUnitNanoseconds
+  deriving stock (Eq, Show)
+
+-- | Wire suffix for a 'TimeUnits' value (e.g. 'TimeUnitSeconds' -> @"s"@,
+-- 'TimeUnitMilliseconds' -> @"ms"@). Both the 'ToJSON' instance and the
+-- various URI param renderers go through this function.
+timeUnitsSuffix :: TimeUnits -> Text
+timeUnitsSuffix TimeUnitDays = "d"
+timeUnitsSuffix TimeUnitHours = "h"
+timeUnitsSuffix TimeUnitMinutes = "m"
+timeUnitsSuffix TimeUnitSeconds = "s"
+timeUnitsSuffix TimeUnitMilliseconds = "ms"
+timeUnitsSuffix TimeUnitMicroseconds = "micros"
+timeUnitsSuffix TimeUnitNanoseconds = "nanos"
+
+instance ToJSON TimeUnits where
+  toJSON = String . timeUnitsSuffix
+
+instance FromJSON TimeUnits where
+  parseJSON (String "d") = pure TimeUnitDays
+  parseJSON (String "h") = pure TimeUnitHours
+  parseJSON (String "m") = pure TimeUnitMinutes
+  parseJSON (String "s") = pure TimeUnitSeconds
+  parseJSON (String "ms") = pure TimeUnitMilliseconds
+  parseJSON (String "micros") = pure TimeUnitMicroseconds
+  parseJSON (String "nanos") = pure TimeUnitNanoseconds
+  parseJSON _ = empty
 
 data TimeZoneOffset = TimeZoneOffset
   { timeZoneOffsetHours :: Int8,

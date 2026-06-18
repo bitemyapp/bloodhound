@@ -24,6 +24,10 @@ module Database.Bloodhound.Common.Client
 
     -- ** Indices
     createIndex,
+    createIndexOptions,
+    CreateIndexOptions (..),
+    ActiveShardCount (..),
+    defaultCreateIndexOptions,
     createIndexWith,
     flushIndex,
     deleteIndex,
@@ -310,6 +314,21 @@ createIndexWith ::
   IndexName ->
   m Acknowledged
 createIndexWith updates shards indexName = performBHRequest $ Requests.createIndexWith updates shards indexName
+
+-- | Create an index with the full set of body fields (@settings@,
+-- @mappings@, @aliases@) and URI parameters (@wait_for_active_shards@,
+-- @master_timeout@, @timeout@) accepted by the create-index endpoint.
+-- This is a superset of 'createIndex' \/ 'createIndexWith' for callers
+-- that need more than just @settings@. See 'CreateIndexOptions' for the
+-- shape and 'defaultCreateIndexOptions' for an empty starting point.
+--
+-- @since 0.26.0.0
+createIndexOptions ::
+  (MonadBH m) =>
+  CreateIndexOptions ->
+  IndexName ->
+  m Acknowledged
+createIndexOptions opts indexName = performBHRequest $ Requests.createIndexOptions opts indexName
 
 -- | 'flushIndex' will flush an index given a 'Server' and an 'IndexName'.
 flushIndex :: (MonadBH m) => IndexName -> m ShardResult

@@ -5,8 +5,11 @@
 module Test.IndicesSpec where
 
 import Control.Exception (finally)
+import Data.Aeson.Key (toText)
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.List as L
 import qualified Data.Map as M
+import qualified Data.Text as T
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -183,3 +186,149 @@ spec = do
         _ <- createExampleIndex
         (resp, _) <- performBHRequest $ keepBHResponse $ flushIndex testIndex
         liftIO $ validateStatus resp 200
+
+  -- ------------------------------------------------------------------ --
+  -- createIndexOptions: body fields + URI params (bloodhound-04f.7.11) --
+  -- ------------------------------------------------------------------ --
+  describe "createIndexOptions URI param rendering" $ do
+    -- Pure unit tests (no ES required) — modelled after
+    -- Test/SearchOptionsSpec.hs.
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultCreateIndexOptions emits no params" $
+      createIndexOptionsParams defaultCreateIndexOptions
+        `shouldBe` []
+
+    it "renders AllActiveShards as \"all\"" $ do
+      let opts = defaultCreateIndexOptions {cioWaitForActiveShards = Just AllActiveShards}
+      createIndexOptionsParams opts
+        `shouldBe` [("wait_for_active_shards", Just "all")]
+
+    it "renders ActiveShards as the bare decimal" $ do
+      let opts = defaultCreateIndexOptions {cioWaitForActiveShards = Just (ActiveShards 3)}
+      createIndexOptionsParams opts
+        `shouldBe` [("wait_for_active_shards", Just "3")]
+
+    it "renders master_timeout and timeout as <n><suffix>" $ do
+      let opts =
+            defaultCreateIndexOptions
+              { cioMasterTimeout = Just (TimeUnitSeconds, 30),
+                cioTimeout = Just (TimeUnitMilliseconds, 500)
+              }
+      normalize (createIndexOptionsParams opts)
+        `shouldBe` [ ("master_timeout", Just "30s"),
+                     ("timeout", Just "500ms")
+                   ]
+
+    it "emits every param together when all are set" $ do
+      let opts =
+            defaultCreateIndexOptions
+              { cioWaitForActiveShards = Just AllActiveShards,
+                cioMasterTimeout = Just (TimeUnitMinutes, 1),
+                cioTimeout = Just (TimeUnitSeconds, 10)
+              }
+      normalize (createIndexOptionsParams opts)
+        `shouldBe` [ ("master_timeout", Just "1m"),
+                     ("timeout", Just "10s"),
+                     ("wait_for_active_shards", Just "all")
+                   ]
+
+  describe "createIndexOptions body rendering" $ do
+    -- Pure unit tests for the body builder. We compare decoded JSON
+    -- (not raw bytes) because 'deepMerge' does not guarantee key order.
+    let decodedKeys :: Maybe Value -> Maybe [T.Text]
+        decodedKeys (Just (Object o)) = Just (L.sort (toText <$> KM.keys o))
+        decodedKeys _ = Nothing
+
+    it "defaultCreateIndexOptions produces no body" $
+      createIndexOptionsBody defaultCreateIndexOptions
+        `shouldBe` Nothing
+
+    it "cioSettings alone matches the legacy createIndex body" $ do
+      let settings = IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits
+      let opts = defaultCreateIndexOptions {cioSettings = Just settings}
+      createIndexOptionsBody opts
+        `shouldBe` Just (encode settings)
+
+    it "cioMappings alone produces a body with only the mappings key" $ do
+      let mapping = object ["properties" .= object ["user" .= object ["type" .= ("keyword" :: T.Text)]]]
+      let opts = defaultCreateIndexOptions {cioMappings = Just mapping}
+      decodedKeys (decode =<< createIndexOptionsBody opts)
+        `shouldBe` Just ["mappings"]
+
+    it "cioAliases alone produces a body with only the aliases key" $ do
+      let aliases = KM.singleton "bloodhound-tests-twitter-1-alias" (object [])
+      let opts = defaultCreateIndexOptions {cioAliases = Just aliases}
+      decodedKeys (decode =<< createIndexOptionsBody opts)
+        `shouldBe` Just ["aliases"]
+
+    it "merges settings + mappings + aliases into one object" $ do
+      let settings = IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits
+      let mapping = object ["properties" .= object []]
+      let aliases = KM.singleton "alias1" (object [])
+      let opts =
+            defaultCreateIndexOptions
+              { cioSettings = Just settings,
+                cioMappings = Just mapping,
+                cioAliases = Just aliases
+              }
+      decodedKeys (decode =<< createIndexOptionsBody opts)
+        `shouldBe` Just ["aliases", "mappings", "settings"]
+
+  describe "createIndexOptions integration" $ do
+    -- Live integration coverage: verify the new endpoint variants are
+    -- accepted by a real backend. Each case tears the index down first
+    -- so that createIndexOptions is the call that actually creates it.
+    let resetIndexOpts opts = withTestEnv $ do
+          _ <- tryEsError deleteExampleIndex
+          (resp, _) <- performBHRequest $ keepBHResponse $ createIndexOptions opts testIndex
+          pure (resp :: BHResponse StatusDependant Acknowledged, ())
+
+    it "succeeds with only cioSettings (default-equivalent to createIndex)" $ do
+      let opts = defaultCreateIndexOptions {cioSettings = Just defaultIndexSettings}
+      (resp, _) <- resetIndexOpts opts
+      liftIO $ validateStatus resp 200
+
+    it "accepts cioMappings (properties block)" $ do
+      let mapping = object ["properties" .= object ["user" .= object ["type" .= ("keyword" :: T.Text)]]]
+      let opts =
+            defaultCreateIndexOptions
+              { cioSettings = Just defaultIndexSettings,
+                cioMappings = Just mapping
+              }
+      (resp, _) <- resetIndexOpts opts
+      liftIO $ validateStatus resp 200
+
+    it "accepts cioAliases (alias defined at create time)" $ do
+      let aliases = KM.singleton "bloodhound-tests-create-options-alias" (object [])
+      let opts =
+            defaultCreateIndexOptions
+              { cioSettings = Just defaultIndexSettings,
+                cioAliases = Just aliases
+              }
+      (resp, _) <- resetIndexOpts opts
+      liftIO $ validateStatus resp 200
+
+    it "accepts cioWaitForActiveShards = AllActiveShards" $ do
+      -- defaultIndexSettings sets 2 replicas, but a single-node test
+      -- cluster cannot allocate them, so @wait_for_active_shards=all@
+      -- would block until the request times out. Use ReplicaCount 0
+      -- so every shard copy is on the single available node.
+      let settings = IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits
+      let opts =
+            defaultCreateIndexOptions
+              { cioSettings = Just settings,
+                cioWaitForActiveShards = Just AllActiveShards
+              }
+      (resp, _) <- resetIndexOpts opts
+      liftIO $ validateStatus resp 200
+
+    it "accepts cioTimeout" $ do
+      let opts =
+            defaultCreateIndexOptions
+              { cioSettings = Just defaultIndexSettings,
+                cioTimeout = Just (TimeUnitSeconds, 5)
+              }
+      (resp, _) <- resetIndexOpts opts
+      liftIO $ validateStatus resp 200

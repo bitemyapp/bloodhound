@@ -2,10 +2,12 @@
 {-# LANGUAGE RecordWildCards #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Indices
-  ( AliasRouting (..),
+  ( ActiveShardCount (..),
+    AliasRouting (..),
     AllocationPolicy (..),
     CompoundFormat (..),
     Compression (..),
+    CreateIndexOptions (..),
     FSType (..),
     FieldDefinition (..),
     FieldType (..),
@@ -34,10 +36,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     Status (..),
     TemplateName (..),
     UpdatableIndexSetting (..),
+    defaultCreateIndexOptions,
     defaultForceMergeIndexSettings,
     defaultIndexDocumentSettings,
     defaultIndexMappingsLimits,
     defaultIndexSettings,
+    renderActiveShardCount,
 
     -- * Optics
     statusNameLens,
@@ -75,6 +79,17 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexAliasSummaryCreateLens,
     indexDocumentSettingsVersionControlLens,
     indexDocumentSettingsJoinRelationLens,
+
+    -- * CreateIndexOptions optics
+    cioSettingsLens,
+    cioMappingsLens,
+    cioAliasesLens,
+    cioWaitForActiveShardsLens,
+    cioMasterTimeoutLens,
+    cioTimeoutLens,
+
+    -- * Utils
+    jsonObject,
   )
 where
 
@@ -83,6 +98,7 @@ import qualified Data.HashMap.Strict as HM
 import Data.Maybe (mapMaybe)
 import qualified Data.Text as T
 import qualified Data.Traversable as DT
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
@@ -889,6 +905,115 @@ indexDocumentSettingsJoinRelationLens = lens idsJoinRelation (\x y -> x {idsJoin
 -- | Reasonable default settings. Chooses no version control and no parent.
 defaultIndexDocumentSettings :: IndexDocumentSettings
 defaultIndexDocumentSettings = IndexDocumentSettings NoVersionControl Nothing
+
+-- | Number of shard copies that must be active before a create-index (or
+-- similar) operation returns, sent as the @wait_for_active_shards@ URI
+-- parameter. The server accepts the literal string @"all"@ or any positive
+-- integer up to @number_of_replicas + 1@.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html#index-create-wait-for-active-shards>
+data ActiveShardCount
+  = -- | Render as @"all"@: wait for every shard copy to be active.
+    AllActiveShards
+  | -- | Render as the decimal string of the given count. Values larger
+    -- than @replicas + 1@ are clamped server-side.
+    ActiveShards Word
+  deriving stock (Eq, Show)
+
+-- | URI rendering of 'ActiveShardCount' — @"all"@ for 'AllActiveShards',
+-- the bare decimal for 'ActiveShards'. Used by the create-index request
+-- builder.
+renderActiveShardCount :: ActiveShardCount -> Text
+renderActiveShardCount AllActiveShards = "all"
+renderActiveShardCount (ActiveShards n) = showText n
+
+-- | 'CreateIndexOptions' is the full set of inputs accepted by the
+-- @PUT \/\<index\>@ (create-index) endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html>).
+-- It carries both the body (@settings@, @mappings@, @aliases@) and the
+-- URI parameters (@wait_for_active_shards@, @master_timeout@, @timeout@).
+--
+-- This is a superset of the legacy 'createIndex' \/ 'createIndexWith'
+-- functions, which only let callers set @settings@. New code should
+-- prefer 'Database.Bloodhound.Common.Client.createIndexOptions' together
+-- with 'defaultCreateIndexOptions':
+--
+-- @
+-- let opts = 'defaultCreateIndexOptions'
+--       { 'cioSettings' = 'Just' 'defaultIndexSettings',
+--         'cioMappings' = 'Just' ('toJSON' myMapping),
+--         'cioWaitForActiveShards' = 'Just' 'AllActiveShards'
+--       }
+-- in 'Database.Bloodhound.Common.Client.createIndexOptions' opts ('IndexName' "foo")
+-- @
+--
+-- For backwards compatibility 'defaultCreateIndexOptions' produces no
+-- body and no URI parameters; in particular 'defaultCreateIndexOptions'
+-- with @'cioSettings' = 'Just' s@ emits a byte-for-byte identical
+-- request to the legacy @'createIndex' s@.
+--
+-- /Note/: @mappings@ and @aliases@ are deliberately typed as an opaque
+-- 'Value' / 'Object' here. They are user-supplied JSON blobs the same
+-- way 'templateMappings' is on 'IndexTemplate' — full schema-typed
+-- modelling is tracked as a separate epic.
+data CreateIndexOptions = CreateIndexOptions
+  { -- | Index settings (shards, replicas, mapping limits, ...). When
+    -- 'Nothing' the @settings@ key is omitted entirely and the server
+    -- applies its defaults.
+    cioSettings :: Maybe IndexSettings,
+    -- | Top-level @mappings@ body field. Pass any 'ToJSON'able mapping
+    -- blob here, e.g. @'toJSON' ('Mapping' [...])@ or a hand-rolled
+    -- 'Object'.
+    cioMappings :: Maybe Value,
+    -- | Top-level @aliases@ body field. Each key is an alias name; each
+    -- value is an (optionally empty) alias body.
+    cioAliases :: Maybe Object,
+    -- | @wait_for_active_shards@ URI parameter. 'Nothing' uses the
+    -- server default (which is @1@ for a freshly created index).
+    cioWaitForActiveShards :: Maybe ActiveShardCount,
+    -- | @master_timeout@ URI parameter. Modeled as a magnitude paired
+    -- with a 'TimeUnits' suffix (e.g. @('TimeUnitSeconds', 30)@ renders
+    -- as @30s@).
+    cioMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | @timeout@ URI parameter. Same encoding as 'cioMasterTimeout'.
+    cioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CreateIndexOptions' with every optional field set to 'Nothing'.
+-- Renders to no body and no URI params, so the server uses its built-in
+-- defaults for everything. Callers wanting the same behaviour as the
+-- legacy @'createIndex' 'defaultIndexSettings'@ should set
+-- @'cioSettings' = 'Just' 'defaultIndexSettings'@ explicitly.
+defaultCreateIndexOptions :: CreateIndexOptions
+defaultCreateIndexOptions =
+  CreateIndexOptions
+    { cioSettings = Nothing,
+      cioMappings = Nothing,
+      cioAliases = Nothing,
+      cioWaitForActiveShards = Nothing,
+      cioMasterTimeout = Nothing,
+      cioTimeout = Nothing
+    }
+
+cioSettingsLens :: Lens' CreateIndexOptions (Maybe IndexSettings)
+cioSettingsLens = lens cioSettings (\x y -> x {cioSettings = y})
+
+cioMappingsLens :: Lens' CreateIndexOptions (Maybe Value)
+cioMappingsLens = lens cioMappings (\x y -> x {cioMappings = y})
+
+cioAliasesLens :: Lens' CreateIndexOptions (Maybe Object)
+cioAliasesLens = lens cioAliases (\x y -> x {cioAliases = y})
+
+cioWaitForActiveShardsLens :: Lens' CreateIndexOptions (Maybe ActiveShardCount)
+cioWaitForActiveShardsLens =
+  lens cioWaitForActiveShards (\x y -> x {cioWaitForActiveShards = y})
+
+cioMasterTimeoutLens :: Lens' CreateIndexOptions (Maybe (TimeUnits, Word32))
+cioMasterTimeoutLens = lens cioMasterTimeout (\x y -> x {cioMasterTimeout = y})
+
+cioTimeoutLens :: Lens' CreateIndexOptions (Maybe (TimeUnits, Word32))
+cioTimeoutLens = lens cioTimeout (\x y -> x {cioTimeout = y})
 
 -- | 'IndexSelection' is used for APIs which take a single index, a list of
 --   indexes, or the special @_all@ index.
