@@ -1,16 +1,28 @@
-{-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
+-- |
+-- Module      : Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
+-- Description : Types for representing Elasticsearch Data Streams
+--
+-- Defines the request/response shapes for ES Data Streams ('DataStream',
+-- 'DataStreamName', 'DataStreamStatus', 'DataStreamTimestampField',
+-- 'DataStreamIndex', 'GetDataStreamsResponse').
+--
+-- These types are reachable via "Database.Bloodhound.ElasticSearch7.Types"
+-- but no client functions exist yet. Full Data Streams API coverage (PUT,
+-- POST, GET, HEAD, DELETE, _stats, _migrate, _promote, lifecycle) is
+-- tracked in bead @bloodhound-ief@.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
-  ( DataStreamName(..),
-    DataStream(..),
-    DataStreamStatus(..),
-    DataStreamTimestampField(..),
-    DataStreamIndex(..),
-    GetDataStreamsResponse(..),
+  ( DataStreamName (..),
+    DataStream (..),
+    DataStreamStatus (..),
+    DataStreamTimestampField (..),
+    DataStreamIndex (..),
+    GetDataStreamsResponse (..),
     dataStreamNameLens,
     dataStreamTimestampFieldLens,
     dataStreamIndicesLens,
@@ -18,12 +30,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamStatusLens,
     dataStreamTemplateLens,
     dataStreamIlmPolicyLens,
-    dataStreamHiddenLens
-  ) where
+    dataStreamHiddenLens,
+  )
+where
 
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices (TemplateName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import GHC.Generics
 
 newtype DataStreamName = DataStreamName Text deriving newtype (Eq, Show, ToJSON, FromJSON)
@@ -68,10 +81,11 @@ instance FromJSON DataStreamIndex where
       <*> o .: "index_uuid"
 
 instance ToJSON DataStreamIndex where
-  toJSON DataStreamIndex{..} = object
-    [ "index_name" .= dataStreamIndexName
-    , "index_uuid" .= dataStreamIndexUuid
-    ]
+  toJSON DataStreamIndex {..} =
+    object
+      [ "index_name" .= dataStreamIndexName,
+        "index_uuid" .= dataStreamIndexUuid
+      ]
 
 data DataStream = DataStream
   { dataStreamName :: DataStreamName,
@@ -98,16 +112,17 @@ instance FromJSON DataStream where
       <*> o .: "hidden"
 
 instance ToJSON DataStream where
-  toJSON DataStream{..} = object
-    [ "name" .= dataStreamName
-    , "timestamp_field" .= dataStreamTimestampField
-    , "indices" .= dataStreamIndices
-    , "generation" .= dataStreamGeneration
-    , "status" .= dataStreamStatus
-    , "template" .= dataStreamTemplate
-    , "ilm_policy" .= dataStreamIlmPolicy
-    , "hidden" .= dataStreamHidden
-    ]
+  toJSON DataStream {..} =
+    object
+      [ "name" .= dataStreamName,
+        "timestamp_field" .= dataStreamTimestampField,
+        "indices" .= dataStreamIndices,
+        "generation" .= dataStreamGeneration,
+        "status" .= dataStreamStatus,
+        "template" .= dataStreamTemplate,
+        "ilm_policy" .= dataStreamIlmPolicy,
+        "hidden" .= dataStreamHidden
+      ]
 
 newtype GetDataStreamsResponse = GetDataStreamsResponse
   { dataStreams :: [DataStream]
