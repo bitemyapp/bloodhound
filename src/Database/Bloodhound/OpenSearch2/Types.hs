@@ -1,6 +1,7 @@
 module Database.Bloodhound.OpenSearch2.Types
   ( module Reexport,
     ISMPolicy (..),
+    PolicyId (..),
     PutISMPolicyResponse (..),
   )
 where

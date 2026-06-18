@@ -8,6 +8,7 @@ module Database.Bloodhound.OpenSearch2.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    deleteISMPolicy,
     putISMPolicy,
   )
 where
@@ -15,7 +16,6 @@ where
 import Control.Monad
 import Data.Aeson
 import Data.Monoid
-import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
@@ -101,7 +101,18 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
-  Text ->
+  PolicyId ->
   ISMPolicy ->
   m (ParsedEsResponse PutISMPolicyResponse)
-putISMPolicy policyName policy = performBHRequest $ Requests.putISMPolicy policyName policy
+putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId policy
+
+-- | 'deleteISMPolicy' deletes an ISM policy by id.
+-- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the
+-- response is the standard document-delete envelope (parsed here as
+-- 'IndexedDocument'), not an 'Acknowledged' ack.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#delete-policy>
+deleteISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  PolicyId ->
+  m (ParsedEsResponse IndexedDocument)
+deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId

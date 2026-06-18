@@ -1,6 +1,7 @@
 module Database.Bloodhound.OpenSearch3.Types
   ( module Reexport,
     ISMPolicy (..),
+    PolicyId (..),
     PutISMPolicyResponse (..),
     OpenPointInTimeResponse (..),
     ClosePointInTime (..),

@@ -86,6 +86,20 @@ samplePutResponseBody =
 
 spec :: Spec
 spec = do
+  describe "ISM PolicyId JSON" $ do
+    it "encodes PolicyId as a bare JSON string" $ do
+      encode (OS1.Types.PolicyId "my_policy") `shouldBe` "\"my_policy\""
+
+    it "decodes a bare JSON string into PolicyId" $ do
+      let decoded = decode "\"my_policy\"" :: Maybe OS1.Types.PolicyId
+      decoded `shouldBe` Just (OS1.Types.PolicyId "my_policy")
+
+    it "round-trips PolicyId through encode -> decode" $ do
+      let original = OS1.Types.PolicyId "round_trip_id"
+      let reencoded = encode original
+      let decoded = decode reencoded :: Maybe OS1.Types.PolicyId
+      decoded `shouldBe` Just original
+
   describe "ISM PutISMPolicyResponse JSON decoding" $ do
     it "decodes OpenSearch1 response envelope with nested policy" $ do
       let decoded = decode samplePutResponseBody :: Maybe OS1.Types.PutISMPolicyResponse
@@ -154,31 +168,108 @@ spec = do
     os1It "creates and updates an ISM policy (OpenSearch 1)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
-        let policyName = Text.pack $ "bloodhound_test_policy_os1_" <> suffix
-        resp <- OS1.Client.putISMPolicy policyName os1SamplePolicy
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_" <> suffix
+        resp <- OS1.Client.putISMPolicy policyId os1SamplePolicy
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
-            Right r -> OS1.Types.putISMPolicyResponseId r `shouldBe` policyName
+            Right r -> OS1.Types.putISMPolicyResponseId r `shouldBe` OS1.Types.unPolicyId policyId
 
     os2It <- runIO os2OnlyIT
     os2It "creates and updates an ISM policy (OpenSearch 2)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
-        let policyName = Text.pack $ "bloodhound_test_policy_os2_" <> suffix
-        resp <- OS2.Client.putISMPolicy policyName os2SamplePolicy
+        let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os2_" <> suffix
+        resp <- OS2.Client.putISMPolicy policyId os2SamplePolicy
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
-            Right r -> OS2.Types.putISMPolicyResponseId r `shouldBe` policyName
+            Right r -> OS2.Types.putISMPolicyResponseId r `shouldBe` OS2.Types.unPolicyId policyId
 
     os3It <- runIO os3OnlyIT
     os3It "creates and updates an ISM policy (OpenSearch 3)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
-        let policyName = Text.pack $ "bloodhound_test_policy_os3_" <> suffix
-        resp <- OS3.Client.putISMPolicy policyName os3SamplePolicy
+        let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os3_" <> suffix
+        resp <- OS3.Client.putISMPolicy policyId os3SamplePolicy
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
-            Right r -> OS3.Types.putISMPolicyResponseId r `shouldBe` policyName
+            Right r -> OS3.Types.putISMPolicyResponseId r `shouldBe` OS3.Types.unPolicyId policyId
+
+  describe "ISM DeleteISMPolicy API" $ do
+    -- PUT a fresh policy, then DELETE it. OpenSearch stores policies as
+    -- documents in @.opendistro-ism-config@, so DELETE returns the standard
+    -- document-delete envelope (IndexedDocument) with @result = "deleted"@,
+    -- not an Acknowledged ack. Each invocation uses a unique policy id to
+    -- keep the test idempotent (PUT 409s on duplicate ids without
+    -- ?if_seq_no=&if_primary_term=, and DELETE 404s on unknown ids).
+    os1It <- runIO os1OnlyIT
+    os1It "creates then deletes an ISM policy (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_del_" <> suffix
+        putResp <- OS1.Client.putISMPolicy policyId os1SamplePolicy
+        liftIO $
+          case putResp of
+            Left e -> expectationFailure ("PUT failed: " <> show e)
+            Right _ -> pure ()
+        delResp <- OS1.Client.deleteISMPolicy policyId
+        liftIO $
+          case delResp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              idxDocResult r `shouldBe` "deleted"
+              idxDocId r `shouldBe` OS1.Types.unPolicyId policyId
+
+    os2It <- runIO os2OnlyIT
+    os2It "creates then deletes an ISM policy (OpenSearch 2)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os2_del_" <> suffix
+        putResp <- OS2.Client.putISMPolicy policyId os2SamplePolicy
+        liftIO $
+          case putResp of
+            Left e -> expectationFailure ("PUT failed: " <> show e)
+            Right _ -> pure ()
+        delResp <- OS2.Client.deleteISMPolicy policyId
+        liftIO $
+          case delResp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              idxDocResult r `shouldBe` "deleted"
+              idxDocId r `shouldBe` OS2.Types.unPolicyId policyId
+
+    os3It <- runIO os3OnlyIT
+    os3It "creates then deletes an ISM policy (OpenSearch 3)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os3_del_" <> suffix
+        putResp <- OS3.Client.putISMPolicy policyId os3SamplePolicy
+        liftIO $
+          case putResp of
+            Left e -> expectationFailure ("PUT failed: " <> show e)
+            Right _ -> pure ()
+        delResp <- OS3.Client.deleteISMPolicy policyId
+        liftIO $
+          case delResp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              idxDocResult r `shouldBe` "deleted"
+              idxDocId r `shouldBe` OS3.Types.unPolicyId policyId
+
+    -- Deleting a non-existent policy yields 404 -> Left EsError whose message
+    -- mentions the missing policy. We pin the message rather than just `isLeft`
+    -- so a future regression that surfaces an unrelated Left (network blip,
+    -- JSON parse bug) does not silently pass.
+    os1It <- runIO os1OnlyIT
+    os1It "returns Left when deleting a non-existent ISM policy (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_missing_" <> suffix
+        resp <- OS1.Client.deleteISMPolicy policyId
+        liftIO $
+          case resp of
+            Left e ->
+              errorMessage e `shouldSatisfy` Text.isInfixOf "not found"
+            Right _ -> expectationFailure "Expected Left, got Right"

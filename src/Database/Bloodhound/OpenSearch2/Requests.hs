@@ -4,6 +4,7 @@
 
 module Database.Bloodhound.OpenSearch2.Requests
   ( module Reexport,
+    deleteISMPolicy,
     openPointInTime,
     closePointInTime,
     putISMPolicy,
@@ -11,7 +12,6 @@ module Database.Bloodhound.OpenSearch2.Requests
 where
 
 import Data.Aeson
-import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
@@ -45,9 +45,21 @@ closePointInTime q = do
 -- | 'putISMPolicy' creates or updates an ISM policy.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
-  Text ->
+  PolicyId ->
   ISMPolicy ->
   BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
-putISMPolicy policyName policy =
+putISMPolicy policyId policy =
   withBHResponseParsedEsResponse $
-    put @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", policyName]) (encode policy)
+    put @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId]) (encode policy)
+
+-- | 'deleteISMPolicy' deletes an ISM policy by id.
+-- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the
+-- response is the standard document-delete envelope (parsed here as
+-- 'IndexedDocument'), not an 'Acknowledged' ack.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#delete-policy>
+deleteISMPolicy ::
+  PolicyId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteISMPolicy policyId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId])
