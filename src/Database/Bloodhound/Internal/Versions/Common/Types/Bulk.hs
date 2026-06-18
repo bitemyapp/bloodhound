@@ -24,6 +24,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Bulk
     biIdLens,
     biStatusLens,
     biErrorLens,
+    biSeqNoLens,
+    biPrimaryTermLens,
+    biVersionLens,
+    biShardsLens,
+    biResultLens,
     beTypeLens,
     beReasonLens,
   )
@@ -34,6 +39,7 @@ import qualified Data.Aeson.Key as A
 import qualified Data.Aeson.Types as A
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 import Database.Bloodhound.Internal.Versions.Common.Types.Query
 
 data UpsertActionMetadata
@@ -113,7 +119,15 @@ data BulkItem = BulkItem
   { biIndex :: Text,
     biId :: Text,
     biStatus :: Maybe Int,
-    biError :: Maybe BulkError
+    biError :: Maybe BulkError,
+    -- | The following fields are only present on successful writes.
+    -- Backends omit them on per-item errors, and some backends also
+    -- omit @_shards@ / @_seq_no@ / @_primary_term@ on @delete@ results.
+    biSeqNo :: Maybe Int,
+    biPrimaryTerm :: Maybe Int,
+    biVersion :: Maybe Int,
+    biShards :: Maybe ShardResult,
+    biResult :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -128,6 +142,21 @@ biStatusLens = lens biStatus (\x y -> x {biStatus = y})
 
 biErrorLens :: Lens' BulkItem (Maybe BulkError)
 biErrorLens = lens biError (\x y -> x {biError = y})
+
+biSeqNoLens :: Lens' BulkItem (Maybe Int)
+biSeqNoLens = lens biSeqNo (\x y -> x {biSeqNo = y})
+
+biPrimaryTermLens :: Lens' BulkItem (Maybe Int)
+biPrimaryTermLens = lens biPrimaryTerm (\x y -> x {biPrimaryTerm = y})
+
+biVersionLens :: Lens' BulkItem (Maybe Int)
+biVersionLens = lens biVersion (\x y -> x {biVersion = y})
+
+biShardsLens :: Lens' BulkItem (Maybe ShardResult)
+biShardsLens = lens biShards (\x y -> x {biShards = y})
+
+biResultLens :: Lens' BulkItem (Maybe Text)
+biResultLens = lens biResult (\x y -> x {biResult = y})
 
 data BulkAction = Index | Create | Delete | Update
   deriving stock (Eq, Show)
@@ -180,6 +209,16 @@ instance FromJSON BulkItem where
         .:? "status" -- allegedly present but ES example shows a case where it is missing.. so..
       <*> o
         .:? "error"
+      <*> o
+        .:? "_seq_no"
+      <*> o
+        .:? "_primary_term"
+      <*> o
+        .:? "_version"
+      <*> o
+        .:? "_shards"
+      <*> o
+        .:? "result"
 
 instance FromJSON BulkError where
   parseJSON = withObject "BulkError" $

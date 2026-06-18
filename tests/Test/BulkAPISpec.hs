@@ -63,6 +63,162 @@ upsertDocs f as = do
 spec :: Spec
 spec =
   describe "Bulk API" $ do
+    describe "BulkItem response fields" $ do
+      let minimalItemJson :: Value
+          minimalItemJson =
+            object
+              [ "_index" .= ("test-idx" :: Text),
+                "_id" .= ("1" :: Text),
+                "status" .= (404 :: Int),
+                "error"
+                  .= object
+                    [ "type" .= ("document_missing_exception" :: Text),
+                      "reason" .= ("doc not found" :: Text)
+                    ]
+              ]
+
+          fullItemJson :: Value
+          fullItemJson =
+            object
+              [ "_index" .= ("test-idx" :: Text),
+                "_id" .= ("1" :: Text),
+                "status" .= (201 :: Int),
+                "_seq_no" .= (0 :: Int),
+                "_primary_term" .= (1 :: Int),
+                "_version" .= (1 :: Int),
+                "_shards"
+                  .= object
+                    [ "total" .= (1 :: Int),
+                      "successful" .= (1 :: Int),
+                      "skipped" .= (0 :: Int),
+                      "failed" .= (0 :: Int)
+                    ],
+                "result" .= ("created" :: Text)
+              ]
+
+          expectedMinimal :: BulkItem
+          expectedMinimal =
+            BulkItem
+              { biIndex = "test-idx",
+                biId = "1",
+                biStatus = Just 404,
+                biError =
+                  Just $
+                    BulkError
+                      { beType = "document_missing_exception",
+                        beReason = "doc not found"
+                      },
+                biSeqNo = Nothing,
+                biPrimaryTerm = Nothing,
+                biVersion = Nothing,
+                biShards = Nothing,
+                biResult = Nothing
+              }
+
+          expectedFull :: BulkItem
+          expectedFull =
+            BulkItem
+              { biIndex = "test-idx",
+                biId = "1",
+                biStatus = Just 201,
+                biError = Nothing,
+                biSeqNo = Just 0,
+                biPrimaryTerm = Just 1,
+                biVersion = Just 1,
+                biShards =
+                  Just $
+                    ShardResult
+                      { shardTotal = 1,
+                        shardsSuccessful = 1,
+                        shardsSkipped = 0,
+                        shardsFailed = 0
+                      },
+                biResult = Just "created"
+              }
+
+      it "decodes a fully-populated per-item result" $
+        decode (encode fullItemJson) `shouldBe` Just expectedFull
+
+      it "decodes a minimal per-item result (new fields default to Nothing)" $
+        decode (encode minimalItemJson) `shouldBe` Just expectedMinimal
+
+      it "parses _shards into ShardResult with skipped/failed present" $ do
+        let jsonWithSkippedFailed :: Value
+            jsonWithSkippedFailed =
+              object
+                [ "_index" .= ("test-idx" :: Text),
+                  "_id" .= ("1" :: Text),
+                  "_shards"
+                    .= object
+                      [ "total" .= (3 :: Int),
+                        "successful" .= (2 :: Int),
+                        "skipped" .= (1 :: Int),
+                        "failed" .= (0 :: Int)
+                      ]
+                ]
+        case decode (encode jsonWithSkippedFailed) of
+          Just (bi :: BulkItem) ->
+            biShards bi
+              `shouldBe` Just
+                ShardResult
+                  { shardTotal = 3,
+                    shardsSuccessful = 2,
+                    shardsSkipped = 1,
+                    shardsFailed = 0
+                  }
+          _ -> expectationFailure "expected BulkItem decode to succeed"
+
+      it "propagates per-item shard failures via biShards (failed > 0)" $ do
+        -- This is the motivating bug for the bead: callers previously could
+        -- not see per-item shard failures. Verify shardsFailed round-trips.
+        let jsonWithFailedShard :: Value
+            jsonWithFailedShard =
+              object
+                [ "_index" .= ("test-idx" :: Text),
+                  "_id" .= ("1" :: Text),
+                  "status" .= (200 :: Int),
+                  "_version" .= (3 :: Int),
+                  "result" .= ("updated" :: Text),
+                  "_shards"
+                    .= object
+                      [ "total" .= (2 :: Int),
+                        "successful" .= (1 :: Int),
+                        "skipped" .= (0 :: Int),
+                        "failed" .= (1 :: Int)
+                      ]
+                ]
+        case decode (encode jsonWithFailedShard) of
+          Just (bi :: BulkItem) ->
+            (biShards bi >>= Just . shardsFailed) `shouldBe` Just 1
+          _ -> expectationFailure "expected BulkItem decode to succeed"
+
+      it "decodes a delete result (no _shards, no _seq_no, no _primary_term)" $ do
+        -- ES bulk delete items return _version and result="deleted" but
+        -- typically omit _shards, _seq_no, _primary_term. The new fields
+        -- must decode safely as Nothing.
+        let deleteItemJson :: Value
+            deleteItemJson =
+              object
+                [ "_index" .= ("test-idx" :: Text),
+                  "_id" .= ("1" :: Text),
+                  "status" .= (200 :: Int),
+                  "_version" .= (7 :: Int),
+                  "result" .= ("deleted" :: Text)
+                ]
+        decode (encode deleteItemJson)
+          `shouldBe` Just
+            BulkItem
+              { biIndex = "test-idx",
+                biId = "1",
+                biStatus = Just 200,
+                biError = Nothing,
+                biSeqNo = Nothing,
+                biPrimaryTerm = Nothing,
+                biVersion = Just 7,
+                biShards = Nothing,
+                biResult = Just "deleted"
+              }
+
     it "upsert operations" $
       withTestEnv $ do
         _ <- insertData
@@ -167,6 +323,19 @@ spec =
           bulkActionItems bulkResponse `shouldSatisfy` all ((== "bloodhound-tests-twitter-1") . biIndex . baiItem)
           bulkActionItems bulkResponse `shouldSatisfy` all ((== Just 201) . biStatus . baiItem)
           bulkActionItems bulkResponse `shouldSatisfy` all ((== Nothing) . biError . baiItem)
+          -- Per-item enrichment: a successful create/update carries
+          -- _seq_no, _primary_term, _version, _shards, and result on every backend.
+          bulkActionItems bulkResponse `shouldSatisfy` all (isJust . biSeqNo . baiItem)
+          bulkActionItems bulkResponse `shouldSatisfy` all (isJust . biPrimaryTerm . baiItem)
+          bulkActionItems bulkResponse `shouldSatisfy` all (isJust . biVersion . baiItem)
+          bulkActionItems bulkResponse `shouldSatisfy` all (isJust . biShards . baiItem)
+          bulkActionItems bulkResponse `shouldSatisfy` all (isJust . biResult . baiItem)
+          -- The first op is BulkIndex (upsert) on a fresh doc id, the next two
+          -- are creates, the last two are index-auto (also upserts).
+          (biResult . baiItem <$> bulkActionItems bulkResponse)
+            `shouldSatisfy` all (`elem` [Just "created", Just "updated"])
+          (biVersion . baiItem <$> bulkActionItems bulkResponse)
+            `shouldSatisfy` all (>= Just 1)
         -- Since we can't get the docs by doc id, we check for their existence in
         -- a match all query.
         let query = MatchAllQuery Nothing
