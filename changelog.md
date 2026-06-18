@@ -24,6 +24,13 @@
   - feat: add pipeline aggregations: AvgBucketAggregation, SumBucketAggregation, MinBucketAggregation, MaxBucketAggregation, StatsBucketAggregation, DerivativeAggregation, CumulativeSumAggregation
   - feat: add shared types: BucketsPath, GapPolicy
   - feat: add constructor functions: mkAvgBucketAggregation, mkSumBucketAggregation, mkMinBucketAggregation, mkMaxBucketAggregation, mkStatsBucketAggregation, mkDerivativeAggregation, mkCumulativeSumAggregation
+- bd-pull (beads: bloodhound-04f.1.1, bloodhound-04f.1.2)
+  - fix: `knnSearch` for ES8/ES9 now correctly POSTs to `/{index}/_search` with the knn clause in the body. Previously it POSTed to the non-existent `/{index}/_knn_search` endpoint and stashed the knn JSON in an `?index=` query parameter — silently broken since ES8 has no such endpoint; kNN is a top-level `knn` array clause inside a standard `_search` body.
+  - breaking: `KnnQuery` constructor shape changed — removed the redundant `knnIndex :: KnnSearchTarget` field (the index is supplied by the surrounding request path), changed `knnQueryVector` from `[[Double]]` to `[Double]` (ES expects a single flat vector; the nested-list shape was masked by the broken endpoint), and added `knnFilter`, `knnSimilarity`, `knnBoost`, `knnQueryVectorBuilder`, `knnInnerHits` fields. Use the new `mkKnnQuery` smart constructor instead of the positional constructor.
+  - breaking: `knnSearch` return type changed from `BHRequest StatusDependant (ParsedEsResponse (SearchResult a))` to `BHRequest StatusDependant (SearchResult a)`, aligning it with `searchByIndex`. The previous signature double-wrapped `Either EsError` (`tryPerformBHRequest` would yield `Either EsError (Either EsError (SearchResult a))`) and broke response parsing.
+  - breaking: `Search` record gains a `knnBody :: Maybe [KnnQuery]` field. All positional `Search { ... }` constructions must add `knnBody = ...`. The smart constructors `mkSearch`/`mkAggregateSearch`/`mkHighlightSearch` already default it to `Nothing`.
+  - feat: add `KnnQueryVectorBuilder` sum type (modelling ES's `text_embedding` shape), `KnnInnerHits` opaque wrapper, `mkKnnQuery` smart constructor, and `knnBodyLens`.
+  - feat: `Search.knnBody` enables multi-clause kNN search and hybrid retrieval (kNN + textual query) per the ES8.17 spec.
 
 
 

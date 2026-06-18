@@ -30,7 +30,8 @@ spec =
                   source = Nothing,
                   docvalueFields = Nothing,
                   suggestBody = Nothing,
-                  pointInTime = Nothing
+                  pointInTime = Nothing,
+                  knnBody = Nothing
                 }
         result <- searchTweets search
         let myTweet = result >>= grabFirst

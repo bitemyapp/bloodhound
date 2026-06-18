@@ -42,6 +42,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     getTemplateScriptOptionsLens,
     getTemplateScriptIdLens,
     getTemplateScriptFoundLens,
+    knnBodyLens,
   )
 where
 
@@ -50,6 +51,7 @@ import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight
+import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
 import Database.Bloodhound.Internal.Versions.Common.Types.Query
@@ -80,7 +82,10 @@ data Search = Search
     source :: Maybe Source,
     -- | Only one Suggestion request / response per Search is supported.
     suggestBody :: Maybe Suggest,
-    pointInTime :: Maybe PointInTime
+    pointInTime :: Maybe PointInTime,
+    -- | Top-level kNN clauses (ES8+\/ES9+). Serialized as the @\"knn\"@ array
+    -- at the root of the search body. Each 'KnnQuery' is a bare clause.
+    knnBody :: Maybe [KnnQuery]
   }
   deriving stock (Eq, Show)
 
@@ -103,6 +108,7 @@ instance ToJSON Search where
         sSource
         sSuggest
         pPointInTime
+        sKnn
       ) =
       omitNulls
         [ "query" .= query',
@@ -118,7 +124,8 @@ instance ToJSON Search where
           "docvalue_fields" .= sDocvalueFields,
           "_source" .= sSource,
           "suggest" .= sSuggest,
-          "pit" .= pPointInTime
+          "pit" .= pPointInTime,
+          "knn" .= sKnn
         ]
       where
         query' = case sFilter of
@@ -239,6 +246,9 @@ suggestLens = lens suggest (\x y -> x {suggest = y})
 
 pitIdLens :: Lens' (SearchResult a) (Maybe Text)
 pitIdLens = lens pitId (\x y -> x {pitId = y})
+
+knnBodyLens :: Lens' Search (Maybe [KnnQuery])
+knnBodyLens = lens knnBody (\x y -> x {knnBody = y})
 
 newtype ScrollId
   = ScrollId Text

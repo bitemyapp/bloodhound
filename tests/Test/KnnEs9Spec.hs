@@ -2,40 +2,107 @@
 
 module Test.KnnEs9Spec (spec) where
 
-import qualified Database.Bloodhound
+import Data.Aeson
+import Data.Aeson.Key (Key)
+import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (isJust)
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Database.Bloodhound.ElasticSearch9.Client
 import TestsUtils.Common
 import TestsUtils.Import
 
-spec :: Spec
-spec =
-  describe "k-NN Search API - Elasticsearch 9" $ do
-    it "executes k-NN search with basic parameters" $
-      withTestEnv $ do
-        _ <- insertData
-        let knnQuery =
-              KnnQuery
-                (KnnByIndex testIndex)
-                (FieldName "vector")
-                [[0.1, 0.2, 0.3, 0.4, 0.5]]
-                3
-                Nothing
-                Nothing
-        let search = mkSearch Nothing Nothing
-        result <- tryPerformBHRequest $ knnSearch @Tweet testIndex knnQuery search
-        liftIO $ result `shouldSatisfy` isRight
+vectorField :: FieldName
+vectorField = FieldName "vector"
 
-    it "executes k-NN search with optional parameters" $
-      withTestEnv $ do
-        _ <- insertData
-        let knnQuery =
-              KnnQuery
-                (KnnByIndex testIndex)
-                (FieldName "vector")
-                [[0.1, 0.2, 0.3, 0.4, 0.5]]
-                5
-                (Just 100)
-                (Just 1048576)
-        let search = mkSearch Nothing Nothing
-        result <- tryPerformBHRequest $ knnSearch @Tweet testIndex knnQuery search
-        liftIO $ result `shouldSatisfy` isRight
+queryVector :: [Double]
+queryVector = [0.1, 0.2, 0.3, 0.4, 0.5]
+
+hasKey :: Key -> LBS.ByteString -> Bool
+hasKey k bs = case decode bs of
+  Just (Object obj) -> k `KM.member` obj
+  _ -> False
+
+hasNestedKnnKey :: LBS.ByteString -> Bool
+hasNestedKnnKey bs = case decode bs of
+  Just (Object obj) -> case KM.lookup "knn" obj of
+    Just (Object inner) -> "knn" `KM.member` inner
+    _ -> False
+  _ -> False
+
+spec :: Spec
+spec = describe "k-NN Search API - Elasticsearch 9" $ do
+  describe "request body shape" $ do
+    it "serializes a KnnQuery as a bare ES clause (no index wrapper, no nested knn key)" $ do
+      let clause =
+            (mkKnnQuery vectorField queryVector 3)
+              { knnNumCandidates = Just 100
+              }
+      let json = encode clause
+      json `shouldSatisfy` hasKey "field"
+      json `shouldSatisfy` hasKey "query_vector"
+      json `shouldSatisfy` hasKey "k"
+      json `shouldSatisfy` hasKey "num_candidates"
+      json `shouldNotSatisfy` hasKey "index"
+      json `shouldNotSatisfy` hasNestedKnnKey
+
+    it "round-trips a KnnQuery through ToJSON/FromJSON" $ do
+      let clause =
+            (mkKnnQuery vectorField queryVector 3)
+              { knnNumCandidates = Just 100
+              }
+      decode (encode clause) `shouldBe` Just clause
+
+    it "serializes a Search with knnBody as a top-level knn array" $ do
+      let clause = mkKnnQuery vectorField queryVector 3
+      let search = (mkSearch Nothing Nothing) {knnBody = Just [clause]}
+      let json = encode search
+      json `shouldSatisfy` hasKey "knn"
+      json `shouldNotSatisfy` hasNestedKnnKey
+      let Just (Object obj) = decode json
+      let Just (Array knnArr) = KM.lookup "knn" obj
+      length knnArr `shouldBe` 1
+
+  describe "endpoint shape" $ do
+    it "POSTs to /{index}/_search (not /_knn_search)" $ do
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName knnTestIndex, "_search"]
+
+    it "carries no query string (the old bug shoved knn JSON into ?index=)" $ do
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "embeds the knn clause in the request body, not as a query param" $ do
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      let body = bhRequestBody req
+      body `shouldSatisfy` isJust
+      let Just bodyBytes = body
+      hasKey "knn" bodyBytes `shouldBe` True
+
+  describe "live integration (requires ES9 backend with dense_vector)" $
+    backendSpecific [ElasticSearch9] $ do
+      it "returns the nearest neighbour document" $
+        withTestEnv $ do
+          insertKnnData
+          let search = mkSearch Nothing Nothing
+              clause = mkKnnQuery vectorField queryVector 3
+          result <- tryPerformBHRequest $ knnSearch @KnnDoc knnTestIndex clause search
+          case result of
+            Left e -> liftIO $ expectationFailure $ "knnSearch failed: " <> show e
+            Right searchResult -> do
+              let topHit = headMay $ hits $ searchHits searchResult
+              liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+
+      it "supports optional filter and similarity fields" $
+        withTestEnv $ do
+          insertKnnData
+          let search = mkSearch Nothing Nothing
+              clause =
+                (mkKnnQuery vectorField queryVector 5)
+                  { knnNumCandidates = Just 50,
+                    knnSimilarity = Just 0.0,
+                    knnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing))
+                  }
+          result <- tryPerformBHRequest $ knnSearch @KnnDoc knnTestIndex clause search
+          liftIO $ result `shouldSatisfy` isRight

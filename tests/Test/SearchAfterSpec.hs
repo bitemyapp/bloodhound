@@ -33,7 +33,8 @@ spec =
                   docvalueFields = Nothing,
                   source = Nothing,
                   suggestBody = Nothing,
-                  pointInTime = Nothing
+                  pointInTime = Nothing,
+                  knnBody = Nothing
                 }
         when (majorVersion == 2) $
           liftIO $

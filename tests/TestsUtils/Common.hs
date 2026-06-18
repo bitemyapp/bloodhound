@@ -5,6 +5,8 @@
 module TestsUtils.Common where
 
 import Control.Exception (SomeException, try)
+import Data.Char (toLower)
+import Data.List (stripPrefix)
 import qualified Data.List as L
 import qualified Data.Map as M
 import qualified Data.Text as T
@@ -310,6 +312,87 @@ searchExpectSource src expected = do
   let value_ = grabFirst result
   liftIO $
     value_ `shouldBe` expected
+
+-- ---------------------------------------------------------------------------
+-- - k-NN test fixtures
+-- ---------------------------------------------------------------------------
+
+-- | Dedicated index for kNN tests. Keeps the dense_vector mapping out of the
+-- shared @testIndex@ so the rest of the suite is unaffected.
+knnTestIndex :: IndexName
+knnTestIndex = [qqIndexName|bloodhound-tests-knn-1|]
+
+-- | 5-dimensional vector document for kNN tests. The vector is small enough
+-- to run on any laptop yet exercises the real @dense_vector@ pipeline.
+--
+-- The vector is wrapped in 'Maybe' because ES9+ strips @dense_vector@ fields
+-- from @_source@ on read by default. We only need the vector at index time;
+-- assertions only inspect @label@.
+data KnnDoc = KnnDoc
+  { knnDocLabel :: Text,
+    knnDocVector :: Maybe [Double]
+  }
+  deriving stock (Eq, Show)
+
+-- | Drop the @knnDoc@ prefix and lowercase the next character so that
+-- @knnDocLabel@ serializes as @label@ (not @Label@). Inlined into the
+-- splice due to Template Haskell stage restrictions.
+$(deriveJSON defaultOptions {fieldLabelModifier = \s -> case stripPrefix "knnDoc" s of { Just (c : rest) -> toLower c : rest; _ -> s }} ''KnnDoc)
+
+-- | Mapping declaring @vector@ as an indexed @dense_vector@ with cosine
+-- similarity. Required by ES8+\/ES9+ kNN search.
+knnDocMapping :: Value
+knnDocMapping =
+  object
+    [ "properties"
+        .= object
+          [ "label" .= object ["type" .= ("keyword" :: Text)],
+            "vector"
+              .= object
+                [ "type" .= ("dense_vector" :: Text),
+                  "dims" .= (5 :: Int),
+                  "index" .= True
+                ]
+          ]
+    ]
+
+-- | Sample kNN documents: two vectors that point roughly "toward" the query
+-- vector @[0.1, 0.2, 0.3, 0.4, 0.5]@.
+exampleKnnDocA :: KnnDoc
+exampleKnnDocA = KnnDoc "alpha" (Just [0.1, 0.2, 0.3, 0.4, 0.5])
+
+exampleKnnDocB :: KnnDoc
+exampleKnnDocB = KnnDoc "beta" (Just [0.9, 0.8, 0.7, 0.6, 0.5])
+
+-- | Reset (delete + recreate + map) the kNN test index.
+resetKnnIndex :: BH IO ()
+resetKnnIndex = do
+  _ <- tryEsError deleteKnnExampleIndex
+  _ <- createKnnExampleIndex
+  _ <- performBHRequest $ putMapping @Value knnTestIndex knnDocMapping
+  return ()
+
+deleteKnnExampleIndex :: BH IO (BHResponse StatusDependant Acknowledged, Acknowledged)
+deleteKnnExampleIndex =
+  performBHRequest $ keepBHResponse $ deleteIndex knnTestIndex
+
+createKnnExampleIndex :: BH IO (BHResponse StatusDependant Acknowledged, Acknowledged)
+createKnnExampleIndex = do
+  result <- tryPerformBHRequest (keepBHResponse $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) knnTestIndex)
+  case result of
+    Left e
+      | T.isSuffixOf "already exists" (errorMessage e) -> return (error "TODO rewrite this part too", Acknowledged False)
+      | otherwise -> throwEsError e
+    Right ack -> return ack
+
+-- | Seed the kNN index with two known documents.
+insertKnnData :: BH IO ()
+insertKnnData = do
+  _ <- tryEsError resetKnnIndex
+  _ <- performBHRequest $ indexDocument knnTestIndex defaultIndexDocumentSettings exampleKnnDocA (DocId "a")
+  _ <- performBHRequest $ indexDocument knnTestIndex defaultIndexDocumentSettings exampleKnnDocB (DocId "b")
+  _ <- performBHRequest $ refreshIndex knnTestIndex
+  return ()
 
 is :: Versions.Version -> IO Bool
 is v = getServerVersion >>= \x -> return $ x == v
