@@ -20,6 +20,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     SearchTemplateId (..),
     SearchTemplateSource (..),
     SearchType (..),
+    SearchOptions (..),
+    defaultSearchOptions,
+    expandWildcardsText,
+    timeUnitsSuffix,
     DocvalueField (..),
     Source (..),
     TimeUnits (..),
@@ -44,10 +48,25 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     getTemplateScriptFoundLens,
     knnBodyLens,
     osKnnBodyLens,
+    soAllowNoIndicesLens,
+    soExpandWildcardsLens,
+    soIgnoreUnavailableLens,
+    soPreferenceLens,
+    soRoutingLens,
+    soRequestCacheLens,
+    soTypedKeysLens,
+    soSeqNoPrimaryTermLens,
+    soMaxConcurrentShardRequestsLens,
+    soBatchedReduceSizeLens,
+    soCcsMinimizeRoundtripsLens,
+    soAllowPartialSearchResultsLens,
+    soPreFilterShardSizeLens,
+    soCancelAfterTimeIntervalLens,
   )
 where
 
 import qualified Data.HashMap.Strict as HM
+import Data.Word (Word32)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
@@ -168,6 +187,133 @@ instance FromJSON SearchType where
   parseJSON (String "query_then_fetch") = pure $ SearchTypeQueryThenFetch
   parseJSON (String "dfs_query_then_fetch") = pure $ SearchTypeDfsQueryThenFetch
   parseJSON _ = empty
+
+-- | Optional URI parameters for the search endpoints
+-- (@\/_search@, @\/{index}\/_search@, @\/{index1,index2,...}\/_search@).
+--
+-- These are distinct from the request @body@ (which lives in 'Search') and
+-- control server-side behaviour such as shard routing, result formatting,
+-- and error semantics. See the Elasticsearch
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-search-api-query-params search docs>
+-- and the OpenSearch
+-- <https://docs.opensearch.org/latest/api-reference/search/ search docs>
+-- for the canonical list. Where the two backends disagree, the field Haddock
+-- calls out the difference.
+--
+-- 'defaultSearchOptions' produces no URI parameters, so the legacy
+-- 'searchByIndex' \/ 'searchAll' \/ 'searchByIndices' (which use the default)
+-- are byte-for-byte identical to before this type was introduced.
+data SearchOptions = SearchOptions
+  { -- | Whether to short-circuit the request if a concrete (non-wildcard)
+    -- index / alias is missing. Defaults to @false@ server-side.
+    soAllowNoIndices :: Maybe Bool,
+    -- | Which wildcard patterns to expand. The server accepts a
+    -- comma-separated list; we model it as a 'NonEmpty' to encode "at least
+    -- one". Both ES and OS accept the same four values.
+    soExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    -- | Skip missing / closed indices silently instead of failing.
+    soIgnoreUnavailable :: Maybe Bool,
+    -- | Shard routing hint, e.g. @_local"@ or @_only_local@. Also accepts an
+    -- arbitrary string for custom allocation.
+    soPreference :: Maybe Text,
+    -- | Custom routing value(s). For multi-route queries pass a
+    -- comma-separated string, e.g. @"route1,route2"@.
+    soRouting :: Maybe Text,
+    -- | Bypass / force the query cache.
+    soRequestCache :: Maybe Bool,
+    -- | Use the @_typed_keys@ response format (e.g. @aggregations#terms@).
+    soTypedKeys :: Maybe Bool,
+    -- | Return @_seq_no@ and @_primary_term@ for each hit.
+    soSeqNoPrimaryTerm :: Maybe Bool,
+    -- | Cap the number of concurrent shard requests per search. Default 5.
+    soMaxConcurrentShardRequests :: Maybe Int,
+    -- | Number of shards to coordinate before an early partial reduce.
+    soBatchedReduceSize :: Maybe Int,
+    -- | Minimise round trips for cross-cluster search.
+    soCcsMinimizeRoundtrips :: Maybe Bool,
+    -- | Return partial results if a shard fails instead of failing the
+    -- whole request. Default @true@.
+    soAllowPartialSearchResults :: Maybe Bool,
+    -- | Pre-filter shard count threshold for distribution-based optimisation.
+    soPreFilterShardSize :: Maybe Int,
+    -- | OpenSearch-only. Time after which the search is cancelled at the
+    -- shard level. Modeled as a magnitude paired with a 'TimeUnits' suffix
+    -- (e.g. @(TimeUnitSeconds, 5)@ renders as @5s@). Fractional durations
+    -- are not representable; if you need them, fall through to raw
+    -- 'performBHRequest'.
+    --
+    -- /Warning/: Elasticsearch does not recognise this parameter and will
+    -- reject the entire request with an @unrecognized query parameter@
+    -- error if it is set on an ES backend. The field is included in the
+    -- common record for caller convenience; backend-aware gating is
+    -- tracked as a follow-up.
+    soCancelAfterTimeInterval :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SearchOptions' with every field set to 'Nothing'. Produces an empty
+-- query-string, preserving the wire behaviour of the legacy
+-- parameterless 'searchByIndex' \/ 'searchAll' \/ 'searchByIndices'.
+defaultSearchOptions :: SearchOptions
+defaultSearchOptions =
+  SearchOptions
+    { soAllowNoIndices = Nothing,
+      soExpandWildcards = Nothing,
+      soIgnoreUnavailable = Nothing,
+      soPreference = Nothing,
+      soRouting = Nothing,
+      soRequestCache = Nothing,
+      soTypedKeys = Nothing,
+      soSeqNoPrimaryTerm = Nothing,
+      soMaxConcurrentShardRequests = Nothing,
+      soBatchedReduceSize = Nothing,
+      soCcsMinimizeRoundtrips = Nothing,
+      soAllowPartialSearchResults = Nothing,
+      soPreFilterShardSize = Nothing,
+      soCancelAfterTimeInterval = Nothing
+    }
+
+soAllowNoIndicesLens :: Lens' SearchOptions (Maybe Bool)
+soAllowNoIndicesLens = lens soAllowNoIndices (\x y -> x {soAllowNoIndices = y})
+
+soExpandWildcardsLens :: Lens' SearchOptions (Maybe (NonEmpty ExpandWildcards))
+soExpandWildcardsLens = lens soExpandWildcards (\x y -> x {soExpandWildcards = y})
+
+soIgnoreUnavailableLens :: Lens' SearchOptions (Maybe Bool)
+soIgnoreUnavailableLens = lens soIgnoreUnavailable (\x y -> x {soIgnoreUnavailable = y})
+
+soPreferenceLens :: Lens' SearchOptions (Maybe Text)
+soPreferenceLens = lens soPreference (\x y -> x {soPreference = y})
+
+soRoutingLens :: Lens' SearchOptions (Maybe Text)
+soRoutingLens = lens soRouting (\x y -> x {soRouting = y})
+
+soRequestCacheLens :: Lens' SearchOptions (Maybe Bool)
+soRequestCacheLens = lens soRequestCache (\x y -> x {soRequestCache = y})
+
+soTypedKeysLens :: Lens' SearchOptions (Maybe Bool)
+soTypedKeysLens = lens soTypedKeys (\x y -> x {soTypedKeys = y})
+
+soSeqNoPrimaryTermLens :: Lens' SearchOptions (Maybe Bool)
+soSeqNoPrimaryTermLens = lens soSeqNoPrimaryTerm (\x y -> x {soSeqNoPrimaryTerm = y})
+
+soMaxConcurrentShardRequestsLens :: Lens' SearchOptions (Maybe Int)
+soMaxConcurrentShardRequestsLens = lens soMaxConcurrentShardRequests (\x y -> x {soMaxConcurrentShardRequests = y})
+
+soBatchedReduceSizeLens :: Lens' SearchOptions (Maybe Int)
+soBatchedReduceSizeLens = lens soBatchedReduceSize (\x y -> x {soBatchedReduceSize = y})
+
+soCcsMinimizeRoundtripsLens :: Lens' SearchOptions (Maybe Bool)
+soCcsMinimizeRoundtripsLens = lens soCcsMinimizeRoundtrips (\x y -> x {soCcsMinimizeRoundtrips = y})
+
+soAllowPartialSearchResultsLens :: Lens' SearchOptions (Maybe Bool)
+soAllowPartialSearchResultsLens = lens soAllowPartialSearchResults (\x y -> x {soAllowPartialSearchResults = y})
+
+soPreFilterShardSizeLens :: Lens' SearchOptions (Maybe Int)
+soPreFilterShardSizeLens = lens soPreFilterShardSize (\x y -> x {soPreFilterShardSize = y})
+
+soCancelAfterTimeIntervalLens :: Lens' SearchOptions (Maybe (TimeUnits, Word32))
+soCancelAfterTimeIntervalLens = lens soCancelAfterTimeInterval (\x y -> x {soCancelAfterTimeInterval = y})
 
 data Source
   = NoSource
@@ -342,11 +488,18 @@ data ExpandWildcards
   | ExpandWildcardsNone
   deriving stock (Eq, Show)
 
+-- | Wire rendering of a single 'ExpandWildcards' value. Both the
+-- 'ToJSON' instance and the URI param renderer
+-- ('Database.Bloodhound.Common.Requests.searchOptionsParams') go through
+-- this function, so there is a single source of truth for the string.
+expandWildcardsText :: ExpandWildcards -> Text
+expandWildcardsText ExpandWildcardsAll = "all"
+expandWildcardsText ExpandWildcardsOpen = "open"
+expandWildcardsText ExpandWildcardsClosed = "closed"
+expandWildcardsText ExpandWildcardsNone = "none"
+
 instance ToJSON ExpandWildcards where
-  toJSON ExpandWildcardsAll = String "all"
-  toJSON ExpandWildcardsOpen = String "open"
-  toJSON ExpandWildcardsClosed = String "closed"
-  toJSON ExpandWildcardsNone = String "none"
+  toJSON = String . expandWildcardsText
 
 instance FromJSON ExpandWildcards where
   parseJSON (String "all") = pure $ ExpandWildcardsAll
@@ -365,14 +518,20 @@ data TimeUnits
   | TimeUnitNanoseconds
   deriving stock (Eq, Show)
 
+-- | Wire suffix for a 'TimeUnits' value (e.g. 'TimeUnitSeconds' -> @"s"@,
+-- 'TimeUnitMilliseconds' -> @"ms"@). Both the 'ToJSON' instance and the
+-- URI param renderer go through this function.
+timeUnitsSuffix :: TimeUnits -> Text
+timeUnitsSuffix TimeUnitDays = "d"
+timeUnitsSuffix TimeUnitHours = "h"
+timeUnitsSuffix TimeUnitMinutes = "m"
+timeUnitsSuffix TimeUnitSeconds = "s"
+timeUnitsSuffix TimeUnitMilliseconds = "ms"
+timeUnitsSuffix TimeUnitMicroseconds = "micros"
+timeUnitsSuffix TimeUnitNanoseconds = "nanos"
+
 instance ToJSON TimeUnits where
-  toJSON TimeUnitDays = String "d"
-  toJSON TimeUnitHours = String "h"
-  toJSON TimeUnitMinutes = String "m"
-  toJSON TimeUnitSeconds = String "s"
-  toJSON TimeUnitMilliseconds = String "ms"
-  toJSON TimeUnitMicroseconds = String "micros"
-  toJSON TimeUnitNanoseconds = String "nanos"
+  toJSON = String . timeUnitsSuffix
 
 instance FromJSON TimeUnits where
   parseJSON (String "d") = pure $ TimeUnitDays

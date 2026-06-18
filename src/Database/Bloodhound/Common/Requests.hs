@@ -62,10 +62,13 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Searching
     searchAll,
+    searchAllWith,
     multiSearch,
     multiSearchByIndex,
     searchByIndex,
+    searchByIndexWith,
     searchByIndices,
+    searchByIndicesWith,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     getInitialScroll,
@@ -83,6 +86,8 @@ module Database.Bloodhound.Common.Requests
     mkReplicaCount,
     getStatus,
     dispatchSearch,
+    dispatchSearchWith,
+    searchOptionsParams,
 
     -- ** Templates
     storeSearchTemplate,
@@ -905,19 +910,70 @@ documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =
   doesExist [unIndexName indexName, "_doc", docId]
 
+-- | Backward-compatible alias for @'dispatchSearchWith' 'defaultSearchOptions'@.
+-- Kept around so pre-existing callers (and the scroll helpers below) don't
+-- have to thread 'SearchOptions' if they don't want any.
 dispatchSearch :: (FromJSON a) => Endpoint -> Search -> BHRequest StatusDependant (SearchResult a)
 dispatchSearch endpoint search =
+  dispatchSearchWith endpoint defaultSearchOptions search
+
+-- | Like 'dispatchSearch' but accepts a 'SearchOptions' record carrying the
+-- URI-level search parameters (@preference@, @routing@, @request_cache@,
+-- @expand_wildcards@, etc.) documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-search-api-query-params the ES docs>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/search/ the OpenSearch docs>.
+--
+-- 'defaultSearchOptions' emits no parameters, making this byte-for-byte
+-- equivalent to 'dispatchSearch'.
+dispatchSearchWith ::
+  (FromJSON a) =>
+  Endpoint ->
+  SearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+dispatchSearchWith endpoint opts search =
   post url' (encode search)
   where
-    url' = appendSearchTypeParam endpoint (searchType search)
-    appendSearchTypeParam :: Endpoint -> SearchType -> Endpoint
-    appendSearchTypeParam originalUrl st = originalUrl `withQueries` params
-      where
-        stText = "search_type"
-        params
-          | st == SearchTypeDfsQueryThenFetch = [(stText, Just "dfs_query_then_fetch")]
-          -- used to catch 'SearchTypeQueryThenFetch', which is also the default
-          | otherwise = []
+    url' = endpoint `withQueries` searchOptionsParams opts (searchType search)
+
+-- | Render a 'SearchOptions' record plus the always-present 'SearchType' as
+-- a list of @key=value@ query parameters suitable for 'withQueries'.
+-- 'Nothing' fields are omitted; the @search_type@ parameter is only emitted
+-- when it differs from the server default ('SearchTypeQueryThenFetch').
+--
+-- The order of the returned list is stable but /unspecified/ — callers
+-- (including tests) should treat it as a set and not pattern-match on the
+-- head. The underlying 'withQueries' is order-insensitive.
+searchOptionsParams :: SearchOptions -> SearchType -> [(Text, Maybe Text)]
+searchOptionsParams SearchOptions {..} st =
+  stParam
+    <> catMaybes
+      [ boolParam "allow_no_indices" <$> soAllowNoIndices,
+        ("expand_wildcards",) . Just . renderExpandWildcards <$> soExpandWildcards,
+        boolParam "ignore_unavailable" <$> soIgnoreUnavailable,
+        ("preference",) . Just <$> soPreference,
+        ("routing",) . Just <$> soRouting,
+        boolParam "request_cache" <$> soRequestCache,
+        boolParam "typed_keys" <$> soTypedKeys,
+        boolParam "seq_no_primary_term" <$> soSeqNoPrimaryTerm,
+        intParam "max_concurrent_shard_requests" <$> soMaxConcurrentShardRequests,
+        intParam "batched_reduce_size" <$> soBatchedReduceSize,
+        boolParam "ccs_minimize_roundtrips" <$> soCcsMinimizeRoundtrips,
+        boolParam "allow_partial_search_results" <$> soAllowPartialSearchResults,
+        intParam "pre_filter_shard_size" <$> soPreFilterShardSize,
+        ("cancel_after_time_interval",) . Just . renderDuration <$> soCancelAfterTimeInterval
+      ]
+  where
+    -- 'SearchTypeQueryThenFetch' is the server default, so omit it to
+    -- preserve the legacy wire shape of 'dispatchSearch'.
+    stParam
+      | st == SearchTypeDfsQueryThenFetch = [("search_type", Just "dfs_query_then_fetch")]
+      | otherwise = []
+    boolParam k b = (k, Just (boolQP b))
+    intParam k n = (k, Just (showText n))
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 -- | 'searchAll', given a 'Search', will perform that search against all indexes
 --  on an Elasticsearch server. Try to avoid doing this if it can be helped.
@@ -927,7 +983,17 @@ dispatchSearch endpoint search =
 -- >>> response <- runBH' $ searchAll search
 searchAll :: (FromJSON a) => Search -> BHRequest StatusDependant (SearchResult a)
 searchAll =
-  dispatchSearch ["_search"]
+  searchAllWith defaultSearchOptions
+
+-- | 'searchAllWith' is a variant of 'searchAll' that accepts a
+-- 'SearchOptions' record for URI-level parameters.
+searchAllWith ::
+  (FromJSON a) =>
+  SearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+searchAllWith opts =
+  dispatchSearchWith ["_search"] opts
 
 -- | 'searchByIndex', given a 'Search' and an 'IndexName', will perform that search
 --  within an index on an Elasticsearch server.
@@ -937,7 +1003,19 @@ searchAll =
 -- >>> response <- runBH' $ searchByIndex testIndex search
 searchByIndex :: (FromJSON a) => IndexName -> Search -> BHRequest StatusDependant (SearchResult a)
 searchByIndex indexName =
-  dispatchSearch [unIndexName indexName, "_search"]
+  searchByIndexWith indexName defaultSearchOptions
+
+-- | 'searchByIndexWith' is a variant of 'searchByIndex' that accepts a
+-- 'SearchOptions' record for URI-level parameters such as @preference@,
+-- @routing@, and @request_cache@.
+searchByIndexWith ::
+  (FromJSON a) =>
+  IndexName ->
+  SearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+searchByIndexWith indexName opts =
+  dispatchSearchWith [unIndexName indexName, "_search"] opts
 
 -- | 'searchByIndices' is a variant of 'searchByIndex' that executes a
 --  'Search' over many indices. This is much faster than using
@@ -945,7 +1023,18 @@ searchByIndex indexName =
 --  causes a single HTTP request to be emitted.
 searchByIndices :: (FromJSON a) => NonEmpty IndexName -> Search -> BHRequest StatusDependant (SearchResult a)
 searchByIndices ixs =
-  dispatchSearch [renderedIxs, "_search"]
+  searchByIndicesWith ixs defaultSearchOptions
+
+-- | 'searchByIndicesWith' is a variant of 'searchByIndices' that accepts a
+-- 'SearchOptions' record for URI-level parameters.
+searchByIndicesWith ::
+  (FromJSON a) =>
+  NonEmpty IndexName ->
+  SearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+searchByIndicesWith ixs opts =
+  dispatchSearchWith [renderedIxs, "_search"] opts
   where
     renderedIxs = T.intercalate (T.singleton ',') (map unIndexName (toList ixs))
 

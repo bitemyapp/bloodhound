@@ -67,10 +67,13 @@ module Database.Bloodhound.Common.Client
 
     -- ** Searching
     searchAll,
+    searchAllWith,
     multiSearch,
     multiSearchByIndex,
     searchByIndex,
+    searchByIndexWith,
     searchByIndices,
+    searchByIndicesWith,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     scanSearch,
@@ -80,6 +83,8 @@ module Database.Bloodhound.Common.Client
     clearScroll,
     refreshIndex,
     Requests.mkSearch,
+    SearchOptions (..),
+    defaultSearchOptions,
     Requests.mkAggregateSearch,
     Requests.mkHighlightSearch,
     Requests.mkSearchTemplate,
@@ -570,6 +575,17 @@ documentExists indexName docId = performBHRequest $ Requests.documentExists inde
 searchAll :: forall a m. (MonadBH m, FromJSON a) => Search -> m (SearchResult a)
 searchAll search = performBHRequest $ Requests.searchAll search
 
+-- | 'searchAllWith' is a variant of 'searchAll' that accepts a
+-- 'SearchOptions' record for URI-level parameters such as @preference@,
+-- @routing@, and @request_cache@. See 'SearchOptions' for the full set.
+searchAllWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  SearchOptions ->
+  Search ->
+  m (SearchResult a)
+searchAllWith opts search = performBHRequest $ Requests.searchAllWith opts search
+
 -- | 'searchByIndex', given a 'Search' and an 'IndexName', will perform that search
 --  within an index on an Elasticsearch server.
 --
@@ -579,12 +595,39 @@ searchAll search = performBHRequest $ Requests.searchAll search
 searchByIndex :: forall a m. (MonadBH m, FromJSON a) => IndexName -> Search -> m (SearchResult a)
 searchByIndex indexName search = performBHRequest $ Requests.searchByIndex indexName search
 
+-- | 'searchByIndexWith' is a variant of 'searchByIndex' that accepts a
+-- 'SearchOptions' record for URI-level parameters such as @preference@,
+-- @routing@, and @request_cache@. See 'SearchOptions' for the full set.
+--
+-- >>> let opts = defaultSearchOptions { soPreference = Just "_local", soRequestCache = Just True }
+-- >>> response <- runBH' $ searchByIndexWith testIndex opts search
+searchByIndexWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  SearchOptions ->
+  Search ->
+  m (SearchResult a)
+searchByIndexWith indexName opts search = performBHRequest $ Requests.searchByIndexWith indexName opts search
+
 -- | 'searchByIndices' is a variant of 'searchByIndex' that executes a
 --  'Search' over many indices. This is much faster than using
 --  'mapM' to 'searchByIndex' over a collection since it only
 --  causes a single HTTP request to be emitted.
 searchByIndices :: forall a m. (MonadBH m, FromJSON a) => NonEmpty IndexName -> Search -> m (SearchResult a)
 searchByIndices ixs search = performBHRequest $ Requests.searchByIndices ixs search
+
+-- | 'searchByIndicesWith' is a variant of 'searchByIndices' that accepts a
+-- 'SearchOptions' record for URI-level parameters. See 'SearchOptions' for
+-- the full set.
+searchByIndicesWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  NonEmpty IndexName ->
+  SearchOptions ->
+  Search ->
+  m (SearchResult a)
+searchByIndicesWith ixs opts search = performBHRequest $ Requests.searchByIndicesWith ixs opts search
 
 multiSearch ::
   forall a m.

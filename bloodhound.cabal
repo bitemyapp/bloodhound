@@ -164,6 +164,8 @@ test-suite bloodhound-tests
       Test.ScrollSpec
       Test.ScriptSpec
       Test.SearchAfterSpec
+      Test.SearchOptionsSpec
+      Test.SearchIntegrationSpec
       Test.SnapshotsSpec
       Test.SortingSpec
       Test.SourceFilteringSpec
