@@ -1,8 +1,14 @@
 module Database.Bloodhound.ElasticSearch9.Types
   ( module Reexport,
+    OpenPointInTimeResponse (..),
+    ClosePointInTime (..),
+    ClosePointInTimeResponse (..),
+    openPointInTimeIdLens,
+    closePointInTimeIdLens,
+    closePointInTimeSucceededLens,
+    closePointInTimeNumFreedLens,
   )
 where
 
 import Database.Bloodhound.Common.Types as Reexport
-
--- ES9-specific types will be added here when implemented
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

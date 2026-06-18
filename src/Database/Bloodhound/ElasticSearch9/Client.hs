@@ -7,6 +7,8 @@ module Database.Bloodhound.ElasticSearch9.Client
   ( module Reexport,
     knnSearch,
     pitSearch,
+    openPointInTime,
+    closePointInTime,
   )
 where
 
@@ -15,8 +17,8 @@ import Data.Aeson
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
-import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
-import Database.Bloodhound.ElasticSearch7.Types
+import qualified Database.Bloodhound.ElasticSearch9.Requests as Requests9
+import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
 
@@ -43,9 +45,9 @@ pitSearch indexName search = do
   case openResp of
     Left e -> throwEsError e
     Right OpenPointInTimeResponse {..} -> do
-      let searchPIT = search {pointInTime = Just (PointInTime oPitId "1m")}
+      let searchPIT = search {pointInTime = Just (PointInTime oes9PitId "1m")}
       hits <- pitAccumulator searchPIT []
-      closeResp <- closePointInTime (ClosePointInTime oPitId)
+      closeResp <- closePointInTime (ClosePointInTime oes9PitId)
       case closeResp of
         Left _ -> return []
         Right (ClosePointInTimeResponse False _) ->
@@ -82,7 +84,7 @@ openPointInTime ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   IndexName ->
   m (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTime indexName = performBHRequest $ Requests7.openPointInTime indexName
+openPointInTime indexName = performBHRequest $ Requests9.openPointInTime indexName
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
@@ -92,7 +94,7 @@ closePointInTime ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
-closePointInTime q = performBHRequest $ Requests7.closePointInTime q
+closePointInTime q = performBHRequest $ Requests9.closePointInTime q
 
 -- | Elasticsearch 9 client module.
 -- Currently re-exports all Common functionality.

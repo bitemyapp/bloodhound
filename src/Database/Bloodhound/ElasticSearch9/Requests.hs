@@ -5,6 +5,8 @@
 module Database.Bloodhound.ElasticSearch9.Requests
   ( module Reexport,
     knnSearch,
+    openPointInTime,
+    closePointInTime,
   )
 where
 
@@ -12,6 +14,7 @@ import Data.Aeson
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
+import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
 
@@ -36,3 +39,27 @@ knnSearch indexName knnQuery search =
   where
     endpoint = mkEndpoint [unIndexName indexName, "_search"]
     searchWithKnn = search {knnBody = Just [knnQuery]}
+
+-- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
+-- Note that the point in time should be closed with 'closePointInTime' as soon
+-- as it is no longer needed.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+openPointInTime ::
+  IndexName ->
+  BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTime indexName =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant [unIndexName indexName, "_pit?keep_alive=1m"] emptyBody
+
+-- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+closePointInTime ::
+  ClosePointInTime ->
+  BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
+closePointInTime q =
+  withBHResponseParsedEsResponse $
+    deleteWithBody @StatusDependant ["_pit"] (encode q)

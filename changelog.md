@@ -37,6 +37,8 @@
   - breaking: OS3 `knnSearch` return type changed from `BHRequest StatusDependant (ParsedEsResponse (SearchResult a))` to `m (SearchResult a)`, aligning it with the ES8/ES9 fixes.
   - breaking: `Search` record gains an `osKnnBody :: Maybe OpenSearchKnnQuery` field. When set, owns the top-level `query` slot; a caller-supplied `filterBody` is preserved by being merged into the kNN clause's own `filter` field (OS-native). `queryBody` is overridden.
   - feat: add `OpenSearchKnnQuery` type (field, vector, k, filter, boost, method_parameters), `OpenSearchKnnEngine` sum type (faiss/nmslib/lucene), `OpenSearchKnnMethodParameters`, `mkOpenSearchKnnQuery`, `osKnnBodyLens`. Scope is the k-based search shape; radial search variants (max_distance/min_score, mutually exclusive with k) are tracked in bead `bloodhound-hg7`; per-engine typed method_parameters in bead `bloodhound-jxb`. Initial full-scope attempt had wrong fields (similarity, search_size, rescore_vector) that OS3 rejects — these were trimmed after live-backend verification.
+- bd-pull (bead: bloodhound-04f.1.9)
+  - chore: wire up the previously-dead `Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime` module. ES9 now uses its own local `OpenPointInTimeResponse { oes9PitId }`, `ClosePointInTime`, and `ClosePointInTimeResponse` types instead of inheriting the ES7 types. The `ElasticSearch9.Requests` module gains ES9-typed `openPointInTime` and `closePointInTime` wire calls (the HTTP shape is identical to ES7's, but the response types are ES9-local). The pre-existing `pitSearch`, `openPointInTime`, and `closePointInTime` are now exported from `Database.Bloodhound.ElasticSearch9.Client`. Tests in `PointInTimeSpec.hs` add round-trip and live coverage for the ES9 client path.
 
 
 
