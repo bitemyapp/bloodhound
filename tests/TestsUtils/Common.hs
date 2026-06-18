@@ -4,13 +4,17 @@
 
 module TestsUtils.Common where
 
+import qualified Data.List as L
 import qualified Data.Map as M
 import qualified Data.Text as T
 import qualified Data.Versions as Versions
+import Control.Exception (try, SomeException)
 import Lens.Micro (toListOf)
 import qualified Network.HTTP.Types.Status as NHTS
 import System.Environment (lookupEnv)
 import TestsUtils.Import
+
+import Database.Bloodhound.Client.Cluster (BackendType(..))
 
 testServer :: IO Server
 testServer = do
@@ -331,3 +335,37 @@ fetchMajorVersion =
     x <- performBHRequest $ getNodesInfo LocalNode
     let majoreVersion = versionNumber $ nodeInfoESVersion $ head $ nodesInfo x
     return $ head $ toListOf Versions.major majoreVersion
+
+-- | Detect backend type from the running server
+-- | Returns Nothing if server is unreachable or unknown
+detectBackendType :: IO (Maybe BackendType)
+detectBackendType = do
+  result <- Control.Exception.try :: IO (Either Control.Exception.SomeException NodesInfo) $ withTestEnv $ performBHRequest $ getNodesInfo LocalNode
+  case result of
+    Left _ -> pure Nothing
+    Right nodesResponse -> do
+      let versionNum = versionNumber $ nodeInfoESVersion $ head $ nodesInfo nodesResponse
+      let major = head $ toListOf Versions.major versionNum
+      return $ case major of
+        7 -> Just ElasticSearch7
+        8 -> Just ElasticSearch8
+        9 -> Just ElasticSearch9
+        1 -> Just OpenSearch1
+        2 -> Just OpenSearch2
+        3 -> Just OpenSearch3
+        _ -> Nothing
+
+-- | Run spec only if current backend matches one of the supported backends.
+-- | If not, all tests are marked pending with an informative message.
+backendSpecific :: HasCallStack => [BackendType] -> SpecWith a -> SpecWith a
+backendSpecific supported spec = do
+  detected <- runIO detectBackendType
+  case detected of
+    Just backend | backend `elem` supported ->
+      spec
+    Just other ->
+      before_ (pendingWith $ "Requires " <> formatBackends supported <> " but running on " <> show other) spec
+    Nothing ->
+      before_ (pendingWith "Could not detect backend (server unreachable?)") spec
+  where
+    formatBackends = L.intercalate ", " . map show

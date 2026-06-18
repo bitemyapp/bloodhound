@@ -76,6 +76,7 @@ data BackendType
   | OpenSearch3
   | -- | unknown, can be anything
     Dynamic
+  deriving stock (Eq, Show)
 
 -- | Best-effort, by-passed for 'Dynamic', statically enforced implementation
 type family WithBackendType (expected :: BackendType) (actual :: BackendType) :: Constraint where

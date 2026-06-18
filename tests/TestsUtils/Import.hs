@@ -14,7 +14,7 @@ where
 import Control.Applicative as X
 import Control.Exception as X (evaluate)
 import Control.Monad as X
-import Control.Monad.Catch as X
+import Control.Monad.Catch as X (try)
 import Control.Monad.Reader as X
 import Data.Aeson as X
 import Data.Aeson.TH as X
