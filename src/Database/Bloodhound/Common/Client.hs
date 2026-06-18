@@ -77,6 +77,7 @@ module Database.Bloodhound.Common.Client
     getInitialScroll,
     getInitialSortedScroll,
     advanceScroll,
+    clearScroll,
     refreshIndex,
     Requests.mkSearch,
     Requests.mkAggregateSearch,
@@ -666,6 +667,13 @@ advanceScroll ::
   NominalDiffTime ->
   m (SearchResult a)
 advanceScroll sid scroll = performBHRequest $ Requests.advanceScroll sid scroll
+
+-- | Release a scroll context immediately rather than waiting for its
+-- @keep_alive@ to expire. Use this after finishing (or abandoning) a
+-- scan-scroll stream so the server can free the associated snapshot before
+-- the @search.max_open_scroll_context@ limit is reached.
+clearScroll :: (MonadBH m) => ScrollId -> m ClearScrollResponse
+clearScroll sid = performBHRequest $ Requests.clearScroll sid
 
 -- | 'scanSearch' uses the 'scroll' API of elastic,
 -- for a given 'IndexName'. Note that this will

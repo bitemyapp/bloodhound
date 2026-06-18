@@ -161,6 +161,7 @@ test-suite bloodhound-tests
       Test.QuerySpec
       Test.ReindexSpec
       Test.ScanScrollSpec
+      Test.ScrollSpec
       Test.ScriptSpec
       Test.SearchAfterSpec
       Test.SnapshotsSpec

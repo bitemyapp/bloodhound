@@ -71,6 +71,7 @@ module Database.Bloodhound.Common.Requests
     getInitialScroll,
     getInitialSortedScroll,
     advanceScroll,
+    clearScroll,
     refreshIndex,
     mkSearch,
     mkAggregateSearch,
@@ -1091,6 +1092,22 @@ advanceScroll (ScrollId sid) scroll =
         [ "scroll" .= scrollTime,
           "scroll_id" .= sid
         ]
+
+-- | Release a scroll context immediately rather than waiting for its
+-- @keep_alive@ to expire. Both Elasticsearch and OpenSearch accept a single
+-- @scroll_id@ string or a JSON array of them; here we always send a single-ID
+-- array. Use this to avoid leaking contexts up to the
+-- @search.max_open_scroll_context@ limit (default 500).
+--
+-- Doc: https://www.elastic.co/guide/en/elasticsearch/reference/current/clear-scroll-api.html
+clearScroll ::
+  ScrollId ->
+  BHRequest StatusDependant ClearScrollResponse
+clearScroll (ScrollId sid) =
+  deleteWithBody ["_search", "scroll"] (encode scrollObject)
+  where
+    scrollObject =
+      object ["scroll_id" .= ([sid] :: [Text])]
 
 -- | 'mkSearch' is a helper function for defaulting additional fields of a 'Search'
 --  to Nothing in case you only care about your 'Query' and 'Filter'. Use record update

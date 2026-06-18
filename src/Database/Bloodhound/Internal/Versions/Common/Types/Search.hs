@@ -12,6 +12,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     Include (..),
     Pattern (..),
     PatternOrPatterns (..),
+    ClearScrollResponse (..),
     ScrollId (..),
     Search (..),
     SearchResult (..),
@@ -34,6 +35,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     scrollIdLens,
     suggestLens,
     pitIdLens,
+    clearScrollSucceededLens,
+    clearScrollNumFreedLens,
     getTemplateScriptLangLens,
     getTemplateScriptSourceLens,
     getTemplateScriptOptionsLens,
@@ -240,6 +243,38 @@ pitIdLens = lens pitId (\x y -> x {pitId = y})
 newtype ScrollId
   = ScrollId Text
   deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
+
+-- | Response body for @DELETE /_search/scroll@ (Clear Scroll API).
+-- Same shape as 'ClosePointInTimeResponse' from the PIT API, but kept
+-- separate to preserve semantic clarity. Both Elasticsearch and OpenSearch
+-- return @{"succeeded": bool, "num_freed": int}@, which is distinct from
+-- the 'Acknowledged' shape used by most management endpoints — reusing
+-- 'Acknowledged' here would silently break JSON decoding.
+data ClearScrollResponse = ClearScrollResponse
+  { clearScrollSucceeded :: Bool,
+    clearScrollNumFreed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ClearScrollResponse where
+  parseJSON =
+    withObject "ClearScrollResponse" $ \o ->
+      ClearScrollResponse
+        <$> o .: "succeeded"
+        <*> o .: "num_freed"
+
+instance ToJSON ClearScrollResponse where
+  toJSON ClearScrollResponse {..} =
+    object
+      [ "succeeded" .= clearScrollSucceeded,
+        "num_freed" .= clearScrollNumFreed
+      ]
+
+clearScrollSucceededLens :: Lens' ClearScrollResponse Bool
+clearScrollSucceededLens = lens clearScrollSucceeded (\x y -> x {clearScrollSucceeded = y})
+
+clearScrollNumFreedLens :: Lens' ClearScrollResponse Int
+clearScrollNumFreedLens = lens clearScrollNumFreed (\x y -> x {clearScrollNumFreed = y})
 
 newtype SearchTemplateId = SearchTemplateId Text deriving stock (Eq, Show)
 
