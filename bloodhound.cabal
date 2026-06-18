@@ -95,6 +95,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.Units
+      Database.Bloodhound.Internal.Versions.Common.Types.VersionType
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

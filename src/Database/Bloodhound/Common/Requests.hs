@@ -84,6 +84,7 @@ module Database.Bloodhound.Common.Requests
     mkHighlightSearch,
     mkSearchTemplate,
     bulk,
+    bulkWith,
     pageSearch,
     mkShardCount,
     mkReplicaCount,
@@ -869,7 +870,11 @@ deleteByQuery indexName query =
 --   and a 'Server' to 'bulk' in order to send those operations up to your Elasticsearch
 --   server to be performed. I changed from [BulkOperation] to a Vector due to memory overhead.
 --
--- >>> let stream = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah"))]
+--   Uses 'defaultBulkSettings' (no URI parameters). For control over the
+--   @refresh@, @routing@, @pipeline@, @wait_for_active_shards@, etc.
+--   parameters, use 'bulkWith'.
+--
+-- >>> let stream = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah")) []]
 -- >>> _ <- runBH' $ bulk stream
 -- >>> _ <- runBH' $ refreshIndex testIndex
 bulk ::
@@ -877,12 +882,29 @@ bulk ::
   V.Vector BulkOperation ->
   BHRequest contextualized BulkResponse
 bulk =
-  post ["_bulk"] . encodeBulkOperations
+  bulkWith defaultBulkSettings
+
+-- | Like 'bulk' but accepts a 'BulkSettings' record carrying the URI-level
+-- parameters of the @POST /_bulk@ endpoint (@refresh@, @timeout@,
+-- @wait_for_active_shards@, @routing@, @_source*@, @pipeline@,
+-- @require_alias@). 'defaultBulkSettings' makes this byte-for-byte
+-- equivalent to 'bulk'.
+--
+-- Per-operation metadata (e.g. @_routing@, @_if_seq_no@) is supplied
+-- via the final @[UpsertActionMetadata]@ argument of each
+-- 'BulkOperation' constructor.
+bulkWith ::
+  (ParseBHResponse contextualized) =>
+  BulkSettings ->
+  V.Vector BulkOperation ->
+  BHRequest contextualized BulkResponse
+bulkWith opts =
+  post (["_bulk"] `withQueries` bulkSettingsParams opts) . encodeBulkOperations
 
 -- | 'encodeBulkOperations' is a convenience function for dumping a vector of 'BulkOperation'
 --  into an 'L.ByteString'
 --
--- >>> let bulkOps = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah"))]
+-- >>> let bulkOps = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah")) []]
 -- >>> encodeBulkOperations bulkOps
 -- "\n{\"index\":{\"_id\":\"2\",\"_index\":\"twitter\"}}\n{\"name\":\"blah\"}\n"
 encodeBulkOperations :: V.Vector BulkOperation -> L.ByteString
@@ -897,23 +919,6 @@ encodeBulkOperations stream = collapsed
     mash :: Builder -> V.Vector L.ByteString -> Builder
     mash = V.foldl' (\b x -> b <> byteString "\n" <> lazyByteString x)
 
-mkBulkStreamValue :: Text -> IndexName -> Text -> Value
-mkBulkStreamValue operation indexName docId =
-  object
-    [ fromText operation
-        .= object
-          [ "_index" .= indexName,
-            "_id" .= docId
-          ]
-    ]
-
-mkBulkStreamValueAuto :: Text -> IndexName -> Value
-mkBulkStreamValueAuto operation indexName =
-  object
-    [ fromText operation
-        .= object ["_index" .= indexName]
-    ]
-
 mkBulkStreamValueWithMeta :: [UpsertActionMetadata] -> Text -> IndexName -> Text -> Value
 mkBulkStreamValueWithMeta meta operation indexName docId =
   object
@@ -926,36 +931,46 @@ mkBulkStreamValueWithMeta meta operation indexName docId =
           )
     ]
 
+mkBulkStreamValueAutoWithMeta :: [UpsertActionMetadata] -> Text -> IndexName -> Value
+mkBulkStreamValueAutoWithMeta meta operation indexName =
+  object
+    [ fromText operation
+        .= object
+          ( ["_index" .= indexName]
+              <> (buildUpsertActionMetadata <$> meta)
+          )
+    ]
+
 -- | 'encodeBulkOperation' is a convenience function for dumping a single 'BulkOperation'
 --  into an 'L.ByteString'
 --
--- >>> let bulkOp = BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah"))
+-- >>> let bulkOp = BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah")) []
 -- >>> encodeBulkOperation bulkOp
 -- "{\"index\":{\"_id\":\"2\",\"_index\":\"twitter\"}}\n{\"name\":\"blah\"}"
 encodeBulkOperation :: BulkOperation -> L.ByteString
-encodeBulkOperation (BulkIndex indexName (DocId docId) value) = blob
+encodeBulkOperation (BulkIndex indexName (DocId docId) value meta) = blob
   where
-    metadata = mkBulkStreamValue "index" indexName docId
+    metadata = mkBulkStreamValueWithMeta meta "index" indexName docId
     blob = encode metadata `mappend` "\n" `mappend` encode value
-encodeBulkOperation (BulkIndexAuto indexName value) = blob
+encodeBulkOperation (BulkIndexAuto indexName value meta) = blob
   where
-    metadata = mkBulkStreamValueAuto "index" indexName
+    metadata = mkBulkStreamValueAutoWithMeta meta "index" indexName
     blob = encode metadata `mappend` "\n" `mappend` encode value
-encodeBulkOperation (BulkIndexEncodingAuto indexName encoding) = toLazyByteString blob
+encodeBulkOperation (BulkIndexEncodingAuto indexName encoding meta) = toLazyByteString blob
   where
-    metadata = toEncoding (mkBulkStreamValueAuto "index" indexName)
+    metadata = toEncoding (mkBulkStreamValueAutoWithMeta meta "index" indexName)
     blob = fromEncoding metadata <> "\n" <> fromEncoding encoding
-encodeBulkOperation (BulkCreate indexName (DocId docId) value) = blob
+encodeBulkOperation (BulkCreate indexName (DocId docId) value meta) = blob
   where
-    metadata = mkBulkStreamValue "create" indexName docId
+    metadata = mkBulkStreamValueWithMeta meta "create" indexName docId
     blob = encode metadata `mappend` "\n" `mappend` encode value
-encodeBulkOperation (BulkDelete indexName (DocId docId)) = blob
+encodeBulkOperation (BulkDelete indexName (DocId docId) meta) = blob
   where
-    metadata = mkBulkStreamValue "delete" indexName docId
+    metadata = mkBulkStreamValueWithMeta meta "delete" indexName docId
     blob = encode metadata
-encodeBulkOperation (BulkUpdate indexName (DocId docId) value) = blob
+encodeBulkOperation (BulkUpdate indexName (DocId docId) value meta) = blob
   where
-    metadata = mkBulkStreamValue "update" indexName docId
+    metadata = mkBulkStreamValueWithMeta meta "update" indexName docId
     doc = object ["doc" .= value]
     blob = encode metadata `mappend` "\n" `mappend` encode doc
 encodeBulkOperation
@@ -963,10 +978,10 @@ encodeBulkOperation
       indexName
       (DocId docId)
       payload
-      actionMeta
+      meta
     ) = blob
     where
-      metadata = mkBulkStreamValueWithMeta actionMeta "update" indexName docId
+      metadata = mkBulkStreamValueWithMeta meta "update" indexName docId
       blob = encode metadata <> "\n" <> encode doc
       doc = case payload of
         UpsertDoc value -> object ["doc" .= value, "doc_as_upsert" .= True]
@@ -976,10 +991,10 @@ encodeBulkOperation
            in case (object (scup <> upsert), toJSON script) of
                 (Object obj, Object jscript) -> Object $ jscript <> obj
                 _ -> error "Impossible happened: serialising Script to Json should always be Object"
-encodeBulkOperation (BulkCreateEncoding indexName (DocId docId) encoding) =
+encodeBulkOperation (BulkCreateEncoding indexName (DocId docId) encoding meta) =
   toLazyByteString blob
   where
-    metadata = toEncoding (mkBulkStreamValue "create" indexName docId)
+    metadata = toEncoding (mkBulkStreamValueWithMeta meta "create" indexName docId)
     blob = fromEncoding metadata <> "\n" <> fromEncoding encoding
 
 -- | 'getDocument' is a straight-forward way to fetch a single document from

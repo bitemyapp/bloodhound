@@ -12,6 +12,9 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.OpType (OpType (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Query)
 import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)
+import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
+  ( VersionType (..),
+  )
 import GHC.Generics
 import Optics.Lens
 
@@ -163,29 +166,6 @@ reindexDestVersionTypeLens = lens reindexDestVersionType (\x y -> x {reindexDest
 
 reindexDestOpTypeLens :: Lens' ReindexDest (Maybe OpType)
 reindexDestOpTypeLens = lens reindexDestOpType (\x y -> x {reindexDestOpType = y})
-
-data VersionType
-  = VersionTypeInternal
-  | VersionTypeExternal
-  | VersionTypeExternalGT
-  | VersionTypeExternalGTE
-  deriving stock (Eq, Show, Generic)
-
-instance ToJSON VersionType where
-  toJSON =
-    String . \case
-      VersionTypeInternal -> "internal"
-      VersionTypeExternal -> "external"
-      VersionTypeExternalGT -> "external_gt"
-      VersionTypeExternalGTE -> "external_gte"
-
-instance FromJSON VersionType where
-  parseJSON = withText "VersionType" $ \case
-    "internal" -> pure VersionTypeInternal
-    "external" -> pure VersionTypeExternal
-    "external_gt" -> pure VersionTypeExternalGT
-    "external_gte" -> pure VersionTypeExternalGTE
-    s -> fail $ "Expected one of [internal, external, external_gt, external_gte], found: " <> show s
 
 -- | Deprecated backwards-compatibility alias for the now-shared 'OpType'.
 -- Kept until the next major version so that existing imports

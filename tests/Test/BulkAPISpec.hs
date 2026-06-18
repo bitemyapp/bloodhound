@@ -1,11 +1,13 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.BulkAPISpec (spec) where
 
 import qualified Data.Aeson.KeyMap as X
 import qualified Data.Aeson.Optics as LMA
 import qualified Data.Vector as V
+import Data.Word (Word64)
 import Optics
 import TestsUtils.Common
 import TestsUtils.Import
@@ -297,11 +299,11 @@ spec =
         let thirdTest = BulkTest "graffle"
         let fourthTest = BulkTest "garabadoo"
         let fifthTest = BulkTest "serenity"
-        let firstDoc = BulkIndex testIndex (DocId "2") (toJSON firstTest)
-        let secondDoc = BulkCreate testIndex (DocId "3") (toJSON secondTest)
-        let thirdDoc = BulkCreateEncoding testIndex (DocId "4") (toEncoding thirdTest)
-        let fourthDoc = BulkIndexAuto testIndex (toJSON fourthTest)
-        let fifthDoc = BulkIndexEncodingAuto testIndex (toEncoding fifthTest)
+        let firstDoc = BulkIndex testIndex (DocId "2") (toJSON firstTest) []
+        let secondDoc = BulkCreate testIndex (DocId "3") (toJSON secondTest) []
+        let thirdDoc = BulkCreateEncoding testIndex (DocId "4") (toEncoding thirdTest) []
+        let fourthDoc = BulkIndexAuto testIndex (toJSON fourthTest) []
+        let fifthDoc = BulkIndexEncodingAuto testIndex (toEncoding fifthTest) []
         let stream = V.fromList [firstDoc, secondDoc, thirdDoc, fourthDoc, fifthDoc]
         bulkResponse <- performBHRequest $ bulk @StatusDependant stream
         -- liftIO $ pPrint bulkResp
@@ -355,3 +357,168 @@ spec =
         liftIO $
           nameList
             `shouldBe` ["blah", "bloo", "graffle", "garabadoo", "serenity"]
+
+    it "bulkWith passes URI params (refresh=wait_for) to the server" $
+      withTestEnv $ do
+        _ <- insertData
+        let doc = BulkTest "bulkwith-refresh"
+        -- bsRefresh = RefreshWaitFor forces the server to acknowledge
+        -- a refresh before responding, so the doc is immediately
+        -- searchable without an explicit refreshIndex call.
+        let op = BulkIndex testIndex (DocId "bw-1") (toJSON doc) []
+        _ <-
+          performBHRequest $
+            bulkWith @StatusDependant defaultBulkSettings {bsRefresh = Just RefreshWaitFor} (V.singleton op)
+        -- No refreshIndex here — bsRefresh did the work.
+        maybeDoc <- performBHRequest $ getDocument @BulkTest testIndex (DocId "bw-1")
+        liftIO $ getSource maybeDoc `shouldBe` Just doc
+
+    it "bulkWith respects per-op _routing metadata end-to-end" $
+      withTestEnv $ do
+        _ <- insertData
+        let doc = BulkTest "routing-end-to-end"
+        -- Custom routing places the doc on a specific shard; a follow-up
+        -- getDocument *without* routing would miss it on a multi-shard
+        -- index. testIndex is single-shard (see TestsUtils.Common), so we
+        -- verify the round-trip via the bulk response rather than shard
+        -- placement: the response should report no errors and a created
+        -- result.
+        let op =
+              BulkIndex
+                testIndex
+                (DocId "rt-1")
+                (toJSON doc)
+                [UA_Routing "custom-route-1"]
+        bulkResponse <-
+          performBHRequest $
+            bulkWith @StatusDependant defaultBulkSettings (V.singleton op)
+        _ <- performBHRequest $ refreshIndex testIndex
+        liftIO $ do
+          bulkErrors bulkResponse `shouldBe` False
+          length (bulkActionItems bulkResponse) `shouldBe` 1
+          (biResult . baiItem <$> bulkActionItems bulkResponse)
+            `shouldSatisfy` all (`elem` [Just "created", Just "updated"])
+
+    describe "Per-op metadata (UpsertActionMetadata)" $ do
+      it "renders every constructor to the expected wire pair" $ do
+        buildUpsertActionMetadata (UA_Routing "user-1")
+          `shouldBe` "routing"
+          .= ("user-1" :: Text)
+        buildUpsertActionMetadata (UA_Version 7)
+          `shouldBe` "version"
+          .= (7 :: Int)
+        buildUpsertActionMetadata (UA_VersionType VersionTypeExternalGTE)
+          `shouldBe` "version_type"
+          .= ("external_gte" :: Text)
+        buildUpsertActionMetadata (UA_IfSeqNo 12)
+          `shouldBe` "if_seq_no"
+          .= (12 :: Word64)
+        buildUpsertActionMetadata (UA_IfPrimaryTerm 3)
+          `shouldBe` "if_primary_term"
+          .= (3 :: Word64)
+        buildUpsertActionMetadata (UA_RequireAlias True)
+          `shouldBe` "require_alias"
+          .= True
+        buildUpsertActionMetadata (UA_RetryOnConflict 5)
+          `shouldBe` "retry_on_conflict"
+          .= (5 :: Int)
+
+      it "encodes a BulkIndex op with metadata into the correct NDJSON line" $ do
+        let op =
+              BulkIndex
+                [qqIndexName|twitter|]
+                (DocId "1")
+                (toJSON (BulkTest "blah"))
+                [ UA_Routing "user-1",
+                  UA_IfSeqNo 5,
+                  UA_IfPrimaryTerm 2,
+                  UA_VersionType VersionTypeExternal
+                ]
+        -- aeson sorts object keys alphabetically, so the rendered line is stable.
+        encodeBulkOperation op
+          `shouldBe` "{\"index\":{\"_id\":\"1\",\"_index\":\"twitter\",\"if_primary_term\":2,\"if_seq_no\":5,\"routing\":\"user-1\",\"version_type\":\"external\"}}\n{\"name\":\"blah\"}"
+
+      it "encodes a BulkDelete op with metadata into the correct NDJSON line" $ do
+        let op =
+              BulkDelete
+                [qqIndexName|twitter|]
+                (DocId "1")
+                [UA_Routing "user-1"]
+        encodeBulkOperation op
+          `shouldBe` "{\"delete\":{\"_id\":\"1\",\"_index\":\"twitter\",\"routing\":\"user-1\"}}"
+
+      it "encodes a BulkUpdate op with metadata into the correct NDJSON line" $ do
+        let op =
+              BulkUpdate
+                [qqIndexName|twitter|]
+                (DocId "1")
+                (toJSON (BulkTest "blah"))
+                [UA_RequireAlias True]
+        encodeBulkOperation op
+          `shouldBe` "{\"update\":{\"_id\":\"1\",\"_index\":\"twitter\",\"require_alias\":true}}\n{\"doc\":{\"name\":\"blah\"}}"
+
+      it "encodes a BulkIndexAuto op with metadata into the correct NDJSON line" $ do
+        let op =
+              BulkIndexAuto
+                [qqIndexName|twitter|]
+                (toJSON (BulkTest "blah"))
+                [UA_Routing "user-1"]
+        encodeBulkOperation op
+          `shouldBe` "{\"index\":{\"_index\":\"twitter\",\"routing\":\"user-1\"}}\n{\"name\":\"blah\"}"
+
+      it "encodes a BulkCreateEncoding op with metadata into the correct NDJSON line" $ do
+        let op =
+              BulkCreateEncoding
+                [qqIndexName|twitter|]
+                (DocId "1")
+                (toEncoding (BulkTest "blah"))
+                [UA_IfPrimaryTerm 1, UA_IfSeqNo 2]
+        encodeBulkOperation op
+          `shouldBe` "{\"create\":{\"_id\":\"1\",\"_index\":\"twitter\",\"if_primary_term\":1,\"if_seq_no\":2}}\n{\"name\":\"blah\"}"
+
+      it "is byte-for-byte identical whether metadata is [] or omitted-style (empty list)" $ do
+        -- Regression: pre-refactor BulkIndex ix id val produced exactly
+        -- this string; the refactored BulkIndex ix id val [] must match.
+        let opOldShape = BulkIndex [qqIndexName|twitter|] (DocId "2") (toJSON (BulkTest "blah")) []
+        encodeBulkOperation opOldShape
+          `shouldBe` "{\"index\":{\"_id\":\"2\",\"_index\":\"twitter\"}}\n{\"name\":\"blah\"}"
+
+    describe "BulkSettings (URI params)" $ do
+      it "defaultBulkSettings emits no query parameters" $
+        bulkSettingsParams defaultBulkSettings `shouldBe` []
+
+      it "renders refresh / wait_for_active_shards as bare values" $ do
+        let opts =
+              defaultBulkSettings
+                { bsRefresh = Just RefreshWaitFor,
+                  bsWaitForActiveShards = Just AllActiveShards
+                }
+        bulkSettingsParams opts
+          `shouldBe` [("refresh", Just "wait_for"), ("wait_for_active_shards", Just "all")]
+
+      it "renders booleans as true/false strings" $ do
+        let opts =
+              defaultBulkSettings
+                { bsSource = Just False,
+                  bsRequireAlias = Just True
+                }
+        bulkSettingsParams opts
+          `shouldBe` [("_source", Just "false"), ("require_alias", Just "true")]
+
+      it "renders text params verbatim" $ do
+        let opts =
+              defaultBulkSettings
+                { bsTimeout = Just "5s",
+                  bsRouting = Just "user-1",
+                  bsPipeline = Just "enrich",
+                  bsSourceIncludes = Just "metadata.*,name",
+                  bsSourceExcludes = Just "internal.*"
+                }
+            params = bulkSettingsParams opts
+        -- Order of the rendered list is unspecified (callers should treat
+        -- it as a set), so verify per-key rather than as a sublist.
+        lookup "timeout" params `shouldBe` Just (Just "5s")
+        lookup "routing" params `shouldBe` Just (Just "user-1")
+        lookup "pipeline" params `shouldBe` Just (Just "enrich")
+        lookup "_source_includes" params `shouldBe` Just (Just "metadata.*,name")
+        lookup "_source_excludes" params `shouldBe` Just (Just "internal.*")

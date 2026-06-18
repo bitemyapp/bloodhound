@@ -93,6 +93,7 @@ module Database.Bloodhound.Common.Client
     Requests.mkHighlightSearch,
     Requests.mkSearchTemplate,
     bulk,
+    bulkWith,
     Requests.pageSearch,
     Requests.mkShardCount,
     Requests.mkReplicaCount,
@@ -551,7 +552,11 @@ deleteByQuery indexName query = performBHRequest $ Requests.deleteByQuery indexN
 --   and a 'Server' to 'bulk' in order to send those operations up to your Elasticsearch
 --   server to be performed. I changed from [BulkOperation] to a Vector due to memory overhead.
 --
--- >>> let stream = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah"))]
+--   Uses 'defaultBulkSettings' (no URI parameters). For control over the
+--   @refresh@, @routing@, @pipeline@, @wait_for_active_shards@, etc.
+--   parameters, use 'bulkWith'.
+--
+-- >>> let stream = V.fromList [BulkIndex testIndex (DocId "2") (toJSON (BulkTest "blah")) []]
 -- >>> _ <- runBH' $ bulk stream
 -- >>> _ <- runBH' $ refreshIndex testIndex
 bulk ::
@@ -560,6 +565,17 @@ bulk ::
   V.Vector BulkOperation ->
   m BulkResponse
 bulk ops = performBHRequest $ Requests.bulk @StatusDependant ops
+
+-- | Like 'bulk' but accepts a 'BulkSettings' record carrying the URI-level
+-- parameters of the @POST /_bulk@ endpoint. 'defaultBulkSettings' makes
+-- this byte-for-byte equivalent to 'bulk'.
+bulkWith ::
+  forall m.
+  (MonadBH m) =>
+  BulkSettings ->
+  V.Vector BulkOperation ->
+  m BulkResponse
+bulkWith opts ops = performBHRequest $ Requests.bulkWith @StatusDependant opts ops
 
 -- | 'getDocument' is a straight-forward way to fetch a single document from
 --  Elasticsearch using a 'Server', 'IndexName', and a 'DocId'.
