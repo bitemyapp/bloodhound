@@ -56,10 +56,12 @@ withFetchedBackendType f = do
   withDynamicBH backend $ StaticBH . f
 
 -- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
--- 'IndexName'. Requires Elasticsearch >=7.10 or OpenSearch >=2. Note that this will consume the
--- entire search result set and will be doing O(n) list appends so this may
--- not be suitable for large result sets. In that case, the point in time API
--- should be used directly with `openPointInTime` and `closePointInTime`.
+-- 'IndexName'. Requires Elasticsearch >=7.10 or OpenSearch >=2. The supplied
+-- 'KeepAlive' duration is forwarded to every PIT open\/extend call. Note that
+-- this will consume the entire search result set and will be doing O(n) list
+-- appends so this may not be suitable for large result sets. In that case, the
+-- point in time API should be used directly with `openPointInTime` and
+-- `closePointInTime`.
 --
 -- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
@@ -72,13 +74,14 @@ pitSearch ::
   (FromJSON a, MonadBH m) =>
   SBackendType backend ->
   IndexName ->
+  KeepAlive ->
   Search ->
   m [Hit a]
-pitSearch backend indexName search =
+pitSearch backend indexName keepAlive search =
   case backend of
-    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES7.pitSearch indexName search
-    SElasticSearch8 -> unsafePerformBH @'ElasticSearch8 $ ClientES8.pitSearch indexName search
-    SElasticSearch9 -> unsafePerformBH @'ElasticSearch9 $ ClientES9.pitSearch indexName search
+    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES7.pitSearch indexName keepAlive search
+    SElasticSearch8 -> unsafePerformBH @'ElasticSearch8 $ ClientES8.pitSearch indexName keepAlive search
+    SElasticSearch9 -> unsafePerformBH @'ElasticSearch9 $ ClientES9.pitSearch indexName keepAlive search
     SOpenSearch1 -> throwEsError $ EsError Nothing "pitSearch is not supported by OpenSearch1"
-    SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName search
-    SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName search
+    SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName keepAlive search
+    SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName keepAlive search

@@ -24,10 +24,11 @@ import Database.Bloodhound.OpenSearch2.Types
 import Prelude hiding (filter, head)
 
 -- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
--- 'IndexName'. Note that this will consume the
--- entire search result set and will be doing O(n) list appends so this may
--- not be suitable for large result sets. In that case, the point in time API
--- should be used directly with `openPointInTime` and `closePointInTime`.
+-- 'IndexName'. The supplied 'KeepAlive' duration is forwarded to every PIT
+-- open\/extend call. Note that this will consume the entire search result set
+-- and will be doing O(n) list appends so this may not be suitable for large
+-- result sets. In that case, the point in time API should be used directly
+-- with `openPointInTime` and `closePointInTime`.
 --
 -- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
@@ -39,14 +40,15 @@ pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend OpenSearch2 m) =>
   IndexName ->
+  KeepAlive ->
   Search ->
   m [Hit a]
-pitSearch indexName search = do
-  openResp <- openPointInTime indexName
+pitSearch indexName keepAlive search = do
+  openResp <- openPointInTime indexName keepAlive
   case openResp of
     Left e -> throwEsError e
     Right OpenPointInTimeResponse {..} -> do
-      let searchPIT = search {pointInTime = Just (PointInTime oos2PitId "1m")}
+      let searchPIT = search {pointInTime = Just (PointInTime oos2PitId (keepAliveToText keepAlive))}
       hits <- pitAccumulator searchPIT []
       closeResp <- closePointInTime (ClosePointInTime oos2PitId)
       case closeResp of
@@ -70,22 +72,24 @@ pitSearch indexName search = do
             (Just lastSort, Just pitId') -> do
               let newSearch =
                     search'
-                      { pointInTime = Just (PointInTime pitId' "1m"),
+                      { pointInTime = Just (PointInTime pitId' (keepAliveToText keepAlive)),
                         searchAfterKey = Just lastSort
                       }
               pitAccumulator newSearch (oldHits <> newHits)
 
--- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
--- Note that the point in time should be closed with 'closePointInTime' as soon
--- as it is no longer needed.
+-- | 'openPointInTime' opens a point in time for an index given an 'IndexName'
+-- and a 'KeepAlive' duration (e.g. @keepAliveMinutes 1@). Note that the point
+-- in time should be closed with 'closePointInTime' as soon as it is no longer
+-- needed.
 --
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
 openPointInTime ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   IndexName ->
+  KeepAlive ->
   m (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTime indexName = performBHRequest $ Requests.openPointInTime indexName
+openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTime indexName keepAlive
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

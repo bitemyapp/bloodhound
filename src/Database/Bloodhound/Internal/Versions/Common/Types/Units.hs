@@ -146,7 +146,7 @@ data TimeUnits
   | TimeUnitMilliseconds
   | TimeUnitMicroseconds
   | TimeUnitNanoseconds
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | Wire suffix for a 'TimeUnits' value (e.g. 'TimeUnitSeconds' -> @"s"@,
 -- 'TimeUnitMilliseconds' -> @"ms"@). Both the 'ToJSON' instance and the

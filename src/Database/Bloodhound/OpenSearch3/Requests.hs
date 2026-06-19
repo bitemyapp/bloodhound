@@ -19,18 +19,26 @@ import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
 import Database.Bloodhound.Internal.Utils.Requests
+import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
 import Database.Bloodhound.OpenSearch3.Types
 import Prelude hiding (filter, head)
 
--- | 'openPointInTime' opens a point in time for an index given an 'IndexName'.
+-- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
+-- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@).
 --
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
 openPointInTime ::
   IndexName ->
+  KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTime indexName =
-  withBHResponseParsedEsResponse $ post @StatusDependant [unIndexName indexName, "_search", "point_in_time?keep_alive=1m"] emptyBody
+openPointInTime indexName keepAlive =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_search", "point_in_time"]
+        `withQueries` [("keep_alive", Just (keepAliveToText keepAlive))]
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
