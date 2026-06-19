@@ -33,6 +33,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     OpenCloseIndex (..),
     ReplicaBounds (..),
     RoutingValue (..),
+    RolloverConditions (..),
+    RolloverResponse (..),
     SearchAliasRouting (..),
     Status (..),
     TemplateName (..),
@@ -42,6 +44,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultIndexDocumentSettings,
     defaultIndexMappingsLimits,
     defaultIndexSettings,
+    defaultRolloverConditions,
     renderActiveShardCount,
 
     -- * Optics
@@ -101,6 +104,19 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     cioMasterTimeoutLens,
     cioTimeoutLens,
 
+    -- * Rollover optics
+    rolloverConditionsMaxAgeLens,
+    rolloverConditionsMaxDocsLens,
+    rolloverConditionsMaxSizeLens,
+    rolloverConditionsMaxPrimaryShardSizeLens,
+    rolloverResponseAcknowledgedLens,
+    rolloverResponseShardsAcknowledgedLens,
+    rolloverResponseOldIndexLens,
+    rolloverResponseNewIndexLens,
+    rolloverResponseRolledOverLens,
+    rolloverResponseDryRunLens,
+    rolloverResponseConditionsLens,
+
     -- * Utils
     jsonObject,
   )
@@ -108,6 +124,7 @@ where
 
 import qualified Data.Aeson.KeyMap as X
 import qualified Data.HashMap.Strict as HM
+import qualified Data.Map.Strict as M
 import Data.Maybe (mapMaybe)
 import qualified Data.Text as T
 import qualified Data.Traversable as DT
@@ -1191,6 +1208,160 @@ newtype TemplateName = TemplateName Text deriving newtype (Eq, Show, ToJSON, Fro
 
 -- | 'IndexPattern' represents a pattern which is matched against index names
 newtype IndexPattern = IndexPattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | Conditions under which 'rolloverIndex' should roll the alias over to a new
+-- index. At least one field should be 'Just' when the value is actually sent
+-- to the server; the 'Maybe' fields let the caller express any subset.
+--
+-- Sizes and ages carry units (e.g. @"7d"@, @"50gb"@) so they are 'Text'
+-- rather than numbers, matching the on-the-wire grammar used by both
+-- Elasticsearch and OpenSearch. 'rolloverConditionsMaxDocs' is a plain
+-- integer.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-rollover-index.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/rollover-index/>.
+--
+-- @since 0.26.0.0
+data RolloverConditions = RolloverConditions
+  { rolloverConditionsMaxAge :: Maybe Text,
+    rolloverConditionsMaxDocs :: Maybe Int,
+    rolloverConditionsMaxSize :: Maybe Text,
+    rolloverConditionsMaxPrimaryShardSize :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON RolloverConditions where
+  toJSON RolloverConditions {..} =
+    omitNulls
+      [ "max_age" .= rolloverConditionsMaxAge,
+        "max_docs" .= rolloverConditionsMaxDocs,
+        "max_size" .= rolloverConditionsMaxSize,
+        "max_primary_shard_size" .= rolloverConditionsMaxPrimaryShardSize
+      ]
+
+instance FromJSON RolloverConditions where
+  parseJSON = withObject "RolloverConditions" $ \v ->
+    RolloverConditions
+      <$> v
+        .:? "max_age"
+      <*> v
+        .:? "max_docs"
+      <*> v
+        .:? "max_size"
+      <*> v
+        .:? "max_primary_shard_size"
+
+-- | 'RolloverConditions' with every threshold set to 'Nothing'. Useful
+-- only as a seed for record updates, e.g.
+--
+-- @
+-- defaultRolloverConditions { rolloverConditionsMaxDocs = 'Just' 1000 }
+-- @
+--
+-- /WARNING/: sending 'defaultRolloverConditions' verbatim to the
+-- server produces an empty @conditions@ object, which the rollover
+-- endpoint will reject. Always override at least one field with
+-- 'Just' before passing it to 'rolloverIndex'. To roll over
+-- unconditionally, pass 'Nothing' instead.
+defaultRolloverConditions :: RolloverConditions
+defaultRolloverConditions =
+  RolloverConditions
+    { rolloverConditionsMaxAge = Nothing,
+      rolloverConditionsMaxDocs = Nothing,
+      rolloverConditionsMaxSize = Nothing,
+      rolloverConditionsMaxPrimaryShardSize = Nothing
+    }
+
+rolloverConditionsMaxAgeLens :: Lens' RolloverConditions (Maybe Text)
+rolloverConditionsMaxAgeLens = lens rolloverConditionsMaxAge (\x y -> x {rolloverConditionsMaxAge = y})
+
+rolloverConditionsMaxDocsLens :: Lens' RolloverConditions (Maybe Int)
+rolloverConditionsMaxDocsLens = lens rolloverConditionsMaxDocs (\x y -> x {rolloverConditionsMaxDocs = y})
+
+rolloverConditionsMaxSizeLens :: Lens' RolloverConditions (Maybe Text)
+rolloverConditionsMaxSizeLens = lens rolloverConditionsMaxSize (\x y -> x {rolloverConditionsMaxSize = y})
+
+rolloverConditionsMaxPrimaryShardSizeLens :: Lens' RolloverConditions (Maybe Text)
+rolloverConditionsMaxPrimaryShardSizeLens =
+  lens rolloverConditionsMaxPrimaryShardSize (\x y -> x {rolloverConditionsMaxPrimaryShardSize = y})
+
+-- | Response body for @POST /<alias>/_rollover@.
+--
+-- All fields are modelled defensively with @.:.?@ to tolerate backends
+-- that omit them. The ES OpenAPI spec marks every field as @Required@
+-- in the 200 body, but other backends (OpenSearch) may be looser, and a
+-- @dry_run@ response still populates @old_index@\/@new_index@ with the
+-- candidate names.
+--
+-- @conditions@, when present, is the server's own evaluation of the
+-- supplied thresholds: a map from a human-readable condition
+-- description (e.g. @"[max_docs: 1]"@) to whether that condition was
+-- met (@True@) or not (@False@). The shape is therefore not the same
+-- as 'RolloverConditions' — the server re-renders thresholds as
+-- display strings rather than echoing the request body.
+--
+-- @since 0.26.0.0
+data RolloverResponse = RolloverResponse
+  { rolloverResponseAcknowledged :: Bool,
+    rolloverResponseShardsAcknowledged :: Bool,
+    rolloverResponseOldIndex :: Maybe IndexName,
+    rolloverResponseNewIndex :: Maybe IndexName,
+    rolloverResponseRolledOver :: Bool,
+    rolloverResponseDryRun :: Bool,
+    rolloverResponseConditions :: Maybe (M.Map Text Bool)
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON RolloverResponse where
+  toJSON RolloverResponse {..} =
+    omitNulls
+      [ "acknowledged" .= rolloverResponseAcknowledged,
+        "shards_acknowledged" .= rolloverResponseShardsAcknowledged,
+        "old_index" .= rolloverResponseOldIndex,
+        "new_index" .= rolloverResponseNewIndex,
+        "rolled_over" .= rolloverResponseRolledOver,
+        "dry_run" .= rolloverResponseDryRun,
+        "conditions" .= rolloverResponseConditions
+      ]
+
+instance FromJSON RolloverResponse where
+  parseJSON = withObject "RolloverResponse" $ \v -> do
+    rolloverResponseAcknowledged <- v .:? "acknowledged" .!= False
+    rolloverResponseShardsAcknowledged <- v .:? "shards_acknowledged" .!= False
+    rolloverResponseOldIndex <- v .:? "old_index"
+    rolloverResponseNewIndex <- v .:? "new_index"
+    rolloverResponseRolledOver <- v .:? "rolled_over" .!= False
+    rolloverResponseDryRun <- v .:? "dry_run" .!= False
+    rolloverResponseConditions <- v .:? "conditions"
+    return RolloverResponse {..}
+
+rolloverResponseAcknowledgedLens :: Lens' RolloverResponse Bool
+rolloverResponseAcknowledgedLens =
+  lens rolloverResponseAcknowledged (\x y -> x {rolloverResponseAcknowledged = y})
+
+rolloverResponseShardsAcknowledgedLens :: Lens' RolloverResponse Bool
+rolloverResponseShardsAcknowledgedLens =
+  lens rolloverResponseShardsAcknowledged (\x y -> x {rolloverResponseShardsAcknowledged = y})
+
+rolloverResponseOldIndexLens :: Lens' RolloverResponse (Maybe IndexName)
+rolloverResponseOldIndexLens =
+  lens rolloverResponseOldIndex (\x y -> x {rolloverResponseOldIndex = y})
+
+rolloverResponseNewIndexLens :: Lens' RolloverResponse (Maybe IndexName)
+rolloverResponseNewIndexLens =
+  lens rolloverResponseNewIndex (\x y -> x {rolloverResponseNewIndex = y})
+
+rolloverResponseRolledOverLens :: Lens' RolloverResponse Bool
+rolloverResponseRolledOverLens =
+  lens rolloverResponseRolledOver (\x y -> x {rolloverResponseRolledOver = y})
+
+rolloverResponseDryRunLens :: Lens' RolloverResponse Bool
+rolloverResponseDryRunLens =
+  lens rolloverResponseDryRun (\x y -> x {rolloverResponseDryRun = y})
+
+rolloverResponseConditionsLens :: Lens' RolloverResponse (Maybe (M.Map Text Bool))
+rolloverResponseConditionsLens =
+  lens rolloverResponseConditions (\x y -> x {rolloverResponseConditions = y})
 
 -- * Utils
 

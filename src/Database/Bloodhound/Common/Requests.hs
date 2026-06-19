@@ -35,6 +35,7 @@ module Database.Bloodhound.Common.Requests
     listIndices,
     catIndices,
     waitForYellowIndex,
+    rolloverIndex,
     HealthStatus (..),
 
     -- *** Index Aliases
@@ -689,6 +690,37 @@ waitForYellowIndex indexName =
         { choWaitForStatus = Just ClusterHealthYellow,
           choTimeout = Just (TimeUnitSeconds, 10)
         }
+
+-- | 'rolloverIndex' rolls an alias over to a new index when the
+-- conditions on the current write index are met. The alias must point
+-- at exactly one write index whose name ends in a number and increments
+-- by one (e.g. @logs-000001@ -> @logs-000002@). Wraps
+-- @POST /\<alias\>/_rollover@.
+--
+-- Pass @'Just' conditions@ to set rollover thresholds; pass 'Nothing'
+-- to rollover unconditionally (the server may still refuse if the
+-- alias has no write index). The full set of body fields
+-- (@settings@, @mappings@, @aliases@ for the new index) and URI
+-- parameters (@dry_run@, @master_timeout@, @timeout@,
+-- @wait_for_active_shards@) are not modelled here.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-rollover-index.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/rollover-index/>.
+--
+-- @since 0.26.0.0
+rolloverIndex ::
+  IndexAliasName ->
+  Maybe RolloverConditions ->
+  BHRequest StatusDependant RolloverResponse
+rolloverIndex alias mConditions =
+  post endpoint body
+  where
+    endpoint = [unIndexName (indexAliasName alias), "_rollover"]
+    body =
+      maybe
+        emptyBody
+        (encode . object . pure . ("conditions" .=))
+        mConditions
 
 openOrCloseIndexes :: OpenCloseIndex -> IndexName -> BHRequest StatusIndependant Acknowledged
 openOrCloseIndexes oci indexName =

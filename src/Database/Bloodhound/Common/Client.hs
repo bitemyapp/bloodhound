@@ -42,6 +42,10 @@ module Database.Bloodhound.Common.Client
     listIndices,
     catIndices,
     waitForYellowIndex,
+    rolloverIndex,
+    RolloverConditions (..),
+    RolloverResponse (..),
+    defaultRolloverConditions,
     Requests.HealthStatus (..),
 
     -- *** Index Aliases
@@ -485,6 +489,26 @@ refreshIndex indexName = performBHRequest $ Requests.refreshIndex indexName
 --  indices are rapidly created and deleted.
 waitForYellowIndex :: (MonadBH m) => IndexName -> m Requests.HealthStatus
 waitForYellowIndex indexName = performBHRequest $ Requests.waitForYellowIndex indexName
+
+-- | 'rolloverIndex' rolls an alias over to a new index when the
+-- supplied conditions are met on the alias's current write index. The
+-- alias must point at exactly one write index whose name matches the
+-- rollover naming convention (e.g. @logs-000001@ -> @logs-000002@).
+-- Wraps @POST /\<alias\>/_rollover@.
+--
+-- Pass @'Just' conditions@ to set thresholds (any subset of
+-- 'rolloverConditionsMaxAge' \/ 'rolloverConditionsMaxDocs' \/
+-- 'rolloverConditionsMaxSize' \/ 'rolloverConditionsMaxPrimaryShardSize';
+-- at least one should be 'Just'). Pass 'Nothing' to roll over
+-- unconditionally. See 'RolloverResponse' for the result.
+--
+-- @since 0.26.0.0
+rolloverIndex ::
+  (MonadBH m) =>
+  IndexAliasName ->
+  Maybe RolloverConditions ->
+  m RolloverResponse
+rolloverIndex alias mConditions = performBHRequest $ Requests.rolloverIndex alias mConditions
 
 -- | 'openIndex' opens an index given a 'Server' and an 'IndexName'. Explained in further detail at
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>

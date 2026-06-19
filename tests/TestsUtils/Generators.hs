@@ -285,6 +285,10 @@ instance Arbitrary IndexName where
     indewName <- T.pack <$> replicateM n (chooseEnum ('a', 'z'))
     return $ either (\e -> error $ "Invalid generated IndexName " <> show indewName <> ":" <> T.unpack e) id $ mkIndexName indewName
 
+instance Arbitrary RolloverConditions where arbitrary = genericArbitraryU
+
+instance Arbitrary RolloverResponse where arbitrary = genericArbitraryU
+
 deriving newtype instance Arbitrary DocId
 
 instance Arbitrary Version where arbitrary = genericArbitraryU

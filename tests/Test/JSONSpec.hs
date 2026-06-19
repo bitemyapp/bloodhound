@@ -205,6 +205,8 @@ spec = do
     propJSON (Proxy :: Proxy Suggest)
     propJSON (Proxy :: Proxy DirectGenerators)
     propJSON (Proxy :: Proxy DirectGeneratorSuggestModeTypes)
+    propJSON (Proxy :: Proxy RolloverConditions)
+    propJSON (Proxy :: Proxy RolloverResponse)
 
   describe "Approximate isomorphism JSON instances" $ do
     propApproxJSON (Proxy :: Proxy UpdatableIndexSetting')
