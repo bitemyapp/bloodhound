@@ -14,6 +14,13 @@ module Database.Bloodhound.OpenSearch3.Client
     deleteISMPolicy,
     addISMPolicy,
     putISMPolicy,
+    removeISMPolicy,
+    changeISMPolicy,
+    retryISMIndex,
+    explainISMIndex,
+    explainISMIndexWith,
+    getISMPolicy,
+    getISMPolicies,
   )
 where
 
@@ -21,6 +28,7 @@ import Control.Monad
 import Data.Aeson
 import Data.Aeson.Text (encodeToLazyText)
 import Data.Monoid
+import Data.Text (Text)
 import qualified Data.Text.Lazy as TL
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
@@ -112,7 +120,7 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- | 'neuralSearchByIndices' executes a neural search against a list of indices.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/neural-search/>.
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/>.
 neuralSearchByIndices ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   [IndexName] ->
@@ -152,19 +160,81 @@ putISMPolicy ::
 putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId policy
 
 -- | 'addISMPolicy' applies an existing ISM policy to an index.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#add-policy>
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy>
 addISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
   IndexName ->
-  m (ParsedEsResponse AddISMPolicyResponse)
+  m (ParsedEsResponse ISMUpdatedIndicesResponse)
 addISMPolicy policyId indexName = performBHRequest $ Requests.addISMPolicy policyId indexName
+
+-- | 'removeISMPolicy' detaches any ISM policy from the given index.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#remove-policy>
+removeISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m (ParsedEsResponse ISMUpdatedIndicesResponse)
+removeISMPolicy indexName = performBHRequest $ Requests.removeISMPolicy indexName
+
+-- | 'changeISMPolicy' updates the managed-index policy attached to an index.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#change-policy>
+changeISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  ChangePolicyRequest ->
+  m (ParsedEsResponse ISMUpdatedIndicesResponse)
+changeISMPolicy indexName req = performBHRequest $ Requests.changeISMPolicy indexName req
+
+-- | 'retryISMIndex' retries the failed ISM action for an index.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#retry-failed-index>
+retryISMIndex ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  Maybe Text ->
+  m (ParsedEsResponse ISMUpdatedIndicesResponse)
+retryISMIndex indexName mState = performBHRequest $ Requests.retryISMIndex indexName mState
+
+-- | 'explainISMIndex' returns the ISM state of an index.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+explainISMIndex ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m (ParsedEsResponse ISMExplanation)
+explainISMIndex indexName = performBHRequest $ Requests.explainISMIndex indexName
+
+-- | 'explainISMIndexWith' returns the ISM state of an index with optional
+-- @show_policy@ and @validate_action@ query flags.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+explainISMIndexWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  Bool ->
+  Bool ->
+  m (ParsedEsResponse ISMExplanation)
+explainISMIndexWith indexName showPolicy validateAction =
+  performBHRequest $ Requests.explainISMIndexWith indexName showPolicy validateAction
+
+-- | 'getISMPolicy' fetches a single policy by id.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policy>
+getISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  PolicyId ->
+  m (ParsedEsResponse ISMPolicyInfo)
+getISMPolicy policyId = performBHRequest $ Requests.getISMPolicy policyId
+
+-- | 'getISMPolicies' lists policies, optionally filtered / paginated.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policies>
+getISMPolicies ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe ISMPoliciesQuery ->
+  m (ParsedEsResponse GetISMPoliciesResponse)
+getISMPolicies mQuery = performBHRequest $ Requests.getISMPolicies mQuery
 
 -- | 'deleteISMPolicy' deletes an ISM policy by id.
 -- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the
 -- response is the standard document-delete envelope (parsed here as
 -- 'IndexedDocument'), not an 'Acknowledged' ack.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#delete-policy>
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#delete-policy>
 deleteISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->

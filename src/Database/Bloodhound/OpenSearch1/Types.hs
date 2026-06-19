@@ -3,8 +3,21 @@ module Database.Bloodhound.OpenSearch1.Types
     ISMPolicy (..),
     PolicyId (..),
     PutISMPolicyResponse (..),
-    AddISMPolicyResponse (..),
+    ISMUpdatedIndicesResponse (..),
     ISMFailedIndex (..),
+    ISMChangePolicyInclude (..),
+    ChangePolicyRequest (..),
+    ISMExplanationNamed (..),
+    ISMExplanationAction (..),
+    ISMExplanationStep (..),
+    ISMExplanationRetryInfo (..),
+    ISMExplanationInfo (..),
+    ISMExplanationValidate (..),
+    ISMExplanationEntry (..),
+    ISMExplanation (..),
+    ISMPolicyInfo (..),
+    GetISMPoliciesResponse (..),
+    ISMPoliciesQuery (..),
   )
 where
 
