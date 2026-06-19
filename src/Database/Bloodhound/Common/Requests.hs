@@ -145,6 +145,7 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Task
     getTask,
+    cancelTask,
     listTasks,
     taskListOptionsParams,
 
@@ -2039,6 +2040,24 @@ getTask ::
   BHRequest StatusDependant (TaskResponse a)
 getTask (TaskNodeId task) =
   get ["_tasks", task]
+
+-- | 'cancelTask' cancels a currently running task by id. Maps to
+-- @POST /_tasks/{task_id}/_cancel@. The response uses the same
+-- nodes-grouped shape as 'listTasks' — it lists the tasks that were
+-- actually cancelled — so this builder returns a 'TaskListResponse',
+-- which may be empty if the task had already finished by the time the
+-- request reached the server. The 'TaskNodeId' is the composite
+-- @nodeId:localId@ identifier returned by
+-- 'Database.Bloodhound.Common.Client.reindexAsync' or observed via
+-- 'listTasks' or 'getTask'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks-cancel.html>.
+cancelTask ::
+  TaskNodeId ->
+  BHRequest StatusDependant TaskListResponse
+cancelTask (TaskNodeId task) =
+  post ["_tasks", task, "_cancel"] emptyBody
 
 -- | 'listTasks' lists currently running tasks on the cluster. Maps to
 -- @GET /_tasks@. Pass 'Nothing' to call the bare endpoint, or

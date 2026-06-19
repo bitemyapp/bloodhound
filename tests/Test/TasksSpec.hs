@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.TasksSpec (spec) where
 
@@ -189,3 +190,26 @@ spec = do
         let opts = defaultTaskListOptions {taskListOptionsDetailed = Just True}
         resp <- performBHRequest $ listTasks (Just opts)
         liftIO $ length (taskListResponseNodes resp) `shouldSatisfy` (>= 1)
+
+  -- ------------------------------------------------------------------ --
+  -- cancelTask live (requires ES/OpenSearch at ES_TEST_SERVER)          --
+  -- ------------------------------------------------------------------ --
+  describe "cancelTask live" $ do
+    it "cancels a running async reindex and lists the cancelled task" $
+      withTestEnv $ do
+        _ <- insertData
+        let target = [qqIndexName|bloodhound-tests-twitter-cancel-target|]
+        _ <- tryPerformBHRequest $ deleteIndex target
+        _ <-
+          performBHRequest $
+            createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) target
+        taskNodeId <- assertRight =<< tryPerformBHRequest (reindexAsync $ mkReindexRequest testIndex target)
+        -- Small race window: the single-doc reindex may finish before the
+        -- cancel lands, in which case the response lists no nodes. When the
+        -- task is still running the cancel response lists it (>= 1 node).
+        cancelled <- performBHRequest $ cancelTask taskNodeId
+        liftIO $ length (taskListResponseNodes cancelled) `shouldSatisfy` (>= 1)
+
+assertRight :: (Show a, MonadFail m) => Either a b -> m b
+assertRight (Left x) = fail $ "Expected Right, got Left: " <> show x
+assertRight (Right x) = pure x

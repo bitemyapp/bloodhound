@@ -171,6 +171,7 @@ module Database.Bloodhound.Common.Client
 
     -- *** Task
     getTask,
+    cancelTask,
     listTasks,
     TaskInfo (..),
     TaskListNode (..),
@@ -1169,6 +1170,18 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
+
+-- | 'cancelTask' cancels a currently running task by id. Maps to
+-- @POST /_tasks/{task_id}/_cancel@. The response lists the tasks that
+-- were actually cancelled (same nodes-grouped shape as 'listTasks'),
+-- returned as a 'TaskListResponse' — empty if the task had already
+-- finished. Pass the 'TaskNodeId' returned by 'reindexAsync' or
+-- observed via 'listTasks' or 'getTask'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks-cancel.html>.
+cancelTask :: (MonadBH m) => TaskNodeId -> m TaskListResponse
+cancelTask = performBHRequest . Requests.cancelTask
 
 -- | 'listTasks' lists currently running tasks on the cluster. Maps to
 -- @GET /_tasks@. Pass 'Nothing' for the unfiltered endpoint, or a
