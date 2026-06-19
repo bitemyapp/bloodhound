@@ -11,6 +11,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     getDataStreams,
     createDataStream,
     deleteDataStream,
+    migrateToDataStream,
   )
 where
 
@@ -145,3 +146,18 @@ deleteDataStream ::
   DataStreamName ->
   m Acknowledged
 deleteDataStream = performBHRequest . Requests.deleteDataStream
+
+-- | 'migrateToDataStream' converts an existing alias (whose write index
+-- is a hidden or data-stream-compatible backing index) into a data
+-- stream. The alias and its write index must already be set up
+-- correctly; an ineligible alias surfaces as an 'EsError'. The wire
+-- format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream>.
+migrateToDataStream ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexAliasName ->
+  m Acknowledged
+migrateToDataStream = performBHRequest . Requests.migrateToDataStream

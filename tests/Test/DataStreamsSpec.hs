@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.DataStreamsSpec (spec) where
 
@@ -176,3 +177,18 @@ spec = describe "Data Streams API" $ do
     it "does not attach a body (DELETE semantics)" $ do
       let req = ES7.deleteDataStream (DataStreamName "logs-foobar")
       bhRequestBody req `shouldBe` Nothing
+
+  describe "migrateToDataStream endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "POSTs /_data_stream/_migrate/{alias} for the given alias" $ do
+      let req = ES7.migrateToDataStream (IndexAliasName [qqIndexName|logs-alias|])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_migrate", "logs-alias"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = ES7.migrateToDataStream (IndexAliasName [qqIndexName|logs-alias|])
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "sends an empty body (ES derives the config from the alias and its write index)" $ do
+      let req = ES7.migrateToDataStream (IndexAliasName [qqIndexName|logs-alias|])
+      bhRequestBody req `shouldBe` Just ""

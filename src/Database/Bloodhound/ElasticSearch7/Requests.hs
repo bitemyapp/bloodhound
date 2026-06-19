@@ -9,6 +9,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     getDataStreams,
     createDataStream,
     deleteDataStream,
+    migrateToDataStream,
   )
 where
 
@@ -118,3 +119,25 @@ deleteDataStream ::
   BHRequest StatusDependant Acknowledged
 deleteDataStream (DataStreamName dsName) =
   delete @StatusDependant ["_data_stream", dsName]
+
+-- | 'migrateToDataStream' converts an existing alias (whose write index
+-- is a hidden or data-stream-compatible backing index) into a data
+-- stream. The request carries no body: Elasticsearch derives the
+-- stream's configuration from the alias and its write index, which
+-- must already be set up correctly. Returns 'Acknowledged' on success.
+--
+-- Migrating an alias that does not exist, or whose write index is not
+-- eligible, fails with an HTTP error (hence 'StatusDependant'),
+-- surfaced as an 'EsError'.
+--
+-- Requires Elasticsearch >= 7.9. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream>.
+migrateToDataStream ::
+  IndexAliasName ->
+  BHRequest StatusDependant Acknowledged
+migrateToDataStream aliasName =
+  post @StatusDependant ["_data_stream", "_migrate", unIndexName (indexAliasName aliasName)] emptyBody
