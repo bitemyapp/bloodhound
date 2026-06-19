@@ -49,6 +49,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Mapping
     putMapping,
+    getMapping,
 
     -- ** Documents
     indexDocument,
@@ -714,6 +715,19 @@ putMapping indexName mapping =
   -- erroneously. The correct API call is: "/INDEX/_mapping"
   put [unIndexName indexName, "_mapping"] (encode mapping)
 {-# DEPRECATED putMapping "See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/removal-of-types.html>" #-}
+
+-- | 'getMapping' fetches the mapping for a given index. Wraps the
+-- @GET \/\<index\>\/_mapping@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-mapping.html>).
+--
+-- The response is generic over any 'FromJSON' @r@, mirroring
+-- 'putMapping'. Decode into a 'Value' for an untyped view of
+-- the mapping (the response is shaped @{\<index\>: {mappings: {...}}}@),
+-- or into a custom type. Use 'getIndex' to fetch aliases and settings
+-- alongside the mappings in a single request.
+getMapping :: (FromJSON r) => IndexName -> BHRequest StatusDependant r
+getMapping indexName =
+  get [unIndexName indexName, "_mapping"]
 
 versionCtlParams :: IndexDocumentSettings -> [(Text, Maybe Text)]
 versionCtlParams cfg =

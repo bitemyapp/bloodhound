@@ -27,6 +27,24 @@ hasNumberOfReplicas = any isNumberOfReplicas
     isNumberOfReplicas (NumberOfReplicas _) = True
     isNumberOfReplicas _ = False
 
+-- | Navigate the @GET /{index}/_mapping@ response envelope
+-- @{\<index\>: {mappings: {properties: {message: {type: ...}}}}}@
+-- and return the @type@ of the @message@ field. Used to verify
+-- 'getMapping' round-trips a mapping installed with 'putMapping'.
+extractMessageType :: Value -> Either String T.Text
+extractMessageType = parseEither parser
+  where
+    parser =
+      withObject "mapping response" $ \top ->
+        case KM.elems top of
+          (idxBody : _) -> withObject "index body" indexBody idxBody
+          [] -> fail "empty mapping response"
+    indexBody body = do
+      mappings <- body .: "mappings"
+      props <- withObject "mappings" (.: "properties") mappings
+      fieldDef <- withObject "properties" (.: "message") props
+      withObject "message field" (.: "type") fieldDef
+
 spec :: Spec
 spec = do
   describe "Index create/delete API" $ do
@@ -230,6 +248,25 @@ spec = do
       result <-
         withTestEnv $
           tryEsError (performBHRequest $ getIndex [qqIndexName|bloodhound-no-such-index-04f-2-1|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+  describe "GET /{index}/_mapping (getMapping)" $ do
+    it "round-trips a mapping installed with putMapping" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        mapping <- performBHRequest $ getMapping @Value testIndex
+        case extractMessageType mapping of
+          Right t -> liftIO $ t `shouldBe` "text"
+          Left e -> liftIO $ expectationFailure $ "getMapping response did not decode: " <> e
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getMapping @Value [qqIndexName|bloodhound-no-such-index-04f-2-2|])
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing index, got success"

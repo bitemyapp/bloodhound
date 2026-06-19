@@ -56,6 +56,7 @@ module Database.Bloodhound.Common.Client
 
     -- ** Mapping
     putMapping,
+    getMapping,
 
     -- ** Documents
     indexDocument,
@@ -519,6 +520,18 @@ deleteTemplate templateName = performBHRequest $ Requests.deleteTemplate templat
 -- Response {responseStatus = Status {statusCode = 200, statusMessage = "OK"}, responseVersion = HTTP/1.1, responseHeaders = [("content-type","application/json; charset=UTF-8"),("content-encoding","gzip"),("transfer-encoding","chunked")], responseBody = "{\"acknowledged\":true}", responseCookieJar = CJ {expose = []}, responseClose' = ResponseClose}
 putMapping :: forall r a m. (MonadBH m, FromJSON r, ToJSON a) => IndexName -> a -> m r
 putMapping indexName mapping = performBHRequest $ Requests.putMapping indexName mapping
+
+-- | 'getMapping' fetches the mapping for a given index. Wraps the
+-- @GET \/\<index\>\/_mapping@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-mapping.html>).
+--
+-- The response is generic over any 'FromJSON' @r@, mirroring
+-- 'putMapping'. Decode into a 'Value' for an untyped view of the mapping
+-- (the response is shaped @{\<index\>: {mappings: {...}}}@), or into a
+-- custom type. Use 'getIndex' to fetch aliases and settings alongside
+-- the mappings in a single request.
+getMapping :: forall r m. (MonadBH m, FromJSON r) => IndexName -> m r
+getMapping indexName = performBHRequest $ Requests.getMapping indexName
 
 -- | 'indexDocument' is the primary way to save a single document in
 --  Elasticsearch. The document itself is simply something we can
