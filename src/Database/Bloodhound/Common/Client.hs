@@ -215,6 +215,9 @@ module Database.Bloodhound.Common.Client
     -- * Count
     countByIndex,
 
+    -- * Analyze
+    analyzeText,
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -1035,6 +1038,15 @@ basicAuthHook (EsUsername u) (EsPassword p) = return . applyBasicAuth u' p'
 
 countByIndex :: (MonadBH m) => IndexName -> CountQuery -> m CountResponse
 countByIndex indexName q = performBHRequest $ Requests.countByIndex indexName q
+
+-- | 'analyzeText' runs the analysis pipeline on the supplied text
+-- without indexing it. Pass 'Nothing' to call @POST /_analyze@ with
+-- only built-in or named analyzers, or @'Just' index@ to call
+-- @POST \/{index}\\/_analyze@ and reference analyzers configured on
+-- that index. See "Database.Bloodhound.Common.Requests#analyzeText"
+-- for the request-shape details and the supported subset of the API.
+analyzeText :: (MonadBH m) => Maybe IndexName -> AnalyzeRequest -> m AnalyzeResponse
+analyzeText mIndex req = performBHRequest $ Requests.analyzeText mIndex req
 
 reindex :: (MonadBH m) => ReindexRequest -> m ReindexResponse
 reindex = performBHRequest . Requests.reindex

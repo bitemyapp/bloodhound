@@ -60,6 +60,7 @@ library
       Database.Bloodhound.Internal.Utils.StringlyTyped
       Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
       Database.Bloodhound.Internal.Versions.Common.Types.Analysis
+      Database.Bloodhound.Internal.Versions.Common.Types.Analyze
       Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
       Database.Bloodhound.Internal.Versions.Common.Types.Cluster
@@ -156,6 +157,7 @@ test-suite bloodhound-tests
   main-is: Spec.hs
   other-modules:
       Test.AggregationSpec
+      Test.AnalyzeSpec
       Test.AsyncSearchSpec
       Test.BulkAPISpec
       Test.CountSpec

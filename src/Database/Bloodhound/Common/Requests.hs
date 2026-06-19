@@ -183,6 +183,9 @@ module Database.Bloodhound.Common.Requests
     -- * Count
     countByIndex,
 
+    -- * Analyze
+    analyzeText,
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -1803,6 +1806,33 @@ boolQP False = "false"
 countByIndex :: IndexName -> CountQuery -> BHRequest StatusDependant CountResponse
 countByIndex indexName q =
   post [unIndexName indexName, "_count"] (encode q)
+
+-- | 'analyzeText' runs the analysis pipeline on the supplied text
+-- without indexing it. Maps to @POST /_analyze@ when the index is
+-- 'Nothing', or @POST \/{index}\\/_analyze@ when an 'IndexName' is
+-- supplied (the analyzer configuration of that index is then
+-- available for reference by name in 'analyzeRequestAnalyzer',
+-- 'analyzeRequestField', etc.).
+--
+-- The 'AnalyzeRequest' only references analyzers, tokenizers, filters
+-- and normalizers by name; inline analyzer definitions and the
+-- @explain@ response variant are not supported by this function.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-analyze.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/analyze/>.
+analyzeText ::
+  Maybe IndexName ->
+  AnalyzeRequest ->
+  BHRequest StatusDependant AnalyzeResponse
+analyzeText mIndex req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      case mIndex of
+        Nothing -> ["_analyze"]
+        Just indexName -> [unIndexName indexName, "_analyze"]
 
 reindex ::
   ReindexRequest ->
