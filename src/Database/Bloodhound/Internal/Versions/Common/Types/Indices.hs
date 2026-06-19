@@ -174,6 +174,32 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexStatDocsDeletedLens,
     indexStatStoreSizeInBytesLens,
 
+    -- * Index Recovery
+    IndexRecovery (..),
+    ShardRecovery (..),
+    ShardRecoveryIndex (..),
+    ShardRecoveryFiles (..),
+
+    -- * Index Recovery Optics
+    indexRecoveryIndicesLens,
+    shardRecoveryIdLens,
+    shardRecoveryTypeLens,
+    shardRecoveryStageLens,
+    shardRecoveryPrimaryLens,
+    shardRecoveryStartTimeMillisLens,
+    shardRecoveryStopTimeMillisLens,
+    shardRecoveryTotalTimeMillisLens,
+    shardRecoverySourceLens,
+    shardRecoveryTargetLens,
+    shardRecoveryIndexLens,
+    shardRecoveryOtherLens,
+    shardRecoveryIndexFilesLens,
+    shardRecoveryIndexOtherLens,
+    shardRecoveryFilesTotalLens,
+    shardRecoveryFilesReusedLens,
+    shardRecoveryFilesRecoveredLens,
+    shardRecoveryFilesPercentLens,
+
     -- * Utils
     jsonObject,
   )
@@ -1987,3 +2013,197 @@ parseOrDefault p = do
   case mv of
     Just v@(Object _) -> parseJSON v
     _ -> pure (IndexStatMetrics Nothing Nothing emptyObject)
+
+-- * Index Recovery
+
+--
+-- Response shape for @GET \/\<index\>\/_recovery@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
+--
+-- The endpoint reports ongoing and completed shard recoveries (e.g. after
+-- snapshot restore, replica allocation, or peer recovery on node restart).
+-- The body is keyed by index name; each index carries a @shards@ array with
+-- one entry per recovering shard.
+--
+-- Following the 'IndexStatMetrics' philosophy, the universally useful
+-- fields are typed (@id@, @type@, @stage@, @primary@, the @start@/@stop@/
+-- @total@ timestamps and the @index.files@ progress block) while the
+-- @source@, @target@ and the rest of the @index@ sub-object are preserved
+-- verbatim so callers can navigate them with aeson while later beads
+-- promote individual sections to typed records.
+
+-- | Top-level envelope of the @GET \/\<index\>\/_recovery@ response. The
+-- keys are index names echoed back by the server (parsed through
+-- 'IndexName'\'s 'FromJSON' instance, the lenient validator that accepts
+-- hidden indices like @.kibana@, matching 'IndexStats').
+newtype IndexRecovery = IndexRecovery
+  { indexRecoveryIndices :: M.Map IndexName [ShardRecovery]
+  }
+  deriving stock (Eq, Show)
+
+indexRecoveryIndicesLens :: Lens' IndexRecovery (M.Map IndexName [ShardRecovery])
+indexRecoveryIndicesLens =
+  lens indexRecoveryIndices (\x y -> x {indexRecoveryIndices = y})
+
+-- | A single shard recovery entry. The @id@ is the shard number; @type@
+-- reports the source of the recovery (@SNAPSHOT@, @REPLICA@,
+-- @EXISTING_STORE@, @EMPTY_STORE@ or @PEER_RECOVERY@); @stage@ reports
+-- the current phase (@INITIALIZING@, @INDEX@, @FINALIZE@ or @DONE@).
+data ShardRecovery = ShardRecovery
+  { shardRecoveryId :: Int,
+    shardRecoveryType :: Maybe Text,
+    shardRecoveryStage :: Maybe Text,
+    shardRecoveryPrimary :: Bool,
+    shardRecoveryStartTimeMillis :: Maybe Int,
+    shardRecoveryStopTimeMillis :: Maybe Int,
+    shardRecoveryTotalTimeMillis :: Maybe Int,
+    shardRecoverySource :: Maybe Value,
+    shardRecoveryTarget :: Maybe Value,
+    shardRecoveryIndex :: Maybe ShardRecoveryIndex,
+    shardRecoveryOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+shardRecoveryIdLens :: Lens' ShardRecovery Int
+shardRecoveryIdLens = lens shardRecoveryId (\x y -> x {shardRecoveryId = y})
+
+shardRecoveryTypeLens :: Lens' ShardRecovery (Maybe Text)
+shardRecoveryTypeLens =
+  lens shardRecoveryType (\x y -> x {shardRecoveryType = y})
+
+shardRecoveryStageLens :: Lens' ShardRecovery (Maybe Text)
+shardRecoveryStageLens =
+  lens shardRecoveryStage (\x y -> x {shardRecoveryStage = y})
+
+shardRecoveryPrimaryLens :: Lens' ShardRecovery Bool
+shardRecoveryPrimaryLens =
+  lens shardRecoveryPrimary (\x y -> x {shardRecoveryPrimary = y})
+
+shardRecoveryStartTimeMillisLens :: Lens' ShardRecovery (Maybe Int)
+shardRecoveryStartTimeMillisLens =
+  lens shardRecoveryStartTimeMillis (\x y -> x {shardRecoveryStartTimeMillis = y})
+
+shardRecoveryStopTimeMillisLens :: Lens' ShardRecovery (Maybe Int)
+shardRecoveryStopTimeMillisLens =
+  lens shardRecoveryStopTimeMillis (\x y -> x {shardRecoveryStopTimeMillis = y})
+
+shardRecoveryTotalTimeMillisLens :: Lens' ShardRecovery (Maybe Int)
+shardRecoveryTotalTimeMillisLens =
+  lens shardRecoveryTotalTimeMillis (\x y -> x {shardRecoveryTotalTimeMillis = y})
+
+shardRecoverySourceLens :: Lens' ShardRecovery (Maybe Value)
+shardRecoverySourceLens =
+  lens shardRecoverySource (\x y -> x {shardRecoverySource = y})
+
+shardRecoveryTargetLens :: Lens' ShardRecovery (Maybe Value)
+shardRecoveryTargetLens =
+  lens shardRecoveryTarget (\x y -> x {shardRecoveryTarget = y})
+
+shardRecoveryIndexLens :: Lens' ShardRecovery (Maybe ShardRecoveryIndex)
+shardRecoveryIndexLens =
+  lens shardRecoveryIndex (\x y -> x {shardRecoveryIndex = y})
+
+shardRecoveryOtherLens :: Lens' ShardRecovery Value
+shardRecoveryOtherLens =
+  lens shardRecoveryOther (\x y -> x {shardRecoveryOther = y})
+
+-- | The @index@ sub-block of a shard recovery. The @files@ progress
+-- object — the most useful summary of a recovery's progress — is typed;
+-- everything else in the @index@ sub-object (size, total_time,
+-- source_throttle_time, target_throttle_time, translog, verify_index,
+-- ...) is preserved verbatim in 'shardRecoveryIndexOther' so callers can
+-- navigate it with aeson while later beads promote individual sections to
+-- typed records.
+data ShardRecoveryIndex = ShardRecoveryIndex
+  { shardRecoveryIndexFiles :: Maybe ShardRecoveryFiles,
+    shardRecoveryIndexOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+shardRecoveryIndexFilesLens :: Lens' ShardRecoveryIndex (Maybe ShardRecoveryFiles)
+shardRecoveryIndexFilesLens =
+  lens shardRecoveryIndexFiles (\x y -> x {shardRecoveryIndexFiles = y})
+
+shardRecoveryIndexOtherLens :: Lens' ShardRecoveryIndex Value
+shardRecoveryIndexOtherLens =
+  lens shardRecoveryIndexOther (\x y -> x {shardRecoveryIndexOther = y})
+
+-- | The @files@ progress object: counts and a server-rendered percentage
+-- string such as @"100.0%"@.
+data ShardRecoveryFiles = ShardRecoveryFiles
+  { shardRecoveryFilesTotal :: Maybe Word64,
+    shardRecoveryFilesReused :: Maybe Word64,
+    shardRecoveryFilesRecovered :: Maybe Word64,
+    shardRecoveryFilesPercent :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+shardRecoveryFilesTotalLens :: Lens' ShardRecoveryFiles (Maybe Word64)
+shardRecoveryFilesTotalLens =
+  lens shardRecoveryFilesTotal (\x y -> x {shardRecoveryFilesTotal = y})
+
+shardRecoveryFilesReusedLens :: Lens' ShardRecoveryFiles (Maybe Word64)
+shardRecoveryFilesReusedLens =
+  lens shardRecoveryFilesReused (\x y -> x {shardRecoveryFilesReused = y})
+
+shardRecoveryFilesRecoveredLens :: Lens' ShardRecoveryFiles (Maybe Word64)
+shardRecoveryFilesRecoveredLens =
+  lens shardRecoveryFilesRecovered (\x y -> x {shardRecoveryFilesRecovered = y})
+
+shardRecoveryFilesPercentLens :: Lens' ShardRecoveryFiles (Maybe Text)
+shardRecoveryFilesPercentLens =
+  lens shardRecoveryFilesPercent (\x y -> x {shardRecoveryFilesPercent = y})
+
+instance FromJSON IndexRecovery where
+  parseJSON = withObject "IndexRecovery" $ \o ->
+    IndexRecovery <$> parseRecoveryIndicesMap (Object o)
+
+-- | Parse the top-level index-keyed map of a recovery response. The keys
+-- are index names echoed back by the server; they are parsed through
+-- 'IndexName'\'s 'FromJSON' instance (i.e. 'mkIndexNameSystem', the
+-- lenient validator that accepts hidden indices like @.kibana@), matching
+-- the behaviour of 'IndexStats' and 'FieldMappingResponse'. Truly invalid
+-- names still fail the parse, which is the desired behaviour.
+parseRecoveryIndicesMap :: Value -> Parser (M.Map IndexName [ShardRecovery])
+parseRecoveryIndicesMap = withObject "IndexRecovery.indices" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      ixn <- parseJSON (toJSON k)
+      shards <- withObject "IndexRecovery.shards" (.: "shards") v
+      parseJSON shards >>= \recoveries -> pure (ixn, recoveries)
+
+instance FromJSON ShardRecovery where
+  parseJSON = withObject "ShardRecovery" parse
+    where
+      parse o =
+        ShardRecovery
+          <$> o .:? "id" .!= 0
+          <*> o .:? "type"
+          <*> o .:? "stage"
+          <*> o .:? "primary" .!= False
+          <*> o .:? "start_time_in_millis"
+          <*> o .:? "stop_time_in_millis"
+          <*> o .:? "total_time_in_millis"
+          <*> o .:? "source"
+          <*> o .:? "target"
+          <*> o .:? "index"
+          <*> pure (Object o)
+
+instance FromJSON ShardRecoveryIndex where
+  parseJSON = withObject "ShardRecoveryIndex" parse
+    where
+      parse o =
+        ShardRecoveryIndex
+          <$> o .:? "files"
+          <*> pure (Object o)
+
+instance FromJSON ShardRecoveryFiles where
+  parseJSON = withObject "ShardRecoveryFiles" parse
+    where
+      parse o =
+        ShardRecoveryFiles
+          <$> o .:? "total"
+          <*> o .:? "reused"
+          <*> o .:? "recovered"
+          <*> o .:? "percent"

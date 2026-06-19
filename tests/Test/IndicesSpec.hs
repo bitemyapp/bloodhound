@@ -560,3 +560,78 @@ spec = do
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+  describe "GET /{index}/_recovery (getIndexRecovery)" $ do
+    it "returns recovery info for the requested index with typed shard entries" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+        _ <- performBHRequest $ refreshIndex testIndex
+        recovery <- performBHRequest $ getIndexRecovery testIndex
+        -- The endpoint is scoped to a single index; only that key
+        -- should appear in the response.
+        liftIO $ M.keys (indexRecoveryIndices recovery) `shouldBe` [testIndex]
+        case M.lookup testIndex (indexRecoveryIndices recovery) of
+          Nothing -> liftIO $ expectationFailure "expected an entry for the test index"
+          Just (s : _) -> do
+            liftIO $ shardRecoveryId s `shouldSatisfy` (>= 0)
+            liftIO $ shardRecoveryPrimary s `shouldBe` True
+            -- Once refreshIndex returns, every recovery has settled to
+            -- DONE for an already-green primary shard.
+            liftIO $ shardRecoveryStage s `shouldBe` Just "DONE"
+            case shardRecoveryIndex s of
+              Nothing -> liftIO $ expectationFailure "expected an index block on the shard"
+              Just idxBlock -> do
+                -- The verbatim "Other" blob must preserve the raw
+                -- @index@ object so callers can navigate not-yet-typed
+                -- sections (size, translog, verify_index, ...).
+                case shardRecoveryIndexOther idxBlock of
+                  Object _ -> pure ()
+                  other ->
+                    liftIO $
+                      expectationFailure $
+                        "expected index block to be an object, got " <> show other
+                case shardRecoveryIndexFiles idxBlock of
+                  Nothing -> liftIO $ expectationFailure "expected a files block on the index"
+                  Just files -> liftIO $ do
+                    -- Whatever was recovered equals the total file count
+                    -- (trivially 0 == 0 for an EMPTY_STORE primary on a
+                    -- fresh local index, or N == N once DONE on a real
+                    -- recovery).
+                    shardRecoveryFilesTotal files `shouldBe` shardRecoveryFilesRecovered files
+                    -- Percent is always present and well-formed.
+                    case shardRecoveryFilesPercent files of
+                      Just p -> T.isSuffixOf "%" p `shouldBe` True
+                      Nothing -> expectationFailure "expected a percent value"
+          Just [] -> liftIO $ expectationFailure "expected at least one shard entry"
+
+    it "preserves the raw shard object verbatim in shardRecoveryOther" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        recovery <- performBHRequest $ getIndexRecovery testIndex
+        case M.lookup testIndex (indexRecoveryIndices recovery) of
+          Just (s : _) -> case shardRecoveryOther s of
+            Object _ -> pure ()
+            other ->
+              liftIO $
+                expectationFailure $
+                  "expected shard other to be an object, got " <> show other
+          _ -> liftIO $ expectationFailure "expected at least one shard entry"
+
+    it "exposes the index entry even on a fresh empty index" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        recovery <- performBHRequest $ getIndexRecovery testIndex
+        liftIO $ M.member testIndex (indexRecoveryIndices recovery) `shouldBe` True
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getIndexRecovery [qqIndexName|bloodhound-no-such-index-04f-2-10|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"

@@ -35,6 +35,7 @@ module Database.Bloodhound.Common.Client
     getIndexSettings,
     getIndex,
     getIndexStats,
+    getIndexRecovery,
     IndexInfo (..),
     IndexStats (..),
     IndexStatEntry (..),
@@ -42,6 +43,10 @@ module Database.Bloodhound.Common.Client
     IndexStatMetrics (..),
     IndexStatDocs (..),
     IndexStatStore (..),
+    IndexRecovery (..),
+    ShardRecovery (..),
+    ShardRecoveryIndex (..),
+    ShardRecoveryFiles (..),
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -556,6 +561,14 @@ getIndex indexName = performBHRequest $ Requests.getIndex indexName
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
 getIndexStats :: (MonadBH m) => IndexName -> m IndexStats
 getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
+
+-- | 'getIndexRecovery' returns information about ongoing and completed
+-- shard recoveries for the given index (e.g. after snapshot restore,
+-- replica allocation or peer recovery on node restart). Wraps the
+-- @GET \/\<index\>\/_recovery@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
+getIndexRecovery :: (MonadBH m) => IndexName -> m IndexRecovery
+getIndexRecovery indexName = performBHRequest $ Requests.getIndexRecovery indexName
 
 -- | 'forceMergeIndex'
 --
