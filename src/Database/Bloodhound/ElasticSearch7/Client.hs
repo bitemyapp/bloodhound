@@ -9,6 +9,8 @@ module Database.Bloodhound.ElasticSearch7.Client
     openPointInTime,
     closePointInTime,
     getDataStreams,
+    createDataStream,
+    deleteDataStream,
   )
 where
 
@@ -116,3 +118,30 @@ getDataStreams ::
   Maybe [DataStreamName] ->
   m [DataStreamInfo]
 getDataStreams = performBHRequest . Requests.getDataStreams
+
+-- | 'createDataStream' creates a data stream with the given name. The
+-- stream's configuration is derived from the matching index template
+-- (which must already exist and declare a @data_stream@ object). The
+-- wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+createDataStream ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  m Acknowledged
+createDataStream = performBHRequest . Requests.createDataStream
+
+-- | 'deleteDataStream' deletes a data stream and its backing indices.
+-- Deleting a non-existent stream surfaces as an 'EsError'. The wire
+-- format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+deleteDataStream ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  m Acknowledged
+deleteDataStream = performBHRequest . Requests.deleteDataStream

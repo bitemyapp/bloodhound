@@ -146,3 +146,33 @@ spec = describe "Data Streams API" $ do
     it "does not attach a body (GET semantics)" $ do
       let req = ES7.getDataStreams Nothing
       bhRequestBody req `shouldBe` Nothing
+
+  describe "createDataStream endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "PUTs /_data_stream/{name} for the given data stream" $ do
+      let req = ES7.createDataStream (DataStreamName "logs-foobar")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the PUT method" $ do
+      let req = ES7.createDataStream (DataStreamName "logs-foobar")
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "sends an empty body (ES derives the config from the index template)" $ do
+      let req = ES7.createDataStream (DataStreamName "logs-foobar")
+      bhRequestBody req `shouldBe` Just ""
+
+  describe "deleteDataStream endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "DELETEs /_data_stream/{name} for the given data stream" $ do
+      let req = ES7.deleteDataStream (DataStreamName "logs-foobar")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the DELETE method" $ do
+      let req = ES7.deleteDataStream (DataStreamName "logs-foobar")
+      bhRequestMethod req `shouldBe` "DELETE"
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = ES7.deleteDataStream (DataStreamName "logs-foobar")
+      bhRequestBody req `shouldBe` Nothing

@@ -61,6 +61,14 @@
   - feat: add `DataStreamInfo` as a type alias for the existing `DataStream` type, matching the @GET /_data_stream@ response vocabulary without breaking callers of `DataStream`.
   - feat: re-export the Data Stream types (`DataStreamName`, `DataStream`, `DataStreamInfo`, `DataStreamStatus`, `DataStreamTimestampField`, `DataStreamIndex`, `GetDataStreamsResponse`, plus lenses) from `Database.Bloodhound.ElasticSearch8.Types` and `Database.Bloodhound.ElasticSearch9.Types`. The wire format is identical across ES 7.x/8.x/9.x, so the types stay defined in `Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream` and are re-exported unchanged.
   - feat: `getDataStreams` is exported from all three ES client modules (`Database.Bloodhound.ElasticSearch7.Client`, `.ElasticSearch8.Client`, `.ElasticSearch9.Client`); the ES8/ES9 client functions delegate to the shared ES7 request builder.
+- bd-pull (bead: bloodhound-04f.5.2.2)
+  - feat: add `createDataStream :: (MonadBH m, WithBackend ElasticSearchN m) => DataStreamName -> m Acknowledged` for the `PUT /_data_stream/{name}` endpoint (ES >= 7.9). The request carries no body — ES derives the stream's configuration (mappings, settings, lifecycle) from the matching index template, which must already declare a `data_stream` object. Follows the project's `post ... emptyBody` convention (`bhRequestBody` is `Just ""`, not `Nothing`), consistent with `flushIndex`/`refreshIndex`/`openPointInTime`.
+  - feat: `createDataStream` is exported from all three ES client modules (`Database.Bloodhound.ElasticSearch7.Client`, `.ElasticSearch8.Client`, `.ElasticSearch9.Client`); the ES8/ES9 client functions delegate to the shared ES7 request builder. Wire format is identical across ES 7.x/8.x/9.x.
+  - feat: uses `StatusDependant` parsing so a 400 (missing matching template) surfaces as an `EsError`, matching `createIndex`.
+- bd-pull (bead: bloodhound-04f.5.2.4)
+  - feat: add `deleteDataStream :: (MonadBH m, WithBackend ElasticSearchN m) => DataStreamName -> m Acknowledged` for the `DELETE /_data_stream/{name}` endpoint (ES >= 7.9), which deletes the data stream and its backing indices. Uses the no-body `delete` helper (`bhRequestBody` is `Nothing`), mirroring `deleteIndex`.
+  - feat: `deleteDataStream` is exported from all three ES client modules (`Database.Bloodhound.ElasticSearch7.Client`, `.ElasticSearch8.Client`, `.ElasticSearch9.Client`); the ES8/ES9 client functions delegate to the shared ES7 request builder. Wire format is identical across ES 7.x/8.x/9.x.
+  - feat: uses `StatusDependant` parsing so a 404 (deleting a non-existent stream) surfaces as an `EsError`, matching `deleteIndex`.
 
 
 

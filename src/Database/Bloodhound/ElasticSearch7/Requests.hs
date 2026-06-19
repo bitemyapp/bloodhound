@@ -7,6 +7,8 @@ module Database.Bloodhound.ElasticSearch7.Requests
     openPointInTime,
     closePointInTime,
     getDataStreams,
+    createDataStream,
+    deleteDataStream,
   )
 where
 
@@ -81,3 +83,38 @@ getDataStreams mDataStreamNames =
       Just (first : rest) ->
         ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest))]
     renderDataStreamName (DataStreamName dsName) = dsName
+
+-- | 'createDataStream' creates a data stream with the given name. The
+-- request carries no body: Elasticsearch derives the stream's
+-- configuration (mappings, settings, lifecycle) from the matching index
+-- template, which must already define a @data_stream@ object. Returns
+-- 'Acknowledged' on success.
+--
+-- Requires Elasticsearch >= 7.9. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+createDataStream ::
+  DataStreamName ->
+  BHRequest StatusDependant Acknowledged
+createDataStream (DataStreamName dsName) =
+  put @StatusDependant ["_data_stream", dsName] emptyBody
+
+-- | 'deleteDataStream' deletes a data stream and its backing indices.
+-- Returns 'Acknowledged' on success. Deleting a non-existent stream
+-- fails with an HTTP error (hence 'StatusDependant'), surfaced as an
+-- 'EsError' rather than being swallowed.
+--
+-- Requires Elasticsearch >= 7.9. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+deleteDataStream ::
+  DataStreamName ->
+  BHRequest StatusDependant Acknowledged
+deleteDataStream (DataStreamName dsName) =
+  delete @StatusDependant ["_data_stream", dsName]

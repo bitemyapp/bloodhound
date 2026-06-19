@@ -7,6 +7,8 @@ module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
     getDataStreams,
+    createDataStream,
+    deleteDataStream,
     knnSearch,
     pitSearch,
     putInferenceEndpoint,
@@ -184,3 +186,30 @@ getDataStreams ::
   Maybe [DataStreamName] ->
   m [DataStreamInfo]
 getDataStreams = performBHRequest . Requests7.getDataStreams
+
+-- | 'createDataStream' creates a data stream with the given name. The
+-- stream's configuration is derived from the matching index template
+-- (which must already exist and declare a @data_stream@ object). The
+-- wire format is identical to ES7, so the ES7 request builder is reused
+-- verbatim.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+createDataStream ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  DataStreamName ->
+  m Acknowledged
+createDataStream = performBHRequest . Requests7.createDataStream
+
+-- | 'deleteDataStream' deletes a data stream and its backing indices.
+-- Deleting a non-existent stream surfaces as an 'EsError'. The wire
+-- format is identical to ES7, so the ES7 request builder is reused
+-- verbatim.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+deleteDataStream ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  DataStreamName ->
+  m Acknowledged
+deleteDataStream = performBHRequest . Requests7.deleteDataStream
