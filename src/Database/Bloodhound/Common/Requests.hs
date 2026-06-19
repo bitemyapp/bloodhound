@@ -148,6 +148,9 @@ module Database.Bloodhound.Common.Requests
     getClusterHealthForIndex,
     getClusterHealthForIndexWith,
     clusterHealthOptionsParams,
+    getClusterSettings,
+    getClusterSettingsWith,
+    clusterSettingsOptionsParams,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -503,6 +506,28 @@ clusterHealthOptionsParams opts =
 
 getClusterState :: BHRequest StatusDependant ClusterState
 getClusterState = get ["_cluster", "state"]
+
+-- | 'getClusterSettings' fetches cluster-wide settings — the
+-- @GET /_cluster/settings@ endpoint. Returns the persistent and
+-- transient settings layers; the defaults layer is omitted unless the
+-- 'csoIncludeDefaults' option is set. Use 'getClusterSettingsWith' to
+-- pass URI parameters.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-get-settings.html>)
+getClusterSettings :: BHRequest StatusDependant ClusterSettings
+getClusterSettings = getClusterSettingsWith defaultClusterSettingsOptions
+
+-- | 'getClusterSettingsWith' is the fully-parameterised form of
+-- 'getClusterSettings'. Every URI parameter accepted by
+-- @GET /_cluster/settings@ is exposed via 'ClusterSettingsOptions';
+-- pass 'defaultClusterSettingsOptions' to reproduce the legacy
+-- behaviour (no parameters). See 'clusterSettingsOptionsParams' for the
+-- rendering of each field.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-get-settings.html>)
+getClusterSettingsWith :: ClusterSettingsOptions -> BHRequest StatusDependant ClusterSettings
+getClusterSettingsWith opts =
+  get $ ["_cluster", "settings"] `withQueries` clusterSettingsOptionsParams opts
 
 createIndex :: IndexSettings -> IndexName -> BHRequest StatusDependant Acknowledged
 createIndex indexSettings indexName =

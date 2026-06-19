@@ -174,6 +174,11 @@ module Database.Bloodhound.Common.Client
     ClusterHealthLevel (..),
     ClusterHealthStatus (..),
     defaultClusterHealthOptions,
+    getClusterSettings,
+    getClusterSettingsWith,
+    ClusterSettings (..),
+    ClusterSettingsOptions (..),
+    defaultClusterSettingsOptions,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -384,6 +389,19 @@ getClusterHealthForIndexWith opts indexName =
 
 getClusterState :: (MonadBH m) => m ClusterState
 getClusterState = performBHRequest Requests.getClusterState
+
+-- | Fetch cluster-wide settings (@GET /_cluster/settings@). Returns the
+-- persistent and transient layers; the defaults layer is omitted unless
+-- the request is issued via 'getClusterSettingsWith' with
+-- 'csoIncludeDefaults' set.
+getClusterSettings :: (MonadBH m) => m ClusterSettings
+getClusterSettings = performBHRequest Requests.getClusterSettings
+
+-- | Fully-parameterised cluster settings query
+-- ('ClusterSettingsOptions' for every URI parameter). See
+-- 'Requests.getClusterSettingsWith'.
+getClusterSettingsWith :: (MonadBH m) => ClusterSettingsOptions -> m ClusterSettings
+getClusterSettingsWith opts = performBHRequest $ Requests.getClusterSettingsWith opts
 
 createIndex :: (MonadBH m) => IndexSettings -> IndexName -> m Acknowledged
 createIndex indexSettings indexName = performBHRequest $ Requests.createIndex indexSettings indexName

@@ -112,6 +112,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Analysis as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Cluster as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ClusterState as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Document as Reexport
