@@ -5,24 +5,28 @@
 -- Module      : Database.Bloodhound.Internal.Versions.Common.Types.ILM
 -- Description : Types for the Elasticsearch Index Lifecycle Management (ILM) API
 --
--- Defines the response shapes for the ES ILM @GET /_ilm/policy[\/{id}]@
--- endpoint. ILM ships in Elasticsearch 7.x and later (ES7\/ES8\/ES9 share the
--- same surface), which is why these types live in the Common layer.
+-- Defines the request and response shapes for the ES ILM
+-- @PUT \/_ilm\/policy\/{id}@ and @GET /_ilm/policy[\/{id}]@ endpoints. ILM
+-- ships in Elasticsearch 7.x and later (ES7\/ES8\/ES9 share the same
+-- surface), which is why these types live in the Common layer.
 --
--- The ES ILM response is keyed by policy id: the JSON object's /keys/ are the
--- policy ids and its /values/ are the policy bodies. 'ILMPolicyInfo''s
--- 'FromJSON' therefore fills 'ilmPolicyInfoId' with a placeholder (@""@) that
--- the list-decoding wrapper in "Database.Bloodhound.Common.Requests"
--- overrides with the actual key. As a consequence, a standalone
--- @decode . encode :: ILMPolicyInfo -> Maybe ILMPolicyInfo@ does not preserve
--- the id; round-trip the whole @[ILMPolicyInfo]@ via 'getILMPolicy' instead.
+-- The ES ILM @GET@ response is keyed by policy id: the JSON object's /keys/
+-- are the policy ids and its /values/ are the policy bodies.
+-- 'ILMPolicyInfo''s 'FromJSON' therefore fills 'ilmPolicyInfoId' with a
+-- placeholder (@""@) that the list-decoding wrapper in
+-- "Database.Bloodhound.Common.Requests" overrides with the actual key. As a
+-- consequence, a standalone @decode . encode :: ILMPolicyInfo ->
+-- Maybe ILMPolicyInfo@ does not preserve the id; round-trip the whole
+-- @[ILMPolicyInfo]@ via 'getILMPolicy' instead.
 module Database.Bloodhound.Internal.Versions.Common.Types.ILM
   ( ILMPolicyId (..),
+    ILMPolicy (..),
     ILMPolicyInfo (..),
     ILMInUseBy (..),
     ILMPolicies (..),
 
     -- * Optics
+    ilmPolicyBodyLens,
     ilmPolicyInfoIdLens,
     ilmPolicyInfoVersionLens,
     ilmPolicyInfoModifiedDateLens,
@@ -45,6 +49,21 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 -- the Haskell type level from OpenSearch's 'PolicyId' (which is plugin-local).
 newtype ILMPolicyId = ILMPolicyId {unILMPolicyId :: Text}
   deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | Request body of @PUT /_ilm/policy\/{id}@. ES wraps the actual policy
+-- (phases, actions, ...) under a @policy@ field, so that is exactly what the
+-- 'ToJSON' instance produces and what 'FromJSON' expects. The policy proper
+-- is carried as an opaque 'Value' until a typed ILM policy schema lands
+-- (tracked separately) — the same treatment already used for
+-- 'ilmPolicyInfoPolicy'.
+newtype ILMPolicy = ILMPolicy {unILMPolicy :: Value}
+  deriving stock (Eq, Show)
+
+instance ToJSON ILMPolicy where
+  toJSON (ILMPolicy body) = object ["policy" .= body]
+
+instance FromJSON ILMPolicy where
+  parseJSON = withObject "ILMPolicy" $ \o -> ILMPolicy <$> o .: "policy"
 
 -- | A single policy entry as returned by @GET /_ilm/policy[\/{id}]@. The
 -- @policy@ sub-object is the full ILM policy body (phases, actions, ...) and
@@ -134,6 +153,9 @@ instance ToJSON ILMPolicies where
       ]
 
 -- Lenses
+
+ilmPolicyBodyLens :: Lens' ILMPolicy Value
+ilmPolicyBodyLens = lens unILMPolicy (\x y -> x {unILMPolicy = y})
 
 ilmPolicyInfoIdLens :: Lens' ILMPolicyInfo ILMPolicyId
 ilmPolicyInfoIdLens = lens ilmPolicyInfoId (\x y -> x {ilmPolicyInfoId = y})

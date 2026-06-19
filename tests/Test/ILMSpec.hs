@@ -162,6 +162,48 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
       let req = Common.getILMPolicy Nothing
       bhRequestBody req `shouldBe` Nothing
 
+  describe "ILMPolicy JSON (PUT body)" $ do
+    -- The request body wraps the user-supplied policy under "policy".
+    it "encodes the policy body under the 'policy' key" $ do
+      let body = object ["phases" .= object []]
+          encoded = encode (ILMPolicy body)
+      encoded `shouldBe` "{\"policy\":{\"phases\":{}}}"
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let body = object ["phases" .= object ["hot" .= object ["min_age" .= String "0ms"]]]
+          Just decoded = decode (encode (ILMPolicy body)) :: Maybe ILMPolicy
+      unILMPolicy decoded `shouldBe` body
+
+    it "decodes a wrapped body, extracting the policy field" $ do
+      let Just decoded =
+            decode "{ \"policy\": { \"phases\": {} } }" ::
+              Maybe ILMPolicy
+      unILMPolicy decoded `shouldBe` object ["phases" .= object []]
+
+    it "rejects a body missing the 'policy' field" $ do
+      let decoded = decode "{ \"version\": 1 }" :: Maybe ILMPolicy
+      decoded `shouldBe` Nothing
+
+    it "rejects a non-object body" $ do
+      let decoded = decode "[1,2,3]" :: Maybe ILMPolicy
+      decoded `shouldBe` Nothing
+
+  describe "putILMPolicy endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "PUTs /_ilm/policy/{id}" $ do
+      let req = Common.putILMPolicy (ILMPolicyId "my_policy") (ILMPolicy (object []))
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "my_policy"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "attaches the encoded policy as the request body" $ do
+      let policy = ILMPolicy (object ["phases" .= object []])
+          req = Common.putILMPolicy (ILMPolicyId "my_policy") policy
+      bhRequestBody req `shouldBe` Just (encode policy)
+
+    it "uses a distinct id in the path when given a different PolicyId" $ do
+      let req = Common.putILMPolicy (ILMPolicyId "other") (ILMPolicy (object []))
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "other"]
+
 -- | True iff the given Value is an object containing a @phases@ key. Used to
 -- assert the opaque policy body without modelling the full ILM schema.
 hasPhasesKey :: Value -> Bool

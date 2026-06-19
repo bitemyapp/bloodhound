@@ -145,6 +145,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
+    putILMPolicy,
 
     -- ** Request Utilities
     encodeBulkOperations,
@@ -1732,3 +1733,17 @@ getILMPolicy mPolicyId =
     endpoint = case mPolicyId of
       Nothing -> ["_ilm", "policy"]
       Just (ILMPolicyId pid) -> ["_ilm", "policy", pid]
+
+-- | 'putILMPolicy' creates or updates a single ILM policy by id. Maps to
+-- @PUT /_ilm/policy/{id}@. The 'ILMPolicy' body wraps the policy proper
+-- (phases, actions, ...) under the @policy@ key that ES expects; see its
+-- 'ToJSON' instance.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
+putILMPolicy ::
+  ILMPolicyId ->
+  ILMPolicy ->
+  BHRequest StatusDependant Acknowledged
+putILMPolicy (ILMPolicyId pid) policy =
+  put ["_ilm", "policy", pid] (encode policy)

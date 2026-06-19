@@ -162,7 +162,9 @@ module Database.Bloodhound.Common.Client
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
+    putILMPolicy,
     ILMPolicyId (..),
+    ILMPolicy (..),
     ILMPolicyInfo (..),
     ILMInUseBy (..),
 
@@ -962,3 +964,11 @@ getTask = performBHRequest . Requests.getTask
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-lifecycle.html>.
 getILMPolicy :: (MonadBH m) => Maybe ILMPolicyId -> m [ILMPolicyInfo]
 getILMPolicy = performBHRequest . Requests.getILMPolicy
+
+-- | 'putILMPolicy' creates or updates a single ILM policy by id. Maps to
+-- @PUT /_ilm/policy/{id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
+putILMPolicy :: (MonadBH m) => ILMPolicyId -> ILMPolicy -> m Acknowledged
+putILMPolicy policyId policy = performBHRequest $ Requests.putILMPolicy policyId policy
