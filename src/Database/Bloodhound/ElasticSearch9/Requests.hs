@@ -7,6 +7,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     knnSearch,
     openPointInTime,
     closePointInTime,
+    esql,
   )
 where
 
@@ -14,9 +15,10 @@ import Data.Aeson
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
+import qualified Database.Bloodhound.ElasticSearch8.Requests as Requests8
 import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
-import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
+import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive ()
 import Prelude hiding (filter, head)
 
 -- | knnSearch executes a k-NN vector search request for Elasticsearch 9.
@@ -70,3 +72,14 @@ closePointInTime ::
 closePointInTime q =
   withBHResponseParsedEsResponse $
     deleteWithBody @StatusDependant ["_pit"] (encode q)
+
+-- | 'esql' builds the 'BHRequest' for the ES|QL @POST /_query@ endpoint
+-- (Elasticsearch 9.x). Re-uses the ES8 request and types because the wire
+-- format is identical between ES8 and ES9.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esql ::
+  ESQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse ESQLResult)
+esql = Requests8.esql

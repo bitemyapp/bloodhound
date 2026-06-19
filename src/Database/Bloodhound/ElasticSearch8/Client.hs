@@ -5,6 +5,7 @@
 
 module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
+    esql,
     knnSearch,
     pitSearch,
   )
@@ -17,6 +18,8 @@ import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
 import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
 import Database.Bloodhound.ElasticSearch7.Types
+import qualified Database.Bloodhound.ElasticSearch8.Requests as Requests8
+import Database.Bloodhound.ElasticSearch8.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
 
@@ -119,3 +122,15 @@ knnSearch indexName knnQuery search =
   where
     endpoint = mkEndpoint [unIndexName indexName, "_search"]
     searchWithKnn = search {knnBody = Just [knnQuery]}
+
+-- | 'esql' executes an ES|QL query synchronously via @POST /_query@
+-- (Elasticsearch 8.11+). The result is returned as an 'ESQLResult' containing
+-- column descriptors and row values.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esql ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ESQLRequest ->
+  m (ParsedEsResponse ESQLResult)
+esql = performBHRequest . Requests8.esql

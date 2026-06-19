@@ -9,6 +9,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    esql,
   )
 where
 
@@ -99,6 +100,18 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests9.closePointInTime q
+
+-- | 'esql' executes an ES|QL query synchronously via @POST /_query@
+-- (Elasticsearch 9.x). The result is returned as an 'ESQLResult' containing
+-- column descriptors and row values.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esql ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ESQLRequest ->
+  m (ParsedEsResponse ESQLResult)
+esql = performBHRequest . Requests9.esql
 
 -- | Elasticsearch 9 client module.
 -- Currently re-exports all Common functionality.
