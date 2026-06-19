@@ -4,6 +4,8 @@
 module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
     esql,
+    putInferenceEndpoint,
+    runInference,
   )
 where
 
@@ -27,3 +29,48 @@ esql req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_query"]
+
+-- | 'putInferenceEndpoint' builds the 'BHRequest' for
+-- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
+-- which creates or updates an inference endpoint for a provider such as
+-- OpenAI, Cohere or ELSER.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpoint ::
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+putInferenceEndpoint taskType' inferenceId config =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode config)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          taskTypeToText taskType',
+          unInferenceId inferenceId
+        ]
+
+-- | 'runInference' builds the 'BHRequest' for
+-- @POST \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
+-- which performs inference against a previously-configured endpoint.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInference ::
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  BHRequest StatusDependant (ParsedEsResponse InferenceResult)
+runInference taskType' inferenceId input =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode input)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          taskTypeToText taskType',
+          unInferenceId inferenceId
+        ]

@@ -102,6 +102,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
+      Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
@@ -160,6 +161,7 @@ test-suite bloodhound-tests
       Test.HighlightsSpec
       Test.IndexDocumentParamsSpec
       Test.IndicesSpec
+      Test.InferenceSpec
       Test.ISMSpec
       Test.JSONSpec
       Test.ClusterHealthSpec

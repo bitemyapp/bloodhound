@@ -10,6 +10,8 @@ module Database.Bloodhound.ElasticSearch9.Client
     openPointInTime,
     closePointInTime,
     esql,
+    putInferenceEndpoint,
+    runInference,
   )
 where
 
@@ -112,6 +114,36 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests9.esql
+
+-- | 'putInferenceEndpoint' creates or updates an inference endpoint via
+-- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
+-- wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpoint ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  m (ParsedEsResponse InferencePutResponse)
+putInferenceEndpoint taskType' inferenceId config =
+  performBHRequest $ Requests9.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'runInference' performs inference against an existing endpoint via
+-- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
+-- wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInference ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  m (ParsedEsResponse InferenceResult)
+runInference taskType' inferenceId input =
+  performBHRequest $ Requests9.runInference taskType' inferenceId input
 
 -- | Elasticsearch 9 client module.
 -- Currently re-exports all Common functionality.

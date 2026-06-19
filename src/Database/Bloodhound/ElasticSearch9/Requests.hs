@@ -8,6 +8,8 @@ module Database.Bloodhound.ElasticSearch9.Requests
     openPointInTime,
     closePointInTime,
     esql,
+    putInferenceEndpoint,
+    runInference,
   )
 where
 
@@ -83,3 +85,29 @@ esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
 esql = Requests8.esql
+
+-- | 'putInferenceEndpoint' builds the 'BHRequest' for
+-- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpoint ::
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+putInferenceEndpoint = Requests8.putInferenceEndpoint
+
+-- | 'runInference' builds the 'BHRequest' for
+-- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
+-- wire format is identical to ES8, so the ES8 request builder is reused.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInference ::
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  BHRequest StatusDependant (ParsedEsResponse InferenceResult)
+runInference = Requests8.runInference

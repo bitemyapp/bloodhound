@@ -8,6 +8,8 @@ module Database.Bloodhound.ElasticSearch8.Client
     esql,
     knnSearch,
     pitSearch,
+    putInferenceEndpoint,
+    runInference,
   )
 where
 
@@ -134,3 +136,33 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests8.esql
+
+-- | 'putInferenceEndpoint' creates or updates an inference endpoint via
+-- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).
+-- The 'InferenceProvider' inside the 'InferenceConfig' selects the backing
+-- service (OpenAI, Cohere, ELSER, or a generic provider).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpoint ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  m (ParsedEsResponse InferencePutResponse)
+putInferenceEndpoint taskType' inferenceId config =
+  performBHRequest $ Requests8.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'runInference' performs inference against an existing endpoint via
+-- @POST \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInference ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  m (ParsedEsResponse InferenceResult)
+runInference taskType' inferenceId input =
+  performBHRequest $ Requests8.runInference taskType' inferenceId input
