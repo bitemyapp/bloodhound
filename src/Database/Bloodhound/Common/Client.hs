@@ -153,6 +153,12 @@ module Database.Bloodhound.Common.Client
     getClusterHealth,
     getClusterState,
 
+    -- ** Index Lifecycle Management (ILM)
+    getILMPolicy,
+    ILMPolicyId (..),
+    ILMPolicyInfo (..),
+    ILMInUseBy (..),
+
     -- ** Request Utilities
     Requests.encodeBulkOperations,
     Requests.encodeBulkOperation,
@@ -919,3 +925,14 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
+
+-- | 'getILMPolicy' lists ILM policies.
+--
+-- * @'Nothing'@  → @GET /_ilm/policy@ returns every policy on the cluster.
+-- * @'Just' pid@ → @GET /_ilm/policy/{pid}@ returns just that one (as a
+--   singleton list).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-lifecycle.html>.
+getILMPolicy :: (MonadBH m) => Maybe ILMPolicyId -> m [ILMPolicyInfo]
+getILMPolicy = performBHRequest . Requests.getILMPolicy

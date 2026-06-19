@@ -139,6 +139,9 @@ module Database.Bloodhound.Common.Requests
     getClusterHealth,
     getClusterState,
 
+    -- ** Index Lifecycle Management (ILM)
+    getILMPolicy,
+
     -- ** Request Utilities
     encodeBulkOperations,
     encodeBulkOperation,
@@ -1618,3 +1621,31 @@ getTask ::
   BHRequest StatusDependant (TaskResponse a)
 getTask (TaskNodeId task) =
   get ["_tasks", task]
+
+-- $ilm
+--
+-- /Index Lifecycle Management/ is the Elasticsearch-native rollover\/shrink\/
+-- delete automation (unrelated to OpenSearch's ISM plugin). Available on
+-- Elasticsearch 7.x and later, so the request lives in the Common layer and
+-- is re-exported by every ES client module.
+
+-- | 'getILMPolicy' lists ILM policies.
+--
+-- * @'Nothing'@  → @GET /_ilm/policy@ returns every policy on the cluster.
+-- * @'Just' pid@ → @GET /_ilm/policy/{pid}@ returns just that one (as a
+--   singleton list).
+--
+-- The response is a JSON object keyed by policy id, so the body decoder
+-- walks the keys and folds each one into the corresponding 'ILMPolicyInfo'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-lifecycle.html>.
+getILMPolicy ::
+  Maybe ILMPolicyId ->
+  BHRequest StatusDependant [ILMPolicyInfo]
+getILMPolicy mPolicyId =
+  unILMPolicies <$> get @StatusDependant endpoint
+  where
+    endpoint = case mPolicyId of
+      Nothing -> ["_ilm", "policy"]
+      Just (ILMPolicyId pid) -> ["_ilm", "policy", pid]

@@ -66,6 +66,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Document
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
+      Database.Bloodhound.Internal.Versions.Common.Types.ILM
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
       Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
       Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
@@ -159,6 +160,7 @@ test-suite bloodhound-tests
       Test.DocumentsSpec
       Test.EsQueryLanguageSpec
       Test.HighlightsSpec
+      Test.ILMSpec
       Test.IndexDocumentParamsSpec
       Test.IndicesSpec
       Test.InferenceSpec
