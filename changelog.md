@@ -1,5 +1,9 @@
 0.26.0.0
 =======
+- bd-pull (bead: bloodhound-04f.2.17.2)
+  - feat: add `getIndexTemplate` (GET /_index_template, with optional `/{pattern}` suffix) for the composable index template API (ES 7.8+, OpenSearch 2.x), the read-side counterpart of `putIndexTemplate`. Lives in the Common layer (`Common.Client`/`Common.Requests`) and is re-exported by every ES client module. Signature: `Maybe TemplateNamePattern -> m [IndexTemplateInfo]` — `Nothing` lists every template, `Just pattern` matches by server-resolved glob. Surfaced as `StatusDependant` so a non-matching pattern (HTTP 404) decodes as `EsError`; wrap with `tryPerformBHRequest` for miss-tolerant lookup.
+  - feat: add `TemplateNamePattern` newtype (parallel to `TemplateName`) to type-document the wildcard semantics of the path argument — distinct from `IndexPattern` (which is the *body's* `index_patterns` field matching index names, not template names).
+  - feat: add `IndexTemplateInfo` (record: `itiName`, `itiIndexTemplate`) and `GetIndexTemplatesResponse` envelope (key `index_templates`) with `ToJSON`/`FromJSON` and lenses in `Internal.Versions.Common.Types.Indices`, re-exported from `Common.Types`.
 - bd-pull (bead: bloodhound-04f.2.17.1)
   - feat: add `putIndexTemplate` (PUT /_index_template/{name}) for the composable index template API (ES 7.8+, OpenSearch 2.x), the modern replacement for the legacy `putTemplate` (PUT /_template). Lives in the Common layer (`Common.Client`/`Common.Requests`) and is re-exported by every ES client module. Returns `Acknowledged`; surfaced as `StatusDependant` so 4xx responses decode as `EsError` (unlike the legacy `putTemplate`, which swallows them).
   - feat: add `putIndexTemplateWith` taking `ComposableTemplateOptions` (`create`, `master_timeout`, `cause`) rendered as URI parameters. `defaultComposableTemplateOptions` produces a request byte-for-byte identical to `putIndexTemplate`.

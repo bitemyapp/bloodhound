@@ -19,6 +19,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     FieldMappingIndexEntry (..),
     FieldMappingDetail (..),
     ForceMergeIndexSettings (..),
+    GetIndexTemplatesResponse (..),
     IndexAlias (..),
     IndexAliasAction (..),
     IndexAliasCreate (..),
@@ -33,6 +34,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexSettings (..),
     IndexSettingsSummary (..),
     IndexTemplate (..),
+    IndexTemplateInfo (..),
     JoinRelation (..),
     Mapping (..),
     MappingField (..),
@@ -45,6 +47,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     SearchAliasRouting (..),
     Status (..),
     TemplateName (..),
+    TemplateNamePattern (..),
     UpdatableIndexSetting (..),
     defaultCreateIndexOptions,
     defaultComposableTemplateOptions,
@@ -96,6 +99,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     ctoMasterTimeoutLens,
     ctoCauseLens,
     composableTemplateOptionsParams,
+    itiNameLens,
+    itiIndexTemplateLens,
+    getIndexTemplatesResponseTemplatesLens,
     mappingFieldNameLens,
     mappingFieldDefinitionLens,
     mappingFieldsLens,
@@ -986,6 +992,69 @@ ctComposedOfLens = lens ctComposedOf (\x y -> x {ctComposedOf = y})
 ctAllowAutoCreateLens :: Lens' ComposableTemplate (Maybe Bool)
 ctAllowAutoCreateLens = lens ctAllowAutoCreate (\x y -> x {ctAllowAutoCreate = y})
 
+-- $indexTemplateInfo
+--
+-- The @GET /_index_template@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- returns a @{"index_templates": [...]}@ envelope in which each entry
+-- pairs a template name with its decoded 'ComposableTemplate' body. The
+-- same envelope is returned whether the request names a single template,
+-- a wildcard pattern, or asks for every template on the cluster — the
+-- server expands the path argument to the matching set and always
+-- returns a list. 'IndexTemplateInfo' is the per-entry record;
+-- 'GetIndexTemplatesResponse' is the envelope.
+
+-- | One entry in a @GET /_index_template@ response: the template's
+-- @name@ paired with its @index_template@ body (decoded into a
+-- 'ComposableTemplate'). The wire shape is
+-- @{\"name\": ..., \"index_template\": {...}}@.
+data IndexTemplateInfo = IndexTemplateInfo
+  { itiName :: TemplateName,
+    itiIndexTemplate :: ComposableTemplate
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON IndexTemplateInfo where
+  toJSON IndexTemplateInfo {..} =
+    object
+      [ "name" .= itiName,
+        "index_template" .= itiIndexTemplate
+      ]
+
+instance FromJSON IndexTemplateInfo where
+  parseJSON = withObject "IndexTemplateInfo" $ \o ->
+    IndexTemplateInfo
+      <$> o .: "name"
+      <*> o .: "index_template"
+
+itiNameLens :: Lens' IndexTemplateInfo TemplateName
+itiNameLens = lens itiName (\x y -> x {itiName = y})
+
+itiIndexTemplateLens :: Lens' IndexTemplateInfo ComposableTemplate
+itiIndexTemplateLens = lens itiIndexTemplate (\x y -> x {itiIndexTemplate = y})
+
+-- | Envelope returned by @GET /_index_template@. The server wraps the
+-- matching templates in a single @index_templates@ array (see
+-- 'IndexTemplateInfo'); this newtype peels off that outer key.
+newtype GetIndexTemplatesResponse = GetIndexTemplatesResponse
+  { getIndexTemplatesResponseTemplates :: [IndexTemplateInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetIndexTemplatesResponse where
+  parseJSON = withObject "GetIndexTemplatesResponse" $ \o ->
+    GetIndexTemplatesResponse <$> o .: "index_templates"
+
+instance ToJSON GetIndexTemplatesResponse where
+  toJSON (GetIndexTemplatesResponse xs) =
+    object ["index_templates" .= xs]
+
+getIndexTemplatesResponseTemplatesLens :: Lens' GetIndexTemplatesResponse [IndexTemplateInfo]
+getIndexTemplatesResponseTemplatesLens =
+  lens
+    getIndexTemplatesResponseTemplates
+    (\x y -> x {getIndexTemplatesResponseTemplates = y})
+
 -- | URI parameters accepted by @PUT /_index_template/{name}@ that are
 -- modelled here: @create@ (fail the request if a template with the
 -- given name already exists, instead of upserting), @master_timeout@
@@ -1530,6 +1599,19 @@ data IndexSelection
 
 -- | 'TemplateName' is used to describe which template to query/create/delete
 newtype TemplateName = TemplateName Text deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | A glob pattern matched against template names by
+-- @GET /_index_template\/{pattern}@ (e.g. @"serv*"@, @"logs-*"@). The
+-- server resolves the wildcard; the client forwards the literal text
+-- verbatim, exactly as for 'TemplateName'. Introduced to distinguish
+-- the path-style \"match many templates\" argument from the
+-- \"identify-one-template\" 'TemplateName' used by @PUT@ and @DELETE@.
+--
+-- Like every path newtype in this library, the value is interpolated
+-- into the URL without percent-encoding, so it must not contain @\/@,
+-- @?@ or @#@ — those characters would corrupt the request path or
+-- inject spurious query parameters.
+newtype TemplateNamePattern = TemplateNamePattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 -- | 'IndexPattern' represents a pattern which is matched against index names
 newtype IndexPattern = IndexPattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)

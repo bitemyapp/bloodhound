@@ -71,6 +71,10 @@ module Database.Bloodhound.Common.Client
     composableTemplateOptionsParams,
     putIndexTemplate,
     putIndexTemplateWith,
+    getIndexTemplate,
+    IndexTemplateInfo (..),
+    GetIndexTemplatesResponse (..),
+    TemplateNamePattern (..),
 
     -- ** Mapping
     putMapping,
@@ -664,6 +668,25 @@ putIndexTemplate templateName template = performBHRequest $ Requests.putIndexTem
 -- 'defaultComposableTemplateOptions' to send no parameters at all.
 putIndexTemplateWith :: (MonadBH m) => TemplateName -> ComposableTemplate -> ComposableTemplateOptions -> m Acknowledged
 putIndexTemplateWith templateName template opts = performBHRequest $ Requests.putIndexTemplateWith templateName template opts
+
+-- | 'getIndexTemplate' fetches /composable/ index templates (the
+-- @GET /_index_template@ endpoint). Read-side counterpart of
+-- 'putIndexTemplate'.
+--
+-- * @'Nothing'@                        → list every composable template
+--   on the cluster.
+-- * @'Just' ('TemplateNamePattern' p)@ → list the templates whose
+--   names match @p@ (a literal name or a glob such as @"logs-*"@; the
+--   server does the matching). A pattern that matches no template
+--   surfaces as an 'EsError' (HTTP 404); wrap with
+--   'tryPerformBHRequest' if you need miss-tolerant lookup.
+--
+-- The body of each returned 'IndexTemplateInfo' is decoded into a
+-- 'ComposableTemplate'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+getIndexTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [IndexTemplateInfo]
+getIndexTemplate = performBHRequest . Requests.getIndexTemplate
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

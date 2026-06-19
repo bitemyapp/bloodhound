@@ -87,6 +87,46 @@ spec = do
           Left _ -> return ()
           Right _ -> expectationFailure "expected create=true to fail but the PUT succeeded"
 
+    it "getIndexTemplate (Just name) returns the template we PUT" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        infos <- performBHRequest $ getIndexTemplate (Just (TemplateNamePattern "bh-composable-tpl"))
+        liftIO $ map itiName infos `shouldBe` [name]
+        liftIO $ case infos of
+          [info] -> do
+            -- The server normalizes the body on GET (wraps settings
+            -- under "index", stringifies numbers, echoes
+            -- "composed_of": []), so we only assert on the fields ES
+            -- preserves verbatim: the index patterns and priority.
+            ctIndexPatterns (itiIndexTemplate info) `shouldBe` ctIndexPatterns tpl
+            ctPriority (itiIndexTemplate info) `shouldBe` ctPriority tpl
+          _ -> expectationFailure ("expected a singleton list but got " <> show infos)
+
+    it "getIndexTemplate Nothing lists templates including ours" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        infos <- performBHRequest $ getIndexTemplate Nothing
+        liftIO $ name `elem` map itiName infos `shouldBe` True
+
+    it "getIndexTemplate accepts a wildcard pattern" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        infos <- performBHRequest $ getIndexTemplate (Just (TemplateNamePattern "bh-composable-*"))
+        -- Membership rather than singleton equality: a previous,
+        -- independently-created template with the same prefix would
+        -- make a strict @[name]@ assertion flaky on a shared cluster.
+        liftIO $ name `elem` map itiName infos `shouldBe` True
+
+    it "getIndexTemplate surfaces a non-matching pattern as an EsError (404)" $
+      withTestEnv $ do
+        result <-
+          tryPerformBHRequest $
+            getIndexTemplate (Just (TemplateNamePattern "definitely-not-a-real-template-xyz"))
+        liftIO $ case result of
+          Left _ -> return ()
+          Right infos ->
+            expectationFailure ("expected a 404 EsError but got " <> show infos)
+
   -- ------------------------------------------------------------------ --
   -- composableTemplateOptionsParams: pure URI rendering (no ES needed)  --
   -- ------------------------------------------------------------------ --
@@ -177,3 +217,69 @@ spec = do
       let wireObject = Aeson.decode' encoded >>= decodeAsObject
       wireObject `shouldSatisfy` maybe False (not . AKM.member "template")
       wireObject `shouldSatisfy` maybe False (not . AKM.member "priority")
+
+  -- ------------------------------------------------------------------ --
+  -- IndexTemplateInfo / GetIndexTemplatesResponse JSON:                 --
+  -- pure, no ES required. Locks in the GET /_index_template envelope    --
+  -- shape: {"index_templates": [{"name": ..., "index_template": {...}}]} --
+  -- ------------------------------------------------------------------ --
+  describe "IndexTemplateInfo JSON" $ do
+    let -- A representative composable-template body matching the wire
+        -- format ES returns from GET /_index_template.
+        sampleBody :: ComposableTemplate
+        sampleBody =
+          ComposableTemplate
+            { ctIndexPatterns = [IndexPattern "tweet-*"],
+              ctTemplate = Nothing,
+              ctPriority = Just 50,
+              ctVersion = Nothing,
+              ctComposedOf = Nothing,
+              ctAllowAutoCreate = Nothing
+            }
+
+    it "decodes a single {name, index_template} entry" $ do
+      let payload =
+            Aeson.object
+              [ "name" Aeson..= ("tweet-tpl" :: T.Text),
+                "index_template" Aeson..= sampleBody
+              ]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe IndexTemplateInfo
+      decoded
+        `shouldBe` Just
+          ( IndexTemplateInfo
+              { itiName = TemplateName "tweet-tpl",
+                itiIndexTemplate = sampleBody
+              }
+          )
+
+    it "roundtrips an IndexTemplateInfo" $ do
+      let info =
+            IndexTemplateInfo
+              { itiName = TemplateName "logs-tpl",
+                itiIndexTemplate = sampleBody
+              }
+          encoded = Aeson.encode info
+          decoded = Aeson.decode' encoded :: Maybe IndexTemplateInfo
+      decoded `shouldBe` Just info
+
+    it "decodes the full {\"index_templates\": [...]} envelope" $ do
+      let entries =
+            [ IndexTemplateInfo
+                { itiName = TemplateName "a",
+                  itiIndexTemplate = sampleBody
+                },
+              IndexTemplateInfo
+                { itiName = TemplateName "b",
+                  itiIndexTemplate = sampleBody
+                }
+            ]
+          envelope = GetIndexTemplatesResponse entries
+          encoded = Aeson.encode envelope
+          decoded = Aeson.decode' encoded :: Maybe GetIndexTemplatesResponse
+      decoded `shouldBe` Just envelope
+      getIndexTemplatesResponseTemplates <$> decoded `shouldBe` Just entries
+
+    it "decodes an empty envelope to an empty list" $ do
+      let encoded = Aeson.encode (Aeson.object ["index_templates" Aeson..= ([] :: [Aeson.Value])])
+          decoded = Aeson.decode' encoded :: Maybe GetIndexTemplatesResponse
+      decoded `shouldBe` Just (GetIndexTemplatesResponse [])
