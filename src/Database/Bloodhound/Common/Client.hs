@@ -61,6 +61,10 @@ module Database.Bloodhound.Common.Client
     -- ** Mapping
     putMapping,
     getMapping,
+    getFieldMapping,
+    FieldMappingResponse (..),
+    FieldMappingIndexEntry (..),
+    FieldMappingDetail (..),
 
     -- ** Documents
     indexDocument,
@@ -637,6 +641,22 @@ putMapping indexName mapping = performBHRequest $ Requests.putMapping indexName 
 -- the mappings in a single request.
 getMapping :: forall r m. (MonadBH m, FromJSON r) => IndexName -> m r
 getMapping indexName = performBHRequest $ Requests.getMapping indexName
+
+-- | 'getFieldMapping' fetches the mapping for specific fields of a given
+-- index. Wraps the @GET \/\<index\>\/_mapping\/field\/\<fields\>@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+--
+-- The response is generic over any 'FromJSON' @r', mirroring 'getMapping'.
+-- Decode into a 'Value' for an untyped view, or into
+-- 'FieldMappingResponse' for a structured one.
+getFieldMapping ::
+  forall r m.
+  (MonadBH m, FromJSON r) =>
+  IndexName ->
+  [FieldName] ->
+  m r
+getFieldMapping indexName fields =
+  performBHRequest $ Requests.getFieldMapping indexName fields
 
 -- | 'indexDocument' is the primary way to save a single document in
 --  Elasticsearch. The document itself is simply something we can

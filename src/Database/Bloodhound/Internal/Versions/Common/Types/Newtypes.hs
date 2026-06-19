@@ -9,6 +9,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     ShardId (..),
     DocId (..),
     FieldName (..),
+    unFieldName,
     RelationName (..),
     QueryString (..),
     CacheName (..),
@@ -109,6 +110,9 @@ newtype DocId
 newtype FieldName
   = FieldName Text
   deriving newtype (Eq, Read, Show, ToJSON, FromJSON)
+
+unFieldName :: FieldName -> Text
+unFieldName (FieldName x) = x
 
 -- | 'RelationName' describes a relation role between parend and child Documents
 --    in a Join relarionship: https://www.elastic.co/guide/en/elasticsearch/reference/current/parent-join.html

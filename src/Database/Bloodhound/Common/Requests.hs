@@ -51,6 +51,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Mapping
     putMapping,
     getMapping,
+    getFieldMapping,
 
     -- ** Documents
     indexDocument,
@@ -907,6 +908,32 @@ putMapping indexName mapping =
 getMapping :: (FromJSON r) => IndexName -> BHRequest StatusDependant r
 getMapping indexName =
   get [unIndexName indexName, "_mapping"]
+
+-- | 'getFieldMapping' fetches the mapping for specific fields of a given
+-- index. Wraps the @GET \/\<index\>\/_mapping\/field\/\<fields\>@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+--
+-- The response is generic over any 'FromJSON' @r', mirroring 'getMapping'.
+-- Decode into a 'Value' for an untyped view, or into
+-- 'FieldMappingResponse' for a structured one. The field list is joined
+-- with commas, matching the ES wire format. Pass an empty list to let the
+-- server reject the request.
+--
+-- Field names are interpolated verbatim into the URL path (consistent with
+-- the rest of the library, which does not percent-encode path segments).
+-- As a consequence, a field name containing @,@ cannot be expressed on the
+-- wire (the comma is the list separator) and must be requested in a
+-- separate single-field call; characters such as @\/@ or @?@ will corrupt
+-- the URL. Wildcards like @"*"@ or @"user*"@ work as expected.
+getFieldMapping ::
+  (FromJSON r) =>
+  IndexName ->
+  [FieldName] ->
+  BHRequest StatusDependant r
+getFieldMapping indexName fields =
+  get [unIndexName indexName, "_mapping", "field", renderedFields]
+  where
+    renderedFields = T.intercalate "," (map unFieldName fields)
 
 versionCtlParams :: IndexDocumentSettings -> [(Text, Maybe Text)]
 versionCtlParams cfg =

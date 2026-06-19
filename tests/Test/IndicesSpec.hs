@@ -5,7 +5,7 @@
 module Test.IndicesSpec where
 
 import Control.Exception (finally)
-import Data.Aeson.Key (toText)
+import Data.Aeson.Key (fromText, toText)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.List as L
 import qualified Data.Map as M
@@ -44,6 +44,25 @@ extractMessageType = parseEither parser
       props <- withObject "mappings" (.: "properties") mappings
       fieldDef <- withObject "properties" (.: "message") props
       withObject "message field" (.: "type") fieldDef
+
+-- | Navigate the @GET /{index}/_mapping/field/<field>@ response envelope
+-- @{\<index\>: {mappings: {\<field\>: {mapping: {\<field\>: {type: ...}}}}}}@
+-- and return the @type@ of the requested field. Used to verify
+-- 'getFieldMapping' returns the per-field mapping it was asked for.
+extractFieldMappingType :: T.Text -> Value -> Either String T.Text
+extractFieldMappingType fieldName = parseEither parser
+  where
+    parser =
+      withObject "field mapping response" $ \top ->
+        case KM.elems top of
+          (idxBody : _) -> withObject "index body" indexBody idxBody
+          [] -> fail "empty field mapping response"
+    indexBody body = do
+      mappings <- body .: "mappings"
+      fieldDef <- withObject "mappings" (.: fromText fieldName) mappings
+      inner <- withObject "field envelope" (.: "mapping") fieldDef
+      leaf <- withObject "mapping blob" (.: fromText fieldName) inner
+      withObject "field type" (.: "type") leaf
 
 spec :: Spec
 spec = do
@@ -267,6 +286,75 @@ spec = do
       result <-
         withTestEnv $
           tryEsError (performBHRequest $ getMapping @Value [qqIndexName|bloodhound-no-such-index-04f-2-2|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+  describe "GET /{index}/_mapping/field/{fields} (getFieldMapping)" $ do
+    it "returns the type of a single requested field" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        mapping <- performBHRequest $ getFieldMapping @Value testIndex [FieldName "message"]
+        case extractFieldMappingType "message" mapping of
+          Right t -> liftIO $ t `shouldBe` "text"
+          Left e -> liftIO $ expectationFailure $ "getFieldMapping response did not decode: " <> e
+
+    it "decodes multiple requested fields" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        mapping <-
+          performBHRequest $
+            getFieldMapping
+              @Value
+              testIndex
+              [FieldName "user", FieldName "age"]
+        case (extractFieldMappingType "user" mapping, extractFieldMappingType "age" mapping) of
+          (Right tu, Right ta) -> liftIO $ do
+            tu `shouldBe` "text"
+            ta `shouldBe` "integer"
+          (Left e, _) -> liftIO $ expectationFailure $ "user field not decoded: " <> e
+          (_, Left e) -> liftIO $ expectationFailure $ "age field not decoded: " <> e
+
+    it "decodes into the typed FieldMappingResponse" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        resp <- performBHRequest $ getFieldMapping @FieldMappingResponse testIndex [FieldName "message"]
+        case M.lookup testIndex (fieldMappingResponseIndices resp) of
+          Nothing -> liftIO $ expectationFailure "expected an entry for the test index"
+          Just entry -> case M.lookup "message" (fieldMappingIndexEntryFields entry) of
+            Nothing -> liftIO $ expectationFailure "expected a 'message' field entry"
+            Just detail ->
+              liftIO $ fieldMappingDetailFullName detail `shouldBe` "message"
+
+    it "expands wildcards and returns every matching field" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        resp <- performBHRequest $ getFieldMapping @FieldMappingResponse testIndex [FieldName "*"]
+        case M.lookup testIndex (fieldMappingResponseIndices resp) of
+          Nothing -> liftIO $ expectationFailure "expected an entry for the test index"
+          Just entry ->
+            liftIO $
+              M.member "message" (fieldMappingIndexEntryFields entry)
+                `shouldBe` True
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError
+            ( performBHRequest $
+                getFieldMapping
+                  @Value
+                  [qqIndexName|bloodhound-no-such-index-04f-2-3|]
+                  [FieldName "message"]
+            )
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing index, got success"

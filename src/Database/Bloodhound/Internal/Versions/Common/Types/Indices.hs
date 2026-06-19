@@ -11,6 +11,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     FSType (..),
     FieldDefinition (..),
     FieldType (..),
+    FieldMappingResponse (..),
+    FieldMappingIndexEntry (..),
+    FieldMappingDetail (..),
     ForceMergeIndexSettings (..),
     IndexAlias (..),
     IndexAliasAction (..),
@@ -78,6 +81,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     mappingFieldNameLens,
     mappingFieldDefinitionLens,
     mappingFieldsLens,
+    fieldMappingResponseIndicesLens,
+    fieldMappingIndexEntryFieldsLens,
+    fieldMappingDetailFullNameLens,
+    fieldMappingDetailMappingLens,
     indexAliasSrcIndexLens,
     indexAliasLens,
     indexAliasCreateRoutingLens,
@@ -821,6 +828,81 @@ newtype Mapping = Mapping {mappingFields :: [MappingField]}
 
 mappingFieldsLens :: Lens' Mapping [MappingField]
 mappingFieldsLens = lens mappingFields (\x y -> x {mappingFields = y})
+
+-- | Response shape for @GET \/\<index\>\/_mapping\/field\/\<fields\>@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+--
+-- The server returns one entry per requested index. Use this type when you
+-- want a structured view of the response; decode into a 'Value' instead if
+-- you need the raw JSON.
+--
+-- Index names in the response are decoded as 'Map' keys and are therefore
+-- not subject to the 'mkIndexNameSystem' validation that 'IndexName'\'s
+-- value-level 'FromJSON' performs; the server may legitimately echo back
+-- indices whose names the client would refuse to create.
+newtype FieldMappingResponse = FieldMappingResponse
+  { fieldMappingResponseIndices :: M.Map IndexName FieldMappingIndexEntry
+  }
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON)
+
+fieldMappingResponseIndicesLens :: Lens' FieldMappingResponse (M.Map IndexName FieldMappingIndexEntry)
+fieldMappingResponseIndicesLens =
+  lens
+    fieldMappingResponseIndices
+    (\x y -> x {fieldMappingResponseIndices = y})
+
+-- | Per-index portion of a 'FieldMappingResponse', keyed by the requested
+-- field name. The server may also return intermediate path components when
+-- a sub-field is requested, hence the 'M.Map' rather than a list.
+newtype FieldMappingIndexEntry = FieldMappingIndexEntry
+  { fieldMappingIndexEntryFields :: M.Map T.Text FieldMappingDetail
+  }
+  deriving stock (Eq, Show)
+
+fieldMappingIndexEntryFieldsLens :: Lens' FieldMappingIndexEntry (M.Map T.Text FieldMappingDetail)
+fieldMappingIndexEntryFieldsLens =
+  lens
+    fieldMappingIndexEntryFields
+    (\x y -> x {fieldMappingIndexEntryFields = y})
+
+-- | Details for a single requested field.
+--
+-- The nested @mapping@ object carries the same schema-unstable per-type
+-- properties that motivate 'Database.Bloodhound.Common.Client.getMapping'
+-- being polymorphic, so it is kept as a 'Value' here.
+data FieldMappingDetail = FieldMappingDetail
+  { fieldMappingDetailFullName :: T.Text,
+    fieldMappingDetailMapping :: Value
+  }
+  deriving stock (Eq, Show)
+
+fieldMappingDetailFullNameLens :: Lens' FieldMappingDetail T.Text
+fieldMappingDetailFullNameLens =
+  lens
+    fieldMappingDetailFullName
+    (\x y -> x {fieldMappingDetailFullName = y})
+
+fieldMappingDetailMappingLens :: Lens' FieldMappingDetail Value
+fieldMappingDetailMappingLens =
+  lens
+    fieldMappingDetailMapping
+    (\x y -> x {fieldMappingDetailMapping = y})
+
+instance FromJSON FieldMappingIndexEntry where
+  parseJSON = withObject "FieldMappingIndexEntry" $ \o -> do
+    mappings <- o .: "mappings"
+    -- The inner @mappings@ object is keyed by the requested field name
+    -- (or by intermediate path components for nested sub-fields).
+    fields <-
+      parseJSON mappings :: Parser (M.Map T.Text FieldMappingDetail)
+    pure $ FieldMappingIndexEntry fields
+
+instance FromJSON FieldMappingDetail where
+  parseJSON = withObject "FieldMappingDetail" $ \o ->
+    FieldMappingDetail
+      <$> o .: "full_name"
+      <*> o .: "mapping"
 
 data AllocationPolicy
   = -- | Allows shard allocation for all shards.
