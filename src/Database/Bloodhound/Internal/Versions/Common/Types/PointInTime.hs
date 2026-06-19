@@ -4,10 +4,11 @@
 module Database.Bloodhound.Internal.Versions.Common.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive (KeepAlive)
 
 data PointInTime = PointInTime
   { pointInTimeId :: Text,
-    pointInTimeKeepAlive :: Text
+    pointInTimeKeepAlive :: KeepAlive
   }
   deriving stock (Eq, Show)
 
@@ -25,5 +26,5 @@ instance FromJSON PointInTime where
 pointInTimeIdLens :: Lens' PointInTime Text
 pointInTimeIdLens = lens pointInTimeId (\x y -> x {pointInTimeId = y})
 
-pointInTimeKeepAliveLens :: Lens' PointInTime Text
+pointInTimeKeepAliveLens :: Lens' PointInTime KeepAlive
 pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeepAlive = y})

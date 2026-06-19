@@ -6,6 +6,7 @@ import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
 import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Optics (set, view)
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
@@ -64,6 +65,47 @@ spec = do
       getRawEndpointQueries
         (bhRequestEndpoint (ES7Requests.openPointInTime testIndex (keepAliveSeconds 0)))
         `shouldBe` [("keep_alive", Just "0s")]
+
+  describe "PointInTime JSON" $ do
+    it "encodes to the wire object {\"id\",\"keep_alive\"} with KeepAlive rendered as <n><unit>" $
+      encode (PointInTime "pit-id" (keepAliveMinutes 1))
+        `shouldBe` "{\"id\":\"pit-id\",\"keep_alive\":\"1m\"}"
+
+    it "round-trips a PointInTime through ToJSON/FromJSON" $ do
+      let pit = PointInTime "pit-id" (keepAliveMinutes 1)
+      (decode . encode) pit `shouldBe` Just pit
+
+    it "round-trips through ToJSON/FromJSON for every KeepAlive unit" $
+      mapM_
+        ( \ka -> do
+            let pit = PointInTime "pit-id" ka
+            (decode . encode) pit `shouldBe` Just pit
+        )
+        [ keepAliveDays 2,
+          keepAliveHours 12,
+          keepAliveMinutes 1,
+          keepAliveSeconds 45,
+          keepAliveMilliseconds 250,
+          keepAliveMicroseconds 9,
+          keepAliveNanoseconds 3
+        ]
+
+    it "decodes a well-formed wire object into PointInTime" $
+      decode "{\"id\":\"pit-id\",\"keep_alive\":\"1m\"}"
+        `shouldBe` Just (PointInTime "pit-id" (keepAliveMinutes 1))
+
+    it "rejects malformed keep_alive values in the wire object" $
+      decode "{\"id\":\"pit-id\",\"keep_alive\":\"1x\"}"
+        `shouldBe` (Nothing :: Maybe PointInTime)
+
+    it "rejects a missing keep_alive field" $
+      decode "{\"id\":\"pit-id\"}"
+        `shouldBe` (Nothing :: Maybe PointInTime)
+
+    it "pointInTimeKeepAliveLens round-trips a KeepAlive" $ do
+      let pit = PointInTime "pit-id" (keepAliveMinutes 1)
+          pit' = set pointInTimeKeepAliveLens (keepAliveSeconds 30) pit
+      view pointInTimeKeepAliveLens pit' `shouldBe` keepAliveSeconds 30
 
   describe "openPointInTime endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.

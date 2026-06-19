@@ -1,5 +1,7 @@
 0.26.0.0
 =======
+- bd-pull (bead: bloodhound-04f.3.16.5)
+  - breaking: change `PointInTime.pointInTimeKeepAlive` from `Text` to `KeepAlive`, closing a type-safety gap that let arbitrary text (e.g. typos like `"1mn"`) flow into the wire payload. Wire format is unchanged — the `KeepAlive` newtype's `ToJSON` renders the same `<n><unit>` string the field previously held. Direct constructors must now pass a typed `KeepAlive` (use smart constructors like `keepAliveMinutes 1` instead of bare `"1m"`); the lens `pointInTimeKeepAliveLens` now has type `Lens' PointInTime KeepAlive`.
 - bd-pull (bead: bloodhound-04f.2.17.2)
   - feat: add `getIndexTemplate` (GET /_index_template, with optional `/{pattern}` suffix) for the composable index template API (ES 7.8+, OpenSearch 2.x), the read-side counterpart of `putIndexTemplate`. Lives in the Common layer (`Common.Client`/`Common.Requests`) and is re-exported by every ES client module. Signature: `Maybe TemplateNamePattern -> m [IndexTemplateInfo]` — `Nothing` lists every template, `Just pattern` matches by server-resolved glob. Surfaced as `StatusDependant` so a non-matching pattern (HTTP 404) decodes as `EsError`; wrap with `tryPerformBHRequest` for miss-tolerant lookup.
   - feat: add `TemplateNamePattern` newtype (parallel to `TemplateName`) to type-document the wildcard semantics of the path argument — distinct from `IndexPattern` (which is the *body's* `index_patterns` field matching index names, not template names).
