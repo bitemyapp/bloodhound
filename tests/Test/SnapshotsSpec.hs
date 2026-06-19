@@ -7,6 +7,7 @@ module Test.SnapshotsSpec (spec) where
 
 import Control.Monad.Catch (MonadMask, bracket, bracket_, finally)
 import qualified Data.Aeson.KeyMap as X
+import qualified Data.HashMap.Strict as HM
 import qualified Data.List as L
 import qualified Data.Text as T
 import qualified Data.Vector as V
@@ -20,6 +21,50 @@ spec = do
   describe "FsSnapshotRepo" $
     prop "SnapshotRepo laws" $ \fsr ->
       fromGSnapshotRepo (toGSnapshotRepo fsr) === Right (fsr :: FsSnapshotRepo)
+
+  describe "SnapshotStatus JSON parsing" $ do
+    let inProgressBody =
+          "{\"snapshots\":[{\"snapshot\":\"snap-1\",\"repository\":\"repo-1\",\"uuid\":\"abc-123\",\"state\":\"STARTED\",\"include_global_state\":true,\"shards_stats\":{\"initializing\":0,\"started\":1,\"finalizing\":0,\"done\":1,\"failed\":0,\"total\":2},\"stats\":{\"incremental\":{\"file_count\":4,\"size_in_bytes\":5412},\"total\":{\"file_count\":4,\"size_in_bytes\":5412},\"start_time_in_millis\":1750452674327,\"time_in_millis\":189},\"indices\":{\"index-1\":{\"shards_stats\":{\"initializing\":0,\"started\":1,\"finalizing\":0,\"done\":0,\"failed\":0,\"total\":1},\"stats\":{\"incremental\":{\"file_count\":2,\"size_in_bytes\":100},\"total\":{\"file_count\":2,\"size_in_bytes\":100}},\"shards\":{\"0\":{\"stage\":\"STARTED\",\"stats\":{\"incremental\":{\"file_count\":1,\"size_in_bytes\":50}},\"node\":\"VJzy6aKJSVKwcfjIFBPXxw\"},\"1\":{\"stage\":\"FAILURE\",\"reason\":\"disk full\",\"node\":\"VJzy6aKJSVKwcfjIFBPXxw\"}}}}}]}"
+
+        minimalBody =
+          "{\"snapshots\":[{\"snapshot\":\"snap-2\",\"repository\":\"repo-1\",\"uuid\":\"def-456\",\"state\":\"SUCCESS\",\"include_global_state\":false,\"shards_stats\":{\"initializing\":0,\"started\":0,\"finalizing\":0,\"done\":2,\"failed\":0,\"total\":2}}]}"
+
+    it "parses a full in-progress status response" $
+      case parseEither parseJSON =<< eitherDecode inProgressBody :: Either String SSs of
+        Right (SSs [status]) -> do
+          snapshotStatusSnapshot status `shouldBe` SnapshotName "snap-1"
+          snapshotStatusRepository status `shouldBe` SnapshotRepoName "repo-1"
+          snapshotStatusUuid status `shouldBe` "abc-123"
+          snapshotStatusState status `shouldBe` SnapshotStarted
+          snapshotStatusIncludeGlobalState status `shouldBe` True
+          snapShardStatsTotal (snapshotStatusShardsStats status) `shouldBe` 2
+          HM.keys (snapshotStatusIndices status) `shouldBe` ["index-1"]
+        other -> expectationFailure ("expected singleton SnapshotStatus list, got " <> show other)
+
+    it "captures the FAILURE shard stage and reason field" $
+      case parseEither parseJSON =<< eitherDecode inProgressBody :: Either String SSs of
+        Right (SSs [status]) -> do
+          let indices = snapshotStatusIndices status
+              Just indexStatus = HM.lookup "index-1" indices
+              Just failedShard = HM.lookup "1" (sisShards indexStatus)
+          snapShardStatusStage failedShard `shouldBe` ShardSnapshotFailure
+          snapShardStatusReason failedShard `shouldBe` Just "disk full"
+        other -> expectationFailure ("expected singleton SnapshotStatus list, got " <> show other)
+
+    it "parses a minimal completed snapshot status" $
+      case parseEither parseJSON =<< eitherDecode minimalBody :: Either String SSs of
+        Right (SSs [status]) -> do
+          snapshotStatusState status `shouldBe` SnapshotSuccess
+          snapshotStatusIndices status `shouldBe` mempty
+          snapshotStatusStats status `shouldBe` Nothing
+        other -> expectationFailure ("expected minimal parse, got " <> show other)
+
+    it "rejects an invalid shard stage token" $ do
+      let bad =
+            "{\"snapshot\":\"s\",\"repository\":\"r\",\"uuid\":\"u\",\"state\":\"SUCCESS\",\"shards_stats\":{\"initializing\":0,\"started\":0,\"finalizing\":0,\"done\":0,\"failed\":0,\"total\":0},\"indices\":{\"i\":{\"shards_stats\":{\"initializing\":0,\"started\":0,\"finalizing\":0,\"done\":0,\"failed\":0,\"total\":0},\"shards\":{\"0\":{\"stage\":\"BOGUS\"}}}}}"
+      case parseEither parseJSON =<< eitherDecode bad :: Either String SnapshotStatus of
+        Left _ -> return ()
+        Right v -> expectationFailure ("expected stage parsing failure, got " <> show v)
 
   describe "Snapshot repos" $ do
     it "always parses all snapshot repos API" $
@@ -92,6 +137,24 @@ spec = do
                   | otherwise -> expectationFailure (show snap)
                 [] -> expectationFailure "There were no snapshots"
                 snaps -> expectationFailure ("Expected 1 snapshot but got" <> show (length snaps))
+
+    it "can fetch shard-level status of a completed snapshot" $
+      when' canSnapshot $
+        withTestEnv $ do
+          let r1n = SnapshotRepoName "bloodhound-repo1"
+          withSnapshotRepo r1n $ \_ -> do
+            let s1n = SnapshotName "example-snapshot"
+            withSnapshot r1n s1n $ do
+              res <- performBHRequest $ getSnapshotStatus r1n s1n
+              liftIO $ case res of
+                [status]
+                  | snapshotStatusSnapshot status == s1n
+                      && snapshotStatusRepository status == r1n
+                      && snapshotStatusState status == SnapshotSuccess ->
+                      return ()
+                  | otherwise -> expectationFailure (show status)
+                [] -> expectationFailure "There were no snapshot statuses"
+                statuses -> expectationFailure ("Expected 1 status but got" <> show (length statuses))
 
   describe "Snapshot restore" $ do
     it "can restore a snapshot that we create" $

@@ -137,6 +137,7 @@ module Database.Bloodhound.Common.Client
     -- *** Snapshots
     createSnapshot,
     getSnapshots,
+    getSnapshotStatus,
     deleteSnapshot,
 
     -- *** Restoring Snapshots
@@ -322,6 +323,11 @@ createSnapshot repoName snapName settings = performBHRequest $ Requests.createSn
 -- | Get info about known snapshots given a pattern and repo name.
 getSnapshots :: (MonadBH m) => SnapshotRepoName -> SnapshotSelection -> m [SnapshotInfo]
 getSnapshots repoName sel = performBHRequest $ Requests.getSnapshots repoName sel
+
+-- | Get detailed shard-level status of a snapshot. Use this rather than
+-- 'getSnapshots' to monitor in-progress snapshots.
+getSnapshotStatus :: (MonadBH m) => SnapshotRepoName -> SnapshotName -> m [SnapshotStatus]
+getSnapshotStatus repoName snapName = performBHRequest $ Requests.getSnapshotStatus repoName snapName
 
 -- | Delete a snapshot. Cancels if it is running.
 deleteSnapshot :: (MonadBH m) => SnapshotRepoName -> SnapshotName -> m Acknowledged

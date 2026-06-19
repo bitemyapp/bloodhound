@@ -120,6 +120,7 @@ module Database.Bloodhound.Common.Requests
     -- *** Snapshots
     createSnapshot,
     getSnapshots,
+    getSnapshotStatus,
     deleteSnapshot,
 
     -- *** Restoring Snapshots
@@ -161,6 +162,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Request Utilities
     encodeBulkOperations,
     encodeBulkOperation,
+    SSs (..),
     indexQueryString,
 
     -- * BHResponse-handling tools
@@ -343,6 +345,27 @@ instance FromJSON SIs where
   parseJSON = withObject "Collection of SnapshotInfo" parse
     where
       parse o = SIs <$> o .: "snapshots"
+
+-- | Get detailed status of in-progress (or completed) snapshots. Use
+-- this rather than 'getSnapshots' when you need shard-level progress
+-- (files copied, sizes, stages) for monitoring non-blocking snapshot
+-- workflows.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/get-snapshot-status-api.html>)
+getSnapshotStatus ::
+  SnapshotRepoName ->
+  SnapshotName ->
+  BHRequest StatusDependant [SnapshotStatus]
+getSnapshotStatus (SnapshotRepoName repoName) (SnapshotName snapName) =
+  unSSs <$> get ["_snapshot", repoName, snapName, "_status"]
+
+newtype SSs = SSs {unSSs :: [SnapshotStatus]}
+  deriving newtype (Eq, Show)
+
+instance FromJSON SSs where
+  parseJSON = withObject "Collection of SnapshotStatus" parse
+    where
+      parse o = SSs <$> o .: "snapshots"
 
 -- | Delete a snapshot. Cancels if it is running.
 deleteSnapshot :: SnapshotRepoName -> SnapshotName -> BHRequest StatusIndependant Acknowledged

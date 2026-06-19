@@ -15,7 +15,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     RestoreRenamePattern (..),
     RestoreRenameToken (..),
     SnapshotCreateSettings (..),
+    SnapshotFileCounts (..),
     SnapshotInfo (..),
+    SnapshotIndexStatus (..),
     SnapshotNodeVerification (..),
     SnapshotPattern (..),
     SnapshotRepo (..),
@@ -28,7 +30,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotRestoreSettings (..),
     SnapshotSelection (..),
     SnapshotShardFailure (..),
+    SnapshotShardStage (..),
+    SnapshotShardStats (..),
+    SnapshotShardStatus (..),
     SnapshotState (..),
+    SnapshotStats (..),
+    SnapshotStatus (..),
     SnapshotVerification (..),
     defaultSnapshotCreateSettings,
     defaultSnapshotRepoUpdateSettings,
@@ -79,6 +86,35 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotShardFailureNodeIdLens,
     snapshotShardFailureReasonLens,
     snapshotShardFailureShardIdLens,
+    snapshotFileCountsFileCountLens,
+    snapshotFileCountsSizeInBytesLens,
+    snapshotShardStatsInitializingLens,
+    snapshotShardStatsStartedLens,
+    snapshotShardStatsFinalizingLens,
+    snapshotShardStatsDoneLens,
+    snapshotShardStatsFailedLens,
+    snapshotShardStatsTotalLens,
+    snapshotStatsIncrementalLens,
+    snapshotStatsTotalLens,
+    snapshotStatsProcessedLens,
+    snapshotStatsStartTimeLens,
+    snapshotStatsTimeLens,
+    snapshotShardStatusStageLens,
+    snapshotShardStatusStatsLens,
+    snapshotShardStatusNodeLens,
+    snapshotShardStatusReasonLens,
+    snapshotShardStatusDescriptionLens,
+    snapshotIndexStatusShardStatsLens,
+    snapshotIndexStatusStatsLens,
+    snapshotIndexStatusShardsLens,
+    snapshotStatusSnapshotLens,
+    snapshotStatusRepositoryLens,
+    snapshotStatusUuidLens,
+    snapshotStatusStateLens,
+    snapshotStatusIncludeGlobalStateLens,
+    snapshotStatusShardsStatsLens,
+    snapshotStatusStatsLens,
+    snapshotStatusIndicesLens,
     restoreRenamePatternLens,
     restoreIndexSettingsOverrideReplicasLens,
   )
@@ -628,3 +664,289 @@ instance ToJSON RestoreIndexSettings where
 
 restoreIndexSettingsOverrideReplicasLens :: Lens' RestoreIndexSettings (Maybe ReplicaCount)
 restoreIndexSettingsOverrideReplicasLens = lens restoreOverrideReplicas (\x y -> x {restoreOverrideReplicas = y})
+
+-- ----------------------------------------------------------------------------
+-- Snapshot status (GET /_snapshot/{repository}/{snapshot}/_status)
+-- ----------------------------------------------------------------------------
+
+-- | File count and total size for a snapshot, shard, or index. Appears in
+-- 'SnapshotStats' under @incremental@, @total@, and @processed@.
+data SnapshotFileCounts = SnapshotFileCounts
+  { sfcFileCount :: Int,
+    sfcSizeInBytes :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotFileCounts where
+  parseJSON = withObject "SnapshotFileCounts" parse
+    where
+      parse o =
+        SnapshotFileCounts
+          <$> o
+            .: "file_count"
+          <*> o
+            .: "size_in_bytes"
+
+snapshotFileCountsFileCountLens :: Lens' SnapshotFileCounts Int
+snapshotFileCountsFileCountLens = lens sfcFileCount (\x y -> x {sfcFileCount = y})
+
+snapshotFileCountsSizeInBytesLens :: Lens' SnapshotFileCounts Int
+snapshotFileCountsSizeInBytesLens = lens sfcSizeInBytes (\x y -> x {sfcSizeInBytes = y})
+
+-- | Counts of shards in each stage of the snapshot process. Present at
+-- the snapshot, per-index, and (when summed) per-shard level.
+data SnapshotShardStats = SnapshotShardStats
+  { snapShardStatsInitializing :: Int,
+    snapShardStatsStarted :: Int,
+    snapShardStatsFinalizing :: Int,
+    snapShardStatsDone :: Int,
+    snapShardStatsFailed :: Int,
+    snapShardStatsTotal :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotShardStats where
+  parseJSON = withObject "SnapshotShardStats" parse
+    where
+      parse o =
+        SnapshotShardStats
+          <$> o
+            .: "initializing"
+          <*> o
+            .: "started"
+          <*> o
+            .: "finalizing"
+          <*> o
+            .: "done"
+          <*> o
+            .: "failed"
+          <*> o
+            .: "total"
+
+snapshotShardStatsInitializingLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsInitializingLens = lens snapShardStatsInitializing (\x y -> x {snapShardStatsInitializing = y})
+
+snapshotShardStatsStartedLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsStartedLens = lens snapShardStatsStarted (\x y -> x {snapShardStatsStarted = y})
+
+snapshotShardStatsFinalizingLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsFinalizingLens = lens snapShardStatsFinalizing (\x y -> x {snapShardStatsFinalizing = y})
+
+snapshotShardStatsDoneLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsDoneLens = lens snapShardStatsDone (\x y -> x {snapShardStatsDone = y})
+
+snapshotShardStatsFailedLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsFailedLens = lens snapShardStatsFailed (\x y -> x {snapShardStatsFailed = y})
+
+snapshotShardStatsTotalLens :: Lens' SnapshotShardStats Int
+snapshotShardStatsTotalLens = lens snapShardStatsTotal (\x y -> x {snapShardStatsTotal = y})
+
+-- | File/size bookkeeping for a snapshot, index, or shard. @processed@
+-- is only present while the snapshot is running.
+data SnapshotStats = SnapshotStats
+  { ssStatsIncremental :: Maybe SnapshotFileCounts,
+    ssStatsTotal :: Maybe SnapshotFileCounts,
+    ssStatsProcessed :: Maybe SnapshotFileCounts,
+    ssStatsStartTime :: Maybe UTCTime,
+    ssStatsTime :: Maybe NominalDiffTime
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotStats where
+  parseJSON = withObject "SnapshotStats" parse
+    where
+      parse o =
+        SnapshotStats
+          <$> o
+            .:? "incremental"
+          <*> o
+            .:? "total"
+          <*> o
+            .:? "processed"
+          <*> (fmap posixMS <$> o .:? "start_time_in_millis")
+          <*> (fmap unMS <$> o .:? "time_in_millis")
+
+snapshotStatsIncrementalLens :: Lens' SnapshotStats (Maybe SnapshotFileCounts)
+snapshotStatsIncrementalLens = lens ssStatsIncremental (\x y -> x {ssStatsIncremental = y})
+
+snapshotStatsTotalLens :: Lens' SnapshotStats (Maybe SnapshotFileCounts)
+snapshotStatsTotalLens = lens ssStatsTotal (\x y -> x {ssStatsTotal = y})
+
+snapshotStatsProcessedLens :: Lens' SnapshotStats (Maybe SnapshotFileCounts)
+snapshotStatsProcessedLens = lens ssStatsProcessed (\x y -> x {ssStatsProcessed = y})
+
+snapshotStatsStartTimeLens :: Lens' SnapshotStats (Maybe UTCTime)
+snapshotStatsStartTimeLens = lens ssStatsStartTime (\x y -> x {ssStatsStartTime = y})
+
+snapshotStatsTimeLens :: Lens' SnapshotStats (Maybe NominalDiffTime)
+snapshotStatsTimeLens = lens ssStatsTime (\x y -> x {ssStatsTime = y})
+
+-- | Stage of an individual shard snapshot. Reported in
+-- 'SnapshotShardStatus'. Note that the failed-stage token is @FAILURE@,
+-- which differs from the top-level 'SnapshotState' (where the failed
+-- state is @FAILED@).
+data SnapshotShardStage
+  = ShardSnapshotDone
+  | ShardSnapshotStarted
+  | ShardSnapshotInit
+  | ShardSnapshotFinalize
+  | ShardSnapshotFailure
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotShardStage where
+  parseJSON = withText "SnapshotShardStage" parse
+    where
+      parse "DONE" = return ShardSnapshotDone
+      parse "STARTED" = return ShardSnapshotStarted
+      parse "INIT" = return ShardSnapshotInit
+      parse "FINALIZE" = return ShardSnapshotFinalize
+      parse "FAILURE" = return ShardSnapshotFailure
+      parse t = fail ("Invalid snapshot shard stage " <> T.unpack t)
+
+-- | Per-shard status inside 'SnapshotIndexStatus'. @snapShardStatusNode@
+-- is the node ID running the shard snapshot; @snapShardStatusReason@ is
+-- set when the shard failed; @snapShardStatusDescription@ is set when
+-- the shard's stats are missing (typically because the node left the
+-- cluster mid-snapshot).
+data SnapshotShardStatus = SnapshotShardStatus
+  { snapShardStatusStage :: SnapshotShardStage,
+    snapShardStatusStats :: Maybe SnapshotStats,
+    snapShardStatusNode :: Maybe FullNodeId,
+    snapShardStatusReason :: Maybe Text,
+    snapShardStatusDescription :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotShardStatus where
+  parseJSON = withObject "SnapshotShardStatus" parse
+    where
+      parse o =
+        SnapshotShardStatus
+          <$> o
+            .: "stage"
+          <*> o
+            .:? "stats"
+          <*> (fmap FullNodeId <$> o .:? "node")
+          <*> o
+            .:? "reason"
+          <*> o
+            .:? "description"
+
+snapshotShardStatusStageLens :: Lens' SnapshotShardStatus SnapshotShardStage
+snapshotShardStatusStageLens = lens snapShardStatusStage (\x y -> x {snapShardStatusStage = y})
+
+snapshotShardStatusStatsLens :: Lens' SnapshotShardStatus (Maybe SnapshotStats)
+snapshotShardStatusStatsLens = lens snapShardStatusStats (\x y -> x {snapShardStatusStats = y})
+
+snapshotShardStatusNodeLens :: Lens' SnapshotShardStatus (Maybe FullNodeId)
+snapshotShardStatusNodeLens = lens snapShardStatusNode (\x y -> x {snapShardStatusNode = y})
+
+snapshotShardStatusReasonLens :: Lens' SnapshotShardStatus (Maybe Text)
+snapshotShardStatusReasonLens = lens snapShardStatusReason (\x y -> x {snapShardStatusReason = y})
+
+snapshotShardStatusDescriptionLens :: Lens' SnapshotShardStatus (Maybe Text)
+snapshotShardStatusDescriptionLens = lens snapShardStatusDescription (\x y -> x {snapShardStatusDescription = y})
+
+-- | Per-index status inside 'SnapshotStatus'. @sisShards@ is keyed by
+-- shard ID (an unparsed 'Text' since ES encodes shard numbers as JSON
+-- object keys).
+data SnapshotIndexStatus = SnapshotIndexStatus
+  { sisShardStats :: SnapshotShardStats,
+    sisStats :: Maybe SnapshotStats,
+    sisShards :: HM.HashMap Text SnapshotShardStatus
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotIndexStatus where
+  parseJSON = withObject "SnapshotIndexStatus" parse
+    where
+      parse o =
+        SnapshotIndexStatus
+          <$> o
+            .: "shards_stats"
+          <*> o
+            .:? "stats"
+          <*> o
+            .:? "shards"
+            .!= mempty
+
+snapshotIndexStatusShardStatsLens :: Lens' SnapshotIndexStatus SnapshotShardStats
+snapshotIndexStatusShardStatsLens = lens sisShardStats (\x y -> x {sisShardStats = y})
+
+snapshotIndexStatusStatsLens :: Lens' SnapshotIndexStatus (Maybe SnapshotStats)
+snapshotIndexStatusStatsLens = lens sisStats (\x y -> x {sisStats = y})
+
+snapshotIndexStatusShardsLens :: Lens' SnapshotIndexStatus (HM.HashMap Text SnapshotShardStatus)
+snapshotIndexStatusShardsLens = lens sisShards (\x y -> x {sisShards = y})
+
+-- | Detailed status of a snapshot as returned by
+-- @GET /_snapshot/{repository}/{snapshot}/_status@. Carries shard-level
+-- progress (files snapshotted, sizes, stages) needed to monitor
+-- non-blocking snapshot workflows. Has some overlap with 'SnapshotInfo'
+-- but the @/_status@ endpoint is the canonical source for in-flight
+-- snapshots.
+data SnapshotStatus = SnapshotStatus
+  { snapshotStatusSnapshot :: SnapshotName,
+    snapshotStatusRepository :: SnapshotRepoName,
+    snapshotStatusUuid :: Text,
+    snapshotStatusState :: SnapshotState,
+    snapshotStatusIncludeGlobalState :: Bool,
+    snapshotStatusShardsStats :: SnapshotShardStats,
+    snapshotStatusStats :: Maybe SnapshotStats,
+    snapshotStatusIndices :: HM.HashMap Text SnapshotIndexStatus
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotStatus where
+  parseJSON = withObject "SnapshotStatus" parse
+    where
+      parse o =
+        SnapshotStatus
+          <$> o
+            .: "snapshot"
+          <*> o
+            .: "repository"
+          <*> o
+            .: "uuid"
+          <*> o
+            .: "state"
+          <*> o
+            .:? "include_global_state"
+            .!= False
+          <*> o
+            .: "shards_stats"
+          <*> o
+            .:? "stats"
+          <*> o
+            .:? "indices"
+            .!= mempty
+
+snapshotStatusSnapshotLens :: Lens' SnapshotStatus SnapshotName
+snapshotStatusSnapshotLens = lens snapshotStatusSnapshot (\x y -> x {snapshotStatusSnapshot = y})
+
+snapshotStatusRepositoryLens :: Lens' SnapshotStatus SnapshotRepoName
+snapshotStatusRepositoryLens = lens snapshotStatusRepository (\x y -> x {snapshotStatusRepository = y})
+
+snapshotStatusUuidLens :: Lens' SnapshotStatus Text
+snapshotStatusUuidLens = lens snapshotStatusUuid (\x y -> x {snapshotStatusUuid = y})
+
+snapshotStatusStateLens :: Lens' SnapshotStatus SnapshotState
+snapshotStatusStateLens = lens snapshotStatusState (\x y -> x {snapshotStatusState = y})
+
+snapshotStatusIncludeGlobalStateLens :: Lens' SnapshotStatus Bool
+snapshotStatusIncludeGlobalStateLens =
+  lens
+    snapshotStatusIncludeGlobalState
+    (\x y -> x {snapshotStatusIncludeGlobalState = y})
+
+snapshotStatusShardsStatsLens :: Lens' SnapshotStatus SnapshotShardStats
+snapshotStatusShardsStatsLens =
+  lens
+    snapshotStatusShardsStats
+    (\x y -> x {snapshotStatusShardsStats = y})
+
+snapshotStatusStatsLens :: Lens' SnapshotStatus (Maybe SnapshotStats)
+snapshotStatusStatsLens = lens snapshotStatusStats (\x y -> x {snapshotStatusStats = y})
+
+snapshotStatusIndicesLens :: Lens' SnapshotStatus (HM.HashMap Text SnapshotIndexStatus)
+snapshotStatusIndicesLens = lens snapshotStatusIndices (\x y -> x {snapshotStatusIndices = y})
