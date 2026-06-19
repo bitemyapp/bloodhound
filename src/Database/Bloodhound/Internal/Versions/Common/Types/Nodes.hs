@@ -60,6 +60,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     PluginName (..),
     ShardResult (..),
     ShardsResult (..),
+    ThreadCount (..),
     ThreadPool (..),
     ThreadPoolSize (..),
     ThreadPoolType (..),
@@ -441,6 +442,16 @@ data NodeSelector
   | -- | NodeAttrName can be a pattern, e.g. rack*. The value can too.
     NodeByAttribute NodeAttrName Text
   deriving stock (Eq, Show)
+
+-- | Number of hot threads to identify for the
+-- @GET /_nodes/hot_threads@ endpoint. Maps to the @threads@ URI
+-- parameter (default 3 server-side).
+--
+-- The constructor is intentionally permissive: the server rejects
+-- non-positive values with a @400@, so callers wanting compile-time
+-- validation should add a smart constructor at the call site.
+newtype ThreadCount = ThreadCount {threadCount :: Int}
+  deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
 
 nodeSelectorNodeByNamePrism :: Prism' NodeSelector NodeName
 nodeSelectorNodeByNamePrism = prism NodeByName extract

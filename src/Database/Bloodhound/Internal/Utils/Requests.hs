@@ -1,9 +1,18 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module Database.Bloodhound.Internal.Utils.Requests where
 
-import Data.Aeson
+import Data.Aeson (FromJSON, eitherDecode)
 import qualified Data.ByteString.Lazy.Char8 as L
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
 import Database.Bloodhound.Internal.Client.BHRequest
+import Database.Bloodhound.Internal.Utils.Imports (showText)
+import Network.HTTP.Client (responseBody, responseStatus)
 import qualified Network.HTTP.Types.Method as NHTM
+import qualified Network.HTTP.Types.Status as NHTS
 import Prelude hiding (filter, head)
 
 delete ::
@@ -44,3 +53,56 @@ post ::
   L.ByteString ->
   BHRequest contextualized body
 post = mkFullRequest NHTM.methodPost
+
+-- | Like 'get', but for endpoints that return a non-JSON, plain-text body
+-- (e.g. @GET /_nodes/hot_threads@). The response body is decoded as
+-- UTF-8 'Text'. Unlike 'get', this helper is pinned to 'StatusDependant'
+-- because the parser branches on the HTTP status code. On non-2xx
+-- responses, the body is first parsed as a JSON 'EsError' (ES error
+-- format); if that also fails, a synthetic 'EsError' is produced
+-- carrying the HTTP status code and the (length-bounded) raw body.
+getText ::
+  Endpoint ->
+  BHRequest StatusDependant Text
+getText endpoint =
+  BHRequest
+    { bhRequestMethod = NHTM.methodGet,
+      bhRequestEndpoint = endpoint,
+      bhRequestBody = Nothing,
+      bhRequestQueryStrings = [],
+      bhRequestParser = parseTextBody
+    }
+
+-- | Parser used by 'getText'. Decodes the raw body as UTF-8 'Text' on
+-- success (leniently — invalid byte sequences become U+FFFD rather
+-- than throwing, since the body is a diagnostic report) and routes
+-- non-2xx responses through the standard 'EsError' path, falling back
+-- to a status-only error carrying a bounded prefix of the raw body
+-- when the body is not JSON.
+parseTextBody ::
+  BHResponse parsingContext Text ->
+  Either EsProtocolException (ParsedEsResponse Text)
+parseTextBody resp
+  | isSuccess resp =
+      Right (Right (TE.decodeUtf8With lenientDecode strictBody))
+  | otherwise =
+      case eitherDecode body of
+        Right e -> Right (Left e)
+        Left aesonErr ->
+          Right $
+            Left $
+              EsError
+                { errorStatus = Just statusCode,
+                  errorMessage =
+                    "Non-2xx ("
+                      <> showText statusCode
+                      <> ") with non-JSON body (aeson: "
+                      <> T.pack aesonErr
+                      <> "): "
+                      <> T.take maxErrorBodyPrefix (TE.decodeUtf8With lenientDecode strictBody)
+                }
+  where
+    body = responseBody (getResponse resp)
+    strictBody = L.toStrict body
+    statusCode = NHTS.statusCode (responseStatus (getResponse resp))
+    maxErrorBodyPrefix = 512

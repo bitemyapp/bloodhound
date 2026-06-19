@@ -187,6 +187,7 @@ module Database.Bloodhound.Common.Client
     -- ** Nodes
     getNodesInfo,
     getNodesStats,
+    getNodesHotThreads,
 
     -- ** Cluster
     getClusterHealth,
@@ -267,6 +268,7 @@ import Control.Monad
 import Control.Monad.Catch
 import Data.Aeson
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Text (Text)
 import qualified Data.Text.Encoding as T
 import Data.Time.Clock
 import qualified Data.Vector as V
@@ -409,6 +411,13 @@ getNodesInfo sel = performBHRequest $ Requests.getNodesInfo sel
 
 getNodesStats :: (MonadBH m) => NodeSelection -> m NodesStats
 getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
+
+-- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
+-- (high-CPU diagnostic). See 'Requests.getNodesHotThreads' for the
+-- semantics of the @Maybe 'NodeSelector'@ and @Maybe 'ThreadCount'@
+-- parameters.
+getNodesHotThreads :: (MonadBH m) => Maybe NodeSelector -> Maybe ThreadCount -> m Text
+getNodesHotThreads mSel mThreadCount = performBHRequest $ Requests.getNodesHotThreads mSel mThreadCount
 
 getClusterHealth :: (MonadBH m) => m ClusterHealth
 getClusterHealth = performBHRequest Requests.getClusterHealth

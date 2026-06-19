@@ -155,6 +155,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Nodes
     getNodesInfo,
     getNodesStats,
+    getNodesHotThreads,
 
     -- ** Cluster
     getClusterHealth,
@@ -459,6 +460,34 @@ getNodesStats sel =
     selToSeg (NodeByFullNodeId (FullNodeId i)) = i
     selToSeg (NodeByHost (Server s)) = s
     selToSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
+
+-- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
+-- (the first diagnostic tool for high CPU). The response is plain text,
+-- not JSON, so the body is returned verbatim as 'Text'.
+--
+-- * @Nothing@ selector → @GET /_nodes/hot_threads@ (server picks a node).
+-- * @Just sel@ → @GET /_nodes/{seg}/hot_threads@ restricted to that node.
+-- * @Just n@ thread count → @?threads=n@ query parameter.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>)
+getNodesHotThreads ::
+  Maybe NodeSelector ->
+  Maybe ThreadCount ->
+  BHRequest StatusDependant Text
+getNodesHotThreads mSel mThreadCount =
+  getText $ endpoint `withQueries` queries
+  where
+    endpoint = case mSel of
+      Nothing -> ["_nodes", "hot_threads"]
+      Just sel -> ["_nodes", nodeSelectorSeg sel, "hot_threads"]
+    queries =
+      catMaybes
+        [ ("threads",) . Just . showText . threadCount <$> mThreadCount
+        ]
+    nodeSelectorSeg (NodeByName (NodeName n)) = n
+    nodeSelectorSeg (NodeByFullNodeId (FullNodeId i)) = i
+    nodeSelectorSeg (NodeByHost (Server s)) = s
+    nodeSelectorSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 
 getClusterHealth :: BHRequest StatusDependant ClusterHealth
 getClusterHealth = getClusterHealthWith defaultClusterHealthOptions
