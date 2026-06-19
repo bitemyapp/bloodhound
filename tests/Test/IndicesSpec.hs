@@ -373,6 +373,18 @@ spec = do
         (resp, _) <- performBHRequest $ keepBHResponse $ flushIndex testIndex
         liftIO $ validateStatus resp 200
 
+  describe "Index cache clearing" $ do
+    it "returns a successful response upon clearing the cache" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        (resp, _) <- performBHRequest $ keepBHResponse $ clearIndexCache testIndex
+        liftIO $ validateStatus resp 200
+    it "parses the {_shards: ...} envelope into ShardsResult" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        ShardsResult shardResult <- performBHRequest $ clearIndexCache testIndex
+        liftIO $ shardsSuccessful shardResult `shouldSatisfy` (>= 0)
+
   -- ------------------------------------------------------------------ --
   -- createIndexOptions: body fields + URI params (bloodhound-04f.7.11) --
   -- ------------------------------------------------------------------ --

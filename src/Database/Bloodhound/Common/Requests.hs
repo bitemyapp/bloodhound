@@ -24,6 +24,7 @@ module Database.Bloodhound.Common.Requests
     createIndexOptionsParams,
     createIndexWith,
     flushIndex,
+    clearIndexCache,
     deleteIndex,
     updateIndexSettings,
     getIndexSettings,
@@ -712,6 +713,25 @@ createIndexOptionsParams opts =
 flushIndex :: IndexName -> BHRequest StatusDependant ShardResult
 flushIndex indexName =
   post [unIndexName indexName, "_flush"] emptyBody
+
+-- | 'clearIndexCache' clears the caches (query, fielddata, request)
+-- for a single index. Wraps @POST \/\<index\>\/_cache\/clear@.
+--
+-- Uses 'ShardsResult' (the @{\"_shards\": {...}}@ envelope), not
+-- 'ShardResult' like the neighbouring 'flushIndex', because the
+-- ES\/OS response wraps the shard stats in a top-level @_shards@
+-- key. Only @?fielddata@, @?query@, @?request@ for selective
+-- clearing are not yet exposed.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clearcache.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/clear-cache/>.
+--
+-- @since 0.26.0.0
+clearIndexCache :: IndexName -> BHRequest StatusDependant ShardsResult
+clearIndexCache indexName =
+  post [unIndexName indexName, "_cache", "clear"] emptyBody
 
 -- | 'deleteIndex' will delete an index given a 'Server' and an 'IndexName'.
 --
