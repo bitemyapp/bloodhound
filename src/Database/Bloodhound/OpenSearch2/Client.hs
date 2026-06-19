@@ -9,6 +9,7 @@ module Database.Bloodhound.OpenSearch2.Client
     openPointInTime,
     closePointInTime,
     deleteISMPolicy,
+    addISMPolicy,
     putISMPolicy,
   )
 where
@@ -109,6 +110,15 @@ putISMPolicy ::
   ISMPolicy ->
   m (ParsedEsResponse PutISMPolicyResponse)
 putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId policy
+
+-- | 'addISMPolicy' applies an existing ISM policy to an index.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#add-policy>
+addISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  PolicyId ->
+  IndexName ->
+  m (ParsedEsResponse AddISMPolicyResponse)
+addISMPolicy policyId indexName = performBHRequest $ Requests.addISMPolicy policyId indexName
 
 -- | 'deleteISMPolicy' deletes an ISM policy by id.
 -- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the

@@ -273,3 +273,191 @@ spec = do
             Left e ->
               errorMessage e `shouldSatisfy` Text.isInfixOf "not found"
             Right _ -> expectationFailure "Expected Left, got Right"
+
+  describe "ISM AddISMPolicyResponse JSON decoding" $ do
+    -- Realistic success body for POST /_plugins/_ism/add/{index}:
+    --   {"updated_indices": N, "failures": false, "failed_indices": []}
+    -- See https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy
+    let successBody =
+          LBS.pack
+            "{ \"updated_indices\": 1, \"failures\": false, \"failed_indices\": [] }"
+
+    it "decodes OpenSearch1 success body" $ do
+      let decoded = decode successBody :: Maybe OS1.Types.AddISMPolicyResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1.Types.addISMPolicyResponseUpdatedIndices r `shouldBe` 1
+      OS1.Types.addISMPolicyResponseFailures r `shouldBe` False
+      OS1.Types.addISMPolicyResponseFailedIndices r `shouldBe` []
+
+    it "decodes OpenSearch2 success body" $ do
+      let decoded = decode successBody :: Maybe OS2.Types.AddISMPolicyResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS2.Types.addISMPolicyResponseUpdatedIndices r `shouldBe` 1
+      OS2.Types.addISMPolicyResponseFailures r `shouldBe` False
+
+    it "decodes OpenSearch3 success body" $ do
+      let decoded = decode successBody :: Maybe OS3.Types.AddISMPolicyResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS3.Types.addISMPolicyResponseUpdatedIndices r `shouldBe` 1
+      OS3.Types.addISMPolicyResponseFailures r `shouldBe` False
+
+    it "decodes a body without failed_indices as empty list" $ do
+      let body =
+            LBS.pack
+              "{ \"updated_indices\": 0, \"failures\": false }"
+      let decoded = decode body :: Maybe OS1.Types.AddISMPolicyResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1.Types.addISMPolicyResponseFailedIndices r `shouldBe` []
+
+    it "decodes a failure body with one failed index" $ do
+      let body =
+            LBS.pack $
+              unlines
+                [ "{",
+                  "  \"updated_indices\": 0,",
+                  "  \"failures\": true,",
+                  "  \"failed_indices\": [",
+                  "    {",
+                  "      \"index_name\": \"missing-index\",",
+                  "      \"index_uuid\": null,",
+                  "      \"reason\": \"index missing\"",
+                  "    }",
+                  "  ]",
+                  "}"
+                ]
+      let decoded = decode body :: Maybe OS1.Types.AddISMPolicyResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1.Types.addISMPolicyResponseFailures r `shouldBe` True
+      OS1.Types.addISMPolicyResponseFailedIndices r `shouldSatisfy` (not . null)
+      let firstFailure = head (OS1.Types.addISMPolicyResponseFailedIndices r)
+      OS1.Types.ismFailedIndexName firstFailure `shouldBe` "missing-index"
+      OS1.Types.ismFailedIndexUuid firstFailure `shouldBe` Nothing
+      OS1.Types.ismFailedIndexReason firstFailure `shouldBe` "index missing"
+
+    it "rejects a body with non-boolean failures" $ do
+      let malformed =
+            LBS.pack
+              "{ \"updated_indices\": 0, \"failures\": \"yes\", \"failed_indices\": [] }"
+      let result = parseEither parseJSON =<< eitherDecode malformed :: Either String OS1.Types.AddISMPolicyResponse
+      result `shouldSatisfy` isLeft
+
+    it "round-trips OpenSearch1 decode -> encode -> decode" $ do
+      let Just (r1 :: OS1.Types.AddISMPolicyResponse) =
+            decode
+              ( LBS.pack
+                  "{ \"updated_indices\": 2, \"failures\": false, \"failed_indices\": [] }"
+              )
+      let reencoded = encode r1
+      let decodedAgain = decode reencoded :: Maybe OS1.Types.AddISMPolicyResponse
+      decodedAgain `shouldBe` Just r1
+
+    it "round-trips a populated failed_indices list through encode -> decode" $ do
+      -- Exercises the ToJSON/FromJSON of ISMFailedIndex (including the
+      -- Nothing index_uuid path) that the empty-list round-trip above
+      -- does not touch.
+      let body =
+            LBS.pack $
+              unlines
+                [ "{",
+                  "  \"updated_indices\": 0,",
+                  "  \"failures\": true,",
+                  "  \"failed_indices\": [",
+                  "    {",
+                  "      \"index_name\": \"foo\",",
+                  "      \"index_uuid\": null,",
+                  "      \"reason\": \"already managed\"",
+                  "    }",
+                  "  ]",
+                  "}"
+                ]
+      let Just (r1 :: OS1.Types.AddISMPolicyResponse) = decode body
+      let reencoded = encode r1
+      let Just r2 = decode reencoded :: Maybe OS1.Types.AddISMPolicyResponse
+      r2 `shouldBe` r1
+      OS1.Types.ismFailedIndexUuid (head (OS1.Types.addISMPolicyResponseFailedIndices r2)) `shouldBe` Nothing
+
+  describe "ISM AddISMPolicy API" $ do
+    -- POST /_plugins/_ism/add/{index} attaches an existing policy to a fresh
+    -- index. We PUT a unique policy, create a unique index, then call
+    -- addISMPolicy and assert updated_indices >= 1 with no failures. Cleanup
+    -- deletes the index; the policy is left in place (PUT 409s on duplicate ids
+    -- and DELETE 404s on missing ids, so unique names keep the test
+    -- idempotent, matching the existing Put/Delete ISM policy tests above).
+    os1It <- runIO os1OnlyIT
+    os1It "adds an ISM policy to an index (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_add_policy_os1_" <> suffix
+        let Right indexName = mkIndexName $ Text.pack $ "bloodhound_test_add_index_os1_" <> suffix
+        _ <- OS1.Client.putISMPolicy policyId os1SamplePolicy
+        _ <- performBHRequest $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) indexName
+        resp <- OS1.Client.addISMPolicy policyId indexName
+        _ <- performBHRequest $ deleteIndex indexName
+        liftIO $
+          case resp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              OS1.Types.addISMPolicyResponseUpdatedIndices r `shouldSatisfy` (>= 1)
+              OS1.Types.addISMPolicyResponseFailures r `shouldBe` False
+              OS1.Types.addISMPolicyResponseFailedIndices r `shouldBe` []
+
+    os2It <- runIO os2OnlyIT
+    os2It "adds an ISM policy to an index (OpenSearch 2)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_add_policy_os2_" <> suffix
+        let Right indexName = mkIndexName $ Text.pack $ "bloodhound_test_add_index_os2_" <> suffix
+        _ <- OS2.Client.putISMPolicy policyId os2SamplePolicy
+        _ <- performBHRequest $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) indexName
+        resp <- OS2.Client.addISMPolicy policyId indexName
+        _ <- performBHRequest $ deleteIndex indexName
+        liftIO $
+          case resp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              OS2.Types.addISMPolicyResponseUpdatedIndices r `shouldSatisfy` (>= 1)
+              OS2.Types.addISMPolicyResponseFailures r `shouldBe` False
+              OS2.Types.addISMPolicyResponseFailedIndices r `shouldBe` []
+
+    os3It <- runIO os3OnlyIT
+    os3It "adds an ISM policy to an index (OpenSearch 3)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_add_policy_os3_" <> suffix
+        let Right indexName = mkIndexName $ Text.pack $ "bloodhound_test_add_index_os3_" <> suffix
+        _ <- OS3.Client.putISMPolicy policyId os3SamplePolicy
+        _ <- performBHRequest $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) indexName
+        resp <- OS3.Client.addISMPolicy policyId indexName
+        _ <- performBHRequest $ deleteIndex indexName
+        liftIO $
+          case resp of
+            Left e -> expectationFailure ("Expected Right, got: " <> show e)
+            Right r -> do
+              OS3.Types.addISMPolicyResponseUpdatedIndices r `shouldSatisfy` (>= 1)
+              OS3.Types.addISMPolicyResponseFailures r `shouldBe` False
+              OS3.Types.addISMPolicyResponseFailedIndices r `shouldBe` []
+
+    -- Adding a non-existent policy to an index yields 404 with an EsError
+    -- message mentioning the missing policy, rather than a 200 with
+    -- failures=true. We pin the message rather than just `isLeft` so a future
+    -- regression that surfaces an unrelated Left (network blip, JSON parse
+    -- bug) does not silently pass.
+    os1It <- runIO os1OnlyIT
+    os1It "returns Left when adding a non-existent ISM policy (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_add_missing_os1_" <> suffix
+        let Right indexName = mkIndexName $ Text.pack $ "bloodhound_test_add_missing_idx_os1_" <> suffix
+        _ <- performBHRequest $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) indexName
+        resp <- OS1.Client.addISMPolicy policyId indexName
+        _ <- performBHRequest $ deleteIndex indexName
+        liftIO $
+          case resp of
+            Left e ->
+              errorMessage e `shouldSatisfy` Text.isInfixOf "policy"
+            Right _ -> expectationFailure "Expected Left, got Right"
