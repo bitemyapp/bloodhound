@@ -10,6 +10,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     openPointInTime,
     closePointInTime,
     esql,
+    getDataStreams,
     putInferenceEndpoint,
     runInference,
   )
@@ -20,6 +21,7 @@ import Data.Aeson
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
+import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
 import qualified Database.Bloodhound.ElasticSearch9.Requests as Requests9
 import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
@@ -175,3 +177,20 @@ knnSearch indexName knnQuery search =
   where
     endpoint = mkEndpoint [unIndexName indexName, "_search"]
     searchWithKnn = search {knnBody = Just [knnQuery]}
+
+-- | 'getDataStreams' lists data streams. The wire format is identical
+-- across ES 7.x, 8.x and 9.x, so the ES7 request builder is reused
+-- verbatim.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream@ returns every data
+--   stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}@ returns
+--   only the named data streams.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+getDataStreams ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  m [DataStreamInfo]
+getDataStreams = performBHRequest . Requests7.getDataStreams

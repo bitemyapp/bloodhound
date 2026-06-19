@@ -10,15 +10,20 @@
 --
 -- Defines the request/response shapes for ES Data Streams ('DataStream',
 -- 'DataStreamName', 'DataStreamStatus', 'DataStreamTimestampField',
--- 'DataStreamIndex', 'GetDataStreamsResponse').
+-- 'DataStreamIndex', 'GetDataStreamsResponse'). 'DataStreamInfo' is a
+-- type alias for 'DataStream' matching the naming used by the
+-- @GET /_data_stream@ endpoint (see 'Database.Bloodhound.ElasticSearch7.Client.getDataStreams').
 --
--- These types are reachable via "Database.Bloodhound.ElasticSearch7.Types"
--- but no client functions exist yet. Full Data Streams API coverage (PUT,
--- POST, GET, HEAD, DELETE, _stats, _migrate, _promote, lifecycle) is
--- tracked in bead @bloodhound-ief@.
+-- The wire format for Data Streams is identical across ES 7.x, 8.x and
+-- 9.x, so these types are re-exported unchanged from
+-- "Database.Bloodhound.ElasticSearch8.Types" and
+-- "Database.Bloodhound.ElasticSearch9.Types". Full Data Streams API
+-- coverage (PUT, POST, HEAD, DELETE, _stats, _migrate, _promote,
+-- lifecycle) is tracked in bead @bloodhound-ief@.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
   ( DataStreamName (..),
     DataStream (..),
+    DataStreamInfo,
     DataStreamStatus (..),
     DataStreamTimestampField (..),
     DataStreamIndex (..),
@@ -123,6 +128,12 @@ instance ToJSON DataStream where
         "ilm_policy" .= dataStreamIlmPolicy,
         "hidden" .= dataStreamHidden
       ]
+
+-- | Convenience alias for 'DataStream' matching the @GET /_data_stream@
+-- response vocabulary (each entry in the @data_streams@ array is an
+-- \"info\" record for one stream). The two names refer to the same type
+-- and are interchangeable.
+type DataStreamInfo = DataStream
 
 newtype GetDataStreamsResponse = GetDataStreamsResponse
   { dataStreams :: [DataStream]

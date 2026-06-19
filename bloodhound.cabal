@@ -158,6 +158,7 @@ test-suite bloodhound-tests
       Test.CountSpec
       Test.DocumentOptionsSpec
       Test.DocumentsSpec
+      Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
       Test.HighlightsSpec
       Test.ILMSpec

@@ -6,10 +6,12 @@ module Database.Bloodhound.ElasticSearch7.Requests
   ( module Reexport,
     openPointInTime,
     closePointInTime,
+    getDataStreams,
   )
 where
 
 import Data.Aeson
+import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.ElasticSearch7.Types
@@ -45,3 +47,37 @@ closePointInTime ::
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_pit"] (encode q)
+
+-- $dataStreams
+--
+-- /Data Streams/ are the recommended way to model time-series and
+-- append-only data in Elasticsearch 7.x, 8.x and 9.x. The wire format is
+-- identical across all three versions, so the request builder lives
+-- here and is re-exported by the ES8 and ES9 client modules.
+
+-- | 'getDataStreams' lists data streams.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream@ returns every data
+--   stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}@ returns
+--   only the named data streams (comma-joined path segment, mirroring
+--   the @GET /_ilm/policy/{id}@ multi-id convention).
+--
+-- The response is wrapped in a @data_streams@ array, so the body
+-- decoder unwraps 'GetDataStreamsResponse' and returns a flat list of
+-- 'DataStreamInfo' (a type alias for 'DataStream').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+getDataStreams ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant [DataStreamInfo]
+getDataStreams mDataStreamNames =
+  dataStreams <$> get @StatusDependant endpoint
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream"]
+      Just [] -> ["_data_stream"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest))]
+    renderDataStreamName (DataStreamName dsName) = dsName

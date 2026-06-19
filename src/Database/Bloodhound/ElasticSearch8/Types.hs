@@ -60,5 +60,6 @@ module Database.Bloodhound.ElasticSearch8.Types
 where
 
 import Database.Bloodhound.Common.Types as Reexport
+import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference

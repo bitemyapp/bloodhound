@@ -56,6 +56,11 @@
   - breaking: `IndexDocumentSettings` gains 7 fields. All positional `IndexDocumentSettings vc jr` constructions must switch to record-update against `defaultIndexDocumentSettings` (which is now record-syntax internally for forwards compatibility).
   - feat: extract shared `OpType` and `RefreshPolicy` modules (`Database.Bloodhound.Internal.Versions.Common.Types.OpType` / `.Refresh`) for reuse across Index / Update / Bulk / Reindex APIs. Both are re-exported from `Database.Bloodhound.Common.Types`.
   - breaking (soft): `Reindex.ReindexOpType` is now a deprecated type alias for `OpType`. Existing imports of `ReindexOpType(..)` keep working through the alias; the constructors `OpCreate` / `OpIndex` are unchanged. New code should use `OpType` directly.
+- bd-pull (bead: bloodhound-04f.5.2.3)
+  - feat: add `getDataStreams` for the `GET /_data_stream` and `GET /_data_stream/{a,b,c}` endpoints. Accepts `Maybe [DataStreamName]` where `Nothing` or `Just []` lists all data streams and `Just [a,b,c]` filters by comma-joined name. Returns `[DataStreamInfo]`.
+  - feat: add `DataStreamInfo` as a type alias for the existing `DataStream` type, matching the @GET /_data_stream@ response vocabulary without breaking callers of `DataStream`.
+  - feat: re-export the Data Stream types (`DataStreamName`, `DataStream`, `DataStreamInfo`, `DataStreamStatus`, `DataStreamTimestampField`, `DataStreamIndex`, `GetDataStreamsResponse`, plus lenses) from `Database.Bloodhound.ElasticSearch8.Types` and `Database.Bloodhound.ElasticSearch9.Types`. The wire format is identical across ES 7.x/8.x/9.x, so the types stay defined in `Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream` and are re-exported unchanged.
+  - feat: `getDataStreams` is exported from all three ES client modules (`Database.Bloodhound.ElasticSearch7.Client`, `.ElasticSearch8.Client`, `.ElasticSearch9.Client`); the ES8/ES9 client functions delegate to the shared ES7 request builder.
 
 
 

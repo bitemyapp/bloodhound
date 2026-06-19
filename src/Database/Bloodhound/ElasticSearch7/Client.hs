@@ -8,6 +8,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    getDataStreams,
   )
 where
 
@@ -98,3 +99,20 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
+
+-- | 'getDataStreams' lists data streams. The wire format is identical
+-- across ES 7.x, 8.x and 9.x, so this implementation is shared via the
+-- ES8 and ES9 client modules.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream@ returns every data
+--   stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}@ returns
+--   only the named data streams.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+getDataStreams ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [DataStreamName] ->
+  m [DataStreamInfo]
+getDataStreams = performBHRequest . Requests.getDataStreams
