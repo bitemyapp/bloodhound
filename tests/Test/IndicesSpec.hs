@@ -518,3 +518,45 @@ spec = do
               }
       (resp, _) <- resetIndexOpts opts
       liftIO $ validateStatus resp 200
+
+  describe "GET /{index}/_stats (getIndexStats)" $ do
+    it "returns stats for the requested index with typed docs and store" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+        _ <- performBHRequest $ refreshIndex testIndex
+        stats <- performBHRequest $ getIndexStats testIndex
+        liftIO $ shardsSuccessful (indexStatsShards stats) `shouldSatisfy` (>= 1)
+        case M.lookup testIndex (indexStatsIndices stats) of
+          Nothing -> liftIO $ expectationFailure "expected an entry for the test index"
+          Just entry -> do
+            let primaries = indexStatEntryPrimaries entry
+            case indexStatMetricsDocs primaries of
+              Nothing -> liftIO $ expectationFailure "expected primaries.docs to be present"
+              Just d -> liftIO $ indexStatDocsCount d `shouldSatisfy` (>= 1)
+            case indexStatMetricsStore (indexStatEntryTotal entry) of
+              Nothing -> liftIO $ expectationFailure "expected total.store to be present"
+              Just s -> liftIO $ indexStatStoreSizeInBytes s `shouldSatisfy` (>= 1)
+            -- The "other" blob must preserve the raw metrics object so
+            -- callers can navigate indexing/search/merge/etc. sections
+            -- that are not yet typed.
+            case indexStatMetricsOther primaries of
+              Object _ -> pure ()
+              other -> liftIO $ expectationFailure $ "expected metrics object, got " <> show other
+
+    it "exposes _shards and the index entry even on a fresh index" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        stats <- performBHRequest $ getIndexStats testIndex
+        liftIO $ M.member testIndex (indexStatsIndices stats) `shouldBe` True
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getIndexStats [qqIndexName|bloodhound-no-such-index-04f-2-8|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"

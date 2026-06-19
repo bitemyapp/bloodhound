@@ -34,7 +34,14 @@ module Database.Bloodhound.Common.Client
     updateIndexSettings,
     getIndexSettings,
     getIndex,
+    getIndexStats,
     IndexInfo (..),
+    IndexStats (..),
+    IndexStatEntry (..),
+    IndexStatAggregate (..),
+    IndexStatMetrics (..),
+    IndexStatDocs (..),
+    IndexStatStore (..),
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -485,6 +492,12 @@ getIndexSettings indexName = performBHRequest $ Requests.getIndexSettings indexN
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>).
 getIndex :: (MonadBH m) => IndexName -> m IndexInfo
 getIndex indexName = performBHRequest $ Requests.getIndex indexName
+
+-- | 'getIndexStats' returns statistics for a single index — the
+-- @GET \/\<index\>\/_stats@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+getIndexStats :: (MonadBH m) => IndexName -> m IndexStats
+getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
 
 -- | 'forceMergeIndex'
 --

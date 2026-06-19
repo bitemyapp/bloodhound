@@ -28,6 +28,7 @@ module Database.Bloodhound.Common.Requests
     updateIndexSettings,
     getIndexSettings,
     getIndex,
+    getIndexStats,
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -652,6 +653,17 @@ updateIndexSettings updates indexName =
 getIndexSettings :: IndexName -> BHRequest StatusDependant IndexSettingsSummary
 getIndexSettings indexName =
   get [unIndexName indexName, "_settings"]
+
+-- | 'getIndexStats' returns statistics for a single index — the
+-- @GET \/\<index\>\/_stats@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+-- The response covers indexing, search, get, merge, flush, refresh,
+-- query_cache, fielddata, docs, store, translog, segments and completion
+-- stats; only 'docs' and 'store' are typed on this first cut, the rest
+-- being preserved verbatim in 'indexStatMetricsOther'.
+getIndexStats :: IndexName -> BHRequest StatusDependant IndexStats
+getIndexStats indexName =
+  get [unIndexName indexName, "_stats"]
 
 -- | 'getIndex' fetches the full definition of a single index — its
 -- @aliases@, @mappings@ and @settings@ — in one request. Wraps the

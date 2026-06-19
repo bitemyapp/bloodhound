@@ -93,6 +93,13 @@ endpoints:
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html
 
+    index-stats:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getIndexStats
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html
+      note: "Hybrid typing — docs/store typed, other metric sections kept as raw Value (bloodhound-04f.2.8)"
+
     get-settings:
       status: implemented
       location: Database.Bloodhound.Common.Client:getIndexSettings

@@ -142,6 +142,32 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     rolloverResponseDryRunLens,
     rolloverResponseConditionsLens,
 
+    -- * Index Stats
+    IndexStats (..),
+    IndexStatAggregate (..),
+    IndexStatEntry (..),
+    IndexStatMetrics (..),
+    IndexStatDocs (..),
+    IndexStatStore (..),
+
+    -- * Index Stats Optics
+    indexStatsShardsLens,
+    indexStatsAllLens,
+    indexStatsIndicesLens,
+    indexStatAggregatePrimariesLens,
+    indexStatAggregateTotalLens,
+    indexStatEntryUuidLens,
+    indexStatEntryHealthLens,
+    indexStatEntryStatusLens,
+    indexStatEntryPrimariesLens,
+    indexStatEntryTotalLens,
+    indexStatMetricsDocsLens,
+    indexStatMetricsStoreLens,
+    indexStatMetricsOtherLens,
+    indexStatDocsCountLens,
+    indexStatDocsDeletedLens,
+    indexStatStoreSizeInBytesLens,
+
     -- * Utils
     jsonObject,
   )
@@ -1669,3 +1695,213 @@ jsonObject x =
   case toJSON x of
     Object o -> o
     e -> error $ "Expected Object, but got " <> show e
+
+-- * Index Stats
+
+--
+-- Response shape for @GET \/\<index\>\/_stats@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+--
+-- The endpoint returns an enormous payload (indexing, search, get, merge,
+-- flush, refresh, query_cache, fielddata, docs, store, translog, segments,
+-- completion, ...). On this first cut only the universally useful 'docs'
+-- and 'store' sub-objects are typed; everything else is preserved verbatim
+-- in 'indexStatMetricsOther' so callers can navigate it with aeson while
+-- later beads promote individual sections to typed records.
+
+-- | Top-level envelope of the @GET \/\<index\>\/_stats@ response. Carries
+-- the shard result, an optional @_all@ rollup (present when the server
+-- aggregates the requested indices) and the per-index entries keyed by
+-- index name.
+data IndexStats = IndexStats
+  { indexStatsShards :: ShardResult,
+    indexStatsAll :: Maybe IndexStatAggregate,
+    indexStatsIndices :: M.Map IndexName IndexStatEntry
+  }
+  deriving stock (Eq, Show)
+
+indexStatsShardsLens :: Lens' IndexStats ShardResult
+indexStatsShardsLens = lens indexStatsShards (\x y -> x {indexStatsShards = y})
+
+indexStatsAllLens :: Lens' IndexStats (Maybe IndexStatAggregate)
+indexStatsAllLens = lens indexStatsAll (\x y -> x {indexStatsAll = y})
+
+indexStatsIndicesLens :: Lens' IndexStats (M.Map IndexName IndexStatEntry)
+indexStatsIndicesLens = lens indexStatsIndices (\x y -> x {indexStatsIndices = y})
+
+-- | The @_all@ rollup returned when the server aggregates multiple
+-- indices (or a single one) into one summary. Lacks the per-index
+-- @uuid@, @health@ and @status@ fields.
+data IndexStatAggregate = IndexStatAggregate
+  { indexStatAggregatePrimaries :: IndexStatMetrics,
+    indexStatAggregateTotal :: IndexStatMetrics
+  }
+  deriving stock (Eq, Show)
+
+indexStatAggregatePrimariesLens :: Lens' IndexStatAggregate IndexStatMetrics
+indexStatAggregatePrimariesLens =
+  lens indexStatAggregatePrimaries (\x y -> x {indexStatAggregatePrimaries = y})
+
+indexStatAggregateTotalLens :: Lens' IndexStatAggregate IndexStatMetrics
+indexStatAggregateTotalLens =
+  lens indexStatAggregateTotal (\x y -> x {indexStatAggregateTotal = y})
+
+-- | Per-index entry inside 'indexStatsIndices'. Carries the index's
+-- metadata (@uuid@, @health@, @status@) alongside the @primaries@ and
+-- @total@ metric blocks.
+data IndexStatEntry = IndexStatEntry
+  { indexStatEntryUuid :: Maybe Text,
+    indexStatEntryHealth :: Maybe Text,
+    indexStatEntryStatus :: Maybe Text,
+    indexStatEntryPrimaries :: IndexStatMetrics,
+    indexStatEntryTotal :: IndexStatMetrics
+  }
+  deriving stock (Eq, Show)
+
+indexStatEntryUuidLens :: Lens' IndexStatEntry (Maybe Text)
+indexStatEntryUuidLens = lens indexStatEntryUuid (\x y -> x {indexStatEntryUuid = y})
+
+indexStatEntryHealthLens :: Lens' IndexStatEntry (Maybe Text)
+indexStatEntryHealthLens = lens indexStatEntryHealth (\x y -> x {indexStatEntryHealth = y})
+
+indexStatEntryStatusLens :: Lens' IndexStatEntry (Maybe Text)
+indexStatEntryStatusLens = lens indexStatEntryStatus (\x y -> x {indexStatEntryStatus = y})
+
+indexStatEntryPrimariesLens :: Lens' IndexStatEntry IndexStatMetrics
+indexStatEntryPrimariesLens =
+  lens indexStatEntryPrimaries (\x y -> x {indexStatEntryPrimaries = y})
+
+indexStatEntryTotalLens :: Lens' IndexStatEntry IndexStatMetrics
+indexStatEntryTotalLens =
+  lens indexStatEntryTotal (\x y -> x {indexStatEntryTotal = y})
+
+-- | A metric block (either @primaries@ or @total@). The @docs@ and
+-- @store@ sub-objects are typed; every other section (indexing, search,
+-- merge, flush, refresh, query_cache, fielddata, segments, translog,
+-- completion, ...) is preserved verbatim in 'indexStatMetricsOther'.
+--
+-- Note: @docs@ and @store@ appear both as typed fields and verbatim
+-- inside 'indexStatMetricsOther' (which captures the whole original
+-- object). The typed copies are authoritative; the verbatim copy exists
+-- so callers can navigate any not-yet-typed section without waiting for
+-- a follow-up bead to promote it.
+data IndexStatMetrics = IndexStatMetrics
+  { indexStatMetricsDocs :: Maybe IndexStatDocs,
+    indexStatMetricsStore :: Maybe IndexStatStore,
+    indexStatMetricsOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+indexStatMetricsDocsLens :: Lens' IndexStatMetrics (Maybe IndexStatDocs)
+indexStatMetricsDocsLens = lens indexStatMetricsDocs (\x y -> x {indexStatMetricsDocs = y})
+
+indexStatMetricsStoreLens :: Lens' IndexStatMetrics (Maybe IndexStatStore)
+indexStatMetricsStoreLens = lens indexStatMetricsStore (\x y -> x {indexStatMetricsStore = y})
+
+indexStatMetricsOtherLens :: Lens' IndexStatMetrics Value
+indexStatMetricsOtherLens = lens indexStatMetricsOther (\x y -> x {indexStatMetricsOther = y})
+
+-- | @docs@ sub-object: live document count and deleted document count.
+data IndexStatDocs = IndexStatDocs
+  { indexStatDocsCount :: Word64,
+    indexStatDocsDeleted :: Word64
+  }
+  deriving stock (Eq, Show)
+
+indexStatDocsCountLens :: Lens' IndexStatDocs Word64
+indexStatDocsCountLens = lens indexStatDocsCount (\x y -> x {indexStatDocsCount = y})
+
+indexStatDocsDeletedLens :: Lens' IndexStatDocs Word64
+indexStatDocsDeletedLens = lens indexStatDocsDeleted (\x y -> x {indexStatDocsDeleted = y})
+
+-- | @store@ sub-object: physical store size in bytes.
+newtype IndexStatStore = IndexStatStore
+  { indexStatStoreSizeInBytes :: Word64
+  }
+  deriving stock (Eq, Show)
+
+indexStatStoreSizeInBytesLens :: Lens' IndexStatStore Word64
+indexStatStoreSizeInBytesLens =
+  lens indexStatStoreSizeInBytes (\x y -> x {indexStatStoreSizeInBytes = y})
+
+instance FromJSON IndexStats where
+  parseJSON = withObject "IndexStats" $ \o -> do
+    shards <- o .:? "_shards" .!= defaultShardResult
+    mAll <- o .:? "_all"
+    mIndices <- o .:? "indices"
+    indices <- maybe (pure M.empty) parseIndicesMap mIndices
+    pure $ IndexStats shards mAll indices
+
+-- | 'ShardResult' with every field zeroed out. Returned when the server
+-- omits @_shards@ (e.g. some OpenSearch versions for single-index stats).
+defaultShardResult :: ShardResult
+defaultShardResult = ShardResult 0 0 0 0
+
+instance FromJSON IndexStatAggregate where
+  parseJSON = withObject "IndexStatAggregate" parse
+    where
+      parse o =
+        IndexStatAggregate
+          <$> parseOrDefault (o .:? "primaries")
+          <*> parseOrDefault (o .:? "total")
+
+instance FromJSON IndexStatEntry where
+  parseJSON = withObject "IndexStatEntry" parse
+    where
+      parse o =
+        IndexStatEntry
+          <$> o .:? "uuid"
+          <*> o .:? "health"
+          <*> o .:? "status"
+          <*> parseOrDefault (o .:? "primaries")
+          <*> parseOrDefault (o .:? "total")
+
+-- | Parse a metric block. 'indexStatMetricsOther' captures the full
+-- original object so callers can navigate any section beyond @docs@ and
+-- @store@ without waiting for a typed model.
+instance FromJSON IndexStatMetrics where
+  parseJSON = withObject "IndexStatMetrics" parse
+    where
+      parse o =
+        IndexStatMetrics
+          <$> o .:? "docs"
+          <*> o .:? "store"
+          <*> pure (Object o)
+
+instance FromJSON IndexStatDocs where
+  parseJSON = withObject "IndexStatDocs" parse
+    where
+      parse o =
+        IndexStatDocs
+          <$> o .:? "count" .!= 0
+          <*> o .:? "deleted" .!= 0
+
+instance FromJSON IndexStatStore where
+  parseJSON = withObject "IndexStatStore" parse
+    where
+      parse o = IndexStatStore <$> o .:? "size_in_bytes" .!= 0
+
+-- | Parse the @indices@ map of an 'IndexStats' response. The keys are
+-- index names echoed back by the server; they are parsed through
+-- 'IndexName'\'s 'FromJSON' instance (i.e. 'mkIndexNameSystem', the
+-- lenient validator that accepts hidden indices like @.kibana@), matching
+-- the behaviour of 'IndexInfo' and 'FieldMappingResponse'. Truly invalid
+-- names still fail the parse, which is the desired behaviour.
+parseIndicesMap :: Value -> Parser (M.Map IndexName IndexStatEntry)
+parseIndicesMap = withObject "IndexStats.indices" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      ixn <- parseJSON (toJSON k)
+      entry <- parseJSON v
+      pure (ixn, entry)
+
+-- | Parse an optional @primaries@\/@total@ metric block. Missing or null
+-- yields an empty 'IndexStatMetrics' — the fields are documented but not
+-- guaranteed for every index state (e.g. closed indices).
+parseOrDefault :: Parser (Maybe Value) -> Parser IndexStatMetrics
+parseOrDefault p = do
+  mv <- p
+  case mv of
+    Just v@(Object _) -> parseJSON v
+    _ -> pure (IndexStatMetrics Nothing Nothing emptyObject)
