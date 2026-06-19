@@ -52,13 +52,21 @@ module Database.Bloodhound.Common.Requests
     -- ** Documents
     indexDocument,
     updateDocument,
+    updateDocumentWith,
     updateByQuery,
+    updateByQueryWith,
     getDocument,
+    getDocumentWith,
     getDocuments,
+    getDocumentsWith,
     getDocumentsMulti,
+    getDocumentsMultiWith,
     documentExists,
     deleteDocument,
     deleteByQuery,
+    deleteByQueryWith,
+    getDocumentOptionsParams,
+    byQueryOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
     DeletedDocumentsRetries (..),
@@ -738,6 +746,11 @@ indexDocument indexName cfg document (DocId docId) =
 
 -- | 'updateDocument' provides a way to perform an partial update of a
 -- an already indexed document.
+--
+-- Sends the @{\"doc\": …}@ body shape only. For script-driven updates,
+-- upserts, @doc_as_upsert@ or @scripted_upsert@, use 'updateDocumentWith'
+-- with an 'UpdateBody' constructed via 'mkUpdateScript' (or the
+-- 'UpdateScript' constructor directly).
 updateDocument ::
   (ToJSON patch) =>
   IndexName ->
@@ -746,10 +759,27 @@ updateDocument ::
   DocId ->
   BHRequest StatusDependant IndexedDocument
 updateDocument indexName cfg patch (DocId docId) =
+  updateDocumentWith indexName cfg (mkUpdateDoc (encodeDocument cfg patch)) (DocId docId)
+
+-- | Like 'updateDocument' but accepts the full 'UpdateBody' union,
+-- supporting both @{\"doc\": …}@ (partial-document) and
+-- @{\"script\": …}@ (script-driven, with optional upsert and
+-- @scripted_upsert@) wire shapes. The 'IndexDocumentSettings' argument
+-- still supplies the URI-level parameters (@if_seq_no@, @refresh@,
+-- @op_type@, …) shared with the Index API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update.html docs-update>.
+updateDocumentWith ::
+  IndexName ->
+  IndexDocumentSettings ->
+  UpdateBody ->
+  DocId ->
+  BHRequest StatusDependant IndexedDocument
+updateDocumentWith indexName cfg body (DocId docId) =
   post endpoint (encode body)
   where
     endpoint = [unIndexName indexName, "_update", docId] `withQueries` indexQueryString cfg (DocId docId)
-    body = object ["doc" .= encodeDocument cfg patch]
 
 updateByQuery ::
   (FromJSON a) =>
@@ -757,10 +787,24 @@ updateByQuery ::
   Query ->
   Maybe Script ->
   BHRequest StatusDependant a
-updateByQuery indexName q mScript =
+updateByQuery = updateByQueryWith defaultByQueryOptions
+
+-- | Like 'updateByQuery' but accepts 'ByQueryOptions' carrying the
+-- URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-query-params docs-update-by-query>.
+-- 'defaultByQueryOptions' makes this byte-for-byte equivalent to
+-- 'updateByQuery'.
+updateByQueryWith ::
+  (FromJSON a) =>
+  ByQueryOptions ->
+  IndexName ->
+  Query ->
+  Maybe Script ->
+  BHRequest StatusDependant a
+updateByQueryWith opts indexName q mScript =
   post endpoint (encode body)
   where
-    endpoint = [unIndexName indexName, "_update_by_query"]
+    endpoint = [unIndexName indexName, "_update_by_query"] `withQueries` byQueryOptionsParams opts
     body = Object $ ("query" .= q) <> scriptObject
     scriptObject :: X.KeyMap Value
     scriptObject = case toJSON mScript of
@@ -858,9 +902,22 @@ deleteDocument indexName (DocId docId) =
 -- >>> let query = TermQuery (Term "user" "bitemyapp") Nothing
 -- >>> _ <- runBH' $ deleteDocument testIndex query
 deleteByQuery :: IndexName -> Query -> BHRequest StatusDependant DeletedDocuments
-deleteByQuery indexName query =
-  post [unIndexName indexName, "_delete_by_query"] (encode body)
+deleteByQuery = deleteByQueryWith defaultByQueryOptions
+
+-- | Like 'deleteByQuery' but accepts 'ByQueryOptions' carrying the
+-- URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-api-query-params docs-delete-by-query>.
+-- 'defaultByQueryOptions' makes this byte-for-byte equivalent to
+-- 'deleteByQuery'.
+deleteByQueryWith ::
+  ByQueryOptions ->
+  IndexName ->
+  Query ->
+  BHRequest StatusDependant DeletedDocuments
+deleteByQueryWith opts indexName query =
+  post endpoint (encode body)
   where
+    endpoint = [unIndexName indexName, "_delete_by_query"] `withQueries` byQueryOptionsParams opts
     body = object ["query" .= query]
 
 -- | 'bulk' uses
@@ -1003,25 +1060,62 @@ encodeBulkOperation (BulkCreateEncoding indexName (DocId docId) encoding meta) =
 --
 -- >>> yourDoc <- runBH' $ getDocument testIndex (DocId "1")
 getDocument :: (FromJSON a) => IndexName -> DocId -> BHRequest StatusIndependant (EsResult a)
-getDocument indexName (DocId docId) =
-  get [unIndexName indexName, "_doc", docId]
+getDocument = getDocumentWith defaultGetDocumentOptions
+
+-- | Like 'getDocument' but accepts 'GetDocumentOptions' carrying the
+-- URI-level parameters (@_source@, @_source_includes@\/@_source_excludes@,
+-- @stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
+-- @version@, @version_type@). 'defaultGetDocumentOptions' makes this
+-- byte-for-byte equivalent to 'getDocument'.
+getDocumentWith ::
+  (FromJSON a) =>
+  GetDocumentOptions ->
+  IndexName ->
+  DocId ->
+  BHRequest StatusIndependant (EsResult a)
+getDocumentWith opts indexName (DocId docId) =
+  get ([unIndexName indexName, "_doc", docId] `withQueries` getDocumentOptionsParams opts)
 
 getDocuments ::
   (FromJSON a) =>
   IndexName ->
   [DocId] ->
   BHRequest StatusIndependant (MultiGetResponse a)
-getDocuments indexName docIds =
-  post [unIndexName indexName, "_mget"] (encode body)
+getDocuments = getDocumentsWith defaultGetDocumentOptions
+
+-- | Like 'getDocuments' but accepts 'GetDocumentOptions' applied at the
+-- URI level to every requested document. For per-document source
+-- filtering, build the 'MultiGet' body directly (with
+-- 'multiGetDocSource'\/'multiGetDocStoredFields' on each 'MultiGetDoc')
+-- and use 'getDocumentsMultiWith'.
+getDocumentsWith ::
+  (FromJSON a) =>
+  GetDocumentOptions ->
+  IndexName ->
+  [DocId] ->
+  BHRequest StatusIndependant (MultiGetResponse a)
+getDocumentsWith opts indexName docIds =
+  post endpoint (encode body)
   where
-    body = MultiGet $ map (MultiGetDoc Nothing) docIds
+    endpoint = [unIndexName indexName, "_mget"] `withQueries` getDocumentOptionsParams opts
+    body = MultiGet $ map mkMultiGetDoc docIds
 
 getDocumentsMulti ::
   (FromJSON a) =>
   MultiGet ->
   BHRequest StatusIndependant (MultiGetResponse a)
-getDocumentsMulti body =
-  post ["_mget"] (encode body)
+getDocumentsMulti = getDocumentsMultiWith defaultGetDocumentOptions
+
+-- | Like 'getDocumentsMulti' but accepts 'GetDocumentOptions' applied at
+-- the URI level. Per-document @_source@\/@stored_fields@ filtering is
+-- carried by the 'MultiGetDoc' records inside the 'MultiGet' body.
+getDocumentsMultiWith ::
+  (FromJSON a) =>
+  GetDocumentOptions ->
+  MultiGet ->
+  BHRequest StatusIndependant (MultiGetResponse a)
+getDocumentsMultiWith opts body =
+  post (["_mget"] `withQueries` getDocumentOptionsParams opts) (encode body)
 
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =

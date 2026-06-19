@@ -190,3 +190,163 @@ spec =
               liftIO $ isSuccess resp `shouldBe` False
             Left e ->
               liftIO $ errorStatus e `shouldBe` Just 400
+
+    describe "GetDocumentOptions URI params" $ do
+      it "_source=false returns a found document with no source" $
+        withTestEnv $ do
+          _ <- insertData
+          let opts = defaultGetDocumentOptions {gdoSource = Just False}
+          result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "1")
+          -- With _source=false, ES omits the _source key. The parser
+          -- therefore cannot build an EsResultFound, so foundResult is
+          -- Nothing even though the document exists (HTTP 200, _id set).
+          liftIO $ getSource result `shouldBe` Nothing
+
+      it "_source=true preserves the full source (byte-identical to default)" $
+        withTestEnv $ do
+          _ <- insertData
+          let opts = defaultGetDocumentOptions {gdoSource = Just True}
+          result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "1")
+          liftIO $ getSource result `shouldBe` Just exampleTweet
+
+      it "defaultGetDocumentOptions matches the parameterless getDocument" $
+        withTestEnv $ do
+          _ <- insertData
+          withOpts <- performBHRequest $ getDocumentWith @Tweet defaultGetDocumentOptions testIndex (DocId "1")
+          withoutOpts <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
+          liftIO $ getSource withOpts `shouldBe` getSource withoutOpts
+
+      it "routing param targets a routed document" $
+        withTestEnv $ do
+          resetIndex
+          let routed = defaultIndexDocumentSettings {idsJoinRelation = Just (ParentDocument (FieldName "reply_join") (RelationName "message"))}
+          _ <- performBHRequest $ putMapping @Value testIndex ConversationMapping
+          _ <- performBHRequest $ indexDocument testIndex routed exampleTweet (DocId "rt-1")
+          -- Without routing, the GET would miss the shard; with the
+          -- matching routing it must find the document.
+          let opts = defaultGetDocumentOptions {gdoRouting = Just "rt-1"}
+          result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "rt-1")
+          liftIO $ foundResult result `shouldSatisfy` isJust
+
+    describe "ByQueryOptions URI params" $ do
+      it "updateByQueryWith accepts conflicts=proceed + slices=auto" $
+        withTestEnv $ do
+          _ <- insertData
+          _ <- insertExtra
+          let query = TermQuery (Term "user" "bitemyapp") Nothing
+              script =
+                Script
+                  (Just (ScriptLanguage "painless"))
+                  (ScriptInline "ctx._source.age *= 2")
+                  Nothing
+              opts =
+                defaultByQueryOptions
+                  { bqoConflicts = Just ConflictsProceed,
+                    bqoWaitForCompletion = Just True,
+                    bqoSlices = Just SlicesAuto,
+                    bqoRefresh = Just RefreshTrue
+                  }
+          _ <- tryPerformBHRequest $ updateByQueryWith @Value opts testIndex query (Just script)
+          parsed <- searchTweets (mkSearch (Just query) Nothing)
+          case parsed of
+            Left e ->
+              liftIO $ expectationFailure ("updateByQueryWith failed: " <> show e)
+            Right sr -> do
+              let results = map (fmap age . hitSource) (hits (searchHits sr))
+              liftIO $
+                results `shouldBe` [Just $ age exampleTweet * 2, Just $ age tweetWithExtra * 2]
+
+      it "deleteByQueryWith respects max_docs=1" $
+        withTestEnv $ do
+          _ <- insertData
+          _ <- insertOther
+          let query = MatchAllQuery Nothing
+              opts = defaultByQueryOptions {bqoMaxDocs = Just 1, bqoRefresh = Just RefreshTrue}
+          _ <- tryPerformBHRequest $ deleteByQueryWith opts testIndex query
+          -- max_docs=1 should delete only one of the two documents.
+          let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
+          parsed <- searchTweets search
+          case parsed of
+            Left e ->
+              liftIO $ expectationFailure ("search after deleteByQueryWith failed: " <> show e)
+            Right sr ->
+              liftIO $ hitsTotal (searchHits sr) `shouldBe` HitsTotal 1 HTR_EQ
+
+      it "updateByQueryWith defaultByQueryOptions succeeds (equivalent to updateByQuery)" $
+        withTestEnv $ do
+          _ <- insertData
+          let query = TermQuery (Term "user" "bitemyapp") Nothing
+              script =
+                Script
+                  (Just (ScriptLanguage "painless"))
+                  (ScriptInline "ctx._source.age = 99")
+                  Nothing
+          res <- tryPerformBHRequest $ updateByQueryWith @Value defaultByQueryOptions testIndex query (Just script)
+          liftIO $ res `shouldSatisfy` isRight
+
+    describe "UpdateBody (updateDocumentWith)" $ do
+      it "UpdateDoc with doc_as_upsert=true creates a missing document" $
+        withTestEnv $ do
+          resetIndex
+          let body =
+                UpdateDoc
+                  { ubDoc = toJSON exampleTweet,
+                    ubDocAsUpsert = Just True
+                  }
+          res <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings body (DocId "upsert-1")
+          liftIO $ idxDocResult res `shouldBe` "created"
+          -- Verify the document was actually created with the supplied content.
+          fetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "upsert-1")
+          liftIO $ getSource fetched `shouldBe` Just exampleTweet
+
+      it "UpdateDoc without doc_as_upsert fails on a missing document" $
+        withTestEnv $ do
+          resetIndex
+          let body = mkUpdateDoc (toJSON (exampleTweet {user = "patched"}))
+          result <- tryEsError $ dispatch $ updateDocumentWith testIndex defaultIndexDocumentSettings body (DocId "no-upsert-1")
+          case result of
+            Right resp -> liftIO $ isSuccess resp `shouldBe` False
+            Left e -> liftIO $ errorStatus e `shouldBe` Just 404
+
+      it "UpdateScript modifies an existing document via painless" $
+        withTestEnv $ do
+          _ <- insertData
+          let script =
+                Script
+                  (Just (ScriptLanguage "painless"))
+                  (ScriptInline "ctx._source.age += 10")
+                  Nothing
+              body = mkUpdateScript script
+          _ <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings body (DocId "1")
+          fetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
+          liftIO $ (fmap age . getSource) fetched `shouldBe` Just (age exampleTweet + 10)
+
+      it "UpdateScript with upsert creates a missing document via script" $
+        withTestEnv $ do
+          resetIndex
+          let script =
+                Script
+                  (Just (ScriptLanguage "painless"))
+                  (ScriptInline "ctx._source.counter = 0")
+                  Nothing
+              body =
+                UpdateScript
+                  { ubScript = script,
+                    ubUpsert = Just (object ["counter" .= (0 :: Int)]),
+                    ubScriptedUpsert = Just True
+                  }
+          res <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings body (DocId "script-upsert-1")
+          liftIO $ idxDocResult res `shouldBe` "created"
+
+      it "updateDocument (legacy) remains byte-for-byte equivalent to updateDocumentWith (mkUpdateDoc)" $
+        withTestEnv $ do
+          _ <- insertData
+          -- Legacy path: updateDocument with a patch.
+          let patch = exampleTweet {user = "legacy"}
+          _ <- performBHRequest $ updateDocument testIndex defaultIndexDocumentSettings patch (DocId "1")
+          legacyFetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
+          -- Reset and try the With path with the same patch.
+          _ <- insertData
+          _ <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings (mkUpdateDoc (toJSON patch)) (DocId "1")
+          withFetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
+          liftIO $ getSource legacyFetched `shouldBe` getSource withFetched

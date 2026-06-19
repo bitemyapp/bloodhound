@@ -1,0 +1,325 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.DocumentOptionsSpec (spec) where
+
+import Data.Aeson (Value (..), encode, object, (.=))
+import Data.List (sort)
+import qualified Data.Text as T
+import Database.Bloodhound.Common.Types
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
+
+-- | Stable ordering for equality. The renderers preserve field-declaration
+-- order but tests should compare the set of params, not the order.
+normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+normalize = sort
+
+-- | Boolean helpers rendered as @true@/@false@ strings.
+boolTrue :: Maybe T.Text
+boolTrue = Just "true"
+
+boolFalse :: Maybe T.Text
+boolFalse = Just "false"
+
+spec :: Spec
+spec = do
+  describe "GetDocumentOptions URI param rendering" $ do
+    it "defaultGetDocumentOptions emits no params" $
+      getDocumentOptionsParams defaultGetDocumentOptions
+        `shouldBe` []
+
+    describe "_source" $ do
+      it "Just True renders as _source=true" $ do
+        let opts = defaultGetDocumentOptions {gdoSource = Just True}
+        getDocumentOptionsParams opts `shouldBe` [("_source", boolTrue)]
+      it "Just False renders as _source=false" $ do
+        let opts = defaultGetDocumentOptions {gdoSource = Just False}
+        getDocumentOptionsParams opts `shouldBe` [("_source", boolFalse)]
+
+    it "_source_includes renders verbatim" $ do
+      let opts = defaultGetDocumentOptions {gdoSourceIncludes = Just "metadata.*,name"}
+      getDocumentOptionsParams opts
+        `shouldBe` [("_source_includes", Just "metadata.*,name")]
+
+    it "_source_excludes renders verbatim" $ do
+      let opts = defaultGetDocumentOptions {gdoSourceExcludes = Just "internal.*"}
+      getDocumentOptionsParams opts
+        `shouldBe` [("_source_excludes", Just "internal.*")]
+
+    it "stored_fields renders verbatim" $ do
+      let opts = defaultGetDocumentOptions {gdoStoredFields = Just "user,location"}
+      getDocumentOptionsParams opts
+        `shouldBe` [("stored_fields", Just "user,location")]
+
+    it "preference renders verbatim" $ do
+      let opts = defaultGetDocumentOptions {gdoPreference = Just "_local"}
+      getDocumentOptionsParams opts
+        `shouldBe` [("preference", Just "_local")]
+
+    describe "realtime" $ do
+      it "Just True renders as realtime=true" $ do
+        let opts = defaultGetDocumentOptions {gdoRealtime = Just True}
+        getDocumentOptionsParams opts `shouldBe` [("realtime", boolTrue)]
+      it "Just False renders as realtime=false" $ do
+        let opts = defaultGetDocumentOptions {gdoRealtime = Just False}
+        getDocumentOptionsParams opts `shouldBe` [("realtime", boolFalse)]
+
+    describe "refresh" $ do
+      it "Just True renders as refresh=true" $ do
+        let opts = defaultGetDocumentOptions {gdoRefresh = Just True}
+        getDocumentOptionsParams opts `shouldBe` [("refresh", boolTrue)]
+      it "Just False renders as refresh=false" $ do
+        let opts = defaultGetDocumentOptions {gdoRefresh = Just False}
+        getDocumentOptionsParams opts `shouldBe` [("refresh", boolFalse)]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultGetDocumentOptions {gdoRouting = Just "user-42"}
+      getDocumentOptionsParams opts `shouldBe` [("routing", Just "user-42")]
+
+    it "version renders the Word64 as a decimal string" $ do
+      let opts = defaultGetDocumentOptions {gdoVersion = Just 7}
+      getDocumentOptionsParams opts `shouldBe` [("version", Just "7")]
+
+    describe "version_type" $ do
+      it "renders internal" $ do
+        let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeInternal}
+        getDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "internal")]
+      it "renders external_gt" $ do
+        let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeExternalGT}
+        getDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gt")]
+      it "renders external_gte" $ do
+        let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeExternalGTE}
+        getDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gte")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultGetDocumentOptions
+              { gdoSource = Just False,
+                gdoSourceIncludes = Just "a,b",
+                gdoSourceExcludes = Just "c",
+                gdoStoredFields = Just "s",
+                gdoPreference = Just "_local",
+                gdoRealtime = Just True,
+                gdoRefresh = Just False,
+                gdoRouting = Just "r",
+                gdoVersion = Just 9,
+                gdoVersionType = Just VersionTypeExternal
+              }
+      let rendered = getDocumentOptionsParams opts
+      length rendered `shouldBe` 10
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("_source", Just "false"),
+            ("_source_excludes", Just "c"),
+            ("_source_includes", Just "a,b"),
+            ("preference", Just "_local"),
+            ("realtime", Just "true"),
+            ("refresh", Just "false"),
+            ("routing", Just "r"),
+            ("stored_fields", Just "s"),
+            ("version", Just "9"),
+            ("version_type", Just "external")
+          ]
+
+  describe "ByQueryOptions URI param rendering" $ do
+    it "defaultByQueryOptions emits no params" $
+      byQueryOptionsParams defaultByQueryOptions
+        `shouldBe` []
+
+    describe "conflicts" $ do
+      it "ConflictsProceed renders as conflicts=proceed" $ do
+        let opts = defaultByQueryOptions {bqoConflicts = Just ConflictsProceed}
+        byQueryOptionsParams opts `shouldBe` [("conflicts", Just "proceed")]
+      it "ConflictsAbort renders as conflicts=abort" $ do
+        let opts = defaultByQueryOptions {bqoConflicts = Just ConflictsAbort}
+        byQueryOptionsParams opts `shouldBe` [("conflicts", Just "abort")]
+
+    describe "wait_for_completion" $ do
+      it "Just True renders as wait_for_completion=true" $ do
+        let opts = defaultByQueryOptions {bqoWaitForCompletion = Just True}
+        byQueryOptionsParams opts `shouldBe` [("wait_for_completion", boolTrue)]
+      it "Just False renders as wait_for_completion=false" $ do
+        let opts = defaultByQueryOptions {bqoWaitForCompletion = Just False}
+        byQueryOptionsParams opts `shouldBe` [("wait_for_completion", boolFalse)]
+
+    it "refresh renders via RefreshPolicy" $ do
+      let opts = defaultByQueryOptions {bqoRefresh = Just RefreshTrue}
+      byQueryOptionsParams opts `shouldBe` [("refresh", Just "true")]
+
+    it "timeout renders verbatim" $ do
+      let opts = defaultByQueryOptions {bqoTimeout = Just "5s"}
+      byQueryOptionsParams opts `shouldBe` [("timeout", Just "5s")]
+
+    it "scroll renders verbatim" $ do
+      let opts = defaultByQueryOptions {bqoScroll = Just "1m"}
+      byQueryOptionsParams opts `shouldBe` [("scroll", Just "1m")]
+
+    it "scroll_size renders as decimal" $ do
+      let opts = defaultByQueryOptions {bqoScrollSize = Just 500}
+      byQueryOptionsParams opts `shouldBe` [("scroll_size", Just "500")]
+
+    describe "slices" $ do
+      it "SlicesAuto renders as slices=auto" $ do
+        let opts = defaultByQueryOptions {bqoSlices = Just SlicesAuto}
+        byQueryOptionsParams opts `shouldBe` [("slices", Just "auto")]
+      it "SlicesCount n renders as slices=<n>" $ do
+        let opts = defaultByQueryOptions {bqoSlices = Just (SlicesCount 4)}
+        byQueryOptionsParams opts `shouldBe` [("slices", Just "4")]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultByQueryOptions {bqoRouting = Just "user-1"}
+      byQueryOptionsParams opts `shouldBe` [("routing", Just "user-1")]
+
+    it "max_docs renders as decimal" $ do
+      let opts = defaultByQueryOptions {bqoMaxDocs = Just 100}
+      byQueryOptionsParams opts `shouldBe` [("max_docs", Just "100")]
+
+    describe "request_cache" $ do
+      it "Just True renders as request_cache=true" $ do
+        let opts = defaultByQueryOptions {bqoRequestCache = Just True}
+        byQueryOptionsParams opts `shouldBe` [("request_cache", boolTrue)]
+      it "Just False renders as request_cache=false" $ do
+        let opts = defaultByQueryOptions {bqoRequestCache = Just False}
+        byQueryOptionsParams opts `shouldBe` [("request_cache", boolFalse)]
+
+    it "pipeline renders verbatim" $ do
+      let opts = defaultByQueryOptions {bqoPipeline = Just "my-pipe"}
+      byQueryOptionsParams opts `shouldBe` [("pipeline", Just "my-pipe")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultByQueryOptions
+              { bqoConflicts = Just ConflictsProceed,
+                bqoWaitForCompletion = Just True,
+                bqoRefresh = Just RefreshWaitFor,
+                bqoTimeout = Just "5s",
+                bqoScroll = Just "1m",
+                bqoScrollSize = Just 100,
+                bqoSlices = Just (SlicesCount 3),
+                bqoRouting = Just "r",
+                bqoMaxDocs = Just 50,
+                bqoRequestCache = Just False,
+                bqoPipeline = Just "p"
+              }
+      let rendered = byQueryOptionsParams opts
+      length rendered `shouldBe` 11
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("conflicts", Just "proceed"),
+            ("max_docs", Just "50"),
+            ("pipeline", Just "p"),
+            ("refresh", Just "wait_for"),
+            ("request_cache", Just "false"),
+            ("routing", Just "r"),
+            ("scroll", Just "1m"),
+            ("scroll_size", Just "100"),
+            ("slices", Just "3"),
+            ("timeout", Just "5s"),
+            ("wait_for_completion", Just "true")
+          ]
+
+  describe "UpdateBody JSON encoding" $ do
+    describe "UpdateDoc" $ do
+      it "encodes as {\"doc\": ...} with no extras" $ do
+        let body = mkUpdateDoc (object ["counter" .= (1 :: Int)])
+        encode body
+          `shouldBe` encode (object ["doc" .= object ["counter" .= (1 :: Int)]])
+      it "includes doc_as_upsert when set to Just True" $ do
+        let body =
+              UpdateDoc
+                { ubDoc = object ["name" .= String "x"],
+                  ubDocAsUpsert = Just True
+                }
+        encode body
+          `shouldBe` encode
+            ( object
+                [ "doc" .= object ["name" .= String "x"],
+                  "doc_as_upsert" .= Bool True
+                ]
+            )
+      it "omits doc_as_upsert when Nothing" $ do
+        let body = mkUpdateDoc (object ["name" .= String "x"])
+        encode body
+          `shouldBe` encode (object ["doc" .= object ["name" .= String "x"]])
+      it "omits doc_as_upsert when Just False is NOT set — Nothing is the only omit" $
+        -- doc_as_upsert=Just False is a real value the caller might want to
+        -- send; we should NOT collapse it. The omission is only for Nothing.
+        do
+          let body =
+                UpdateDoc
+                  { ubDoc = object ["name" .= String "x"],
+                    ubDocAsUpsert = Just False
+                  }
+          encode body
+            `shouldBe` encode
+              ( object
+                  [ "doc" .= object ["name" .= String "x"],
+                    "doc_as_upsert" .= Bool False
+                  ]
+              )
+
+    describe "UpdateScript" $ do
+      it "encodes the script as a top-level \"script\" key without double-wrapping" $ do
+        let script =
+              Script
+                { scriptLanguage = Just (ScriptLanguage "painless"),
+                  scriptSource = ScriptInline "ctx._source.counter += 1",
+                  scriptParams = Nothing
+                }
+            body = mkUpdateScript script
+        encode body
+          `shouldBe` encode
+            ( object
+                [ "script"
+                    .= object
+                      [ "lang" .= String "painless",
+                        "source" .= String "ctx._source.counter += 1"
+                      ]
+                ]
+            )
+      it "includes upsert when set" $ do
+        let script =
+              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing
+            body =
+              UpdateScript
+                { ubScript = script,
+                  ubUpsert = Just (object ["x" .= (0 :: Int)]),
+                  ubScriptedUpsert = Nothing
+                }
+        encode body
+          `shouldBe` encode
+            ( object
+                [ "script" .= object ["source" .= String "ctx._source.x = 1"],
+                  "upsert" .= object ["x" .= (0 :: Int)]
+                ]
+            )
+      it "includes scripted_upsert when set to Just True" $ do
+        let script =
+              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing
+            body =
+              UpdateScript
+                { ubScript = script,
+                  ubUpsert = Nothing,
+                  ubScriptedUpsert = Just True
+                }
+        encode body
+          `shouldBe` encode
+            ( object
+                [ "script" .= object ["source" .= String "ctx._source.x = 1"],
+                  "scripted_upsert" .= Bool True
+                ]
+            )
+      it "uses 'id' (not 'source') for stored scripts" $ do
+        let script =
+              Script Nothing (ScriptId "my-stored-script") Nothing
+            body = mkUpdateScript script
+        encode body
+          `shouldBe` encode
+            (object ["script" .= object ["id" .= String "my-stored-script"]])
+  where
+    isJust (Just _) = True
+    isJust Nothing = False

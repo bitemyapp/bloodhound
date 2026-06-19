@@ -1,6 +1,12 @@
 0.26.0.0
 =======
 - @blackheaven
+  - feat: add `getDocumentWith`/`getDocumentsWith`/`getDocumentsMultiWith` with `GetDocumentOptions` (`_source`, `_source_includes`/`_source_excludes`, `stored_fields`, `preference`, `realtime`, `refresh`, `routing`, `version`, `version_type`)
+  - feat: add `updateByQueryWith`/`deleteByQueryWith` with `ByQueryOptions` (`conflicts`, `wait_for_completion`, `slices`, `max_docs`, `routing`, `scroll_size`, `refresh`, `timeout`, `scroll`, `request_cache`, `pipeline`)
+  - feat: add `updateDocumentWith` with `UpdateBody` (`UpdateDoc` with `doc_as_upsert`, or `UpdateScript` with `upsert`/`scripted_upsert`)
+  - feat: extend `MultiGetDoc` with optional `multiGetDocSource`/`multiGetDocStoredFields` for per-document source filtering
+  - feat: export `scriptInnerValue` from `Types.Script` for endpoint body encoders
+  - fix: `EsResult` FromJSON now handles `_source=false` (absent `_source` key) via `optional`
   - breaking: change `DateHistogramAggregation.dateInterval` from `Interval` to `Maybe Interval`
   - breaking: change `mkDateHistogram` signature from `FieldName -> Interval -> DateHistogramAggregation` to `FieldName -> DateHistogramAggregation`
   - breaking: replace `TermsAggregation.term` from `Either Text Text` to `TermsAggregationTarget`

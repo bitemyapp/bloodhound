@@ -1,0 +1,421 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
+
+-- | URI-level option records and the request-body type for the
+-- document-oriented endpoints that previously only supported a single
+-- hard-coded wire shape:
+--
+--   * 'GetDocumentOptions' — the @GET \/{index}\/_doc\/{id}@ (and mget)
+--     URI parameters (@_source@, @_source_includes@\/@_source_excludes@,
+--     @stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
+--     @version@, @version_type@).
+--   * 'ByQueryOptions' — the shared URI parameters of
+--     @POST \/{index}\/_update_by_query@ and
+--     @POST \/{index}\/_delete_by_query@ (@conflicts@,
+--     @wait_for_completion@, @slices@, @max_docs@, @routing@,
+--     @scroll_size@, @refresh@, @timeout@, @scroll@, @request_cache@,
+--     @pipeline@).
+--   * 'UpdateBody' — the @POST \/{index}\/_update\/{id}@ request body,
+--     which is a discriminated union: a partial-document update
+--     (@{\"doc\": …}@) or a script-driven update
+--     (@{\"script\": …, \"upsert\": …, \"scripted_upsert\": …}@).
+--
+-- All three records follow the same convention established by
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Bulk" and
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Search": every
+-- field is 'Maybe', the @default…@ value leaves every field @Nothing@
+-- so that the legacy parameterless entry points remain byte-for-byte
+-- identical on the wire, and the @…OptionsParams@ renderers drop
+-- @Nothing@ fields via 'Data.Maybe.catMaybes'.
+module Database.Bloodhound.Internal.Versions.Common.Types.Document
+  ( -- * GetDocument options
+    GetDocumentOptions (..),
+    defaultGetDocumentOptions,
+    getDocumentOptionsParams,
+
+    -- * ByQuery options
+    ByQueryOptions (..),
+    ConflictsPolicy (..),
+    Slices (..),
+    defaultByQueryOptions,
+    byQueryOptionsParams,
+    renderConflictsPolicy,
+    renderSlices,
+
+    -- * UpdateBody
+    UpdateBody (..),
+    mkUpdateDoc,
+    mkUpdateScript,
+
+    -- * Optics
+    gdoSourceLens,
+    gdoSourceIncludesLens,
+    gdoSourceExcludesLens,
+    gdoStoredFieldsLens,
+    gdoPreferenceLens,
+    gdoRealtimeLens,
+    gdoRefreshLens,
+    gdoRoutingLens,
+    gdoVersionLens,
+    gdoVersionTypeLens,
+    bqoConflictsLens,
+    bqoWaitForCompletionLens,
+    bqoRefreshLens,
+    bqoTimeoutLens,
+    bqoScrollLens,
+    bqoScrollSizeLens,
+    bqoSlicesLens,
+    bqoRoutingLens,
+    bqoMaxDocsLens,
+    bqoRequestCacheLens,
+    bqoPipelineLens,
+  )
+where
+
+import Data.Aeson (ToJSON (..), Value, (.=))
+import Data.Word (Word64)
+import Database.Bloodhound.Internal.Utils.Imports
+  ( Lens',
+    Text,
+    catMaybes,
+    lens,
+    omitNulls,
+    showText,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Refresh
+  ( RefreshPolicy,
+    renderRefreshPolicy,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Script
+  ( Script,
+    scriptInnerValue,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
+  ( VersionType,
+    renderVersionType,
+  )
+import Numeric.Natural (Natural)
+
+-- | URI parameters of the @GET \/{index}\/_doc\/{id}@ endpoint and its
+-- multi-get siblings. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get>
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html docs-multi-get>.
+data GetDocumentOptions = GetDocumentOptions
+  { -- | @_source@ — when @Just False@ the source is omitted from the
+    -- response entirely. @Just True@ emits @_source=true@ explicitly
+    -- (the server treats it the same as @Nothing@, which omits the
+    -- parameter and relies on the default of returning the source).
+    gdoSource :: Maybe Bool,
+    -- | @_source_includes@ — comma-separated field globs to include.
+    gdoSourceIncludes :: Maybe Text,
+    -- | @_source_excludes@ — comma-separated field globs to exclude.
+    gdoSourceExcludes :: Maybe Text,
+    -- | @stored_fields@ — comma-separated list of stored fields to
+    -- return. Note this is the deprecated 7.x field-selection mechanism;
+    -- new code should prefer the @fields@ body field of @\_search@. It is
+    -- still honoured by the GET API.
+    gdoStoredFields :: Maybe Text,
+    -- | @preference@ — shard/route preference, e.g. @"_local"@.
+    gdoPreference :: Maybe Text,
+    -- | @realtime@ — when @Just False@, fetch the document from the
+    -- index rather than the translog (realtime). Defaults to @true@.
+    gdoRealtime :: Maybe Bool,
+    -- | @refresh@ — when @Just True@, refresh the relevant shard before
+    -- fetching so the GET sees the effect of the most recent indexed
+    -- document.
+    gdoRefresh :: Maybe Bool,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    gdoRouting :: Maybe Text,
+    -- | @version@ — return the document only if its current version
+    -- matches. Typically combined with 'gdoVersionType' = external.
+    gdoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'gdoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    gdoVersionType :: Maybe VersionType
+  }
+  deriving stock (Eq, Show)
+
+-- | 'GetDocumentOptions' with every field @Nothing@. Emits an empty
+-- query string, preserving the wire behaviour of the legacy
+-- parameterless 'Database.Bloodhound.Common.Requests.getDocument'.
+defaultGetDocumentOptions :: GetDocumentOptions
+defaultGetDocumentOptions =
+  GetDocumentOptions
+    { gdoSource = Nothing,
+      gdoSourceIncludes = Nothing,
+      gdoSourceExcludes = Nothing,
+      gdoStoredFields = Nothing,
+      gdoPreference = Nothing,
+      gdoRealtime = Nothing,
+      gdoRefresh = Nothing,
+      gdoRouting = Nothing,
+      gdoVersion = Nothing,
+      gdoVersionType = Nothing
+    }
+
+-- | Render a 'GetDocumentOptions' record as a @key=value@ list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'. @Nothing@
+-- fields are omitted; the order of the list is stable but unspecified.
+getDocumentOptionsParams :: GetDocumentOptions -> [(Text, Maybe Text)]
+getDocumentOptionsParams GetDocumentOptions {..} =
+  catMaybes
+    [ ("_source",) . Just . boolText <$> gdoSource,
+      ("_source_includes",) . Just <$> gdoSourceIncludes,
+      ("_source_excludes",) . Just <$> gdoSourceExcludes,
+      ("stored_fields",) . Just <$> gdoStoredFields,
+      ("preference",) . Just <$> gdoPreference,
+      ("realtime",) . Just . boolText <$> gdoRealtime,
+      ("refresh",) . Just . boolText <$> gdoRefresh,
+      ("routing",) . Just <$> gdoRouting,
+      ("version",) . Just . showText <$> gdoVersion,
+      ("version_type",) . Just . renderVersionType <$> gdoVersionType
+    ]
+
+-- | How the @update_by_query@ \/ @delete_by_query@ @conflicts@ URI
+-- parameter should behave when a version conflict occurs. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-query-params>.
+data ConflictsPolicy
+  = -- | @conflicts=proceed@ — continue processing the remaining
+    -- documents when a version conflict is encountered.
+    ConflictsProceed
+  | -- | @conflicts=abort@ — abort the request on the first conflict.
+    -- This is the server-side default.
+    ConflictsAbort
+  deriving stock (Eq, Show)
+
+renderConflictsPolicy :: ConflictsPolicy -> Text
+renderConflictsPolicy = \case
+  ConflictsProceed -> "proceed"
+  ConflictsAbort -> "abort"
+
+-- | The @slices@ parameter — the number of sub-tasks to parallelise the
+-- by-query work across. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-slices>.
+data Slices
+  = -- | @slices=auto@ — let the server pick (typically one per shard).
+    -- Recommended in the docs.
+    SlicesAuto
+  | -- | @slices=<n>@ — explicit slice count.
+    SlicesCount Natural
+  deriving stock (Eq, Show)
+
+renderSlices :: Slices -> Text
+renderSlices = \case
+  SlicesAuto -> "auto"
+  SlicesCount n -> showText n
+
+-- | Shared URI parameters of @POST \/{index}\/_update_by_query@ and
+-- @POST \/{index}\/_delete_by_query@. The two endpoints accept the same
+-- parameter set (see the ES docs); a single record therefore covers
+-- both. The body is not affected — only the URI.
+data ByQueryOptions = ByQueryOptions
+  { -- | @conflicts@ — what to do on version conflict.
+    bqoConflicts :: Maybe ConflictsPolicy,
+    -- | @wait_for_completion@ — when @Just False@ the request returns
+    -- immediately with a task id and runs asynchronously. Defaults to
+    -- @true@.
+    bqoWaitForCompletion :: Maybe Bool,
+    -- | @refresh@ — refresh all shards involved in the by-query after
+    -- it completes.
+    bqoRefresh :: Maybe RefreshPolicy,
+    -- | @timeout@ — per-request wall-clock timeout, e.g. @"5s"@.
+    bqoTimeout :: Maybe Text,
+    -- | @scroll@ — how long to keep the search context alive when
+    -- paging through the by-query, e.g. @"1m"@.
+    bqoScroll :: Maybe Text,
+    -- | @scroll_size@ — batch size for the internal scroll.
+    bqoScrollSize :: Maybe Natural,
+    -- | @slices@ — parallelism.
+    bqoSlices :: Maybe Slices,
+    -- | @routing@ — restrict the by-query to a shard-routing value.
+    bqoRouting :: Maybe Text,
+    -- | @max_docs@ — cap on the number of documents processed.
+    bqoMaxDocs :: Maybe Natural,
+    -- | @request_cache@ — override the index's @request_cache@ setting
+    -- for this by-query.
+    bqoRequestCache :: Maybe Bool,
+    -- | @pipeline@ — ingest pipeline to apply to each updated document
+    -- (update_by_query only; delete_by_query silently ignores it).
+    bqoPipeline :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ByQueryOptions' with every field @Nothing@. Emits an empty query
+-- string, preserving the wire behaviour of the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.updateByQuery' and
+-- 'deleteByQuery'.
+defaultByQueryOptions :: ByQueryOptions
+defaultByQueryOptions =
+  ByQueryOptions
+    { bqoConflicts = Nothing,
+      bqoWaitForCompletion = Nothing,
+      bqoRefresh = Nothing,
+      bqoTimeout = Nothing,
+      bqoScroll = Nothing,
+      bqoScrollSize = Nothing,
+      bqoSlices = Nothing,
+      bqoRouting = Nothing,
+      bqoMaxDocs = Nothing,
+      bqoRequestCache = Nothing,
+      bqoPipeline = Nothing
+    }
+
+-- | Render a 'ByQueryOptions' record as a @key=value@ list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'. @Nothing@
+-- fields are omitted.
+byQueryOptionsParams :: ByQueryOptions -> [(Text, Maybe Text)]
+byQueryOptionsParams ByQueryOptions {..} =
+  catMaybes
+    [ ("conflicts",) . Just . renderConflictsPolicy <$> bqoConflicts,
+      ("wait_for_completion",) . Just . boolText <$> bqoWaitForCompletion,
+      ("refresh",) . Just . renderRefreshPolicy <$> bqoRefresh,
+      ("timeout",) . Just <$> bqoTimeout,
+      ("scroll",) . Just <$> bqoScroll,
+      ("scroll_size",) . Just . showText <$> bqoScrollSize,
+      ("slices",) . Just . renderSlices <$> bqoSlices,
+      ("routing",) . Just <$> bqoRouting,
+      ("max_docs",) . Just . showText <$> bqoMaxDocs,
+      ("request_cache",) . Just . boolText <$> bqoRequestCache,
+      ("pipeline",) . Just <$> bqoPipeline
+    ]
+
+-- | Body of @POST \/{index}\/_update\/{id}@. The Elasticsearch Update
+-- API takes either a partial document (the @doc@ form) or a script
+-- (the @script@ form); the two cannot be mixed in the same request.
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update.html docs-update>.
+--
+-- The legacy 'Database.Bloodhound.Common.Requests.updateDocument'
+-- function constructs the 'UpdateDoc' form from its @patch@ argument;
+-- use 'Database.Bloodhound.Common.Requests.updateDocumentWith' (added
+-- alongside this type) to send the 'UpdateScript' form.
+data UpdateBody
+  = -- | Partial-document update: sends @{"doc": <doc>}@, plus
+    -- @{"doc_as_upsert": true}@ when 'ubDocAsUpsert' is set so the
+    -- document is created if it does not yet exist.
+    UpdateDoc
+      { ubDoc :: Value,
+        ubDocAsUpsert :: Maybe Bool
+      }
+  | -- | Script-driven update: sends
+    -- @{"script": <script-inner>, "upsert": <doc>?, "scripted_upsert": <bool>?}@.
+    -- 'ubUpsert' is the document inserted if the referenced document
+    -- does not exist; 'ubScriptedUpsert' = @Just True@ flips that to
+    -- \"always run the script for the upsert too\". The script value
+    -- is rendered via 'scriptInnerValue' (no @\"script\"@ wrapper)
+    -- because it is already placed under the top-level @\"script\"@ key.
+    UpdateScript
+      { ubScript :: Script,
+        ubUpsert :: Maybe Value,
+        ubScriptedUpsert :: Maybe Bool
+      }
+  deriving stock (Eq, Show)
+
+-- | Smart constructor for the @{"doc": …}@ body with no upsert behaviour.
+mkUpdateDoc :: Value -> UpdateBody
+mkUpdateDoc doc = UpdateDoc {ubDoc = doc, ubDocAsUpsert = Nothing}
+
+-- | Smart constructor for a script-only update (no upsert document,
+-- no scripted_upsert).
+mkUpdateScript :: Script -> UpdateBody
+mkUpdateScript script =
+  UpdateScript
+    { ubScript = script,
+      ubUpsert = Nothing,
+      ubScriptedUpsert = Nothing
+    }
+
+-- Note: per-constructor field lenses are deliberately omitted. 'UpdateBody'
+-- is a discriminated union, so a total 'Lens'' over e.g. 'ubDoc' would
+-- either lie (returning a bogus value on 'UpdateScript') or silently
+-- drop the script branch on update. Use the constructors / smart
+-- constructors ('mkUpdateDoc', 'mkUpdateScript') to build values, and
+-- pattern-match to inspect them.
+
+instance ToJSON UpdateBody where
+  toJSON (UpdateDoc doc mAsUpsert) =
+    omitNulls
+      [ "doc" .= doc,
+        "doc_as_upsert" .= mAsUpsert
+      ]
+  toJSON (UpdateScript script mUpsert mScriptedUpsert) =
+    omitNulls
+      [ "script" .= scriptInnerValue script,
+        "upsert" .= mUpsert,
+        "scripted_upsert" .= mScriptedUpsert
+      ]
+
+-- Lenses for GetDocumentOptions
+
+gdoSourceLens :: Lens' GetDocumentOptions (Maybe Bool)
+gdoSourceLens = lens gdoSource (\x y -> x {gdoSource = y})
+
+gdoSourceIncludesLens :: Lens' GetDocumentOptions (Maybe Text)
+gdoSourceIncludesLens = lens gdoSourceIncludes (\x y -> x {gdoSourceIncludes = y})
+
+gdoSourceExcludesLens :: Lens' GetDocumentOptions (Maybe Text)
+gdoSourceExcludesLens = lens gdoSourceExcludes (\x y -> x {gdoSourceExcludes = y})
+
+gdoStoredFieldsLens :: Lens' GetDocumentOptions (Maybe Text)
+gdoStoredFieldsLens = lens gdoStoredFields (\x y -> x {gdoStoredFields = y})
+
+gdoPreferenceLens :: Lens' GetDocumentOptions (Maybe Text)
+gdoPreferenceLens = lens gdoPreference (\x y -> x {gdoPreference = y})
+
+gdoRealtimeLens :: Lens' GetDocumentOptions (Maybe Bool)
+gdoRealtimeLens = lens gdoRealtime (\x y -> x {gdoRealtime = y})
+
+gdoRefreshLens :: Lens' GetDocumentOptions (Maybe Bool)
+gdoRefreshLens = lens gdoRefresh (\x y -> x {gdoRefresh = y})
+
+gdoRoutingLens :: Lens' GetDocumentOptions (Maybe Text)
+gdoRoutingLens = lens gdoRouting (\x y -> x {gdoRouting = y})
+
+gdoVersionLens :: Lens' GetDocumentOptions (Maybe Word64)
+gdoVersionLens = lens gdoVersion (\x y -> x {gdoVersion = y})
+
+gdoVersionTypeLens :: Lens' GetDocumentOptions (Maybe VersionType)
+gdoVersionTypeLens = lens gdoVersionType (\x y -> x {gdoVersionType = y})
+
+-- Lenses for ByQueryOptions
+
+bqoConflictsLens :: Lens' ByQueryOptions (Maybe ConflictsPolicy)
+bqoConflictsLens = lens bqoConflicts (\x y -> x {bqoConflicts = y})
+
+bqoWaitForCompletionLens :: Lens' ByQueryOptions (Maybe Bool)
+bqoWaitForCompletionLens = lens bqoWaitForCompletion (\x y -> x {bqoWaitForCompletion = y})
+
+bqoRefreshLens :: Lens' ByQueryOptions (Maybe RefreshPolicy)
+bqoRefreshLens = lens bqoRefresh (\x y -> x {bqoRefresh = y})
+
+bqoTimeoutLens :: Lens' ByQueryOptions (Maybe Text)
+bqoTimeoutLens = lens bqoTimeout (\x y -> x {bqoTimeout = y})
+
+bqoScrollLens :: Lens' ByQueryOptions (Maybe Text)
+bqoScrollLens = lens bqoScroll (\x y -> x {bqoScroll = y})
+
+bqoScrollSizeLens :: Lens' ByQueryOptions (Maybe Natural)
+bqoScrollSizeLens = lens bqoScrollSize (\x y -> x {bqoScrollSize = y})
+
+bqoSlicesLens :: Lens' ByQueryOptions (Maybe Slices)
+bqoSlicesLens = lens bqoSlices (\x y -> x {bqoSlices = y})
+
+bqoRoutingLens :: Lens' ByQueryOptions (Maybe Text)
+bqoRoutingLens = lens bqoRouting (\x y -> x {bqoRouting = y})
+
+bqoMaxDocsLens :: Lens' ByQueryOptions (Maybe Natural)
+bqoMaxDocsLens = lens bqoMaxDocs (\x y -> x {bqoMaxDocs = y})
+
+bqoRequestCacheLens :: Lens' ByQueryOptions (Maybe Bool)
+bqoRequestCacheLens = lens bqoRequestCache (\x y -> x {bqoRequestCache = y})
+
+bqoPipelineLens :: Lens' ByQueryOptions (Maybe Text)
+bqoPipelineLens = lens bqoPipeline (\x y -> x {bqoPipeline = y})
+
+boolText :: Bool -> Text
+boolText True = "true"
+boolText False = "false"

@@ -1,6 +1,40 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Database.Bloodhound.Internal.Versions.Common.Types.Script where
+module Database.Bloodhound.Internal.Versions.Common.Types.Script
+  ( -- * Script
+    Script (..),
+    ScriptFields (..),
+    ScriptFieldValue,
+    ScriptSource (..),
+    ScriptLanguage (..),
+    ScriptParams (..),
+    ScriptParamValue,
+
+    -- * Internal encoder
+    -- $scriptInnerValue
+    scriptInnerValue,
+
+    -- * Function score
+    BoostMode (..),
+    ScoreMode (..),
+    FunctionScoreFunction (..),
+    Weight (..),
+    Seed (..),
+    FieldValueFactor (..),
+    Factor (..),
+    FactorModifier (..),
+    FactorMissingFieldValue (..),
+
+    -- * Optics
+    scriptLanguageLens,
+    scriptSourceLens,
+    scriptParamsLens,
+
+    -- * Helpers
+    functionScoreFunctionPair,
+    parseFunctionScoreFunction,
+  )
+where
 
 import Data.Aeson.KeyMap
 import Database.Bloodhound.Internal.Utils.Imports
@@ -174,12 +208,25 @@ instance FromJSON ScriptFields where
 
 instance ToJSON Script where
   toJSON script =
-    object ["script" .= omitNulls (base script)]
-    where
-      base (Script lang (ScriptInline source) params) =
-        ["lang" .= lang, "source" .= source, "params" .= params]
-      base (Script lang (ScriptId id_) params) =
-        ["lang" .= lang, "id" .= id_, "params" .= params]
+    object ["script" .= scriptInnerValue script]
+
+-- | The JSON object that represents a 'Script' /without/ the outer
+-- @\"script\"@ wrapper — i.e. the bare object @{"lang": …, "source"|"id": …, "params": …}@.
+--
+-- This is needed by endpoints that take @\"script\"@ as a sibling of other
+-- top-level keys (e.g. the Update API's @{\"script\": …, \"upsert\": …, \"doc\": …}@),
+-- where 'Script's 'ToJSON' instance would double-wrap it as
+-- @{"script": {"script": {...}}}@. The function is therefore exported
+-- specifically for endpoint body encoders; most callers should keep using
+-- the regular 'ToJSON' instance.
+scriptInnerValue :: Script -> Value
+scriptInnerValue script =
+  omitNulls (base script)
+  where
+    base (Script lang (ScriptInline source) params) =
+      ["lang" .= lang, "source" .= source, "params" .= params]
+    base (Script lang (ScriptId id_) params) =
+      ["lang" .= lang, "id" .= id_, "params" .= params]
 
 instance FromJSON Script where
   parseJSON = withObject "Script" parse

@@ -353,7 +353,17 @@ instance (FromJSON a) => FromJSON (EsResult a) where
     found <- v .:? "found" .!= False
     fr <-
       if found
-        then parseJSON jsonVal
+        -- 'optional' swallows ANY parse failure of 'EsResultFound',
+        -- not just the missing @_source@ case. The primary trigger is
+        -- the caller sending @_source=false@ (or the equivalent
+        -- per-document filter in mget), which causes the @_source@ key
+        -- to be absent from the response. In that case the document
+        -- /was/ found but no source is available, so 'foundResult' is
+        -- 'Nothing'. If the caller's 'FromJSON' instance is malformed
+        -- or a future ES version drops @_version@, the parse failure
+        -- is also swallowed here — a deliberate tradeoff for keeping
+        -- @'_source' :: a@ non-'Maybe' in 'EsResultFound'.
+        then A.optional (parseJSON jsonVal)
         else return Nothing
     EsResult
       <$> v

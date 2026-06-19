@@ -58,13 +58,28 @@ module Database.Bloodhound.Common.Client
     -- ** Documents
     indexDocument,
     updateDocument,
+    updateDocumentWith,
+    UpdateBody (..),
+    mkUpdateDoc,
+    mkUpdateScript,
     updateByQuery,
+    updateByQueryWith,
     getDocument,
+    getDocumentWith,
     getDocuments,
+    getDocumentsWith,
     getDocumentsMulti,
+    getDocumentsMultiWith,
+    GetDocumentOptions (..),
+    defaultGetDocumentOptions,
+    ByQueryOptions (..),
+    ConflictsPolicy (..),
+    Slices (..),
+    defaultByQueryOptions,
     documentExists,
     deleteDocument,
     deleteByQuery,
+    deleteByQueryWith,
     Requests.IndexedDocument (..),
     Requests.DeletedDocuments (..),
     Requests.DeletedDocumentsRetries (..),
@@ -529,8 +544,36 @@ updateDocument ::
   m Requests.IndexedDocument
 updateDocument indexName cfg patch docId = performBHRequest $ Requests.updateDocument indexName cfg patch docId
 
+-- | Like 'updateDocument' but accepts the full 'UpdateBody' union,
+-- supporting script-driven updates, upserts, @doc_as_upsert@ and
+-- @scripted_upsert@. The 'IndexDocumentSettings' argument still supplies
+-- the URI-level parameters shared with the Index API.
+updateDocumentWith ::
+  forall m.
+  (MonadBH m) =>
+  IndexName ->
+  IndexDocumentSettings ->
+  UpdateBody ->
+  DocId ->
+  m Requests.IndexedDocument
+updateDocumentWith indexName cfg body docId = performBHRequest $ Requests.updateDocumentWith indexName cfg body docId
+
 updateByQuery :: (MonadBH m, FromJSON a) => IndexName -> Query -> Maybe Script -> m a
 updateByQuery indexName q mScript = performBHRequest $ Requests.updateByQuery indexName q mScript
+
+-- | Like 'updateByQuery' but accepts 'ByQueryOptions' for URI-level
+-- parameters (@conflicts@, @wait_for_completion@, @slices@, @max_docs@,
+-- @routing@, @scroll_size@, @refresh@, @timeout@, @scroll@,
+-- @request_cache@, @pipeline@).
+updateByQueryWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  ByQueryOptions ->
+  IndexName ->
+  Query ->
+  Maybe Script ->
+  m a
+updateByQueryWith opts indexName q mScript = performBHRequest $ Requests.updateByQueryWith opts indexName q mScript
 
 -- | 'deleteDocument' is the primary way to delete a single document.
 --
@@ -544,6 +587,17 @@ deleteDocument indexName docId = performBHRequest $ Requests.deleteDocument inde
 -- >>> _ <- runBH' $ deleteDocument testIndex query
 deleteByQuery :: (MonadBH m) => IndexName -> Query -> m Requests.DeletedDocuments
 deleteByQuery indexName query = performBHRequest $ Requests.deleteByQuery indexName query
+
+-- | Like 'deleteByQuery' but accepts 'ByQueryOptions' for URI-level
+-- parameters (same set as 'updateByQueryWith').
+deleteByQueryWith ::
+  forall m.
+  (MonadBH m) =>
+  ByQueryOptions ->
+  IndexName ->
+  Query ->
+  m Requests.DeletedDocuments
+deleteByQueryWith opts indexName query = performBHRequest $ Requests.deleteByQueryWith opts indexName query
 
 -- | 'bulk' uses
 --   <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html Elasticsearch's bulk API>
@@ -585,6 +639,19 @@ bulkWith opts ops = performBHRequest $ Requests.bulkWith @StatusDependant opts o
 getDocument :: (MonadBH m, FromJSON a) => IndexName -> DocId -> m (EsResult a)
 getDocument indexName docId = performBHRequest $ Requests.getDocument indexName docId
 
+-- | Like 'getDocument' but accepts 'GetDocumentOptions' for URI-level
+-- parameters (@_source@, @_source_includes@\/@_source_excludes@,
+-- @stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
+-- @version@, @version_type@).
+getDocumentWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  GetDocumentOptions ->
+  IndexName ->
+  DocId ->
+  m (EsResult a)
+getDocumentWith opts indexName docId = performBHRequest $ Requests.getDocumentWith opts indexName docId
+
 getDocuments ::
   (MonadBH m, FromJSON a) =>
   IndexName ->
@@ -592,11 +659,32 @@ getDocuments ::
   m (MultiGetResponse a)
 getDocuments indexName docIds = performBHRequest $ Requests.getDocuments indexName docIds
 
+-- | Like 'getDocuments' but accepts 'GetDocumentOptions' applied at the
+-- URI level.
+getDocumentsWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  GetDocumentOptions ->
+  IndexName ->
+  [DocId] ->
+  m (MultiGetResponse a)
+getDocumentsWith opts indexName docIds = performBHRequest $ Requests.getDocumentsWith opts indexName docIds
+
 getDocumentsMulti ::
   (MonadBH m, FromJSON a) =>
   MultiGet ->
   m (MultiGetResponse a)
 getDocumentsMulti body = performBHRequest $ Requests.getDocumentsMulti body
+
+-- | Like 'getDocumentsMulti' but accepts 'GetDocumentOptions' applied at
+-- the URI level. Per-document filtering is carried by the 'MultiGet' body.
+getDocumentsMultiWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  GetDocumentOptions ->
+  MultiGet ->
+  m (MultiGetResponse a)
+getDocumentsMultiWith opts body = performBHRequest $ Requests.getDocumentsMultiWith opts body
 
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId
