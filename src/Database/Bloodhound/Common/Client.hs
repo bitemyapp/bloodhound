@@ -33,6 +33,8 @@ module Database.Bloodhound.Common.Client
     deleteIndex,
     updateIndexSettings,
     getIndexSettings,
+    getIndex,
+    IndexInfo (..),
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -376,6 +378,13 @@ updateIndexSettings updates indexName = performBHRequest $ Requests.updateIndexS
 
 getIndexSettings :: (MonadBH m) => IndexName -> m IndexSettingsSummary
 getIndexSettings indexName = performBHRequest $ Requests.getIndexSettings indexName
+
+-- | 'getIndex' fetches the full definition of a single index — its
+-- @aliases@, @mappings@ and @settings@ — in one request. Wraps the
+-- @GET \/\<index\>@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>).
+getIndex :: (MonadBH m) => IndexName -> m IndexInfo
+getIndex indexName = performBHRequest $ Requests.getIndex indexName
 
 -- | 'forceMergeIndex'
 --

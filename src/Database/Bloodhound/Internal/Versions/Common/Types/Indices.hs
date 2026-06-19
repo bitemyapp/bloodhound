@@ -22,6 +22,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexMappingsLimits (..),
     IndexPattern (..),
     IndexSelection (..),
+    IndexInfo (..),
     IndexSettings (..),
     IndexSettingsSummary (..),
     IndexTemplate (..),
@@ -62,6 +63,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexSettingsSummarySummaryIndexNameLens,
     indexSettingsSummarySummaryFixedSettingsLens,
     indexSettingsSummarySummaryUpdateableLens,
+    iiIndexNameLens,
+    iiAliasesLens,
+    iiMappingsLens,
+    iiFixedSettingsLens,
+    iiUpdateableSettingsLens,
     fieldDefinitionTypeLens,
     indexTemplatePatternsLens,
     indexTemplateSettingsLens,
@@ -636,6 +642,14 @@ parseSettings o = do
     optional (parseJSON atRoot <|> parseJSON atIndex)
   return (catMaybes parses)
 
+-- | Classifies 'UpdatableIndexSetting' constructors that should be
+-- dropped from a parsed settings list because they are redundant with
+-- the fixed 'IndexSettings' fields. Currently filters
+-- 'NumberOfReplicas', which is already carried by 'indexReplicas'.
+redundant :: UpdatableIndexSetting -> Bool
+redundant (NumberOfReplicas _) = True
+redundant _ = False
+
 instance FromJSON IndexSettingsSummary where
   parseJSON = withObject "IndexSettingsSummary" parse
     where
@@ -646,8 +660,66 @@ instance FromJSON IndexSettingsSummary where
             <*> parseJSON v
             <*> (fmap (filter (not . redundant)) . parseSettings =<< o' .: "settings")
         _ -> fail "Expected single-key object with index name"
-      redundant (NumberOfReplicas _) = True
-      redundant _ = False
+
+-- | Response of the @GET /{index}@ (get-index) endpoint, which returns
+-- the @aliases@, @mappings@ and @settings@ of one index in a single
+-- envelope. The server wraps the payload in a single-key object keyed
+-- by the index name — the same shape as 'IndexSettingsSummary' — but
+-- additionally surfaces aliases and mappings alongside the settings.
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>
+data IndexInfo = IndexInfo
+  { iiIndexName :: IndexName,
+    iiAliases :: [IndexAliasSummary],
+    -- | The @mappings@ block is kept as an opaque 'Value' for now,
+    -- matching the existing 'IndexTemplate' pattern; a typed Mapping
+    -- model is tracked as a separate epic.
+    iiMappings :: Value,
+    iiFixedSettings :: IndexSettings,
+    iiUpdateableSettings :: [UpdatableIndexSetting]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON IndexInfo where
+  parseJSON = withObject "IndexInfo" parse
+    where
+      parse o = case X.toList o of
+        [(ixn, Object o')] -> do
+          indexName <- parseJSON (toJSON ixn)
+          aliases <- parseIndexAliases indexName o'
+          mappings <- o' .:? "mappings" .!= Null
+          fixed <- parseJSON (Object o')
+          upd <- fmap (filter (not . redundant)) . parseSettings =<< o' .: "settings"
+          pure $ IndexInfo indexName aliases mappings fixed upd
+        _ -> fail "Expected single-key object with index name"
+
+-- | Parse the @aliases@ sub-object of a get-index response into a list
+-- of 'IndexAliasSummary'. Mirrors the alias-extraction logic of
+-- 'IndexAliasesSummary''s 'FromJSON' instance, but operates on the
+-- already-unwrapped inner object.
+parseIndexAliases :: IndexName -> Object -> Parser [IndexAliasSummary]
+parseIndexAliases indexName o = do
+  mAliases <- o .:? "aliases"
+  case mAliases of
+    Nothing -> pure []
+    Just aliases ->
+      forM (HM.toList aliases) $ \(aName, v) ->
+        IndexAliasSummary (IndexAlias indexName (IndexAliasName aName)) <$> parseJSON v
+
+iiIndexNameLens :: Lens' IndexInfo IndexName
+iiIndexNameLens = lens iiIndexName (\x y -> x {iiIndexName = y})
+
+iiAliasesLens :: Lens' IndexInfo [IndexAliasSummary]
+iiAliasesLens = lens iiAliases (\x y -> x {iiAliases = y})
+
+iiMappingsLens :: Lens' IndexInfo Value
+iiMappingsLens = lens iiMappings (\x y -> x {iiMappings = y})
+
+iiFixedSettingsLens :: Lens' IndexInfo IndexSettings
+iiFixedSettingsLens = lens iiFixedSettings (\x y -> x {iiFixedSettings = y})
+
+iiUpdateableSettingsLens :: Lens' IndexInfo [UpdatableIndexSetting]
+iiUpdateableSettingsLens = lens iiUpdateableSettings (\x y -> x {iiUpdateableSettings = y})
 
 -- | 'OpenCloseIndex' is a sum type for opening and closing indices.
 --

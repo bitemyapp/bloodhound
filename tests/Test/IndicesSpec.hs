@@ -18,6 +18,15 @@ checkHasSettings settings = do
   IndexSettingsSummary _ _ currentSettings <- performBHRequest $ getIndexSettings testIndex
   liftIO $ L.intersect currentSettings settings `shouldBe` settings
 
+-- | 'True' when the list contains a 'NumberOfReplicas' entry. Used to
+-- verify the @GET /{index}@ parser filters it out of the updateable
+-- settings list (it's already carried by 'indexReplicas').
+hasNumberOfReplicas :: [UpdatableIndexSetting] -> Bool
+hasNumberOfReplicas = any isNumberOfReplicas
+  where
+    isNumberOfReplicas (NumberOfReplicas _) = True
+    isNumberOfReplicas _ = False
+
 spec :: Spec
 spec = do
   describe "Index create/delete API" $ do
@@ -172,6 +181,58 @@ spec = do
         (createResp, _) <- performBHRequest $ keepBHResponse $ createIndexWith (updates ++ [NumberOfReplicas (ReplicaCount 0)]) 1 testIndex
         liftIO $ validateStatus createResp 200
         checkHasSettings updates
+
+  describe "GET /{index} (getIndex)" $ do
+    it "returns the requested index name, settings and mappings" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        info <- performBHRequest $ getIndex testIndex
+        liftIO $ do
+          iiIndexName info `shouldBe` testIndex
+          -- putMapping in resetIndex uses ShardCount 1 / ReplicaCount 0
+          -- (see TestsUtils.Common.createExampleIndex).
+          indexShards (iiFixedSettings info) `shouldBe` ShardCount 1
+          indexReplicas (iiFixedSettings info) `shouldBe` ReplicaCount 0
+          -- mappings block should be present and an object, not Null
+          case iiMappings info of
+            Object _ -> pure ()
+            other -> expectationFailure $ "expected mappings object, got " <> show other
+          -- NumberOfReplicas is filtered out of the updateable list
+          -- because it is already carried by iiFixedSettings.indexReplicas.
+          hasNumberOfReplicas (iiUpdateableSettings info) `shouldBe` False
+
+    it "returns an empty aliases list for a fresh index" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        info <- performBHRequest $ getIndex testIndex
+        liftIO $ iiAliases info `shouldBe` []
+
+    it "includes aliases added via updateIndexAliases" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let aName = IndexAliasName [qqIndexName|bloodhound-tests-getindex-alias|]
+        let alias = IndexAlias testIndex aName
+        let create = IndexAliasCreate Nothing Nothing
+        _ <- performBHRequest $ keepBHResponse $ updateIndexAliases (AddAlias alias create :| [])
+        info <- performBHRequest $ getIndex testIndex
+        liftIO $ do
+          length (iiAliases info) `shouldBe` 1
+          let summary = case iiAliases info of
+                (s : _) -> Just s
+                [] -> Nothing
+          (indexAliasSummaryAlias <$> summary) `shouldBe` Just alias
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getIndex [qqIndexName|bloodhound-no-such-index-04f-2-1|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
 
   describe "Index Optimization" $ do
     it "returns a successful response upon completion" $

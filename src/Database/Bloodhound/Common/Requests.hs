@@ -27,6 +27,7 @@ module Database.Bloodhound.Common.Requests
     deleteIndex,
     updateIndexSettings,
     getIndexSettings,
+    getIndex,
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -504,6 +505,16 @@ updateIndexSettings updates indexName =
 getIndexSettings :: IndexName -> BHRequest StatusDependant IndexSettingsSummary
 getIndexSettings indexName =
   get [unIndexName indexName, "_settings"]
+
+-- | 'getIndex' fetches the full definition of a single index — its
+-- @aliases@, @mappings@ and @settings@ — in one request. Wraps the
+-- @GET \/\<index\>@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>).
+-- Use 'getIndexSettings' when only the settings are needed; 'getIndex'
+-- is the right choice when mappings or aliases are also required.
+getIndex :: IndexName -> BHRequest StatusDependant IndexInfo
+getIndex indexName =
+  get [unIndexName indexName]
 
 -- | 'forceMergeIndex'
 --
