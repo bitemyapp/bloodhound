@@ -68,6 +68,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterState
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Document
+      Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
       Database.Bloodhound.Internal.Versions.Common.Types.ILM
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -165,6 +166,7 @@ test-suite bloodhound-tests
       Test.DocumentsSpec
       Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
+      Test.FieldCapsSpec
       Test.HighlightsSpec
       Test.ILMSpec
       Test.IndexDocumentParamsSpec

@@ -236,6 +236,18 @@ module Database.Bloodhound.Common.Client
     -- * Analyze
     analyzeText,
 
+    -- * Field Capabilities
+    getFieldCaps,
+    getFieldCapsWith,
+    FieldPattern (..),
+    FieldCapsRequest (..),
+    defaultFieldCapsRequest,
+    FieldCapsOptions (..),
+    defaultFieldCapsOptions,
+    fieldCapsOptionsParams,
+    FieldCapsResponse (..),
+    FieldCapability (..),
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -1112,6 +1124,18 @@ countByIndex indexName q = performBHRequest $ Requests.countByIndex indexName q
 -- for the request-shape details and the supported subset of the API.
 analyzeText :: (MonadBH m) => Maybe IndexName -> AnalyzeRequest -> m AnalyzeResponse
 analyzeText mIndex req = performBHRequest $ Requests.analyzeText mIndex req
+
+getFieldCaps :: (MonadBH m) => Maybe [IndexName] -> [FieldPattern] -> m FieldCapsResponse
+getFieldCaps mIndices fields = performBHRequest $ Requests.getFieldCaps mIndices fields
+
+getFieldCapsWith ::
+  (MonadBH m) =>
+  Maybe [IndexName] ->
+  FieldCapsOptions ->
+  FieldCapsRequest ->
+  m FieldCapsResponse
+getFieldCapsWith mIndices opts req =
+  performBHRequest $ Requests.getFieldCapsWith mIndices opts req
 
 reindex :: (MonadBH m) => ReindexRequest -> m ReindexResponse
 reindex = performBHRequest . Requests.reindex

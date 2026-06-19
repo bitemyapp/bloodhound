@@ -198,6 +198,10 @@ module Database.Bloodhound.Common.Requests
     -- * Analyze
     analyzeText,
 
+    -- * Field Capabilities
+    getFieldCaps,
+    getFieldCapsWith,
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -1900,6 +1904,53 @@ boolQP False = "false"
 countByIndex :: IndexName -> CountQuery -> BHRequest StatusDependant CountResponse
 countByIndex indexName q =
   post [unIndexName indexName, "_count"] (encode q)
+
+-- | 'getFieldCaps' returns the capabilities of fields (searchable,
+-- aggregatable, type, contributing indices) across the given indices
+-- (or every index on the cluster when 'Nothing' or @'Just' []@ is
+-- supplied). The field patterns restrict which fields are returned;
+-- pass @[]@ to ask for every field. Maps to @POST /_field_caps@ or
+-- @POST \/{index}\\/_field_caps@.
+--
+-- Use 'getFieldCapsWith' to send an @index_filter@ query, runtime
+-- mappings, or additional URI parameters (@allow_no_indices@,
+-- @expand_wildcards@, @ignore_unavailable@, @include_unmapped@).
+getFieldCaps ::
+  Maybe [IndexName] ->
+  [FieldPattern] ->
+  BHRequest StatusDependant FieldCapsResponse
+getFieldCaps mIndices fields =
+  getFieldCapsWith mIndices opts defaultFieldCapsRequest
+  where
+    opts =
+      defaultFieldCapsOptions
+        { fcoFields = case fields of
+            [] -> Nothing
+            xs -> Just xs
+        }
+
+-- | 'getFieldCapsWith' is the fully-parameterised form of
+-- 'getFieldCaps'. Every URI parameter accepted by @/_field_caps@ is
+-- exposed via 'FieldCapsOptions' (including the @fields@ array, which
+-- is sent as a comma-joined URI query parameter for cross-version
+-- compatibility — Elasticsearch ≤ 7.x does not accept @fields@ in the
+-- body). The 'FieldCapsRequest' body controls the @index_filter@
+-- query and the @runtime_mappings@ object.
+getFieldCapsWith ::
+  Maybe [IndexName] ->
+  FieldCapsOptions ->
+  FieldCapsRequest ->
+  BHRequest StatusDependant FieldCapsResponse
+getFieldCapsWith mIndices opts req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint = path `withQueries` fieldCapsOptionsParams opts
+    path =
+      case mIndices of
+        Nothing -> ["_field_caps"]
+        Just [] -> ["_field_caps"]
+        Just (first : rest) ->
+          [T.intercalate "," (map unIndexName (first : rest)), "_field_caps"]
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Maps to @POST /_analyze@ when the index is
