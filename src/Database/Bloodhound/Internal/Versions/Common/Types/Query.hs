@@ -113,6 +113,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query.Fuzzy as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Match as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThisField as X
+import Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Prefix as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.QueryString as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Range as X
@@ -127,6 +128,7 @@ data Query
   | TermsQuery Key (NonEmpty Text)
   | QueryMatchQuery MatchQuery
   | QueryMultiMatchQuery MultiMatchQuery
+  | QueryNeuralQuery NeuralQuery
   | QueryBoolQuery BoolQuery
   | QueryBoostingQuery BoostingQuery
   | QueryCommonTermsQuery CommonTermsQuery
@@ -178,6 +180,8 @@ instance ToJSON Query where
     object ["match" .= matchQuery]
   toJSON (QueryMultiMatchQuery multiMatchQuery) =
     toJSON multiMatchQuery
+  toJSON (QueryNeuralQuery neuralQuery) =
+    object ["neural" .= neuralQuery]
   toJSON (QueryBoolQuery boolQuery) =
     object ["bool" .= boolQuery]
   toJSON (QueryBoostingQuery boostingQuery) =
@@ -250,6 +254,8 @@ instance FromJSON Query where
           <|> queryMatchQuery
           `taggedWith` "match"
           <|> queryMultiMatchQuery
+          <|> queryNeuralQuery
+          `taggedWith` "neural"
           <|> queryBoolQuery
           `taggedWith` "bool"
           <|> queryBoostingQuery
@@ -307,6 +313,7 @@ instance FromJSON Query where
       queryQueryStringQuery = pure . QueryQueryStringQuery
       queryMatchQuery = pure . QueryMatchQuery
       queryMultiMatchQuery = QueryMultiMatchQuery <$> parseJSON v
+      queryNeuralQuery = pure . QueryNeuralQuery
       queryBoolQuery = pure . QueryBoolQuery
       queryBoostingQuery = pure . QueryBoostingQuery
       queryCommonTermsQuery = pure . QueryCommonTermsQuery

@@ -78,6 +78,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
       Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis
       Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThisField
+      Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Prefix
       Database.Bloodhound.Internal.Versions.Common.Types.Query.QueryString
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
@@ -163,6 +164,7 @@ test-suite bloodhound-tests
       Test.ClusterStateSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
+      Test.NeuralQuerySpec
       Test.NodesSpec
       Test.PointInTimeSpec
       Test.QuerySpec
