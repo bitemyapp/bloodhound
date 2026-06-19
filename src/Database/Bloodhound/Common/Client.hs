@@ -149,6 +149,14 @@ module Database.Bloodhound.Common.Client
 
     -- *** Task
     getTask,
+    listTasks,
+    TaskInfo (..),
+    TaskListNode (..),
+    TaskListResponse (..),
+    taskListFlat,
+    TaskListOptions (..),
+    TaskListGroupBy (..),
+    defaultTaskListOptions,
 
     -- ** Async Search
     getAsyncSearch,
@@ -998,6 +1006,15 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
+
+-- | 'listTasks' lists currently running tasks on the cluster. Maps to
+-- @GET /_tasks@. Pass 'Nothing' for the unfiltered endpoint, or a
+-- populated 'TaskListOptions' to filter (e.g. by @actions@) or to
+-- request @detailed@ task bodies. Flatten the structured
+-- 'TaskListResponse' with 'taskListFlat' to obtain a plain
+-- @['TaskInfo']@.
+listTasks :: (MonadBH m) => Maybe TaskListOptions -> m TaskListResponse
+listTasks = performBHRequest . Requests.listTasks
 
 -- | 'getAsyncSearch' polls an async search by id, returning its current
 -- running state and any partial or final results. Maps to

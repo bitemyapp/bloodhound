@@ -132,6 +132,8 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Task
     getTask,
+    listTasks,
+    taskListOptionsParams,
 
     -- ** Async Search
     getAsyncSearch,
@@ -1770,6 +1772,45 @@ getTask ::
   BHRequest StatusDependant (TaskResponse a)
 getTask (TaskNodeId task) =
   get ["_tasks", task]
+
+-- | 'listTasks' lists currently running tasks on the cluster. Maps to
+-- @GET /_tasks@. Pass 'Nothing' to call the bare endpoint, or
+-- @'Just' 'defaultTaskListOptions'@ to reproduce it with explicit
+-- parameters; pass a populated 'TaskListOptions' to filter by node,
+-- action, parent task, etc. or to request @detailed@ task bodies.
+--
+-- The structured 'TaskListResponse' preserves the node grouping of the
+-- server's default @group_by=nodes@; flatten it with 'taskListFlat'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#list-tasks>.
+listTasks ::
+  Maybe TaskListOptions ->
+  BHRequest StatusDependant TaskListResponse
+listTasks opts =
+  get $ ["_tasks"] `withQueries` taskListOptionsParams (fromMaybe defaultTaskListOptions opts)
+
+-- | Render the 'TaskListOptions' URI parameters (@nodes@, @actions@,
+-- @detailed@, @parent_task_id@, @wait_for_completion@, @timeout@,
+-- @group_by@) as a list of @(key, value)@ pairs suitable for
+-- 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultTaskListOptions' produces an empty list (and therefore no
+-- query string).
+taskListOptionsParams :: TaskListOptions -> [(Text, Maybe Text)]
+taskListOptionsParams opts =
+  catMaybes
+    [ ("nodes",) . Just . T.intercalate "," <$> taskListOptionsNodes opts,
+      ("actions",) . Just . T.intercalate "," <$> taskListOptionsActions opts,
+      ("detailed",) . Just . renderBool <$> taskListOptionsDetailed opts,
+      ("parent_task_id",) . Just <$> taskListOptionsParentTaskId opts,
+      ("wait_for_completion",) . Just . renderBool <$> taskListOptionsWaitForCompletion opts,
+      ("timeout",) . Just . renderDuration <$> taskListOptionsTimeout opts,
+      ("group_by",) . Just . renderTaskListGroupBy <$> taskListOptionsGroupBy opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 -- $asyncSearch
 --

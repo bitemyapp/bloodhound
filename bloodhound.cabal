@@ -190,6 +190,7 @@ test-suite bloodhound-tests
       Test.SortingSpec
       Test.SourceFilteringSpec
       Test.SuggestSpec
+      Test.TasksSpec
       Test.TemplatesSpec
       Test.KnnEs8Spec
       Test.KnnEs9Spec
