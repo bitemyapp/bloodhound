@@ -209,6 +209,7 @@ module Database.Bloodhound.Common.Client
     ClusterSettingsUpdateOptions (..),
     defaultClusterSettingsUpdateOptions,
     getClusterState,
+    getClusterStats,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -433,6 +434,13 @@ getClusterHealthForIndexWith opts indexName =
 
 getClusterState :: (MonadBH m) => m ClusterState
 getClusterState = performBHRequest Requests.getClusterState
+
+-- | Fetch cluster-level statistics (@GET /_cluster/stats@): indices
+-- counts, shards, docs, store size, versions and per-node aggregates
+-- (count by role, JVM, FS, OS, plugins, ingest, ...). See
+-- 'Requests.getClusterStats'.
+getClusterStats :: (MonadBH m) => m ClusterStats
+getClusterStats = performBHRequest Requests.getClusterStats
 
 -- | Fetch cluster-wide settings (@GET /_cluster/settings@). Returns the
 -- persistent and transient layers; the defaults layer is omitted unless

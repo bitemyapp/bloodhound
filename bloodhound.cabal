@@ -66,6 +66,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Cluster
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterState
+      Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Document
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
@@ -177,6 +178,7 @@ test-suite bloodhound-tests
       Test.ClusterHealthSpec
       Test.ClusterSettingsSpec
       Test.ClusterStateSpec
+      Test.ClusterStatsSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.NeuralQuerySpec

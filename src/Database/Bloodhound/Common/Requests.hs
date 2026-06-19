@@ -169,6 +169,7 @@ module Database.Bloodhound.Common.Requests
     updateClusterSettingsWith,
     clusterSettingsUpdateOptionsParams,
     getClusterState,
+    getClusterStats,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -530,6 +531,17 @@ clusterHealthOptionsParams opts =
 
 getClusterState :: BHRequest StatusDependant ClusterState
 getClusterState = get ["_cluster", "state"]
+
+-- | 'getClusterStats' returns cluster-level statistics — the
+-- @GET /_cluster/stats@ endpoint. The response rolls up indices counts,
+-- shards, docs, store size, versions and per-node aggregates (count by
+-- role, JVM, FS, OS, plugins, ingest, ...). Only the universally-useful
+-- fields are typed; the rest is preserved verbatim in the @*Other@
+-- 'Value' fields of 'ClusterStatsIndices' and 'ClusterStatsNodes'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-stats.html>)
+getClusterStats :: BHRequest StatusDependant ClusterStats
+getClusterStats = get ["_cluster", "stats"]
 
 -- | 'getClusterSettings' fetches cluster-wide settings — the
 -- @GET /_cluster/settings@ endpoint. Returns the persistent and
