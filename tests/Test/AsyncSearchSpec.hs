@@ -104,6 +104,25 @@ spec = describe "Async Search API" $ do
               expectationFailure $
                 "expected EsError for missing async search, got: " <> show r
 
+  describe "submitAsyncSearch endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "POSTs to /_async_search with no query string" $ do
+      let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
+          req = Common.submitAsyncSearch @Value search
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "attaches the encoded Search as the JSON body" $ do
+      let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
+          req = Common.submitAsyncSearch @Value search
+      bhRequestBody req `shouldBe` Just (encode search)
+
+    it "tracks the input Search: a different query yields a different body" $ do
+      let reqA = Common.submitAsyncSearch @Value (mkSearch (Just (MatchAllQuery Nothing)) Nothing)
+          reqB = Common.submitAsyncSearch @Value (mkSearch (Just (TermQuery (Term "user" "bob") Nothing)) Nothing)
+      bhRequestBody reqA `shouldNotBe` bhRequestBody reqB
+
   describe "deleteAsyncSearch response decode" $ do
     it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
       -- Pins the response type advertised by 'deleteAsyncSearch'.

@@ -179,6 +179,7 @@ module Database.Bloodhound.Common.Client
 
     -- ** Async Search
     deleteAsyncSearch,
+    submitAsyncSearch,
     AsyncSearchId (..),
     AsyncSearchResult (..),
 
@@ -1028,3 +1029,13 @@ explainILMWith opts indexName =
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#delete-async-search>.
 deleteAsyncSearch :: (MonadBH m) => AsyncSearchId -> m Acknowledged
 deleteAsyncSearch = performBHRequest . Requests.deleteAsyncSearch
+
+-- | 'submitAsyncSearch' submits a 'Search' for asynchronous execution,
+-- returning immediately with an id and partial results. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+submitAsyncSearch ::
+  forall a m.
+  (FromJSON a, MonadBH m) =>
+  Search ->
+  m (AsyncSearchResult a)
+submitAsyncSearch = performBHRequest . Requests.submitAsyncSearch

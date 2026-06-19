@@ -155,6 +155,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Async Search
     deleteAsyncSearch,
+    submitAsyncSearch,
 
     -- ** Request Utilities
     encodeBulkOperations,
@@ -1843,3 +1844,20 @@ deleteAsyncSearch ::
   BHRequest StatusIndependant Acknowledged
 deleteAsyncSearch (AsyncSearchId i) =
   delete ["_async_search", i]
+
+-- | 'submitAsyncSearch' submits a 'Search' for asynchronous execution.
+-- Maps to @POST /_async_search@ and returns immediately with an id and
+-- partial results (see 'AsyncSearchResult'). Poll the returned id with
+-- @GET /_async_search/{id}@ until 'asyncSearchIsRunning' is @False@.
+--
+-- Available on Elasticsearch 7.7 and later, so the request lives in the
+-- Common layer and is re-exported by every ES client module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+submitAsyncSearch ::
+  (FromJSON a) =>
+  Search ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+submitAsyncSearch search =
+  post ["_async_search"] (encode search)
