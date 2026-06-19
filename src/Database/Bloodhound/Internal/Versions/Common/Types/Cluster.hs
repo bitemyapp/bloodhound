@@ -1,11 +1,17 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
-{-# LANGUAGE LambdaCase #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
   ( -- * Cluster Health
     ClusterHealth (..),
     ClusterHealthStatus (..),
+
+    -- * Cluster Health request options
+    ClusterHealthLevel (..),
+    ClusterHealthOptions (..),
+    defaultClusterHealthOptions,
+    renderClusterHealthLevel,
 
     -- * Optics
     clusterHealthClusterNameLens,
@@ -22,11 +28,23 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     clusterHealthNumberOfPendingTasksLens,
     clusterHealthNumberOfInFlightFetchLens,
     clusterHealthActiveShardsPercentAsNumberLens,
+    choLevelLens,
+    choLocalLens,
+    choMasterTimeoutLens,
+    choWaitForStatusLens,
+    choWaitForActiveShardsLens,
+    choWaitForNodesLens,
+    choWaitForNoRelocatingShardsLens,
+    choWaitForNoInitializingShardsLens,
+    choTimeoutLens,
   )
 where
 
 import Data.Aeson
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Indices (ActiveShardCount)
+import Database.Bloodhound.Internal.Versions.Common.Types.Units (TimeUnits)
 
 data ClusterHealthStatus
   = ClusterHealthGreen
@@ -142,3 +160,108 @@ instance ToJSON ClusterHealth where
         "number_of_in_flight_fetch" .= clusterHealthNumberOfInFlightFetch,
         "active_shards_percent_as_number" .= clusterHealthActiveShardsPercentAsNumber
       ]
+
+-- | @level@ URI parameter for the cluster-health endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>).
+-- Controls how much detail the response carries: the base fields always
+-- present ('ClusterHealthLevelCluster'), plus per-index
+-- ('ClusterHealthLevelIndices') or per-shard
+-- ('ClusterHealthLevelShards') sub-objects.
+--
+-- /Note/: when @level@ is @indices@ or @shards@ the response gains extra
+-- keys that the 'ClusterHealth' decoder does not currently model. As with
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Indices.CreateIndexOptions',
+-- those keys are silently ignored by the existing 'FromJSON' instance;
+-- full schema-typed modelling of the indices\/shards breakdown is tracked
+-- as separate work. Setting the parameter still has a server-side effect
+-- (it changes what the server computes and returns), so callers that
+-- only need the top-level summary can safely pass any level.
+data ClusterHealthLevel
+  = ClusterHealthLevelCluster
+  | ClusterHealthLevelIndices
+  | ClusterHealthLevelShards
+  deriving stock (Eq, Show)
+
+-- | Render a 'ClusterHealthLevel' to its wire string (@cluster@, @indices@,
+-- @shards@).
+renderClusterHealthLevel :: ClusterHealthLevel -> Text
+renderClusterHealthLevel ClusterHealthLevelCluster = "cluster"
+renderClusterHealthLevel ClusterHealthLevelIndices = "indices"
+renderClusterHealthLevel ClusterHealthLevelShards = "shards"
+
+-- | The commonly-used URI parameters accepted by the @GET /_cluster/health@
+-- endpoint (with or without an index segment): @level@, @local@,
+-- @master_timeout@, @wait_for_status@, @wait_for_active_shards@,
+-- @wait_for_nodes@, @wait_for_no_relocating_shards@,
+-- @wait_for_no_initializing_shards@ and @timeout@. A few rarely-needed
+-- parameters (@awareness_attribute@, @expand_wildcards@, @wait_for_events@)
+-- are not modelled; @master_timeout@ is the pre-7.16 name still accepted
+-- as a deprecated alias of @cluster_manager_timeout@. Every field is
+-- optional so that 'defaultClusterHealthOptions' renders to no parameters
+-- at all — byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.getClusterHealth'.
+--
+-- Durations are modelled as a @(unit, magnitude)@ pair, matching the
+-- @time-units@ grammar shared with
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Indices.CreateIndexOptions'
+-- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@). @wait_for_active_shards@
+-- reuses 'ActiveShardCount' so @AllActiveShards@ renders as @all@ and
+-- @ActiveShards n@ as the bare decimal. @wait_for_nodes@ accepts the ES
+-- comparison grammar verbatim (e.g. @"ge(2)"@, @">=2"@, or a bare node
+-- count), hence it is typed as a plain 'Text'.
+data ClusterHealthOptions = ClusterHealthOptions
+  { choLevel :: Maybe ClusterHealthLevel,
+    choLocal :: Maybe Bool,
+    choMasterTimeout :: Maybe (TimeUnits, Word32),
+    choWaitForStatus :: Maybe ClusterHealthStatus,
+    choWaitForActiveShards :: Maybe ActiveShardCount,
+    choWaitForNodes :: Maybe Text,
+    choWaitForNoRelocatingShards :: Maybe Bool,
+    choWaitForNoInitializingShards :: Maybe Bool,
+    choTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ClusterHealthOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'getClusterHealthWith' 'defaultClusterHealthOptions'@
+-- emits a request identical to 'getClusterHealth'.
+defaultClusterHealthOptions :: ClusterHealthOptions
+defaultClusterHealthOptions =
+  ClusterHealthOptions
+    { choLevel = Nothing,
+      choLocal = Nothing,
+      choMasterTimeout = Nothing,
+      choWaitForStatus = Nothing,
+      choWaitForActiveShards = Nothing,
+      choWaitForNodes = Nothing,
+      choWaitForNoRelocatingShards = Nothing,
+      choWaitForNoInitializingShards = Nothing,
+      choTimeout = Nothing
+    }
+
+choLevelLens :: Lens' ClusterHealthOptions (Maybe ClusterHealthLevel)
+choLevelLens = lens choLevel (\x y -> x {choLevel = y})
+
+choLocalLens :: Lens' ClusterHealthOptions (Maybe Bool)
+choLocalLens = lens choLocal (\x y -> x {choLocal = y})
+
+choMasterTimeoutLens :: Lens' ClusterHealthOptions (Maybe (TimeUnits, Word32))
+choMasterTimeoutLens = lens choMasterTimeout (\x y -> x {choMasterTimeout = y})
+
+choWaitForStatusLens :: Lens' ClusterHealthOptions (Maybe ClusterHealthStatus)
+choWaitForStatusLens = lens choWaitForStatus (\x y -> x {choWaitForStatus = y})
+
+choWaitForActiveShardsLens :: Lens' ClusterHealthOptions (Maybe ActiveShardCount)
+choWaitForActiveShardsLens = lens choWaitForActiveShards (\x y -> x {choWaitForActiveShards = y})
+
+choWaitForNodesLens :: Lens' ClusterHealthOptions (Maybe Text)
+choWaitForNodesLens = lens choWaitForNodes (\x y -> x {choWaitForNodes = y})
+
+choWaitForNoRelocatingShardsLens :: Lens' ClusterHealthOptions (Maybe Bool)
+choWaitForNoRelocatingShardsLens = lens choWaitForNoRelocatingShards (\x y -> x {choWaitForNoRelocatingShards = y})
+
+choWaitForNoInitializingShardsLens :: Lens' ClusterHealthOptions (Maybe Bool)
+choWaitForNoInitializingShardsLens = lens choWaitForNoInitializingShards (\x y -> x {choWaitForNoInitializingShards = y})
+
+choTimeoutLens :: Lens' ClusterHealthOptions (Maybe (TimeUnits, Word32))
+choTimeoutLens = lens choTimeout (\x y -> x {choTimeout = y})

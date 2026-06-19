@@ -137,6 +137,10 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Cluster
     getClusterHealth,
+    getClusterHealthWith,
+    getClusterHealthForIndex,
+    getClusterHealthForIndexWith,
+    clusterHealthOptionsParams,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -392,7 +396,73 @@ getNodesStats sel =
     selToSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 
 getClusterHealth :: BHRequest StatusDependant ClusterHealth
-getClusterHealth = get ["_cluster", "health"]
+getClusterHealth = getClusterHealthWith defaultClusterHealthOptions
+
+-- | 'getClusterHealthWith' is the fully-parameterised form of
+-- 'getClusterHealth'. Every URI parameter accepted by
+-- @GET /_cluster/health@ is exposed via 'ClusterHealthOptions'; pass
+-- 'defaultClusterHealthOptions' to reproduce the legacy behaviour
+-- (no parameters). See 'clusterHealthOptionsParams' for the rendering of
+-- each field.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>)
+getClusterHealthWith :: ClusterHealthOptions -> BHRequest StatusDependant ClusterHealth
+getClusterHealthWith opts =
+  get $ ["_cluster", "health"] `withQueries` clusterHealthOptionsParams opts
+
+-- | 'getClusterHealthForIndex' fetches the cluster health restricted to a
+-- single index — the @GET /_cluster/health/{index}@ form. It is the
+-- per-index counterpart to 'getClusterHealth'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>)
+getClusterHealthForIndex :: IndexName -> BHRequest StatusDependant ClusterHealth
+getClusterHealthForIndex = getClusterHealthForIndexWith defaultClusterHealthOptions
+
+-- | 'getClusterHealthForIndexWith' combines the per-index form with the
+-- full 'ClusterHealthOptions' parameter set (e.g.
+-- @wait_for_status@, @timeout@, @level@). It shares the
+-- 'clusterHealthOptionsParams' renderer with 'waitForYellowIndex' but
+-- returns the structured 'ClusterHealth' response rather than 'HealthStatus'.
+--
+-- /Note/: this builder is 'StatusDependant'. When @choWaitForStatus@ is
+-- set and the index cannot reach that status within @choTimeout@, the
+-- server responds with HTTP 503 and this function surfaces it as an
+-- 'EsError'. Use 'waitForYellowIndex' if you want the 503 absorbed into
+-- the returned 'HealthStatus' instead.
+getClusterHealthForIndexWith ::
+  ClusterHealthOptions ->
+  IndexName ->
+  BHRequest StatusDependant ClusterHealth
+getClusterHealthForIndexWith opts indexName =
+  get $ ["_cluster", "health", unIndexName indexName] `withQueries` clusterHealthOptionsParams opts
+
+-- | Render the 'ClusterHealthOptions' URI parameters
+-- (@level@, @local@, @master_timeout@, @wait_for_status@,
+-- @wait_for_active_shards@, @wait_for_nodes@,
+-- @wait_for_no_relocating_shards@, @wait_for_no_initializing_shards@,
+-- @timeout@) as a list of @(key, value)@ pairs suitable for 'withQueries'.
+-- 'Nothing' fields are omitted, so 'defaultClusterHealthOptions' produces
+-- an empty list (and therefore no query string).
+clusterHealthOptionsParams :: ClusterHealthOptions -> [(Text, Maybe Text)]
+clusterHealthOptionsParams opts =
+  catMaybes
+    [ ("level",) . Just . renderClusterHealthLevel <$> choLevel opts,
+      ("local",) . Just . renderBool <$> choLocal opts,
+      ("master_timeout",) . Just . renderDuration <$> choMasterTimeout opts,
+      ("wait_for_status",) . Just . renderClusterHealthStatus <$> choWaitForStatus opts,
+      ("wait_for_active_shards",) . Just . renderActiveShardCount <$> choWaitForActiveShards opts,
+      ("wait_for_nodes",) . Just <$> choWaitForNodes opts,
+      ("wait_for_no_relocating_shards",) . Just . renderBool <$> choWaitForNoRelocatingShards opts,
+      ("wait_for_no_initializing_shards",) . Just . renderBool <$> choWaitForNoInitializingShards opts,
+      ("timeout",) . Just . renderDuration <$> choTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+    renderClusterHealthStatus ClusterHealthGreen = "green"
+    renderClusterHealthStatus ClusterHealthYellow = "yellow"
+    renderClusterHealthStatus ClusterHealthRed = "red"
 
 getClusterState :: BHRequest StatusDependant ClusterState
 getClusterState = get ["_cluster", "state"]
@@ -589,12 +659,25 @@ refreshIndex indexName =
 -- | Block until the index becomes available for indexing
 --  documents. This is useful for integration tests in which
 --  indices are rapidly created and deleted.
+--
+--  The previously hard-coded @wait_for_status=yellow@ and @timeout=10s@
+--  parameters are now rendered through 'clusterHealthOptionsParams', but
+--  the on-the-wire request and the 'StatusIndependant' / 'HealthStatus'
+--  contract are preserved: a 503 returned when the index cannot reach
+--  yellow within the timeout is still surfaced as a normal response
+--  rather than an error.
 waitForYellowIndex :: IndexName -> BHRequest StatusIndependant HealthStatus
 waitForYellowIndex indexName =
   get endpoint
   where
-    endpoint = ["_cluster", "health", unIndexName indexName] `withQueries` params
-    params = [("wait_for_status", Just "yellow"), ("timeout", Just "10s")]
+    endpoint =
+      ["_cluster", "health", unIndexName indexName]
+        `withQueries` clusterHealthOptionsParams opts
+    opts =
+      defaultClusterHealthOptions
+        { choWaitForStatus = Just ClusterHealthYellow,
+          choTimeout = Just (TimeUnitSeconds, 10)
+        }
 
 openOrCloseIndexes :: OpenCloseIndex -> IndexName -> BHRequest StatusIndependant Acknowledged
 openOrCloseIndexes oci indexName =

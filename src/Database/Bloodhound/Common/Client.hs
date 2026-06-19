@@ -151,6 +151,13 @@ module Database.Bloodhound.Common.Client
 
     -- ** Cluster
     getClusterHealth,
+    getClusterHealthWith,
+    getClusterHealthForIndex,
+    getClusterHealthForIndexWith,
+    ClusterHealthOptions (..),
+    ClusterHealthLevel (..),
+    ClusterHealthStatus (..),
+    defaultClusterHealthOptions,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -320,6 +327,25 @@ getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 
 getClusterHealth :: (MonadBH m) => m ClusterHealth
 getClusterHealth = performBHRequest Requests.getClusterHealth
+
+-- | Fully-parameterised cluster health query ('ClusterHealthOptions' for
+-- every URI parameter). See 'Requests.getClusterHealthWith'.
+getClusterHealthWith :: (MonadBH m) => ClusterHealthOptions -> m ClusterHealth
+getClusterHealthWith opts = performBHRequest $ Requests.getClusterHealthWith opts
+
+-- | Per-index cluster health (@GET /_cluster/health/{index}@).
+getClusterHealthForIndex :: (MonadBH m) => IndexName -> m ClusterHealth
+getClusterHealthForIndex indexName = performBHRequest $ Requests.getClusterHealthForIndex indexName
+
+-- | Per-index cluster health with the full 'ClusterHealthOptions'
+-- parameter set. This is the most general cluster-health query.
+getClusterHealthForIndexWith ::
+  (MonadBH m) =>
+  ClusterHealthOptions ->
+  IndexName ->
+  m ClusterHealth
+getClusterHealthForIndexWith opts indexName =
+  performBHRequest $ Requests.getClusterHealthForIndexWith opts indexName
 
 getClusterState :: (MonadBH m) => m ClusterState
 getClusterState = performBHRequest Requests.getClusterState
