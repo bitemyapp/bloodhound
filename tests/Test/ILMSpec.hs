@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.ILMSpec (spec) where
 
@@ -203,6 +204,206 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
     it "uses a distinct id in the path when given a different PolicyId" $ do
       let req = Common.putILMPolicy (ILMPolicyId "other") (ILMPolicy (object []))
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "other"]
+
+  -- --------------------------------------------------------------------------
+  -- GET /_ilm/explain/{index}
+  -- ---------------------------------------------------------------------------
+  describe "ILMExplanation JSON (per-index body)" $ do
+    -- Adapted from the example at
+    -- https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html
+    it "decodes the canonical managed-index example from the ES docs" $ do
+      let Just decoded = decode sampleExplainEntryBytes :: Maybe ILMExplanation
+      unIndexName (ilmExplanationIndex decoded) `shouldBe` "my-index-000001"
+      ilmExplanationManaged decoded `shouldBe` True
+      ilmExplanationPolicy decoded `shouldBe` Just "my_policy"
+      ilmExplanationPhase decoded `shouldBe` Just "new"
+      ilmExplanationAction decoded `shouldBe` Just "complete"
+      ilmExplanationStep decoded `shouldBe` Just "complete"
+      ilmExplanationPhaseTimeMillis decoded `shouldBe` Just 1538475653317
+      ilmExplanationActionTimeMillis decoded `shouldBe` Just 1538475653317
+      ilmExplanationStepTimeMillis decoded `shouldBe` Just 1538475653317
+      ilmExplanationLifecycleDateMillis decoded `shouldBe` Just 1538475653281
+      ilmExplanationIndexCreationDateMillis decoded `shouldBe` Just 1538475653281
+      ilmExplanationAge decoded `shouldBe` Just "15s"
+      ilmExplanationTimeSinceIndexCreation decoded `shouldBe` Just "15s"
+      ilmExplanationStepInfo decoded `shouldBe` Nothing
+
+    it "decodes an unmanaged index, leaving every optional field as Nothing" $ do
+      let Just decoded = decode "{ \"index\": \"foo\", \"managed\": false }" :: Maybe ILMExplanation
+      unIndexName (ilmExplanationIndex decoded) `shouldBe` "foo"
+      ilmExplanationManaged decoded `shouldBe` False
+      ilmExplanationPolicy decoded `shouldBe` Nothing
+      ilmExplanationPhase decoded `shouldBe` Nothing
+      ilmExplanationStepInfo decoded `shouldBe` Nothing
+
+    it "decodes an error-state entry, carrying step_info as an opaque Value" $ do
+      let Just decoded =
+            decode
+              "{ \"index\": \"broken-idx\"\
+              \, \"managed\": true\
+              \, \"policy\": \"p\"\
+              \, \"phase\": \"hot\"\
+              \, \"action\": \"rollover\"\
+              \, \"step\": \"ERROR\"\
+              \, \"step_info\": { \"type\": \"illegal_argument_exception\"\
+              \                  , \"reason\": \"setting [index.lifecycle.indexing_complete]\" } }" ::
+              Maybe ILMExplanation
+      ilmExplanationStep decoded `shouldBe` Just "ERROR"
+      case ilmExplanationStepInfo decoded of
+        Just (Object o) -> "reason" `KM.member` o `shouldBe` True
+        _ -> expectationFailure "expected step_info to decode as a JSON object"
+
+    it "treats an explicit \"step_info\": null the same as a missing field" $ do
+      -- Aeson's .:? returns Nothing for both, pinning the behaviour so a
+      -- future stricter parser cannot silently regress it.
+      let Just decoded = decode "{ \"index\": \"ix\", \"managed\": true, \"step_info\": null }" :: Maybe ILMExplanation
+      ilmExplanationStepInfo decoded `shouldBe` Nothing
+
+    it "tolerates unknown extra fields in the body" $ do
+      -- The wire shape will grow new fields over time; decode must not
+      -- reject bodies just because ES added a key we don't model yet.
+      let Just decoded =
+            decode
+              "{ \"index\": \"ix\", \"managed\": true\
+              \, \"future_field\": \"whatever\", \"another\": 42 }" ::
+              Maybe ILMExplanation
+      ilmExplanationManaged decoded `shouldBe` True
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just (decoded :: ILMExplanation) = decode sampleExplainEntryBytes
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "rejects a body missing the required 'managed' field" $ do
+      let decoded = decode "{ \"index\": \"foo\" }" :: Maybe ILMExplanation
+      decoded `shouldBe` Nothing
+
+    it "rejects a body missing the required 'index' field" $ do
+      let decoded = decode "{ \"managed\": true }" :: Maybe ILMExplanation
+      decoded `shouldBe` Nothing
+
+  describe "ILMExplanations JSON (keyed response)" $ do
+    it "decodes the full response, returning one entry per matched index" $ do
+      let Just decoded = decode sampleExplainResponseBytes :: Maybe ILMExplanations
+          entries = unILMExplanations decoded
+      length entries `shouldBe` 2
+      sort (map (unIndexName . ilmExplanationIndex) entries)
+        `shouldBe` ["logs-2024-01-01-000001", "my-index-000001"]
+
+    it "preserves the managed flag and policy from each entry" $ do
+      let Just decoded = decode sampleExplainResponseBytes :: Maybe ILMExplanations
+          managed = head [e | e <- unILMExplanations decoded, unIndexName (ilmExplanationIndex e) == "my-index-000001"]
+      ilmExplanationManaged managed `shouldBe` True
+      ilmExplanationPolicy managed `shouldBe` Just "my_policy"
+
+    it "decodes an empty indices object as the empty list" $ do
+      let Just decoded = decode "{ \"indices\": {} }" :: Maybe ILMExplanations
+      unILMExplanations decoded `shouldBe` []
+
+    it "round-trips the full keyed response through ToJSON/FromJSON" $ do
+      -- Assert the *full* bodies (not just index names) survive encode/decode.
+      let Just (decoded :: ILMExplanations) = decode sampleExplainResponseBytes
+      case (decode . encode) decoded :: Maybe ILMExplanations of
+        Just reDecoded -> reDecoded `shouldBe` decoded
+        Nothing -> expectationFailure "round-trip decode returned Nothing"
+
+    it "rejects a top-level array" $ do
+      decode "[]" `shouldBe` (Nothing :: Maybe ILMExplanations)
+
+    it "rejects a response missing the 'indices' wrapper" $ do
+      decode "{ \"my-index-000001\": { \"index\": \"x\", \"managed\": true } }"
+        `shouldBe` (Nothing :: Maybe ILMExplanations)
+
+  describe "explainILM endpoint shape" $ do
+    it "GETs /_ilm/explain/{index} with no body and no queries" $ do
+      let req = Common.explainILM [qqIndexName|my-index|]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "explain", "my-index"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+  -- Note: IndexName validation rejects wildcard characters (e.g. "logs-*")
+  -- so the wildcard form of the index path segment is out of reach until
+  -- Bloodhound relaxes IndexName. Out of scope for this bead.
+
+  describe "explainILMWith options rendering" $ do
+    it "emits no queries for defaultILMExplainOptions (≡ explainILM)" $ do
+      let simple = Common.explainILM [qqIndexName|ix|]
+          withDefaults = Common.explainILMWith defaultILMExplainOptions [qqIndexName|ix|]
+      bhRequestEndpoint simple `shouldBe` bhRequestEndpoint withDefaults
+
+    it "renders only_errors, only_managed and master_timeout when set" $ do
+      let opts =
+            defaultILMExplainOptions
+              { ilmeoOnlyErrors = Just True,
+                ilmeoOnlyManaged = Just False,
+                ilmeoMasterTimeout = Just (TimeUnitSeconds, 30)
+              }
+          req = Common.explainILMWith opts [qqIndexName|ix|]
+          queries = getRawEndpointQueries (bhRequestEndpoint req)
+      lookup "only_errors" queries `shouldBe` Just (Just "true")
+      lookup "only_managed" queries `shouldBe` Just (Just "false")
+      lookup "master_timeout" queries `shouldBe` Just (Just "30s")
+
+    it "renders master_timeout across the full TimeUnits grammar" $ do
+      -- Table-driven to pin each constructor's wire suffix; future
+      -- additions to TimeUnits will need a matching case here.
+      let render u n =
+            lookup "master_timeout" $
+              getRawEndpointQueries $
+                bhRequestEndpoint $
+                  Common.explainILMWith
+                    defaultILMExplainOptions {ilmeoMasterTimeout = Just (u, n)}
+                    [qqIndexName|ix|]
+      render TimeUnitDays 7 `shouldBe` Just (Just "7d")
+      render TimeUnitHours 2 `shouldBe` Just (Just "2h")
+      render TimeUnitMinutes 5 `shouldBe` Just (Just "5m")
+      render TimeUnitMilliseconds 500 `shouldBe` Just (Just "500ms")
+      render TimeUnitMicroseconds 1000 `shouldBe` Just (Just "1000micros")
+      render TimeUnitNanoseconds 1 `shouldBe` Just (Just "1nanos")
+
+    it "ilmExplainOptionsParams yields [] for the default record" $ do
+      Common.ilmExplainOptionsParams defaultILMExplainOptions `shouldBe` []
+
+-- | Single per-index entry, copied from the canonical example at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+sampleExplainEntryBytes :: LBS.ByteString
+sampleExplainEntryBytes =
+  "{\
+  \  \"index\": \"my-index-000001\",\n\
+  \  \"index_creation_date_millis\": 1538475653281,\n\
+  \  \"index_creation_date\": \"2018-10-15T13:45:21.981Z\",\n\
+  \  \"time_since_index_creation\": \"15s\",\n\
+  \  \"managed\": true,\n\
+  \  \"policy\": \"my_policy\",\n\
+  \  \"lifecycle_date_millis\": 1538475653281,\n\
+  \  \"lifecycle_date\": \"2018-10-15T13:45:21.981Z\",\n\
+  \  \"age\": \"15s\",\n\
+  \  \"phase\": \"new\",\n\
+  \  \"phase_time_millis\": 1538475653317,\n\
+  \  \"phase_time\": \"2018-10-15T13:45:22.577Z\",\n\
+  \  \"action\": \"complete\",\n\
+  \  \"action_time_millis\": 1538475653317,\n\
+  \  \"action_time\": \"2018-10-15T13:45:22.577Z\",\n\
+  \  \"step\": \"complete\",\n\
+  \  \"step_time_millis\": 1538475653317,\n\
+  \  \"step_time\": \"2018-10-15T13:45:22.577Z\"\n\
+  \}"
+
+-- | Two-index response used to assert the keyed-response walking and
+-- multi-entry decode. The second index is unmanaged, exercising the
+-- 'Maybe' field decoding.
+sampleExplainResponseBytes :: LBS.ByteString
+sampleExplainResponseBytes =
+  "{\
+  \  \"indices\": {\n\
+  \    \"my-index-000001\": "
+    <> sampleExplainEntryBytes
+    <> ",\n\
+       \    \"logs-2024-01-01-000001\": {\n\
+       \      \"index\": \"logs-2024-01-01-000001\",\n\
+       \      \"managed\": false\n\
+       \    }\n\
+       \  }\n\
+       \}"
 
 -- | True iff the given Value is an object containing a @phases@ key. Used to
 -- assert the opaque policy body without modelling the full ILM schema.

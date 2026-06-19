@@ -163,10 +163,16 @@ module Database.Bloodhound.Common.Client
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
     putILMPolicy,
+    explainILM,
+    explainILMWith,
     ILMPolicyId (..),
     ILMPolicy (..),
     ILMPolicyInfo (..),
     ILMInUseBy (..),
+    ILMExplanation (..),
+    ILMExplanations (..),
+    ILMExplainOptions (..),
+    defaultILMExplainOptions,
 
     -- ** Request Utilities
     Requests.encodeBulkOperations,
@@ -972,3 +978,28 @@ getILMPolicy = performBHRequest . Requests.getILMPolicy
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
 putILMPolicy :: (MonadBH m) => ILMPolicyId -> ILMPolicy -> m Acknowledged
 putILMPolicy policyId policy = performBHRequest $ Requests.putILMPolicy policyId policy
+
+-- | 'explainILM' retrieves the ILM state (managed flag, current
+-- phase\/action\/step, age, error details, ...) for every index matched
+-- by the given 'IndexName', which may be a wildcard (@*@) or a
+-- comma-separated list. Maps to @GET /_ilm/explain/{index}@ and returns
+-- one 'ILMExplanation' per concrete matched index.
+--
+-- Equivalent to @'explainILMWith' 'defaultILMExplainOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+explainILM :: (MonadBH m) => IndexName -> m ILMExplanations
+explainILM indexName = performBHRequest $ Requests.explainILM indexName
+
+-- | Like 'explainILM' but accepts an 'ILMExplainOptions' record for the
+-- @only_errors@, @only_managed@ and @master_timeout@ URI parameters.
+-- 'defaultILMExplainOptions' makes this byte-for-byte equivalent to
+-- 'explainILM'.
+explainILMWith ::
+  (MonadBH m) =>
+  ILMExplainOptions ->
+  IndexName ->
+  m ILMExplanations
+explainILMWith opts indexName =
+  performBHRequest $ Requests.explainILMWith opts indexName

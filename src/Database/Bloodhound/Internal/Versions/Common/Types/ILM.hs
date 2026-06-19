@@ -6,24 +6,35 @@
 -- Description : Types for the Elasticsearch Index Lifecycle Management (ILM) API
 --
 -- Defines the request and response shapes for the ES ILM
--- @PUT \/_ilm\/policy\/{id}@ and @GET /_ilm/policy[\/{id}]@ endpoints. ILM
--- ships in Elasticsearch 7.x and later (ES7\/ES8\/ES9 share the same
--- surface), which is why these types live in the Common layer.
+-- @PUT \/_ilm\/policy\/{id}@, @GET /_ilm/policy[\/{id}]@ and
+-- @GET /_ilm/explain/{index}@ endpoints. ILM ships in Elasticsearch 7.x
+-- and later (ES7\/ES8\/ES9 share the same surface), which is why these
+-- types live in the Common layer.
 --
--- The ES ILM @GET@ response is keyed by policy id: the JSON object's /keys/
--- are the policy ids and its /values/ are the policy bodies.
--- 'ILMPolicyInfo''s 'FromJSON' therefore fills 'ilmPolicyInfoId' with a
--- placeholder (@""@) that the list-decoding wrapper in
+-- The ES ILM @GET \/policy@ response is keyed by policy id: the JSON
+-- object's /keys/ are the policy ids and its /values/ are the policy
+-- bodies. 'ILMPolicyInfo''s 'FromJSON' therefore fills 'ilmPolicyInfoId'
+-- with a placeholder (@""@) that the list-decoding wrapper in
 -- "Database.Bloodhound.Common.Requests" overrides with the actual key. As a
 -- consequence, a standalone @decode . encode :: ILMPolicyInfo ->
 -- Maybe ILMPolicyInfo@ does not preserve the id; round-trip the whole
 -- @[ILMPolicyInfo]@ via 'getILMPolicy' instead.
+--
+-- The @GET \/explain@ response is shaped similarly but nested one level
+-- deeper: @{\"indices\": {\<name\>: {...}}}@. Each inner body also
+-- carries its own @index@ field, so 'ILMExplanation''s 'FromJSON' reads
+-- it directly (no placeholder trick) and 'ILMExplanations's 'FromJSON'
+-- just walks the @indices@ object's values.
 module Database.Bloodhound.Internal.Versions.Common.Types.ILM
   ( ILMPolicyId (..),
     ILMPolicy (..),
     ILMPolicyInfo (..),
     ILMInUseBy (..),
     ILMPolicies (..),
+    ILMExplanation (..),
+    ILMExplanations (..),
+    ILMExplainOptions (..),
+    defaultILMExplainOptions,
 
     -- * Optics
     ilmPolicyBodyLens,
@@ -36,13 +47,38 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
     ilmInUseByIndicesLens,
     ilmInUseByDataStreamsLens,
     ilmPoliciesListLens,
+    ilmExplanationIndexLens,
+    ilmExplanationManagedLens,
+    ilmExplanationPolicyLens,
+    ilmExplanationPhaseLens,
+    ilmExplanationPhaseTimeLens,
+    ilmExplanationPhaseTimeMillisLens,
+    ilmExplanationActionLens,
+    ilmExplanationActionTimeLens,
+    ilmExplanationActionTimeMillisLens,
+    ilmExplanationStepLens,
+    ilmExplanationStepTimeLens,
+    ilmExplanationStepTimeMillisLens,
+    ilmExplanationStepInfoLens,
+    ilmExplanationAgeLens,
+    ilmExplanationLifecycleDateLens,
+    ilmExplanationLifecycleDateMillisLens,
+    ilmExplanationIndexCreationDateLens,
+    ilmExplanationIndexCreationDateMillisLens,
+    ilmExplanationTimeSinceIndexCreationLens,
+    ilmExplanationsListLens,
+    ilmeoOnlyErrorsLens,
+    ilmeoOnlyManagedLens,
+    ilmeoMasterTimeoutLens,
   )
 where
 
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName, unIndexName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Units (TimeUnits)
 
 -- | Identifies an ILM policy in the @\/_ilm\/policy\/{id}@ URL path. Wraps
 -- 'Text' so it round-trips through JSON as a bare string but is distinct at
@@ -183,3 +219,230 @@ ilmInUseByDataStreamsLens = lens ilmInUseByDataStreams (\x y -> x {ilmInUseByDat
 
 ilmPoliciesListLens :: Lens' ILMPolicies [ILMPolicyInfo]
 ilmPoliciesListLens = lens unILMPolicies (\(ILMPolicies _) y -> ILMPolicies y)
+
+-- $ilm-explain
+--
+-- /Explain lifecycle state/ retrieves the per-index ILM status (managed
+-- flag, current phase\/action\/step, age, error details, ...). One request
+-- can cover many indices because the @index@ path segment accepts
+-- wildcards and comma-lists; the response is therefore keyed by the
+-- concrete matched index names.
+
+-- | A single per-index entry in the @GET /_ilm/explain/{index}@ response.
+-- Only 'ilmExplanationManaged' is reliably present; every other field is
+-- 'Maybe' because Elasticsearch omits @phase@, @action@, @step@, ... on
+-- indices that ILM is not currently driving. Time fields come in pairs:
+-- an ISO-8601 @*_time@ \/ @*_date@ string alongside the matching
+-- @*_millis@ epoch-milliseconds 'Int' — both are kept since callers
+-- sometimes want one and sometimes the other.
+--
+-- The @step_info@ payload is a free-form object that ES only populates
+-- when the current step is in an error state. It is carried as an opaque
+-- 'Value' (matching 'ilmPolicyInfoPolicy') pending a typed schema.
+data ILMExplanation = ILMExplanation
+  { ilmExplanationIndex :: IndexName,
+    ilmExplanationManaged :: Bool,
+    ilmExplanationPolicy :: Maybe Text,
+    -- | Current lifecycle phase: @new@, @hot@, @warm@, @cold@,
+    -- @frozen@, @delete@, @complete@. Open-ended on the wire — parsed as
+    -- 'Text' rather than an enum so future phases don't break decode.
+    ilmExplanationPhase :: Maybe Text,
+    ilmExplanationPhaseTime :: Maybe Text,
+    ilmExplanationPhaseTimeMillis :: Maybe Int,
+    ilmExplanationAction :: Maybe Text,
+    ilmExplanationActionTime :: Maybe Text,
+    ilmExplanationActionTimeMillis :: Maybe Int,
+    ilmExplanationStep :: Maybe Text,
+    ilmExplanationStepTime :: Maybe Text,
+    ilmExplanationStepTimeMillis :: Maybe Int,
+    ilmExplanationStepInfo :: Maybe Value,
+    ilmExplanationAge :: Maybe Text,
+    ilmExplanationLifecycleDate :: Maybe Text,
+    ilmExplanationLifecycleDateMillis :: Maybe Int,
+    ilmExplanationIndexCreationDate :: Maybe Text,
+    ilmExplanationIndexCreationDateMillis :: Maybe Int,
+    ilmExplanationTimeSinceIndexCreation :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- The ES per-index body always includes an @index@ field whose value
+-- matches the outer @indices@ object key, so 'FromJSON' reads it
+-- directly via 'IndexName's own validated parser. No placeholder trick
+-- is needed (contrast with 'ILMPolicyInfo', whose id is only present as
+-- the JSON object key and not inside the value).
+instance FromJSON ILMExplanation where
+  parseJSON = withObject "ILMExplanation" $ \o -> do
+    ilmExplanationIndex <- o .: "index"
+    ilmExplanationManaged <- o .: "managed"
+    ilmExplanationPolicy <- o .:? "policy"
+    ilmExplanationPhase <- o .:? "phase"
+    ilmExplanationPhaseTime <- o .:? "phase_time"
+    ilmExplanationPhaseTimeMillis <- o .:? "phase_time_millis"
+    ilmExplanationAction <- o .:? "action"
+    ilmExplanationActionTime <- o .:? "action_time"
+    ilmExplanationActionTimeMillis <- o .:? "action_time_millis"
+    ilmExplanationStep <- o .:? "step"
+    ilmExplanationStepTime <- o .:? "step_time"
+    ilmExplanationStepTimeMillis <- o .:? "step_time_millis"
+    ilmExplanationStepInfo <- o .:? "step_info"
+    ilmExplanationAge <- o .:? "age"
+    ilmExplanationLifecycleDate <- o .:? "lifecycle_date"
+    ilmExplanationLifecycleDateMillis <- o .:? "lifecycle_date_millis"
+    ilmExplanationIndexCreationDate <- o .:? "index_creation_date"
+    ilmExplanationIndexCreationDateMillis <- o .:? "index_creation_date_millis"
+    ilmExplanationTimeSinceIndexCreation <- o .:? "time_since_index_creation"
+    return ILMExplanation {..}
+
+instance ToJSON ILMExplanation where
+  toJSON ILMExplanation {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("index" .= ilmExplanationIndex),
+          Just ("managed" .= ilmExplanationManaged),
+          ("policy" .=) <$> ilmExplanationPolicy,
+          ("phase" .=) <$> ilmExplanationPhase,
+          ("phase_time" .=) <$> ilmExplanationPhaseTime,
+          ("phase_time_millis" .=) <$> ilmExplanationPhaseTimeMillis,
+          ("action" .=) <$> ilmExplanationAction,
+          ("action_time" .=) <$> ilmExplanationActionTime,
+          ("action_time_millis" .=) <$> ilmExplanationActionTimeMillis,
+          ("step" .=) <$> ilmExplanationStep,
+          ("step_time" .=) <$> ilmExplanationStepTime,
+          ("step_time_millis" .=) <$> ilmExplanationStepTimeMillis,
+          ("step_info" .=) <$> ilmExplanationStepInfo,
+          ("age" .=) <$> ilmExplanationAge,
+          ("lifecycle_date" .=) <$> ilmExplanationLifecycleDate,
+          ("lifecycle_date_millis" .=) <$> ilmExplanationLifecycleDateMillis,
+          ("index_creation_date" .=) <$> ilmExplanationIndexCreationDate,
+          ("index_creation_date_millis" .=) <$> ilmExplanationIndexCreationDateMillis,
+          ("time_since_index_creation" .=) <$> ilmExplanationTimeSinceIndexCreation
+        ]
+
+-- | Response body of @GET /_ilm/explain/{index}@. ES nests the per-index
+-- entries under an @indices@ object whose keys are index names and whose
+-- values are 'ILMExplanation' bodies. The 'FromJSON' simply decodes the
+-- @indices@ object as a list of 'ILMExplanation' values, since each
+-- inner body already carries its own @index@ field.
+newtype ILMExplanations = ILMExplanations {unILMExplanations :: [ILMExplanation]}
+  deriving stock (Eq, Show)
+
+instance FromJSON ILMExplanations where
+  parseJSON = withObject "ILMExplanations" $ \o -> do
+    raw <- o .: "indices"
+    ILMExplanations <$> withObject "Collection of ILMExplanation" parseValues raw
+    where
+      parseValues obj = mapM (parseJSON . snd) (KM.toList obj)
+
+instance ToJSON ILMExplanations where
+  toJSON (ILMExplanations es) =
+    object
+      [ "indices"
+          .= Object
+            ( KM.fromList
+                [ (fromText (unIndexName (ilmExplanationIndex e)), toJSON e)
+                  | e <- es
+                ]
+            )
+      ]
+
+-- | URI parameters accepted by @GET /_ilm/explain/{index}@:
+--
+-- * @only_errors@    — restrict the response to indices in an ILM error
+--   state (policy missing or a step failing).
+-- * @only_managed@   — restrict the response to indices ILM currently
+--   manages.
+-- * @master_timeout@ — time to wait for the master node, rendered via
+--   'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+data ILMExplainOptions = ILMExplainOptions
+  { ilmeoOnlyErrors :: Maybe Bool,
+    ilmeoOnlyManaged :: Maybe Bool,
+    ilmeoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record: no URI parameters are emitted, making
+-- @'explainILMWith' 'defaultILMExplainOptions'@ byte-for-byte identical
+-- to 'explainILM'.
+defaultILMExplainOptions :: ILMExplainOptions
+defaultILMExplainOptions =
+  ILMExplainOptions
+    { ilmeoOnlyErrors = Nothing,
+      ilmeoOnlyManaged = Nothing,
+      ilmeoMasterTimeout = Nothing
+    }
+
+-- ILMExplanation lenses
+
+ilmExplanationIndexLens :: Lens' ILMExplanation IndexName
+ilmExplanationIndexLens = lens ilmExplanationIndex (\x y -> x {ilmExplanationIndex = y})
+
+ilmExplanationManagedLens :: Lens' ILMExplanation Bool
+ilmExplanationManagedLens = lens ilmExplanationManaged (\x y -> x {ilmExplanationManaged = y})
+
+ilmExplanationPolicyLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationPolicyLens = lens ilmExplanationPolicy (\x y -> x {ilmExplanationPolicy = y})
+
+ilmExplanationPhaseLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationPhaseLens = lens ilmExplanationPhase (\x y -> x {ilmExplanationPhase = y})
+
+ilmExplanationPhaseTimeLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationPhaseTimeLens = lens ilmExplanationPhaseTime (\x y -> x {ilmExplanationPhaseTime = y})
+
+ilmExplanationPhaseTimeMillisLens :: Lens' ILMExplanation (Maybe Int)
+ilmExplanationPhaseTimeMillisLens = lens ilmExplanationPhaseTimeMillis (\x y -> x {ilmExplanationPhaseTimeMillis = y})
+
+ilmExplanationActionLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationActionLens = lens ilmExplanationAction (\x y -> x {ilmExplanationAction = y})
+
+ilmExplanationActionTimeLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationActionTimeLens = lens ilmExplanationActionTime (\x y -> x {ilmExplanationActionTime = y})
+
+ilmExplanationActionTimeMillisLens :: Lens' ILMExplanation (Maybe Int)
+ilmExplanationActionTimeMillisLens = lens ilmExplanationActionTimeMillis (\x y -> x {ilmExplanationActionTimeMillis = y})
+
+ilmExplanationStepLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationStepLens = lens ilmExplanationStep (\x y -> x {ilmExplanationStep = y})
+
+ilmExplanationStepTimeLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationStepTimeLens = lens ilmExplanationStepTime (\x y -> x {ilmExplanationStepTime = y})
+
+ilmExplanationStepTimeMillisLens :: Lens' ILMExplanation (Maybe Int)
+ilmExplanationStepTimeMillisLens = lens ilmExplanationStepTimeMillis (\x y -> x {ilmExplanationStepTimeMillis = y})
+
+ilmExplanationStepInfoLens :: Lens' ILMExplanation (Maybe Value)
+ilmExplanationStepInfoLens = lens ilmExplanationStepInfo (\x y -> x {ilmExplanationStepInfo = y})
+
+ilmExplanationAgeLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationAgeLens = lens ilmExplanationAge (\x y -> x {ilmExplanationAge = y})
+
+ilmExplanationLifecycleDateLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationLifecycleDateLens = lens ilmExplanationLifecycleDate (\x y -> x {ilmExplanationLifecycleDate = y})
+
+ilmExplanationLifecycleDateMillisLens :: Lens' ILMExplanation (Maybe Int)
+ilmExplanationLifecycleDateMillisLens = lens ilmExplanationLifecycleDateMillis (\x y -> x {ilmExplanationLifecycleDateMillis = y})
+
+ilmExplanationIndexCreationDateLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationIndexCreationDateLens = lens ilmExplanationIndexCreationDate (\x y -> x {ilmExplanationIndexCreationDate = y})
+
+ilmExplanationIndexCreationDateMillisLens :: Lens' ILMExplanation (Maybe Int)
+ilmExplanationIndexCreationDateMillisLens = lens ilmExplanationIndexCreationDateMillis (\x y -> x {ilmExplanationIndexCreationDateMillis = y})
+
+ilmExplanationTimeSinceIndexCreationLens :: Lens' ILMExplanation (Maybe Text)
+ilmExplanationTimeSinceIndexCreationLens = lens ilmExplanationTimeSinceIndexCreation (\x y -> x {ilmExplanationTimeSinceIndexCreation = y})
+
+ilmExplanationsListLens :: Lens' ILMExplanations [ILMExplanation]
+ilmExplanationsListLens = lens unILMExplanations (\(ILMExplanations _) y -> ILMExplanations y)
+
+-- ILMExplainOptions lenses
+
+ilmeoOnlyErrorsLens :: Lens' ILMExplainOptions (Maybe Bool)
+ilmeoOnlyErrorsLens = lens ilmeoOnlyErrors (\x y -> x {ilmeoOnlyErrors = y})
+
+ilmeoOnlyManagedLens :: Lens' ILMExplainOptions (Maybe Bool)
+ilmeoOnlyManagedLens = lens ilmeoOnlyManaged (\x y -> x {ilmeoOnlyManaged = y})
+
+ilmeoMasterTimeoutLens :: Lens' ILMExplainOptions (Maybe (TimeUnits, Word32))
+ilmeoMasterTimeoutLens = lens ilmeoMasterTimeout (\x y -> x {ilmeoMasterTimeout = y})

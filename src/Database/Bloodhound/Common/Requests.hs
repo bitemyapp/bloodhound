@@ -146,6 +146,9 @@ module Database.Bloodhound.Common.Requests
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
     putILMPolicy,
+    explainILM,
+    explainILMWith,
+    ilmExplainOptionsParams,
 
     -- ** Request Utilities
     encodeBulkOperations,
@@ -1747,3 +1750,48 @@ putILMPolicy ::
   BHRequest StatusDependant Acknowledged
 putILMPolicy (ILMPolicyId pid) policy =
   put ["_ilm", "policy", pid] (encode policy)
+
+-- | 'explainILM' retrieves the ILM state for every index matched by the
+-- given 'IndexName' (which may be a wildcard or a comma-separated list).
+-- Maps to @GET /_ilm/explain/{index}@. The response is keyed by the
+-- concrete matched index names; this function returns the bare
+-- ['ILMExplanation'] (each of which carries its own 'ilmExplanationIndex').
+--
+-- Equivalent to @'explainILMWith' 'defaultILMExplainOptions'@. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+explainILM ::
+  IndexName ->
+  BHRequest StatusDependant ILMExplanations
+explainILM = explainILMWith defaultILMExplainOptions
+
+-- | Like 'explainILM' but accepts the full 'ILMExplainOptions' record,
+-- exposing the @only_errors@, @only_managed@ and @master_timeout@ URI
+-- parameters. 'defaultILMExplainOptions' makes this byte-for-byte
+-- equivalent to 'explainILM'.
+explainILMWith ::
+  ILMExplainOptions ->
+  IndexName ->
+  BHRequest StatusDependant ILMExplanations
+explainILMWith opts indexName =
+  get endpoint
+  where
+    endpoint =
+      ["_ilm", "explain", unIndexName indexName]
+        `withQueries` ilmExplainOptionsParams opts
+
+-- | Render the 'ILMExplainOptions' URI parameters (@only_errors@,
+-- @only_managed@, @master_timeout@) as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultILMExplainOptions' produces an empty list (and therefore no
+-- query string).
+ilmExplainOptionsParams :: ILMExplainOptions -> [(Text, Maybe Text)]
+ilmExplainOptionsParams opts =
+  catMaybes
+    [ ("only_errors",) . Just . renderBool <$> ilmeoOnlyErrors opts,
+      ("only_managed",) . Just . renderBool <$> ilmeoOnlyManaged opts,
+      ("master_timeout",) . Just . renderDuration <$> ilmeoMasterTimeout opts
+    ]
+  where
+    renderBool True = "true"
+    renderBool False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
