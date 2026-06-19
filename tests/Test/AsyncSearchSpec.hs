@@ -1,0 +1,149 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.AsyncSearchSpec (spec) where
+
+import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.List (sort)
+import qualified Data.Map.Strict as M
+import qualified Database.Bloodhound.Common.Requests as Common
+import TestsUtils.Import
+import Prelude
+
+-- | Fixture mimicking a still-running async search (no @id@ yet, no
+-- @took@\/@_shards@\/@hits@). Adapted from the example at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+sampleRunningResponse :: LBS.ByteString
+sampleRunningResponse =
+  "{\
+  \  \"is_running\": true,\
+  \  \"is_partial\": true,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000\
+  \}"
+
+-- | Fixture mimicking a completed async search: full @hits@, @took@,
+-- @_shards@, an @id@ for polling, and a single-bucket @aggregations@ block.
+-- The @hit._source@ values are typed as 'Value' so the test does not need a
+-- domain model.
+sampleCompletedResponse :: LBS.ByteString
+sampleCompletedResponse =
+  "{\
+  \  \"id\": \"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3ZwAAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\
+  \  \"is_running\": false,\
+  \  \"is_partial\": false,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000,\
+  \  \"took\": 5,\
+  \  \"timed_out\": false,\
+  \  \"num_reduce_phases\": 1,\
+  \  \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0},\
+  \  \"hits\": {\
+  \    \"total\": {\"value\": 2, \"relation\": \"eq\"},\
+  \    \"max_score\": 1.0,\
+  \    \"hits\": [\
+  \      {\"_index\": \"my-index-000001\", \"_id\": \"1\", \"_score\": 1.0, \"_source\": {\"user\": \"bob\"}},\
+  \      {\"_index\": \"my-index-000001\", \"_id\": \"2\", \"_score\": 1.0, \"_source\": {\"user\": \"ana\"}}\
+  \    ]\
+  \  },\
+  \  \"aggregations\": {\"by_user\": {\"doc_count_error_upper_bound\": 0, \"sum_other_doc_count\": 0, \"buckets\": []}}\
+  \}"
+
+spec :: Spec
+spec = describe "Async Search API" $ do
+  describe "deleteAsyncSearch endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "DELETEs /_async_search/{id} when given an AsyncSearchId" $ do
+      let req = Common.deleteAsyncSearch (AsyncSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = Common.deleteAsyncSearch (AsyncSearchId "FmRleEct")
+      bhRequestBody req `shouldBe` Nothing
+
+    it "uses a distinct id in the path when given a different AsyncSearchId" $ do
+      let req = Common.deleteAsyncSearch (AsyncSearchId "other-id")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "other-id"]
+
+  describe "deleteAsyncSearch response decode" $ do
+    it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
+      -- Pins the response type advertised by 'deleteAsyncSearch'.
+      decode "{\"acknowledged\": true}" `shouldBe` Just (Acknowledged True)
+
+  describe "AsyncSearchId JSON" $ do
+    it "decodes a bare string" $ do
+      decode "\"FmRleEct\"" `shouldBe` Just (AsyncSearchId "FmRleEct")
+
+    it "encodes back to a bare string" $ do
+      encode (AsyncSearchId "FmRleEct") `shouldBe` "\"FmRleEct\""
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let original = AsyncSearchId "FmRleEct"
+      (decode . encode) original `shouldBe` Just original
+
+  describe "AsyncSearchResult JSON" $ do
+    it "decodes a still-running response (no id, no hits/took)" $ do
+      let Just (decoded :: AsyncSearchResult Value) = decode sampleRunningResponse
+      asyncSearchId decoded `shouldBe` Nothing
+      asyncSearchIsRunning decoded `shouldBe` True
+      asyncSearchIsPartial decoded `shouldBe` True
+      asyncSearchStartTimeInMillis decoded `shouldBe` Just 1584726301000
+      asyncSearchExpirationTimeInMillis decoded `shouldBe` Just 1584812701000
+      asyncSearchTook decoded `shouldBe` Nothing
+      asyncSearchShards decoded `shouldBe` Nothing
+      asyncSearchHits decoded `shouldBe` Nothing
+
+    it "decodes a completed response with full hits and aggregations" $ do
+      let Just (decoded :: AsyncSearchResult Value) = decode sampleCompletedResponse
+      unAsyncSearchId
+        <$> asyncSearchId decoded
+          `shouldBe` Just "FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3ZwAAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw=="
+      asyncSearchIsRunning decoded `shouldBe` False
+      asyncSearchIsPartial decoded `shouldBe` False
+      asyncSearchTook decoded `shouldBe` Just 5
+      asyncSearchTimedOut decoded `shouldBe` Just False
+      asyncSearchNumReducePhases decoded `shouldBe` Just 1
+      asyncSearchShards decoded `shouldBe` Just (ShardResult 1 1 0 0)
+      -- Two hits, both with the typed _source
+      (fmap (length . hits) . asyncSearchHits) decoded `shouldBe` Just 2
+      let sources = case asyncSearchHits decoded of
+            Just sh -> [maybe Null id (hitSource h) | h <- hits sh]
+            Nothing -> []
+          userOf (Object o) = KM.lookup "user" o
+          userOf _ = Nothing
+      sort [s | Just (String s) <- userOf <$> sources] `shouldBe` ["ana", "bob"]
+      asyncSearchAggregations decoded `shouldSatisfy` maybe False hasByUserKey
+
+    it "decodes an empty {} response with the documented defaults" $ do
+      -- is_running defaults to False and is_partial to True (per the
+      -- AsyncSearchResult FromJSON), so {} decodes successfully and every
+      -- optional field stays at Nothing.
+      let Just (decoded :: AsyncSearchResult Value) = decode "{}"
+      asyncSearchIsRunning decoded `shouldBe` False
+      asyncSearchIsPartial decoded `shouldBe` True
+      asyncSearchId decoded `shouldBe` Nothing
+
+    it "round-trips through decode twice (deterministic parse)" $ do
+      -- AsyncSearchResult is decode-only (no ToJSON, by precedent with
+      -- SearchResult). Pin that two decodes of the same body agree field
+      -- by field instead.
+      let firstDecoded = decode sampleCompletedResponse :: Maybe (AsyncSearchResult Value)
+          secondDecoded = decode sampleCompletedResponse :: Maybe (AsyncSearchResult Value)
+      case (firstDecoded, secondDecoded) of
+        (Just a, Just b) -> do
+          a `shouldBe` b
+          -- Sanity: the parsed value is actually non-trivial.
+          asyncSearchTook a `shouldBe` Just 5
+        _ -> expectationFailure "decode returned Nothing"
+
+    it "tolerates unknown extra fields in the body" $ do
+      -- The wire shape will grow new fields over time; decode must not
+      -- reject bodies just because ES added a key we don't model yet.
+      let Just (decoded :: AsyncSearchResult Value) =
+            decode "{ \"is_running\": true, \"future_field\": \"whatever\" }"
+      asyncSearchIsRunning decoded `shouldBe` True
+
+-- | True iff the given aggregations map contains a @by_user@ key.
+hasByUserKey :: AggregationResults -> Bool
+hasByUserKey results = M.member "by_user" results

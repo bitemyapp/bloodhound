@@ -174,6 +174,11 @@ module Database.Bloodhound.Common.Client
     ILMExplainOptions (..),
     defaultILMExplainOptions,
 
+    -- ** Async Search
+    deleteAsyncSearch,
+    AsyncSearchId (..),
+    AsyncSearchResult (..),
+
     -- ** Request Utilities
     Requests.encodeBulkOperations,
     Requests.encodeBulkOperation,
@@ -1003,3 +1008,11 @@ explainILMWith ::
   m ILMExplanations
 explainILMWith opts indexName =
   performBHRequest $ Requests.explainILMWith opts indexName
+
+-- | 'deleteAsyncSearch' deletes an async search result and its context by id.
+-- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#delete-async-search>.
+deleteAsyncSearch :: (MonadBH m) => AsyncSearchId -> m Acknowledged
+deleteAsyncSearch = performBHRequest . Requests.deleteAsyncSearch

@@ -150,6 +150,9 @@ module Database.Bloodhound.Common.Requests
     explainILMWith,
     ilmExplainOptionsParams,
 
+    -- ** Async Search
+    deleteAsyncSearch,
+
     -- ** Request Utilities
     encodeBulkOperations,
     encodeBulkOperation,
@@ -1795,3 +1798,21 @@ ilmExplainOptionsParams opts =
     renderBool True = "true"
     renderBool False = "false"
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+-- --------------------------------------------------------------------------
+-- Async Search
+-----------------------------------------------------------------------------
+
+-- | 'deleteAsyncSearch' deletes an async search result and its context by id.
+-- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.
+--
+-- Available on Elasticsearch 7.7 and later, so the request lives in the
+-- Common layer and is re-exported by every ES client module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#delete-async-search>.
+deleteAsyncSearch ::
+  AsyncSearchId ->
+  BHRequest StatusIndependant Acknowledged
+deleteAsyncSearch (AsyncSearchId i) =
+  delete ["_async_search", i]
