@@ -6,10 +6,19 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
   ( -- * Cluster settings response
     ClusterSettings (..),
 
-    -- * Cluster settings request options
+    -- * Cluster settings GET options
     ClusterSettingsOptions (..),
     defaultClusterSettingsOptions,
     clusterSettingsOptionsParams,
+
+    -- * Cluster settings update body
+    ClusterSettingsUpdate (..),
+    defaultClusterSettingsUpdate,
+
+    -- * Cluster settings update options
+    ClusterSettingsUpdateOptions (..),
+    defaultClusterSettingsUpdateOptions,
+    clusterSettingsUpdateOptionsParams,
 
     -- * Optics
     clusterSettingsPersistentLens,
@@ -18,6 +27,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
     csoFlatSettingsLens,
     csoMasterTimeoutLens,
     csoIncludeDefaultsLens,
+    clusterSettingsUpdatePersistentLens,
+    clusterSettingsUpdateTransientLens,
+    csuoFlatSettingsLens,
+    csuoMasterTimeoutLens,
   )
 where
 
@@ -125,6 +138,100 @@ clusterSettingsOptionsParams opts =
     [ ("flat_settings",) . Just . renderBool <$> csoFlatSettings opts,
       ("master_timeout",) . Just . renderDuration <$> csoMasterTimeout opts,
       ("include_defaults",) . Just . renderBool <$> csoIncludeDefaults opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | Request body for @PUT /_cluster/settings@. Mirrors the writeable
+-- layers of 'ClusterSettings' — @persistent@ (stored in the cluster
+-- state, survives full restarts) and @transient@ (cleared on a full
+-- restart) — but drops the read-only @defaults@ layer. Each layer is an
+-- opaque 'HashMap' of JSON 'Value's; assign 'Null' to a key to clear it.
+--
+-- Both fields are 'Maybe' so a caller can express \"leave this layer
+-- untouched\": 'Nothing' omits the key from the body entirely, while
+-- 'Just' a (possibly empty) map emits it. 'defaultClusterSettingsUpdate'
+-- therefore renders to the empty object @{}@, which Elasticsearch
+-- accepts as a no-op.
+--
+-- /Note:/ there is intentionally no 'FromJSON' instance — the
+-- @GET /_cluster/settings@ response should be decoded into
+-- 'ClusterSettings', which models the additional @defaults@ layer.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+data ClusterSettingsUpdate = ClusterSettingsUpdate
+  { clusterSettingsUpdatePersistent :: Maybe (HashMap Text Value),
+    clusterSettingsUpdateTransient :: Maybe (HashMap Text Value)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ClusterSettingsUpdate' with both layers set to 'Nothing'. Renders
+-- to the empty object @{}@, leaving every cluster setting untouched.
+defaultClusterSettingsUpdate :: ClusterSettingsUpdate
+defaultClusterSettingsUpdate =
+  ClusterSettingsUpdate
+    { clusterSettingsUpdatePersistent = Nothing,
+      clusterSettingsUpdateTransient = Nothing
+    }
+
+clusterSettingsUpdatePersistentLens :: Lens' ClusterSettingsUpdate (Maybe (HashMap Text Value))
+clusterSettingsUpdatePersistentLens =
+  lens clusterSettingsUpdatePersistent (\x y -> x {clusterSettingsUpdatePersistent = y})
+
+clusterSettingsUpdateTransientLens :: Lens' ClusterSettingsUpdate (Maybe (HashMap Text Value))
+clusterSettingsUpdateTransientLens =
+  lens clusterSettingsUpdateTransient (\x y -> x {clusterSettingsUpdateTransient = y})
+
+instance ToJSON ClusterSettingsUpdate where
+  toJSON ClusterSettingsUpdate {..} =
+    object $
+      catMaybes
+        [ ("persistent" .=) <$> clusterSettingsUpdatePersistent,
+          ("transient" .=) <$> clusterSettingsUpdateTransient
+        ]
+
+-- | The URI parameters accepted by @PUT /_cluster/settings@ that are
+-- modelled here: @flat_settings@ (store the update as a flat @a.b.c@
+-- map rather than a nested object tree) and @master_timeout@ (the
+-- pre-7.16 alias of @cluster_manager_timeout@, still accepted by every
+-- supported backend). The @GET@-only @include_defaults@ parameter does
+-- not apply on writes and is therefore absent. Every field is optional
+-- so 'defaultClusterSettingsUpdateOptions' renders to no parameters at
+-- all — byte-for-byte identical to a parameterless call.
+data ClusterSettingsUpdateOptions = ClusterSettingsUpdateOptions
+  { csuoFlatSettings :: Maybe Bool,
+    csuoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ClusterSettingsUpdateOptions' with every parameter set to
+-- 'Nothing'. Produces no query string, so @'updateClusterSettingsWith'
+-- 'defaultClusterSettingsUpdateOptions'@ emits a request identical to
+-- 'updateClusterSettings'.
+defaultClusterSettingsUpdateOptions :: ClusterSettingsUpdateOptions
+defaultClusterSettingsUpdateOptions =
+  ClusterSettingsUpdateOptions
+    { csuoFlatSettings = Nothing,
+      csuoMasterTimeout = Nothing
+    }
+
+csuoFlatSettingsLens :: Lens' ClusterSettingsUpdateOptions (Maybe Bool)
+csuoFlatSettingsLens = lens csuoFlatSettings (\x y -> x {csuoFlatSettings = y})
+
+csuoMasterTimeoutLens :: Lens' ClusterSettingsUpdateOptions (Maybe (TimeUnits, Word32))
+csuoMasterTimeoutLens = lens csuoMasterTimeout (\x y -> x {csuoMasterTimeout = y})
+
+-- | Render 'ClusterSettingsUpdateOptions' as a list of @(key, value)@
+-- pairs suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultClusterSettingsUpdateOptions' produces an empty list (and
+-- therefore no query string).
+clusterSettingsUpdateOptionsParams :: ClusterSettingsUpdateOptions -> [(Text, Maybe Text)]
+clusterSettingsUpdateOptionsParams opts =
+  catMaybes
+    [ ("flat_settings",) . Just . renderBool <$> csuoFlatSettings opts,
+      ("master_timeout",) . Just . renderDuration <$> csuoMasterTimeout opts
     ]
   where
     renderDuration (u, n) = showText n <> timeUnitsSuffix u

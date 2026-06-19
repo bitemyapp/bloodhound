@@ -201,6 +201,12 @@ module Database.Bloodhound.Common.Client
     ClusterSettings (..),
     ClusterSettingsOptions (..),
     defaultClusterSettingsOptions,
+    updateClusterSettings,
+    updateClusterSettingsWith,
+    ClusterSettingsUpdate (..),
+    defaultClusterSettingsUpdate,
+    ClusterSettingsUpdateOptions (..),
+    defaultClusterSettingsUpdateOptions,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -439,6 +445,24 @@ getClusterSettings = performBHRequest Requests.getClusterSettings
 -- 'Requests.getClusterSettingsWith'.
 getClusterSettingsWith :: (MonadBH m) => ClusterSettingsOptions -> m ClusterSettings
 getClusterSettingsWith opts = performBHRequest $ Requests.getClusterSettingsWith opts
+
+-- | Update cluster-wide settings (@PUT /_cluster/settings@). Applies the
+-- persistent and\/or transient settings carried by the
+-- 'ClusterSettingsUpdate' body; assign 'Null' to a key to clear it. See
+-- 'Requests.updateClusterSettings'.
+updateClusterSettings :: (MonadBH m) => ClusterSettingsUpdate -> m Acknowledged
+updateClusterSettings update = performBHRequest $ Requests.updateClusterSettings update
+
+-- | Fully-parameterised cluster settings update
+-- ('ClusterSettingsUpdateOptions' for every URI parameter). See
+-- 'Requests.updateClusterSettingsWith'.
+updateClusterSettingsWith ::
+  (MonadBH m) =>
+  ClusterSettingsUpdateOptions ->
+  ClusterSettingsUpdate ->
+  m Acknowledged
+updateClusterSettingsWith opts update =
+  performBHRequest $ Requests.updateClusterSettingsWith opts update
 
 createIndex :: (MonadBH m) => IndexSettings -> IndexName -> m Acknowledged
 createIndex indexSettings indexName = performBHRequest $ Requests.createIndex indexSettings indexName

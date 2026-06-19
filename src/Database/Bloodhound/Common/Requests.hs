@@ -164,6 +164,9 @@ module Database.Bloodhound.Common.Requests
     getClusterSettings,
     getClusterSettingsWith,
     clusterSettingsOptionsParams,
+    updateClusterSettings,
+    updateClusterSettingsWith,
+    clusterSettingsUpdateOptionsParams,
     getClusterState,
 
     -- ** Index Lifecycle Management (ILM)
@@ -548,6 +551,42 @@ getClusterSettings = getClusterSettingsWith defaultClusterSettingsOptions
 getClusterSettingsWith :: ClusterSettingsOptions -> BHRequest StatusDependant ClusterSettings
 getClusterSettingsWith opts =
   get $ ["_cluster", "settings"] `withQueries` clusterSettingsOptionsParams opts
+
+-- | 'updateClusterSettings' is the write-side counterpart of
+-- 'getClusterSettings' — the @PUT /_cluster/settings@ endpoint. It
+-- applies the persistent and\/or transient settings carried by the
+-- 'ClusterSettingsUpdate' body; assign 'Null' to a key to clear it.
+-- Equivalent to @'updateClusterSettingsWith'
+-- 'defaultClusterSettingsUpdateOptions'@ (no URI parameters).
+--
+-- /Note/: this builder is 'StatusDependant'. A malformed or rejected
+-- setting surfaces as an 'EsError' rather than being swallowed.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+updateClusterSettings ::
+  ClusterSettingsUpdate ->
+  BHRequest StatusDependant Acknowledged
+updateClusterSettings = updateClusterSettingsWith defaultClusterSettingsUpdateOptions
+
+-- | 'updateClusterSettingsWith' is the fully-parameterised form of
+-- 'updateClusterSettings'. Every URI parameter accepted by
+-- @PUT /_cluster/settings@ is exposed via 'ClusterSettingsUpdateOptions'
+-- (@flat_settings@, @master_timeout@); pass
+-- 'defaultClusterSettingsUpdateOptions' to reproduce the bare behaviour
+-- (no parameters). See 'clusterSettingsUpdateOptionsParams' for the
+-- rendering of each field.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+updateClusterSettingsWith ::
+  ClusterSettingsUpdateOptions ->
+  ClusterSettingsUpdate ->
+  BHRequest StatusDependant Acknowledged
+updateClusterSettingsWith opts update =
+  put endpoint (encode update)
+  where
+    endpoint =
+      ["_cluster", "settings"]
+        `withQueries` clusterSettingsUpdateOptionsParams opts
 
 createIndex :: IndexSettings -> IndexName -> BHRequest StatusDependant Acknowledged
 createIndex indexSettings indexName =
