@@ -1,5 +1,9 @@
 0.26.0.0
 =======
+- bd-pull (bead: bloodhound-04f.2.17.1)
+  - feat: add `putIndexTemplate` (PUT /_index_template/{name}) for the composable index template API (ES 7.8+, OpenSearch 2.x), the modern replacement for the legacy `putTemplate` (PUT /_template). Lives in the Common layer (`Common.Client`/`Common.Requests`) and is re-exported by every ES client module. Returns `Acknowledged`; surfaced as `StatusDependant` so 4xx responses decode as `EsError` (unlike the legacy `putTemplate`, which swallows them).
+  - feat: add `putIndexTemplateWith` taking `ComposableTemplateOptions` (`create`, `master_timeout`, `cause`) rendered as URI parameters. `defaultComposableTemplateOptions` produces a request byte-for-byte identical to `putIndexTemplate`.
+  - feat: add `ComposableTemplate`, `ComposableTemplateContent` and `ComposableTemplateOptions` types (with `ToJSON`/`FromJSON` and lenses) in `Internal.Versions.Common.Types.Indices`, re-exported from `Common.Types`. Optional fields are emitted only when present (`omitNulls`). Note: the composable template's `settings` field is flat (`{"number_of_shards": 1}`), not the wrapped `{"settings":{"index":{...}}}` shape produced by `IndexSettings`'s `ToJSON` — pass a hand-rolled object with the flat keys.
 - @blackheaven
   - feat: add `getDocumentWith`/`getDocumentsWith`/`getDocumentsMultiWith` with `GetDocumentOptions` (`_source`, `_source_includes`/`_source_excludes`, `stored_fields`, `preference`, `realtime`, `refresh`, `routing`, `version`, `version_type`)
   - feat: add `updateByQueryWith`/`deleteByQueryWith` with `ByQueryOptions` (`conflicts`, `wait_for_completion`, `slices`, `max_docs`, `routing`, `scroll_size`, `refresh`, `timeout`, `scroll`, `request_cache`, `pipeline`)

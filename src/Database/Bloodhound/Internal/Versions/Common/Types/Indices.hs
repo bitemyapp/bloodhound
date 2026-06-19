@@ -1,11 +1,15 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Indices
   ( ActiveShardCount (..),
     AliasRouting (..),
     AllocationPolicy (..),
     CompoundFormat (..),
+    ComposableTemplate (..),
+    ComposableTemplateContent (..),
+    ComposableTemplateOptions (..),
     Compression (..),
     CreateIndexOptions (..),
     FSType (..),
@@ -43,6 +47,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     TemplateName (..),
     UpdatableIndexSetting (..),
     defaultCreateIndexOptions,
+    defaultComposableTemplateOptions,
     defaultForceMergeIndexSettings,
     defaultIndexDocumentSettings,
     defaultIndexMappingsLimits,
@@ -78,6 +83,19 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexTemplatePatternsLens,
     indexTemplateSettingsLens,
     indexTemplateMappingsLens,
+    ctIndexPatternsLens,
+    ctTemplateLens,
+    ctPriorityLens,
+    ctVersionLens,
+    ctComposedOfLens,
+    ctAllowAutoCreateLens,
+    ctcSettingsLens,
+    ctcMappingsLens,
+    ctcAliasesLens,
+    ctoCreateLens,
+    ctoMasterTimeoutLens,
+    ctoCauseLens,
+    composableTemplateOptionsParams,
     mappingFieldNameLens,
     mappingFieldDefinitionLens,
     mappingFieldsLens,
@@ -803,6 +821,205 @@ indexTemplateSettingsLens = lens templateSettings (\x y -> x {templateSettings =
 
 indexTemplateMappingsLens :: Lens' IndexTemplate Value
 indexTemplateMappingsLens = lens templateMappings (\x y -> x {templateMappings = y})
+
+-- $composableTemplates
+--
+-- /Composable index templates/ (introduced in Elasticsearch 7.8 and
+-- available in OpenSearch 2.x) are the recommended replacement for the
+-- legacy 'IndexTemplate' \/ @PUT /_template@ API. They are composed of
+-- an optional 'ComposableTemplateContent' (settings, mappings and
+-- aliases that get applied to matching indices) plus optional metadata
+-- (@priority@, @version@, @composed_of@, @allow_auto_create@).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/index-templates.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/composable-templates/>.
+
+-- | Inner @template@ object of a 'ComposableTemplate'. Carries the
+-- @settings@, @mappings@ and @aliases@ that Elasticsearch applies to
+-- every new index matching the surrounding 'ComposableTemplate'\'s
+-- @index_patterns@. Every field is optional — omitting one leaves the
+-- server free to derive it from a component template or its defaults —
+-- and each is encoded as a raw JSON 'Value' so callers can express
+-- arbitrary settings (not just the typed subset modelled by
+-- 'IndexSettings'), exactly like 'CreateIndexOptions' does for
+-- @PUT /{index}@.
+data ComposableTemplateContent = ComposableTemplateContent
+  { -- | @settings@ body field. Note that the composable template's
+    -- @settings@ object is /flat/ — e.g.
+    -- @{"number_of_shards": 1, "index.refresh_interval": "1s"}@ — so
+    -- passing 'toJSON' 'defaultIndexSettings' is /wrong/ (it produces
+    -- the wrapped @{"settings":{"index":{...}}}@ shape used by
+    -- @PUT /{index}@). Hand-roll an 'Object' with the flat keys
+    -- instead, exactly as for 'CreateIndexOptions.cioSettings' on
+    -- OpenSearch clusters.
+    ctcSettings :: Maybe Value,
+    -- | @mappings@ body field. Pass any 'ToJSON'able mapping blob, e.g.
+    -- @'toJSON' TweetMapping@.
+    ctcMappings :: Maybe Value,
+    -- | @aliases@ body field. Each key is an alias name; each value is
+    -- an (optionally empty) alias body.
+    ctcAliases :: Maybe Object
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ComposableTemplateContent where
+  toJSON ComposableTemplateContent {..} =
+    omitNulls
+      [ "settings" .= ctcSettings,
+        "mappings" .= ctcMappings,
+        "aliases" .= ctcAliases
+      ]
+
+instance FromJSON ComposableTemplateContent where
+  parseJSON = withObject "ComposableTemplateContent" $ \o ->
+    ComposableTemplateContent
+      <$> o .:? "settings"
+      <*> o .:? "mappings"
+      <*> o .:? "aliases"
+
+ctcSettingsLens :: Lens' ComposableTemplateContent (Maybe Value)
+ctcSettingsLens = lens ctcSettings (\x y -> x {ctcSettings = y})
+
+ctcMappingsLens :: Lens' ComposableTemplateContent (Maybe Value)
+ctcMappingsLens = lens ctcMappings (\x y -> x {ctcMappings = y})
+
+ctcAliasesLens :: Lens' ComposableTemplateContent (Maybe Object)
+ctcAliasesLens = lens ctcAliases (\x y -> x {ctcAliases = y})
+
+-- | Request body for @PUT /_index_template/{name}@. The @index_patterns@
+-- field is required by the server; the 'ctTemplate' content and every
+-- metadata field is optional and emitted only when present and
+-- non-empty (via 'omitNulls', so 'Nothing' /and/ @'Just' []@ both render
+-- to no field), so a minimal 'ComposableTemplate' with just
+-- @'ctIndexPatterns' = [...]@ produces @{\"index_patterns\": [...]}@ on
+-- the wire.
+data ComposableTemplate = ComposableTemplate
+  { -- | @index_patterns@. One or more glob patterns matched against new
+    -- index names. Reuses the 'IndexPattern' newtype from the legacy
+    -- 'IndexTemplate' API.
+    ctIndexPatterns :: [IndexPattern],
+    -- | @template@. The settings \/ mappings \/ aliases applied to
+    -- matching indices. 'Nothing' is unusual but valid (a template that
+    -- only contributes @composed_of@).
+    ctTemplate :: Maybe ComposableTemplateContent,
+    -- | @priority@. When several templates match an index, the highest
+    -- priority wins and its @template@ (merged with lower-priority
+    -- templates that also matched) is applied.
+    ctPriority :: Maybe Int,
+    -- | @version@. Opaque version number for external tracking.
+    ctVersion :: Maybe Int,
+    -- | @composed_of@. Names of component templates (created via
+    -- @PUT /_component_template/{name}@) whose content is merged into
+    -- this template, in the given order.
+    ctComposedOf :: Maybe [TemplateName],
+    -- | @allow_auto_create@. Overrides the cluster-wide
+    -- @action.auto_create_index@ setting for indices matched by this
+    -- template.
+    ctAllowAutoCreate :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ComposableTemplate where
+  toJSON ComposableTemplate {..} =
+    omitNulls $
+      [ "index_patterns" .= ctIndexPatterns,
+        "template" .= ctTemplate,
+        "priority" .= ctPriority,
+        "version" .= ctVersion,
+        "composed_of" .= ctComposedOf,
+        "allow_auto_create" .= ctAllowAutoCreate
+      ]
+
+instance FromJSON ComposableTemplate where
+  parseJSON = withObject "ComposableTemplate" $ \o ->
+    ComposableTemplate
+      <$> o .:? "index_patterns" .!= []
+      <*> o .:? "template"
+      <*> o .:? "priority"
+      <*> o .:? "version"
+      <*> o .:? "composed_of"
+      <*> o .:? "allow_auto_create"
+
+ctIndexPatternsLens :: Lens' ComposableTemplate [IndexPattern]
+ctIndexPatternsLens = lens ctIndexPatterns (\x y -> x {ctIndexPatterns = y})
+
+ctTemplateLens :: Lens' ComposableTemplate (Maybe ComposableTemplateContent)
+ctTemplateLens = lens ctTemplate (\x y -> x {ctTemplate = y})
+
+ctPriorityLens :: Lens' ComposableTemplate (Maybe Int)
+ctPriorityLens = lens ctPriority (\x y -> x {ctPriority = y})
+
+ctVersionLens :: Lens' ComposableTemplate (Maybe Int)
+ctVersionLens = lens ctVersion (\x y -> x {ctVersion = y})
+
+ctComposedOfLens :: Lens' ComposableTemplate (Maybe [TemplateName])
+ctComposedOfLens = lens ctComposedOf (\x y -> x {ctComposedOf = y})
+
+ctAllowAutoCreateLens :: Lens' ComposableTemplate (Maybe Bool)
+ctAllowAutoCreateLens = lens ctAllowAutoCreate (\x y -> x {ctAllowAutoCreate = y})
+
+-- | URI parameters accepted by @PUT /_index_template/{name}@ that are
+-- modelled here: @create@ (fail the request if a template with the
+-- given name already exists, instead of upserting), @master_timeout@
+-- (the pre-7.16 alias of @cluster_manager_timeout@, still accepted by
+-- every supported backend) and @cause@ (an opaque reason string
+-- recorded in the server logs). Every field is optional so
+-- 'defaultComposableTemplateOptions' renders to no parameters at all —
+-- byte-for-byte identical to a parameterless call via 'putIndexTemplate'.
+data ComposableTemplateOptions = ComposableTemplateOptions
+  { -- | @create@. When @'Just' True@ the server returns a 4xx if a
+    -- template with the same name already exists.
+    ctoCreate :: Maybe Bool,
+    -- | @master_timeout@, encoded as a magnitude paired with a
+    -- 'TimeUnits' suffix (e.g. @('TimeUnitSeconds', 30)@ renders as
+    -- @30s@).
+    ctoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | @cause@. Opaque reason string recorded in the server logs.
+    -- Rendered verbatim by the (dumbed-down) 'withQueries' renderer, so
+    -- it must not contain characters that require URL-encoding (spaces,
+    -- @&@, @=@, ...).
+    ctoCause :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ComposableTemplateOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so @'putIndexTemplateWith' name tpl
+-- 'defaultComposableTemplateOptions'@ emits a request identical to
+-- 'putIndexTemplate'.
+defaultComposableTemplateOptions :: ComposableTemplateOptions
+defaultComposableTemplateOptions =
+  ComposableTemplateOptions
+    { ctoCreate = Nothing,
+      ctoMasterTimeout = Nothing,
+      ctoCause = Nothing
+    }
+
+ctoCreateLens :: Lens' ComposableTemplateOptions (Maybe Bool)
+ctoCreateLens = lens ctoCreate (\x y -> x {ctoCreate = y})
+
+ctoMasterTimeoutLens :: Lens' ComposableTemplateOptions (Maybe (TimeUnits, Word32))
+ctoMasterTimeoutLens = lens ctoMasterTimeout (\x y -> x {ctoMasterTimeout = y})
+
+ctoCauseLens :: Lens' ComposableTemplateOptions (Maybe Text)
+ctoCauseLens = lens ctoCause (\x y -> x {ctoCause = y})
+
+-- | Render 'ComposableTemplateOptions' as a list of @(key, value)@
+-- pairs suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultComposableTemplateOptions' produces an empty list (and
+-- therefore no query string).
+composableTemplateOptionsParams :: ComposableTemplateOptions -> [(Text, Maybe Text)]
+composableTemplateOptionsParams opts =
+  catMaybes
+    [ ("create",) . Just . renderBool <$> ctoCreate opts,
+      ("master_timeout",) . Just . renderDuration <$> ctoMasterTimeout opts,
+      ("cause",) . Just <$> ctoCause opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 data MappingField = MappingField
   { mappingFieldName :: FieldName,

@@ -57,6 +57,13 @@ module Database.Bloodhound.Common.Client
     putTemplate,
     templateExists,
     deleteTemplate,
+    ComposableTemplate (..),
+    ComposableTemplateContent (..),
+    ComposableTemplateOptions (..),
+    defaultComposableTemplateOptions,
+    composableTemplateOptionsParams,
+    putIndexTemplate,
+    putIndexTemplateWith,
 
     -- ** Mapping
     putMapping,
@@ -622,6 +629,28 @@ templateExists templateName = performBHRequest $ Requests.templateExists templat
 --  >>> resp <- runBH' $ deleteTemplate (TemplateName "tweet-tpl")
 deleteTemplate :: (MonadBH m) => TemplateName -> m Acknowledged
 deleteTemplate templateName = performBHRequest $ Requests.deleteTemplate templateName
+
+-- | 'putIndexTemplate' creates or updates a /composable/ index template
+-- (the @PUT /_index_template/{name}@ endpoint, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). This is the modern
+-- replacement for the legacy 'putTemplate' (which targets
+-- @PUT /_template@): composable templates can be assembled from
+-- reusable component templates and carry an explicit priority for
+-- deterministic conflict resolution.
+--
+-- Unlike the legacy 'putTemplate' this surfaces 4xx responses as
+-- 'EsError's. To fail when a template with the given name already
+-- exists, use 'putIndexTemplateWith' with @'ctoCreate' = 'Just' True@.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-put-index-template.html>)
+putIndexTemplate :: (MonadBH m) => TemplateName -> ComposableTemplate -> m Acknowledged
+putIndexTemplate templateName template = performBHRequest $ Requests.putIndexTemplate templateName template
+
+-- | Like 'putIndexTemplate' but additionally accepts
+-- 'ComposableTemplateOptions' rendered as URI parameters. Use
+-- 'defaultComposableTemplateOptions' to send no parameters at all.
+putIndexTemplateWith :: (MonadBH m) => TemplateName -> ComposableTemplate -> ComposableTemplateOptions -> m Acknowledged
+putIndexTemplateWith templateName template opts = performBHRequest $ Requests.putIndexTemplateWith templateName template opts
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

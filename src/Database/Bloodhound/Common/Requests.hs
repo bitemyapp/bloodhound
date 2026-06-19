@@ -47,6 +47,13 @@ module Database.Bloodhound.Common.Requests
     putTemplate,
     templateExists,
     deleteTemplate,
+    ComposableTemplate (..),
+    ComposableTemplateContent (..),
+    ComposableTemplateOptions (..),
+    defaultComposableTemplateOptions,
+    composableTemplateOptionsParams,
+    putIndexTemplate,
+    putIndexTemplateWith,
 
     -- ** Mapping
     putMapping,
@@ -884,6 +891,45 @@ templateExists (TemplateName templateName) =
 deleteTemplate :: TemplateName -> BHRequest StatusIndependant Acknowledged
 deleteTemplate (TemplateName templateName) =
   delete ["_template", templateName]
+
+-- | 'putIndexTemplate' creates or updates a /composable/ index template
+-- (the @PUT /_index_template/{name}@ endpoint, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). This is the modern
+-- replacement for the legacy 'putTemplate' (which targets
+-- @PUT /_template@): composable templates can be assembled from
+-- reusable component templates and carry an explicit 'ctPriority' for
+-- deterministic conflict resolution.
+--
+-- This builder is 'StatusDependant', so a 4xx (e.g. an invalid body)
+-- is surfaced as an 'EsError' rather than swallowed — matching
+-- 'createIndex' and unlike the legacy 'putTemplate'. To fail when a
+-- template with the given name already exists, use
+-- 'putIndexTemplateWith' with @'ctoCreate' = 'Just' True@.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-put-index-template.html>)
+putIndexTemplate ::
+  TemplateName ->
+  ComposableTemplate ->
+  BHRequest StatusDependant Acknowledged
+putIndexTemplate (TemplateName templateName) template =
+  put ["_index_template", templateName] (encode template)
+
+-- | Like 'putIndexTemplate' but additionally accepts
+-- 'ComposableTemplateOptions' rendered as URI parameters. Use
+-- 'defaultComposableTemplateOptions' to send no parameters at all, in
+-- which case the emitted request is byte-for-byte identical to
+-- 'putIndexTemplate'.
+putIndexTemplateWith ::
+  TemplateName ->
+  ComposableTemplate ->
+  ComposableTemplateOptions ->
+  BHRequest StatusDependant Acknowledged
+putIndexTemplateWith (TemplateName templateName) template opts =
+  put endpoint (encode template)
+  where
+    endpoint =
+      ["_index_template", templateName]
+        `withQueries` composableTemplateOptionsParams opts
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.
