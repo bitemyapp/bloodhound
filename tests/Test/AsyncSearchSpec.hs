@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 module Test.AsyncSearchSpec (spec) where
 
@@ -7,6 +8,7 @@ import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List (sort)
 import qualified Data.Map.Strict as M
 import qualified Database.Bloodhound.Common.Requests as Common
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -65,6 +67,42 @@ spec = describe "Async Search API" $ do
     it "uses a distinct id in the path when given a different AsyncSearchId" $ do
       let req = Common.deleteAsyncSearch (AsyncSearchId "other-id")
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "other-id"]
+
+  describe "getAsyncSearch endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "GETs /_async_search/{id} when given an AsyncSearchId" $ do
+      let req = Common.getAsyncSearch @Value (AsyncSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses GET and attaches no body" $ do
+      let req = Common.getAsyncSearch @Value (AsyncSearchId "FmRleEct")
+      bhRequestMethod req `shouldBe` "GET"
+      bhRequestBody req `shouldBe` Nothing
+
+    it "keeps the id as a single opaque path segment" $ do
+      let req = Common.getAsyncSearch @Value (AsyncSearchId "Fm_==_RxD_123")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "Fm_==_RxD_123"]
+
+  describe "getAsyncSearch (live)" $ do
+    it' <- runIO esOnlyIT
+    it' "surfaces a server error for a non-existent async search id" $
+      withTestEnv $ do
+        -- ES rejects malformed ids with 400 (it validates the id format)
+        -- rather than 404, so we only assert that an EsError is surfaced
+        -- and no bogus result is returned.
+        result <-
+          tryEsError
+            ( performBHRequest $
+                Common.getAsyncSearch @Value
+                  (AsyncSearchId "bloodhound-no-such-async-search-04f-5-1-2")
+            )
+        case result of
+          Left _err -> pure ()
+          Right r ->
+            liftIO $
+              expectationFailure $
+                "expected EsError for missing async search, got: " <> show r
 
   describe "deleteAsyncSearch response decode" $ do
     it "decodes {\"acknowledged\": true} as Acknowledged True" $ do

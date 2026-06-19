@@ -131,6 +131,9 @@ module Database.Bloodhound.Common.Requests
     -- *** Task
     getTask,
 
+    -- ** Async Search
+    getAsyncSearch,
+
     -- ** Nodes
     getNodesInfo,
     getNodesStats,
@@ -1711,6 +1714,30 @@ getTask ::
   BHRequest StatusDependant (TaskResponse a)
 getTask (TaskNodeId task) =
   get ["_tasks", task]
+
+-- $asyncSearch
+--
+-- /Async Search/ submits a long-running search to the background and
+-- returns an identifier that can be polled for partial or final results.
+-- Available since Elasticsearch 7.7, so the request lives in the Common
+-- layer and is re-exported by every client module. (OpenSearch does not
+-- implement this API; calls against OS will fail at runtime with a 404.)
+
+-- | 'getAsyncSearch' retrieves the current state and (partial or final)
+-- results of an async search. Maps to @GET /_async_search/{id}@.
+--
+-- While the search is running, 'asyncSearchIsRunning' is 'True' and the
+-- search-result fields (@asyncSearchHits@, @asyncSearchTook@, ...) are
+-- 'Nothing'; once complete, they are populated.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search>.
+getAsyncSearch ::
+  (FromJSON a) =>
+  AsyncSearchId ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+getAsyncSearch (AsyncSearchId searchId) =
+  get ["_async_search", searchId]
 
 -- $ilm
 --

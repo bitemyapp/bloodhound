@@ -145,6 +145,9 @@ module Database.Bloodhound.Common.Client
     -- *** Task
     getTask,
 
+    -- ** Async Search
+    getAsyncSearch,
+
     -- ** Nodes
     getNodesInfo,
     getNodesStats,
@@ -964,6 +967,15 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
+
+-- | 'getAsyncSearch' polls an async search by id, returning its current
+-- running state and any partial or final results. Maps to
+-- @GET /_async_search/{id}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search>.
+getAsyncSearch :: (MonadBH m, FromJSON a) => AsyncSearchId -> m (AsyncSearchResult a)
+getAsyncSearch = performBHRequest . Requests.getAsyncSearch
 
 -- | 'getILMPolicy' lists ILM policies.
 --
