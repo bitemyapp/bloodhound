@@ -174,11 +174,9 @@ spec =
         liftIO $
           fmap aggregations res `shouldBe` Right (Just (M.fromList [docCountPair "missing_agg" 1]))
 
-    -- Pending: out-of-scope for bloodhound-5vp (which targets pipeline-agg path
-    -- resolution, MultiSearch header encoding, and the runtimeMappings RecConError).
-    -- This spec's expected value is wrong: with one document indexed
-    -- (exampleTweet, age = 10000) the min is 10000, not 0. Track separately.
-    xit "can execute min aggregation" $
+    -- With a single document indexed (exampleTweet, age = 10000), min == max
+    -- == 10000. Mirrors the sibling "max aggregation" spec below.
+    it "can execute min aggregation" $
       withTestEnv $ do
         _ <- insertData
         let minAgg = MinAgg (mkMinAggregation (FieldName "age"))
@@ -187,7 +185,7 @@ spec =
         searchExpectAggs search'
         res <- searchTweets search'
         liftIO $
-          fmap aggregations res `shouldBe` Right (Just (M.fromList [("min_age", object ["value" .= Number 0])]))
+          fmap aggregations res `shouldBe` Right (Just (M.fromList [("min_age", object ["value" .= Number 10000])]))
 
     it "can execute max aggregation" $
       withTestEnv $ do
@@ -200,11 +198,10 @@ spec =
         liftIO $
           fmap aggregations res `shouldBe` Right (Just (M.fromList [("max_age", object ["value" .= Number 10000])]))
 
-    -- Pending (bloodhound-5vp): expected shape predates current ES behaviour
-    -- for bucket aggregations (which now always returns the @buckets@ array
-    -- rather than a top-level @doc_count@). Out-of-scope for this bead; track
-    -- separately.
-    xit "can execute histogram aggregation" $
+    -- Bucket aggregations return a @buckets@ array, not a top-level
+    -- @doc_count@. Single doc (age = 10000), interval 1000 -> one bucket
+    -- keyed at 10000.0.
+    it "can execute histogram aggregation" $
       withTestEnv $ do
         _ <- insertData
         let histogram = HistogramAgg (mkHistogramAggregation (FieldName "age") 1000)
@@ -213,11 +210,13 @@ spec =
         searchExpectAggs search'
         res <- searchTweets search'
         liftIO $
-          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_histogram", object ["doc_count" .= Number 2])]))
+          lookupAgg "age_histogram" res `shouldBe` Just (object ["buckets" .= [object ["key" .= Number 10000, "doc_count" .= Number 1]]])
 
-    -- Pending (bloodhound-5vp): same bucket-shape drift as the histogram
-    -- spec above. Out-of-scope; track separately.
-    xit "can execute range aggregation" $
+    -- Bucket-shape drift as above: @buckets@ array with one entry per range.
+    -- Ranges: 0.0-*, 0.0-1000.0, 10000.0-*. Single doc age = 10000 falls in
+    -- both unbounded-from-above ranges. ES orders buckets by @from@ asc,
+    -- bounded-before-unbounded on ties, hence 0.0-1000.0 precedes 0.0-*.
+    it "can execute range aggregation" $
       withTestEnv $ do
         _ <- insertData
         let rangeAgg = RangeAgg (mkRangeAggregation (FieldName "age") (RangeFrom 0 :| [RangeFromTo 0 1000, RangeFrom 10000]))
@@ -226,12 +225,11 @@ spec =
         searchExpectAggs search'
         res <- searchTweets search'
         liftIO $
-          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_ranges", object ["doc_count" .= Number 2])]))
+          lookupAgg "age_ranges" res `shouldBe` Just (object ["buckets" .= [object ["key" .= String "0.0-1000.0", "from" .= Number 0, "to" .= Number 1000, "doc_count" .= Number 0], object ["key" .= String "0.0-*", "from" .= Number 0, "doc_count" .= Number 1], object ["key" .= String "10000.0-*", "from" .= Number 10000, "doc_count" .= Number 1]]])
 
-    -- Pending (bloodhound-5vp): the exampleTweet fixture has no @comments@
-    -- populated, so doc_count = 0 is correct; the expected 2 was always
-    -- wrong. Track separately.
-    xit "can execute nested aggregation" $
+    -- The Tweet fixture has no @comments@ field, so the nested aggregation
+    -- correctly reports doc_count = 0.
+    it "can execute nested aggregation" $
       withTestEnv $ do
         _ <- insertData
         let nestedAgg = NestedAgg (mkNestedAggregation (FieldName "comments"))
@@ -240,11 +238,11 @@ spec =
         searchExpectAggs search'
         res <- searchTweets search'
         liftIO $
-          fmap aggregations res `shouldBe` Right (Just (M.fromList [("comments_nested", object ["doc_count" .= Number 2])]))
+          lookupAgg "comments_nested" res `shouldBe` Just (object ["doc_count" .= Number 0])
 
-    -- Pending (bloodhound-5vp): with a single document, percentile values
-    -- cannot be empty; expected shape was wrong. Track separately.
-    xit "can execute percentile aggregation" $
+    -- With a single document, every requested percentile equals age = 10000.
+    -- ES defaults to the 7 percentiles below.
+    it "can execute percentile aggregation" $
       withTestEnv $ do
         _ <- insertData
         let percentileAgg = PercentileAgg (mkPercentileAggregation (FieldName "age"))
@@ -253,7 +251,7 @@ spec =
         searchExpectAggs search'
         res <- searchTweets search'
         liftIO $
-          fmap aggregations res `shouldBe` Right (Just (M.fromList [("age_percentiles", object ["values" .= object []])]))
+          lookupAgg "age_percentiles" res `shouldBe` Just (object ["values" .= object ["1.0" .= Number 10000, "5.0" .= Number 10000, "25.0" .= Number 10000, "50.0" .= Number 10000, "75.0" .= Number 10000, "95.0" .= Number 10000, "99.0" .= Number 10000]])
 
     -- The pipeline-aggregation tests below were restructured in bloodhound-5vp.
     -- Previous shape placed the metric agg (SumAgg/AvgAgg/...) directly under
