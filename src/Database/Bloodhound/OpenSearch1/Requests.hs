@@ -27,7 +27,7 @@ import Database.Bloodhound.OpenSearch1.Types
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   PolicyId ->
-  ISMPolicy ->
+  ISMPolicyRequest ->
   BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
 putISMPolicy policyId policy =
   withBHResponseParsedEsResponse $

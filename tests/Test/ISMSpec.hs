@@ -4,6 +4,7 @@ module Test.ISMSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), decode, eitherDecode, encode, object, (.=))
+import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (parseEither, parseJSON)
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Either (isLeft)
@@ -21,43 +22,191 @@ import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
--- Minimal valid ISM policy body (the inner policy definition).
-samplePolicyInner :: Value
-samplePolicyInner =
-  object
-    [ "description" .= String "test policy",
-      "default_state" .= String "ingest",
-      "states"
-        .= [ object
-               [ "name" .= String "ingest",
-                 "actions" .= ([] :: [Value]),
-                 "transitions" .= ([] :: [Value])
-               ]
-           ]
-    ]
+-- The shared typed policy body used by both the request sample and the
+-- expected response sample below. Matches the JSON shape documented at
+-- https://docs.opensearch.org/latest/im-plugin/ism/policies/.
+samplePolicyBody :: OS1.Types.ISMPolicyBody
+samplePolicyBody =
+  OS1.Types.ISMPolicyBody
+    { OS1.Types.ismPolicyBodyDescription = Just "test policy",
+      OS1.Types.ismPolicyBodyDefaultState = "ingest",
+      OS1.Types.ismPolicyBodyStates =
+        [ OS1.Types.ISMState
+            { OS1.Types.ismStateName = "ingest",
+              OS1.Types.ismStateActions = [],
+              OS1.Types.ismStateTransitions = []
+            }
+        ],
+      OS1.Types.ismPolicyBodyIsmTemplate = Nothing,
+      OS1.Types.ismPolicyBodyErrorNotification = Nothing,
+      OS1.Types.ismPolicyBodyUserVariables = Nothing
+    }
 
--- The PUT /_plugins/_ism/policies/{id} request body wraps the policy in a
--- "policy" key. The 'ISMPolicy' newtype carries the full request body.
-samplePolicyRequest :: Value
-samplePolicyRequest = object ["policy" .= samplePolicyInner]
+-- A more elaborate policy body used by the typed-schema JSON tests below:
+-- one state with a rollover action, a transition into the delete state, and
+-- a transition condition. Exercises every typed sub-shape at least once.
+sampleFullPolicyBody :: OS1.Types.ISMPolicyBody
+sampleFullPolicyBody =
+  OS1.Types.ISMPolicyBody
+    { OS1.Types.ismPolicyBodyDescription = Just "rollover then delete",
+      OS1.Types.ismPolicyBodyDefaultState = "hot",
+      OS1.Types.ismPolicyBodyStates =
+        [ OS1.Types.ISMState
+            { OS1.Types.ismStateName = "hot",
+              OS1.Types.ismStateActions =
+                [ OS1.Types.ISMActionRollover
+                    ( Just
+                        ( OS1.Types.ISMRolloverConfig
+                            { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                              OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                              OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
+                              OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                            }
+                        )
+                    ),
+                  OS1.Types.ISMActionForceMerge
+                    ( Just
+                        ( OS1.Types.ISMForceMergeConfig
+                            { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1
+                            }
+                        )
+                    )
+                ],
+              OS1.Types.ismStateTransitions =
+                [ OS1.Types.ISMTransition
+                    { OS1.Types.ismTransitionStateName = "delete",
+                      OS1.Types.ismTransitionConditions =
+                        Just
+                          ( OS1.Types.ISMCondition
+                              { OS1.Types.ismConditionMinSize = Just "50gb",
+                                OS1.Types.ismConditionMinDocCount = Nothing,
+                                OS1.Types.ismConditionMinIndexAge = Nothing,
+                                OS1.Types.ismConditionMinRolloverAge = Nothing,
+                                OS1.Types.ismConditionCron = Nothing,
+                                OS1.Types.ismConditionDsl = Nothing
+                              }
+                          )
+                    }
+                ]
+            },
+          OS1.Types.ISMState
+            { OS1.Types.ismStateName = "delete",
+              OS1.Types.ismStateActions = [OS1.Types.ISMActionDelete],
+              OS1.Types.ismStateTransitions = []
+            }
+        ],
+      OS1.Types.ismPolicyBodyIsmTemplate =
+        Just
+          ( OS1.Types.ISMTemplate
+              { OS1.Types.ismTemplateIndexPatterns = ["log-*"],
+                OS1.Types.ismTemplatePriority = Just 50
+              }
+          ),
+      OS1.Types.ismPolicyBodyErrorNotification = Nothing,
+      OS1.Types.ismPolicyBodyUserVariables =
+        Just (OS1.Types.ISMUserVariables (Map.fromList [("role", "data")]))
+    }
 
-os1SamplePolicy :: OS1.Types.ISMPolicy
-os1SamplePolicy = OS1.Types.ISMPolicy samplePolicyRequest
+os1SamplePolicy :: OS1.Types.ISMPolicyRequest
+os1SamplePolicy = OS1.Types.ISMPolicyRequest samplePolicyBody
 
-os1ExpectedResponsePolicy :: OS1.Types.ISMPolicy
-os1ExpectedResponsePolicy = OS1.Types.ISMPolicy samplePolicyInner
+os1ExpectedResponsePolicy :: OS1.Types.ISMPolicyResponse
+os1ExpectedResponsePolicy =
+  OS1.Types.ISMPolicyResponse
+    { OS1.Types.ismPolicyResponsePolicyId = Nothing,
+      -- The test fixture's samplePutResponseBody carries schema_version and
+      -- last_updated_time on the outer @policy@ wrapper, not inside the
+      -- inner body. PutISMPolicyResponse merges the outer fields into the
+      -- inner ISMPolicyResponse so callers see them regardless of where OS
+      -- placed them.
+      OS1.Types.ismPolicyResponseSchemaVersion = Just 1,
+      OS1.Types.ismPolicyResponseLastUpdatedTime = Just 1548311893804,
+      OS1.Types.ismPolicyResponseBody = samplePolicyBody
+    }
 
-os2SamplePolicy :: OS2.Types.ISMPolicy
-os2SamplePolicy = OS2.Types.ISMPolicy samplePolicyRequest
+os2SamplePolicy :: OS2.Types.ISMPolicyRequest
+os2SamplePolicy =
+  OS2.Types.ISMPolicyRequest
+    ( OS2.Types.ISMPolicyBody
+        { OS2.Types.ismPolicyBodyDescription = Just "test policy",
+          OS2.Types.ismPolicyBodyDefaultState = "ingest",
+          OS2.Types.ismPolicyBodyStates =
+            [ OS2.Types.ISMState
+                { OS2.Types.ismStateName = "ingest",
+                  OS2.Types.ismStateActions = [],
+                  OS2.Types.ismStateTransitions = []
+                }
+            ],
+          OS2.Types.ismPolicyBodyIsmTemplate = Nothing,
+          OS2.Types.ismPolicyBodyErrorNotification = Nothing,
+          OS2.Types.ismPolicyBodyUserVariables = Nothing
+        }
+    )
 
-os2ExpectedResponsePolicy :: OS2.Types.ISMPolicy
-os2ExpectedResponsePolicy = OS2.Types.ISMPolicy samplePolicyInner
+os2ExpectedResponsePolicy :: OS2.Types.ISMPolicyResponse
+os2ExpectedResponsePolicy =
+  OS2.Types.ISMPolicyResponse
+    { OS2.Types.ismPolicyResponsePolicyId = Nothing,
+      OS2.Types.ismPolicyResponseSchemaVersion = Just 1,
+      OS2.Types.ismPolicyResponseLastUpdatedTime = Just 1548311893804,
+      OS2.Types.ismPolicyResponseBody =
+        OS2.Types.ISMPolicyBody
+          { OS2.Types.ismPolicyBodyDescription = Just "test policy",
+            OS2.Types.ismPolicyBodyDefaultState = "ingest",
+            OS2.Types.ismPolicyBodyStates =
+              [ OS2.Types.ISMState
+                  { OS2.Types.ismStateName = "ingest",
+                    OS2.Types.ismStateActions = [],
+                    OS2.Types.ismStateTransitions = []
+                  }
+              ],
+            OS2.Types.ismPolicyBodyIsmTemplate = Nothing,
+            OS2.Types.ismPolicyBodyErrorNotification = Nothing,
+            OS2.Types.ismPolicyBodyUserVariables = Nothing
+          }
+    }
 
-os3SamplePolicy :: OS3.Types.ISMPolicy
-os3SamplePolicy = OS3.Types.ISMPolicy samplePolicyRequest
+os3SamplePolicy :: OS3.Types.ISMPolicyRequest
+os3SamplePolicy =
+  OS3.Types.ISMPolicyRequest
+    ( OS3.Types.ISMPolicyBody
+        { OS3.Types.ismPolicyBodyDescription = Just "test policy",
+          OS3.Types.ismPolicyBodyDefaultState = "ingest",
+          OS3.Types.ismPolicyBodyStates =
+            [ OS3.Types.ISMState
+                { OS3.Types.ismStateName = "ingest",
+                  OS3.Types.ismStateActions = [],
+                  OS3.Types.ismStateTransitions = []
+                }
+            ],
+          OS3.Types.ismPolicyBodyIsmTemplate = Nothing,
+          OS3.Types.ismPolicyBodyErrorNotification = Nothing,
+          OS3.Types.ismPolicyBodyUserVariables = Nothing
+        }
+    )
 
-os3ExpectedResponsePolicy :: OS3.Types.ISMPolicy
-os3ExpectedResponsePolicy = OS3.Types.ISMPolicy samplePolicyInner
+os3ExpectedResponsePolicy :: OS3.Types.ISMPolicyResponse
+os3ExpectedResponsePolicy =
+  OS3.Types.ISMPolicyResponse
+    { OS3.Types.ismPolicyResponsePolicyId = Nothing,
+      OS3.Types.ismPolicyResponseSchemaVersion = Just 1,
+      OS3.Types.ismPolicyResponseLastUpdatedTime = Just 1548311893804,
+      OS3.Types.ismPolicyResponseBody =
+        OS3.Types.ISMPolicyBody
+          { OS3.Types.ismPolicyBodyDescription = Just "test policy",
+            OS3.Types.ismPolicyBodyDefaultState = "ingest",
+            OS3.Types.ismPolicyBodyStates =
+              [ OS3.Types.ISMState
+                  { OS3.Types.ismStateName = "ingest",
+                    OS3.Types.ismStateActions = [],
+                    OS3.Types.ismStateTransitions = []
+                  }
+              ],
+            OS3.Types.ismPolicyBodyIsmTemplate = Nothing,
+            OS3.Types.ismPolicyBodyErrorNotification = Nothing,
+            OS3.Types.ismPolicyBodyUserVariables = Nothing
+          }
+    }
 
 -- Realistic OpenSearch PUT policy response body. The outer "policy" wraps
 -- metadata (schema_version, last_updated_time, ...) plus the inner "policy"
@@ -160,6 +309,283 @@ spec = do
       let reencoded = encode r1
       let decodedAgain = decode reencoded :: Maybe OS1.Types.PutISMPolicyResponse
       decodedAgain `shouldBe` Just r1
+
+    -- Asserts the typed inner policy is populated from the response body:
+    -- description and default_state come through, and the server-only fields
+    -- (policy_id, schema_version, last_updated_time) are merged from the
+    -- outer envelope (where the test fixture carries them) into the inner
+    -- ISMPolicyResponse by PutISMPolicyResponse's decoder.
+    it "decodes typed inner policy fields from the PUT response" $ do
+      let Just (r :: OS1.Types.PutISMPolicyResponse) = decode samplePutResponseBody
+      let inner = OS1.Types.putISMPolicyResponsePolicy r
+      OS1.Types.ismPolicyResponsePolicyId inner `shouldBe` Nothing
+      OS1.Types.ismPolicyResponseSchemaVersion inner `shouldBe` Just 1
+      OS1.Types.ismPolicyResponseLastUpdatedTime inner `shouldBe` Just 1548311893804
+      let body = OS1.Types.ismPolicyResponseBody inner
+      OS1.Types.ismPolicyBodyDescription body `shouldBe` Just "test policy"
+      OS1.Types.ismPolicyBodyDefaultState body `shouldBe` "ingest"
+      OS1.Types.ismPolicyBodyStates body `shouldSatisfy` (not . null)
+      let firstState = head (OS1.Types.ismPolicyBodyStates body)
+      OS1.Types.ismStateName firstState `shouldBe` "ingest"
+
+  -- ========================================================================
+  -- Typed schema: ISMPolicyBody, ISMState, ISMAction, ISMTransition,
+  -- ISMCondition. Pure JSON round-trip and rejection tests for the typed
+  -- shapes added in bloodhound-04f.6.1.1. Only OS1 is exercised because the
+  -- OS2/OS3 ISM modules are byte-identical mirrors (the build verifies them).
+  -- ========================================================================
+
+  describe "ISM typed schema: ISMPolicyBody" $ do
+    it "round-trips the minimal body through encode -> decode" $ do
+      let encoded = encode samplePolicyBody
+      decode encoded `shouldBe` Just samplePolicyBody
+
+    it "encodes the minimal body without the server-only fields" $ do
+      -- omitNulls drops empty arrays (actions/transitions) and Nothing
+      -- fields (ism_template, error_notification, user_vars); the body
+      -- therefore carries just description, default_state and states.
+      let encoded = encode samplePolicyBody
+      let Just (parsed :: Value) = decode encoded
+      case parsed of
+        Object o -> do
+          KM.lookup "default_state" o `shouldBe` Just (String "ingest")
+          KM.lookup "description" o `shouldBe` Just (String "test policy")
+          -- Empty actions/transitions arrays must be omitted by omitNulls:
+          KM.lookup "actions" o `shouldBe` Nothing
+          KM.lookup "transitions" o `shouldBe` Nothing
+          KM.lookup "ism_template" o `shouldBe` Nothing
+        other -> expectationFailure ("Expected Object, got " <> show other)
+
+    it "round-trips the full body (states, actions, transitions, template, user_vars)" $ do
+      let encoded = encode sampleFullPolicyBody
+      decode encoded `shouldBe` Just sampleFullPolicyBody
+
+    it "rejects a body missing default_state" $ do
+      let body = LBS.pack "{\"description\":\"no default\",\"states\":[]}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMPolicyBody
+      result `shouldSatisfy` isLeft
+
+    it "rejects a body missing states (states is required by OpenSearch)" $ do
+      let body = LBS.pack "{\"description\":\"no states\",\"default_state\":\"hot\"}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMPolicyBody
+      result `shouldSatisfy` isLeft
+
+    it "decodes a body with no description but with states" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[{\"name\":\"hot\"}]}"
+      let Just (parsed :: OS1.Types.ISMPolicyBody) = decode body
+      OS1.Types.ismPolicyBodyDescription parsed `shouldBe` Nothing
+      OS1.Types.ismPolicyBodyDefaultState parsed `shouldBe` "hot"
+      OS1.Types.ismPolicyBodyStates parsed `shouldSatisfy` (not . null)
+
+  describe "ISM typed schema: ISMState" $ do
+    it "round-trips a state with actions and transitions" $ do
+      let s =
+            OS1.Types.ISMState
+              { OS1.Types.ismStateName = "hot",
+                OS1.Types.ismStateActions = [OS1.Types.ISMActionDelete],
+                OS1.Types.ismStateTransitions = []
+              }
+      decode (encode s) `shouldBe` Just s
+
+    it "rejects a state missing name" $ do
+      let body = LBS.pack "{\"actions\":[],\"transitions\":[]}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMState
+      result `shouldSatisfy` isLeft
+
+    it "decodes a state with no actions or transitions keys (defaults to empty)" $ do
+      let body = LBS.pack "{\"name\":\"hot\"}"
+      let Just (s :: OS1.Types.ISMState) = decode body
+      OS1.Types.ismStateActions s `shouldBe` []
+      OS1.Types.ismStateTransitions s `shouldBe` []
+
+  describe "ISM typed schema: ISMAction encoding" $ do
+    it "encodes ISMActionRollover as a single-key object {\"rollover\":{...}}" $ do
+      let a =
+            OS1.Types.ISMActionRollover
+              ( Just
+                  ( OS1.Types.ISMRolloverConfig
+                      { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                      }
+                  )
+              )
+      encode a `shouldBe` encode (object ["rollover" .= object ["min_size" .= String "1gb"]])
+
+    it "round-trips rollover action with typed config" $ do
+      let a =
+            OS1.Types.ISMActionRollover
+              ( Just
+                  ( OS1.Types.ISMRolloverConfig
+                      { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS1.Types.ismRolloverConfigMinDocCount = Just 1000,
+                        OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "round-trips force_merge action with typed config" $ do
+      let a =
+            OS1.Types.ISMActionForceMerge
+              ( Just
+                  ( OS1.Types.ISMForceMergeConfig
+                      { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 5
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "round-trips allocation action with typed config" $ do
+      let a =
+            OS1.Types.ISMActionAllocation
+              ( Just
+                  ( OS1.Types.ISMAllocationConfig
+                      { OS1.Types.ismAllocationConfigRequire = Just (Map.fromList [("box_type", "hot")]),
+                        OS1.Types.ismAllocationConfigInclude = Nothing,
+                        OS1.Types.ismAllocationConfigExclude = Nothing
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "encodes ISMActionDelete as {\"delete\":{}}" $
+      encode OS1.Types.ISMActionDelete `shouldBe` encode (object ["delete" .= object []])
+
+    it "encodes ISMActionReadOnly as {\"read_only\":{}}" $
+      encode OS1.Types.ISMActionReadOnly `shouldBe` encode (object ["read_only" .= object []])
+
+    it "decodes an unknown action name into ISMActionCustom (lossless)" $ do
+      let body = LBS.pack "{\"new_action\":{\"foo\":\"bar\"}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionCustom tag _ ->
+          tag `shouldBe` "new_action"
+        other -> expectationFailure ("Expected ISMActionCustom, got " <> show other)
+
+    it "round-trips an unknown action through ISMActionCustom" $ do
+      let body = LBS.pack "{\"new_action\":{\"foo\":\"bar\"}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      -- Re-encoding should preserve the tag name and the inner config.
+      let Just (a' :: OS1.Types.ISMAction) = decode (encode a)
+      a' `shouldBe` a
+
+    it "rejects an empty action object" $ do
+      let body = LBS.pack "{}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMAction
+      result `shouldSatisfy` isLeft
+
+  describe "ISM typed schema: ISMPolicyRequest" $ do
+    it "round-trips the request through encode -> decode" $ do
+      let encoded = encode os1SamplePolicy
+      decode encoded `shouldBe` Just os1SamplePolicy
+
+    it "wraps the body in a top-level policy key on encode" $ do
+      -- OpenSearch's PUT /_plugins/_ism/policies/{id} endpoint requires the
+      -- user-supplied body to sit inside a top-level "policy" wrapper.
+      -- ISMPolicyRequest's ToJSON instance emits that wrapper.
+      let encoded = encode os1SamplePolicy
+      let Just (parsed :: Value) = decode encoded
+      case parsed of
+        Object o -> do
+          KM.lookup "policy" o `shouldSatisfy` isJust
+          -- The body fields (default_state) live INSIDE the wrapper, not at
+          -- the top level.
+          KM.lookup "default_state" o `shouldBe` Nothing
+          case KM.lookup "policy" o of
+            Just (Object inner) ->
+              KM.lookup "default_state" inner `shouldBe` Just (String "ingest")
+            other -> expectationFailure ("Expected inner Object, got " <> show other)
+        other -> expectationFailure ("Expected Object, got " <> show other)
+
+    it "decodes both wrapped ({\"policy\":{...}}) and bare body shapes" $ do
+      -- The decoder accepts both the wrapped form (what ToJSON emits and what
+      -- OS expects on the wire) and the bare form (used by hand-built
+      -- fixtures and unit tests).
+      let wrapped = encode os1SamplePolicy
+          bare = encode samplePolicyBody
+      decode wrapped `shouldBe` Just os1SamplePolicy
+      decode bare `shouldBe` Just os1SamplePolicy
+
+  describe "ISM typed schema: ISMPolicyResponse" $ do
+    it "round-trips a response with server-injected fields" $ do
+      let r =
+            OS1.Types.ISMPolicyResponse
+              { OS1.Types.ismPolicyResponsePolicyId = Just "log_policy",
+                OS1.Types.ismPolicyResponseSchemaVersion = Just 1,
+                OS1.Types.ismPolicyResponseLastUpdatedTime = Just 1700000000000,
+                OS1.Types.ismPolicyResponseBody = samplePolicyBody
+              }
+      decode (encode r) `shouldBe` Just r
+
+  -- ========================================================================
+  -- Direct tests for the notification/error_notification sub-shapes that the
+  -- round-trip-only coverage above leaves implicit. These pin the wire shape
+  -- for the destination sum type and its escape hatch.
+  -- ========================================================================
+
+  describe "ISM typed schema: ISMErrorNotificationDestination" $ do
+    it "encodes Slack destination as {\"slack\":{...}}" $ do
+      let d =
+            OS1.Types.ISMErrorNotificationDestinationSlack
+              (Just (object ["message" .= String "fire!"]))
+      encode d `shouldBe` encode (object ["slack" .= object ["message" .= String "fire!"]])
+
+    it "encodes Chime destination as {\"chime\":{...}}" $ do
+      let d = OS1.Types.ISMErrorNotificationDestinationChime Nothing
+      encode d `shouldBe` encode (object ["chime" .= object []])
+
+    it "encodes CustomWebhook destination as {\"custom_webhook\":{...}}" $ do
+      let d = OS1.Types.ISMErrorNotificationDestinationCustomWebhook Nothing
+      encode d `shouldBe` encode (object ["custom_webhook" .= object []])
+
+    it "decodes {\"slack\":{...}} into Slack destination" $ do
+      let body = LBS.pack "{\"slack\":{\"message\":\"fire!\"}}"
+      let Just (d :: OS1.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS1.Types.ISMErrorNotificationDestinationSlack _ -> pure ()
+        other -> expectationFailure ("Expected Slack, got " <> show other)
+
+    it "decodes an unknown destination kind into Custom (lossless)" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS1.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS1.Types.ISMErrorNotificationDestinationCustom tag _ ->
+          tag `shouldBe` "future_destination"
+        other -> expectationFailure ("Expected Custom, got " <> show other)
+
+    it "round-trips an unknown destination through Custom" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS1.Types.ISMErrorNotificationDestination) = decode body
+      decode (encode d) `shouldBe` Just d
+
+    it "rejects an empty destination object" $ do
+      let body = LBS.pack "{}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotificationDestination
+      result `shouldSatisfy` isLeft
+
+  describe "ISM typed schema: ISMErrorNotification" $ do
+    it "round-trips a complete error_notification block" $ do
+      let n =
+            OS1.Types.ISMErrorNotification
+              { OS1.Types.ismErrorNotificationDestination =
+                  OS1.Types.ISMErrorNotificationDestinationSlack (Just (object ["message" .= String "fire!"])),
+                OS1.Types.ismErrorNotificationMessageTemplate = "policy failed: <ctx>"
+              }
+      decode (encode n) `shouldBe` Just n
+
+  describe "ISM typed schema: ISMUserVariables" $ do
+    it "round-trips a populated user_vars map" $ do
+      let v = OS1.Types.ISMUserVariables (Map.fromList [("role", "hot"), ("ttl", "7d")])
+      decode (encode v) `shouldBe` Just v
+
+    it "encodes as a JSON object of key→string" $ do
+      let v = OS1.Types.ISMUserVariables (Map.fromList [("role", "hot")])
+      encode v `shouldBe` encode (object ["role" .= String "hot"])
 
   describe "ISM PutISMPolicy API" $ do
     -- OpenSearch's PUT /_plugins/_ism/policies/{id} returns 409 if the policy

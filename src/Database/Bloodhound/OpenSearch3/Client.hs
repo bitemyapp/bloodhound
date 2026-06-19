@@ -155,7 +155,7 @@ knnSearch indexName osknnQuery search = performBHRequest $ Requests.knnSearch in
 putISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
-  ISMPolicy ->
+  ISMPolicyRequest ->
   m (ParsedEsResponse PutISMPolicyResponse)
 putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId policy
 

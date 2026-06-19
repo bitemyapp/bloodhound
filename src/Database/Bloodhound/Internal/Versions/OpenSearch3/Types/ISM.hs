@@ -1,5 +1,6 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -11,11 +12,125 @@ import qualified Data.Map.Strict as Map
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Utils.Imports
 
--- | 'ISMPolicy' is a wrapper around a JSON value representing the policy definition.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
-newtype ISMPolicy = ISMPolicy Value
+-- $policySchema
+--
+-- The OpenSearch ISM policy body has two faces:
+--
+-- 1. The @PUT /_plugins/_ism/policies/{id}@ request carries the user-supplied
+--    policy definition (no @policy_id@, no @schema_version@, no
+--    @last_updated_time@ — the server injects those).
+-- 2. The @GET /_plugins/_ism/policies\/{_id}@ response (and the inner @policy@
+--    object of the @PUT@ response) carries the same body with server-injected
+--    metadata mixed in.
+--
+-- We split these into 'ISMPolicyRequest' and 'ISMPolicyResponse' so the
+-- request shape cannot accidentally carry server-only fields and the
+-- response shape can still round-trip the full server payload.
+--
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/>
+
+-- | The shared user-supplied policy body, used by both 'ISMPolicyRequest' and
+-- 'ISMPolicyResponse'. Carries only the fields the client supplies:
+-- @description@, @default_state@, @states@, optional @ism_template@,
+-- optional @error_notification@, optional @user_vars@.
+data ISMPolicyBody = ISMPolicyBody
+  { ismPolicyBodyDescription :: Maybe Text,
+    ismPolicyBodyDefaultState :: Text,
+    ismPolicyBodyStates :: [ISMState],
+    ismPolicyBodyIsmTemplate :: Maybe ISMTemplate,
+    ismPolicyBodyErrorNotification :: Maybe ISMErrorNotification,
+    ismPolicyBodyUserVariables :: Maybe ISMUserVariables
+  }
   deriving stock (Eq, Show)
-  deriving newtype (ToJSON, FromJSON)
+
+instance FromJSON ISMPolicyBody where
+  parseJSON = withObject "ISMPolicyBody" $ \v -> do
+    ismPolicyBodyDescription <- v .:? "description"
+    ismPolicyBodyDefaultState <- v .: "default_state"
+    -- 'states' is required by OpenSearch and must be non-empty; we read it
+    -- strictly so malformed bodies missing the key fail-fast instead of
+    -- silently producing a policy whose 'default_state' points at nothing.
+    ismPolicyBodyStates <- v .: "states"
+    ismPolicyBodyIsmTemplate <- v .:? "ism_template"
+    ismPolicyBodyErrorNotification <- v .:? "error_notification"
+    ismPolicyBodyUserVariables <- v .:? "user_vars"
+    return ISMPolicyBody {..}
+
+instance ToJSON ISMPolicyBody where
+  toJSON ISMPolicyBody {..} =
+    omitNulls
+      [ "description" .= ismPolicyBodyDescription,
+        "default_state" .= ismPolicyBodyDefaultState,
+        "states" .= ismPolicyBodyStates,
+        "ism_template" .= ismPolicyBodyIsmTemplate,
+        "error_notification" .= ismPolicyBodyErrorNotification,
+        "user_vars" .= ismPolicyBodyUserVariables
+      ]
+
+-- | The request body for @PUT /_plugins/_ism/policies/{id}@. OpenSearch
+-- requires the user-supplied policy body to be wrapped in a top-level
+-- @policy@ key, so 'ISMPolicyRequest' encodes as
+-- @{"policy": {…body…}}@. The wrapper is invisible at the type level: callers
+-- build an 'ISMPolicyBody', wrap it in 'ISMPolicyRequest', and the
+-- 'ToJSON' instance handles the wire-level wrapping.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#create-policy>
+newtype ISMPolicyRequest = ISMPolicyRequest {unISMPolicyRequest :: ISMPolicyBody}
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMPolicyRequest where
+  parseJSON original@(Object o) =
+    -- Prefer the wrapped shape @{"policy": {…}}@; fall back to a bare body
+    -- so hand-built fixtures that skip the wrapper still decode cleanly.
+    (ISMPolicyRequest <$> o .: "policy")
+      <|> (ISMPolicyRequest <$> parseJSON original)
+  parseJSON v = ISMPolicyRequest <$> parseJSON v
+
+instance ToJSON ISMPolicyRequest where
+  toJSON req = object ["policy" .= unISMPolicyRequest req]
+
+-- | The policy shape returned in responses (@GET /_plugins/_ism/policies@, the
+-- inner @policy@ object of a @PUT@ response). Adds the three server-injected
+-- fields (@policy_id@, @schema_version@, @last_updated_time@) alongside the
+-- shared body fields. OpenSearch populates them inside the inner policy body
+-- on @GET /_plugins/_ism/policies\/{_id}@; @PUT@ responses historically put
+-- them on the outer @policy@ wrapper. 'PutISMPolicyResponse' reconciles both
+-- placements by reading the inner body verbatim and falling back to the outer
+-- wrapper fields when the inner doesn't carry them.
+data ISMPolicyResponse = ISMPolicyResponse
+  { ismPolicyResponsePolicyId :: Maybe Text,
+    ismPolicyResponseSchemaVersion :: Maybe Int,
+    ismPolicyResponseLastUpdatedTime :: Maybe Int,
+    ismPolicyResponseBody :: ISMPolicyBody
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMPolicyResponse where
+  parseJSON v = do
+    body <- parseJSON v
+    withObject
+      "ISMPolicyResponse"
+      ( \o -> do
+          ismPolicyResponsePolicyId <- o .:? "policy_id"
+          ismPolicyResponseSchemaVersion <- o .:? "schema_version"
+          ismPolicyResponseLastUpdatedTime <- o .:? "last_updated_time"
+          return ISMPolicyResponse {ismPolicyResponseBody = body, ..}
+      )
+      v
+
+instance ToJSON ISMPolicyResponse where
+  toJSON ISMPolicyResponse {..} =
+    omitNulls $
+      catMaybes
+        [ fmap ("policy_id" .=) ismPolicyResponsePolicyId,
+          fmap ("schema_version" .=) ismPolicyResponseSchemaVersion,
+          fmap ("last_updated_time" .=) ismPolicyResponseLastUpdatedTime
+        ]
+        <> bodyPairs
+    where
+      bodyPairs =
+        case toJSON ismPolicyResponseBody of
+          Object o -> KM.toList o
+          _ -> []
 
 -- | 'PolicyId' identifies an ISM policy in the
 -- @\/_plugins\/_ism\/policies\/{id}@ URL path. Wraps 'Text' so it round-trips
@@ -25,12 +140,21 @@ newtype PolicyId = PolicyId {unPolicyId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
 
+-- | Response of @PUT /_plugins/_ism/policies/{id}@. The server returns the
+-- standard document-write envelope (@_id@, @_version@, @_seq_no@,
+-- @_primary_term@) wrapping a single @policy@ key. That @policy@ object
+-- itself contains @schema_version@, @last_updated_time@ and an inner
+-- @policy@ body. Different OpenSearch versions disagree on whether
+-- @schema_version@ / @last_updated_time@ live on the outer wrapper or inside
+-- the inner body, so the decoder merges both sources into the inner
+-- 'ISMPolicyResponse'. Callers should read those fields from
+-- 'putISMPolicyResponsePolicy' rather than expecting them at the outer level.
 data PutISMPolicyResponse = PutISMPolicyResponse
   { putISMPolicyResponseId :: Text,
     putISMPolicyResponseVersion :: DocVersion,
     putISMPolicyResponsePrimaryTerm :: Int,
     putISMPolicyResponseSeqNo :: Int,
-    putISMPolicyResponsePolicy :: ISMPolicy
+    putISMPolicyResponsePolicy :: ISMPolicyResponse
   }
   deriving stock (Eq, Show)
 
@@ -41,17 +165,388 @@ instance FromJSON PutISMPolicyResponse where
     putISMPolicyResponsePrimaryTerm <- v .: "_primary_term"
     putISMPolicyResponseSeqNo <- v .: "_seq_no"
     envelope <- v .: "policy"
-    putISMPolicyResponsePolicy <- envelope .: "policy"
-    return PutISMPolicyResponse {..}
+    -- OpenSearch's documented shape nests the user body inside
+    -- policy.policy and carries schema_version/last_updated_time there
+    -- (and sometimes also on the outer policy wrapper). Read the inner
+    -- body verbatim into ISMPolicyResponse (which already picks up
+    -- schema_version/last_updated_time when present) and merge the outer
+    -- envelope fields in when the inner doesn't carry them.
+    innerBody <- envelope .: "policy"
+    outerSchemaVersion <- envelope .:? "schema_version"
+    outerLastUpdated <- envelope .:? "last_updated_time"
+    parsedInner <- parseJSON innerBody
+    let merged =
+          parsedInner
+            { ismPolicyResponseSchemaVersion =
+                ismPolicyResponseSchemaVersion parsedInner <|> outerSchemaVersion,
+              ismPolicyResponseLastUpdatedTime =
+                ismPolicyResponseLastUpdatedTime parsedInner <|> outerLastUpdated
+            }
+    return PutISMPolicyResponse {putISMPolicyResponsePolicy = merged, ..}
 
 instance ToJSON PutISMPolicyResponse where
   toJSON PutISMPolicyResponse {..} =
-    object
+    omitNulls
       [ "_id" .= putISMPolicyResponseId,
         "_version" .= putISMPolicyResponseVersion,
         "_primary_term" .= putISMPolicyResponsePrimaryTerm,
         "_seq_no" .= putISMPolicyResponseSeqNo,
         "policy" .= object ["policy" .= putISMPolicyResponsePolicy]
+      ]
+
+-- | A named state in the policy state machine. The managed index transitions
+-- from @name@ to the next state when any of @transitions@ matches; on entry it
+-- runs every @actions@ entry. Both lists default to empty so a minimal
+-- @{\"name\": \"hot\"}@ state decodes cleanly.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#states>
+data ISMState = ISMState
+  { ismStateName :: Text,
+    ismStateActions :: [ISMAction],
+    ismStateTransitions :: [ISMTransition]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMState where
+  parseJSON = withObject "ISMState" $ \v -> do
+    ismStateName <- v .: "name"
+    ismStateActions <- v .:? "actions" .!= []
+    ismStateTransitions <- v .:? "transitions" .!= []
+    return ISMState {..}
+
+instance ToJSON ISMState where
+  toJSON ISMState {..} =
+    omitNulls
+      [ "name" .= ismStateName,
+        "actions" .= ismStateActions,
+        "transitions" .= ismStateTransitions
+      ]
+
+-- | A state transition. @stateName@ names the destination state; @conditions@
+-- is the optional guard. When @conditions@ is 'Nothing' the transition is
+-- unconditional.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+data ISMTransition = ISMTransition
+  { ismTransitionStateName :: Text,
+    ismTransitionConditions :: Maybe ISMCondition
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMTransition where
+  parseJSON = withObject "ISMTransition" $ \v -> do
+    ismTransitionStateName <- v .: "state_name"
+    ismTransitionConditions <- v .:? "conditions"
+    return ISMTransition {..}
+
+instance ToJSON ISMTransition where
+  toJSON ISMTransition {..} =
+    omitNulls
+      [ "state_name" .= ismTransitionStateName,
+        "conditions" .= ismTransitionConditions
+      ]
+
+-- | The guard on a transition. OpenSearch accepts any subset of these
+-- thresholds; all are 'Maybe' so callers can express just the ones they need.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+data ISMCondition = ISMCondition
+  { ismConditionMinSize :: Maybe Text,
+    ismConditionMinDocCount :: Maybe Int,
+    ismConditionMinIndexAge :: Maybe Text,
+    ismConditionMinRolloverAge :: Maybe Text,
+    ismConditionCron :: Maybe Text,
+    ismConditionDsl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMCondition where
+  parseJSON = withObject "ISMCondition" $ \v -> do
+    ismConditionMinSize <- v .:? "min_size"
+    ismConditionMinDocCount <- v .:? "min_doc_count"
+    ismConditionMinIndexAge <- v .:? "min_index_age"
+    ismConditionMinRolloverAge <- v .:? "min_rollover_age"
+    ismConditionCron <- v .:? "cron"
+    ismConditionDsl <- v .:? "dsl"
+    return ISMCondition {..}
+
+instance ToJSON ISMCondition where
+  toJSON ISMCondition {..} =
+    omitNulls
+      [ "min_size" .= ismConditionMinSize,
+        "min_doc_count" .= ismConditionMinDocCount,
+        "min_index_age" .= ismConditionMinIndexAge,
+        "min_rollover_age" .= ismConditionMinRolloverAge,
+        "cron" .= ismConditionCron,
+        "dsl" .= ismConditionDsl
+      ]
+
+-- | The auto-apply template that attaches this policy to newly-created indices
+-- whose name matches one of @indexPatterns@. @priority@ breaks ties when
+-- multiple templates match.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#ism-template>
+data ISMTemplate = ISMTemplate
+  { ismTemplateIndexPatterns :: [Text],
+    ismTemplatePriority :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMTemplate where
+  parseJSON = withObject "ISMTemplate" $ \v -> do
+    ismTemplateIndexPatterns <- v .:? "index_patterns" .!= []
+    ismTemplatePriority <- v .:? "priority"
+    return ISMTemplate {..}
+
+instance ToJSON ISMTemplate where
+  toJSON ISMTemplate {..} =
+    omitNulls
+      [ "index_patterns" .= ismTemplateIndexPatterns,
+        "priority" .= ismTemplatePriority
+      ]
+
+-- | The destination of an 'ISMErrorNotification'. OpenSearch's Policies doc
+-- (https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification)
+-- lists three destination kinds: @chime@, @custom_webhook@ and @slack@.
+-- Unknown destination types fall through to 'ISMErrorNotificationDestinationCustom'.
+data ISMErrorNotificationDestination
+  = ISMErrorNotificationDestinationChime (Maybe Value)
+  | ISMErrorNotificationDestinationCustomWebhook (Maybe Value)
+  | ISMErrorNotificationDestinationSlack (Maybe Value)
+  | ISMErrorNotificationDestinationCustom Text (Maybe Value)
+  deriving stock (Eq, Show)
+
+destinationTag :: ISMErrorNotificationDestination -> Text
+destinationTag = \case
+  ISMErrorNotificationDestinationChime _ -> "chime"
+  ISMErrorNotificationDestinationCustomWebhook _ -> "custom_webhook"
+  ISMErrorNotificationDestinationSlack _ -> "slack"
+  ISMErrorNotificationDestinationCustom tag _ -> tag
+
+destinationConfig :: ISMErrorNotificationDestination -> Maybe Value
+destinationConfig = \case
+  ISMErrorNotificationDestinationChime cfg -> cfg
+  ISMErrorNotificationDestinationCustomWebhook cfg -> cfg
+  ISMErrorNotificationDestinationSlack cfg -> cfg
+  ISMErrorNotificationDestinationCustom _ cfg -> cfg
+
+instance FromJSON ISMErrorNotificationDestination where
+  parseJSON = withObject "ISMErrorNotificationDestination" $ \o -> case KM.toList o of
+    [] -> fail "ISMErrorNotificationDestination: empty object"
+    ((k, v) : _) -> case AKey.toText k of
+      "chime" -> ISMErrorNotificationDestinationChime <$> parseJSON v
+      "custom_webhook" -> ISMErrorNotificationDestinationCustomWebhook <$> parseJSON v
+      "slack" -> ISMErrorNotificationDestinationSlack <$> parseJSON v
+      other -> ISMErrorNotificationDestinationCustom other <$> parseJSON v
+
+instance ToJSON ISMErrorNotificationDestination where
+  toJSON d =
+    object
+      [ AKey.fromText (destinationTag d)
+          .= maybe (object []) id (destinationConfig d)
+      ]
+
+-- | Error-notification block attached to a policy: when an action fails, OS
+-- sends the rendered @messageTemplate@ to @destination@.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification>
+data ISMErrorNotification = ISMErrorNotification
+  { ismErrorNotificationDestination :: ISMErrorNotificationDestination,
+    ismErrorNotificationMessageTemplate :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMErrorNotification where
+  parseJSON = withObject "ISMErrorNotification" $ \v -> do
+    ismErrorNotificationDestination <- v .: "destination"
+    ismErrorNotificationMessageTemplate <- v .: "message_template"
+    return ISMErrorNotification {..}
+
+instance ToJSON ISMErrorNotification where
+  toJSON ISMErrorNotification {..} =
+    object
+      [ "destination" .= ismErrorNotificationDestination,
+        "message_template" .= ismErrorNotificationMessageTemplate
+      ]
+
+-- | User-supplied variable substitutions, used inside Mustache templates
+-- (@{{{ctx.user_vars.<name>}}}@). OS allows arbitrary JSON here; we expose the
+-- common @Map Text Text@ shape and lose anything more exotic.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#user-variables>
+newtype ISMUserVariables = ISMUserVariables {unISMUserVariables :: Map.Map Text Text}
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON, ToJSON)
+
+-- $actions
+--
+-- OpenSearch encodes a state @actions@ entry as a single-key JSON object whose
+-- key names the action and whose value carries that action's config (or
+-- @{}@ when there is no config). For example:
+--
+-- @{"rollover": {"min_size": "1gb"}}@, @{"delete": {}}@.
+--
+-- 'ISMAction' mirrors this with one constructor per known action plus an
+-- 'ISMActionCustom' escape hatch that preserves unknown action types losslessly.
+-- Only the three most common actions ('ISMActionRollover',
+-- 'ISMActionForceMerge', 'ISMActionAllocation') carry typed configs today; the
+-- remaining constructors carry their config as an opaque 'Value' (typing them
+-- is tracked as follow-up work).
+
+data ISMAction
+  = ISMActionRollover (Maybe ISMRolloverConfig)
+  | ISMActionDelete
+  | ISMActionForceMerge (Maybe ISMForceMergeConfig)
+  | ISMActionAllocation (Maybe ISMAllocationConfig)
+  | ISMActionNotification (Maybe Value)
+  | ISMActionSnapshot (Maybe Value)
+  | ISMActionReadWrite (Maybe Value)
+  | ISMActionReadOnly
+  | ISMActionShrink (Maybe Value)
+  | ISMActionOpen
+  | ISMActionClose
+  | ISMActionRollup (Maybe Value)
+  | ISMActionIndexPriority (Maybe Value)
+  | ISMActionFreeze
+  | ISMActionUnfreeze
+  | ISMActionWaitFor (Maybe Value)
+  | ISMActionCustom Text (Maybe Value)
+  deriving stock (Eq, Show)
+
+-- | Name of the single JSON key that encodes this action (matches what OS
+-- sends on the wire).
+actionTagName :: ISMAction -> Text
+actionTagName = \case
+  ISMActionRollover _ -> "rollover"
+  ISMActionDelete -> "delete"
+  ISMActionForceMerge _ -> "force_merge"
+  ISMActionAllocation _ -> "allocation"
+  ISMActionNotification _ -> "notification"
+  ISMActionSnapshot _ -> "snapshot"
+  ISMActionReadWrite _ -> "read_write"
+  ISMActionReadOnly -> "read_only"
+  ISMActionShrink _ -> "shrink"
+  ISMActionOpen -> "open"
+  ISMActionClose -> "close"
+  ISMActionRollup _ -> "rollup"
+  ISMActionIndexPriority _ -> "index_priority"
+  ISMActionFreeze -> "freeze"
+  ISMActionUnfreeze -> "unfreeze"
+  ISMActionWaitFor _ -> "wait_for"
+  ISMActionCustom tag _ -> tag
+
+-- | Render the action's config as a 'Value'. For actions without a config this
+-- is an empty object @{}@; for opaque actions it is whatever the caller put in
+-- (or @{}@ if 'Nothing').
+actionConfigValue :: ISMAction -> Value
+actionConfigValue = \case
+  ISMActionRollover cfg -> maybe (object []) toJSON cfg
+  ISMActionDelete -> object []
+  ISMActionForceMerge cfg -> maybe (object []) toJSON cfg
+  ISMActionAllocation cfg -> maybe (object []) toJSON cfg
+  ISMActionNotification cfg -> maybe (object []) toJSON cfg
+  ISMActionSnapshot cfg -> maybe (object []) toJSON cfg
+  ISMActionReadWrite cfg -> maybe (object []) toJSON cfg
+  ISMActionReadOnly -> object []
+  ISMActionShrink cfg -> maybe (object []) toJSON cfg
+  ISMActionOpen -> object []
+  ISMActionClose -> object []
+  ISMActionRollup cfg -> maybe (object []) toJSON cfg
+  ISMActionIndexPriority cfg -> maybe (object []) toJSON cfg
+  ISMActionFreeze -> object []
+  ISMActionUnfreeze -> object []
+  ISMActionWaitFor cfg -> maybe (object []) toJSON cfg
+  ISMActionCustom _ cfg -> maybe (object []) toJSON cfg
+
+instance FromJSON ISMAction where
+  parseJSON = withObject "ISMAction" $ \o -> case KM.toList o of
+    [] -> fail "ISMAction: empty object"
+    ((k, v) : _) -> case AKey.toText k of
+      "rollover" -> ISMActionRollover <$> parseJSON v
+      "delete" -> pure ISMActionDelete
+      "force_merge" -> ISMActionForceMerge <$> parseJSON v
+      "allocation" -> ISMActionAllocation <$> parseJSON v
+      "notification" -> ISMActionNotification <$> parseJSON v
+      "snapshot" -> ISMActionSnapshot <$> parseJSON v
+      "read_write" -> ISMActionReadWrite <$> parseJSON v
+      "read_only" -> pure ISMActionReadOnly
+      "shrink" -> ISMActionShrink <$> parseJSON v
+      "open" -> pure ISMActionOpen
+      "close" -> pure ISMActionClose
+      "rollup" -> ISMActionRollup <$> parseJSON v
+      "index_priority" -> ISMActionIndexPriority <$> parseJSON v
+      "freeze" -> pure ISMActionFreeze
+      "unfreeze" -> pure ISMActionUnfreeze
+      "wait_for" -> ISMActionWaitFor <$> parseJSON v
+      other -> ISMActionCustom other <$> parseJSON v
+
+instance ToJSON ISMAction where
+  toJSON a = object [AKey.fromText (actionTagName a) .= actionConfigValue a]
+
+-- | Config for 'ISMActionRollover'. OS requires at least one threshold; we keep
+-- all four 'Maybe' so callers can express any subset. Sizes/ages carry units
+-- (e.g. @"1gb"@, @"1d"@) so they are 'Text', not numbers.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#rollover>
+data ISMRolloverConfig = ISMRolloverConfig
+  { ismRolloverConfigMinSize :: Maybe Text,
+    ismRolloverConfigMinDocCount :: Maybe Int,
+    ismRolloverConfigMinIndexAge :: Maybe Text,
+    ismRolloverConfigMinPrimaryShardSize :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMRolloverConfig where
+  parseJSON = withObject "ISMRolloverConfig" $ \v -> do
+    ismRolloverConfigMinSize <- v .:? "min_size"
+    ismRolloverConfigMinDocCount <- v .:? "min_doc_count"
+    ismRolloverConfigMinIndexAge <- v .:? "min_index_age"
+    ismRolloverConfigMinPrimaryShardSize <- v .:? "min_primary_shard_size"
+    return ISMRolloverConfig {..}
+
+instance ToJSON ISMRolloverConfig where
+  toJSON ISMRolloverConfig {..} =
+    omitNulls
+      [ "min_size" .= ismRolloverConfigMinSize,
+        "min_doc_count" .= ismRolloverConfigMinDocCount,
+        "min_index_age" .= ismRolloverConfigMinIndexAge,
+        "min_primary_shard_size" .= ismRolloverConfigMinPrimaryShardSize
+      ]
+
+-- | Config for 'ISMActionForceMerge'.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#force-merge>
+data ISMForceMergeConfig = ISMForceMergeConfig
+  { ismForceMergeConfigMaxNumSegments :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMForceMergeConfig where
+  parseJSON = withObject "ISMForceMergeConfig" $ \v -> do
+    ismForceMergeConfigMaxNumSegments <- v .:? "max_num_segments"
+    return ISMForceMergeConfig {..}
+
+instance ToJSON ISMForceMergeConfig where
+  toJSON ISMForceMergeConfig {..} =
+    omitNulls
+      [ "max_num_segments" .= ismForceMergeConfigMaxNumSegments
+      ]
+
+-- | Config for 'ISMActionAllocation'. Each of @require@, @include@, @exclude@
+-- maps allocation attribute names to (comma-separated) values.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#allocation>
+data ISMAllocationConfig = ISMAllocationConfig
+  { ismAllocationConfigRequire :: Maybe (Map.Map Text Text),
+    ismAllocationConfigInclude :: Maybe (Map.Map Text Text),
+    ismAllocationConfigExclude :: Maybe (Map.Map Text Text)
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMAllocationConfig where
+  parseJSON = withObject "ISMAllocationConfig" $ \v -> do
+    ismAllocationConfigRequire <- v .:? "require"
+    ismAllocationConfigInclude <- v .:? "include"
+    ismAllocationConfigExclude <- v .:? "exclude"
+    return ISMAllocationConfig {..}
+
+instance ToJSON ISMAllocationConfig where
+  toJSON ISMAllocationConfig {..} =
+    omitNulls
+      [ "require" .= ismAllocationConfigRequire,
+        "include" .= ismAllocationConfigInclude,
+        "exclude" .= ismAllocationConfigExclude
       ]
 
 -- | One entry in the @failed_indices@ array of an 'ISMUpdatedIndicesResponse'.
