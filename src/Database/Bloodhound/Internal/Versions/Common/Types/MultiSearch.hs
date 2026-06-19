@@ -52,8 +52,12 @@ multiSearchResponsesLens = lens multiSearchResponses (\x y -> x {multiSearchResp
 instance ToJSON MultiSearchItem where
   toJSON MultiSearchItem {..} =
     case multiSearchItemIndex of
-      Just idx -> object ["index" .= object ["_index" .= idx]]
-      Nothing -> object ["index" .= object []]
+      -- The msearch header line uses a flat "index" string, not the nested
+      -- "_index" object form; modern Elasticsearch rejects the nested form
+      -- with index_not_found_exception treating the whole object as the
+      -- index name. See bloodhound-5vp.
+      Just idx -> object ["index" .= idx]
+      Nothing -> object []
 
 encodeMultiSearchItems :: NonEmpty MultiSearchItem -> L.ByteString
 encodeMultiSearchItems items = toLazyByteString result

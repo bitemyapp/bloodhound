@@ -45,7 +45,10 @@ spec =
                   terminateAfter = Nothing,
                   stats = Nothing,
                   searchPipeline = Nothing,
-                  storedFields = Nothing
+                  storedFields = Nothing,
+                  runtimeMappings = Nothing,
+                  rescore = Nothing,
+                  collapse = Nothing
                 }
         when (majorVersion == 2) $
           liftIO $

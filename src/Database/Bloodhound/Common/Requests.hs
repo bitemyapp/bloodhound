@@ -1633,8 +1633,9 @@ encodeMultiSearch items = toLazyByteString result
         <> lazyByteString (encode (multiSearchItemSearch item))
         <> byteString "\n"
     header item = case multiSearchItemIndex item of
-      Just idx -> object ["index" .= object ["_index" .= idx]]
-      Nothing -> object ["index" .= object []]
+      -- See MultiSearch.hs ToJSON note: flat index string, not nested object.
+      Just idx -> object ["index" .= idx]
+      Nothing -> object []
 
 dispatchMultiSearch ::
   (FromJSON a) =>

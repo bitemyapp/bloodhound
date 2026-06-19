@@ -42,7 +42,10 @@ spec =
                   terminateAfter = Nothing,
                   stats = Nothing,
                   searchPipeline = Nothing,
-                  storedFields = Nothing
+                  storedFields = Nothing,
+                  runtimeMappings = Nothing,
+                  rescore = Nothing,
+                  collapse = Nothing
                 }
         result <- searchTweets search
         let myTweet = result >>= grabFirst
