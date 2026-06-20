@@ -52,6 +52,7 @@ module Database.Bloodhound.Common.Requests
     putTemplate,
     templateExists,
     deleteTemplate,
+    ComponentTemplate (..),
     ComposableTemplate (..),
     ComposableTemplateContent (..),
     ComposableTemplateOptions (..),
@@ -61,6 +62,7 @@ module Database.Bloodhound.Common.Requests
     putIndexTemplateWith,
     getIndexTemplate,
     deleteIndexTemplate,
+    putComponentTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
     TemplateNamePattern (..),
@@ -1162,6 +1164,27 @@ deleteIndexTemplate ::
   BHRequest StatusDependant Acknowledged
 deleteIndexTemplate (TemplateName templateName) =
   delete ["_index_template", templateName]
+
+-- | 'putComponentTemplate' creates or updates a reusable /component/
+-- template (the @PUT /_component_template/{name}@ endpoint, available
+-- since Elasticsearch 7.8 and in OpenSearch 2.x). Component templates
+-- are building blocks composed into composable index templates (see
+-- 'ComposableTemplate'\'s @composed_of@ field); they have no
+-- @index_patterns@ of their own.
+--
+-- This builder is 'StatusDependant', matching 'putIndexTemplate': a 4xx
+-- (e.g. an invalid body) is surfaced as an 'EsError' rather than
+-- swallowed. To fail when a component template with the given name
+-- already exists, issue the request with a @create=true@ query
+-- parameter (not modelled here — use the underlying 'put' if needed).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>)
+putComponentTemplate ::
+  TemplateName ->
+  ComponentTemplate ->
+  BHRequest StatusDependant Acknowledged
+putComponentTemplate (TemplateName templateName) template =
+  put ["_component_template", templateName] (encode template)
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

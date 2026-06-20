@@ -7,6 +7,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     AliasRouting (..),
     AllocationPolicy (..),
     CompoundFormat (..),
+    ComponentTemplate (..),
     ComposableTemplate (..),
     ComposableTemplateContent (..),
     ComposableTemplateOptions (..),
@@ -92,6 +93,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     ctVersionLens,
     ctComposedOfLens,
     ctAllowAutoCreateLens,
+    cpTemplateLens,
+    cpVersionLens,
+    cpMetaLens,
+    cpDeprecatedLens,
     ctcSettingsLens,
     ctcMappingsLens,
     ctcAliasesLens,
@@ -1051,6 +1056,77 @@ ctComposedOfLens = lens ctComposedOf (\x y -> x {ctComposedOf = y})
 
 ctAllowAutoCreateLens :: Lens' ComposableTemplate (Maybe Bool)
 ctAllowAutoCreateLens = lens ctAllowAutoCreate (\x y -> x {ctAllowAutoCreate = y})
+
+-- $componentTemplates
+--
+-- /Component templates/ (introduced in Elasticsearch 7.8 and available in
+-- OpenSearch 2.x) are reusable building blocks that can be composed into
+-- composable index templates (see 'ComposableTemplate'\'s @composed_of@
+-- field). A component template carries the same
+-- 'ComposableTemplateContent' shape (settings, mappings, aliases) as a
+-- composable template, plus optional metadata (@version@, @_meta@,
+-- @deprecated@). It has no @index_patterns@ of its own — it is only
+-- applied when referenced by a composable template.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/composable-templates/>.
+
+-- | Request body for @PUT /_component_template/{name}@. The
+-- 'cpTemplate' content is the same 'ComposableTemplateContent' shape
+-- used by 'ComposableTemplate' (settings \/ mappings \/ aliases), reused
+-- here verbatim — the inner @template@ object is byte-identical between
+-- the two endpoints. Every field is optional and emitted only when
+-- present (via 'omitNulls'), so a minimal 'ComponentTemplate' with
+-- 'Nothing' everywhere produces @{}@ on the wire, which the server
+-- accepts as an empty component template.
+data ComponentTemplate = ComponentTemplate
+  { -- | @template@. The settings \/ mappings \/ aliases contributed by
+    -- this component template. 'Nothing' is unusual but valid (a
+    -- component template that only carries metadata).
+    cpTemplate :: Maybe ComposableTemplateContent,
+    -- | @version@. Opaque version number for external tracking. Used by
+    -- built-in templates (e.g. @logs-settings@) for upgrade ordering.
+    cpVersion :: Maybe Int,
+    -- | @_meta@. Optional user metadata, stored in the cluster state.
+    -- May have any contents; keeping it short is preferable.
+    cpMeta :: Maybe Object,
+    -- | @deprecated@. Marks this component template as deprecated.
+    -- Creating or updating a non-deprecated template that composes a
+    -- deprecated component emits a deprecation warning.
+    cpDeprecated :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ComponentTemplate where
+  toJSON ComponentTemplate {..} =
+    omitNulls
+      [ "template" .= cpTemplate,
+        "version" .= cpVersion,
+        "_meta" .= cpMeta,
+        "deprecated" .= cpDeprecated
+      ]
+
+instance FromJSON ComponentTemplate where
+  parseJSON = withObject "ComponentTemplate" $ \o ->
+    ComponentTemplate
+      <$> o .:? "template"
+      <*> o .:? "version"
+      <*> o .:? "_meta"
+      <*> o .:? "deprecated"
+
+cpTemplateLens :: Lens' ComponentTemplate (Maybe ComposableTemplateContent)
+cpTemplateLens = lens cpTemplate (\x y -> x {cpTemplate = y})
+
+cpVersionLens :: Lens' ComponentTemplate (Maybe Int)
+cpVersionLens = lens cpVersion (\x y -> x {cpVersion = y})
+
+cpMetaLens :: Lens' ComponentTemplate (Maybe Object)
+cpMetaLens = lens cpMeta (\x y -> x {cpMeta = y})
+
+cpDeprecatedLens :: Lens' ComponentTemplate (Maybe Bool)
+cpDeprecatedLens = lens cpDeprecated (\x y -> x {cpDeprecated = y})
 
 -- $indexTemplateInfo
 --

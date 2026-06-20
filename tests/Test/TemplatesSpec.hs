@@ -313,3 +313,95 @@ spec = do
       let encoded = Aeson.encode (Aeson.object ["index_templates" Aeson..= ([] :: [Aeson.Value])])
           decoded = Aeson.decode' encoded :: Maybe GetIndexTemplatesResponse
       decoded `shouldBe` Just (GetIndexTemplatesResponse [])
+
+  -- ------------------------------------------------------------------ --
+  -- Component templates (PUT /_component_template/{name}).              --
+  -- ------------------------------------------------------------------ --
+  describe "component template API" $ do
+    let content =
+          ComposableTemplateContent
+            { ctcSettings =
+                Just
+                  ( Aeson.object
+                      [ "number_of_shards" Aeson..= (1 :: Int),
+                        "number_of_replicas" Aeson..= (1 :: Int)
+                      ]
+                  ),
+              ctcMappings = Just (toJSON TweetMapping),
+              ctcAliases = Nothing
+            }
+        tpl =
+          ComponentTemplate
+            { cpTemplate = Just content,
+              cpVersion = Just 1,
+              cpMeta = Nothing,
+              cpDeprecated = Nothing
+            }
+        name = TemplateName "bh-component-tpl"
+
+    it "putComponentTemplate returns Acknowledged True" $
+      withTestEnv $ do
+        resp <- performBHRequest $ putComponentTemplate name tpl
+        liftIO $ resp `shouldBe` Acknowledged True
+
+    it "putComponentTemplate is idempotent (re-PUT succeeds)" $
+      withTestEnv $ do
+        resp <- performBHRequest $ putComponentTemplate name tpl
+        liftIO $ resp `shouldBe` Acknowledged True
+
+  -- ------------------------------------------------------------------ --
+  -- ComponentTemplate JSON: pure, no ES required.                       --
+  -- Locks in conditional emission of optional fields (absent when       --
+  -- Nothing) and the @_meta@ underscore key.                            --
+  -- ------------------------------------------------------------------ --
+  describe "ComponentTemplate JSON" $ do
+    let decodeAsObject :: Aeson.Value -> Maybe Aeson.Object
+        decodeAsObject (Aeson.Object o) = Just o
+        decodeAsObject _ = Nothing
+        minimalCp =
+          ComponentTemplate
+            { cpTemplate = Nothing,
+              cpVersion = Nothing,
+              cpMeta = Nothing,
+              cpDeprecated = Nothing
+            }
+
+    it "emits no fields when everything is Nothing" $ do
+      let encoded = Aeson.encode minimalCp
+          wireObject = Aeson.decode' encoded >>= decodeAsObject
+      wireObject `shouldSatisfy` isJust
+      wireObject `shouldSatisfy` maybe True AKM.null
+      wireObject `shouldSatisfy` maybe False (not . AKM.member "template")
+      wireObject `shouldSatisfy` maybe False (not . AKM.member "_meta")
+
+    it "encodes cpMeta under the _meta (underscore) key" $ do
+      let cp =
+            minimalCp
+              { cpMeta = Just (AKM.singleton "owner" (Aeson.String "dev"))
+              }
+          wireObject = Aeson.decode' (Aeson.encode cp) >>= decodeAsObject
+      wireObject `shouldSatisfy` maybe False (AKM.member "_meta")
+      wireObject `shouldSatisfy` maybe False (not . AKM.member "meta")
+
+    it "roundtrips a fully-populated component template" $ do
+      let fullContent =
+            ComposableTemplateContent
+              { ctcSettings = Just (Aeson.object ["index.refresh_interval" Aeson..= ("1s" :: T.Text)]),
+                ctcMappings = Just (toJSON TweetMapping),
+                ctcAliases = Just (AKM.singleton "live" (Aeson.object []))
+              }
+          cp =
+            ComponentTemplate
+              { cpTemplate = Just fullContent,
+                cpVersion = Just 3,
+                cpMeta = Just (AKM.singleton "owner" (Aeson.String "dev")),
+                cpDeprecated = Just True
+              }
+          encoded = Aeson.encode cp
+          decoded = Aeson.decode' encoded :: Maybe ComponentTemplate
+      decoded `shouldBe` Just cp
+
+    it "roundtrips the minimal component template (optional fields absent on the wire)" $ do
+      let encoded = Aeson.encode minimalCp
+          decoded = Aeson.decode' encoded :: Maybe ComponentTemplate
+      decoded `shouldBe` Just minimalCp

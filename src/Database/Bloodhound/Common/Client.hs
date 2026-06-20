@@ -78,6 +78,7 @@ module Database.Bloodhound.Common.Client
     putTemplate,
     templateExists,
     deleteTemplate,
+    ComponentTemplate (..),
     ComposableTemplate (..),
     ComposableTemplateContent (..),
     ComposableTemplateOptions (..),
@@ -87,6 +88,7 @@ module Database.Bloodhound.Common.Client
     putIndexTemplateWith,
     getIndexTemplate,
     deleteIndexTemplate,
+    putComponentTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
     TemplateNamePattern (..),
@@ -820,6 +822,19 @@ getIndexTemplate = performBHRequest . Requests.getIndexTemplate
 -- 'tryPerformBHRequest' for miss-tolerant deletion.
 deleteIndexTemplate :: (MonadBH m) => TemplateName -> m Acknowledged
 deleteIndexTemplate templateName = performBHRequest $ Requests.deleteIndexTemplate templateName
+
+-- | 'putComponentTemplate' creates or updates a reusable /component/
+-- template (@PUT /_component_template/{name}@, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). Component templates are
+-- building blocks composed into composable index templates via
+-- 'ComposableTemplate'\'s @composed_of@ field; they carry no
+-- @index_patterns@ of their own.
+--
+-- Like 'putIndexTemplate', this surfaces 4xx responses as 'EsError's.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>)
+putComponentTemplate :: (MonadBH m) => TemplateName -> ComponentTemplate -> m Acknowledged
+putComponentTemplate templateName template = performBHRequest $ Requests.putComponentTemplate templateName template
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.
