@@ -12,6 +12,7 @@ module Database.Bloodhound.OpenSearch3.Client
     neuralSearchByIndex,
     getNeuralStats,
     getKnnStats,
+    getMLStats,
     knnSearch,
     deleteISMPolicy,
     addISMPolicy,
@@ -167,6 +168,21 @@ getKnnStats ::
   Maybe KnnStatName ->
   m (ParsedEsResponse KnnStats)
 getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId mStatName
+
+-- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
+-- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
+-- stat name returns every stat. The endpoint is available whenever the ML
+-- Commons plugin is installed (no cluster setting needs to be enabled,
+-- unlike 'getNeuralStats').
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>.
+getMLStats ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe MLNodeId ->
+  Maybe MLStatName ->
+  m (ParsedEsResponse MLStats)
+getMLStats mNodeId mStatName = performBHRequest $ Requests.getMLStats mNodeId mStatName
 
 -- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+.
 --

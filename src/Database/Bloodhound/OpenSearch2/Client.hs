@@ -215,3 +215,17 @@ deleteISMPolicy ::
   PolicyId ->
   m (ParsedEsResponse IndexedDocument)
 deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId
+
+-- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
+-- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
+-- stat name returns every stat. The endpoint is available whenever the ML
+-- Commons plugin is installed (no cluster setting needs to be enabled).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>.
+getMLStats ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe MLNodeId ->
+  Maybe MLStatName ->
+  m (ParsedEsResponse MLStats)
+getMLStats mNodeId mStatName = performBHRequest $ Requests.getMLStats mNodeId mStatName

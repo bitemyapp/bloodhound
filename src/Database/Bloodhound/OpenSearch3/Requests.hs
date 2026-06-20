@@ -12,6 +12,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     neuralSearch,
     getNeuralStats,
     getKnnStats,
+    getMLStats,
     knnSearch,
     putISMPolicy,
     putISMPolicyWith,
@@ -138,6 +139,36 @@ getKnnStats mNodeId mStatName =
         <> foldMap (pure . unKnnNodeId) mNodeId
         <> ["stats"]
         <> foldMap (pure . unKnnStatName) mStatName
+
+-- | 'getMLStats' calls the ML Commons plugin Stats API
+-- (@GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]@). Both arguments are
+-- optional and select, respectively, which node(s) to query (defaults to all)
+-- and which stat(s) to return (defaults to all). Unlike the Neural Search
+-- stats endpoint, the ML Commons stats endpoint is always available whenever
+-- the plugin is installed — no cluster setting needs to be enabled.
+--
+-- The response body is a JSON object whose top-level keys are either
+-- cluster-level stat names (mapping to scalars) or the literal key @nodes@
+-- (mapping to a per-node map keyed by opaque node ID); see the module docs
+-- of 'MLStats' for why the entries are kept as aeson 'Value's rather than
+-- modelled per-stat.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>.
+getMLStats ::
+  Maybe MLNodeId ->
+  Maybe MLStatName ->
+  BHRequest StatusDependant (ParsedEsResponse MLStats)
+getMLStats mNodeId mStatName =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint segments
+    segments =
+      ["_plugins", "_ml"]
+        <> foldMap (pure . unMLNodeId) mNodeId
+        <> ["stats"]
+        <> foldMap (pure . unMLStatName) mStatName
 
 -- | 'knnSearch' executes a k-NN vector search against a single index for
 -- OpenSearch 3+.

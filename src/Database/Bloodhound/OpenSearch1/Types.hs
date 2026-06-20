@@ -31,6 +31,9 @@ module Database.Bloodhound.OpenSearch1.Types
     ISMPolicyInfo (..),
     GetISMPoliciesResponse (..),
     ISMPoliciesQuery (..),
+    MLNodeId (..),
+    MLStatName (..),
+    MLStats (..),
   )
 where
 
