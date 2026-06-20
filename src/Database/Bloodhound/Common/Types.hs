@@ -135,6 +135,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime as Reexpor
 import Database.Bloodhound.Internal.Versions.Common.Types.Query as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reindex as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort as Reexport

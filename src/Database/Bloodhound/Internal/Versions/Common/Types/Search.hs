@@ -46,6 +46,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     Collapse (..),
     CollapseInnerHits (..),
 
+    -- * Search body: retrievers (.7.1.4)
+    Retriever (..),
+    StandardRetriever (..),
+    RrfRetriever (..),
+    TextSimilarityRetriever (..),
+
     -- * Optics
     tookLens,
     timedOutLens,
@@ -77,6 +83,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     runtimeMappingsLens,
     rescoreLens,
     collapseLens,
+    retrieverLens,
     soAllowNoIndicesLens,
     soExpandWildcardsLens,
     soIgnoreUnavailableLens,
@@ -106,6 +113,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
 import Database.Bloodhound.Internal.Versions.Common.Types.Query
+import Database.Bloodhound.Internal.Versions.Common.Types.Retriever
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
@@ -214,7 +222,19 @@ data Search = Search
     -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/collapse-search-results.html ES docs>
     -- and the
     -- <https://docs.opensearch.org/latest/search-plugins/collapse/ OpenSearch docs>.
-    collapse :: Maybe Collapse
+    collapse :: Maybe Collapse,
+    -- | Elasticsearch Retrievers DSL (ES 8.14+). Renders the top-level
+    -- @\"retriever\"@ body field. When set, owns the result ranking;
+    -- 'queryBody' is still sent (under @\"query\"@) for filtering. See
+    -- "Database.Bloodhound.Internal.Versions.Common.Types.Retriever".
+    --
+    -- /Warning/: Elasticsearch-only. OpenSearch does not recognise the
+    -- @retriever@ body field and will reject the request if it is set on
+    -- an OS backend. The field is included in the common record for
+    -- caller convenience; backend-aware gating is tracked as a
+    -- follow-up. (Inverse of 'searchPipeline', which is OS-only; same
+    -- situation as 'runtimeMappings', which is ES-only.)
+    retriever :: Maybe Retriever
   }
   deriving stock (Eq, Show)
 
@@ -248,7 +268,8 @@ instance ToJSON Search where
         "stored_fields" .= storedFields,
         "runtime_mappings" .= runtimeMappings,
         "rescore" .= rescore,
-        "collapse" .= collapse
+        "collapse" .= collapse,
+        "retriever" .= retriever
       ]
     where
       -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
@@ -566,6 +587,9 @@ rescoreLens = lens rescore (\x y -> x {rescore = y})
 
 collapseLens :: Lens' Search (Maybe Collapse)
 collapseLens = lens collapse (\x y -> x {collapse = y})
+
+retrieverLens :: Lens' Search (Maybe Retriever)
+retrieverLens = lens retriever (\x y -> x {retriever = y})
 
 -- | Top-level @track_total_hits@ body field. Elasticsearch and OpenSearch
 -- accept three shapes for this field: a boolean (@true@ = exact count,
