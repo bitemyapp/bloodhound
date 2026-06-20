@@ -11,6 +11,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     createDataStream,
     deleteDataStream,
     migrateToDataStream,
+    promoteDataStream,
   )
 where
 
@@ -170,3 +171,24 @@ migrateToDataStream ::
   BHRequest StatusDependant Acknowledged
 migrateToDataStream aliasName =
   post @StatusDependant ["_data_stream", "_migrate", unIndexName (indexAliasName aliasName)] emptyBody
+
+-- | 'promoteDataStream' promotes a frozen or cloned data stream back to a
+-- regular data stream. Used during disaster recovery: a stream that was
+-- fenced (e.g. cloned during failover) is read-only until promoted. The
+-- request carries no body. Returns 'Acknowledged' on success.
+--
+-- Promoting a non-existent stream, or a stream that is not currently
+-- frozen, fails with an HTTP error (hence 'StatusDependant'), surfaced
+-- as an 'EsError'.
+--
+-- Requires Elasticsearch >= 7.9. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
+promoteDataStream ::
+  DataStreamName ->
+  BHRequest StatusDependant Acknowledged
+promoteDataStream (DataStreamName dsName) =
+  post @StatusDependant ["_data_stream", "_promote", dsName] emptyBody

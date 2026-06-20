@@ -13,6 +13,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     createDataStream,
     deleteDataStream,
     migrateToDataStream,
+    promoteDataStream,
   )
 where
 
@@ -180,3 +181,17 @@ migrateToDataStream ::
   IndexAliasName ->
   m Acknowledged
 migrateToDataStream = performBHRequest . Requests.migrateToDataStream
+
+-- | 'promoteDataStream' promotes a frozen or cloned data stream back to a
+-- regular data stream (disaster recovery). A stream that is not
+-- currently frozen surfaces as an 'EsError'. The wire format is
+-- identical across ES 7.x, 8.x and 9.x, so this implementation is
+-- shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
+promoteDataStream ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  m Acknowledged
+promoteDataStream = performBHRequest . Requests.promoteDataStream

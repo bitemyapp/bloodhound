@@ -216,6 +216,21 @@ spec = describe "Data Streams API" $ do
       let req = ES7.migrateToDataStream (IndexAliasName [qqIndexName|logs-alias|])
       bhRequestBody req `shouldBe` Just ""
 
+  describe "promoteDataStream endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "POSTs /_data_stream/_promote/{name} for the given data stream" $ do
+      let req = ES7.promoteDataStream (DataStreamName "logs-foobar")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_promote", "logs-foobar"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = ES7.promoteDataStream (DataStreamName "logs-foobar")
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "sends an empty body (ES promotes the stream in place)" $ do
+      let req = ES7.promoteDataStream (DataStreamName "logs-foobar")
+      bhRequestBody req `shouldBe` Just ""
+
   describe "DataStreamStat JSON" $ do
     it "decodes a stat with all fields populated" $ do
       let decoded = decode "{ \"data_stream\": \"logs-foobar\", \"backing_indices\": 2, \"store_size_bytes\": 786432, \"store_size\": \"786kb\", \"maximum_timestamp\": 1716854400000 }" :: Maybe DataStreamStat
