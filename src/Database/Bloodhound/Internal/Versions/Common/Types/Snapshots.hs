@@ -29,10 +29,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotRepoUpdateSettings (..),
     SnapshotRestoreSettings (..),
     SnapshotSelection (..),
+    SnapshotSelectionOptions (..),
     SnapshotShardFailure (..),
     SnapshotShardStage (..),
     SnapshotShardStats (..),
     SnapshotShardStatus (..),
+    SnapshotSortField (..),
     SnapshotState (..),
     SnapshotStats (..),
     SnapshotStatus (..),
@@ -40,7 +42,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     defaultSnapshotCreateSettings,
     defaultSnapshotRepoUpdateSettings,
     defaultSnapshotRestoreSettings,
+    defaultSnapshotSelectionOptions,
     mkRRGroupRefNum,
+    renderSnapshotSortField,
 
     -- * Optics
     snapshotRepoNameLens,
@@ -82,6 +86,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotInfoStateLens,
     snapshotInfoIndicesLens,
     snapshotInfoNameLens,
+    snapshotInfoVersionIdLens,
+    snapshotInfoVersionLens,
+    snapshotInfoIncludeGlobalStateLens,
+    snapshotInfoMetadataLens,
     snapshotShardFailureIndexLens,
     snapshotShardFailureNodeIdLens,
     snapshotShardFailureReasonLens,
@@ -117,6 +125,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotStatusIndicesLens,
     restoreRenamePatternLens,
     restoreIndexSettingsOverrideReplicasLens,
+    ssoMasterTimeoutLens,
+    ssoVerboseLens,
+    ssoIndexDetailsLens,
+    ssoIncludeRepositoryLens,
+    ssoSortLens,
+    ssoSizeLens,
+    ssoFromLens,
+    ssoAfterLens,
   )
 where
 
@@ -125,6 +141,7 @@ import qualified Data.Aeson.Key as X
 import qualified Data.Aeson.KeyMap as X
 import qualified Data.HashMap.Strict as HM
 import qualified Data.Text as T
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -495,7 +512,11 @@ data SnapshotPattern
   deriving stock (Eq, Show)
 
 -- | General information about the state of a snapshot. Has some
--- redundancies with 'SnapshotStatus'
+-- redundancies with 'SnapshotStatus'. The fields
+-- 'snapInfoVersionId', 'snapInfoVersion', 'snapInfoIncludeGlobalState'
+-- and 'snapInfoMetadata' are optional: they are present in modern
+-- (ES 7+\/OS) responses but absent from older servers, so they are
+-- parsed with '.:?' and default to 'Nothing'.
 data SnapshotInfo = SnapshotInfo
   { snapInfoShards :: ShardResult,
     snapInfoFailures :: [SnapshotShardFailure],
@@ -504,7 +525,23 @@ data SnapshotInfo = SnapshotInfo
     snapInfoStartTime :: UTCTime,
     snapInfoState :: SnapshotState,
     snapInfoIndices :: [IndexName],
-    snapInfoName :: SnapshotName
+    snapInfoName :: SnapshotName,
+    -- | Numeric ID of the Elasticsearch version that took the
+    -- snapshot, encoded as
+    -- @major * 100000 + minor * 1000 + patch@ (e.g. @8170000@ for
+    -- version @"8.17.0"@ — the display form of the same value is in
+    -- 'snapInfoVersion'). Absent on older servers.
+    snapInfoVersionId :: Maybe Int,
+    -- | Display version string of the node that took the snapshot,
+    -- e.g. @"7.17.0"@. Absent on older servers.
+    snapInfoVersion :: Maybe Text,
+    -- | Whether global state was included when the snapshot was
+    -- taken. Absent on older servers.
+    snapInfoIncludeGlobalState :: Maybe Bool,
+    -- | Arbitrary user-supplied metadata attached to the snapshot,
+    -- preserved verbatim. Absent on older servers and on snapshots
+    -- created without metadata.
+    snapInfoMetadata :: Maybe Object
   }
   deriving stock (Eq, Show)
 
@@ -526,6 +563,14 @@ instance FromJSON SnapshotInfo where
             .: "indices"
           <*> o
             .: "snapshot"
+          <*> o
+            .:? "version_id"
+          <*> o
+            .:? "version"
+          <*> o
+            .:? "include_global_state"
+          <*> o
+            .:? "metadata"
 
 snapshotInfoShardsLens :: Lens' SnapshotInfo ShardResult
 snapshotInfoShardsLens = lens snapInfoShards (\x y -> x {snapInfoShards = y})
@@ -550,6 +595,96 @@ snapshotInfoIndicesLens = lens snapInfoIndices (\x y -> x {snapInfoIndices = y})
 
 snapshotInfoNameLens :: Lens' SnapshotInfo SnapshotName
 snapshotInfoNameLens = lens snapInfoName (\x y -> x {snapInfoName = y})
+
+snapshotInfoVersionIdLens :: Lens' SnapshotInfo (Maybe Int)
+snapshotInfoVersionIdLens = lens snapInfoVersionId (\x y -> x {snapInfoVersionId = y})
+
+snapshotInfoVersionLens :: Lens' SnapshotInfo (Maybe Text)
+snapshotInfoVersionLens = lens snapInfoVersion (\x y -> x {snapInfoVersion = y})
+
+snapshotInfoIncludeGlobalStateLens :: Lens' SnapshotInfo (Maybe Bool)
+snapshotInfoIncludeGlobalStateLens = lens snapInfoIncludeGlobalState (\x y -> x {snapInfoIncludeGlobalState = y})
+
+snapshotInfoMetadataLens :: Lens' SnapshotInfo (Maybe Object)
+snapshotInfoMetadataLens = lens snapInfoMetadata (\x y -> x {snapInfoMetadata = y})
+
+-- | Sort order for 'GET /_snapshot/{repo}/{snapshots}'. Matches the
+-- values documented by Elasticsearch and OpenSearch for the @sort@
+-- query parameter.
+data SnapshotSortField
+  = SortSnapshotByStartTime
+  | -- | Deprecated by Elasticsearch; prefer 'SortSnapshotByStartTime'.
+    SortSnapshotByDuration
+  | SortSnapshotByName
+  | SortSnapshotByRepository
+  | SortSnapshotByIndices
+  deriving stock (Eq, Show)
+
+-- | Render a 'SnapshotSortField' as the wire string expected by the
+-- @sort@ parameter.
+renderSnapshotSortField :: SnapshotSortField -> Text
+renderSnapshotSortField SortSnapshotByStartTime = "start_time"
+renderSnapshotSortField SortSnapshotByDuration = "duration"
+renderSnapshotSortField SortSnapshotByName = "name"
+renderSnapshotSortField SortSnapshotByRepository = "repository"
+renderSnapshotSortField SortSnapshotByIndices = "indices"
+
+-- | Optional URI parameters accepted by @GET /_snapshot\/{repo}\/{snapshots}@:
+-- @master_timeout@, @verbose@, @index_details@, @include_repository@,
+-- @sort@, @size@, @from@ and @after@. Every field is optional, so
+-- 'defaultSnapshotSelectionOptions' renders to no parameters at all —
+-- byte-for-byte identical to a parameterless 'getSnapshots' call.
+data SnapshotSelectionOptions = SnapshotSelectionOptions
+  { ssoMasterTimeout :: Maybe (TimeUnits, Word32),
+    ssoVerbose :: Maybe Bool,
+    ssoIndexDetails :: Maybe Bool,
+    ssoIncludeRepository :: Maybe Bool,
+    ssoSort :: Maybe SnapshotSortField,
+    ssoSize :: Maybe Word32,
+    ssoFrom :: Maybe Word32,
+    ssoAfter :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SnapshotSelectionOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so 'getSnapshotsWith' with this value
+-- emits a request identical to 'getSnapshots'.
+defaultSnapshotSelectionOptions :: SnapshotSelectionOptions
+defaultSnapshotSelectionOptions =
+  SnapshotSelectionOptions
+    { ssoMasterTimeout = Nothing,
+      ssoVerbose = Nothing,
+      ssoIndexDetails = Nothing,
+      ssoIncludeRepository = Nothing,
+      ssoSort = Nothing,
+      ssoSize = Nothing,
+      ssoFrom = Nothing,
+      ssoAfter = Nothing
+    }
+
+ssoMasterTimeoutLens :: Lens' SnapshotSelectionOptions (Maybe (TimeUnits, Word32))
+ssoMasterTimeoutLens = lens ssoMasterTimeout (\x y -> x {ssoMasterTimeout = y})
+
+ssoVerboseLens :: Lens' SnapshotSelectionOptions (Maybe Bool)
+ssoVerboseLens = lens ssoVerbose (\x y -> x {ssoVerbose = y})
+
+ssoIndexDetailsLens :: Lens' SnapshotSelectionOptions (Maybe Bool)
+ssoIndexDetailsLens = lens ssoIndexDetails (\x y -> x {ssoIndexDetails = y})
+
+ssoIncludeRepositoryLens :: Lens' SnapshotSelectionOptions (Maybe Bool)
+ssoIncludeRepositoryLens = lens ssoIncludeRepository (\x y -> x {ssoIncludeRepository = y})
+
+ssoSortLens :: Lens' SnapshotSelectionOptions (Maybe SnapshotSortField)
+ssoSortLens = lens ssoSort (\x y -> x {ssoSort = y})
+
+ssoSizeLens :: Lens' SnapshotSelectionOptions (Maybe Word32)
+ssoSizeLens = lens ssoSize (\x y -> x {ssoSize = y})
+
+ssoFromLens :: Lens' SnapshotSelectionOptions (Maybe Word32)
+ssoFromLens = lens ssoFrom (\x y -> x {ssoFrom = y})
+
+ssoAfterLens :: Lens' SnapshotSelectionOptions (Maybe Text)
+ssoAfterLens = lens ssoAfter (\x y -> x {ssoAfter = y})
 
 data SnapshotShardFailure = SnapshotShardFailure
   { snapShardFailureIndex :: IndexName,

@@ -155,6 +155,9 @@ module Database.Bloodhound.Common.Requests
     -- *** Snapshots
     createSnapshot,
     getSnapshots,
+    getSnapshotsWith,
+    snapshotSelectionOptionsParams,
+    SIs (..),
     getSnapshotStatus,
     deleteSnapshot,
 
@@ -392,8 +395,22 @@ indexSelectionName (IndexList (i :| is)) = T.intercalate "," (unIndexName <$> (i
 
 -- | Get info about known snapshots given a pattern and repo name.
 getSnapshots :: SnapshotRepoName -> SnapshotSelection -> BHRequest StatusDependant [SnapshotInfo]
-getSnapshots (SnapshotRepoName repoName) sel =
-  unSIs <$> get ["_snapshot", repoName, snapPath]
+getSnapshots repoName sel = getSnapshotsWith repoName sel defaultSnapshotSelectionOptions
+
+-- | Variant of 'getSnapshots' that accepts 'SnapshotSelectionOptions'
+-- for the @master_timeout@, @verbose@, @index_details@,
+-- @include_repository@, @sort@, @size@, @from@ and @after@ URI
+-- parameters. Calling with 'defaultSnapshotSelectionOptions' is
+-- byte-for-byte identical to 'getSnapshots'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/get-snapshot-api.html>)
+getSnapshotsWith ::
+  SnapshotRepoName ->
+  SnapshotSelection ->
+  SnapshotSelectionOptions ->
+  BHRequest StatusDependant [SnapshotInfo]
+getSnapshotsWith (SnapshotRepoName repoName) sel opts =
+  unSIs <$> get (["_snapshot", repoName, snapPath] `withQueries` snapshotSelectionOptionsParams opts)
   where
     snapPath = case sel of
       AllSnapshots -> "_all"
@@ -401,7 +418,31 @@ getSnapshots (SnapshotRepoName repoName) sel =
     renderPath (SnapPattern t) = t
     renderPath (ExactSnap (SnapshotName t)) = t
 
+-- | Render the 'SnapshotSelectionOptions' URI parameters
+-- (@master_timeout@, @verbose@, @index_details@,
+-- @include_repository@, @sort@, @size@, @from@, @after@) as a list
+-- of @(key, value)@ pairs suitable for 'withQueries'. 'Nothing'
+-- fields are omitted, so 'defaultSnapshotSelectionOptions' produces
+-- an empty list (and therefore no query string).
+snapshotSelectionOptionsParams :: SnapshotSelectionOptions -> [(Text, Maybe Text)]
+snapshotSelectionOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> ssoMasterTimeout opts,
+      ("verbose",) . Just . renderBool <$> ssoVerbose opts,
+      ("index_details",) . Just . renderBool <$> ssoIndexDetails opts,
+      ("include_repository",) . Just . renderBool <$> ssoIncludeRepository opts,
+      ("sort",) . Just . renderSnapshotSortField <$> ssoSort opts,
+      ("size",) . Just . showText <$> ssoSize opts,
+      ("from",) . Just . showText <$> ssoFrom opts,
+      ("after",) . Just <$> ssoAfter opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+
 newtype SIs = SIs {unSIs :: [SnapshotInfo]}
+  deriving newtype (Eq, Show)
 
 instance FromJSON SIs where
   parseJSON = withObject "Collection of SnapshotInfo" parse

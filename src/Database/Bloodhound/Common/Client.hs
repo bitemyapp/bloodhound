@@ -203,6 +203,10 @@ module Database.Bloodhound.Common.Client
     -- *** Snapshots
     createSnapshot,
     getSnapshots,
+    getSnapshotsWith,
+    SnapshotSelectionOptions (..),
+    SnapshotSortField (..),
+    defaultSnapshotSelectionOptions,
     getSnapshotStatus,
     deleteSnapshot,
 
@@ -444,6 +448,19 @@ createSnapshot repoName snapName settings = performBHRequest $ Requests.createSn
 -- | Get info about known snapshots given a pattern and repo name.
 getSnapshots :: (MonadBH m) => SnapshotRepoName -> SnapshotSelection -> m [SnapshotInfo]
 getSnapshots repoName sel = performBHRequest $ Requests.getSnapshots repoName sel
+
+-- | Variant of 'getSnapshots' that accepts 'SnapshotSelectionOptions'
+-- for the @master_timeout@, @verbose@, @index_details@,
+-- @include_repository@, @sort@, @size@, @from@ and @after@ URI
+-- parameters. Calling with 'defaultSnapshotSelectionOptions' is
+-- byte-for-byte identical to 'getSnapshots'.
+getSnapshotsWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotSelection ->
+  SnapshotSelectionOptions ->
+  m [SnapshotInfo]
+getSnapshotsWith repoName sel opts = performBHRequest $ Requests.getSnapshotsWith repoName sel opts
 
 -- | Get detailed shard-level status of a snapshot. Use this rather than
 -- 'getSnapshots' to monitor in-progress snapshots.

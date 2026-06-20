@@ -66,6 +66,89 @@ spec = do
         Left _ -> return ()
         Right v -> expectationFailure ("expected stage parsing failure, got " <> show v)
 
+  describe "SnapshotInfo JSON parsing" $ do
+    let -- Realistic modern (ES 7+/OS) response carrying the four new
+        -- fields. The other fields mirror what the server returns for
+        -- a completed snapshot.
+        fullBody =
+          "{\"snapshots\":[{\"snapshot\":\"snap-1\",\"repository\":\"repo-1\",\"uuid\":\"abc-123\",\"state\":\"SUCCESS\",\"version_id\":8170000,\"version\":\"8.17.0\",\"include_global_state\":true,\"metadata\":{\"created_by\":\"backup-job\"},\"shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":134,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674327,\"indices\":[\"index-1\"]}]}"
+
+        -- Older server response (pre-ES 7) without any of the four
+        -- newly-added fields. Must still parse with all four lenses
+        -- returning 'Nothing'.
+        legacyBody =
+          "{\"snapshots\":[{\"snapshot\":\"snap-2\",\"state\":\"SUCCESS\",\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":50,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674411,\"indices\":[]}]}"
+
+    it "parses the modern fields (version_id, version, include_global_state, metadata)" $
+      case parseEither parseJSON =<< eitherDecode fullBody :: Either String SIs of
+        Right (SIs [info]) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-1"
+          snapInfoState info `shouldBe` SnapshotSuccess
+          snapInfoVersionId info `shouldBe` Just 8170000
+          snapInfoVersion info `shouldBe` Just "8.17.0"
+          snapInfoIncludeGlobalState info `shouldBe` Just True
+          -- metadata preserved verbatim as a JSON object
+          case snapInfoMetadata info of
+            Just o -> X.lookup "created_by" o `shouldBe` Just "backup-job"
+            Nothing -> expectationFailure "expected metadata object, got Nothing"
+        other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
+
+    it "leaves the new fields as Nothing when absent (legacy payloads)" $
+      case parseEither parseJSON =<< eitherDecode legacyBody :: Either String SIs of
+        Right (SIs [info]) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-2"
+          snapInfoVersionId info `shouldBe` Nothing
+          snapInfoVersion info `shouldBe` Nothing
+          snapInfoIncludeGlobalState info `shouldBe` Nothing
+          snapInfoMetadata info `shouldBe` Nothing
+        other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
+
+    it "parses an empty metadata object as Just (preserved verbatim)" $ do
+      let emptyMetaBody =
+            "{\"snapshots\":[{\"snapshot\":\"snap-3\",\"state\":\"SUCCESS\",\"version_id\":7170000,\"version\":\"7.17.0\",\"include_global_state\":false,\"metadata\":{},\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":10,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674451,\"indices\":[]}]}"
+      case parseEither parseJSON =<< eitherDecode emptyMetaBody :: Either String SIs of
+        Right (SIs [info]) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-3"
+          -- metadata is present (not Nothing) but empty
+          snapInfoMetadata info `shouldSatisfy` isJust
+          case snapInfoMetadata info of
+            Just o -> X.null o `shouldBe` True
+            Nothing -> return ()
+        other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
+
+  describe "SnapshotSelectionOptions params" $ do
+    it "defaultSnapshotSelectionOptions renders no query string" $
+      snapshotSelectionOptionsParams defaultSnapshotSelectionOptions `shouldBe` []
+
+    it "renders every field when set" $ do
+      let opts =
+            defaultSnapshotSelectionOptions
+              { ssoMasterTimeout = Just (TimeUnitSeconds, 30),
+                ssoVerbose = Just True,
+                ssoIndexDetails = Just False,
+                ssoIncludeRepository = Just True,
+                ssoSort = Just SortSnapshotByDuration,
+                ssoSize = Just 10,
+                ssoFrom = Just 0,
+                ssoAfter = Just "snap-1"
+              }
+      L.sortOn fst (snapshotSelectionOptionsParams opts)
+        `shouldBe` L.sortOn
+          fst
+          [ ("master_timeout", Just "30s"),
+            ("verbose", Just "true"),
+            ("index_details", Just "false"),
+            ("include_repository", Just "true"),
+            ("sort", Just "duration"),
+            ("size", Just "10"),
+            ("from", Just "0"),
+            ("after", Just "snap-1")
+          ]
+
+    it "renders each SnapshotSortField wire token" $
+      map renderSnapshotSortField [SortSnapshotByStartTime, SortSnapshotByDuration, SortSnapshotByName, SortSnapshotByRepository, SortSnapshotByIndices]
+        `shouldBe` ["start_time", "duration", "name", "repository", "indices"]
+
   describe "Snapshot repos" $ do
     it "always parses all snapshot repos API" $
       when' canSnapshot $
@@ -137,6 +220,34 @@ spec = do
                   | otherwise -> expectationFailure (show snap)
                 [] -> expectationFailure "There were no snapshots"
                 snaps -> expectationFailure ("Expected 1 snapshot but got" <> show (length snaps))
+
+    it "getSnapshotsWith default options mirrors getSnapshots and exposes version metadata" $
+      when' canSnapshot $
+        withTestEnv $ do
+          let r1n = SnapshotRepoName "bloodhound-repo1"
+          withSnapshotRepo r1n $ \_ -> do
+            let s1n = SnapshotName "example-snapshot"
+            withSnapshot r1n s1n $ do
+              let sel = SnapshotList (ExactSnap s1n :| [])
+              viaPlain <- performBHRequest $ getSnapshots r1n sel
+              viaWith <- performBHRequest $ getSnapshotsWith r1n sel defaultSnapshotSelectionOptions
+              liftIO $ do
+                -- Same snapshot name set, proving the default-options
+                -- wire call is observationally equivalent.
+                map snapInfoName viaWith `shouldBe` map snapInfoName viaPlain
+                case viaWith of
+                  [snap]
+                    | snapInfoState snap == SnapshotSuccess -> do
+                        -- version_id/version are emitted by every
+                        -- snapshot-capable server we test against; we
+                        -- assert presence rather than an exact value
+                        -- so the test does not bit-rot across engine
+                        -- versions.
+                        case snapInfoVersionId snap of
+                          Just _ -> return ()
+                          Nothing -> expectationFailure "expected version_id in modern snapshot response"
+                    | otherwise -> expectationFailure ("snapshot not SUCCESS: " <> show snap)
+                  other -> expectationFailure ("expected singleton via getSnapshotsWith, got " <> show other)
 
     it "can fetch shard-level status of a completed snapshot" $
       when' canSnapshot $
