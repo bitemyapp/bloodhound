@@ -30,6 +30,9 @@ module Database.Bloodhound.Common.Client
     defaultCreateIndexOptions,
     createIndexWith,
     flushIndex,
+    flushIndexWith,
+    FlushIndexOptions (..),
+    defaultFlushIndexOptions,
     clearIndexCache,
     deleteIndex,
     updateIndexSettings,
@@ -51,7 +54,11 @@ module Database.Bloodhound.Common.Client
     forceMergeIndex,
     indexExists,
     openIndex,
+    openIndexWith,
     closeIndex,
+    closeIndexWith,
+    OpenCloseIndexOptions (..),
+    defaultOpenCloseIndexOptions,
     listIndices,
     catIndices,
     waitForYellowIndex,
@@ -162,6 +169,9 @@ module Database.Bloodhound.Common.Client
     advanceScroll,
     clearScroll,
     refreshIndex,
+    refreshIndexWith,
+    RefreshIndexOptions (..),
+    defaultRefreshIndexOptions,
     Requests.mkSearch,
     SearchOptions (..),
     defaultSearchOptions,
@@ -566,6 +576,11 @@ createIndexOptions opts indexName = performBHRequest $ Requests.createIndexOptio
 flushIndex :: (MonadBH m) => IndexName -> m ShardResult
 flushIndex indexName = performBHRequest $ Requests.flushIndex indexName
 
+-- | 'flushIndexWith' is the fully-parameterised form of 'flushIndex'.
+-- Pass 'defaultFlushIndexOptions' to reproduce the legacy behaviour.
+flushIndexWith :: (MonadBH m) => FlushIndexOptions -> IndexName -> m ShardResult
+flushIndexWith opts indexName = performBHRequest $ Requests.flushIndexWith opts indexName
+
 -- | 'clearIndexCache' clears the caches (query, fielddata, request)
 -- for a single index. Wraps @POST \/\<index\>\/_cache\/clear@.
 --
@@ -704,6 +719,11 @@ indexExists indexName = performBHRequest $ Requests.indexExists indexName
 refreshIndex :: (MonadBH m) => IndexName -> m ShardResult
 refreshIndex indexName = performBHRequest $ Requests.refreshIndex indexName
 
+-- | 'refreshIndexWith' is the fully-parameterised form of 'refreshIndex'.
+-- Pass 'defaultRefreshIndexOptions' to reproduce the legacy behaviour.
+refreshIndexWith :: (MonadBH m) => RefreshIndexOptions -> IndexName -> m ShardResult
+refreshIndexWith opts indexName = performBHRequest $ Requests.refreshIndexWith opts indexName
+
 -- | Block until the index becomes available for indexing
 --  documents. This is useful for integration tests in which
 --  indices are rapidly created and deleted.
@@ -790,12 +810,22 @@ cloneIndex source target settings =
 openIndex :: (MonadBH m) => IndexName -> m Acknowledged
 openIndex indexName = performBHRequest $ Requests.openIndex indexName
 
+-- | 'openIndexWith' is the fully-parameterised form of 'openIndex'. Pass
+-- 'defaultOpenCloseIndexOptions' to reproduce the legacy behaviour.
+openIndexWith :: (MonadBH m) => OpenCloseIndexOptions -> IndexName -> m Acknowledged
+openIndexWith opts indexName = performBHRequest $ Requests.openIndexWith opts indexName
+
 -- | 'closeIndex' closes an index given a 'Server' and an 'IndexName'. Explained in further detail at
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
 --
 -- >>> response <- runBH' $ closeIndex testIndex
 closeIndex :: (MonadBH m) => IndexName -> m Acknowledged
 closeIndex indexName = performBHRequest $ Requests.closeIndex indexName
+
+-- | 'closeIndexWith' is the fully-parameterised form of 'closeIndex'. Pass
+-- 'defaultOpenCloseIndexOptions' to reproduce the legacy behaviour.
+closeIndexWith :: (MonadBH m) => OpenCloseIndexOptions -> IndexName -> m Acknowledged
+closeIndexWith opts indexName = performBHRequest $ Requests.closeIndexWith opts indexName
 
 -- | 'listIndices' returns a list of all index names on a given 'Server'
 listIndices :: (MonadBH m) => m [IndexName]

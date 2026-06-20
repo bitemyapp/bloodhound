@@ -234,6 +234,17 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     ResolvedAlias (..),
     ResolvedDataStream (..),
 
+    -- * Index ops options (open/close/flush/refresh)
+    OpenCloseIndexOptions (..),
+    defaultOpenCloseIndexOptions,
+    openCloseIndexOptionsParams,
+    FlushIndexOptions (..),
+    defaultFlushIndexOptions,
+    flushIndexOptionsParams,
+    RefreshIndexOptions (..),
+    defaultRefreshIndexOptions,
+    refreshIndexOptionsParams,
+
     -- * Resolve Index Optics
     rioExpandWildcardsLens,
     rioIgnoreUnavailableLens,
@@ -254,6 +265,23 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     resolvedDataStreamBackingIndicesLens,
     resolvedDataStreamTimestampFieldLens,
     resolvedDataStreamOtherLens,
+
+    -- * Index ops options optics (open/close/flush/refresh)
+    ocioWaitForActiveShardsLens,
+    ocioIgnoreUnavailableLens,
+    ocioAllowNoIndicesLens,
+    ocioExpandWildcardsLens,
+    ocioMasterTimeoutLens,
+    ocioTimeoutLens,
+    fioWaitIfOngoingLens,
+    fioForceLens,
+    fioIgnoreUnavailableLens,
+    fioAllowNoIndicesLens,
+    fioExpandWildcardsLens,
+    rfioIgnoreUnavailableLens,
+    rfioAllowNoIndicesLens,
+    rfioExpandWildcardsLens,
+    rfioForceLens,
 
     -- * Utils
     jsonObject,
@@ -432,6 +460,15 @@ defaultIndexMappingsLimits = IndexMappingsLimits Nothing Nothing Nothing Nothing
 -- | 'ForceMergeIndexSettings' is used to configure index optimization. See
 --   <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-forcemerge.html>
 --   for more info.
+--
+--   /NOTE/ (added @bloodhound-04f.7.17@, 2026-06-20): this record
+--   intentionally does /not/ model @master_timeout@ or @timeout@, even
+--   though those parameters are listed on some endpoint-summary pages.
+--   Verified empirically: every supported backend (ES 7.17, 8.17, 9.3;
+--   OpenSearch 1.3, 2.19, 3.0) returns HTTP 400
+--   @contains unrecognized parameters: [master_timeout], [timeout]@ when
+--   they are sent on @POST /<index>/_forcemerge@. Do not re-add them
+--   without re-checking the upstream contract.
 data ForceMergeIndexSettings = ForceMergeIndexSettings
   { -- | Number of segments to optimize to. 1 will fully optimize the index. If omitted, the default behavior is to only optimize if the server deems it necessary.
     maxNumSegments :: Maybe Int,
@@ -2596,6 +2633,208 @@ resolveIndexOptionsParams opts =
     [ ("expand_wildcards",) . Just . renderExpandWildcards <$> rioExpandWildcards opts,
       ("ignore_unavailable",) . Just . renderBool <$> rioIgnoreUnavailable opts,
       ("allow_no_indices",) . Just . renderBool <$> rioAllowNoIndices opts
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @POST /<index>/_open@ and
+-- @POST /<index>/_close@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>).
+-- All six documented parameters are modelled: @wait_for_active_shards@,
+-- @ignore_unavailable@, @allow_no_indices@, @expand_wildcards@,
+-- @master_timeout@ (deprecated alias @cluster_manager_timeout@ on ES
+-- 7.16+\/OS) and @timeout@. Every field is optional so
+-- 'defaultOpenCloseIndexOptions' renders to no query string at all —
+-- byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.openIndex' \/ 'closeIndex'.
+--
+-- @wait_for_active_shards@ reuses 'ActiveShardCount' (so 'AllActiveShards'
+-- renders as @all@ and @'ActiveShards' n@ as the bare decimal), matching
+-- the convention used by
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cluster.ClusterHealthOptions'
+-- and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Indices.CreateIndexOptions'.
+-- Durations are @(unit, magnitude)@ pairs (e.g. @('TimeUnitSeconds', 30)@
+-- renders as @30s@).
+data OpenCloseIndexOptions = OpenCloseIndexOptions
+  { ocioWaitForActiveShards :: Maybe ActiveShardCount,
+    ocioIgnoreUnavailable :: Maybe Bool,
+    ocioAllowNoIndices :: Maybe Bool,
+    ocioExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    ocioMasterTimeout :: Maybe (TimeUnits, Word32),
+    ocioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'OpenCloseIndexOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'openIndexWith' 'defaultOpenCloseIndexOptions'@ and
+-- @'closeIndexWith' 'defaultOpenCloseIndexOptions'@ emit requests identical
+-- to 'openIndex' and 'closeIndex'.
+defaultOpenCloseIndexOptions :: OpenCloseIndexOptions
+defaultOpenCloseIndexOptions =
+  OpenCloseIndexOptions
+    { ocioWaitForActiveShards = Nothing,
+      ocioIgnoreUnavailable = Nothing,
+      ocioAllowNoIndices = Nothing,
+      ocioExpandWildcards = Nothing,
+      ocioMasterTimeout = Nothing,
+      ocioTimeout = Nothing
+    }
+
+ocioWaitForActiveShardsLens :: Lens' OpenCloseIndexOptions (Maybe ActiveShardCount)
+ocioWaitForActiveShardsLens = lens ocioWaitForActiveShards (\x y -> x {ocioWaitForActiveShards = y})
+
+ocioIgnoreUnavailableLens :: Lens' OpenCloseIndexOptions (Maybe Bool)
+ocioIgnoreUnavailableLens = lens ocioIgnoreUnavailable (\x y -> x {ocioIgnoreUnavailable = y})
+
+ocioAllowNoIndicesLens :: Lens' OpenCloseIndexOptions (Maybe Bool)
+ocioAllowNoIndicesLens = lens ocioAllowNoIndices (\x y -> x {ocioAllowNoIndices = y})
+
+ocioExpandWildcardsLens :: Lens' OpenCloseIndexOptions (Maybe (NonEmpty ExpandWildcards))
+ocioExpandWildcardsLens = lens ocioExpandWildcards (\x y -> x {ocioExpandWildcards = y})
+
+ocioMasterTimeoutLens :: Lens' OpenCloseIndexOptions (Maybe (TimeUnits, Word32))
+ocioMasterTimeoutLens = lens ocioMasterTimeout (\x y -> x {ocioMasterTimeout = y})
+
+ocioTimeoutLens :: Lens' OpenCloseIndexOptions (Maybe (TimeUnits, Word32))
+ocioTimeoutLens = lens ocioTimeout (\x y -> x {ocioTimeout = y})
+
+-- | Render 'OpenCloseIndexOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultOpenCloseIndexOptions' produces an empty list (and therefore no
+-- query string).
+openCloseIndexOptionsParams :: OpenCloseIndexOptions -> [(Text, Maybe Text)]
+openCloseIndexOptionsParams opts =
+  catMaybes
+    [ ("wait_for_active_shards",) . Just . renderActiveShardCount <$> ocioWaitForActiveShards opts,
+      ("ignore_unavailable",) . Just . renderBool <$> ocioIgnoreUnavailable opts,
+      ("allow_no_indices",) . Just . renderBool <$> ocioAllowNoIndices opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> ocioExpandWildcards opts,
+      ("master_timeout",) . Just . renderDuration <$> ocioMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> ocioTimeout opts
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @POST /<index>/_flush@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-flush.html>).
+-- All five documented parameters are modelled: @wait_if_ongoing@, @force@,
+-- @ignore_unavailable@, @allow_no_indices@ and @expand_wildcards@. Every
+-- field is optional so 'defaultFlushIndexOptions' renders to no query
+-- string — byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.flushIndex'.
+data FlushIndexOptions = FlushIndexOptions
+  { fioWaitIfOngoing :: Maybe Bool,
+    fioForce :: Maybe Bool,
+    fioIgnoreUnavailable :: Maybe Bool,
+    fioAllowNoIndices :: Maybe Bool,
+    fioExpandWildcards :: Maybe (NonEmpty ExpandWildcards)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'FlushIndexOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'flushIndexWith' 'defaultFlushIndexOptions'@ emits a
+-- request identical to 'flushIndex'.
+defaultFlushIndexOptions :: FlushIndexOptions
+defaultFlushIndexOptions =
+  FlushIndexOptions
+    { fioWaitIfOngoing = Nothing,
+      fioForce = Nothing,
+      fioIgnoreUnavailable = Nothing,
+      fioAllowNoIndices = Nothing,
+      fioExpandWildcards = Nothing
+    }
+
+fioWaitIfOngoingLens :: Lens' FlushIndexOptions (Maybe Bool)
+fioWaitIfOngoingLens = lens fioWaitIfOngoing (\x y -> x {fioWaitIfOngoing = y})
+
+fioForceLens :: Lens' FlushIndexOptions (Maybe Bool)
+fioForceLens = lens fioForce (\x y -> x {fioForce = y})
+
+fioIgnoreUnavailableLens :: Lens' FlushIndexOptions (Maybe Bool)
+fioIgnoreUnavailableLens = lens fioIgnoreUnavailable (\x y -> x {fioIgnoreUnavailable = y})
+
+fioAllowNoIndicesLens :: Lens' FlushIndexOptions (Maybe Bool)
+fioAllowNoIndicesLens = lens fioAllowNoIndices (\x y -> x {fioAllowNoIndices = y})
+
+fioExpandWildcardsLens :: Lens' FlushIndexOptions (Maybe (NonEmpty ExpandWildcards))
+fioExpandWildcardsLens = lens fioExpandWildcards (\x y -> x {fioExpandWildcards = y})
+
+-- | Render 'FlushIndexOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultFlushIndexOptions' produces an empty list (and therefore no
+-- query string).
+flushIndexOptionsParams :: FlushIndexOptions -> [(Text, Maybe Text)]
+flushIndexOptionsParams opts =
+  catMaybes
+    [ ("wait_if_ongoing",) . Just . renderBool <$> fioWaitIfOngoing opts,
+      ("force",) . Just . renderBool <$> fioForce opts,
+      ("ignore_unavailable",) . Just . renderBool <$> fioIgnoreUnavailable opts,
+      ("allow_no_indices",) . Just . renderBool <$> fioAllowNoIndices opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> fioExpandWildcards opts
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @POST /<index>/_refresh@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>).
+-- The four documented parameters are modelled: @ignore_unavailable@,
+-- @allow_no_indices@, @expand_wildcards@ and @force@. (@force@ has been a
+-- no-op since ES 2.1 but is still accepted by every backend, so it is
+-- surfaced for completeness.) Every field is optional so
+-- 'defaultRefreshIndexOptions' renders to no query string —
+-- byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.refreshIndex'.
+data RefreshIndexOptions = RefreshIndexOptions
+  { rfioIgnoreUnavailable :: Maybe Bool,
+    rfioAllowNoIndices :: Maybe Bool,
+    rfioExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    rfioForce :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'RefreshIndexOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'refreshIndexWith' 'defaultRefreshIndexOptions'@
+-- emits a request identical to 'refreshIndex'.
+defaultRefreshIndexOptions :: RefreshIndexOptions
+defaultRefreshIndexOptions =
+  RefreshIndexOptions
+    { rfioIgnoreUnavailable = Nothing,
+      rfioAllowNoIndices = Nothing,
+      rfioExpandWildcards = Nothing,
+      rfioForce = Nothing
+    }
+
+rfioIgnoreUnavailableLens :: Lens' RefreshIndexOptions (Maybe Bool)
+rfioIgnoreUnavailableLens = lens rfioIgnoreUnavailable (\x y -> x {rfioIgnoreUnavailable = y})
+
+rfioAllowNoIndicesLens :: Lens' RefreshIndexOptions (Maybe Bool)
+rfioAllowNoIndicesLens = lens rfioAllowNoIndices (\x y -> x {rfioAllowNoIndices = y})
+
+rfioExpandWildcardsLens :: Lens' RefreshIndexOptions (Maybe (NonEmpty ExpandWildcards))
+rfioExpandWildcardsLens = lens rfioExpandWildcards (\x y -> x {rfioExpandWildcards = y})
+
+rfioForceLens :: Lens' RefreshIndexOptions (Maybe Bool)
+rfioForceLens = lens rfioForce (\x y -> x {rfioForce = y})
+
+-- | Render 'RefreshIndexOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultRefreshIndexOptions' produces an empty list (and therefore no
+-- query string).
+refreshIndexOptionsParams :: RefreshIndexOptions -> [(Text, Maybe Text)]
+refreshIndexOptionsParams opts =
+  catMaybes
+    [ ("ignore_unavailable",) . Just . renderBool <$> rfioIgnoreUnavailable opts,
+      ("allow_no_indices",) . Just . renderBool <$> rfioAllowNoIndices opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> rfioExpandWildcards opts,
+      ("force",) . Just . renderBool <$> rfioForce opts
     ]
   where
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList

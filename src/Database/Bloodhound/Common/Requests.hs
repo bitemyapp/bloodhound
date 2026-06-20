@@ -24,6 +24,7 @@ module Database.Bloodhound.Common.Requests
     createIndexOptionsParams,
     createIndexWith,
     flushIndex,
+    flushIndexWith,
     clearIndexCache,
     deleteIndex,
     updateIndexSettings,
@@ -34,7 +35,9 @@ module Database.Bloodhound.Common.Requests
     forceMergeIndex,
     indexExists,
     openIndex,
+    openIndexWith,
     closeIndex,
+    closeIndexWith,
     listIndices,
     catIndices,
     waitForYellowIndex,
@@ -119,6 +122,7 @@ module Database.Bloodhound.Common.Requests
     advanceScroll,
     clearScroll,
     refreshIndex,
+    refreshIndexWith,
     mkSearch,
     mkAggregateSearch,
     mkHighlightSearch,
@@ -733,9 +737,29 @@ createIndexOptionsParams opts =
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 -- | 'flushIndex' will flush an index given a 'Server' and an 'IndexName'.
+--
+-- Equivalent to @'flushIndexWith' 'defaultFlushIndexOptions'@. Use the
+-- @With@ variant to pass @wait_if_ongoing@, @force@, @ignore_unavailable@,
+-- @allow_no_indices@ or @expand_wildcards@.
 flushIndex :: IndexName -> BHRequest StatusDependant ShardResult
-flushIndex indexName =
-  post [unIndexName indexName, "_flush"] emptyBody
+flushIndex = flushIndexWith defaultFlushIndexOptions
+
+-- | 'flushIndexWith' is the fully-parameterised form of 'flushIndex'.
+-- Every URI parameter accepted by @POST /<index>/_flush@ is exposed via
+-- 'FlushIndexOptions'; pass 'defaultFlushIndexOptions' to reproduce the
+-- legacy behaviour (no parameters).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-flush.html>)
+flushIndexWith ::
+  FlushIndexOptions ->
+  IndexName ->
+  BHRequest StatusDependant ShardResult
+flushIndexWith opts indexName =
+  post endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_flush"]
+        `withQueries` flushIndexOptionsParams opts
 
 -- | 'clearIndexCache' clears the caches (query, fielddata, request)
 -- for a single index. Wraps @POST \/\<index\>\/_cache\/clear@.
@@ -926,9 +950,30 @@ indexExists indexName =
 --
 -- >>> _ <- runBH' $ createIndex defaultIndexSettings testIndex
 -- >>> _ <- runBH' $ refreshIndex testIndex
+--
+-- Equivalent to @'refreshIndexWith' 'defaultRefreshIndexOptions'@. Use the
+-- @With@ variant to pass @ignore_unavailable@, @allow_no_indices@,
+-- @expand_wildcards@ or @force@.
 refreshIndex :: IndexName -> BHRequest StatusDependant ShardResult
-refreshIndex indexName =
-  post [unIndexName indexName, "_refresh"] emptyBody
+refreshIndex = refreshIndexWith defaultRefreshIndexOptions
+
+-- | 'refreshIndexWith' is the fully-parameterised form of 'refreshIndex'.
+-- Every URI parameter accepted by @POST /<index>/_refresh@ is exposed via
+-- 'RefreshIndexOptions'; pass 'defaultRefreshIndexOptions' to reproduce
+-- the legacy behaviour (no parameters). (@force@ has been a no-op server-side
+-- since ES 2.1 but is still accepted by every backend.)
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>)
+refreshIndexWith ::
+  RefreshIndexOptions ->
+  IndexName ->
+  BHRequest StatusDependant ShardResult
+refreshIndexWith opts indexName =
+  post endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_refresh"]
+        `withQueries` refreshIndexOptionsParams opts
 
 -- | Block until the index becomes available for indexing
 --  documents. This is useful for integration tests in which
@@ -1071,17 +1116,59 @@ resizeEndpoint source target verb opts =
     body = fromMaybe emptyBody (createIndexOptionsBody opts)
 
 openOrCloseIndexes :: OpenCloseIndex -> IndexName -> BHRequest StatusIndependant Acknowledged
-openOrCloseIndexes oci indexName =
-  post [unIndexName indexName, stringifyOCIndex] emptyBody
+openOrCloseIndexes oci = openOrCloseIndexesWith oci defaultOpenCloseIndexOptions
+
+-- | Shared request builder for the open\/close endpoints, taking the full
+-- 'OpenCloseIndexOptions' parameter set. Path:
+-- @POST /<index>/_open@ (or @_close@); URI parameters come from
+-- 'openCloseIndexOptionsParams'.
+openOrCloseIndexesWith ::
+  OpenCloseIndex ->
+  OpenCloseIndexOptions ->
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+openOrCloseIndexesWith oci opts indexName =
+  post endpoint emptyBody
   where
+    endpoint =
+      [unIndexName indexName, stringifyOCIndex]
+        `withQueries` openCloseIndexOptionsParams opts
     stringifyOCIndex = case oci of
       OpenIndex -> "_open"
       CloseIndex -> "_close"
+
+-- | 'openIndexWith' is the fully-parameterised form of 'openIndex'. Every
+-- URI parameter accepted by @POST /<index>/_open@ is exposed via
+-- 'OpenCloseIndexOptions'; pass 'defaultOpenCloseIndexOptions' to
+-- reproduce the legacy behaviour (no parameters).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>)
+openIndexWith ::
+  OpenCloseIndexOptions ->
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+openIndexWith = openOrCloseIndexesWith OpenIndex
+
+-- | 'closeIndexWith' is the fully-parameterised form of 'closeIndex'. Every
+-- URI parameter accepted by @POST /<index>/_close@ is exposed via
+-- 'OpenCloseIndexOptions'; pass 'defaultOpenCloseIndexOptions' to
+-- reproduce the legacy behaviour (no parameters).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>)
+closeIndexWith ::
+  OpenCloseIndexOptions ->
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+closeIndexWith = openOrCloseIndexesWith CloseIndex
 
 -- | 'openIndex' opens an index given a 'Server' and an 'IndexName'. Explained in further detail at
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
 --
 -- >>> response <- runBH' $ openIndex testIndex
+--
+-- Equivalent to @'openIndexWith' 'defaultOpenCloseIndexOptions'@. Use the
+-- @With@ variant to pass @wait_for_active_shards@, @ignore_unavailable@,
+-- @allow_no_indices@, @expand_wildcards@, @master_timeout@ or @timeout@.
 openIndex :: IndexName -> BHRequest StatusIndependant Acknowledged
 openIndex = openOrCloseIndexes OpenIndex
 
@@ -1089,6 +1176,10 @@ openIndex = openOrCloseIndexes OpenIndex
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
 --
 -- >>> response <- runBH' $ closeIndex testIndex
+--
+-- Equivalent to @'closeIndexWith' 'defaultOpenCloseIndexOptions'@. Use the
+-- @With@ variant to pass @wait_for_active_shards@, @ignore_unavailable@,
+-- @allow_no_indices@, @expand_wildcards@, @master_timeout@ or @timeout@.
 closeIndex :: IndexName -> BHRequest StatusIndependant Acknowledged
 closeIndex = openOrCloseIndexes CloseIndex
 

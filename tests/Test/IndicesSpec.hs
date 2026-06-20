@@ -855,3 +855,206 @@ spec = do
             resolveIndex [IndexPattern "bloodhound-no-such-index-04f-2-14"]
         liftIO $
           resolvedIndicesIndices resolved `shouldBe` []
+
+  -- ------------------------------------------------------------------ --
+  -- Index ops URI params (bloodhound-04f.7.17)                          --
+  -- open/close/flush/refresh                                            --
+  -- (forcemerge intentionally omitted: no backend accepts               --
+  -- master_timeout/timeout on _forcemerge — every tested server        --
+  -- returns HTTP 400 "unrecognized parameters".)                       --
+  -- ------------------------------------------------------------------ --
+  describe "openCloseIndexOptionsParams URI rendering" $ do
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultOpenCloseIndexOptions emits no params" $
+      openCloseIndexOptionsParams defaultOpenCloseIndexOptions
+        `shouldBe` []
+
+    it "renders wait_for_active_shards via ActiveShardCount" $ do
+      let opts = defaultOpenCloseIndexOptions {ocioWaitForActiveShards = Just AllActiveShards}
+      openCloseIndexOptionsParams opts
+        `shouldBe` [("wait_for_active_shards", Just "all")]
+
+    it "renders booleans as lowercase true/false" $ do
+      let opts =
+            defaultOpenCloseIndexOptions
+              { ocioIgnoreUnavailable = Just True,
+                ocioAllowNoIndices = Just False
+              }
+      normalize (openCloseIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "false"),
+                     ("ignore_unavailable", Just "true")
+                   ]
+
+    it "renders expand_wildcards as a comma-separated list" $ do
+      let opts =
+            defaultOpenCloseIndexOptions
+              { ocioExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+              }
+      openCloseIndexOptionsParams opts
+        `shouldBe` [("expand_wildcards", Just "open,closed")]
+
+    it "renders master_timeout and timeout as <n><suffix>" $ do
+      let opts =
+            defaultOpenCloseIndexOptions
+              { ocioMasterTimeout = Just (TimeUnitSeconds, 30),
+                ocioTimeout = Just (TimeUnitMilliseconds, 500)
+              }
+      normalize (openCloseIndexOptionsParams opts)
+        `shouldBe` [ ("master_timeout", Just "30s"),
+                     ("timeout", Just "500ms")
+                   ]
+
+    it "emits every param together when all are set" $ do
+      let opts =
+            defaultOpenCloseIndexOptions
+              { ocioWaitForActiveShards = Just (ActiveShards 2),
+                ocioIgnoreUnavailable = Just True,
+                ocioAllowNoIndices = Just True,
+                ocioExpandWildcards = Just (ExpandWildcardsOpen :| []),
+                ocioMasterTimeout = Just (TimeUnitMinutes, 1),
+                ocioTimeout = Just (TimeUnitSeconds, 10)
+              }
+      normalize (openCloseIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "true"),
+                     ("expand_wildcards", Just "open"),
+                     ("ignore_unavailable", Just "true"),
+                     ("master_timeout", Just "1m"),
+                     ("timeout", Just "10s"),
+                     ("wait_for_active_shards", Just "2")
+                   ]
+
+  describe "flushIndexOptionsParams URI rendering" $ do
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultFlushIndexOptions emits no params" $
+      flushIndexOptionsParams defaultFlushIndexOptions
+        `shouldBe` []
+
+    it "renders booleans as lowercase true/false" $ do
+      let opts =
+            defaultFlushIndexOptions
+              { fioWaitIfOngoing = Just True,
+                fioForce = Just False,
+                fioIgnoreUnavailable = Just True,
+                fioAllowNoIndices = Just False
+              }
+      normalize (flushIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "false"),
+                     ("force", Just "false"),
+                     ("ignore_unavailable", Just "true"),
+                     ("wait_if_ongoing", Just "true")
+                   ]
+
+    it "emits every param together when all are set" $ do
+      let opts =
+            defaultFlushIndexOptions
+              { fioWaitIfOngoing = Just True,
+                fioForce = Just True,
+                fioIgnoreUnavailable = Just False,
+                fioAllowNoIndices = Just True,
+                fioExpandWildcards = Just (ExpandWildcardsAll :| [])
+              }
+      normalize (flushIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "true"),
+                     ("expand_wildcards", Just "all"),
+                     ("force", Just "true"),
+                     ("ignore_unavailable", Just "false"),
+                     ("wait_if_ongoing", Just "true")
+                   ]
+
+  describe "refreshIndexOptionsParams URI rendering" $ do
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultRefreshIndexOptions emits no params" $
+      refreshIndexOptionsParams defaultRefreshIndexOptions
+        `shouldBe` []
+
+    it "renders booleans as lowercase true/false" $ do
+      let opts =
+            defaultRefreshIndexOptions
+              { rfioIgnoreUnavailable = Just True,
+                rfioAllowNoIndices = Just False,
+                rfioForce = Just True
+              }
+      normalize (refreshIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "false"),
+                     ("force", Just "true"),
+                     ("ignore_unavailable", Just "true")
+                   ]
+
+    it "emits every param together when all are set" $ do
+      let opts =
+            defaultRefreshIndexOptions
+              { rfioIgnoreUnavailable = Just False,
+                rfioAllowNoIndices = Just True,
+                rfioExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsHidden]),
+                rfioForce = Just True
+              }
+      normalize (refreshIndexOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "true"),
+                     ("expand_wildcards", Just "open,hidden"),
+                     ("force", Just "true"),
+                     ("ignore_unavailable", Just "false")
+                   ]
+
+  describe "index ops *With integration" $ do
+    -- Live integration tests against the sandboxed test index. Each
+    -- exercises a parameterised *With variant end-to-end and checks for
+    -- a 2xx — proves the params are accepted (not rejected as unknown)
+    -- by the backend. The default-Options case is the regression for
+    -- the byte-identical legacy behaviour of the parameterless entry
+    -- points.
+    let withTestIndex action = withTestEnv $ do
+          _ <- createExampleIndex
+          r <- action
+          _ <- tryPerformBHRequest (deleteIndex testIndex)
+          pure r
+
+    it "openIndexWith/closeIndexWith round-trip with default options" $
+      withTestIndex $ do
+        closeResp <- performBHRequest $ closeIndexWith defaultOpenCloseIndexOptions testIndex
+        _ <- performBHRequest $ openIndexWith defaultOpenCloseIndexOptions testIndex
+        liftIO $ isAcknowledged closeResp `shouldBe` True
+
+    it "closeIndexWith accepts master_timeout and timeout" $
+      withTestIndex $ do
+        let opts =
+              defaultOpenCloseIndexOptions
+                { ocioMasterTimeout = Just (TimeUnitSeconds, 30),
+                  ocioTimeout = Just (TimeUnitSeconds, 10)
+                }
+        resp <- performBHRequest $ closeIndexWith opts testIndex
+        liftIO $ isAcknowledged resp `shouldBe` True
+        -- Reopen so cleanup can delete the index.
+        _ <- performBHRequest $ openIndex testIndex
+        pure ()
+
+    it "openIndexWith accepts wait_for_active_shards" $
+      withTestIndex $ do
+        _ <- performBHRequest $ closeIndex testIndex
+        let opts = defaultOpenCloseIndexOptions {ocioWaitForActiveShards = Just AllActiveShards}
+        resp <- performBHRequest $ openIndexWith opts testIndex
+        liftIO $ isAcknowledged resp `shouldBe` True
+
+    it "flushIndexWith accepts force and wait_if_ongoing" $
+      withTestIndex $ do
+        let opts =
+              defaultFlushIndexOptions
+                { fioForce = Just True,
+                  fioWaitIfOngoing = Just True
+                }
+        ShardResult {shardsSuccessful = ok} <- performBHRequest $ flushIndexWith opts testIndex
+        liftIO $ ok `shouldSatisfy` (>= 0)
+
+    it "refreshIndexWith accepts expand_wildcards" $
+      withTestIndex $ do
+        let opts =
+              defaultRefreshIndexOptions
+                { rfioExpandWildcards = Just (ExpandWildcardsOpen :| [])
+                }
+        ShardResult {shardsSuccessful = ok} <- performBHRequest $ refreshIndexWith opts testIndex
+        liftIO $ ok `shouldSatisfy` (>= 0)
