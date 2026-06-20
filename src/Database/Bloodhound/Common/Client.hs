@@ -159,6 +159,16 @@ module Database.Bloodhound.Common.Client
     getDocumentsWith,
     getDocumentsMulti,
     getDocumentsMultiWith,
+    TermVectors (..),
+    FieldTermVectors (..),
+    FieldStatistics (..),
+    TermVectorStats (..),
+    TermVectorToken (..),
+    TermVectorsRequest (..),
+    TermVectorsFilter (..),
+    defaultTermVectorsRequest,
+    defaultTermVectorsFilter,
+    getTermVectors,
     GetDocumentOptions (..),
     defaultGetDocumentOptions,
     ByQueryOptions (..),
@@ -1417,6 +1427,21 @@ getDocumentsMultiWith ::
   MultiGet ->
   m (MultiGetResponse a)
 getDocumentsMultiWith opts body = performBHRequest $ Requests.getDocumentsMultiWith opts body
+
+-- | 'getTermVectors' returns information and statistics about the
+-- terms in the fields of a particular document. Maps to
+-- @POST \/{index}\\/_termvectors\\/{id}@. Pass
+-- 'defaultTermVectorsRequest' to reproduce the parameterless form;
+-- populate 'TermVectorsRequest' fields to request @fields@,
+-- @offsets@, @positions@, @term_statistics@, @field_statistics@,
+-- @payload@, or apply a 'TermVectorsFilter'.
+getTermVectors ::
+  (MonadBH m) =>
+  IndexName ->
+  DocId ->
+  TermVectorsRequest ->
+  m TermVectors
+getTermVectors indexName docId body = performBHRequest $ Requests.getTermVectors indexName docId body
 
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId

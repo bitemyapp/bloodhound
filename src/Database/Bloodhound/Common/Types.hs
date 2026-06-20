@@ -140,5 +140,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Task as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.TermVectors as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Units as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VersionType as Reexport

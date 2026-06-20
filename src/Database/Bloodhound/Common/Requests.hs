@@ -112,6 +112,7 @@ module Database.Bloodhound.Common.Requests
     getDocumentsWith,
     getDocumentsMulti,
     getDocumentsMultiWith,
+    getTermVectors,
     documentExists,
     deleteDocument,
     deleteByQuery,
@@ -2257,6 +2258,26 @@ getDocumentsMultiWith ::
   BHRequest StatusIndependant (MultiGetResponse a)
 getDocumentsMultiWith opts body =
   post (["_mget"] `withQueries` getDocumentOptionsParams opts) (encode body)
+
+-- | 'getTermVectors' returns information and statistics about terms
+-- in the fields of a particular document. Maps to
+-- @POST \/{index}\\/_termvectors\\/{id}@. The 'TermVectorsRequest'
+-- body carries the optional flags (@fields@, @offsets@,
+-- @positions@, @term_statistics@, @field_statistics@, @payload@,
+-- @filter@); pass 'defaultTermVectorsRequest' for the
+-- parameterless form.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/document-apis/term-vectors/>.
+getTermVectors ::
+  IndexName ->
+  DocId ->
+  TermVectorsRequest ->
+  BHRequest StatusDependant TermVectors
+getTermVectors indexName (DocId docId) body =
+  post [unIndexName indexName, "_termvectors", docId] (encode body)
 
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =

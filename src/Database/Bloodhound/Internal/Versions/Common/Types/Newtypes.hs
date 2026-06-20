@@ -112,7 +112,7 @@ newtype DocId
 --    a document needs to be specified, usually in 'Query's or 'Filter's.
 newtype FieldName
   = FieldName Text
-  deriving newtype (Eq, Read, Show, ToJSON, FromJSON)
+  deriving newtype (Eq, Read, Show, ToJSON, FromJSON, ToJSONKey, FromJSONKey, Hashable)
 
 unFieldName :: FieldName -> Text
 unFieldName (FieldName x) = x
