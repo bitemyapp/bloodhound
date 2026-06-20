@@ -10,6 +10,7 @@ module Database.Bloodhound.OpenSearch3.Client
     closePointInTime,
     neuralSearchByIndices,
     neuralSearchByIndex,
+    getNeuralStats,
     knnSearch,
     deleteISMPolicy,
     addISMPolicy,
@@ -135,6 +136,21 @@ neuralSearchByIndex ::
   Search ->
   m (ParsedEsResponse (SearchResult a))
 neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
+
+-- | 'getNeuralStats' fetches Neural Search plugin statistics. Both arguments
+-- are optional: 'Nothing' for the node ID queries every node; 'Nothing' for
+-- the stat name returns every stat. The endpoint is disabled by default and
+-- must be enabled with the @plugins.neural_search.neural_stats_enabled@
+-- cluster setting before it will respond.
+--
+-- For more information see
+-- <https://github.com/opensearch-project/neural-search>.
+getNeuralStats ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe NeuralNodeId ->
+  Maybe NeuralStatName ->
+  m (ParsedEsResponse NeuralStats)
+getNeuralStats mNodeId mStatName = performBHRequest $ Requests.getNeuralStats mNodeId mStatName
 
 -- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+.
 --

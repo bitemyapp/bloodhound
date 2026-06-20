@@ -10,6 +10,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     openPointInTime,
     closePointInTime,
     neuralSearch,
+    getNeuralStats,
     knnSearch,
     putISMPolicy,
     removeISMPolicy,
@@ -78,6 +79,35 @@ neuralSearch indices search =
       if null indices
         then baseEndpoint
         else withQueries baseEndpoint [("index", Just $ T.intercalate "," $ map unIndexName indices)]
+
+-- | 'getNeuralStats' calls the Neural Search plugin Stats API
+-- (@GET /_plugins/_neural/[{nodeId}/]stats[/{stat}]@). Both arguments are
+-- optional and select, respectively, which node(s) to query (defaults to all)
+-- and which stat(s) to return (defaults to all). The endpoint is disabled
+-- by default; the cluster setting
+-- @plugins.neural_search.neural_stats_enabled@ must be @true@ or the server
+-- will respond with HTTP 403.
+--
+-- The response body is a typed envelope ('NeuralStats') around up to three
+-- dynamic JSON sections (@info@, @all_nodes@, @nodes@); see the module docs
+-- of 'NeuralStats' for why the section bodies are kept as aeson 'Value's.
+--
+-- For more information see
+-- <https://github.com/opensearch-project/neural-search>.
+getNeuralStats ::
+  Maybe NeuralNodeId ->
+  Maybe NeuralStatName ->
+  BHRequest StatusDependant (ParsedEsResponse NeuralStats)
+getNeuralStats mNodeId mStatName =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint segments
+    segments =
+      ["_plugins", "_neural"]
+        <> foldMap (pure . unNeuralNodeId) mNodeId
+        <> ["stats"]
+        <> foldMap (pure . unNeuralStatName) mStatName
 
 -- | 'knnSearch' executes a k-NN vector search against a single index for
 -- OpenSearch 3+.

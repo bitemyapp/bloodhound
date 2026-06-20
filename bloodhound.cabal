@@ -115,6 +115,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Paths_bloodhound
   autogen-modules:
@@ -182,6 +183,7 @@ test-suite bloodhound-tests
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.NeuralQuerySpec
+      Test.NeuralStatsSpec
       Test.NodesSpec
       Test.PointInTimeSpec
       Test.QuerySpec
