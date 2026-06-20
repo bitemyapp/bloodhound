@@ -208,9 +208,14 @@ module Database.Bloodhound.Common.Client
 
     -- *** Snapshot Repos
     getSnapshotRepos,
+    getSnapshotReposWith,
     updateSnapshotRepo,
     verifySnapshotRepo,
+    verifySnapshotRepoWith,
     deleteSnapshotRepo,
+    deleteSnapshotRepoWith,
+    SnapshotMasterTimeoutOptions (..),
+    defaultSnapshotMasterTimeoutOptions,
 
     -- *** Snapshots
     createSnapshot,
@@ -220,7 +225,9 @@ module Database.Bloodhound.Common.Client
     SnapshotSortField (..),
     defaultSnapshotSelectionOptions,
     getSnapshotStatus,
+    getSnapshotStatusWith,
     deleteSnapshot,
+    deleteSnapshotWith,
 
     -- *** Restoring Snapshots
     restoreSnapshot,
@@ -429,6 +436,16 @@ getStatus = performBHRequest $ Requests.getStatus
 getSnapshotRepos :: (MonadBH m) => SnapshotRepoSelection -> m [GenericSnapshotRepo]
 getSnapshotRepos sel = performBHRequest $ Requests.getSnapshotRepos sel
 
+-- | Variant of 'getSnapshotRepos' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+getSnapshotReposWith ::
+  (MonadBH m) =>
+  SnapshotRepoSelection ->
+  SnapshotMasterTimeoutOptions ->
+  m [GenericSnapshotRepo]
+getSnapshotReposWith sel opts = performBHRequest $ Requests.getSnapshotReposWith sel opts
+
 -- | Create or update a snapshot repo
 updateSnapshotRepo ::
   (MonadBH m) =>
@@ -445,8 +462,28 @@ updateSnapshotRepo settings repo = performBHRequest $ Requests.updateSnapshotRep
 verifySnapshotRepo :: (MonadBH m) => SnapshotRepoName -> m SnapshotVerification
 verifySnapshotRepo repoName = performBHRequest $ Requests.verifySnapshotRepo repoName
 
+-- | Variant of 'verifySnapshotRepo' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+verifySnapshotRepoWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotMasterTimeoutOptions ->
+  m SnapshotVerification
+verifySnapshotRepoWith repoName opts = performBHRequest $ Requests.verifySnapshotRepoWith repoName opts
+
 deleteSnapshotRepo :: (MonadBH m) => SnapshotRepoName -> m Acknowledged
 deleteSnapshotRepo repoName = performBHRequest $ Requests.deleteSnapshotRepo repoName
+
+-- | Variant of 'deleteSnapshotRepo' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+deleteSnapshotRepoWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotMasterTimeoutOptions ->
+  m Acknowledged
+deleteSnapshotRepoWith repoName opts = performBHRequest $ Requests.deleteSnapshotRepoWith repoName opts
 
 -- | Create and start a snapshot
 createSnapshot ::
@@ -479,9 +516,31 @@ getSnapshotsWith repoName sel opts = performBHRequest $ Requests.getSnapshotsWit
 getSnapshotStatus :: (MonadBH m) => SnapshotRepoName -> SnapshotName -> m [SnapshotStatus]
 getSnapshotStatus repoName snapName = performBHRequest $ Requests.getSnapshotStatus repoName snapName
 
+-- | Variant of 'getSnapshotStatus' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+getSnapshotStatusWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotName ->
+  SnapshotMasterTimeoutOptions ->
+  m [SnapshotStatus]
+getSnapshotStatusWith repoName snapName opts = performBHRequest $ Requests.getSnapshotStatusWith repoName snapName opts
+
 -- | Delete a snapshot. Cancels if it is running.
 deleteSnapshot :: (MonadBH m) => SnapshotRepoName -> SnapshotName -> m Acknowledged
 deleteSnapshot repoName snapName = performBHRequest $ Requests.deleteSnapshot repoName snapName
+
+-- | Variant of 'deleteSnapshot' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+deleteSnapshotWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotName ->
+  SnapshotMasterTimeoutOptions ->
+  m Acknowledged
+deleteSnapshotWith repoName snapName opts = performBHRequest $ Requests.deleteSnapshotWith repoName snapName opts
 
 -- | Restore a snapshot to the cluster See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/modules-snapshots.html#_restore>

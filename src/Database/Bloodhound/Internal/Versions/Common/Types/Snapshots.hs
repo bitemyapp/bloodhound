@@ -30,6 +30,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotRestoreSettings (..),
     SnapshotSelection (..),
     SnapshotSelectionOptions (..),
+    SnapshotMasterTimeoutOptions (..),
     SnapshotShardFailure (..),
     SnapshotShardStage (..),
     SnapshotShardStats (..),
@@ -43,6 +44,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     defaultSnapshotRepoUpdateSettings,
     defaultSnapshotRestoreSettings,
     defaultSnapshotSelectionOptions,
+    defaultSnapshotMasterTimeoutOptions,
     mkRRGroupRefNum,
     renderSnapshotSortField,
 
@@ -66,7 +68,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotRestoreSettingsIncludeAliasesLens,
     snapshotRestoreSettingsIndexSettingsOverridesLens,
     snapshotRestoreSettingsIgnoreIndexSettingsLens,
+    snapshotRestoreSettingsMasterTimeoutLens,
     snapshotRepoUpdateSettingsUpdateVerifyLens,
+    snapshotRepoUpdateSettingsMasterTimeoutLens,
     fsSnapshotRepoNameLens,
     fsSnapshotRepoLocationLens,
     fsSnapshotRepoCompressMetadataLens,
@@ -78,6 +82,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotCreateSettingsIgnoreUnavailableLens,
     snapshotCreateSettingsIncludeGlobalStateLens,
     snapshotCreateSettingsPartialLens,
+    snapshotCreateSettingsMasterTimeoutLens,
+    snapshotCreateSettingsMetadataLens,
+    snapshotCreateSettingsFeatureStateLens,
     snapshotInfoShardsLens,
     snapshotInfoFailuresLens,
     snapshotInfoDurationLens,
@@ -133,6 +140,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     ssoSizeLens,
     ssoFromLens,
     ssoAfterLens,
+    smtoMasterTimeoutLens,
   )
 where
 
@@ -305,7 +313,12 @@ data SnapshotRestoreSettings = SnapshotRestoreSettings
     -- omitting it. One example here would be
     -- "index.refresh_interval". Any setting specified here will
     -- revert back to the server default during the restore process.
-    snapRestoreIgnoreIndexSettings :: Maybe (NonEmpty Text)
+    snapRestoreIgnoreIndexSettings :: Maybe (NonEmpty Text),
+    -- | @master_timeout@ URI parameter, the time to wait for the
+    -- master node to process the request. Rendered via
+    -- 'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
+    -- 'Nothing' (the default) omits the parameter.
+    snapRestoreMasterTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
@@ -339,23 +352,39 @@ snapshotRestoreSettingsIndexSettingsOverridesLens = lens snapRestoreIndexSetting
 snapshotRestoreSettingsIgnoreIndexSettingsLens :: Lens' SnapshotRestoreSettings (Maybe (NonEmpty Text))
 snapshotRestoreSettingsIgnoreIndexSettingsLens = lens snapRestoreIgnoreIndexSettings (\x y -> x {snapRestoreIgnoreIndexSettings = y})
 
-newtype SnapshotRepoUpdateSettings = SnapshotRepoUpdateSettings
+snapshotRestoreSettingsMasterTimeoutLens :: Lens' SnapshotRestoreSettings (Maybe (TimeUnits, Word32))
+snapshotRestoreSettingsMasterTimeoutLens = lens snapRestoreMasterTimeout (\x y -> x {snapRestoreMasterTimeout = y})
+
+data SnapshotRepoUpdateSettings = SnapshotRepoUpdateSettings
   { -- | After creation/update, synchronously check that nodes can
     -- write to this repo. Defaults to True. You may use False if you
     -- need a faster response and plan on verifying manually later
     -- with 'verifySnapshotRepo'.
-    repoUpdateVerify :: Bool
+    repoUpdateVerify :: Bool,
+    -- | @master_timeout@ URI parameter, the time to wait for the
+    -- master node to process the request. Rendered via
+    -- 'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
+    -- 'Nothing' (the default) omits the parameter.
+    repoUpdateMasterTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
 snapshotRepoUpdateSettingsUpdateVerifyLens :: Lens' SnapshotRepoUpdateSettings Bool
 snapshotRepoUpdateSettingsUpdateVerifyLens = lens repoUpdateVerify (\x y -> x {repoUpdateVerify = y})
 
+snapshotRepoUpdateSettingsMasterTimeoutLens :: Lens' SnapshotRepoUpdateSettings (Maybe (TimeUnits, Word32))
+snapshotRepoUpdateSettingsMasterTimeoutLens = lens repoUpdateMasterTimeout (\x y -> x {repoUpdateMasterTimeout = y})
+
 -- | Reasonable defaults for repo creation/update
 --
 -- * repoUpdateVerify True
+-- * repoUpdateMasterTimeout Nothing
 defaultSnapshotRepoUpdateSettings :: SnapshotRepoUpdateSettings
-defaultSnapshotRepoUpdateSettings = SnapshotRepoUpdateSettings True
+defaultSnapshotRepoUpdateSettings =
+  SnapshotRepoUpdateSettings
+    { repoUpdateVerify = True,
+      repoUpdateMasterTimeout = Nothing
+    }
 
 -- | A filesystem-based snapshot repo that ships with
 -- Elasticsearch. This is an instance of 'SnapshotRepo' so it can be
@@ -462,7 +491,24 @@ data SnapshotCreateSettings = SnapshotCreateSettings
     snapIncludeGlobalState :: Bool,
     -- | If some indices failed to snapshot (e.g. if not all primary
     -- shards are available), should the process proceed?
-    snapPartial :: Bool
+    snapPartial :: Bool,
+    -- | @master_timeout@ URI parameter, the time to wait for the
+    -- master node to process the request. Rendered via
+    -- 'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
+    -- 'Nothing' (the default) omits the parameter.
+    snapMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Arbitrary user-supplied metadata attached to the snapshot
+    -- (ES 7.10+), rendered verbatim as a JSON object. 'Nothing' (the
+    -- default) omits the field. Keys with a null value are not
+    -- permitted by the server; an empty object @{}@ is allowed.
+    snapMetadata :: Maybe Object,
+    -- | The feature states to include in the snapshot (ES 7.12+), as
+    -- a non-empty list of feature names (e.g. @["data_streams",
+    -- "templates"]@). The special token @"all"@ captures every
+    -- feature state and @"none"@ captures none. 'Nothing' (the
+    -- default) lets the server pick its default (currently
+    -- @["none"]@ for a snapshot that names specific indices).
+    snapFeatureState :: Maybe (NonEmpty Text)
   }
   deriving stock (Eq, Show)
 
@@ -481,6 +527,15 @@ snapshotCreateSettingsIncludeGlobalStateLens = lens snapIncludeGlobalState (\x y
 snapshotCreateSettingsPartialLens :: Lens' SnapshotCreateSettings Bool
 snapshotCreateSettingsPartialLens = lens snapPartial (\x y -> x {snapPartial = y})
 
+snapshotCreateSettingsMasterTimeoutLens :: Lens' SnapshotCreateSettings (Maybe (TimeUnits, Word32))
+snapshotCreateSettingsMasterTimeoutLens = lens snapMasterTimeout (\x y -> x {snapMasterTimeout = y})
+
+snapshotCreateSettingsMetadataLens :: Lens' SnapshotCreateSettings (Maybe Object)
+snapshotCreateSettingsMetadataLens = lens snapMetadata (\x y -> x {snapMetadata = y})
+
+snapshotCreateSettingsFeatureStateLens :: Lens' SnapshotCreateSettings (Maybe (NonEmpty Text))
+snapshotCreateSettingsFeatureStateLens = lens snapFeatureState (\x y -> x {snapFeatureState = y})
+
 -- | Reasonable defaults for snapshot creation
 --
 -- * snapWaitForCompletion False
@@ -488,6 +543,9 @@ snapshotCreateSettingsPartialLens = lens snapPartial (\x y -> x {snapPartial = y
 -- * snapIgnoreUnavailable False
 -- * snapIncludeGlobalState True
 -- * snapPartial False
+-- * snapMasterTimeout Nothing
+-- * snapMetadata Nothing
+-- * snapFeatureState Nothing
 defaultSnapshotCreateSettings :: SnapshotCreateSettings
 defaultSnapshotCreateSettings =
   SnapshotCreateSettings
@@ -495,7 +553,10 @@ defaultSnapshotCreateSettings =
       snapIndices = Nothing,
       snapIgnoreUnavailable = False,
       snapIncludeGlobalState = True,
-      snapPartial = False
+      snapPartial = False,
+      snapMasterTimeout = Nothing,
+      snapMetadata = Nothing,
+      snapFeatureState = Nothing
     }
 
 data SnapshotSelection
@@ -686,6 +747,34 @@ ssoFromLens = lens ssoFrom (\x y -> x {ssoFrom = y})
 ssoAfterLens :: Lens' SnapshotSelectionOptions (Maybe Text)
 ssoAfterLens = lens ssoAfter (\x y -> x {ssoAfter = y})
 
+-- | Optional URI parameters shared by the snapshot endpoints that
+-- currently expose only @master_timeout@:
+--
+-- * 'Requests.getSnapshotReposWith' (GET /_snapshot, GET /_snapshot/{repository})
+-- * 'Requests.verifySnapshotRepoWith' (POST /_snapshot/{repository}/_verify)
+-- * 'Requests.deleteSnapshotRepoWith' (DELETE /_snapshot/{repository})
+-- * 'Requests.deleteSnapshotWith' (DELETE /_snapshot/{repository}/{snapshot})
+-- * 'Requests.getSnapshotStatusWith' (GET /_snapshot/{repository}/{snapshot}/_status)
+--
+-- Every field is optional, so 'defaultSnapshotMasterTimeoutOptions'
+-- renders to no parameters at all — byte-for-byte identical to the
+-- parameterless plain variant of each endpoint.
+data SnapshotMasterTimeoutOptions = SnapshotMasterTimeoutOptions
+  { smtoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SnapshotMasterTimeoutOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultSnapshotMasterTimeoutOptions :: SnapshotMasterTimeoutOptions
+defaultSnapshotMasterTimeoutOptions =
+  SnapshotMasterTimeoutOptions
+    { smtoMasterTimeout = Nothing
+    }
+
+smtoMasterTimeoutLens :: Lens' SnapshotMasterTimeoutOptions (Maybe (TimeUnits, Word32))
+smtoMasterTimeoutLens = lens smtoMasterTimeout (\x y -> x {smtoMasterTimeout = y})
+
 data SnapshotShardFailure = SnapshotShardFailure
   { snapShardFailureIndex :: IndexName,
     snapShardFailureNodeId :: Maybe NodeName, -- I'm not 100% sure this isn't actually 'FullNodeId'
@@ -769,6 +858,7 @@ mkRRGroupRefNum i
 -- * snapRestoreIncludeAliases True
 -- * snapRestoreIndexSettingsOverrides Nothing
 -- * snapRestoreIgnoreIndexSettings Nothing
+-- * snapRestoreMasterTimeout Nothing
 defaultSnapshotRestoreSettings :: SnapshotRestoreSettings
 defaultSnapshotRestoreSettings =
   SnapshotRestoreSettings
@@ -781,7 +871,8 @@ defaultSnapshotRestoreSettings =
       snapRestorePartial = False,
       snapRestoreIncludeAliases = True,
       snapRestoreIndexSettingsOverrides = Nothing,
-      snapRestoreIgnoreIndexSettings = Nothing
+      snapRestoreIgnoreIndexSettings = Nothing,
+      snapRestoreMasterTimeout = Nothing
     }
 
 -- | Index settings that can be overridden. The docs only mention you

@@ -149,6 +149,139 @@ spec = do
       map renderSnapshotSortField [SortSnapshotByStartTime, SortSnapshotByDuration, SortSnapshotByName, SortSnapshotByRepository, SortSnapshotByIndices]
         `shouldBe` ["start_time", "duration", "name", "repository", "indices"]
 
+  describe "SnapshotMasterTimeoutOptions params" $ do
+    it "defaultSnapshotMasterTimeoutOptions renders no query string" $
+      snapshotMasterTimeoutOptionsParams defaultSnapshotMasterTimeoutOptions `shouldBe` []
+
+    it "renders master_timeout when set" $ do
+      let opts = defaultSnapshotMasterTimeoutOptions {smtoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      snapshotMasterTimeoutOptionsParams opts `shouldBe` [("master_timeout", Just "30s")]
+
+    it "renders master_timeout with each TimeUnits suffix" $ do
+      let mk u = defaultSnapshotMasterTimeoutOptions {smtoMasterTimeout = Just (u, 5)}
+      map snapshotMasterTimeoutOptionsParams (map mk [TimeUnitDays, TimeUnitHours, TimeUnitMinutes, TimeUnitSeconds, TimeUnitMilliseconds])
+        `shouldBe` [ [("master_timeout", Just "5d")],
+                     [("master_timeout", Just "5h")],
+                     [("master_timeout", Just "5m")],
+                     [("master_timeout", Just "5s")],
+                     [("master_timeout", Just "5ms")]
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- Endpoint shape: pure checks against the BHRequest value; no live      --
+  -- backend needed. Mirrors the putILMPolicy / updateClusterSettings      --
+  -- shape tests.                                                          --
+  -- ------------------------------------------------------------------ --
+  describe "createSnapshot endpoint shape" $ do
+    let repo = SnapshotRepoName "repo-1"
+        snap = SnapshotName "snap-1"
+
+    it "PUTs /_snapshot/{repo}/{snap} with only wait_for_completion by default" $ do
+      let req = createSnapshot repo snap defaultSnapshotCreateSettings
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "snap-1"]
+      L.sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` L.sortOn fst [("wait_for_completion", Just "false")]
+
+    it "omits master_timeout when snapMasterTimeout is Nothing" $
+      ( lookup "master_timeout" . getRawEndpointQueries . bhRequestEndpoint $
+          createSnapshot repo snap defaultSnapshotCreateSettings
+      )
+        `shouldBe` Nothing
+
+    it "forwards master_timeout when snapMasterTimeout is set" $ do
+      let settings = defaultSnapshotCreateSettings {snapMasterTimeout = Just (TimeUnitMilliseconds, 500)}
+          req = createSnapshot repo snap settings
+      lookup "master_timeout" (getRawEndpointQueries (bhRequestEndpoint req)) `shouldBe` Just (Just "500ms")
+
+    it "omits metadata and feature_state from the body when Nothing" $ do
+      let req = createSnapshot repo snap defaultSnapshotCreateSettings
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> do
+          X.lookup "metadata" o `shouldBe` Nothing
+          X.lookup "feature_state" o `shouldBe` Nothing
+        Nothing -> expectationFailure "expected a JSON object body"
+
+    it "includes metadata and feature_state in the body when set" $ do
+      let settings =
+            defaultSnapshotCreateSettings
+              { snapMetadata = Just (X.singleton "created_by" (String "backup-job")),
+                snapFeatureState = Just ("data_streams" :| ["templates"])
+              }
+          req = createSnapshot repo snap settings
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> do
+          X.lookup "metadata" o `shouldBe` Just (object ["created_by" .= ("backup-job" :: Text)])
+          X.lookup "feature_state" o `shouldBe` Just (toJSON (["data_streams", "templates"] :: [Text]))
+        Nothing -> expectationFailure "expected a JSON object body"
+
+  describe "restoreSnapshot endpoint shape" $ do
+    let repo = SnapshotRepoName "repo-1"
+        snap = SnapshotName "snap-1"
+
+    it "forwards master_timeout via snapRestoreMasterTimeout" $ do
+      let settings = defaultSnapshotRestoreSettings {snapRestoreMasterTimeout = Just (TimeUnitSeconds, 30)}
+          req = restoreSnapshot repo snap settings
+      lookup "master_timeout" (getRawEndpointQueries (bhRequestEndpoint req)) `shouldBe` Just (Just "30s")
+
+    it "omits master_timeout by default" $
+      ( lookup "master_timeout" . getRawEndpointQueries . bhRequestEndpoint $
+          restoreSnapshot repo snap defaultSnapshotRestoreSettings
+      )
+        `shouldBe` Nothing
+
+  describe "updateSnapshotRepo endpoint shape" $ do
+    it "forwards master_timeout and verify=false" $ do
+      let settings =
+            defaultSnapshotRepoUpdateSettings
+              { repoUpdateVerify = False,
+                repoUpdateMasterTimeout = Just (TimeUnitSeconds, 30)
+              }
+          repo = FsSnapshotRepo (SnapshotRepoName "r") "/tmp/r" True Nothing Nothing Nothing
+          req = updateSnapshotRepo settings repo
+      L.sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("master_timeout", Just "30s"), ("verify", Just "false")]
+
+    it "emits only master_timeout when verify=True (default)" $ do
+      let settings = defaultSnapshotRepoUpdateSettings {repoUpdateMasterTimeout = Just (TimeUnitMinutes, 1)}
+          repo = FsSnapshotRepo (SnapshotRepoName "r") "/tmp/r" True Nothing Nothing Nothing
+          req = updateSnapshotRepo settings repo
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "1m")]
+
+  describe "snapshot *With endpoint shapes" $ do
+    let opts = defaultSnapshotMasterTimeoutOptions {smtoMasterTimeout = Just (TimeUnitSeconds, 30)}
+
+    it "getSnapshotReposWith attaches master_timeout" $ do
+      let req = getSnapshotReposWith AllSnapshotRepos opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "_all"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "getSnapshotReposWith default mirrors getSnapshotRepos" $ do
+      let viaPlain = getSnapshotRepos AllSnapshotRepos
+          viaWith = getSnapshotReposWith AllSnapshotRepos defaultSnapshotMasterTimeoutOptions
+      getRawEndpointQueries (bhRequestEndpoint viaPlain)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint viaWith)
+
+    it "verifySnapshotRepoWith attaches master_timeout" $ do
+      let req = verifySnapshotRepoWith (SnapshotRepoName "r") opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "r", "_verify"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "deleteSnapshotRepoWith attaches master_timeout" $ do
+      let req = deleteSnapshotRepoWith (SnapshotRepoName "r") opts
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "deleteSnapshotWith attaches master_timeout" $ do
+      let req = deleteSnapshotWith (SnapshotRepoName "r") (SnapshotName "s") opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "r", "s"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "getSnapshotStatusWith attaches master_timeout" $ do
+      let req = getSnapshotStatusWith (SnapshotRepoName "r") (SnapshotName "s") opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "r", "s", "_status"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
   describe "Snapshot repos" $ do
     it "always parses all snapshot repos API" $
       when' canSnapshot $
