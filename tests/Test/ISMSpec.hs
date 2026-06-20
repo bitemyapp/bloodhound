@@ -624,6 +624,150 @@ spec = do
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
             Right r -> OS3.Types.putISMPolicyResponseId r `shouldBe` OS3.Types.unPolicyId policyId
 
+  describe "ISM PutISMPolicyWith (optimistic concurrency)" $ do
+    -- Each test PUTs a fresh policy via 'putISMPolicy', reads the returned
+    -- (_seq_no, _primary_term), then re-PUTs via 'putISMPolicyWith' to verify
+    -- the if_seq_no / if_primary_term query params reach OpenSearch and are
+    -- enforced: a stale pair yields HTTP 409 (Left EsError), the current
+    -- pair succeeds (Right). Unique policy ids keep each test idempotent.
+    os1It <- runIO os1OnlyIT
+    os1It "rejects a stale (seqNo, primaryTerm) with 409 (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_occ_stale_" <> suffix
+        firstResp <- OS1.Client.putISMPolicy policyId os1SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS1.Types.putISMPolicyResponseSeqNo r) + 1,
+                  fromIntegral (OS1.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just stale -> do
+            staleResp <- OS1.Client.putISMPolicyWith policyId os1SamplePolicy (Just stale)
+            liftIO $ staleResp `shouldSatisfy` isLeft
+
+    os1It "accepts the current (seqNo, primaryTerm) (OpenSearch 1)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_occ_fresh_" <> suffix
+        firstResp <- OS1.Client.putISMPolicy policyId os1SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS1.Types.putISMPolicyResponseSeqNo r),
+                  fromIntegral (OS1.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just fresh -> do
+            freshResp <- OS1.Client.putISMPolicyWith policyId os1SamplePolicy (Just fresh)
+            liftIO $
+              case freshResp of
+                Left e -> expectationFailure ("Expected Right, got: " <> show e)
+                Right r' -> OS1.Types.putISMPolicyResponseId r' `shouldBe` OS1.Types.unPolicyId policyId
+
+    os2It <- runIO os2OnlyIT
+    os2It "rejects a stale (seqNo, primaryTerm) with 409 (OpenSearch 2)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os2_occ_stale_" <> suffix
+        firstResp <- OS2.Client.putISMPolicy policyId os2SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS2.Types.putISMPolicyResponseSeqNo r) + 1,
+                  fromIntegral (OS2.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just stale -> do
+            staleResp <- OS2.Client.putISMPolicyWith policyId os2SamplePolicy (Just stale)
+            liftIO $ staleResp `shouldSatisfy` isLeft
+
+    os2It "accepts the current (seqNo, primaryTerm) (OpenSearch 2)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os2_occ_fresh_" <> suffix
+        firstResp <- OS2.Client.putISMPolicy policyId os2SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS2.Types.putISMPolicyResponseSeqNo r),
+                  fromIntegral (OS2.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just fresh -> do
+            freshResp <- OS2.Client.putISMPolicyWith policyId os2SamplePolicy (Just fresh)
+            liftIO $
+              case freshResp of
+                Left e -> expectationFailure ("Expected Right, got: " <> show e)
+                Right r' -> OS2.Types.putISMPolicyResponseId r' `shouldBe` OS2.Types.unPolicyId policyId
+
+    os3It <- runIO os3OnlyIT
+    os3It "rejects a stale (seqNo, primaryTerm) with 409 (OpenSearch 3)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os3_occ_stale_" <> suffix
+        firstResp <- OS3.Client.putISMPolicy policyId os3SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS3.Types.putISMPolicyResponseSeqNo r) + 1,
+                  fromIntegral (OS3.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just stale -> do
+            staleResp <- OS3.Client.putISMPolicyWith policyId os3SamplePolicy (Just stale)
+            liftIO $ staleResp `shouldSatisfy` isLeft
+
+    os3It "accepts the current (seqNo, primaryTerm) (OpenSearch 3)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os3_occ_fresh_" <> suffix
+        firstResp <- OS3.Client.putISMPolicy policyId os3SamplePolicy
+        mOcc <- liftIO $ case firstResp of
+          Left e -> do
+            expectationFailure ("Setup PUT failed: " <> show e)
+            pure Nothing
+          Right r ->
+            pure $
+              Just
+                ( fromIntegral (OS3.Types.putISMPolicyResponseSeqNo r),
+                  fromIntegral (OS3.Types.putISMPolicyResponsePrimaryTerm r)
+                )
+        case mOcc of
+          Nothing -> pure ()
+          Just fresh -> do
+            freshResp <- OS3.Client.putISMPolicyWith policyId os3SamplePolicy (Just fresh)
+            liftIO $
+              case freshResp of
+                Left e -> expectationFailure ("Expected Right, got: " <> show e)
+                Right r' -> OS3.Types.putISMPolicyResponseId r' `shouldBe` OS3.Types.unPolicyId policyId
+
   describe "ISM DeleteISMPolicy API" $ do
     -- PUT a fresh policy, then DELETE it. OpenSearch stores policies as
     -- documents in @.opendistro-ism-config@, so DELETE returns the standard

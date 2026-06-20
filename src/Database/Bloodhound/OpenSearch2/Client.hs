@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch2.Client
     deleteISMPolicy,
     addISMPolicy,
     putISMPolicy,
+    putISMPolicyWith,
     removeISMPolicy,
     changeISMPolicy,
     retryISMIndex,
@@ -25,6 +26,7 @@ import Control.Monad
 import Data.Aeson
 import Data.Monoid
 import Data.Text (Text)
+import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
@@ -118,6 +120,19 @@ putISMPolicy ::
   ISMPolicyRequest ->
   m (ParsedEsResponse PutISMPolicyResponse)
 putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId policy
+
+-- | 'putISMPolicyWith' creates or updates an ISM policy with an optional
+-- optimistic-concurrency guard (@if_seq_no@ / @if_primary_term@). See
+-- 'Requests.putISMPolicyWith' for semantics.
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicyWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  PolicyId ->
+  ISMPolicyRequest ->
+  Maybe (Word64, Word64) ->
+  m (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicyWith policyId policy mOcc =
+  performBHRequest $ Requests.putISMPolicyWith policyId policy mOcc
 
 -- | 'addISMPolicy' applies an existing ISM policy to an index.
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy>

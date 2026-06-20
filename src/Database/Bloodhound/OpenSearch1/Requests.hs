@@ -6,6 +6,7 @@ module Database.Bloodhound.OpenSearch1.Requests
     deleteISMPolicy,
     addISMPolicy,
     putISMPolicy,
+    putISMPolicyWith,
     removeISMPolicy,
     changeISMPolicy,
     retryISMIndex,
@@ -18,20 +19,50 @@ where
 
 import Data.Aeson (encode, object, (.=))
 import Data.Text (Text)
+import Data.Word (Word64)
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
+import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Database.Bloodhound.Internal.Utils.Requests (delete, get, post, put)
 import Database.Bloodhound.OpenSearch1.Types
 
--- | 'putISMPolicy' creates or updates an ISM policy.
+-- | 'putISMPolicy' creates or updates an ISM policy. Equivalent to
+-- 'putISMPolicyWith' with 'Nothing' (no optimistic-concurrency guard), so
+-- concurrent updates to the same policy id silently clobber each other.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   PolicyId ->
   ISMPolicyRequest ->
   BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
-putISMPolicy policyId policy =
+putISMPolicy policyId policy = putISMPolicyWith policyId policy Nothing
+
+-- | 'putISMPolicyWith' creates or updates an ISM policy with an optional
+-- optimistic-concurrency guard. Pass @'Just' (seqNo, primaryTerm)@ — both
+-- values read from a prior 'PutISMPolicyResponse' — to make the PUT
+-- conditional on the policy being unchanged since you last read it; a stale
+-- pair causes OpenSearch to respond with HTTP 409 instead of silently
+-- overwriting. Pass 'Nothing' for the unconditional semantics of
+-- 'putISMPolicy'. The two values must be supplied together: OpenSearch
+-- rejects a partial pair with HTTP 400 (mirroring the document-write
+-- @if_seq_no@ / @if_primary_term@ semantics).
+-- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+putISMPolicyWith ::
+  PolicyId ->
+  ISMPolicyRequest ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant (ParsedEsResponse PutISMPolicyResponse)
+putISMPolicyWith policyId policy mOcc =
   withBHResponseParsedEsResponse $
-    put @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId]) (encode policy)
+    put @StatusDependant endpoint (encode policy)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries baseEndpoint $
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
 
 -- | 'addISMPolicy' applies an existing ISM policy to one or more indices.
 -- The @policy_id@ in the body identifies the policy to attach. Indices that
