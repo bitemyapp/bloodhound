@@ -233,6 +233,25 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
       let req = Common.putILMPolicy (ILMPolicyId "other") (ILMPolicy (object []))
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "other"]
 
+  describe "deleteILMPolicy endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "DELETEs /_ilm/policy/{id}" $ do
+      let req = Common.deleteILMPolicy (ILMPolicyId "my_policy")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "my_policy"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the DELETE method" $ do
+      let req = Common.deleteILMPolicy (ILMPolicyId "my_policy")
+      bhRequestMethod req `shouldBe` "DELETE"
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = Common.deleteILMPolicy (ILMPolicyId "my_policy")
+      bhRequestBody req `shouldBe` Nothing
+
+    it "uses a distinct id in the path when given a different PolicyId" $ do
+      let req = Common.deleteILMPolicy (ILMPolicyId "other")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "policy", "other"]
+
   -- --------------------------------------------------------------------------
   -- GET /_ilm/explain/{index}
   -- ---------------------------------------------------------------------------
@@ -579,6 +598,24 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
           liftIO $
             map (unILMPolicyId . ilmPolicyInfoId) policies
               `shouldSatisfy` elem (unILMPolicyId pid)
+
+  backendSpecific
+    [ElasticSearch7, ElasticSearch8, ElasticSearch9]
+    $ describe "deleteILMPolicy (live integration)"
+    $ do
+      it "removes a policy that was just created" $
+        withTestEnv $ do
+          suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+          let pid =
+                ILMPolicyId $
+                  Text.pack $
+                    "bloodhound_test_ilm_live_del_" <> suffix
+          _ <- CommonClient.putILMPolicy pid sampleLivePolicy
+          _ <- CommonClient.deleteILMPolicy pid
+          policies <- CommonClient.getILMPolicy Nothing
+          liftIO $
+            map (unILMPolicyId . ilmPolicyInfoId) policies
+              `shouldSatisfy` notElem (unILMPolicyId pid)
 
 -- | Single per-index entry, copied from the canonical example at
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.

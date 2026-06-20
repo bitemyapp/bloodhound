@@ -229,6 +229,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
     putILMPolicy,
+    deleteILMPolicy,
     explainILM,
     explainILMWith,
     ilmExplainOptionsParams,
@@ -3122,6 +3123,22 @@ putILMPolicy ::
   BHRequest StatusDependant Acknowledged
 putILMPolicy (ILMPolicyId pid) policy =
   put ["_ilm", "policy", pid] (encode policy)
+
+-- | 'deleteILMPolicy' deletes a single ILM policy by id. Maps to
+-- @DELETE /_ilm/policy/{id}@ and returns 'Acknowledged' on success.
+-- Deleting a policy that does not exist fails with an HTTP error
+-- (hence 'StatusDependant'), surfaced as an 'EsError'. The wire
+-- format is identical across ES 7.x, 8.x and 9.x, so the request
+-- builder lives in the Common layer and is re-exported by every ES
+-- client module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-delete-lifecycle.html>.
+deleteILMPolicy ::
+  ILMPolicyId ->
+  BHRequest StatusDependant Acknowledged
+deleteILMPolicy (ILMPolicyId pid) =
+  delete ["_ilm", "policy", pid]
 
 -- | 'explainILM' retrieves the ILM state for every index matched by the
 -- given 'IndexName' (which may be a wildcard or a comma-separated list).

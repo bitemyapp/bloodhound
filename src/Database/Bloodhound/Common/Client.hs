@@ -313,6 +313,7 @@ module Database.Bloodhound.Common.Client
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
     putILMPolicy,
+    deleteILMPolicy,
     explainILM,
     explainILMWith,
     startILM,
@@ -1796,6 +1797,15 @@ getILMPolicy = performBHRequest . Requests.getILMPolicy
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
 putILMPolicy :: (MonadBH m) => ILMPolicyId -> ILMPolicy -> m Acknowledged
 putILMPolicy policyId policy = performBHRequest $ Requests.putILMPolicy policyId policy
+
+-- | 'deleteILMPolicy' deletes a single ILM policy by id. Maps to
+-- @DELETE /_ilm/policy/{id}@ and returns 'Acknowledged' on success.
+-- Deleting a policy that does not exist surfaces as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-delete-lifecycle.html>.
+deleteILMPolicy :: (MonadBH m) => ILMPolicyId -> m Acknowledged
+deleteILMPolicy = performBHRequest . Requests.deleteILMPolicy
 
 -- | 'explainILM' retrieves the ILM state (managed flag, current
 -- phase\/action\/step, age, error details, ...) for every index matched
