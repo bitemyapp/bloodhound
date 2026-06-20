@@ -111,6 +111,17 @@ spec = do
         summs
         `shouldBe` Nothing
 
+    it "reports whether an alias exists (aliasExists)" $ do
+      withTestEnv $ do
+        resetIndex
+        (resp, _) <- performBHRequest $ keepBHResponse $ updateIndexAliases (action :| [])
+        liftIO $ validateStatus resp 200
+        present <- performBHRequest $ aliasExists aName
+        absent <- performBHRequest $ aliasExists (IndexAliasName [qqIndexName|bloodhound-tests-no-such-alias|])
+        liftIO $ do
+          present `shouldBe` True
+          absent `shouldBe` False
+
     it "round-trips is_write_index through updateIndexAliases and getIndexAliases" $ do
       let writeCreate = defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True}
           writeAction = AddAlias alias writeCreate

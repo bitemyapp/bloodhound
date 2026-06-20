@@ -95,6 +95,7 @@ module Database.Bloodhound.Common.Client
     getIndexAliases,
     deleteIndexAlias,
     deleteIndexAliasFrom,
+    aliasExists,
     defaultIndexAliasCreate,
 
     -- *** Index Templates
@@ -918,6 +919,14 @@ deleteIndexAliasFrom ::
   m Acknowledged
 deleteIndexAliasFrom srcIndex aliasName =
   performBHRequest $ Requests.deleteIndexAliasFrom srcIndex aliasName
+
+-- | Check whether an alias name exists anywhere in the cluster, hitting
+-- @HEAD /_alias/{name}@. Returns 'False' when the alias is absent (404)
+-- rather than throwing.
+--
+-- >>> present <- runBH' $ aliasExists (IndexAliasName (IndexName "my-alias"))
+aliasExists :: (MonadBH m) => IndexAliasName -> m Bool
+aliasExists aliasName = performBHRequest $ Requests.aliasExists aliasName
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at

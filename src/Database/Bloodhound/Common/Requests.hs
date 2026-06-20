@@ -59,6 +59,7 @@ module Database.Bloodhound.Common.Requests
     getIndexAliases,
     deleteIndexAlias,
     deleteIndexAliasFrom,
+    aliasExists,
     defaultIndexAliasCreate,
 
     -- *** Index Templates
@@ -1338,6 +1339,18 @@ deleteIndexAliasFrom ::
   BHRequest StatusIndependant Acknowledged
 deleteIndexAliasFrom srcIndex (IndexAliasName name) =
   delete [unIndexName srcIndex, "_alias", unIndexName name]
+
+-- | Check whether an alias name exists anywhere in the cluster,
+-- hitting @HEAD /_alias/{name}@. Returns 'True' on a 2xx response and
+-- 'False' on any other status (including 404); the request never
+-- throws on absence.
+--
+-- >>> present <- runBH' $ aliasExists (IndexAliasName (IndexName "my-alias"))
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-alias-exists.html>)
+aliasExists :: IndexAliasName -> BHRequest StatusDependant Bool
+aliasExists (IndexAliasName name) =
+  doesExist ["_alias", unIndexName name]
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at
