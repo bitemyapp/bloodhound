@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     closePointInTime,
     neuralSearch,
     getNeuralStats,
+    getKnnStats,
     knnSearch,
     putISMPolicy,
     putISMPolicyWith,
@@ -111,6 +112,32 @@ getNeuralStats mNodeId mStatName =
         <> foldMap (pure . unNeuralNodeId) mNodeId
         <> ["stats"]
         <> foldMap (pure . unNeuralStatName) mStatName
+
+-- | 'getKnnStats' calls the k-NN plugin Stats API
+-- (@GET /_plugins/_knn/[{nodeId}/]stats[/{stat}]@). Both arguments are
+-- optional and select, respectively, which node(s) to query (defaults to all)
+-- and which stat(s) to return (defaults to all).
+--
+-- The response body is a typed envelope ('KnnStats') around a single
+-- @nodes@ section keyed by node ID; see the module docs of 'KnnStats' for why
+-- the per-node bodies are kept as aeson 'Value's.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#stats>.
+getKnnStats ::
+  Maybe KnnNodeId ->
+  Maybe KnnStatName ->
+  BHRequest StatusDependant (ParsedEsResponse KnnStats)
+getKnnStats mNodeId mStatName =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint segments
+    segments =
+      ["_plugins", "_knn"]
+        <> foldMap (pure . unKnnNodeId) mNodeId
+        <> ["stats"]
+        <> foldMap (pure . unKnnStatName) mStatName
 
 -- | 'knnSearch' executes a k-NN vector search against a single index for
 -- OpenSearch 3+.

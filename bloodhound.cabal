@@ -118,6 +118,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Paths_bloodhound
@@ -213,6 +214,7 @@ test-suite bloodhound-tests
       Test.KnnEs8Spec
       Test.KnnEs9Spec
       Test.KnnOs3Spec
+      Test.KnnStatsSpec
       Test.TypesSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
