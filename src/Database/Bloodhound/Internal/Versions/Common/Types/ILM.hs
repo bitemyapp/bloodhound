@@ -558,11 +558,13 @@ instance ToJSON ILMOperationMode where
   toJSON ILMOperationModeStopped = String "STOPPED"
 
 instance FromJSON ILMOperationMode where
-  parseJSON = withText "ILMOperationMode" $ \case
-    "RUNNING" -> pure ILMOperationModeRunning
-    "STOPPING" -> pure ILMOperationModeStopping
-    "STOPPED" -> pure ILMOperationModeStopped
-    other -> fail ("unknown ILM operation_mode: " <> show other)
+  parseJSON = withText "ILMOperationMode" parseOperationMode
+    where
+      parseOperationMode "RUNNING" = pure ILMOperationModeRunning
+      parseOperationMode "STOPPING" = pure ILMOperationModeStopping
+      parseOperationMode "STOPPED" = pure ILMOperationModeStopped
+      parseOperationMode other =
+        fail ("unknown ILM operation_mode: " <> show other)
 
 -- | Response body of @GET /_ilm/status@. Wraps the single
 -- 'ilmStatusOperationMode' field.

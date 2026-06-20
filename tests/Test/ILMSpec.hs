@@ -363,6 +363,160 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
     it "ilmExplainOptionsParams yields [] for the default record" $ do
       Common.ilmExplainOptionsParams defaultILMExplainOptions `shouldBe` []
 
+  -- ----------------------------------------------------------------------
+  -- ILM control: start / stop / status / move / retry / remove
+  -- ----------------------------------------------------------------------
+
+  describe "ILMStepKey JSON" $ do
+    -- The wire-shape gotcha: the step identifier lives under the "name"
+    -- key (NOT "step"), unlike ilmExplanationStep in the explain response.
+    -- The next two tests pin that.
+    it "encodes the step identifier under the \"name\" key, not \"step\"" $ do
+      let key =
+            ILMStepKey
+              { ilmStepKeyPhase = "hot",
+                ilmStepKeyAction = Just "rollover",
+                ilmStepKeyName = Just "check-rollover-ready"
+              }
+          Object o = toJSON key
+      KM.member "name" o `shouldBe` True
+      KM.member "step" o `shouldBe` False
+      KM.lookup "phase" o `shouldBe` Just (String "hot")
+      KM.lookup "name" o `shouldBe` Just (String "check-rollover-ready")
+
+    it "round-trips a fully-populated key through ToJSON/FromJSON" $ do
+      let key =
+            ILMStepKey
+              { ilmStepKeyPhase = "warm",
+                ilmStepKeyAction = Just "forcemerge",
+                ilmStepKeyName = Just "forcemerge"
+              }
+      (decode . encode) key `shouldBe` Just key
+
+    it "omits the optional action and name when they are Nothing" $ do
+      let key = ILMStepKey {ilmStepKeyPhase = "hot", ilmStepKeyAction = Nothing, ilmStepKeyName = Nothing}
+          Object o = toJSON key
+      KM.toList o `shouldBe` [("phase", String "hot")]
+
+    it "decodes a phase-only key, leaving action and name as Nothing" $ do
+      let Just decoded = decode "{ \"phase\": \"delete\" }" :: Maybe ILMStepKey
+      ilmStepKeyPhase decoded `shouldBe` "delete"
+      ilmStepKeyAction decoded `shouldBe` Nothing
+      ilmStepKeyName decoded `shouldBe` Nothing
+
+    it "rejects a body missing the required phase field" $ do
+      let decoded = decode "{ \"action\": \"rollover\", \"name\": \"x\" }" :: Maybe ILMStepKey
+      decoded `shouldBe` Nothing
+
+  describe "MoveStepRequest JSON" $ do
+    let cur = ILMStepKey "new" (Just "complete") (Just "complete")
+        nxt = ILMStepKey "warm" (Just "forcemerge") (Just "forcemerge")
+        req = MoveStepRequest cur nxt
+
+    it "emits current_step and next_step wrappers" $ do
+      let Object o = toJSON req
+      KM.member "current_step" o `shouldBe` True
+      KM.member "next_step" o `shouldBe` True
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      (decode . encode) req `shouldBe` Just req
+
+    it "rejects a body missing next_step" $ do
+      let decoded =
+            decode
+              "{ \"current_step\": { \"phase\": \"new\" } }" ::
+              Maybe MoveStepRequest
+      decoded `shouldBe` Nothing
+
+    it "rejects a body missing current_step" $ do
+      let decoded =
+            decode
+              "{ \"next_step\": { \"phase\": \"new\" } }" ::
+              Maybe MoveStepRequest
+      decoded `shouldBe` Nothing
+
+  describe "ILMOperationMode JSON" $ do
+    -- Table-driven round-trip across the full Bounded/Enum surface.
+    let roundTrips mode wire =
+          (encode mode, decode wire :: Maybe ILMOperationMode)
+            `shouldBe` (wire, Just mode)
+    it "round-trips RUNNING with the all-caps wire spelling" $
+      roundTrips ILMOperationModeRunning "\"RUNNING\""
+    it "round-trips STOPPING with the all-caps wire spelling" $
+      roundTrips ILMOperationModeStopping "\"STOPPING\""
+    it "round-trips STOPPED with the all-caps wire spelling" $
+      roundTrips ILMOperationModeStopped "\"STOPPED\""
+
+    it "rejects an unknown mode string" $ do
+      let decoded = decode "\"PAUSED\"" :: Maybe ILMOperationMode
+      decoded `shouldBe` Nothing
+
+    it "rejects a lower-case spelling (the wire form is upper case)" $ do
+      let decoded = decode "\"running\"" :: Maybe ILMOperationMode
+      decoded `shouldBe` Nothing
+
+  describe "ILMStatus JSON" $ do
+    it "decodes the canonical RUNNING response" $ do
+      let Just decoded = decode "{ \"operation_mode\": \"RUNNING\" }" :: Maybe ILMStatus
+      ilmStatusOperationMode decoded `shouldBe` ILMOperationModeRunning
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let status = ILMStatus ILMOperationModeStopped
+      (decode . encode) status `shouldBe` Just status
+
+    it "rejects a body missing operation_mode" $ do
+      let decoded = decode "{ \"other\": true }" :: Maybe ILMStatus
+      decoded `shouldBe` Nothing
+
+  describe "startILM/stopILM endpoint shape" $ do
+    it "POSTs /_ilm/start with an empty body and no queries" $ do
+      let req = Common.startILM
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "start"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just ""
+
+    it "POSTs /_ilm/stop with an empty body and no queries" $ do
+      let req = Common.stopILM
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "stop"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just ""
+
+  describe "getILMStatus endpoint shape" $ do
+    it "GETs /_ilm/status with no body and no queries" $ do
+      let req = Common.getILMStatus
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "status"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "moveILMStep endpoint shape" $ do
+    let body =
+          MoveStepRequest
+            (ILMStepKey "new" (Just "complete") (Just "complete"))
+            (ILMStepKey "warm" (Just "forcemerge") (Just "forcemerge"))
+
+    it "POSTs /_ilm/move/{index} carrying the encoded MoveStepRequest body" $ do
+      let req = Common.moveILMStep [qqIndexName|my-index|] body
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "move", "my-index"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just (encode body)
+
+    it "forwards a different index name into the path" $ do
+      let req = Common.moveILMStep [qqIndexName|logs-000001|] body
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "move", "logs-000001"]
+
+  describe "retryILMStep/removeILM endpoint shape" $ do
+    it "POSTs /_ilm/retry/{index} with an empty body and no queries" $ do
+      let req = Common.retryILMStep [qqIndexName|my-index|]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "retry", "my-index"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just ""
+
+    it "POSTs /_ilm/remove/{index} with an empty body and no queries" $ do
+      let req = Common.removeILM [qqIndexName|my-index|]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "remove", "my-index"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just ""
+
 -- | Single per-index entry, copied from the canonical example at
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
 sampleExplainEntryBytes :: LBS.ByteString
