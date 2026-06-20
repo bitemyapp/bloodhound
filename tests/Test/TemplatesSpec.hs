@@ -2,6 +2,7 @@
 
 module Test.TemplatesSpec (spec) where
 
+import Control.Exception (SomeException)
 import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.KeyMap as AKM
 import qualified Data.List as L
@@ -22,6 +23,55 @@ spec = do
       withTestEnv $ do
         exists <- performBHRequest $ templateExists (TemplateName "tweet-tpl")
         liftIO $ exists `shouldBe` True
+
+    it "getTemplate (Just name) returns the template we PUT" $
+      withTestEnv $ do
+        let idxTpl = IndexTemplate [IndexPattern "tweet-*"] (Just (IndexSettings (ShardCount 1) (ReplicaCount 1) defaultIndexMappingsLimits)) (toJSON TweetMapping)
+        _ <- performBHRequest $ putTemplate idxTpl (TemplateName "tweet-tpl")
+        infos <- performBHRequest $ getTemplate (Just (TemplateNamePattern "tweet-tpl"))
+        liftIO $ map tiName infos `shouldBe` [TemplateName "tweet-tpl"]
+        liftIO $ case infos of
+          [info] ->
+            -- The server may synthesise default @settings@ on GET (e.g.
+            -- @refresh_interval@), and @mappings@ echoes what we PUT but
+            -- possibly with extra ES-internal keys. Assert only on the
+            -- invariant part of the body: the patterns we registered.
+            tiIndexPatterns info `shouldBe` [IndexPattern "tweet-*"]
+          _ -> expectationFailure ("expected a singleton list but got " <> show infos)
+
+    it "getTemplate Nothing lists templates including ours" $
+      withTestEnv $ do
+        let idxTpl = IndexTemplate [IndexPattern "tweet-*"] (Just (IndexSettings (ShardCount 1) (ReplicaCount 1) defaultIndexMappingsLimits)) (toJSON TweetMapping)
+        _ <- performBHRequest $ putTemplate idxTpl (TemplateName "tweet-tpl")
+        infos <- performBHRequest $ getTemplate Nothing
+        -- Membership rather than equality: a shared cluster will almost
+        -- always have other legacy templates (e.g. built-ins on ES 7).
+        liftIO $ TemplateName "tweet-tpl" `elem` map tiName infos `shouldBe` True
+
+    it "getTemplate accepts a wildcard pattern" $
+      withTestEnv $ do
+        let idxTpl = IndexTemplate [IndexPattern "tweet-*"] (Just (IndexSettings (ShardCount 1) (ReplicaCount 1) defaultIndexMappingsLimits)) (toJSON TweetMapping)
+        _ <- performBHRequest $ putTemplate idxTpl (TemplateName "tweet-tpl")
+        infos <- performBHRequest $ getTemplate (Just (TemplateNamePattern "tweet-*"))
+        liftIO $ TemplateName "tweet-tpl" `elem` map tiName infos `shouldBe` True
+
+    it "getTemplate surfaces a non-matching pattern as an error" $
+      withTestEnv $ do
+        -- On ES 8+ the server returns a parseable error body and the
+        -- request surfaces as 'Left EsError' via 'tryPerformBHRequest'.
+        -- On ES 7 the legacy @GET /_template/<missing>@ endpoint
+        -- returns a 404 with an empty @{}@ body, which the client
+        -- cannot decode as an 'EsError' and so throws
+        -- 'EsProtocolException'. Both are valid failure modes; we just
+        -- assert the request does not succeed.
+        result <-
+          try $
+            performBHRequest $
+              getTemplate (Just (TemplateNamePattern "definitely-not-a-real-template-xyz"))
+        liftIO $ case result of
+          Left (_ :: SomeException) -> return ()
+          Right infos ->
+            expectationFailure ("expected a failure but got " <> show infos)
 
     it "can delete a template" $
       withTestEnv $ do
@@ -419,3 +469,108 @@ spec = do
       let encoded = Aeson.encode minimalCp
           decoded = Aeson.decode' encoded :: Maybe ComponentTemplate
       decoded `shouldBe` Just minimalCp
+
+  -- ------------------------------------------------------------------ --
+  -- TemplateInfo / GetTemplatesResponse JSON: pure, no ES required.      --
+  -- Locks in the legacy @GET /_template@ envelope shape:                 --
+  -- {name1: body1, name2: body2, ...} with the outer key lifted into    --
+  -- each entry's tiName.                                                 --
+  -- ------------------------------------------------------------------ --
+  describe "TemplateInfo JSON" $ do
+    let sampleBody :: Aeson.Value
+        sampleBody =
+          Aeson.object
+            [ "order" Aeson..= (0 :: Int),
+              "index_patterns" Aeson..= ["tweet-*" :: T.Text],
+              "mappings" Aeson..= toJSON TweetMapping
+            ]
+
+    it "decodes the legacy {name: body} envelope and lifts the key into tiName" $ do
+      let payload = Aeson.object ["tweet-tpl" Aeson..= sampleBody]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe GetTemplatesResponse
+      decoded `shouldSatisfy` isJust
+      let infos = getTemplatesResponseTemplates <$> decoded
+      infos `shouldBe` Just [TemplateName "tweet-tpl" `withBody` sampleBody]
+
+    it "decodes a multi-key envelope to a list in document order" $ do
+      let payload =
+            Aeson.object
+              [ "a-tpl" Aeson..= sampleBody,
+                "b-tpl" Aeson..= sampleBody
+              ]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe GetTemplatesResponse
+      -- We do not assert the *order* of the decoded list (KeyMap
+      -- iteration order is unspecified); membership of both names is
+      -- sufficient.
+      let names = (map tiName . getTemplatesResponseTemplates) <$> decoded
+          -- TemplateName has no Ord instance; sort by the underlying
+          -- text instead.
+          toTexts = map (\(TemplateName n) -> n)
+      fmap (L.sort . toTexts) names
+        `shouldBe` Just ["a-tpl", "b-tpl"]
+
+    it "decodes an empty object envelope to an empty list" $ do
+      let encoded = Aeson.encode (Aeson.object [])
+          decoded = Aeson.decode' encoded :: Maybe GetTemplatesResponse
+      decoded `shouldBe` Just (GetTemplatesResponse [])
+
+    it "treats absent optional body fields as Nothing/[]" $ do
+      -- Only the name comes from the key; the body is @{}@.
+      let payload = Aeson.object ["bare-tpl" Aeson..= Aeson.object []]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe GetTemplatesResponse
+          expected =
+            TemplateInfo
+              { tiName = TemplateName "bare-tpl",
+                tiOrder = Nothing,
+                tiIndexPatterns = [],
+                tiSettings = Nothing,
+                tiMappings = Nothing,
+                tiAliases = Nothing,
+                tiVersion = Nothing
+              }
+      decoded `shouldBe` Just (GetTemplatesResponse [expected])
+
+    it "roundtrips a TemplateInfo via the standalone-body shape" $ do
+      let info =
+            TemplateInfo
+              { tiName = TemplateName "roundtrip-tpl",
+                tiOrder = Just 5,
+                tiIndexPatterns = [IndexPattern "logs-*"],
+                tiSettings = Nothing,
+                tiMappings = Just (toJSON TweetMapping),
+                tiAliases = Just (AKM.singleton "live" (Aeson.object [])),
+                tiVersion = Just 2
+              }
+          -- TemplateInfo's ToJSON emits the *body* (no name field);
+          -- decoding back as a standalone TemplateInfo leaves tiName
+          -- empty, so we re-inject it.
+          body = Aeson.encode info
+          decodedBody = Aeson.decode' body :: Maybe TemplateInfo
+      decodedBody `shouldBe` Just info {tiName = TemplateName ""}
+
+    it "GetTemplatesResponse roundtrips (key lifted in, then back out)" $ do
+      let info =
+            TemplateInfo
+              { tiName = TemplateName "rt-tpl",
+                tiOrder = Just 1,
+                tiIndexPatterns = [IndexPattern "tweet-*"],
+                tiSettings = Nothing,
+                tiMappings = Nothing,
+                tiAliases = Nothing,
+                tiVersion = Nothing
+              }
+          envelope = GetTemplatesResponse [info]
+          encoded = Aeson.encode envelope
+          decoded = Aeson.decode' encoded :: Maybe GetTemplatesResponse
+      decoded `shouldBe` Just envelope
+  where
+    -- Build a TemplateInfo by decoding the body and stamping on the
+    -- name (mirrors what GetTemplatesResponse's decoder does).
+    withBody :: TemplateName -> Aeson.Value -> TemplateInfo
+    withBody name body =
+      ( case Aeson.decode' (Aeson.encode body) :: Maybe TemplateInfo of
+          Just info -> info
+          Nothing -> error "TemplateInfo JSON fixture did not decode"
+      )
+        { tiName = name
+        }

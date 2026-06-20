@@ -21,6 +21,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     FieldMappingDetail (..),
     ForceMergeIndexSettings (..),
     GetIndexTemplatesResponse (..),
+    GetTemplatesResponse (..),
     IndexAlias (..),
     IndexAliasAction (..),
     IndexAliasCreate (..),
@@ -36,6 +37,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexSettingsSummary (..),
     IndexTemplate (..),
     IndexTemplateInfo (..),
+    TemplateInfo (..),
     JoinRelation (..),
     Mapping (..),
     MappingField (..),
@@ -117,6 +119,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     itiNameLens,
     itiIndexTemplateLens,
     getIndexTemplatesResponseTemplatesLens,
+    tiNameLens,
+    tiOrderLens,
+    tiIndexPatternsLens,
+    tiSettingsLens,
+    tiMappingsLens,
+    tiAliasesLens,
+    tiVersionLens,
+    getTemplatesResponseTemplatesLens,
     mappingFieldNameLens,
     mappingFieldDefinitionLens,
     mappingFieldsLens,
@@ -288,6 +298,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
   )
 where
 
+import qualified Data.Aeson.Key as AK
 import qualified Data.Aeson.KeyMap as X
 import qualified Data.HashMap.Strict as HM
 import qualified Data.Map.Strict as M
@@ -1247,6 +1258,132 @@ getIndexTemplatesResponseTemplatesLens =
   lens
     getIndexTemplatesResponseTemplates
     (\x y -> x {getIndexTemplatesResponseTemplates = y})
+
+-- $templateInfo
+--
+-- The /legacy/ @GET /_template[\/{name}]@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- is the read-side counterpart of 'putTemplate'. Unlike the composable
+-- @GET /_index_template@ shape (which wraps entries in an
+-- @index_templates@ array — see 'GetIndexTemplatesResponse'), the legacy
+-- endpoint returns an outer object keyed by template name, with each
+-- value carrying the legacy-only @order@ and @version@ fields alongside
+-- the @index_patterns@ \/ @settings@ \/ @mappings@ \/ @aliases@ body.
+-- 'TemplateInfo' is the per-template record; 'GetTemplatesResponse' is
+-- the envelope that peels off the outer @{name: body, ...}@ shape and
+-- injects the key into each entry as 'tiName'.
+--
+-- The server normalises @settings@ (wrapping flat keys under
+-- @index@) and rewrites @mappings@ on GET, so neither field round-trips
+-- through the typed 'IndexSettings' \/ 'Mapping' losslessly. Both are
+-- therefore kept as raw JSON 'Value's, matching the convention used by
+-- 'ComposableTemplateContent'\'s @settings@ field.
+
+-- | One entry in a @GET /_template@ response: the template's name
+-- (lifted from the outer JSON key by 'GetTemplatesResponse') paired
+-- with its legacy body fields. Every field except 'tiName' and
+-- 'tiIndexPatterns' is optional — ES omits absent fields on the wire
+-- rather than emitting @null@, and 'Nothing' round-trips back to an
+-- absent key via the 'ToJSON' instance.
+data TemplateInfo = TemplateInfo
+  { -- | Template name. Populated from the outer JSON key by
+    -- 'GetTemplatesResponse'\'s 'FromJSON' decoder; absent on the inner
+    -- body itself.
+    tiName :: TemplateName,
+    -- | @order@. Legacy templates have a numeric order used to resolve
+    -- conflicts when several templates match a new index. Higher wins.
+    -- Composable templates replaced this with @priority@.
+    tiOrder :: Maybe Int,
+    -- | @index_patterns@. One or more glob patterns matched against new
+    -- index names. Defaults to @[]@ if the server omits the field.
+    tiIndexPatterns :: [IndexPattern],
+    -- | @settings@. Raw JSON 'Value' — the server normalises this on
+    -- GET (wrapping flat keys under @index@), so the typed
+    -- 'IndexSettings' does not round-trip losslessly.
+    tiSettings :: Maybe Value,
+    -- | @mappings@. Raw JSON 'Value', kept opaque for the same reason
+    -- as 'tiSettings'.
+    tiMappings :: Maybe Value,
+    -- | @aliases@. Per-alias body, keyed by alias name. Optional.
+    tiAliases :: Maybe Object,
+    -- | @version@. Opaque version number for external tracking.
+    tiVersion :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TemplateInfo where
+  parseJSON = withObject "TemplateInfo" $ \o ->
+    -- 'tiName' is filled in by 'GetTemplatesResponse' from the outer
+    -- JSON key; decoding a standalone body leaves it as the empty
+    -- 'TemplateName' "".
+    TemplateInfo (TemplateName "")
+      <$> o .:? "order"
+      <*> o .:? "index_patterns" .!= []
+      <*> o .:? "settings"
+      <*> o .:? "mappings"
+      <*> o .:? "aliases"
+      <*> o .:? "version"
+
+instance ToJSON TemplateInfo where
+  toJSON TemplateInfo {..} =
+    omitNulls
+      [ "order" .= tiOrder,
+        "index_patterns" .= tiIndexPatterns,
+        "settings" .= tiSettings,
+        "mappings" .= tiMappings,
+        "aliases" .= tiAliases,
+        "version" .= tiVersion
+      ]
+
+tiNameLens :: Lens' TemplateInfo TemplateName
+tiNameLens = lens tiName (\x y -> x {tiName = y})
+
+tiOrderLens :: Lens' TemplateInfo (Maybe Int)
+tiOrderLens = lens tiOrder (\x y -> x {tiOrder = y})
+
+tiIndexPatternsLens :: Lens' TemplateInfo [IndexPattern]
+tiIndexPatternsLens = lens tiIndexPatterns (\x y -> x {tiIndexPatterns = y})
+
+tiSettingsLens :: Lens' TemplateInfo (Maybe Value)
+tiSettingsLens = lens tiSettings (\x y -> x {tiSettings = y})
+
+tiMappingsLens :: Lens' TemplateInfo (Maybe Value)
+tiMappingsLens = lens tiMappings (\x y -> x {tiMappings = y})
+
+tiAliasesLens :: Lens' TemplateInfo (Maybe Object)
+tiAliasesLens = lens tiAliases (\x y -> x {tiAliases = y})
+
+tiVersionLens :: Lens' TemplateInfo (Maybe Int)
+tiVersionLens = lens tiVersion (\x y -> x {tiVersion = y})
+
+-- | Envelope returned by @GET /_template@. The server returns the
+-- matching templates as a single object keyed by template name (each
+-- value being a 'TemplateInfo' body); this newtype peels off that
+-- outer key, lifting each key into the corresponding entry's 'tiName'.
+newtype GetTemplatesResponse = GetTemplatesResponse
+  { getTemplatesResponseTemplates :: [TemplateInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetTemplatesResponse where
+  parseJSON = withObject "GetTemplatesResponse" $ \o -> do
+    let pairs = X.toList o
+    templates <- forM pairs $ \(k, v) -> do
+      info <- parseJSON v :: Parser TemplateInfo
+      pure info {tiName = TemplateName (AK.toText k)}
+    pure $ GetTemplatesResponse templates
+
+instance ToJSON GetTemplatesResponse where
+  toJSON (GetTemplatesResponse xs) =
+    object (map (\info -> (AK.fromText (templateNameText (tiName info)), toJSON info)) xs)
+    where
+      templateNameText (TemplateName n) = n
+
+getTemplatesResponseTemplatesLens :: Lens' GetTemplatesResponse [TemplateInfo]
+getTemplatesResponseTemplatesLens =
+  lens
+    getTemplatesResponseTemplates
+    (\x y -> x {getTemplatesResponseTemplates = y})
 
 -- | URI parameters accepted by @PUT /_index_template/{name}@ that are
 -- modelled here: @create@ (fail the request if a template with the

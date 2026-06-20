@@ -100,6 +100,7 @@ module Database.Bloodhound.Common.Client
     -- *** Index Templates
     putTemplate,
     templateExists,
+    getTemplate,
     deleteTemplate,
     ComponentTemplate (..),
     ComposableTemplate (..),
@@ -115,6 +116,8 @@ module Database.Bloodhound.Common.Client
     deleteComponentTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
+    TemplateInfo (..),
+    GetTemplatesResponse (..),
     TemplateNamePattern (..),
 
     -- ** Mapping
@@ -930,6 +933,15 @@ putTemplate indexTemplate templateName = performBHRequest $ Requests.putTemplate
 --  >>> exists <- runBH' $ templateExists (TemplateName "tweet-tpl")
 templateExists :: (MonadBH m) => TemplateName -> m Bool
 templateExists templateName = performBHRequest $ Requests.templateExists templateName
+
+-- | 'getTemplate' fetches /legacy/ templates (the @GET /_template@
+-- endpoint). Read-side counterpart of 'putTemplate'. See
+-- 'Database.Bloodhound.Common.Requests.getTemplate' for the wire
+-- envelope details and the 'TemplateInfo' body shape.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+getTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [TemplateInfo]
+getTemplate = performBHRequest . Requests.getTemplate
 
 -- | 'deleteTemplate' is an HTTP DELETE and deletes a template.
 --

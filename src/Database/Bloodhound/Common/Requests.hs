@@ -64,6 +64,7 @@ module Database.Bloodhound.Common.Requests
     -- *** Index Templates
     putTemplate,
     templateExists,
+    getTemplate,
     deleteTemplate,
     ComponentTemplate (..),
     ComposableTemplate (..),
@@ -79,6 +80,8 @@ module Database.Bloodhound.Common.Requests
     deleteComponentTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
+    TemplateInfo (..),
+    GetTemplatesResponse (..),
     TemplateNamePattern (..),
 
     -- ** Mapping
@@ -1352,6 +1355,40 @@ putTemplate indexTemplate (TemplateName templateName) =
 templateExists :: TemplateName -> BHRequest StatusDependant Bool
 templateExists (TemplateName templateName) =
   doesExist ["_template", templateName]
+
+-- | 'getTemplate' fetches /legacy/ templates (the @GET /_template@
+-- endpoint). It is the read-side counterpart of 'putTemplate' (and the
+-- legacy analogue of the composable 'getIndexTemplate').
+--
+-- * @'Nothing'@                        → @GET /_template@ returns every
+--   legacy template on the cluster.
+-- * @'Just' ('TemplateNamePattern' p)@ → @GET /_template\/\@p@ returns
+--   the templates whose names match the pattern. @p@ may be a literal
+--   name (no wildcard characters), a glob such as @"tweet-*"@, or a
+--   comma-separated list; the server does the matching. A pattern that
+--   matches no template yields a @404@, which (because this builder is
+--   'StatusDependant') surfaces as an 'EsError' — callers that want
+--   miss-tolerant lookup should use 'tryPerformBHRequest'.
+--
+-- The response is always a list (the wire envelope
+-- @{name1: body1, name2: body2, ...}@ is peeled off by
+-- 'GetTemplatesResponse' and each entry's outer key is lifted into its
+-- 'tiName'), even when the pattern matches exactly one template. The
+-- body of each 'TemplateInfo' is decoded into raw JSON for the
+-- server-normalised @settings@ \/ @mappings@ fields; see 'TemplateInfo'
+-- for why those are not typed.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+getTemplate ::
+  Maybe TemplateNamePattern ->
+  BHRequest StatusDependant [TemplateInfo]
+getTemplate mPattern =
+  getTemplatesResponseTemplates <$> get endpoint
+  where
+    endpoint =
+      case mPattern of
+        Nothing -> ["_template"]
+        Just (TemplateNamePattern pat) -> ["_template", pat]
 
 -- | 'deleteTemplate' is an HTTP DELETE and deletes a template.
 --
