@@ -262,6 +262,7 @@ test-suite bloodhound-tests
     , optics
     , pretty-simple
     , quickcheck-properties
+    , scientific >=0.3.0.0 && <1
     , temporary
     , text >=0.11
     , time >=1.4

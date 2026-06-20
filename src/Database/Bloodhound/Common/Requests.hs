@@ -192,6 +192,7 @@ module Database.Bloodhound.Common.Requests
     reindexWith,
     reindexAsync,
     reindexAsyncWith,
+    rethrottleReindex,
 
     -- *** Task
     getTask,
@@ -2943,6 +2944,36 @@ reindexAsyncWith opts req =
         `withQueries` ( reindexOptionsParams opts
                           <> [("wait_for_completion", Just "false")]
                       )
+
+-- | 'rethrottleReindex' changes the maximum documents-per-second rate
+-- of an in-progress asynchronous reindex. Maps to
+-- @POST /_reindex/{task_id}/_rethrottle?requests_per_second=<n>@. The
+-- 'TaskNodeId' is the composite @nodeId:localId@ identifier returned by
+-- 'reindexAsync' or observed via 'listTasks' \/ 'getTask'.
+--
+-- The response uses the same nodes-grouped shape as 'cancelTask'
+-- (a 'TaskListResponse' listing the task(s) whose rate was changed),
+-- /not/ an 'Acknowledged' — the ES wire format is a task list even
+-- though the operation is conceptually an acknowledgement. An empty
+-- node list typically means the task had already finished by the time
+-- the request reached the server.
+--
+-- Rethrottling that speeds the reindex up takes effect immediately;
+-- rethrottling that slows it down takes effect after the current
+-- batch completes (to prevent scroll timeouts).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
+rethrottleReindex ::
+  TaskNodeId ->
+  RethrottleRate ->
+  BHRequest StatusDependant TaskListResponse
+rethrottleReindex (TaskNodeId task) rate =
+  post endpoint emptyBody
+  where
+    endpoint =
+      ["_reindex", task, "_rethrottle"]
+        `withQueries` [("requests_per_second", Just (renderRethrottleRate rate))]
 
 -- | Legacy 'getTask'; equivalent to @'getTaskWith' 'defaultTaskGetOptions'@.
 getTask ::

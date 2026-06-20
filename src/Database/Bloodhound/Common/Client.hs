@@ -256,6 +256,7 @@ module Database.Bloodhound.Common.Client
     reindexWith,
     reindexAsync,
     reindexAsyncWith,
+    rethrottleReindex,
     ReindexOptions (..),
     defaultReindexOptions,
     reindexOptionsParams,
@@ -1728,6 +1729,20 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 -- legacy behaviour.
 reindexAsyncWith :: (MonadBH m) => ReindexOptions -> ReindexRequest -> m TaskNodeId
 reindexAsyncWith opts = performBHRequest . Requests.reindexAsyncWith opts
+
+-- | 'rethrottleReindex' changes the maximum documents-per-second rate
+-- of an in-progress asynchronous reindex. Maps to
+-- @POST /_reindex/{task_id}/_rethrottle?requests_per_second=<n>@.
+-- Returns a 'TaskListResponse' (same shape as 'cancelTask') listing
+-- the task(s) whose rate was changed — an empty node list means the
+-- task had already finished. Pass the 'TaskNodeId' returned by
+-- 'reindexAsync'. Use 'RethrottleUnlimited' to disable throttling,
+-- or @'RethrottlePerSecond' n@ for any non-negative decimal rate.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api>.
+rethrottleReindex :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
+rethrottleReindex tid = performBHRequest . Requests.rethrottleReindex tid
 
 -- | Legacy 'getTask'; equivalent to @'getTaskWith' 'defaultTaskGetOptions'@.
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)

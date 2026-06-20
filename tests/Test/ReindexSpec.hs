@@ -52,6 +52,30 @@ spec =
       -- the source has two.
       liftIO $ length (hits (searchHits searchResult)) `shouldBe` 1
 
+    it "rethrottleReindex unthrottles an in-progress async reindex" $ withTestEnv $ do
+      _ <- insertData
+      let newIndex = [qqIndexName|bloodhound-tests-twitter-rethrottle-target|]
+      _ <- tryPerformBHRequest $ deleteIndex newIndex
+      _ <-
+        performBHRequest $
+          createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) newIndex
+      -- Start the reindex throttled to 1 doc/sec so the task is still
+      -- running when the rethrottle lands.
+      let opts = defaultReindexOptions {rioRequestsPerSecond = Just 1}
+      taskNodeId <- assertRight =<< tryPerformBHRequest (reindexAsyncWith opts $ mkReindexRequest testIndex newIndex)
+      -- Race window: the single-doc reindex may finish before the
+      -- rethrottle reaches the server, in which case the response
+      -- carries an empty node list (the docstring on 'rethrottleReindex'
+      -- spells this out). When the task is still running the rethrottle
+      -- response lists it (>= 1 node). Either outcome is acceptable
+      -- here — the test exercises the wire path and decoder regardless.
+      _ <- performBHRequest $ rethrottleReindex taskNodeId RethrottleUnlimited
+      _ <- waitForTaskToComplete 10 taskNodeId
+      _ <- performBHRequest $ refreshIndex newIndex
+      searchResult <- assertRight =<< tryPerformBHRequest (searchByIndex newIndex (mkSearch Nothing Nothing))
+      liftIO $
+        map hitSource (hits (searchHits searchResult)) `shouldBe` [Just exampleTweet]
+
 assertRight :: (Show a, MonadFail m) => Either a b -> m b
 assertRight (Left x) = fail $ "Expected Right, got Left: " <> show x
 assertRight (Right x) = pure x

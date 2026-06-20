@@ -3,6 +3,7 @@
 module Test.ReindexOptionsSpec (spec) where
 
 import Data.List (sort)
+import Data.Scientific (Scientific)
 import qualified Data.Text as T
 import Database.Bloodhound.Common.Types
 import Test.Hspec (Spec, describe, it, shouldBe)
@@ -113,3 +114,26 @@ spec =
             ("require_alias", boolTrue),
             ("max_docs", Just "500")
           ]
+
+    -- RethrottleRate renders the value of the requests_per_second URI
+    -- parameter carried by 'rethrottleReindex'. Mirrors the examples in
+    -- the ES docs: -1 for unlimited, plain integers for whole rates
+    -- (no trailing .0), fractional form for decimals.
+    describe "RethrottleRate rendering" $ do
+      it "RethrottleUnlimited renders as -1" $
+        renderRethrottleRate RethrottleUnlimited `shouldBe` "-1"
+      it "integer-valued rate renders without trailing .0" $
+        renderRethrottleRate (RethrottlePerSecond 12) `shouldBe` "12"
+      it "fractional rate renders as a decimal" $
+        renderRethrottleRate (RethrottlePerSecond (1.7 :: Scientific))
+          `shouldBe` "1.7"
+      it "zero rate renders as 0" $
+        renderRethrottleRate (RethrottlePerSecond 0) `shouldBe` "0"
+      -- A negative 'RethrottlePerSecond' is not validated (see the
+      -- Haddock on 'RethrottleRate') — it renders verbatim and collides
+      -- with 'RethrottleUnlimited' on the wire. ES treats any negative
+      -- value as unlimited, so the wire-level effect is the same; this
+      -- test pins down the chosen behaviour so future refactors notice
+      -- if they change it.
+      it "negative rate renders verbatim (collides with Unlimited)" $
+        renderRethrottleRate (RethrottlePerSecond (-1)) `shouldBe` "-1"

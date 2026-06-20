@@ -21,6 +21,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reindex
     ReindexScript (..),
     ReindexResponse (..),
 
+    -- * Rethrottle
+    RethrottleRate (..),
+    renderRethrottleRate,
+
     -- * Deprecated aliases
     ReindexOpType,
 
@@ -64,8 +68,9 @@ where
 import Data.Aeson
 import Data.List.NonEmpty
 import Data.Maybe (catMaybes)
+import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
-import Database.Bloodhound.Internal.Utils.Imports (omitNulls, showText)
+import Database.Bloodhound.Internal.Utils.Imports (Scientific, omitNulls, showText)
 import Database.Bloodhound.Internal.Versions.Common.Types.Document
   ( ConflictsPolicy (..),
     Slices (..),
@@ -488,3 +493,34 @@ rioRequireAliasLens = lens rioRequireAlias (\x y -> x {rioRequireAlias = y})
 
 rioMaxDocsLens :: Lens' ReindexOptions (Maybe Natural)
 rioMaxDocsLens = lens rioMaxDocs (\x y -> x {rioMaxDocs = y})
+
+-- | Throttle rate for @POST /_reindex/{task_id}/_rethrottle@. ES accepts
+-- either @-1@ (disable throttling entirely) or any non-negative decimal
+-- such as @1.7@ or @12@. 'RethrottleUnlimited' makes the @-1@ case
+-- explicit at the type level rather than relying on a sentinel; callers
+-- who want a numeric rate should use 'RethrottlePerSecond' with a
+-- non-negative 'Scientific'. Passing a negative value to
+-- 'RethrottlePerSecond' is not validated — it will render as @-N@ on the
+-- wire and ES will treat it as unlimited.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
+data RethrottleRate
+  = -- | @requests_per_second=-1@ — disable throttling.
+    RethrottleUnlimited
+  | -- | @requests_per_second=<n>@ — throttle to @n@ documents per
+    -- second, where @n@ is any non-negative decimal.
+    RethrottlePerSecond Scientific
+  deriving stock (Eq, Show)
+
+-- | Render a 'RethrottleRate' as the value of the @requests_per_second@
+-- URI parameter. Integer-valued rates are printed without a trailing
+-- @.0@ (so @12@ renders as @\"12\"@, not @\"12.0\"@), matching the
+-- examples in the ES docs; genuinely fractional rates keep their
+-- fractional form.
+renderRethrottleRate :: RethrottleRate -> Text
+renderRethrottleRate RethrottleUnlimited = "-1"
+renderRethrottleRate (RethrottlePerSecond n) =
+  case floatingOrInteger n :: Either Double Integer of
+    Right i -> showText i
+    Left d -> showText d
