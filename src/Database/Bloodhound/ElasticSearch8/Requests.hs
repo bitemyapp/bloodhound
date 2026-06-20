@@ -5,6 +5,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
     esql,
     putInferenceEndpoint,
+    deleteInferenceEndpoint,
     runInference,
   )
 where
@@ -45,6 +46,28 @@ putInferenceEndpoint ::
 putInferenceEndpoint taskType' inferenceId config =
   withBHResponseParsedEsResponse $
     put @StatusDependant endpoint (encode config)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          taskTypeToText taskType',
+          unInferenceId inferenceId
+        ]
+
+-- | 'deleteInferenceEndpoint' builds the 'BHRequest' for
+-- @DELETE \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
+-- which deletes a previously-configured inference endpoint. The endpoint is
+-- 'StatusDependant': a @404@ for a missing inference endpoint surfaces as an
+-- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpoint ::
+  TaskType ->
+  InferenceId ->
+  BHRequest StatusDependant Acknowledged
+deleteInferenceEndpoint taskType' inferenceId =
+  delete endpoint
   where
     endpoint =
       mkEndpoint

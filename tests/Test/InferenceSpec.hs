@@ -23,7 +23,7 @@ hasKey k bs = case decode bs of
   _ -> False
 
 spec :: Spec
-spec = describe "Inference API (PUT/POST /_inference/{task_type}/{inference_id})" $ do
+spec = describe "Inference API (PUT/POST/DELETE /_inference/{task_type}/{inference_id})" $ do
   describe "TaskType JSON" $ do
     it "serializes known task types to snake_case" $ do
       Types.taskTypeToText Types.TextEmbeddingTaskType `shouldBe` "text_embedding"
@@ -265,6 +265,16 @@ spec = describe "Inference API (PUT/POST /_inference/{task_type}/{inference_id})
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding", "my-openai"]
       bhRequestBody req `shouldSatisfy` isJust
 
+    it "DELETEs /_inference/<task_type>/<inference_id> with no body (ES8)" $ do
+      let req = RequestsES8.deleteInferenceEndpoint Types.TextEmbeddingTaskType "my-openai"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding", "my-openai"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "DELETEs encode the snake_case task_type segment (ES8)" $ do
+      let req = RequestsES8.deleteInferenceEndpoint Types.SparseEmbeddingTaskType "my-elser"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "sparse_embedding", "my-elser"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
     it "ES9 request builders hit the same paths as ES8" $ do
       let cfg =
             Types.InferenceConfig
@@ -282,6 +292,11 @@ spec = describe "Inference API (PUT/POST /_inference/{task_type}/{inference_id})
       let postReq = RequestsES9.runInference Types.RerankTaskType "r" input
       getRawEndpoint (bhRequestEndpoint putReq) `shouldBe` ["_inference", "rerank", "r"]
       getRawEndpoint (bhRequestEndpoint postReq) `shouldBe` ["_inference", "rerank", "r"]
+
+    it "ES9 DELETE reuses the ES8 path (no body)" $ do
+      let req = RequestsES9.deleteInferenceEndpoint Types.RerankTaskType "r"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
+      bhRequestBody req `shouldSatisfy` isNothing
 
   describe "live integration (requires ES8+ backend)" $
     backendSpecific [ElasticSearch8, ElasticSearch9] $ do
@@ -311,3 +326,24 @@ spec = describe "Inference API (PUT/POST /_inference/{task_type}/{inference_id})
               liftIO $
                 expectationFailure
                   "expected the bogus inference config to be rejected, but it succeeded"
+
+      it "rejects DELETE of a non-existent inference endpoint with a 4xx error" $
+        withTestEnv $ do
+          -- ES9 reuses the ES8 request builder verbatim, so a single call
+          -- covers both backends; 'tryPerformBHRequest' surfaces the 4xx as
+          -- 'Left EsError'.
+          result <-
+            tryPerformBHRequest $
+              RequestsES8.deleteInferenceEndpoint Types.TextEmbeddingTaskType "bloodhound-test-definitely-missing"
+          case result of
+            Left e ->
+              case errorStatus e of
+                Just s -> liftIO $ (s >= 400 && s < 500) `shouldBe` True
+                Nothing ->
+                  liftIO $
+                    expectationFailure $
+                      "expected a 4xx status, got none. Message: " <> show (errorMessage e)
+            Right _ ->
+              liftIO $
+                expectationFailure
+                  "expected DELETE of a missing inference endpoint to fail, but it succeeded"

@@ -18,6 +18,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     knnSearch,
     pitSearch,
     putInferenceEndpoint,
+    deleteInferenceEndpoint,
     runInference,
   )
 where
@@ -161,6 +162,22 @@ putInferenceEndpoint ::
   m (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests8.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'deleteInferenceEndpoint' deletes an inference endpoint via
+-- @DELETE \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).
+-- Deleting a non-existent endpoint surfaces as an 'EsError' (the underlying
+-- request builder is 'StatusDependant'); wrap with 'tryPerformBHRequest' for
+-- miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpoint ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  TaskType ->
+  InferenceId ->
+  m Acknowledged
+deleteInferenceEndpoint taskType' inferenceId =
+  performBHRequest $ Requests8.deleteInferenceEndpoint taskType' inferenceId
 
 -- | 'runInference' performs inference against an existing endpoint via
 -- @POST \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).

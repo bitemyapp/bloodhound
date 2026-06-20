@@ -9,6 +9,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     closePointInTime,
     esql,
     putInferenceEndpoint,
+    deleteInferenceEndpoint,
     runInference,
   )
 where
@@ -98,6 +99,19 @@ putInferenceEndpoint ::
   InferenceConfig ->
   BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint = Requests8.putInferenceEndpoint
+
+-- | 'deleteInferenceEndpoint' builds the 'BHRequest' for
+-- @DELETE \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
+-- wire format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpoint ::
+  TaskType ->
+  InferenceId ->
+  BHRequest StatusDependant Acknowledged
+deleteInferenceEndpoint = Requests8.deleteInferenceEndpoint
 
 -- | 'runInference' builds the 'BHRequest' for
 -- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The

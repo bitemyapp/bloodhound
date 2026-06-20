@@ -126,7 +126,6 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
-      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats

@@ -20,6 +20,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     putInferenceEndpoint,
+    deleteInferenceEndpoint,
     runInference,
   )
 where
@@ -139,6 +140,21 @@ putInferenceEndpoint ::
   m (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests9.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'deleteInferenceEndpoint' deletes an inference endpoint via
+-- @DELETE \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
+-- wire format is identical to ES8. Deleting a non-existent endpoint surfaces
+-- as an 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpoint ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  m Acknowledged
+deleteInferenceEndpoint taskType' inferenceId =
+  performBHRequest $ Requests9.deleteInferenceEndpoint taskType' inferenceId
 
 -- | 'runInference' performs inference against an existing endpoint via
 -- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
