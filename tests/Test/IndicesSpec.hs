@@ -311,6 +311,56 @@ spec = do
         liftIO $ validateStatus createResp 200
         checkHasSettings updates
 
+    it "updateIndexSettingsWith accepts master_timeout and preserve_existing" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let opts =
+              defaultUpdateIndexSettingsOptions
+                { uisoMasterTimeout = Just (TimeUnitSeconds, 30),
+                  uisoPreserveExisting = Just True
+                }
+            updates = BlocksWrite False :| []
+        (updateResp, _) <-
+          performBHRequest $
+            keepBHResponse $
+              updateIndexSettingsWith updates testIndex opts
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [BlocksWrite False]
+
+    it "updateIndexSettingsWith with defaultUpdateIndexSettingsOptions matches updateIndexSettings" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let updates = BlocksWrite False :| []
+        (updateResp, _) <-
+          performBHRequest $
+            keepBHResponse $
+              updateIndexSettingsWith updates testIndex defaultUpdateIndexSettingsOptions
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [BlocksWrite False]
+
+    it "getIndexSettingsWith accepts include_defaults and parses the response" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let opts =
+              defaultGetIndexSettingsOptions
+                { gisoIncludeDefaults = Just True
+                }
+        -- Discard all fields: this test only asserts that the response
+        -- (with include_defaults=true) decodes successfully.
+        IndexSettingsSummary _ _ _ <- performBHRequest $ getIndexSettingsWith testIndex opts
+        pure ()
+
+    it "getIndexSettingsWith with defaultGetIndexSettingsOptions matches getIndexSettings" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        IndexSettingsSummary _ _ a <- performBHRequest $ getIndexSettings testIndex
+        IndexSettingsSummary _ _ b <- performBHRequest $ getIndexSettingsWith testIndex defaultGetIndexSettingsOptions
+        liftIO $ a `shouldBe` b
+
   describe "GET /{index} (getIndex)" $ do
     it "returns the requested index name, settings and mappings" $
       withTestEnv $ do

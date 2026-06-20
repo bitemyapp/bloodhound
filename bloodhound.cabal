@@ -176,6 +176,7 @@ test-suite bloodhound-tests
       Test.ILMSpec
       Test.IndexDocumentParamsSpec
       Test.IndicesSpec
+      Test.IndexSettingsOptionsSpec
       Test.InferenceSpec
       Test.ISMSpec
       Test.JSONSpec

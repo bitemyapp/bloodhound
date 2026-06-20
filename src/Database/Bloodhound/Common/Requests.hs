@@ -28,7 +28,9 @@ module Database.Bloodhound.Common.Requests
     clearIndexCache,
     deleteIndex,
     updateIndexSettings,
+    updateIndexSettingsWith,
     getIndexSettings,
+    getIndexSettingsWith,
     getIndex,
     getIndexStats,
     getIndexRecovery,
@@ -942,18 +944,60 @@ deleteIndex indexName =
 -- >>> response <- runBH' $ updateIndexSettings (BlocksWrite False :| []) (IndexName "unconfiguredindex")
 -- >>> isSuccess response
 -- True
+--
+-- Equivalent to @'updateIndexSettingsWith' updates 'defaultUpdateIndexSettingsOptions'@.
+-- Use the @With@ variant to pass @master_timeout@, @timeout@,
+-- @preserve_existing@ or @flat_settings@.
 updateIndexSettings ::
   NonEmpty UpdatableIndexSetting ->
   IndexName ->
   BHRequest StatusIndependant Acknowledged
 updateIndexSettings updates indexName =
-  put [unIndexName indexName, "_settings"] (encode body)
+  updateIndexSettingsWith updates indexName defaultUpdateIndexSettingsOptions
+
+-- | 'updateIndexSettingsWith' is the fully-parameterised form of
+-- 'updateIndexSettings'. Every URI parameter accepted by
+-- @PUT /<index>/_settings@ is exposed via 'UpdateIndexSettingsOptions';
+-- pass 'defaultUpdateIndexSettingsOptions' to reproduce the legacy
+-- behaviour (no parameters).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>)
+updateIndexSettingsWith ::
+  NonEmpty UpdatableIndexSetting ->
+  IndexName ->
+  UpdateIndexSettingsOptions ->
+  BHRequest StatusIndependant Acknowledged
+updateIndexSettingsWith updates indexName opts =
+  put endpoint (encode body)
   where
+    endpoint =
+      [unIndexName indexName, "_settings"]
+        `withQueries` updateIndexSettingsOptionsParams opts
     body = Object (deepMerge [u | Object u <- toJSON <$> toList updates])
 
+-- | 'getIndexSettings' retrieves the live settings of a single index.
+-- Wraps @GET /<index>/_settings@.
+--
+-- Equivalent to @'getIndexSettingsWith' name 'defaultGetIndexSettingsOptions'@.
+-- Use the @With@ variant to pass @master_timeout@, @flat_settings@,
+-- @include_defaults@ or @local@.
 getIndexSettings :: IndexName -> BHRequest StatusDependant IndexSettingsSummary
 getIndexSettings indexName =
-  get [unIndexName indexName, "_settings"]
+  getIndexSettingsWith indexName defaultGetIndexSettingsOptions
+
+-- | 'getIndexSettingsWith' is the fully-parameterised form of
+-- 'getIndexSettings'. Every URI parameter accepted by
+-- @GET /<index>/_settings@ is exposed via 'GetIndexSettingsOptions';
+-- pass 'defaultGetIndexSettingsOptions' to reproduce the legacy
+-- behaviour (no parameters).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-settings.html>)
+getIndexSettingsWith ::
+  IndexName ->
+  GetIndexSettingsOptions ->
+  BHRequest StatusDependant IndexSettingsSummary
+getIndexSettingsWith indexName opts =
+  get ([unIndexName indexName, "_settings"] `withQueries` getIndexSettingsOptionsParams opts)
 
 -- | 'getIndexStats' returns statistics for a single index — the
 -- @GET \/\<index\>\/_stats@ endpoint

@@ -36,7 +36,13 @@ module Database.Bloodhound.Common.Client
     clearIndexCache,
     deleteIndex,
     updateIndexSettings,
+    updateIndexSettingsWith,
+    UpdateIndexSettingsOptions (..),
+    defaultUpdateIndexSettingsOptions,
     getIndexSettings,
+    getIndexSettingsWith,
+    GetIndexSettingsOptions (..),
+    defaultGetIndexSettingsOptions,
     getIndex,
     getIndexStats,
     getIndexRecovery,
@@ -713,6 +719,8 @@ deleteIndex indexName = performBHRequest $ Requests.deleteIndex indexName
 -- >>> response <- runBH' $ updateIndexSettings (BlocksWrite False :| []) (IndexName "unconfiguredindex")
 -- >>> isSuccess response
 -- True
+--
+-- Equivalent to @'updateIndexSettingsWith' updates 'defaultUpdateIndexSettingsOptions'@.
 updateIndexSettings ::
   (MonadBH m) =>
   NonEmpty UpdatableIndexSetting ->
@@ -720,8 +728,33 @@ updateIndexSettings ::
   m Acknowledged
 updateIndexSettings updates indexName = performBHRequest $ Requests.updateIndexSettings updates indexName
 
+-- | 'updateIndexSettingsWith' is the fully-parameterised form of
+-- 'updateIndexSettings'. Pass 'defaultUpdateIndexSettingsOptions' to
+-- reproduce the legacy behaviour.
+updateIndexSettingsWith ::
+  (MonadBH m) =>
+  NonEmpty UpdatableIndexSetting ->
+  IndexName ->
+  UpdateIndexSettingsOptions ->
+  m Acknowledged
+updateIndexSettingsWith updates indexName opts =
+  performBHRequest $ Requests.updateIndexSettingsWith updates indexName opts
+
+-- | 'getIndexSettings' retrieves the live settings of a single index.
+-- Equivalent to @'getIndexSettingsWith' name 'defaultGetIndexSettingsOptions'@.
 getIndexSettings :: (MonadBH m) => IndexName -> m IndexSettingsSummary
 getIndexSettings indexName = performBHRequest $ Requests.getIndexSettings indexName
+
+-- | 'getIndexSettingsWith' is the fully-parameterised form of
+-- 'getIndexSettings'. Pass 'defaultGetIndexSettingsOptions' to reproduce
+-- the legacy behaviour.
+getIndexSettingsWith ::
+  (MonadBH m) =>
+  IndexName ->
+  GetIndexSettingsOptions ->
+  m IndexSettingsSummary
+getIndexSettingsWith indexName opts =
+  performBHRequest $ Requests.getIndexSettingsWith indexName opts
 
 -- | 'getIndex' fetches the full definition of a single index — its
 -- @aliases@, @mappings@ and @settings@ — in one request. Wraps the

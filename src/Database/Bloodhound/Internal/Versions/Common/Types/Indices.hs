@@ -289,6 +289,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultRefreshIndexOptions,
     refreshIndexOptionsParams,
 
+    -- * Index settings options (update/get)
+    UpdateIndexSettingsOptions (..),
+    defaultUpdateIndexSettingsOptions,
+    updateIndexSettingsOptionsParams,
+    GetIndexSettingsOptions (..),
+    defaultGetIndexSettingsOptions,
+    getIndexSettingsOptionsParams,
+
     -- * Resolve Index Optics
     rioExpandWildcardsLens,
     rioIgnoreUnavailableLens,
@@ -326,6 +334,16 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     rfioAllowNoIndicesLens,
     rfioExpandWildcardsLens,
     rfioForceLens,
+
+    -- * Index settings options optics (update/get)
+    uisoMasterTimeoutLens,
+    uisoTimeoutLens,
+    uisoPreserveExistingLens,
+    uisoFlatSettingsLens,
+    gisoMasterTimeoutLens,
+    gisoFlatSettingsLens,
+    gisoIncludeDefaultsLens,
+    gisoLocalLens,
 
     -- * Utils
     jsonObject,
@@ -3345,6 +3363,124 @@ refreshIndexOptionsParams opts =
     ]
   where
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @PUT /<index>/_settings@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>).
+-- The four documented parameters are modelled: @master_timeout@,
+-- @timeout@, @preserve_existing@ and @flat_settings@. Every field is
+-- optional so 'defaultUpdateIndexSettingsOptions' renders to no query
+-- string — byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.updateIndexSettings'. Durations
+-- are @(unit, magnitude)@ pairs (e.g. @('TimeUnitSeconds', 30)@ renders
+-- as @30s@), matching 'OpenCloseIndexOptions'.
+data UpdateIndexSettingsOptions = UpdateIndexSettingsOptions
+  { uisoMasterTimeout :: Maybe (TimeUnits, Word32),
+    uisoTimeout :: Maybe (TimeUnits, Word32),
+    uisoPreserveExisting :: Maybe Bool,
+    uisoFlatSettings :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'UpdateIndexSettingsOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so @'updateIndexSettingsWith' updates name
+-- 'defaultUpdateIndexSettingsOptions'@ emits a request identical to
+-- 'Database.Bloodhound.Common.Requests.updateIndexSettings'.
+defaultUpdateIndexSettingsOptions :: UpdateIndexSettingsOptions
+defaultUpdateIndexSettingsOptions =
+  UpdateIndexSettingsOptions
+    { uisoMasterTimeout = Nothing,
+      uisoTimeout = Nothing,
+      uisoPreserveExisting = Nothing,
+      uisoFlatSettings = Nothing
+    }
+
+uisoMasterTimeoutLens :: Lens' UpdateIndexSettingsOptions (Maybe (TimeUnits, Word32))
+uisoMasterTimeoutLens = lens uisoMasterTimeout (\x y -> x {uisoMasterTimeout = y})
+
+uisoTimeoutLens :: Lens' UpdateIndexSettingsOptions (Maybe (TimeUnits, Word32))
+uisoTimeoutLens = lens uisoTimeout (\x y -> x {uisoTimeout = y})
+
+uisoPreserveExistingLens :: Lens' UpdateIndexSettingsOptions (Maybe Bool)
+uisoPreserveExistingLens = lens uisoPreserveExisting (\x y -> x {uisoPreserveExisting = y})
+
+uisoFlatSettingsLens :: Lens' UpdateIndexSettingsOptions (Maybe Bool)
+uisoFlatSettingsLens = lens uisoFlatSettings (\x y -> x {uisoFlatSettings = y})
+
+-- | Render 'UpdateIndexSettingsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultUpdateIndexSettingsOptions' produces an empty list (and
+-- therefore no query string).
+updateIndexSettingsOptionsParams :: UpdateIndexSettingsOptions -> [(Text, Maybe Text)]
+updateIndexSettingsOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> uisoMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> uisoTimeout opts,
+      ("preserve_existing",) . Just . renderBool <$> uisoPreserveExisting opts,
+      ("flat_settings",) . Just . renderBool <$> uisoFlatSettings opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @GET /<index>/_settings@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-settings.html>).
+-- The four documented parameters are modelled: @master_timeout@,
+-- @flat_settings@, @include_defaults@ and @local@. Every field is
+-- optional so 'defaultGetIndexSettingsOptions' renders to no query
+-- string — byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.getIndexSettings'. Durations are
+-- @(unit, magnitude)@ pairs (e.g. @('TimeUnitSeconds', 30)@ renders as
+-- @30s@), matching 'OpenCloseIndexOptions'.
+data GetIndexSettingsOptions = GetIndexSettingsOptions
+  { gisoMasterTimeout :: Maybe (TimeUnits, Word32),
+    gisoFlatSettings :: Maybe Bool,
+    gisoIncludeDefaults :: Maybe Bool,
+    gisoLocal :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'GetIndexSettingsOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so @'getIndexSettingsWith' name
+-- 'defaultGetIndexSettingsOptions'@ emits a request identical to
+-- 'Database.Bloodhound.Common.Requests.getIndexSettings'.
+defaultGetIndexSettingsOptions :: GetIndexSettingsOptions
+defaultGetIndexSettingsOptions =
+  GetIndexSettingsOptions
+    { gisoMasterTimeout = Nothing,
+      gisoFlatSettings = Nothing,
+      gisoIncludeDefaults = Nothing,
+      gisoLocal = Nothing
+    }
+
+gisoMasterTimeoutLens :: Lens' GetIndexSettingsOptions (Maybe (TimeUnits, Word32))
+gisoMasterTimeoutLens = lens gisoMasterTimeout (\x y -> x {gisoMasterTimeout = y})
+
+gisoFlatSettingsLens :: Lens' GetIndexSettingsOptions (Maybe Bool)
+gisoFlatSettingsLens = lens gisoFlatSettings (\x y -> x {gisoFlatSettings = y})
+
+gisoIncludeDefaultsLens :: Lens' GetIndexSettingsOptions (Maybe Bool)
+gisoIncludeDefaultsLens = lens gisoIncludeDefaults (\x y -> x {gisoIncludeDefaults = y})
+
+gisoLocalLens :: Lens' GetIndexSettingsOptions (Maybe Bool)
+gisoLocalLens = lens gisoLocal (\x y -> x {gisoLocal = y})
+
+-- | Render 'GetIndexSettingsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultGetIndexSettingsOptions' produces an empty list (and therefore
+-- no query string).
+getIndexSettingsOptionsParams :: GetIndexSettingsOptions -> [(Text, Maybe Text)]
+getIndexSettingsOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> gisoMasterTimeout opts,
+      ("flat_settings",) . Just . renderBool <$> gisoFlatSettings opts,
+      ("include_defaults",) . Just . renderBool <$> gisoIncludeDefaults opts,
+      ("local",) . Just . renderBool <$> gisoLocal opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
     renderBool True = "true"
     renderBool False = "false"
 
