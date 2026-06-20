@@ -43,6 +43,8 @@ module Database.Bloodhound.ElasticSearch8.Types
     SparseEmbeddingItem (..),
     CompletionItem (..),
     RerankItem (..),
+    InferenceInfo (..),
+    InferenceEndpointsResponse (..),
     inferenceIdLens,
     inferenceConfigProviderLens,
     inferenceConfigChunkingSettingsLens,
@@ -56,6 +58,13 @@ module Database.Bloodhound.ElasticSearch8.Types
     completionItemResultLens,
     rerankItemIndexLens,
     rerankItemRelevanceScoreLens,
+    rerankItemTextLens,
+    inferenceInfoTaskTypeLens,
+    inferenceInfoInferenceIdLens,
+    inferenceInfoServiceLens,
+    inferenceInfoServiceSettingsLens,
+    inferenceInfoTaskSettingsLens,
+    inferenceInfoChunkingSettingsLens,
   )
 where
 

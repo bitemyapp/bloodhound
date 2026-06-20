@@ -18,6 +18,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     knnSearch,
     pitSearch,
     putInferenceEndpoint,
+    getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
   )
@@ -162,6 +163,27 @@ putInferenceEndpoint ::
   m (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests8.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'getInferenceEndpoints' lists configured inference endpoints via the
+-- @GET \/_inference@ family (Elasticsearch 8.12+). Both filters are
+-- optional:
+--
+-- * @'Nothing'@  task type  → list every endpoint;
+-- * @'Just' tt@, no id      → list endpoints of the given task type;
+-- * @'Just' tt@, @'Just' iid@ → fetch a single endpoint.
+--
+-- Passing @'Just' iid@ without a task type is not a valid Elasticsearch
+-- URL; the builder falls back to listing every endpoint in that case.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
+getInferenceEndpoints ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe TaskType ->
+  Maybe InferenceId ->
+  m [InferenceInfo]
+getInferenceEndpoints mTaskType mInferenceId =
+  performBHRequest $ Requests8.getInferenceEndpoints mTaskType mInferenceId
 
 -- | 'deleteInferenceEndpoint' deletes an inference endpoint via
 -- @DELETE \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).

@@ -22,8 +22,16 @@ hasKey k bs = case decode bs of
   Just (Object obj) -> k `KM.member` obj
   _ -> False
 
+-- | Decode a @GET /_inference@ response body into a list of
+-- 'Types.InferenceInfo'. The wire format is a JSON object keyed by
+-- @<task_type>\/<inference_id>@; 'Types.InferenceEndpointsResponse'
+-- flattens it on decode.
+decodeInferenceList :: LBS.ByteString -> Maybe [Types.InferenceInfo]
+decodeInferenceList =
+  fmap Types.unInferenceEndpointsResponse . decode
+
 spec :: Spec
-spec = describe "Inference API (PUT/POST/DELETE /_inference/{task_type}/{inference_id})" $ do
+spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inference_id})" $ do
   describe "TaskType JSON" $ do
     it "serializes known task types to snake_case" $ do
       Types.taskTypeToText Types.TextEmbeddingTaskType `shouldBe` "text_embedding"
@@ -297,6 +305,115 @@ spec = describe "Inference API (PUT/POST/DELETE /_inference/{task_type}/{inferen
       let req = RequestsES9.deleteInferenceEndpoint Types.RerankTaskType "r"
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
       bhRequestBody req `shouldSatisfy` isNothing
+
+  describe "GET /_inference endpoint shape" $ do
+    it "lists every endpoint when no filter is given (ES8)" $ do
+      let req = RequestsES8.getInferenceEndpoints Nothing Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "narrows to a task type when only TaskType is given (ES8)" $ do
+      let req = RequestsES8.getInferenceEndpoints (Just Types.TextEmbeddingTaskType) Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "targets a specific endpoint when both are given (ES8)" $ do
+      let req =
+            RequestsES8.getInferenceEndpoints
+              (Just Types.SparseEmbeddingTaskType)
+              (Just "my-elser")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "sparse_embedding", "my-elser"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "encodes the snake_case task_type segment (ES8)" $ do
+      let req = RequestsES8.getInferenceEndpoints (Just Types.ChatCompletionTaskType) Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "chat_completion"]
+
+    it "falls back to list-all when only InferenceId is given (ES8)" $ do
+      -- (Nothing, Just iid) is not a valid ES URL; the builder drops the
+      -- bare id and lists every endpoint instead of synthesising an
+      -- unsupported path.
+      let req = RequestsES8.getInferenceEndpoints Nothing (Just "orphan-id")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference"]
+
+    it "ES9 request builder hits the same paths as ES8" $ do
+      getRawEndpoint
+        (bhRequestEndpoint $ RequestsES9.getInferenceEndpoints Nothing Nothing)
+        `shouldBe` ["_inference"]
+      getRawEndpoint
+        ( bhRequestEndpoint $
+            RequestsES9.getInferenceEndpoints (Just Types.RerankTaskType) Nothing
+        )
+        `shouldBe` ["_inference", "rerank"]
+      getRawEndpoint
+        ( bhRequestEndpoint $
+            RequestsES9.getInferenceEndpoints
+              (Just Types.RerankTaskType)
+              (Just "r")
+        )
+        `shouldBe` ["_inference", "rerank", "r"]
+
+  describe "InferenceInfo JSON" $ do
+    it "decodes a single-endpoint response, splitting the key" $ do
+      let raw =
+            LBS.pack
+              "{\"text_embedding/my-openai\":{\"service\":\"openai\",\"service_settings\":{\"model_id\":\"text-embedding-3-small\",\"api_key\":null}}}"
+      case decodeInferenceList raw of
+        Just [info] -> do
+          Types.infTaskType info `shouldBe` Types.TextEmbeddingTaskType
+          Types.infInferenceId info `shouldBe` "my-openai"
+          Types.infService info `shouldBe` "openai"
+          Types.infServiceSettings info `shouldSatisfy` isJust
+          Types.infTaskSettings info `shouldSatisfy` isNothing
+          Types.infChunkingSettings info `shouldSatisfy` isNothing
+        other ->
+          expectationFailure $ "expected one InferenceInfo, got: " <> show other
+
+    it "decodes a multi-endpoint response into a list" $ do
+      let raw =
+            LBS.pack
+              "{\"text_embedding/a\":{\"service\":\"openai\"},\"rerank/b\":{\"service\":\"cohere\",\"task_settings\":{\"top_n\":5}}}"
+      case decodeInferenceList raw of
+        Just infos -> length infos `shouldBe` 2
+        Nothing -> expectationFailure "failed to decode multi-endpoint response"
+
+    it "decodes when task_settings and chunking_settings are present" $ do
+      let raw =
+            LBS.pack
+              "{\"completion/c\":{\"service\":\"openai\",\"task_settings\":{\"user\":\"x\"},\"chunking_settings\":{\"strategy\":\"sentence\"}}}"
+      case decodeInferenceList raw of
+        Just [info] -> do
+          Types.infTaskType info `shouldBe` Types.CompletionTaskType
+          Types.infInferenceId info `shouldBe` "c"
+          Types.infTaskSettings info `shouldSatisfy` isJust
+          Types.infChunkingSettings info `shouldSatisfy` isJust
+        other ->
+          expectationFailure $ "expected one InferenceInfo, got: " <> show other
+
+    it "tolerates a null api_key in service_settings" $ do
+      let raw =
+            LBS.pack
+              "{\"text_embedding/d\":{\"service\":\"openai\",\"service_settings\":{\"api_key\":null}}}"
+      case decodeInferenceList raw of
+        Just [info] ->
+          Types.infServiceSettings info
+            `shouldBe` Just (object ["api_key" .= Null])
+        other ->
+          expectationFailure $ "expected exactly one InferenceInfo, got: " <> show other
+
+    it "rejects a key without a '/' separator" $ do
+      let raw = LBS.pack "{\"no-separator\":{\"service\":\"openai\"}}"
+      decodeInferenceList raw `shouldBe` Nothing
+
+    it "rejects an unknown task_type in the key" $ do
+      let raw = LBS.pack "{\"bogus_type/x\":{\"service\":\"openai\"}}"
+      decodeInferenceList raw `shouldBe` Nothing
+
+    it "decodes an empty response as the empty list" $ do
+      let raw = LBS.pack "{}"
+      decodeInferenceList raw `shouldBe` Just []
 
   describe "live integration (requires ES8+ backend)" $
     backendSpecific [ElasticSearch8, ElasticSearch9] $ do

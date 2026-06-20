@@ -40,6 +40,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     CompletionItem (..),
     RerankItem (..),
 
+    -- * Get inference (GET response)
+    InferenceInfo (..),
+    InferenceEndpointsResponse (..),
+
     -- * Lenses
     inferenceIdLens,
     openAIServiceSettingsApiKeyLens,
@@ -92,6 +96,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     rerankItemIndexLens,
     rerankItemRelevanceScoreLens,
     rerankItemTextLens,
+    inferenceInfoTaskTypeLens,
+    inferenceInfoInferenceIdLens,
+    inferenceInfoServiceLens,
+    inferenceInfoServiceSettingsLens,
+    inferenceInfoTaskSettingsLens,
+    inferenceInfoChunkingSettingsLens,
   )
 where
 
@@ -910,3 +920,90 @@ instance FromJSON InferenceResult where
         "rerank" -> RerankResult <$> parseJSON v
         other ->
           fail $ "InferenceResult: unknown result key " <> T.unpack other
+
+-- | One entry in the response of @GET \/_inference@
+-- (and its @\/{task_type}@ \/ @\/{task_type}\/{inference_id}@ filter
+-- variants). The Elasticsearch inference GET API returns a JSON object
+-- keyed by @<task_type>\/<inference_id>@; this type is the decoded form
+-- of one such entry, with the key split back into its 'TaskType' and
+-- 'InferenceId' components.
+--
+-- @service_settings@, @task_settings@ and @chunking_settings@ are
+-- decoded as opaque JSON values because their shape depends on the
+-- backing provider (and @service_settings.api_key@ is returned as
+-- @null@ by the server to avoid leaking the secret).
+data InferenceInfo = InferenceInfo
+  { infTaskType :: TaskType,
+    infInferenceId :: InferenceId,
+    infService :: Text,
+    infServiceSettings :: Maybe Value,
+    infTaskSettings :: Maybe Value,
+    infChunkingSettings :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+inferenceInfoTaskTypeLens :: Lens' InferenceInfo TaskType
+inferenceInfoTaskTypeLens =
+  lens infTaskType (\x y -> x {infTaskType = y})
+
+inferenceInfoInferenceIdLens :: Lens' InferenceInfo InferenceId
+inferenceInfoInferenceIdLens =
+  lens infInferenceId (\x y -> x {infInferenceId = y})
+
+inferenceInfoServiceLens :: Lens' InferenceInfo Text
+inferenceInfoServiceLens =
+  lens infService (\x y -> x {infService = y})
+
+inferenceInfoServiceSettingsLens :: Lens' InferenceInfo (Maybe Value)
+inferenceInfoServiceSettingsLens =
+  lens infServiceSettings (\x y -> x {infServiceSettings = y})
+
+inferenceInfoTaskSettingsLens :: Lens' InferenceInfo (Maybe Value)
+inferenceInfoTaskSettingsLens =
+  lens infTaskSettings (\x y -> x {infTaskSettings = y})
+
+inferenceInfoChunkingSettingsLens :: Lens' InferenceInfo (Maybe Value)
+inferenceInfoChunkingSettingsLens =
+  lens infChunkingSettings (\x y -> x {infChunkingSettings = y})
+
+-- | Internal decoder for a single @<task_type>\/<inference_id>@ entry.
+-- Splits the key on the first @\/@, parses the head with
+-- 'taskTypeFromText' and treats the tail as the 'InferenceId'. The
+-- inner object is decoded inline (rather than via a helper record) to
+-- avoid reusing the @ii*@ field-name prefix already taken by
+-- 'InferenceInput'.
+parseInferenceInfoEntry :: Key -> Value -> Parser InferenceInfo
+parseInferenceInfoEntry k v = do
+  case T.breakOn "/" (toText k) of
+    (_, "") ->
+      fail $
+        "InferenceInfo: key without '/' separator: " <> T.unpack (toText k)
+    (taskTypeText, restWithSep) -> case taskTypeFromText taskTypeText of
+      Nothing ->
+        fail $
+          "InferenceInfo: unknown task_type in key: " <> T.unpack taskTypeText
+      Just tt -> withObject "InferenceInfo" decodeInner v
+        where
+          decodeInner o =
+            InferenceInfo tt (InferenceId (T.drop 1 restWithSep))
+              <$> o .: "service"
+              <*> o .:? "service_settings"
+              <*> o .:? "task_settings"
+              <*> o .:? "chunking_settings"
+
+-- | Wrapper around @[InferenceInfo]@ used as the response type of
+-- 'getInferenceEndpoints'. The Elasticsearch @GET \/_inference@ API
+-- returns a JSON object keyed by @<task_type>\/<inference_id>@; this
+-- wrapper flattens that map into a list. A newtype (rather than a bare
+-- @FromJSON [InferenceInfo]@ instance) avoids overlapping with aeson's
+-- generic @FromJSON [a]@, mirroring the 'GetDataStreamsResponse'
+-- pattern.
+newtype InferenceEndpointsResponse = InferenceEndpointsResponse
+  { unInferenceEndpointsResponse :: [InferenceInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON InferenceEndpointsResponse where
+  parseJSON = withObject "InferenceEndpointsResponse" $ \o ->
+    InferenceEndpointsResponse
+      <$> traverse (uncurry parseInferenceInfoEntry) (KM.toList o)

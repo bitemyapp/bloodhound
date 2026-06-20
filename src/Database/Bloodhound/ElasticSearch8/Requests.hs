@@ -5,6 +5,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
     esql,
     putInferenceEndpoint,
+    getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
   )
@@ -75,6 +76,43 @@ deleteInferenceEndpoint taskType' inferenceId =
           taskTypeToText taskType',
           unInferenceId inferenceId
         ]
+
+-- | 'getInferenceEndpoints' builds the 'BHRequest' for the
+-- @GET \/_inference@ family (Elasticsearch 8.12+), which lists configured
+-- inference endpoints. The path narrows the response server-side:
+--
+-- * @'Nothing'@  task type  → @GET \/_inference@ returns every endpoint.
+-- * @'Just' tt@, no id      → @GET \/_inference\/{task_type}@ returns the
+--   endpoints of that task type.
+-- * @'Just' tt@, @'Just' iid@ → @GET \/_inference\/{task_type}\/{inference_id}@
+--   returns a single endpoint.
+--
+-- Passing @'Just' iid@ without a task type is not a valid Elasticsearch
+-- URL; in that case the builder falls back to @GET \/_inference@ (lists
+-- every endpoint) rather than synthesising an unsupported path.
+--
+-- The response is a JSON object keyed by @<task_type>\/<inference_id>@;
+-- the 'FromJSON' instance of @['InferenceInfo']@ splits each key and
+-- flattens the map.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
+getInferenceEndpoints ::
+  Maybe TaskType ->
+  Maybe InferenceId ->
+  BHRequest StatusDependant [InferenceInfo]
+getInferenceEndpoints mTaskType mInferenceId =
+  unInferenceEndpointsResponse <$> get @StatusDependant endpoint
+  where
+    endpoint = case (mTaskType, mInferenceId) of
+      (Just tt, Just iid) ->
+        mkEndpoint ["_inference", taskTypeToText tt, unInferenceId iid]
+      (Just tt, Nothing) ->
+        mkEndpoint ["_inference", taskTypeToText tt]
+      (Nothing, Just _) ->
+        mkEndpoint ["_inference"]
+      (Nothing, Nothing) ->
+        mkEndpoint ["_inference"]
 
 -- | 'runInference' builds the 'BHRequest' for
 -- @POST \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),

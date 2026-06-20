@@ -20,6 +20,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     putInferenceEndpoint,
+    getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
   )
@@ -140,6 +141,21 @@ putInferenceEndpoint ::
   m (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests9.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'getInferenceEndpoints' lists configured inference endpoints via the
+-- @GET \/_inference@ family on Elasticsearch 9. The wire format is
+-- identical to ES8. See "Database.Bloodhound.ElasticSearch8.Client" for
+-- the filter semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
+getInferenceEndpoints ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe TaskType ->
+  Maybe InferenceId ->
+  m [InferenceInfo]
+getInferenceEndpoints mTaskType mInferenceId =
+  performBHRequest $ Requests9.getInferenceEndpoints mTaskType mInferenceId
 
 -- | 'deleteInferenceEndpoint' deletes an inference endpoint via
 -- @DELETE \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
