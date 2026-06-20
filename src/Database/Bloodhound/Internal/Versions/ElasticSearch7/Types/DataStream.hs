@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -34,6 +35,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     GetDataStreamsResponse (..),
     DataStreamStat (..),
     DataStreamStats (..),
+    DataStreamLifecycleDownsampling (..),
+    DataStreamLifecycleDownsamplingMethod (..),
+    DataStreamLifecycle (..),
+    DataStreamLifecycleInfo (..),
+    DataStreamGlobalRetention (..),
+    GetDataStreamLifecyclesResponse (..),
     dataStreamNameLens,
     dataStreamTimestampFieldLens,
     dataStreamIndicesLens,
@@ -53,6 +60,20 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamStatsTotalStoreSizeBytesLens,
     dataStreamStatsTotalStoreSizeLens,
     dataStreamStatsDataStreamsLens,
+    dataStreamLifecycleDownsamplingAfterLens,
+    dataStreamLifecycleDownsamplingFixedIntervalLens,
+    dataStreamLifecycleDataRetentionLens,
+    dataStreamLifecycleEnabledLens,
+    dataStreamLifecycleDownsamplingLens,
+    dataStreamLifecycleDownsamplingMethodLens,
+    dataStreamLifecycleEffectiveRetentionLens,
+    dataStreamLifecycleRetentionDeterminedByLens,
+    dataStreamLifecycleInfoNameLens,
+    dataStreamLifecycleInfoLifecycleLens,
+    dataStreamLifecyclesLens,
+    dataStreamGlobalRetentionMaxRetentionLens,
+    dataStreamGlobalRetentionDefaultRetentionLens,
+    dataStreamLifecyclesGlobalRetentionLens,
   )
 where
 
@@ -236,6 +257,179 @@ instance ToJSON DataStreamStats where
         "data_streams" .= dataStreamStatsDataStreams
       ]
 
+-- $dataStreamLifecycle
+--
+-- /Data Stream Lifecycle/ (ES 8.x+) manages retention and downsampling
+-- for a data stream without a full ILM policy. The wire format is
+-- identical across ES 7.x, 8.x and 9.x (the lifecycle API was
+-- back-filled to ES 7.17.x), so these types live alongside the rest of
+-- the Data Stream types and are re-exported unchanged from the ES8 and
+-- ES9 type modules. See "Database.Bloodhound.ElasticSearch7.Requests"
+-- for the request builders.
+
+-- | Per-rollover downsampling configuration executed for the managed
+-- backing index after rollover. Both fields are optional: @after@ is
+-- the time after which downsampling should be performed (e.g.
+-- @\"10d\"@), @fixed_interval@ is the fixed interval for the downsampled
+-- data (e.g. @\"1h\"@).
+data DataStreamLifecycleDownsampling = DataStreamLifecycleDownsampling
+  { dataStreamLifecycleDownsamplingAfter :: Maybe Text,
+    dataStreamLifecycleDownsamplingFixedInterval :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycleDownsampling where
+  parseJSON = withObject "DataStreamLifecycleDownsampling" $ \o ->
+    DataStreamLifecycleDownsampling
+      <$> o .:? "after"
+      <*> o .:? "fixed_interval"
+
+instance ToJSON DataStreamLifecycleDownsampling where
+  toJSON DataStreamLifecycleDownsampling {..} =
+    omitNulls
+      [ "after" .= dataStreamLifecycleDownsamplingAfter,
+        "fixed_interval" .= dataStreamLifecycleDownsamplingFixedInterval
+      ]
+
+-- | Downsampling method used when 'dataStreamLifecycleDownsampling' is
+-- defined. @aggregate@ is the default; @last_value@ requires the
+-- downsampling array to be present.
+data DataStreamLifecycleDownsamplingMethod
+  = DslDownsamplingAggregate
+  | DslDownsamplingLastValue
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycleDownsamplingMethod where
+  parseJSON = withText "DataStreamLifecycleDownsamplingMethod" $ \case
+    "aggregate" -> pure DslDownsamplingAggregate
+    "last_value" -> pure DslDownsamplingLastValue
+    _ -> fail "Invalid DataStreamLifecycleDownsamplingMethod (expected 'aggregate' or 'last_value')"
+
+instance ToJSON DataStreamLifecycleDownsamplingMethod where
+  toJSON DslDownsamplingAggregate = "aggregate"
+  toJSON DslDownsamplingLastValue = "last_value"
+
+-- | Lifecycle configuration for a data stream. Used both as the PUT
+-- request body (path carries the stream name) and as the @lifecycle@
+-- field inside a 'DataStreamLifecycleInfo' from @GET
+-- /_data_stream/{name}/_lifecycle@. All fields are optional: an empty
+-- 'DataStreamLifecycle' is a valid PUT body that toggles the lifecycle
+-- on for the named stream (per ES docs, @enabled@ defaults to @true@
+-- when the lifecycle is set).
+data DataStreamLifecycle = DataStreamLifecycle
+  { dataStreamLifecycleDataRetention :: Maybe Text,
+    dataStreamLifecycleEnabled :: Maybe Bool,
+    dataStreamLifecycleDownsampling :: Maybe [DataStreamLifecycleDownsampling],
+    dataStreamLifecycleDownsamplingMethod :: Maybe DataStreamLifecycleDownsamplingMethod,
+    -- | Read-only field set by ES on GET responses. The effective
+    -- retention actually applied to the stream, which may differ from
+    -- 'dataStreamLifecycleDataRetention' when 'global_retention'
+    -- overrides it. Never sent on PUT.
+    dataStreamLifecycleEffectiveRetention :: Maybe Text,
+    -- | Read-only field set by ES on GET responses. Identifies which
+    -- source determined 'dataStreamLifecycleEffectiveRetention':
+    -- @data_stream_configuration@, @default_global_retention@,
+    -- @max_global_retention@ or @default_failures_retention@. Never
+    -- sent on PUT.
+    dataStreamLifecycleRetentionDeterminedBy :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycle where
+  parseJSON = withObject "DataStreamLifecycle" $ \o ->
+    DataStreamLifecycle
+      <$> o .:? "data_retention"
+      <*> o .:? "enabled"
+      <*> o .:? "downsampling"
+      <*> o .:? "downsampling_method"
+      <*> o .:? "effective_retention"
+      <*> o .:? "retention_determined_by"
+
+instance ToJSON DataStreamLifecycle where
+  toJSON DataStreamLifecycle {..} =
+    omitNulls
+      [ "data_retention" .= dataStreamLifecycleDataRetention,
+        "enabled" .= dataStreamLifecycleEnabled,
+        "downsampling" .= dataStreamLifecycleDownsampling,
+        "downsampling_method" .= dataStreamLifecycleDownsamplingMethod,
+        "effective_retention" .= dataStreamLifecycleEffectiveRetention,
+        "retention_determined_by" .= dataStreamLifecycleRetentionDeterminedBy
+      ]
+
+-- | One entry inside the @data_streams@ array of a
+-- 'GetDataStreamLifecyclesResponse'. The per-stream name is read from
+-- the @name@ JSON key. The 'lifecycle' field is 'Nothing' when the
+-- stream is not managed by a lifecycle: ES omits the @lifecycle@ key
+-- entirely for unmanaged streams; we additionally tolerate an explicit
+-- @null@ for robustness (both decode to 'Nothing').
+data DataStreamLifecycleInfo = DataStreamLifecycleInfo
+  { dataStreamLifecycleInfoName :: DataStreamName,
+    dataStreamLifecycleInfoLifecycle :: Maybe DataStreamLifecycle
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycleInfo where
+  parseJSON = withObject "DataStreamLifecycleInfo" $ \o ->
+    DataStreamLifecycleInfo
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .:? "lifecycle"
+
+instance ToJSON DataStreamLifecycleInfo where
+  toJSON DataStreamLifecycleInfo {..} =
+    omitNulls
+      [ "name" .= dataStreamLifecycleInfoName,
+        "lifecycle" .= dataStreamLifecycleInfoLifecycle
+      ]
+
+-- | Cluster-wide retention bounds returned at the top level of a
+-- 'GetDataStreamLifecyclesResponse'. The @max_retention@ caps any
+-- per-stream retention; @default_retention@ applies when a stream has
+-- no explicit 'dataStreamLifecycleDataRetention'. Either field may be
+-- absent (Nothing) when the cluster has not configured global retention.
+data DataStreamGlobalRetention = DataStreamGlobalRetention
+  { dataStreamGlobalRetentionMaxRetention :: Maybe Text,
+    dataStreamGlobalRetentionDefaultRetention :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamGlobalRetention where
+  parseJSON = withObject "DataStreamGlobalRetention" $ \o ->
+    DataStreamGlobalRetention
+      <$> o .:? "max_retention"
+      <*> o .:? "default_retention"
+
+instance ToJSON DataStreamGlobalRetention where
+  toJSON DataStreamGlobalRetention {..} =
+    omitNulls
+      [ "max_retention" .= dataStreamGlobalRetentionMaxRetention,
+        "default_retention" .= dataStreamGlobalRetentionDefaultRetention
+      ]
+
+-- | Top-level response of @GET /_data_stream/{name}/_lifecycle@.
+-- Carries a flat list of 'DataStreamLifecycleInfo' entries in the
+-- @data_streams@ array plus the cluster-wide 'global_retention' bounds.
+-- Per the ES docs, @global_retention@ is documented as Required on the
+-- response, but we decode it leniently as 'Maybe' to tolerate clusters
+-- where it is not yet configured.
+data GetDataStreamLifecyclesResponse = GetDataStreamLifecyclesResponse
+  { dataStreamLifecycles :: [DataStreamLifecycleInfo],
+    dataStreamLifecyclesGlobalRetention :: Maybe DataStreamGlobalRetention
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamLifecyclesResponse where
+  parseJSON = withObject "GetDataStreamLifecyclesResponse" $ \o ->
+    GetDataStreamLifecyclesResponse
+      <$> o .: "data_streams"
+      <*> o .:? "global_retention"
+
+instance ToJSON GetDataStreamLifecyclesResponse where
+  toJSON GetDataStreamLifecyclesResponse {..} =
+    omitNulls
+      [ "data_streams" .= dataStreamLifecycles,
+        "global_retention" .= dataStreamLifecyclesGlobalRetention
+      ]
+
 -- Lenses
 
 dataStreamNameLens :: Lens' DataStream DataStreamName
@@ -294,3 +488,49 @@ dataStreamStatsTotalStoreSizeLens = lens dataStreamStatsTotalStoreSize (\x y -> 
 
 dataStreamStatsDataStreamsLens :: Lens' DataStreamStats [DataStreamStat]
 dataStreamStatsDataStreamsLens = lens dataStreamStatsDataStreams (\x y -> x {dataStreamStatsDataStreams = y})
+
+-- Data Stream Lifecycle lenses
+
+dataStreamLifecycleDownsamplingAfterLens :: Lens' DataStreamLifecycleDownsampling (Maybe Text)
+dataStreamLifecycleDownsamplingAfterLens = lens dataStreamLifecycleDownsamplingAfter (\x y -> x {dataStreamLifecycleDownsamplingAfter = y})
+
+dataStreamLifecycleDownsamplingFixedIntervalLens :: Lens' DataStreamLifecycleDownsampling (Maybe Text)
+dataStreamLifecycleDownsamplingFixedIntervalLens = lens dataStreamLifecycleDownsamplingFixedInterval (\x y -> x {dataStreamLifecycleDownsamplingFixedInterval = y})
+
+dataStreamLifecycleDataRetentionLens :: Lens' DataStreamLifecycle (Maybe Text)
+dataStreamLifecycleDataRetentionLens = lens dataStreamLifecycleDataRetention (\x y -> x {dataStreamLifecycleDataRetention = y})
+
+dataStreamLifecycleEnabledLens :: Lens' DataStreamLifecycle (Maybe Bool)
+dataStreamLifecycleEnabledLens = lens dataStreamLifecycleEnabled (\x y -> x {dataStreamLifecycleEnabled = y})
+
+dataStreamLifecycleDownsamplingLens :: Lens' DataStreamLifecycle (Maybe [DataStreamLifecycleDownsampling])
+dataStreamLifecycleDownsamplingLens = lens dataStreamLifecycleDownsampling (\x y -> x {dataStreamLifecycleDownsampling = y})
+
+dataStreamLifecycleDownsamplingMethodLens :: Lens' DataStreamLifecycle (Maybe DataStreamLifecycleDownsamplingMethod)
+dataStreamLifecycleDownsamplingMethodLens = lens dataStreamLifecycleDownsamplingMethod (\x y -> x {dataStreamLifecycleDownsamplingMethod = y})
+
+dataStreamLifecycleInfoNameLens :: Lens' DataStreamLifecycleInfo DataStreamName
+dataStreamLifecycleInfoNameLens = lens dataStreamLifecycleInfoName (\x y -> x {dataStreamLifecycleInfoName = y})
+
+dataStreamLifecycleInfoLifecycleLens :: Lens' DataStreamLifecycleInfo (Maybe DataStreamLifecycle)
+dataStreamLifecycleInfoLifecycleLens = lens dataStreamLifecycleInfoLifecycle (\x y -> x {dataStreamLifecycleInfoLifecycle = y})
+
+dataStreamLifecyclesLens :: Lens' GetDataStreamLifecyclesResponse [DataStreamLifecycleInfo]
+dataStreamLifecyclesLens = lens dataStreamLifecycles (\x y -> x {dataStreamLifecycles = y})
+
+-- Additional Data Stream Lifecycle lenses
+
+dataStreamLifecycleEffectiveRetentionLens :: Lens' DataStreamLifecycle (Maybe Text)
+dataStreamLifecycleEffectiveRetentionLens = lens dataStreamLifecycleEffectiveRetention (\x y -> x {dataStreamLifecycleEffectiveRetention = y})
+
+dataStreamLifecycleRetentionDeterminedByLens :: Lens' DataStreamLifecycle (Maybe Text)
+dataStreamLifecycleRetentionDeterminedByLens = lens dataStreamLifecycleRetentionDeterminedBy (\x y -> x {dataStreamLifecycleRetentionDeterminedBy = y})
+
+dataStreamGlobalRetentionMaxRetentionLens :: Lens' DataStreamGlobalRetention (Maybe Text)
+dataStreamGlobalRetentionMaxRetentionLens = lens dataStreamGlobalRetentionMaxRetention (\x y -> x {dataStreamGlobalRetentionMaxRetention = y})
+
+dataStreamGlobalRetentionDefaultRetentionLens :: Lens' DataStreamGlobalRetention (Maybe Text)
+dataStreamGlobalRetentionDefaultRetentionLens = lens dataStreamGlobalRetentionDefaultRetention (\x y -> x {dataStreamGlobalRetentionDefaultRetention = y})
+
+dataStreamLifecyclesGlobalRetentionLens :: Lens' GetDataStreamLifecyclesResponse (Maybe DataStreamGlobalRetention)
+dataStreamLifecyclesGlobalRetentionLens = lens dataStreamLifecyclesGlobalRetention (\x y -> x {dataStreamLifecyclesGlobalRetention = y})

@@ -12,6 +12,9 @@ module Database.Bloodhound.ElasticSearch7.Requests
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
+    putDataStreamLifecycle,
+    getDataStreamLifecycle,
+    deleteDataStreamLifecycle,
   )
 where
 
@@ -192,3 +195,71 @@ promoteDataStream ::
   BHRequest StatusDependant Acknowledged
 promoteDataStream (DataStreamName dsName) =
   post @StatusDependant ["_data_stream", "_promote", dsName] emptyBody
+
+-- $dataStreamLifecycle
+--
+-- /Data Stream Lifecycle/ (ES 8.x+, back-filled to ES 7.17.x) manages
+-- retention and downsampling for a data stream without a full ILM
+-- policy. The three builders below cover the PUT (set\/update), GET
+-- (retrieve) and DELETE (remove) lifecycle endpoints. The wire format
+-- is identical across ES 7.x, 8.x and 9.x, so the request builders
+-- live here and are re-exported by the ES8 and ES9 client modules.
+
+-- | 'putDataStreamLifecycle' sets or updates the lifecycle of a data
+-- stream. The body carries the lifecycle configuration
+-- ('DataStreamLifecycle'); the path carries the stream name. Returns
+-- 'Acknowledged' on success.
+--
+-- Setting a lifecycle on a non-existent stream fails with an HTTP error
+-- (hence 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+putDataStreamLifecycle ::
+  DataStreamName ->
+  DataStreamLifecycle ->
+  BHRequest StatusDependant Acknowledged
+putDataStreamLifecycle (DataStreamName dsName) lifecycle =
+  put @StatusDependant ["_data_stream", dsName, "_lifecycle"] (encode lifecycle)
+
+-- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
+-- one or more data streams.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_lifecycle@
+--   returns the lifecycle of every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_lifecycle@
+--   returns only the lifecycles of the named data streams (comma-joined
+--   path segment, mirroring 'getDataStreams').
+--
+-- Streams that are not managed by a lifecycle appear in the response
+-- with their @lifecycle@ field decoded as 'Nothing'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+getDataStreamLifecycle ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamLifecyclesResponse
+getDataStreamLifecycle mDataStreamNames =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream", "_lifecycle"]
+      Just [] -> ["_data_stream", "_lifecycle"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_lifecycle"]
+    renderDataStreamName (DataStreamName dsName) = dsName
+
+-- | 'deleteDataStreamLifecycle' removes the lifecycle configuration
+-- from a data stream, rendering it unmanaged by the data stream
+-- lifecycle. Returns 'Acknowledged' on success.
+--
+-- Deleting the lifecycle of a non-existent stream fails with an HTTP
+-- error (hence 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+deleteDataStreamLifecycle ::
+  DataStreamName ->
+  BHRequest StatusDependant Acknowledged
+deleteDataStreamLifecycle (DataStreamName dsName) =
+  delete @StatusDependant ["_data_stream", dsName, "_lifecycle"]

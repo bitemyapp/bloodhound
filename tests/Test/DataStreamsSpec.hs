@@ -330,3 +330,270 @@ spec = describe "Data Streams API" $ do
     it "does not attach a body (GET semantics)" $ do
       let req = ES7.getDataStreamStats Nothing
       bhRequestBody req `shouldBe` Nothing
+
+  -- ============================================================
+  -- Data Stream Lifecycle (ES 8.x+, back-filled to ES 7.17.x)
+  -- ============================================================
+
+  describe "DataStreamLifecycleDownsampling JSON" $ do
+    it "decodes a fully-populated downsampling entry" $ do
+      let decoded = decode "{ \"after\": \"10d\", \"fixed_interval\": \"1h\" }" :: Maybe DataStreamLifecycleDownsampling
+      dataStreamLifecycleDownsamplingAfter <$> decoded `shouldBe` Just (Just "10d")
+      dataStreamLifecycleDownsamplingFixedInterval <$> decoded `shouldBe` Just (Just "1h")
+
+    it "decodes an empty object as both fields Nothing" $ do
+      let decoded = decode "{}" :: Maybe DataStreamLifecycleDownsampling
+      decoded `shouldBe` Just (DataStreamLifecycleDownsampling Nothing Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just decoded = decode "{ \"after\": \"10d\", \"fixed_interval\": \"1h\" }" :: Maybe DataStreamLifecycleDownsampling
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "omits Nothing fields on encode (clean wire form)" $ do
+      let value = DataStreamLifecycleDownsampling (Just "10d") Nothing
+      encode value `shouldBe` "{\"after\":\"10d\"}"
+
+  describe "DataStreamLifecycleDownsamplingMethod JSON" $ do
+    it "decodes aggregate" $ decode "\"aggregate\"" `shouldBe` Just DslDownsamplingAggregate
+    it "decodes last_value" $ decode "\"last_value\"" `shouldBe` Just DslDownsamplingLastValue
+    it "rejects an unknown method" $ (decode "\"average\"" :: Maybe DataStreamLifecycleDownsamplingMethod) `shouldBe` Nothing
+    it "round-trips both variants" $ do
+      (decode . encode) DslDownsamplingAggregate `shouldBe` Just DslDownsamplingAggregate
+      (decode . encode) DslDownsamplingLastValue `shouldBe` Just DslDownsamplingLastValue
+
+  describe "DataStreamLifecycle JSON" $ do
+    it "decodes a fully-populated lifecycle" $ do
+      let payload =
+            "{ \"data_retention\": \"30d\""
+              <> ", \"enabled\": true"
+              <> ", \"downsampling\": [{ \"after\": \"10d\", \"fixed_interval\": \"1h\" }]"
+              <> ", \"downsampling_method\": \"aggregate\" }"
+          Just decoded = decode payload :: Maybe DataStreamLifecycle
+      dataStreamLifecycleDataRetention decoded `shouldBe` Just "30d"
+      dataStreamLifecycleEnabled decoded `shouldBe` Just True
+      dataStreamLifecycleDownsampling decoded `shouldBe` Just [DataStreamLifecycleDownsampling (Just "10d") (Just "1h")]
+      dataStreamLifecycleDownsamplingMethod decoded `shouldBe` Just DslDownsamplingAggregate
+
+    it "decodes an empty object as the all-Nothing lifecycle" $ do
+      let decoded = decode "{}" :: Maybe DataStreamLifecycle
+      decoded `shouldBe` Just (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
+
+    it "decodes data_retention-only as the rest Nothing" $ do
+      let decoded = decode "{ \"data_retention\": \"7d\" }" :: Maybe DataStreamLifecycle
+      dataStreamLifecycleDataRetention <$> decoded `shouldBe` Just (Just "7d")
+      dataStreamLifecycleEnabled <$> decoded `shouldBe` Just Nothing
+
+    it "round-trips a fully-populated lifecycle" $ do
+      let Just decoded = decode "{ \"data_retention\": \"30d\", \"enabled\": true, \"downsampling\": [{ \"after\": \"10d\", \"fixed_interval\": \"1h\" }], \"downsampling_method\": \"aggregate\" }" :: Maybe DataStreamLifecycle
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "omits Nothing fields on encode (clean PUT body)" $ do
+      let value = DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing
+      encode value `shouldBe` "{\"data_retention\":\"7d\"}"
+
+    it "encodes the all-Nothing lifecycle as an empty object" $ do
+      encode (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing) `shouldBe` "{}"
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe DataStreamLifecycle
+      decoded `shouldBe` Nothing
+
+  describe "DataStreamLifecycleInfo JSON" $ do
+    it "decodes a managed stream with a populated lifecycle" $ do
+      let payload =
+            "{ \"name\": \"logs-app\""
+              <> ", \"lifecycle\": { \"data_retention\": \"7d\", \"enabled\": true } }"
+          Just decoded = decode payload :: Maybe DataStreamLifecycleInfo
+      dataStreamLifecycleInfoName decoded `shouldBe` DataStreamName "logs-app"
+      dataStreamLifecycleInfoLifecycle decoded `shouldSatisfy` isJust
+
+    it "decodes an unmanaged stream with lifecycle:null as Nothing" $ do
+      let Just decoded = decode "{ \"name\": \"logs-app\", \"lifecycle\": null }" :: Maybe DataStreamLifecycleInfo
+      dataStreamLifecycleInfoName decoded `shouldBe` DataStreamName "logs-app"
+      dataStreamLifecycleInfoLifecycle decoded `shouldBe` Nothing
+
+    it "decodes an unmanaged stream with lifecycle absent as Nothing" $ do
+      let Just decoded = decode "{ \"name\": \"logs-app\" }" :: Maybe DataStreamLifecycleInfo
+      dataStreamLifecycleInfoLifecycle decoded `shouldBe` Nothing
+
+    it "round-trips a managed stream" $ do
+      let Just decoded = decode "{ \"name\": \"ds\", \"lifecycle\": { \"data_retention\": \"7d\" } }" :: Maybe DataStreamLifecycleInfo
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "rejects an info missing the data_stream field" $ do
+      let decoded = decode "{ \"lifecycle\": { \"data_retention\": \"7d\" } }" :: Maybe DataStreamLifecycleInfo
+      decoded `shouldBe` Nothing
+
+  describe "GetDataStreamLifecyclesResponse JSON" $ do
+    it "decodes a response with two managed streams" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } },"
+              <> "  { \"name\": \"b\", \"lifecycle\": { \"data_retention\": \"2d\" } } ] }"
+          Just decoded = decode payload :: Maybe GetDataStreamLifecyclesResponse
+      length (dataStreamLifecycles decoded) `shouldBe` 2
+
+    it "decodes a stream with lifecycle:null alongside a managed one" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"managed\", \"lifecycle\": { \"data_retention\": \"1d\" } },"
+              <> "  { \"name\": \"unmanaged\", \"lifecycle\": null } ] }"
+          Just decoded = decode payload :: Maybe GetDataStreamLifecyclesResponse
+      length (dataStreamLifecycles decoded) `shouldBe` 2
+      let unmanaged = head [i | i <- dataStreamLifecycles decoded, (\(DataStreamName n) -> n) (dataStreamLifecycleInfoName i) == "unmanaged"]
+      dataStreamLifecycleInfoLifecycle unmanaged `shouldBe` Nothing
+
+    it "decodes an empty data_streams array" $ do
+      let decoded = decode "{ \"data_streams\": [] }" :: Maybe GetDataStreamLifecyclesResponse
+      (dataStreamLifecycles <$> decoded) `shouldBe` Just []
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just decoded = decode "{ \"data_streams\": [{ \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } }] }" :: Maybe GetDataStreamLifecyclesResponse
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "rejects a response missing the data_streams field" $ do
+      let decoded = decode "{}" :: Maybe GetDataStreamLifecyclesResponse
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe GetDataStreamLifecyclesResponse
+      decoded `shouldBe` Nothing
+
+  describe "putDataStreamLifecycle endpoint shape" $ do
+    it "PUTs /_data_stream/{name}/_lifecycle for the given stream" $ do
+      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the PUT method" $ do
+      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "sends the encoded DataStreamLifecycle as the body" $ do
+      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
+      bhRequestBody req `shouldBe` Just "{\"data_retention\":\"7d\"}"
+
+    it "sends an empty object body when the lifecycle is all-Nothing" $ do
+      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
+      bhRequestBody req `shouldBe` Just "{}"
+
+  describe "getDataStreamLifecycle endpoint shape" $ do
+    it "GETs /_data_stream/_lifecycle when given Nothing" $ do
+      let req = ES7.getDataStreamLifecycle Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/_lifecycle when given Just [] (empty list collapses to all)" $ do
+      let req = ES7.getDataStreamLifecycle (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{name}/_lifecycle when given a single-element list" $ do
+      let req = ES7.getDataStreamLifecycle (Just [DataStreamName "logs-foobar"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{a,b,c}/_lifecycle when given a multi-element list (comma-joined)" $ do
+      let req = ES7.getDataStreamLifecycle (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b,c", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "does not attach a body (GET semantics)" $ do
+      let req = ES7.getDataStreamLifecycle Nothing
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "deleteDataStreamLifecycle endpoint shape" $ do
+    it "DELETEs /_data_stream/{name}/_lifecycle for the given stream" $ do
+      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the DELETE method" $ do
+      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      bhRequestMethod req `shouldBe` "DELETE"
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "DataStreamLifecycle read-only fields (effective_retention, retention_determined_by)" $ do
+    it "decodes effective_retention on a GET response" $ do
+      let payload = "{ \"data_retention\": \"7d\", \"effective_retention\": \"7d\", \"retention_determined_by\": \"data_stream_configuration\" }"
+          Just decoded = decode payload :: Maybe DataStreamLifecycle
+      dataStreamLifecycleEffectiveRetention decoded `shouldBe` Just "7d"
+      dataStreamLifecycleRetentionDeterminedBy decoded `shouldBe` Just "data_stream_configuration"
+
+    it "decodes retention_determined_by=max_global_retention when global retention caps the stream" $ do
+      let Just decoded = decode "{ \"data_retention\": \"365d\", \"effective_retention\": \"30d\", \"retention_determined_by\": \"max_global_retention\" }" :: Maybe DataStreamLifecycle
+      dataStreamLifecycleRetentionDeterminedBy decoded `shouldBe` Just "max_global_retention"
+
+    it "round-trips a lifecycle with read-only fields populated" $ do
+      let Just decoded = decode "{ \"data_retention\": \"7d\", \"effective_retention\": \"7d\", \"retention_determined_by\": \"data_stream_configuration\" }" :: Maybe DataStreamLifecycle
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "omits read-only fields on PUT when they are Nothing (clean wire form)" $ do
+      let value = DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing
+      encode value `shouldBe` "{\"data_retention\":\"7d\"}"
+
+  describe "DataStreamGlobalRetention JSON" $ do
+    it "decodes a fully-populated global_retention object" $ do
+      let Just decoded = decode "{ \"max_retention\": \"365d\", \"default_retention\": \"30d\" }" :: Maybe DataStreamGlobalRetention
+      dataStreamGlobalRetentionMaxRetention decoded `shouldBe` Just "365d"
+      dataStreamGlobalRetentionDefaultRetention decoded `shouldBe` Just "30d"
+
+    it "decodes an empty object as both fields Nothing" $ do
+      let decoded = decode "{}" :: Maybe DataStreamGlobalRetention
+      decoded `shouldBe` Just (DataStreamGlobalRetention Nothing Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just decoded = decode "{ \"max_retention\": \"365d\", \"default_retention\": \"30d\" }" :: Maybe DataStreamGlobalRetention
+      (decode . encode) decoded `shouldBe` Just decoded
+
+  describe "S6: omitNulls collapse of empty downsampling list" $ do
+    -- Pins the documented behavior: Just [] and Nothing are indistinguishable
+    -- on the wire (both omit the field), because omitNulls drops empty arrays.
+    it "encodes Just [] downsampling the same as Nothing downsampling" $ do
+      let withEmptyList = DataStreamLifecycle Nothing Nothing (Just []) Nothing Nothing Nothing
+          withNothing = DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing
+      encode withEmptyList `shouldBe` encode withNothing
+      encode withEmptyList `shouldBe` "{}"
+
+  describe "GetDataStreamLifecyclesResponse with global_retention" $ do
+    it "decodes a response carrying global_retention" $ do
+      let payload =
+            "{ \"data_streams\": [{ \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } }]"
+              <> ", \"global_retention\": { \"max_retention\": \"365d\", \"default_retention\": \"30d\" } }"
+          Just decoded = decode payload :: Maybe GetDataStreamLifecyclesResponse
+      length (dataStreamLifecycles decoded) `shouldBe` 1
+      dataStreamLifecyclesGlobalRetention decoded `shouldSatisfy` isJust
+      let Just gr = dataStreamLifecyclesGlobalRetention decoded
+      dataStreamGlobalRetentionMaxRetention gr `shouldBe` Just "365d"
+      dataStreamGlobalRetentionDefaultRetention gr `shouldBe` Just "30d"
+
+    it "decodes a response without global_retention as Nothing" $ do
+      let Just decoded = decode "{ \"data_streams\": [] }" :: Maybe GetDataStreamLifecyclesResponse
+      dataStreamLifecyclesGlobalRetention decoded `shouldBe` Nothing
+
+    it "round-trips a response with global_retention" $ do
+      let payload =
+            "{ \"data_streams\": [{ \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } }]"
+              <> ", \"global_retention\": { \"max_retention\": \"365d\", \"default_retention\": \"30d\" } }"
+          Just decoded = decode payload :: Maybe GetDataStreamLifecyclesResponse
+      (decode . encode) decoded `shouldBe` Just decoded
+
+  describe "GET /_data_stream/{name}/_lifecycle verbatim ES docs example" $ do
+    -- Anchor: payload lifted verbatim from the ES 8.x REST docs page
+    -- operation-indices-get-data-lifecycle response example.
+    it "decodes the two-stream example from the official docs" $ do
+      let docsExample =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"my-data-stream-1\", \"lifecycle\": { \"enabled\": true, \"data_retention\": \"7d\" } },"
+              <> "  { \"name\": \"my-data-stream-2\", \"lifecycle\": { \"enabled\": true, \"data_retention\": \"7d\" } } ] }"
+          Just decoded = decode docsExample :: Maybe GetDataStreamLifecyclesResponse
+      length (dataStreamLifecycles decoded) `shouldBe` 2
+      let names = [(\(DataStreamName n) -> n) (dataStreamLifecycleInfoName i) | i <- dataStreamLifecycles decoded]
+      names `shouldBe` ["my-data-stream-1", "my-data-stream-2"]
+      let firstStream = head (dataStreamLifecycles decoded)
+          Just firstLifecycle = dataStreamLifecycleInfoLifecycle firstStream
+      dataStreamLifecycleEnabled firstLifecycle `shouldBe` Just True
+      dataStreamLifecycleDataRetention firstLifecycle `shouldBe` Just "7d"

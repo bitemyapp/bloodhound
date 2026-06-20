@@ -14,6 +14,9 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
+    putDataStreamLifecycle,
+    getDataStreamLifecycle,
+    deleteDataStreamLifecycle,
   )
 where
 
@@ -195,3 +198,51 @@ promoteDataStream ::
   DataStreamName ->
   m Acknowledged
 promoteDataStream = performBHRequest . Requests.promoteDataStream
+
+-- | 'putDataStreamLifecycle' sets or updates the lifecycle of a data
+-- stream (retention, downsampling, enabled toggle). The wire format is
+-- identical across ES 7.x, 8.x and 9.x, so this implementation is
+-- shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+putDataStreamLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  DataStreamLifecycle ->
+  m Acknowledged
+putDataStreamLifecycle = (performBHRequest .) . Requests.putDataStreamLifecycle
+
+-- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
+-- one or more data streams. The wire format is identical across ES
+-- 7.x, 8.x and 9.x, so this implementation is shared via the ES8 and
+-- ES9 client modules.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_lifecycle@
+--   returns the lifecycle of every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_lifecycle@
+--   returns only the lifecycles of the named data streams.
+--
+-- Streams that are not managed by a lifecycle appear with their
+-- @lifecycle@ field decoded as 'Nothing'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+getDataStreamLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [DataStreamName] ->
+  m GetDataStreamLifecyclesResponse
+getDataStreamLifecycle = performBHRequest . Requests.getDataStreamLifecycle
+
+-- | 'deleteDataStreamLifecycle' removes the lifecycle configuration
+-- from a data stream, rendering it unmanaged by the data stream
+-- lifecycle. The wire format is identical across ES 7.x, 8.x and 9.x,
+-- so this implementation is shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+deleteDataStreamLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  m Acknowledged
+deleteDataStreamLifecycle = performBHRequest . Requests.deleteDataStreamLifecycle
