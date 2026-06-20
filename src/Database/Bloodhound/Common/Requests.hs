@@ -441,7 +441,7 @@ createSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotCreat
       catMaybes
         [ ("indices" .=) . indexSelectionName <$> snapIndices,
           Just ("ignore_unavailable" .= snapIgnoreUnavailable),
-          Just ("ignore_global_state" .= snapIncludeGlobalState),
+          Just ("include_global_state" .= snapIncludeGlobalState),
           Just ("partial" .= snapPartial),
           ("metadata" .=) <$> snapMetadata,
           ("feature_state" .=) . toList <$> snapFeatureState

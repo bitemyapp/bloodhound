@@ -215,6 +215,20 @@ spec = do
           X.lookup "feature_state" o `shouldBe` Just (toJSON (["data_streams", "templates"] :: [Text]))
         Nothing -> expectationFailure "expected a JSON object body"
 
+    it "serializes snapIncludeGlobalState under include_global_state (regression: was ignore_global_state)" $ do
+      let reqOn = createSnapshot repo snap defaultSnapshotCreateSettings {snapIncludeGlobalState = True}
+          reqOff = createSnapshot repo snap defaultSnapshotCreateSettings {snapIncludeGlobalState = False}
+      case decode =<< bhRequestBody reqOn :: Maybe Object of
+        Just o -> do
+          X.lookup "include_global_state" o `shouldBe` Just (Bool True)
+          X.lookup "ignore_global_state" o `shouldBe` Nothing
+        Nothing -> expectationFailure "expected a JSON object body for snapIncludeGlobalState=True"
+      case decode =<< bhRequestBody reqOff :: Maybe Object of
+        Just o -> do
+          X.lookup "include_global_state" o `shouldBe` Just (Bool False)
+          X.lookup "ignore_global_state" o `shouldBe` Nothing
+        Nothing -> expectationFailure "expected a JSON object body for snapIncludeGlobalState=False"
+
   describe "restoreSnapshot endpoint shape" $ do
     let repo = SnapshotRepoName "repo-1"
         snap = SnapshotName "snap-1"
