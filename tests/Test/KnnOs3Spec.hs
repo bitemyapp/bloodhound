@@ -67,31 +67,38 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
             (mkOpenSearchKnnQuery vectorField queryVector 5)
               { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
                 osknnBoost = Just 1.2,
-                osknnMethodParameters =
-                  Just $
-                    OpenSearchKnnMethodParameters
-                      { osknnEfSearch = Just 100,
-                        osknnNprobes = Nothing
-                      }
+                osknnMethodParameters = Just (KnnHnswParams 100)
               }
       let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
       knnDict `shouldSatisfy` KM.member "filter"
       knnDict `shouldSatisfy` KM.member "boost"
       knnDict `shouldSatisfy` KM.member "method_parameters"
 
-    it "serializes method_parameters with ef_search" $ do
+    it "serializes HNSW method_parameters as {\"ef_search\":N} only" $ do
       let clause =
             (mkOpenSearchKnnQuery vectorField queryVector 5)
-              { osknnMethodParameters =
-                  Just $
-                    OpenSearchKnnMethodParameters
-                      { osknnEfSearch = Just 100,
-                        osknnNprobes = Just 10
-                      }
+              { osknnMethodParameters = Just (KnnHnswParams 100)
               }
       let Just (Object methodParams) = walk ["knn", AK.fromText "vector", "method_parameters"] (fromJust (decode (encode clause)))
       KM.lookup "ef_search" methodParams `shouldBe` Just (Number 100)
+      methodParams `shouldSatisfy` not . KM.member "nprobes"
+
+    it "serializes IVF method_parameters as {\"nprobes\":N} only" $ do
+      let clause =
+            (mkOpenSearchKnnQuery vectorField queryVector 5)
+              { osknnMethodParameters = Just (KnnIvfParams 10)
+              }
+      let Just (Object methodParams) = walk ["knn", AK.fromText "vector", "method_parameters"] (fromJust (decode (encode clause)))
       KM.lookup "nprobes" methodParams `shouldBe` Just (Number 10)
+      methodParams `shouldSatisfy` not . KM.member "ef_search"
+
+    it "round-trips KnnHnswParams and KnnIvfParams through ToJSON/FromJSON" $ do
+      decode (encode (KnnHnswParams 100)) `shouldBe` Just (KnnHnswParams 100 :: OpenSearchKnnMethodParameters)
+      decode (encode (KnnIvfParams 10)) `shouldBe` Just (KnnIvfParams 10 :: OpenSearchKnnMethodParameters)
+
+    it "rejects a method_parameters object with neither expected key" $ do
+      let v = encode (object ["other" .= Number 1])
+      decode v `shouldBe` (Nothing :: Maybe OpenSearchKnnMethodParameters)
 
     it "round-trips a minimal OpenSearchKnnQuery through ToJSON/FromJSON" $ do
       let clause = mkOpenSearchKnnQuery vectorField queryVector 3
@@ -102,12 +109,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
             (mkOpenSearchKnnQuery vectorField queryVector 5)
               { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
                 osknnBoost = Just 1.2,
-                osknnMethodParameters =
-                  Just $
-                    OpenSearchKnnMethodParameters
-                      { osknnEfSearch = Just 100,
-                        osknnNprobes = Nothing
-                      }
+                osknnMethodParameters = Just (KnnHnswParams 100)
               }
       decode (encode clause) `shouldBe` Just clause
 
@@ -150,12 +152,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
             (mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 1.5)
               { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
                 osknnBoost = Just 1.2,
-                osknnMethodParameters =
-                  Just $
-                    OpenSearchKnnMethodParameters
-                      { osknnEfSearch = Just 100,
-                        osknnNprobes = Nothing
-                      }
+                osknnMethodParameters = Just (KnnHnswParams 100)
               }
       let Just (Object knnDict) = walk ["knn", AK.fromText "vector"] (fromJust (decode (encode clause)))
       KM.lookup "max_distance" knnDict `shouldBe` Just (Number 1.5)
@@ -172,12 +169,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
             (mkOpenSearchKnnQueryByMinScore vectorField queryVector 0.8)
               { osknnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing)),
                 osknnBoost = Just 1.2,
-                osknnMethodParameters =
-                  Just $
-                    OpenSearchKnnMethodParameters
-                      { osknnEfSearch = Nothing,
-                        osknnNprobes = Just 10
-                      }
+                osknnMethodParameters = Just (KnnIvfParams 10)
               }
       decode (encode clause) `shouldBe` Just clause
 

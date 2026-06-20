@@ -185,33 +185,33 @@ instance FromJSON OpenSearchKnnEngine where
   parseJSON (String "lucene") = pure KnnEngineLucene
   parseJSON v = typeMismatch "OpenSearchKnnEngine (faiss|nmslib|lucene)" v
 
--- | OpenSearch kNN @method_parameters@. Both fields are accepted by the parser
--- but only one is valid per engine at query time: @ef_search@ for faiss/nmslib
--- HNSW, @nprobes@ for Lucene IVF. Sending the wrong one for the index's engine
--- fails at query time. The bundled shape is preserved for round-trip fidelity;
--- engine-coupled safety tracked in bead @bloodhound-jxb@.
+-- | OpenSearch kNN @method_parameters@. The two parameters are engine-coupled:
+-- @ef_search@ is valid only for faiss\/nmslib HNSW, @nprobes@ only for Lucene
+-- IVF. Sending the wrong one for the index's engine fails at query time, so the
+-- sum type makes the invalid combination unrepresentable at the Haskell level.
+--
+-- Serialized as a single-key object keyed by the active parameter
+-- (@{"ef_search": N}@ or @{"nprobes": N}@), matching the OpenSearch wire shape.
 --
 -- See <https://docs.opensearch.org/latest/search-plugins/knn/search/#method-parameters>.
-data OpenSearchKnnMethodParameters = OpenSearchKnnMethodParameters
-  { osknnEfSearch :: Maybe Int,
-    osknnNprobes :: Maybe Int
-  }
+data OpenSearchKnnMethodParameters
+  = -- | faiss \/ nmslib HNSW: tuning knob for the size of the dynamic candidate
+    -- list at search time.
+    KnnHnswParams {osknnEfSearch :: Int}
+  | -- | Lucene IVF: number of buckets to probe at search time.
+    KnnIvfParams {osknnNprobes :: Int}
   deriving stock (Eq, Show)
 
 instance ToJSON OpenSearchKnnMethodParameters where
-  toJSON OpenSearchKnnMethodParameters {..} =
-    omitNulls
-      [ "ef_search" .= osknnEfSearch,
-        "nprobes" .= osknnNprobes
-      ]
+  toJSON (KnnHnswParams efSearch) = object ["ef_search" .= efSearch]
+  toJSON (KnnIvfParams nprobes) = object ["nprobes" .= nprobes]
 
 instance FromJSON OpenSearchKnnMethodParameters where
   parseJSON = withObject "OpenSearchKnnMethodParameters" $ \obj ->
-    OpenSearchKnnMethodParameters
-      <$> obj
-        .:? "ef_search"
-      <*> obj
-        .:? "nprobes"
+    (KnnHnswParams <$> obj .: "ef_search")
+      <|> (KnnIvfParams <$> obj .: "nprobes")
+      <|> fail
+        "OpenSearchKnnMethodParameters: expected exactly one of ef_search, nprobes"
 
 -- | A single OpenSearch k-NN clause for vector similarity search.
 --
