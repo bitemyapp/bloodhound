@@ -117,12 +117,15 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
@@ -192,6 +195,7 @@ test-suite bloodhound-tests
       Test.ClusterStateSpec
       Test.ClusterStatsSpec
       Test.MLStatsSpec
+      Test.MLModelSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.NeuralQuerySpec

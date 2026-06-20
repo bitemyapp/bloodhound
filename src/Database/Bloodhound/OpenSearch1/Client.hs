@@ -14,9 +14,15 @@ module Database.Bloodhound.OpenSearch1.Client
     getISMPolicy,
     getISMPolicies,
     getMLStats,
+    getModel,
+    registerModel,
+    registerModelWith,
+    deployModel,
+    predict,
   )
 where
 
+import Data.Aeson (Value)
 import Data.Text (Text)
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster as Cluster
@@ -142,3 +148,59 @@ getMLStats ::
   Maybe MLStatName ->
   m (ParsedEsResponse MLStats)
 getMLStats mNodeId mStatName = performBHRequest $ Requests.getMLStats mNodeId mStatName
+
+-- | 'getModel' fetches full metadata for a registered model by its
+-- 'ModelId'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+getModel ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  ModelId ->
+  m (ParsedEsResponse ModelInfo)
+getModel modelId = performBHRequest $ Requests.getModel modelId
+
+-- | 'registerModel' registers a model. Registration is asynchronous; poll
+-- the returned @task_id@ via the Get ML Task API. Equivalent to
+-- 'registerModelWith' with @deploy = False@.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModel ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  RegisterModelRequest ->
+  m (ParsedEsResponse MLTaskAck)
+registerModel = performBHRequest . Requests.registerModel
+
+-- | 'registerModelWith' registers a model with an optional @?deploy=true@
+-- query flag that chains a deploy after successful registration.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModelWith ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Bool ->
+  RegisterModelRequest ->
+  m (ParsedEsResponse MLTaskAck)
+registerModelWith deploy req = performBHRequest $ Requests.registerModelWith deploy req
+
+-- | 'deployModel' loads a registered model into memory on ML worker nodes.
+-- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
+-- 'DeployModelRequest' to restrict to a node list. Deployment is
+-- asynchronous; poll the returned @task_id@ via the Get ML Task API.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/deploy-model/>
+deployModel ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  ModelId ->
+  Maybe DeployModelRequest ->
+  m (ParsedEsResponse MLTaskAck)
+deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
+
+-- | 'predict' invokes a deployed model. The request body and response are
+-- model-specific, so both are opaque 'Value's.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/train-predict/predict/>.
+predict ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  AlgorithmName ->
+  ModelId ->
+  Value ->
+  m (ParsedEsResponse Value)
+predict algo modelId body = performBHRequest $ Requests.predict algo modelId body

@@ -45,12 +45,22 @@ module Database.Bloodhound.OpenSearch3.Types
     MLNodeId (..),
     MLStatName (..),
     MLStats (..),
+    ModelId (..),
+    AlgorithmName (..),
+    ModelFormat (..),
+    ModelState (..),
+    ModelConfig (..),
+    ModelInfo (..),
+    RegisterModelRequest (..),
+    MLTaskAck (..),
+    DeployModelRequest (..),
   )
 where
 
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime as Reexport

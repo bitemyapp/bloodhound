@@ -18,6 +18,11 @@ module Database.Bloodhound.OpenSearch2.Requests
     getISMPolicy,
     getISMPolicies,
     getMLStats,
+    getModel,
+    registerModel,
+    registerModelWith,
+    deployModel,
+    predict,
   )
 where
 
@@ -249,3 +254,82 @@ getMLStats mNodeId mStatName =
         <> foldMap (pure . unMLNodeId) mNodeId
         <> ["stats"]
         <> foldMap (pure . unMLStatName) mStatName
+
+-- =========================================================================
+-- ML Commons model APIs
+-- =========================================================================
+
+-- | 'getModel' calls the ML Commons Get Model API
+-- (@GET /_plugins/_ml/models/{model_id}@). Returns the model's full metadata.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+getModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse ModelInfo)
+getModel modelId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- | 'registerModel' registers a model. Equivalent to 'registerModelWith'
+-- with @deploy = False@. Registration is asynchronous; poll the returned
+-- @task_id@ via the Get ML Task API.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModel ::
+  RegisterModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+registerModel = registerModelWith False
+
+-- | 'registerModelWith' registers a model with an optional @?deploy=true@
+-- query flag that chains a deploy after successful registration.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModelWith ::
+  Bool ->
+  RegisterModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+registerModelWith deploy req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_ml", "models", "_register"]
+    endpoint =
+      if deploy
+        then withQueries baseEndpoint [("deploy", Just "true")]
+        else baseEndpoint
+
+-- | 'deployModel' loads a registered model into memory on ML worker nodes.
+-- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
+-- 'DeployModelRequest' to restrict to a node list. Deployment is
+-- asynchronous; poll the returned @task_id@ via the Get ML Task API.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/deploy-model/>
+deployModel ::
+  ModelId ->
+  Maybe DeployModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+deployModel modelId mReq =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_deploy"]
+    body = maybe (encode (object [])) encode mReq
+
+-- | 'predict' invokes a deployed model. The path carries an
+-- @algorithm_name@ and a @model_id@; the request body and the response are
+-- model-specific, so both are typed as opaque 'Value's.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/train-predict/predict/>.
+predict ::
+  AlgorithmName ->
+  ModelId ->
+  Value ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+predict algo modelId body =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint
+        ["_plugins", "_ml", "_predict", unAlgorithmName algo, unModelId modelId]

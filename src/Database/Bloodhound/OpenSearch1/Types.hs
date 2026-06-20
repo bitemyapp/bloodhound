@@ -34,6 +34,15 @@ module Database.Bloodhound.OpenSearch1.Types
     MLNodeId (..),
     MLStatName (..),
     MLStats (..),
+    ModelId (..),
+    AlgorithmName (..),
+    ModelFormat (..),
+    ModelState (..),
+    ModelConfig (..),
+    ModelInfo (..),
+    RegisterModelRequest (..),
+    MLTaskAck (..),
+    DeployModelRequest (..),
   )
 where
 

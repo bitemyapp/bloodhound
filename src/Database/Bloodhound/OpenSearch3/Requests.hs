@@ -13,6 +13,11 @@ module Database.Bloodhound.OpenSearch3.Requests
     getNeuralStats,
     getKnnStats,
     getMLStats,
+    getModel,
+    registerModel,
+    registerModelWith,
+    deployModel,
+    predict,
     knnSearch,
     putISMPolicy,
     putISMPolicyWith,
@@ -350,3 +355,92 @@ deleteISMPolicy ::
 deleteISMPolicy policyId =
   withBHResponseParsedEsResponse $
     delete @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId])
+
+-- =========================================================================
+-- ML Commons model APIs
+-- =========================================================================
+
+-- | 'getModel' calls the ML Commons Get Model API
+-- (@GET /_plugins/_ml/models/{model_id}@). Returns the model's full metadata
+-- (name, algorithm, version, format, lifecycle state, content size and hash,
+-- config, and lifecycle timestamps).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+getModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse ModelInfo)
+getModel modelId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- | 'registerModel' registers a model. Equivalent to 'registerModelWith'
+-- with @deploy = False@ — registration proceeds asynchronously and the
+-- returned 'MLTaskAck' carries a @task_id@ to poll via the Get ML Task API
+-- (@GET /_plugins/_ml/tasks/{task_id}@).
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModel ::
+  RegisterModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+registerModel = registerModelWith False
+
+-- | 'registerModelWith' registers a model with an optional @?deploy=true@
+-- query flag. When the flag is set, OpenSearch chains a deploy operation
+-- after successful registration, saving a separate 'deployModel' round
+-- trip. The model is not callable via 'predict' until the deploy task
+-- completes.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+registerModelWith ::
+  Bool ->
+  RegisterModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+registerModelWith deploy req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_ml", "models", "_register"]
+    endpoint =
+      if deploy
+        then withQueries baseEndpoint [("deploy", Just "true")]
+        else baseEndpoint
+
+-- | 'deployModel' loads a registered model's chunks from the model index
+-- into memory on ML worker nodes so it can serve inference requests. Pass
+-- 'Nothing' to let OpenSearch pick the eligible nodes; pass @'Just'
+-- (DeployModelRequest ('Just' nodeIds))@ to restrict deployment to a
+-- specific node list. Like 'registerModel', deployment is asynchronous
+-- and the returned 'MLTaskAck' carries a @task_id@ for polling.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/deploy-model/>
+deployModel ::
+  ModelId ->
+  Maybe DeployModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+deployModel modelId mReq =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_deploy"]
+    body = maybe (encode (object [])) encode mReq
+
+-- | 'predict' invokes a deployed or registered model. The path carries an
+-- @algorithm_name@ (e.g. @kmeans@, @text_embedding@, @remote@) and a
+-- @model_id@; the request body and the response are model-specific, so
+-- both are typed as opaque 'Value's and the caller decodes the payload
+-- with a model-specific parser.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/train-predict/predict/>.
+predict ::
+  AlgorithmName ->
+  ModelId ->
+  Value ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+predict algo modelId body =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint
+        ["_plugins", "_ml", "_predict", unAlgorithmName algo, unModelId modelId]

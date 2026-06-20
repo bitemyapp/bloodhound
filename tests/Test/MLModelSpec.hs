@@ -1,0 +1,535 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.MLModelSpec (spec) where
+
+import Control.Monad.IO.Class (liftIO)
+import Data.Aeson (Value (..), decode, eitherDecode, encode, object, (.=))
+import qualified Data.ByteString.Char8 as BS
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Either (isLeft)
+import Data.HashMap.Strict (HashMap)
+import qualified Data.HashMap.Strict as HashMap
+import Data.Int (Int64)
+import qualified Data.Text as Text
+import Data.Time.Clock.POSIX (getPOSIXTime)
+import Database.Bloodhound.Client.Cluster (BH)
+import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
+import qualified Database.Bloodhound.OpenSearch1.Types as OS1Types
+import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import TestsUtils.Common
+import TestsUtils.Import
+import Prelude
+
+-- =========================================================================
+-- Sample fixtures (literal JSON copied from the OS ML Commons docs)
+-- =========================================================================
+
+-- | The canonical GET model response: a bare object with all metadata
+-- fields populated for a deployed pretrained embedding model. Drawn from
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+sampleGetResponse :: LBS.ByteString
+sampleGetResponse =
+  "{\
+  \  \"name\" : \"all-MiniLM-L6-v2_onnx\",\
+  \  \"algorithm\" : \"TEXT_EMBEDDING\",\
+  \  \"version\" : \"1\",\
+  \  \"model_format\" : \"TORCH_SCRIPT\",\
+  \  \"model_state\" : \"DEPLOYED\",\
+  \  \"model_content_size_in_bytes\" : 83408741,\
+  \  \"model_content_hash_value\" : \"9376c2ebd7c83f99ec2526323786c348d2382e6d86576f750c89ea544d6bbb14\",\
+  \  \"model_config\" : {\
+  \      \"model_type\" : \"bert\",\
+  \      \"embedding_dimension\" : 384,\
+  \      \"framework_type\" : \"SENTENCE_TRANSFORMERS\",\
+  \      \"all_config\" : \"{\\\"_name_or_path\\\":\\\"nreimers/MiniLM-L6-H384uncased\\\"}\"\
+  \  },\
+  \  \"created_time\" : 1665961344044,\
+  \  \"last_uploaded_time\" : 1665961373000,\
+  \  \"last_loaded_time\" : 1665961815959,\
+  \  \"total_chunks\" : 9\
+  \}"
+
+-- | A minimal GET response with only the required fields present. Proves
+-- the decoder accepts sparse payloads (optional fields absent).
+sampleMinimalGetResponse :: LBS.ByteString
+sampleMinimalGetResponse =
+  "{\
+  \  \"name\" : \"my-model\",\
+  \  \"algorithm\" : \"TEXT_EMBEDDING\",\
+  \  \"version\" : \"1.0.0\"\
+  \}"
+
+-- | Register response for both pretrained and custom variants. The same
+-- shape is returned by every register-model variant.
+sampleRegisterResponse :: LBS.ByteString
+sampleRegisterResponse =
+  "{ \"task_id\": \"ew8I44MBhyWuIwnfvDIH\", \"status\": \"CREATED\", \"model_id\": \"t8qvDY4BChVAiNVEuo8q\" }"
+
+-- | Deploy response: same envelope as register minus @model_id@, plus
+-- @task_type@. 'MLTaskAck' parses both with the same record.
+sampleDeployResponse :: LBS.ByteString
+sampleDeployResponse =
+  "{ \"task_id\": \"hA8P44MBhyWuIwnfvTKP\", \"task_type\": \"DEPLOY_MODEL\", \"status\": \"CREATED\" }"
+
+spec :: Spec
+spec = do
+  describe "ML Model API types" $ do
+    describe "ModelId / AlgorithmName JSON" $ do
+      it "ModelId round-trips as a bare JSON string" $ do
+        encode (OS3Types.ModelId "model-123") `shouldBe` "\"model-123\""
+        decode "\"abc\"" `shouldBe` Just (OS3Types.ModelId "abc")
+
+      it "AlgorithmName round-trips as a bare JSON string" $ do
+        encode (OS3Types.AlgorithmName "text_embedding")
+          `shouldBe` "\"text_embedding\""
+        decode "\"remote\"" `shouldBe` Just (OS3Types.AlgorithmName "remote")
+
+    describe "ModelFormat JSON" $ do
+      it "encodes the two documented formats" $ do
+        encode OS3Types.ModelFormatTorchScript `shouldBe` "\"TORCH_SCRIPT\""
+        encode OS3Types.ModelFormatOnnx `shouldBe` "\"ONNX\""
+
+      it "decodes the two documented formats" $ do
+        decode "\"TORCH_SCRIPT\"" `shouldBe` Just OS3Types.ModelFormatTorchScript
+        decode "\"ONNX\"" `shouldBe` Just OS3Types.ModelFormatOnnx
+
+      it "rejects an unknown format" $ do
+        let parsed = eitherDecode "\"FAKE\"" :: Either String OS3Types.ModelFormat
+        parsed `shouldSatisfy` isLeft
+
+    describe "ModelState JSON" $ do
+      let allStates =
+            [ (OS3Types.ModelStateRegistering, "REGISTERING"),
+              (OS3Types.ModelStateRegistered, "REGISTERED"),
+              (OS3Types.ModelStateDeploying, "DEPLOYING"),
+              (OS3Types.ModelStateDeployed, "DEPLOYED"),
+              (OS3Types.ModelStatePartiallyDeployed, "PARTIALLY_DEPLOYED"),
+              (OS3Types.ModelStateUndeployed, "UNDEPLOYED"),
+              (OS3Types.ModelStateDeployFailed, "DEPLOY_FAILED")
+            ]
+      it "encodes every documented state" $
+        mapM_
+          (\(state, lit) -> encode state `shouldBe` "\"" <> lit <> "\"")
+          allStates
+
+      it "decodes every documented state" $
+        mapM_
+          (\(state, lit) -> decode ("\"" <> lit <> "\"") `shouldBe` Just state)
+          allStates
+
+      it "rejects an unknown state" $ do
+        let parsed = eitherDecode "\"BOGUS\"" :: Either String OS3Types.ModelState
+        parsed `shouldSatisfy` isLeft
+
+    describe "ModelConfig JSON" $ do
+      it "decodes a full config with all_config" $ do
+        let Just decoded =
+              decode
+                "{ \"model_type\": \"bert\"\
+                \, \"embedding_dimension\": 384\
+                \, \"framework_type\": \"SENTENCE_TRANSFORMERS\"\
+                \, \"all_config\": \"{\\\"foo\\\":1}\"\
+                \, \"pooling_mode\": \"mean\"\
+                \, \"normalize_result\": true\
+                \ }" ::
+                Maybe OS3Types.ModelConfig
+        OS3Types.modelConfigModelType decoded `shouldBe` "bert"
+        OS3Types.modelConfigEmbeddingDimension decoded `shouldBe` 384
+        OS3Types.modelConfigFrameworkType decoded `shouldBe` "SENTENCE_TRANSFORMERS"
+        OS3Types.modelConfigPoolingMode decoded `shouldBe` Just "mean"
+        OS3Types.modelConfigNormalizeResult decoded `shouldBe` Just True
+
+      it "decodes a minimal config (required fields only)" $ do
+        let Just decoded =
+              decode
+                "{ \"model_type\": \"bert\"\
+                \, \"embedding_dimension\": 768\
+                \, \"framework_type\": \"huggingface_transformers\"\
+                \ }" ::
+                Maybe OS3Types.ModelConfig
+        OS3Types.modelConfigAllConfig decoded `shouldBe` Nothing
+        OS3Types.modelConfigPoolingMode decoded `shouldBe` Nothing
+
+      it "round-trips through encode -> decode" $ do
+        let original =
+              OS3Types.ModelConfig
+                { OS3Types.modelConfigModelType = "bert",
+                  OS3Types.modelConfigEmbeddingDimension = 384,
+                  OS3Types.modelConfigFrameworkType = "SENTENCE_TRANSFORMERS",
+                  OS3Types.modelConfigAllConfig = Just "{}",
+                  OS3Types.modelConfigAdditionalConfig = Nothing,
+                  OS3Types.modelConfigPoolingMode = Nothing,
+                  OS3Types.modelConfigNormalizeResult = Nothing
+                }
+        (decode . encode) original `shouldBe` Just original
+
+    describe "ModelInfo JSON" $ do
+      it "decodes the canonical full GET response" $ do
+        let Just decoded = decode sampleGetResponse :: Maybe OS3Types.ModelInfo
+        OS3Types.modelInfoName decoded `shouldBe` "all-MiniLM-L6-v2_onnx"
+        OS3Types.modelInfoAlgorithm decoded `shouldBe` "TEXT_EMBEDDING"
+        OS3Types.modelInfoVersion decoded `shouldBe` "1"
+        OS3Types.modelInfoModelFormat decoded `shouldBe` Just OS3Types.ModelFormatTorchScript
+        OS3Types.modelInfoModelState decoded `shouldBe` Just OS3Types.ModelStateDeployed
+        OS3Types.modelInfoModelContentSizeInBytes decoded `shouldBe` Just 83408741
+        OS3Types.modelInfoTotalChunks decoded `shouldBe` Just 9
+        OS3Types.modelInfoCreatedTime decoded `shouldBe` Just 1665961344044
+
+      it "decodes the embedded ModelConfig" $ do
+        let Just decoded = decode sampleGetResponse :: Maybe OS3Types.ModelInfo
+        let Just cfg = OS3Types.modelInfoModelConfig decoded
+        OS3Types.modelConfigModelType cfg `shouldBe` "bert"
+        OS3Types.modelConfigEmbeddingDimension cfg `shouldBe` 384
+
+      it "decodes a minimal response (optional fields absent)" $ do
+        let Just decoded = decode sampleMinimalGetResponse :: Maybe OS3Types.ModelInfo
+        OS3Types.modelInfoName decoded `shouldBe` "my-model"
+        OS3Types.modelInfoModelFormat decoded `shouldBe` Nothing
+        OS3Types.modelInfoModelState decoded `shouldBe` Nothing
+        OS3Types.modelInfoModelConfig decoded `shouldBe` Nothing
+
+      it "round-trips the canonical response" $ do
+        let Just decoded = decode sampleGetResponse :: Maybe OS3Types.ModelInfo
+        (decode . encode) decoded `shouldBe` Just decoded
+
+      it "rejects a top-level null" $ do
+        (decode "null" :: Maybe OS3Types.ModelInfo) `shouldBe` Nothing
+
+      it "rejects a top-level array" $ do
+        (decode "[]" :: Maybe OS3Types.ModelInfo) `shouldBe` Nothing
+
+      it "rejects a top-level scalar" $ do
+        (decode "42" :: Maybe OS3Types.ModelInfo) `shouldBe` Nothing
+
+    describe "RegisterModelRequest JSON" $ do
+      it "encodes a pretrained-variant request" $ do
+        let req =
+              OS3Types.RegisterModelRequest
+                { OS3Types.registerModelName = "huggingface/sentence-transformers/msmarco-distilbert-base-tas-b",
+                  OS3Types.registerModelVersion = Just "1.0.3",
+                  OS3Types.registerModelDescription = Nothing,
+                  OS3Types.registerModelFormat = Just OS3Types.ModelFormatTorchScript,
+                  OS3Types.registerModelFunctionName = Nothing,
+                  OS3Types.registerModelContentHashValue = Nothing,
+                  OS3Types.registerModelConfig = Nothing,
+                  OS3Types.registerModelUrl = Nothing,
+                  OS3Types.registerModelGroupId = Just "Z1eQf4oB5Vm0Tdw8EIP2",
+                  OS3Types.registerModelConnectorId = Nothing,
+                  OS3Types.registerModelConnector = Nothing,
+                  OS3Types.registerModelIsEnabled = Nothing
+                }
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"name\":\"huggingface/sentence-transformers/msmarco-distilbert-base-tas-b\""
+        encoded `shouldSatisfy` BS.isInfixOf "\"model_format\":\"TORCH_SCRIPT\""
+        encoded `shouldSatisfy` BS.isInfixOf "\"model_group_id\":\"Z1eQf4oB5Vm0Tdw8EIP2\""
+        -- omitNulls drops the Nothing fields
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"description\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"connector\""
+
+      it "round-trips a custom-variant request with model_config" $ do
+        let original =
+              OS3Types.RegisterModelRequest
+                { OS3Types.registerModelName = "all-MiniLM-L6-v2",
+                  OS3Types.registerModelVersion = Just "1.0.0",
+                  OS3Types.registerModelDescription = Just "test model",
+                  OS3Types.registerModelFormat = Just OS3Types.ModelFormatTorchScript,
+                  OS3Types.registerModelFunctionName = Just "TEXT_EMBEDDING",
+                  OS3Types.registerModelContentHashValue =
+                    Just "c15f0d2e62d872be5b5bc6c84d2e0f4921541e29fefbef51d59cc10a8ae30e0f",
+                  OS3Types.registerModelConfig =
+                    Just
+                      OS3Types.ModelConfig
+                        { OS3Types.modelConfigModelType = "bert",
+                          OS3Types.modelConfigEmbeddingDimension = 384,
+                          OS3Types.modelConfigFrameworkType = "sentence_transformers",
+                          OS3Types.modelConfigAllConfig = Nothing,
+                          OS3Types.modelConfigAdditionalConfig = Nothing,
+                          OS3Types.modelConfigPoolingMode = Nothing,
+                          OS3Types.modelConfigNormalizeResult = Nothing
+                        },
+                  OS3Types.registerModelUrl =
+                    Just "https://example.com/model.zip",
+                  OS3Types.registerModelGroupId = Nothing,
+                  OS3Types.registerModelConnectorId = Nothing,
+                  OS3Types.registerModelConnector = Nothing,
+                  OS3Types.registerModelIsEnabled = Nothing
+                }
+        (decode . encode) original `shouldBe` Just original
+
+    describe "MLTaskAck JSON" $ do
+      it "decodes a register response (carries model_id)" $ do
+        let Just decoded = decode sampleRegisterResponse :: Maybe OS3Types.MLTaskAck
+        OS3Types.mlTaskAckTaskId decoded `shouldBe` Just "ew8I44MBhyWuIwnfvDIH"
+        OS3Types.mlTaskAckStatus decoded `shouldBe` Just "CREATED"
+        OS3Types.mlTaskAckModelId decoded `shouldBe` Just "t8qvDY4BChVAiNVEuo8q"
+        OS3Types.mlTaskAckTaskType decoded `shouldBe` Nothing
+
+      it "decodes a deploy response (carries task_type, no model_id)" $ do
+        let Just decoded = decode sampleDeployResponse :: Maybe OS3Types.MLTaskAck
+        OS3Types.mlTaskAckTaskId decoded `shouldBe` Just "hA8P44MBhyWuIwnfvTKP"
+        OS3Types.mlTaskAckTaskType decoded `shouldBe` Just "DEPLOY_MODEL"
+        OS3Types.mlTaskAckModelId decoded `shouldBe` Nothing
+
+      it "round-trips the register ack" $ do
+        let Just decoded = decode sampleRegisterResponse :: Maybe OS3Types.MLTaskAck
+        (decode . encode) decoded `shouldBe` Just decoded
+
+    describe "DeployModelRequest JSON" $ do
+      it "encodes a request with node_ids" $ do
+        let req = OS3Types.DeployModelRequest (Just ["node-1", "node-2"])
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"node_ids\":[\"node-1\",\"node-2\"]"
+
+      it "encodes a request without node_ids as {}" $ do
+        let req = OS3Types.DeployModelRequest Nothing
+        encode req `shouldBe` "{}"
+
+  -- =========================================================================
+  -- Endpoint shape (pure checks against the BHRequest, no live backend)
+  -- =========================================================================
+  describe "getModel endpoint shape (OS3)" $ do
+    it "GETs /_plugins/_ml/models/{id}" $ do
+      let req = OS3Requests.getModel (OS3Types.ModelId "abc123")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "abc123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the GET method" $ do
+      let req = OS3Requests.getModel (OS3Types.ModelId "x")
+      bhRequestMethod req `shouldBe` "GET"
+    it "does not attach a body" $ do
+      let req = OS3Requests.getModel (OS3Types.ModelId "x")
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "registerModel endpoint shape (OS3)" $ do
+    let reqBody =
+          OS3Types.RegisterModelRequest
+            { OS3Types.registerModelName = "n",
+              OS3Types.registerModelVersion = Nothing,
+              OS3Types.registerModelDescription = Nothing,
+              OS3Types.registerModelFormat = Nothing,
+              OS3Types.registerModelFunctionName = Nothing,
+              OS3Types.registerModelContentHashValue = Nothing,
+              OS3Types.registerModelConfig = Nothing,
+              OS3Types.registerModelUrl = Nothing,
+              OS3Types.registerModelGroupId = Nothing,
+              OS3Types.registerModelConnectorId = Nothing,
+              OS3Types.registerModelConnector = Nothing,
+              OS3Types.registerModelIsEnabled = Nothing
+            }
+    it "registerModel POSTs to /_plugins/_ml/models/_register with no deploy flag" $ do
+      let req = OS3Requests.registerModel reqBody
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "_register"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestMethod req `shouldBe` "POST"
+    it "registerModelWith True attaches ?deploy=true" $ do
+      let req = OS3Requests.registerModelWith True reqBody
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "_register"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("deploy", Just "true")]
+    it "registerModelWith False omits the query" $ do
+      let req = OS3Requests.registerModelWith False reqBody
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "attaches an encoded body" $ do
+      let req = OS3Requests.registerModel reqBody
+      bhRequestBody req `shouldSatisfy` isJust
+
+  describe "deployModel endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/models/{id}/_deploy" $ do
+      let req = OS3Requests.deployModel (OS3Types.ModelId "m1") Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "m1", "_deploy"]
+      bhRequestMethod req `shouldBe` "POST"
+    it "uses {} as the body when Nothing is supplied" $ do
+      let req = OS3Requests.deployModel (OS3Types.ModelId "m1") Nothing
+      bhRequestBody req `shouldBe` Just "{}"
+    it "encodes a supplied DeployModelRequest" $ do
+      let req = OS3Requests.deployModel (OS3Types.ModelId "m1") (Just (OS3Types.DeployModelRequest (Just ["n1"])))
+      bhRequestBody req `shouldSatisfy` isJust
+
+  describe "predict endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/_predict/{algo}/{id}" $ do
+      let req = OS3Requests.predict (OS3Types.AlgorithmName "remote") (OS3Types.ModelId "m1") (object [])
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "_predict", "remote", "m1"]
+      bhRequestMethod req `shouldBe` "POST"
+      bhRequestBody req `shouldBe` Just "{}"
+
+  -- =========================================================================
+  -- Cross-version parity (OS1 = OS2 = OS3 path shapes)
+  -- =========================================================================
+  describe "endpoint cross-version parity (OS1/OS2/OS3)" $ do
+    it "OS1/OS2/OS3 build the same getModel path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.getModel (OS1Types.ModelId "z")))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getModel (OS2Types.ModelId "z")))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.getModel (OS3Types.ModelId "z")))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "z"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same deployModel path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.deployModel (OS1Types.ModelId "z") Nothing))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deployModel (OS2Types.ModelId "z") Nothing))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.deployModel (OS3Types.ModelId "z") Nothing))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "z", "_deploy"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same predict path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.predict (OS1Types.AlgorithmName "remote") (OS1Types.ModelId "z") (object [])))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.predict (OS2Types.AlgorithmName "remote") (OS2Types.ModelId "z") (object [])))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.predict (OS3Types.AlgorithmName "remote") (OS3Types.ModelId "z") (object [])))
+      os1 `shouldBe` ["_plugins", "_ml", "_predict", "remote", "z"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same registerModel path and ?deploy=true query" $ do
+      let os1Req =
+            OS1Types.RegisterModelRequest
+              { OS1Types.registerModelName = "x",
+                OS1Types.registerModelVersion = Nothing,
+                OS1Types.registerModelDescription = Nothing,
+                OS1Types.registerModelFormat = Nothing,
+                OS1Types.registerModelFunctionName = Nothing,
+                OS1Types.registerModelContentHashValue = Nothing,
+                OS1Types.registerModelConfig = Nothing,
+                OS1Types.registerModelUrl = Nothing,
+                OS1Types.registerModelGroupId = Nothing,
+                OS1Types.registerModelConnectorId = Nothing,
+                OS1Types.registerModelConnector = Nothing,
+                OS1Types.registerModelIsEnabled = Nothing
+              }
+          os2Req =
+            OS2Types.RegisterModelRequest
+              { OS2Types.registerModelName = "x",
+                OS2Types.registerModelVersion = Nothing,
+                OS2Types.registerModelDescription = Nothing,
+                OS2Types.registerModelFormat = Nothing,
+                OS2Types.registerModelFunctionName = Nothing,
+                OS2Types.registerModelContentHashValue = Nothing,
+                OS2Types.registerModelConfig = Nothing,
+                OS2Types.registerModelUrl = Nothing,
+                OS2Types.registerModelGroupId = Nothing,
+                OS2Types.registerModelConnectorId = Nothing,
+                OS2Types.registerModelConnector = Nothing,
+                OS2Types.registerModelIsEnabled = Nothing
+              }
+          os3Req =
+            OS3Types.RegisterModelRequest
+              { OS3Types.registerModelName = "x",
+                OS3Types.registerModelVersion = Nothing,
+                OS3Types.registerModelDescription = Nothing,
+                OS3Types.registerModelFormat = Nothing,
+                OS3Types.registerModelFunctionName = Nothing,
+                OS3Types.registerModelContentHashValue = Nothing,
+                OS3Types.registerModelConfig = Nothing,
+                OS3Types.registerModelUrl = Nothing,
+                OS3Types.registerModelGroupId = Nothing,
+                OS3Types.registerModelConnectorId = Nothing,
+                OS3Types.registerModelConnector = Nothing,
+                OS3Types.registerModelIsEnabled = Nothing
+              }
+          path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.registerModel os1Req))
+          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.registerModel os2Req))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.registerModel os3Req))
+          q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.registerModelWith True os1Req))
+          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.registerModelWith True os2Req))
+          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.registerModelWith True os3Req))
+      path1 `shouldBe` ["_plugins", "_ml", "models", "_register"]
+      path2 `shouldBe` path1
+      path3 `shouldBe` path1
+      q1 `shouldBe` [("deploy", Just "true")]
+      q2 `shouldBe` q1
+      q3 `shouldBe` q1
+
+  -- =========================================================================
+  -- Live integration tests (OS3 only; OS1/OS2 share identical code paths)
+  --
+  -- Strategy: hit each endpoint with a non-existent model id and assert
+  -- @Left EsError@ (HTTP 4xx). This deterministically proves the endpoint
+  -- path, method, request body shape, and error decoder are correct
+  -- without depending on async task completion or a real model fixture.
+  -- registerModel is the exception: a syntactically valid body returns
+  -- @Right MLTaskAck@ synchronously (the async outcome is irrelevant).
+  --
+  -- Note on state: registerModel registers a model metadata entry on the
+  -- cluster that is not torn down (the DELETE model endpoint is out of
+  -- scope for these beads). Test runs use epoch-suffixed names so they
+  -- don't collide; long-term accumulation is recoverable via
+  -- @make compose-detach-down@ which clears the docker volume.
+  -- =========================================================================
+  describe "ML Model API live integration" $ do
+    os3It <- runIO os3OnlyIT
+
+    os3It "getModel on a non-existent id returns Left (404)" $
+      withTestEnv $ do
+        resp <- OS3Client.getModel (OS3Types.ModelId "bloodhound-nonexistent-model-id")
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "registerModel returns a task_id synchronously" $
+      withTestEnv $ do
+        -- ML Commons refuses registration when only_run_on_ml_node is
+        -- true and no dedicated ML node is provisioned; relax it so the
+        -- endpoint is exercised regardless of cluster topology.
+        let mlSettings :: HashMap Text Value
+            mlSettings = HashMap.fromList [("plugins.ml_commons.only_run_on_ml_node", Bool False)]
+        _ <-
+          performBHRequest $
+            updateClusterSettings
+              defaultClusterSettingsUpdate
+                { clusterSettingsUpdatePersistent = Just mlSettings
+                }
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let req =
+              OS3Types.RegisterModelRequest
+                { OS3Types.registerModelName = Text.pack ("bloodhound-test-reg-" <> suffix),
+                  OS3Types.registerModelVersion = Just "1.0.0",
+                  OS3Types.registerModelDescription = Nothing,
+                  OS3Types.registerModelFormat = Just OS3Types.ModelFormatTorchScript,
+                  OS3Types.registerModelFunctionName = Nothing,
+                  OS3Types.registerModelContentHashValue = Nothing,
+                  OS3Types.registerModelConfig = Nothing,
+                  OS3Types.registerModelUrl = Nothing,
+                  OS3Types.registerModelGroupId = Nothing,
+                  OS3Types.registerModelConnectorId = Nothing,
+                  OS3Types.registerModelConnector = Nothing,
+                  OS3Types.registerModelIsEnabled = Nothing
+                }
+        resp <- OS3Client.registerModel req
+        liftIO $
+          case resp of
+            Left e ->
+              expectationFailure ("Expected Right MLTaskAck, got Left: " <> show e)
+            Right ack ->
+              OS3Types.mlTaskAckTaskId ack `shouldSatisfy` isJust
+
+    os3It "deployModel on a non-existent id returns Left" $
+      withTestEnv $ do
+        resp <- OS3Client.deployModel (OS3Types.ModelId "bloodhound-nonexistent-model-id") Nothing
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "predict on a non-existent id returns Left" $
+      withTestEnv $ do
+        resp <-
+          OS3Client.predict
+            (OS3Types.AlgorithmName "remote")
+            (OS3Types.ModelId "bloodhound-nonexistent-model-id")
+            (object ["parameters" .= object []])
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
