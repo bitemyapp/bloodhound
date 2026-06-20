@@ -15,6 +15,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     putDataStreamLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
+    modifyDataStream,
     eqlSearch,
   )
 where
@@ -264,6 +265,29 @@ deleteDataStreamLifecycle ::
   BHRequest StatusDependant Acknowledged
 deleteDataStreamLifecycle (DataStreamName dsName) =
   delete @StatusDependant ["_data_stream", dsName, "_lifecycle"]
+
+-- | 'modifyDataStream' changes the backing indices of one or more data
+-- streams in a single batched request. The body carries a list of
+-- 'ModifyDataStreamAction's (add\/remove backing index); each action
+-- references its own 'DataStreamName', so the path carries no stream
+-- name. Returns 'Acknowledged' on success.
+--
+-- Referencing a non-existent data stream, or adding\/removing an index
+-- that is not eligible, fails with an HTTP error (hence
+-- 'StatusDependant'), surfaced as an 'EsError'. An empty actions list
+-- is rejected by the server.
+--
+-- Requires Elasticsearch >= 7.16. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+modifyDataStream ::
+  ModifyDataStreamRequest ->
+  BHRequest StatusDependant Acknowledged
+modifyDataStream req =
+  post @StatusDependant ["_data_stream", "_modify"] (encode req)
 
 -- $eql
 --

@@ -23,6 +23,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     putDataStreamLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
+    modifyDataStream,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -409,3 +410,17 @@ deleteDataStreamLifecycle ::
   DataStreamName ->
   m Acknowledged
 deleteDataStreamLifecycle = performBHRequest . Requests7.deleteDataStreamLifecycle
+
+-- | 'modifyDataStream' changes the backing indices of one or more data
+-- streams (batched add\/remove backing index). Referencing a
+-- non-existent stream or an ineligible index surfaces as an 'EsError'.
+-- The wire format is identical to ES7, so the ES7 request builder is
+-- reused verbatim.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+modifyDataStream ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ModifyDataStreamRequest ->
+  m Acknowledged
+modifyDataStream = performBHRequest . Requests7.modifyDataStream

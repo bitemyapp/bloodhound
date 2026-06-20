@@ -597,3 +597,128 @@ spec = describe "Data Streams API" $ do
           Just firstLifecycle = dataStreamLifecycleInfoLifecycle firstStream
       dataStreamLifecycleEnabled firstLifecycle `shouldBe` Just True
       dataStreamLifecycleDataRetention firstLifecycle `shouldBe` Just "7d"
+  -- ============================================================
+  -- Modify data stream (POST /_data_stream/_modify, ES 7.16+)
+  -- ============================================================
+
+  describe "ModifyDataStreamAction JSON" $ do
+    it "decodes an add_backing_index action" $ do
+      let decoded = decode "{ \"add_backing_index\": { \"data_stream\": \"logs\", \"index\": \".ds-logs-000001\" } }" :: Maybe ModifyDataStreamAction
+      case decoded of
+        Just (AddBackingIndex (DataStreamName "logs") _) -> pure ()
+        other -> expectationFailure ("expected AddBackingIndex, got " <> show other)
+
+    it "decodes a remove_backing_index action" $ do
+      let decoded = decode "{ \"remove_backing_index\": { \"data_stream\": \"logs\", \"index\": \".ds-logs-000001\" } }" :: Maybe ModifyDataStreamAction
+      case decoded of
+        Just (RemoveBackingIndex (DataStreamName "logs") _) -> pure ()
+        other -> expectationFailure ("expected RemoveBackingIndex, got " <> show other)
+
+    it "round-trips add_backing_index through ToJSON/FromJSON" $ do
+      let value = AddBackingIndex (DataStreamName "s") [qqIndexName|i|]
+      (decode . encode) value `shouldBe` Just value
+
+    it "round-trips remove_backing_index through ToJSON/FromJSON" $ do
+      let value = RemoveBackingIndex (DataStreamName "s") [qqIndexName|i|]
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes add_backing_index as a single-key object with nested target" $ do
+      let value = AddBackingIndex (DataStreamName "s") [qqIndexName|i|]
+      encode value `shouldBe` "{\"add_backing_index\":{\"data_stream\":\"s\",\"index\":\"i\"}}"
+
+    it "encodes remove_backing_index as a single-key object with nested target" $ do
+      let value = RemoveBackingIndex (DataStreamName "s") [qqIndexName|i|]
+      encode value `shouldBe` "{\"remove_backing_index\":{\"data_stream\":\"s\",\"index\":\"i\"}}"
+
+    it "decodes the verbatim ES docs add_backing_index target (dot-prefixed index name)" $ do
+      -- From the official curl example at
+      -- https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-modify-data-stream
+      let decoded = decode "{ \"add_backing_index\": { \"data_stream\": \"my-data-stream\", \"index\": \".ds-my-data-stream-2023.07.26-000001-downsample\" } }" :: Maybe ModifyDataStreamAction
+      case decoded of
+        Just (AddBackingIndex (DataStreamName "my-data-stream") ix)
+          | unIndexName ix == ".ds-my-data-stream-2023.07.26-000001-downsample" -> pure ()
+        other -> expectationFailure ("verbatim add_backing_index did not decode, got " <> show other)
+
+    it "rejects an action with no discriminator key" $ do
+      let decoded = decode "{ \"data_stream\": \"s\", \"index\": \"i\" }" :: Maybe ModifyDataStreamAction
+      decoded `shouldBe` Nothing
+
+    it "rejects a non-object action" $ do
+      let decoded = decode "[]" :: Maybe ModifyDataStreamAction
+      decoded `shouldBe` Nothing
+
+    it "rejects an action whose target is missing 'index'" $ do
+      let decoded = decode "{ \"add_backing_index\": { \"data_stream\": \"s\" } }" :: Maybe ModifyDataStreamAction
+      decoded `shouldBe` Nothing
+
+    it "rejects an action carrying both discriminator keys (server-side they are mutually exclusive)" $ do
+      let both =
+            decode
+              "{ \"add_backing_index\": { \"data_stream\": \"a\", \"index\": \"x\" }, \"remove_backing_index\": { \"data_stream\": \"r\", \"index\": \"y\" } }" ::
+              Maybe ModifyDataStreamAction
+      both `shouldBe` Nothing
+
+  describe "ModifyDataStreamRequest JSON" $ do
+    it "decodes a request with multiple actions" $ do
+      let payload =
+            "{ \"actions\": ["
+              <> "  { \"remove_backing_index\": { \"data_stream\": \"my-data-stream\", \"index\": \".ds-my-data-stream-2023.07.26-000001\" } },"
+              <> "  { \"add_backing_index\": { \"data_stream\": \"my-data-stream\", \"index\": \".ds-my-data-stream-2023.07.26-000001-downsample\" } } ] }"
+          decoded = decode payload :: Maybe ModifyDataStreamRequest
+      length . modifyDataStreamActions <$> decoded `shouldBe` Just 2
+
+    it "decodes an empty actions array as the empty list" $ do
+      let decoded = decode "{ \"actions\": [] }" :: Maybe ModifyDataStreamRequest
+      (modifyDataStreamActions <$> decoded) `shouldBe` Just []
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value = ModifyDataStreamRequest [AddBackingIndex (DataStreamName "s") [qqIndexName|i|]]
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes the two-action example verbatim from the ES docs curl" $ do
+      -- The IndexName constructor is not exported, so build the request via
+      -- 'decode' of the verbatim docs payload (which goes through
+      -- mkIndexNameSystem and accepts the dot-prefixed backing-index names),
+      -- then assert that re-encoding reproduces the exact byte-for-byte body.
+      let payload =
+            "{ \"actions\": ["
+              <> "  { \"remove_backing_index\": { \"data_stream\": \"my-data-stream\", \"index\": \".ds-my-data-stream-2023.07.26-000001\" } },"
+              <> "  { \"add_backing_index\": { \"data_stream\": \"my-data-stream\", \"index\": \".ds-my-data-stream-2023.07.26-000001-downsample\" } } ] }"
+          Just value = decode payload :: Maybe ModifyDataStreamRequest
+      encode value
+        `shouldBe` "{\"actions\":[{\"remove_backing_index\":{\"data_stream\":\"my-data-stream\",\"index\":\".ds-my-data-stream-2023.07.26-000001\"}},{\"add_backing_index\":{\"data_stream\":\"my-data-stream\",\"index\":\".ds-my-data-stream-2023.07.26-000001-downsample\"}}]}"
+
+    it "rejects a request missing the actions field" $ do
+      let decoded = decode "{}" :: Maybe ModifyDataStreamRequest
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe ModifyDataStreamRequest
+      decoded `shouldBe` Nothing
+
+  describe "modifyDataStream endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "POSTs /_data_stream/_modify with no stream name in the path" $ do
+      let req = ES7.modifyDataStream (ModifyDataStreamRequest [AddBackingIndex (DataStreamName "logs") [qqIndexName|logs-000001|]])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_modify"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = ES7.modifyDataStream (ModifyDataStreamRequest [RemoveBackingIndex (DataStreamName "logs") [qqIndexName|logs-000001|]])
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "sends the encoded ModifyDataStreamRequest as the body" $ do
+      let req = ES7.modifyDataStream (ModifyDataStreamRequest [AddBackingIndex (DataStreamName "logs") [qqIndexName|logs-000001|]])
+      bhRequestBody req `shouldBe` Just "{\"actions\":[{\"add_backing_index\":{\"data_stream\":\"logs\",\"index\":\"logs-000001\"}}]}"
+
+    it "sends a multi-action body when given multiple actions" $ do
+      let req =
+            ES7.modifyDataStream
+              ( ModifyDataStreamRequest
+                  [ RemoveBackingIndex (DataStreamName "a") [qqIndexName|ds-a-000001|],
+                    AddBackingIndex (DataStreamName "b") [qqIndexName|ds-b-000001|]
+                  ]
+              )
+      bhRequestBody req
+        `shouldBe` Just
+          "{\"actions\":[{\"remove_backing_index\":{\"data_stream\":\"a\",\"index\":\"ds-a-000001\"}},{\"add_backing_index\":{\"data_stream\":\"b\",\"index\":\"ds-b-000001\"}}]}"

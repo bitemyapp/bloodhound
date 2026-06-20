@@ -24,7 +24,7 @@
 -- "Database.Bloodhound.ElasticSearch8.Types" and
 -- "Database.Bloodhound.ElasticSearch9.Types". Full Data Streams API
 -- coverage (PUT, POST, HEAD, DELETE, _stats, _migrate, _promote,
--- lifecycle) is tracked in bead @bloodhound-ief@.
+-- lifecycle, _modify) is tracked in bead @bloodhound-ief@.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
   ( DataStreamName (..),
     DataStream (..),
@@ -41,6 +41,8 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     DataStreamLifecycleInfo (..),
     DataStreamGlobalRetention (..),
     GetDataStreamLifecyclesResponse (..),
+    ModifyDataStreamAction (..),
+    ModifyDataStreamRequest (..),
     dataStreamNameLens,
     dataStreamTimestampFieldLens,
     dataStreamIndicesLens,
@@ -74,6 +76,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamGlobalRetentionMaxRetentionLens,
     dataStreamGlobalRetentionDefaultRetentionLens,
     dataStreamLifecyclesGlobalRetentionLens,
+    modifyDataStreamActionsLens,
   )
 where
 
@@ -534,3 +537,74 @@ dataStreamGlobalRetentionDefaultRetentionLens = lens dataStreamGlobalRetentionDe
 
 dataStreamLifecyclesGlobalRetentionLens :: Lens' GetDataStreamLifecyclesResponse (Maybe DataStreamGlobalRetention)
 dataStreamLifecyclesGlobalRetentionLens = lens dataStreamLifecyclesGlobalRetention (\x y -> x {dataStreamLifecyclesGlobalRetention = y})
+
+-- $modifyDataStream
+--
+-- /Modify data stream/ (ES 7.16+) changes the backing indices of one or
+-- more data streams in a single batched request. The wire format is
+-- identical across ES 7.x, 8.x and 9.x, so the request builder lives
+-- in "Database.Bloodhound.ElasticSearch7.Requests" and is re-exported
+-- by the ES8 and ES9 client modules.
+
+-- | One action inside a 'ModifyDataStreamRequest'. Each action
+-- references a single ('DataStreamName', 'IndexName') pair: either
+-- adding an existing index as a backing index for the named stream, or
+-- removing a backing index from it.
+--
+-- Per the ES docs, adding indices with @add_backing_index@ can
+-- potentially result in improper data stream behavior; this is
+-- considered an expert-level API.
+data ModifyDataStreamAction
+  = AddBackingIndex DataStreamName IndexName
+  | RemoveBackingIndex DataStreamName IndexName
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON ModifyDataStreamAction where
+  parseJSON = withObject "ModifyDataStreamAction" $ \o -> do
+    mAdd <- o .:? "add_backing_index"
+    mRem <- o .:? "remove_backing_index"
+    case (mAdd, mRem) of
+      (Just _, Just _) ->
+        fail
+          "Invalid ModifyDataStreamAction: 'add_backing_index' and 'remove_backing_index' are mutually exclusive"
+      (Just innerVal, Nothing) -> inner AddBackingIndex innerVal
+      (Nothing, Just innerVal) -> inner RemoveBackingIndex innerVal
+      (Nothing, Nothing) ->
+        fail
+          "Invalid ModifyDataStreamAction (expected exactly one of 'add_backing_index' or 'remove_backing_index')"
+    where
+      inner ctor = withObject "ModifyDataStreamAction target" $ \t ->
+        ctor <$> t .: "data_stream" <*> t .: "index"
+
+instance ToJSON ModifyDataStreamAction where
+  toJSON (AddBackingIndex dsName ixName) =
+    object
+      [ "add_backing_index"
+          .= object ["data_stream" .= dsName, "index" .= ixName]
+      ]
+  toJSON (RemoveBackingIndex dsName ixName) =
+    object
+      [ "remove_backing_index"
+          .= object ["data_stream" .= dsName, "index" .= ixName]
+      ]
+
+-- | Request body for @POST /_data_stream/_modify@ (see
+-- 'Database.Bloodhound.ElasticSearch7.Client.modifyDataStream'). Wraps
+-- a list of 'ModifyDataStreamAction's. ES evaluates the actions
+-- atomically and in order; an empty list is rejected by the server
+-- (surfaced as an 'EsError' via 'StatusDependant').
+newtype ModifyDataStreamRequest = ModifyDataStreamRequest
+  { modifyDataStreamActions :: [ModifyDataStreamAction]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON ModifyDataStreamRequest where
+  parseJSON = withObject "ModifyDataStreamRequest" $ \o ->
+    ModifyDataStreamRequest <$> o .: "actions"
+
+instance ToJSON ModifyDataStreamRequest where
+  toJSON (ModifyDataStreamRequest actions) =
+    object ["actions" .= actions]
+
+modifyDataStreamActionsLens :: Lens' ModifyDataStreamRequest [ModifyDataStreamAction]
+modifyDataStreamActionsLens = lens modifyDataStreamActions (\x y -> x {modifyDataStreamActions = y})

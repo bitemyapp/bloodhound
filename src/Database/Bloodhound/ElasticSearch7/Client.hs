@@ -17,6 +17,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     putDataStreamLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
+    modifyDataStream,
     eqlSearch,
   )
 where
@@ -247,6 +248,20 @@ deleteDataStreamLifecycle ::
   DataStreamName ->
   m Acknowledged
 deleteDataStreamLifecycle = performBHRequest . Requests.deleteDataStreamLifecycle
+
+-- | 'modifyDataStream' changes the backing indices of one or more data
+-- streams (batched add\/remove backing index). Referencing a
+-- non-existent stream or an ineligible index surfaces as an 'EsError'.
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+modifyDataStream ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  ModifyDataStreamRequest ->
+  m Acknowledged
+modifyDataStream = performBHRequest . Requests.modifyDataStream
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch >= 7.10). The result is
