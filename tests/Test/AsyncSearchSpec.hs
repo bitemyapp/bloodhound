@@ -51,6 +51,30 @@ sampleCompletedResponse =
   \  \"aggregations\": {\"by_user\": {\"doc_count_error_upper_bound\": 0, \"sum_other_doc_count\": 0, \"buckets\": []}}\
   \}"
 
+-- | Fixture mimicking the body returned by @GET /_async_search/status/{id}@
+-- while the search is still running: only the running\/partial flags and
+-- the two scheduling timestamps, no @id@, @took@, @_shards@, @hits@ or
+-- @aggregations@. Adapted from
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search-status>.
+sampleRunningStatusResponse :: LBS.ByteString
+sampleRunningStatusResponse =
+  "{\
+  \  \"is_running\": true,\
+  \  \"is_partial\": true,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000\
+  \}"
+
+-- | Fixture mimicking the status body once the async search has completed.
+sampleCompletedStatusResponse :: LBS.ByteString
+sampleCompletedStatusResponse =
+  "{\
+  \  \"is_running\": false,\
+  \  \"is_partial\": false,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000\
+  \}"
+
 spec :: Spec
 spec = describe "Async Search API" $ do
   describe "deleteAsyncSearch endpoint shape" $ do
@@ -83,6 +107,73 @@ spec = describe "Async Search API" $ do
     it "keeps the id as a single opaque path segment" $ do
       let req = Common.getAsyncSearch @Value (AsyncSearchId "Fm_==_RxD_123")
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "Fm_==_RxD_123"]
+
+  describe "getAsyncSearchStatus endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "GETs /_async_search/status/{id} when given an AsyncSearchId" $ do
+      let req = Common.getAsyncSearchStatus (AsyncSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "status", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses GET and attaches no body" $ do
+      let req = Common.getAsyncSearchStatus (AsyncSearchId "FmRleEct")
+      bhRequestMethod req `shouldBe` "GET"
+      bhRequestBody req `shouldBe` Nothing
+
+    it "uses a distinct id in the path when given a different AsyncSearchId" $ do
+      let req = Common.getAsyncSearchStatus (AsyncSearchId "other-id")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "status", "other-id"]
+
+    it "keeps the id as a single opaque path segment" $ do
+      let req = Common.getAsyncSearchStatus (AsyncSearchId "Fm_==_RxD_123")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_async_search", "status", "Fm_==_RxD_123"]
+
+  describe "getAsyncSearchStatus (live)" $ do
+    it' <- runIO esOnlyIT
+    it' "surfaces a server error for a non-existent async search id" $
+      withTestEnv $ do
+        -- ES rejects malformed ids with 400 (it validates the id format)
+        -- rather than 404, so we only assert that an EsError is surfaced
+        -- and no bogus status is returned.
+        result <-
+          tryEsError
+            ( performBHRequest $
+                Common.getAsyncSearchStatus
+                  (AsyncSearchId "bloodhound-no-such-async-search-04f-5-1-3")
+            )
+        case result of
+          Left _err -> pure ()
+          Right r ->
+            liftIO $
+              expectationFailure $
+                "expected EsError for missing async search, got: " <> show r
+
+  describe "AsyncSearchStatus JSON" $ do
+    it "decodes a running status body (no timing fields omitted here)" $ do
+      let Just (decoded :: AsyncSearchStatus) = decode sampleRunningStatusResponse
+      asyncSearchStatusIsRunning decoded `shouldBe` True
+      asyncSearchStatusIsPartial decoded `shouldBe` True
+      asyncSearchStatusStartTimeInMillis decoded `shouldBe` Just 1584726301000
+      asyncSearchStatusExpirationTimeInMillis decoded `shouldBe` Just 1584812701000
+
+    it "decodes a completed status body" $ do
+      let Just (decoded :: AsyncSearchStatus) = decode sampleCompletedStatusResponse
+      asyncSearchStatusIsRunning decoded `shouldBe` False
+      asyncSearchStatusIsPartial decoded `shouldBe` False
+
+    it "decodes an empty {} response with the documented defaults" $ do
+      -- is_running defaults to False and is_partial to True, mirroring the
+      -- AsyncSearchResult FromJSON. The two timing fields stay at Nothing.
+      let Just (decoded :: AsyncSearchStatus) = decode "{}"
+      asyncSearchStatusIsRunning decoded `shouldBe` False
+      asyncSearchStatusIsPartial decoded `shouldBe` True
+      asyncSearchStatusStartTimeInMillis decoded `shouldBe` Nothing
+      asyncSearchStatusExpirationTimeInMillis decoded `shouldBe` Nothing
+
+    it "tolerates unknown extra fields in the body" $ do
+      let Just (decoded :: AsyncSearchStatus) =
+            decode "{ \"is_running\": true, \"future_field\": \"whatever\" }"
+      asyncSearchStatusIsRunning decoded `shouldBe` True
 
   describe "getAsyncSearch (live)" $ do
     it' <- runIO esOnlyIT

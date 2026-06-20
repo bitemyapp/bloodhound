@@ -6,9 +6,9 @@
 --
 -- Defines the request and response shapes for the ES Async Search API
 -- (@POST \/_async_search@, @GET /_async_search/{id}@,
--- @DELETE /_async_search/{id}@). Async Search ships in Elasticsearch 7.7
--- and later (ES7\/ES8\/ES9 share the same surface), which is why these
--- types live in the Common layer.
+-- @GET /_async_search/status/{id}@, @DELETE /_async_search/{id}@). Async
+-- Search ships in Elasticsearch 7.7 and later (ES7\/ES8\/ES9 share the
+-- same surface), which is why these types live in the Common layer.
 --
 -- An async search response is shaped like a regular 'SearchResult' with
 -- three extra scheduling fields (@id@, @is_running@, @is_partial@) and a
@@ -21,6 +21,7 @@
 module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
   ( AsyncSearchId (..),
     AsyncSearchResult (..),
+    AsyncSearchStatus (..),
 
     -- * Optics
     asyncSearchIdLens,
@@ -35,6 +36,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     asyncSearchResultShardsLens,
     asyncSearchResultHitsLens,
     asyncSearchResultAggregationsLens,
+    asyncSearchStatusIsRunningLens,
+    asyncSearchStatusIsPartialLens,
+    asyncSearchStatusStartTimeInMillisLens,
+    asyncSearchStatusExpirationTimeInMillisLens,
   )
 where
 
@@ -136,3 +141,46 @@ asyncSearchResultHitsLens =
 asyncSearchResultAggregationsLens :: Lens' (AsyncSearchResult a) (Maybe AggregationResults)
 asyncSearchResultAggregationsLens =
   lens asyncSearchAggregations (\x y -> x {asyncSearchAggregations = y})
+
+-- | The response shape returned by @GET /_async_search/status/{id}@. The
+-- status endpoint reports only whether the search is running or partial
+-- and the timing fields ES uses for retention — it omits the @id@,
+-- @took@, @timed_out@, @num_reduce_phases@, @_shards@, @hits@ and
+-- @aggregations@ fields that the full 'AsyncSearchResult' carries.
+-- Reusing 'AsyncSearchResult' directly would mislead callers into
+-- expecting @Nothing@ on fields ES never returns here, so the status
+-- endpoint has its own narrower type.
+data AsyncSearchStatus = AsyncSearchStatus
+  { asyncSearchStatusIsRunning :: Bool,
+    asyncSearchStatusIsPartial :: Bool,
+    asyncSearchStatusStartTimeInMillis :: Maybe Int,
+    asyncSearchStatusExpirationTimeInMillis :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AsyncSearchStatus where
+  parseJSON = withObject "AsyncSearchStatus" $ \v ->
+    AsyncSearchStatus
+      <$> v .:? "is_running" .!= False
+      <*> v .:? "is_partial" .!= True
+      <*> v .:? "start_time_in_millis"
+      <*> v .:? "expiration_time_in_millis"
+
+-- Note: no 'ToJSON' instance, by precedent with 'AsyncSearchResult' —
+-- response types are decode-only.
+
+asyncSearchStatusIsRunningLens :: Lens' AsyncSearchStatus Bool
+asyncSearchStatusIsRunningLens =
+  lens asyncSearchStatusIsRunning (\x y -> x {asyncSearchStatusIsRunning = y})
+
+asyncSearchStatusIsPartialLens :: Lens' AsyncSearchStatus Bool
+asyncSearchStatusIsPartialLens =
+  lens asyncSearchStatusIsPartial (\x y -> x {asyncSearchStatusIsPartial = y})
+
+asyncSearchStatusStartTimeInMillisLens :: Lens' AsyncSearchStatus (Maybe Int)
+asyncSearchStatusStartTimeInMillisLens =
+  lens asyncSearchStatusStartTimeInMillis (\x y -> x {asyncSearchStatusStartTimeInMillis = y})
+
+asyncSearchStatusExpirationTimeInMillisLens :: Lens' AsyncSearchStatus (Maybe Int)
+asyncSearchStatusExpirationTimeInMillisLens =
+  lens asyncSearchStatusExpirationTimeInMillis (\x y -> x {asyncSearchStatusExpirationTimeInMillis = y})

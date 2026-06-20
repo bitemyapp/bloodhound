@@ -153,6 +153,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Async Search
     getAsyncSearch,
+    getAsyncSearchStatus,
 
     -- ** Nodes
     getNodesInfo,
@@ -2192,6 +2193,22 @@ getAsyncSearch ::
   BHRequest StatusDependant (AsyncSearchResult a)
 getAsyncSearch (AsyncSearchId searchId) =
   get ["_async_search", searchId]
+
+-- | 'getAsyncSearchStatus' reports only the running\/partial state and
+-- scheduling times for an async search — /not/ the partial or final
+-- results. Maps to @GET /_async_search/status/{id}@ and returns the
+-- narrower 'AsyncSearchStatus' shape (no @hits@, @aggregations@, ...).
+--
+-- Useful when polling for completion without paying the cost of
+-- materialising the result set on each call.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search-status>.
+getAsyncSearchStatus ::
+  AsyncSearchId ->
+  BHRequest StatusDependant AsyncSearchStatus
+getAsyncSearchStatus (AsyncSearchId searchId) =
+  get ["_async_search", "status", searchId]
 
 -- $ilm
 --

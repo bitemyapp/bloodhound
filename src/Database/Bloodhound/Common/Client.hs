@@ -189,6 +189,7 @@ module Database.Bloodhound.Common.Client
 
     -- ** Async Search
     getAsyncSearch,
+    getAsyncSearchStatus,
 
     -- ** Nodes
     getNodesInfo,
@@ -237,6 +238,7 @@ module Database.Bloodhound.Common.Client
     submitAsyncSearch,
     AsyncSearchId (..),
     AsyncSearchResult (..),
+    AsyncSearchStatus (..),
 
     -- ** Request Utilities
     Requests.encodeBulkOperations,
@@ -1249,6 +1251,15 @@ listTasks = performBHRequest . Requests.listTasks
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search>.
 getAsyncSearch :: (MonadBH m, FromJSON a) => AsyncSearchId -> m (AsyncSearchResult a)
 getAsyncSearch = performBHRequest . Requests.getAsyncSearch
+
+-- | 'getAsyncSearchStatus' reports only the running\/partial state (and
+-- scheduling times) for an async search, without transferring the result
+-- set. Maps to @GET /_async_search/status/{id}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search-status>.
+getAsyncSearchStatus :: (MonadBH m) => AsyncSearchId -> m AsyncSearchStatus
+getAsyncSearchStatus = performBHRequest . Requests.getAsyncSearchStatus
 
 -- | 'getILMPolicy' lists ILM policies.
 --
