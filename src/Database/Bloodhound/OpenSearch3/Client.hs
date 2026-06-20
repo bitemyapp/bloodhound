@@ -12,6 +12,7 @@ module Database.Bloodhound.OpenSearch3.Client
     neuralSearchByIndex,
     getNeuralStats,
     warmupNeuralIndex,
+    clearNeuralCache,
     getKnnStats,
     getMLStats,
     getModel,
@@ -180,6 +181,19 @@ warmupNeuralIndex ::
   IndexName ->
   m Acknowledged
 warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
+
+-- | 'clearNeuralCache' clears the Neural Search plugin's request cache for
+-- a single index (@POST /_plugins/_neural/clear_cache/{index}@). The
+-- endpoint carries no body and returns the standard 'Acknowledged'
+-- envelope on success.
+--
+-- For more information see
+-- <https://github.com/opensearch-project/neural-search>.
+clearNeuralCache ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m Acknowledged
+clearNeuralCache = performBHRequest . Requests.clearNeuralCache
 
 -- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
