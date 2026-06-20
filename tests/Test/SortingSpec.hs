@@ -45,7 +45,8 @@ spec =
                   storedFields = Nothing,
                   runtimeMappings = Nothing,
                   rescore = Nothing,
-                  collapse = Nothing
+                  collapse = Nothing,
+                  retriever = Nothing
                 }
         result <- searchTweets search
         let myTweet = result >>= grabFirst

@@ -48,7 +48,8 @@ spec =
                   storedFields = Nothing,
                   runtimeMappings = Nothing,
                   rescore = Nothing,
-                  collapse = Nothing
+                  collapse = Nothing,
+                  retriever = Nothing
                 }
         when (majorVersion == 2) $
           liftIO $
