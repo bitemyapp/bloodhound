@@ -185,7 +185,9 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Reindex
     reindex,
+    reindexWith,
     reindexAsync,
+    reindexAsyncWith,
 
     -- *** Task
     getTask,
@@ -2778,16 +2780,48 @@ analyzeText mIndex req =
 reindex ::
   ReindexRequest ->
   BHRequest StatusDependant ReindexResponse
-reindex req =
-  post ["_reindex"] (encode req)
+reindex = reindexWith defaultReindexOptions
+
+-- | Like 'reindex' but accepts 'ReindexOptions' carrying the URI-level
+-- parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
+-- 'defaultReindexOptions' makes this byte-for-byte equivalent to
+-- 'reindex'.
+reindexWith ::
+  ReindexOptions ->
+  ReindexRequest ->
+  BHRequest StatusDependant ReindexResponse
+reindexWith opts req =
+  post endpoint (encode req)
+  where
+    endpoint = ["_reindex"] `withQueries` reindexOptionsParams opts
 
 reindexAsync ::
   ReindexRequest ->
   BHRequest StatusDependant TaskNodeId
-reindexAsync req =
+reindexAsync = reindexAsyncWith defaultReindexOptions
+
+-- | Like 'reindexAsync' but accepts 'ReindexOptions' carrying the
+-- URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
+-- 'defaultReindexOptions' makes this byte-for-byte equivalent to
+-- 'reindexAsync'. @wait_for_completion=false@ is always appended
+-- (overriding any value the caller might supply via a future option),
+-- because this entry point is defined to return immediately with the
+-- 'TaskNodeId' of the background task — synchronous callers should use
+-- 'reindexWith' instead.
+reindexAsyncWith ::
+  ReindexOptions ->
+  ReindexRequest ->
+  BHRequest StatusDependant TaskNodeId
+reindexAsyncWith opts req =
   post endpoint (encode req)
   where
-    endpoint = ["_reindex"] `withQueries` [("wait_for_completion", Just "false")]
+    endpoint =
+      ["_reindex"]
+        `withQueries` ( reindexOptionsParams opts
+                          <> [("wait_for_completion", Just "false")]
+                      )
 
 getTask ::
   (FromJSON a) =>

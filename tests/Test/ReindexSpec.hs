@@ -35,6 +35,23 @@ spec =
       liftIO $
         (map hitSource (hits (searchHits searchResult))) `shouldBe` [Just exampleTweet]
 
+    it "reindexWith forwards slices/max_docs URI params and reindexes synchronously" $ withTestEnv $ do
+      -- Seed the source with two distinct documents so rioMaxDocs has
+      -- something to cap. (insertData resets the index each call, so
+      -- use insertTweetWithDocId for the second insertion.)
+      _ <- insertData
+      _ <- insertTweetWithDocId (exampleTweetWithAge 99) "2"
+      let newIndex = [qqIndexName|bloodhound-tests-twitter-index-1-reindexed|]
+          opts = defaultReindexOptions {rioSlices = Just SlicesAuto, rioMaxDocs = Just 1}
+      _ <- tryPerformBHRequest $ deleteIndex newIndex
+      _ <- performBHRequest $ createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) newIndex
+      _ <- assertRight =<< tryPerformBHRequest (reindexWith opts $ mkReindexRequest testIndex newIndex)
+      _ <- performBHRequest $ refreshIndex newIndex
+      searchResult <- assertRight =<< tryPerformBHRequest (searchByIndex @Tweet newIndex (mkSearch Nothing Nothing))
+      -- rioMaxDocs = 1 caps the destination to one document even though
+      -- the source has two.
+      liftIO $ length (hits (searchHits searchResult)) `shouldBe` 1
+
 assertRight :: (Show a, MonadFail m) => Either a b -> m b
 assertRight (Left x) = fail $ "Expected Right, got Left: " <> show x
 assertRight (Right x) = pure x

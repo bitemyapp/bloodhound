@@ -236,7 +236,12 @@ module Database.Bloodhound.Common.Client
 
     -- *** Reindex
     reindex,
+    reindexWith,
     reindexAsync,
+    reindexAsyncWith,
+    ReindexOptions (..),
+    defaultReindexOptions,
+    reindexOptionsParams,
 
     -- *** Task
     getTask,
@@ -1617,8 +1622,22 @@ getFieldCapsWith mIndices opts req =
 reindex :: (MonadBH m) => ReindexRequest -> m ReindexResponse
 reindex = performBHRequest . Requests.reindex
 
+-- | Like 'reindex' but accepts 'ReindexOptions' carrying the URI-level
+-- parameters documented for @POST /_reindex@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params>).
+-- Pass 'defaultReindexOptions' to reproduce the legacy behaviour.
+reindexWith :: (MonadBH m) => ReindexOptions -> ReindexRequest -> m ReindexResponse
+reindexWith opts = performBHRequest . Requests.reindexWith opts
+
 reindexAsync :: (MonadBH m) => ReindexRequest -> m TaskNodeId
 reindexAsync = performBHRequest . Requests.reindexAsync
+
+-- | Like 'reindexAsync' but accepts 'ReindexOptions' carrying the
+-- URI-level parameters documented for @POST /_reindex@. @wait_for_completion=false@
+-- is always appended; pass 'defaultReindexOptions' to reproduce the
+-- legacy behaviour.
+reindexAsyncWith :: (MonadBH m) => ReindexOptions -> ReindexRequest -> m TaskNodeId
+reindexAsyncWith opts = performBHRequest . Requests.reindexAsyncWith opts
 
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
