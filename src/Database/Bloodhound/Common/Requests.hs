@@ -40,6 +40,7 @@ module Database.Bloodhound.Common.Requests
     closeIndexWith,
     listIndices,
     catIndices,
+    catIndicesWith,
     waitForYellowIndex,
     rolloverIndex,
     resolveIndex,
@@ -1253,6 +1254,21 @@ instance FromJSON ListedIndexNameWithCount where
     withObject "ListedIndexNameWithCount" $ \o -> do
       xs <- (,) <$> o .: "index" <*> o .: "docs.count"
       return $ ListedIndexNameWithCount xs
+
+-- | 'catIndicesWith' is the fully-parameterised form of 'catIndices'.
+-- Every URI parameter accepted by @GET /_cat/indices@ is exposed via
+-- 'CatIndicesOptions'; pass 'defaultCatIndicesOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatIndicesRow' per index, with every default column
+-- typed (including 'Bytes'\/'CatBytesSize' for @store.size@) and any
+-- future columns preserved verbatim in 'cirOther'.
+--
+-- See 'catIndicesOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-indices.html>
+-- for the upstream documentation.
+catIndicesWith :: CatIndicesOptions -> BHRequest StatusDependant [CatIndicesRow]
+catIndicesWith opts =
+  get $ ["_cat", "indices"] `withQueries` catIndicesOptionsParams opts
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at

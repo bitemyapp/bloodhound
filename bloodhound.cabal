@@ -63,6 +63,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Analyze
       Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
+      Database.Bloodhound.Internal.Versions.Common.Types.Cat
       Database.Bloodhound.Internal.Versions.Common.Types.Cluster
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterState
@@ -164,6 +165,7 @@ test-suite bloodhound-tests
       Test.AnalyzeSpec
       Test.AsyncSearchSpec
       Test.BulkAPISpec
+      Test.CatSpec
       Test.CountSpec
       Test.DocumentOptionsSpec
       Test.DocumentsSpec

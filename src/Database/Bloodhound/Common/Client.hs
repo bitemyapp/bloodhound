@@ -61,6 +61,7 @@ module Database.Bloodhound.Common.Client
     defaultOpenCloseIndexOptions,
     listIndices,
     catIndices,
+    catIndicesWith,
     waitForYellowIndex,
     rolloverIndex,
     RolloverConditions (..),
@@ -854,6 +855,13 @@ listIndices = performBHRequest $ Requests.listIndices
 -- | 'catIndices' returns a list of all index names on a given 'Server' as well as their doc counts
 catIndices :: (MonadBH m) => m [(IndexName, Int)]
 catIndices = performBHRequest $ Requests.catIndices
+
+-- | 'catIndicesWith' is the fully-parameterised form of 'catIndices'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatIndicesOptions'
+-- for the available parameters.
+catIndicesWith :: (MonadBH m) => CatIndicesOptions -> m [CatIndicesRow]
+catIndicesWith = performBHRequest . Requests.catIndicesWith
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at
