@@ -78,6 +78,7 @@ module Database.Bloodhound.Common.Client
     putIndexTemplate,
     putIndexTemplateWith,
     getIndexTemplate,
+    deleteIndexTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
     TemplateNamePattern (..),
@@ -775,6 +776,14 @@ putIndexTemplateWith templateName template opts = performBHRequest $ Requests.pu
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
 getIndexTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [IndexTemplateInfo]
 getIndexTemplate = performBHRequest . Requests.getIndexTemplate
+
+-- | 'deleteIndexTemplate' deletes a /composable/ index template
+-- (@DELETE /_index_template/{name}@). It is the write-side counterpart
+-- of 'putIndexTemplate'. Like 'getIndexTemplate', a @404@ for a missing
+-- template is surfaced as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+deleteIndexTemplate :: (MonadBH m) => TemplateName -> m Acknowledged
+deleteIndexTemplate templateName = performBHRequest $ Requests.deleteIndexTemplate templateName
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

@@ -127,6 +127,36 @@ spec = do
           Right infos ->
             expectationFailure ("expected a 404 EsError but got " <> show infos)
 
+    it "deleteIndexTemplate returns Acknowledged True after PUT" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        resp <- performBHRequest $ deleteIndexTemplate name
+        liftIO $ resp `shouldBe` Acknowledged True
+
+    it "deleteIndexTemplate makes a subsequent GET 404" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        _ <- performBHRequest $ deleteIndexTemplate name
+        result <-
+          tryPerformBHRequest $
+            getIndexTemplate (Just (TemplateNamePattern "bh-composable-tpl"))
+        liftIO $ case result of
+          Left _ -> return ()
+          Right infos ->
+            expectationFailure
+              ("expected a 404 EsError after deleteIndexTemplate but got " <> show infos)
+
+    it "deleteIndexTemplate surfaces a missing template as an EsError (404)" $
+      withTestEnv $ do
+        result <-
+          tryPerformBHRequest $
+            deleteIndexTemplate (TemplateName "bh-composable-not-actually-present")
+        liftIO $ case result of
+          Left _ -> return ()
+          Right ack ->
+            expectationFailure
+              ("expected a 404 EsError but got " <> show ack)
+
   -- ------------------------------------------------------------------ --
   -- composableTemplateOptionsParams: pure URI rendering (no ES needed)  --
   -- ------------------------------------------------------------------ --

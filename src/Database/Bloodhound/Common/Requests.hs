@@ -58,6 +58,7 @@ module Database.Bloodhound.Common.Requests
     putIndexTemplate,
     putIndexTemplateWith,
     getIndexTemplate,
+    deleteIndexTemplate,
     IndexTemplateInfo (..),
     GetIndexTemplatesResponse (..),
     TemplateNamePattern (..),
@@ -1094,6 +1095,24 @@ getIndexTemplate mPattern =
       case mPattern of
         Nothing -> ["_index_template"]
         Just (TemplateNamePattern pat) -> ["_index_template", pat]
+
+-- | 'deleteIndexTemplate' deletes a /composable/ index template (the
+-- @DELETE /_index_template/{name}@ endpoint, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). It is the write-side
+-- counterpart of 'putIndexTemplate'.
+--
+-- This builder is 'StatusDependant', matching 'putIndexTemplate' and
+-- 'getIndexTemplate': a 4xx (in particular a @404@ when no template
+-- with the given name exists) is surfaced as an 'EsError' rather than
+-- swallowed. Callers that want miss-tolerant deletion should use
+-- 'tryPerformBHRequest'.
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-delete-index-template.html>
+deleteIndexTemplate ::
+  TemplateName ->
+  BHRequest StatusDependant Acknowledged
+deleteIndexTemplate (TemplateName templateName) =
+  delete ["_index_template", templateName]
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.
