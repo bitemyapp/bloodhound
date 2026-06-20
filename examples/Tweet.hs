@@ -93,7 +93,7 @@ main = runBH' $ do
   let iAlias = IndexAlias testIndex (IndexAliasName aliasName)
   let aliasRouting = Nothing
   let aliasFiltering = Nothing
-  let aliasCreate = IndexAliasCreate aliasRouting aliasFiltering
+  let aliasCreate = defaultIndexAliasCreate {aliasCreateRouting = aliasRouting, aliasCreateFilter = aliasFiltering}
   _ <- updateIndexAliases (AddAlias iAlias aliasCreate :| [])
   True <- indexExists aliasName
 

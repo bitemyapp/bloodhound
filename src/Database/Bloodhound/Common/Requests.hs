@@ -48,8 +48,14 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Index Aliases
     updateIndexAliases,
+    updateIndexAliasesWith,
+    UpdateAliasesOptions (..),
+    defaultUpdateAliasesOptions,
+    updateAliasesOptionsParams,
     getIndexAliases,
     deleteIndexAlias,
+    deleteIndexAliasFrom,
+    defaultIndexAliasCreate,
 
     -- *** Index Templates
     putTemplate,
@@ -1120,7 +1126,7 @@ instance FromJSON ListedIndexNameWithCount where
 -- >>> let src = IndexName "a-real-index"
 -- >>> let aliasName = IndexName "an-alias"
 -- >>> let iAlias = IndexAlias src (IndexAliasName aliasName)
--- >>> let aliasCreate = IndexAliasCreate Nothing Nothing
+-- >>> let aliasCreate = defaultIndexAliasCreate
 -- >>> _ <- runBH' $ deleteIndex src
 -- >>> isSuccess <$> runBH' (createIndex defaultIndexSettings src)
 -- True
@@ -1131,8 +1137,22 @@ instance FromJSON ListedIndexNameWithCount where
 -- >>> runBH' $ indexExists aliasName
 -- True
 updateIndexAliases :: NonEmpty IndexAliasAction -> BHRequest StatusIndependant Acknowledged
-updateIndexAliases actions =
-  post ["_aliases"] (encode body)
+updateIndexAliases = updateIndexAliasesWith defaultUpdateAliasesOptions
+
+-- | 'updateIndexAliasesWith' is the fully-parameterised form of
+-- 'updateIndexAliases'. Every URI parameter accepted by
+-- @POST /_aliases@ is exposed via 'UpdateAliasesOptions'
+-- (@master_timeout@, @timeout@); pass 'defaultUpdateAliasesOptions' to
+-- reproduce the bare behaviour (no parameters). See
+-- 'updateAliasesOptionsParams' for the rendering of each field.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+updateIndexAliasesWith ::
+  UpdateAliasesOptions ->
+  NonEmpty IndexAliasAction ->
+  BHRequest StatusIndependant Acknowledged
+updateIndexAliasesWith opts actions =
+  post (["_aliases"] `withQueries` updateAliasesOptionsParams opts) (encode body)
   where
     body = object ["actions" .= toList actions]
 
@@ -1141,11 +1161,29 @@ getIndexAliases :: BHRequest StatusDependant IndexAliasesSummary
 getIndexAliases =
   get ["_aliases"]
 
--- | Delete a single alias, removing it from all indices it
---  is currently associated with.
+-- | Delete a single alias name, removing it from /every/ index it is
+-- currently associated with. Hits
+-- @DELETE /_all\/_alias\/{name}@ — the @_all@ wildcard means an alias
+-- shared by several indices is detached from all of them in one shot.
+--
+-- To remove an alias from one specific source index only (leaving any
+-- other bindings intact), use 'deleteIndexAliasFrom'.
 deleteIndexAlias :: IndexAliasName -> BHRequest StatusIndependant Acknowledged
 deleteIndexAlias (IndexAliasName name) =
   delete ["_all", "_alias", unIndexName name]
+
+-- | Remove an alias from a single source index, hitting
+-- @DELETE /{index}/_alias/{name}@. Unlike 'deleteIndexAlias' (which
+-- uses the @_all@ wildcard), this leaves any other index that happens
+-- to publish the same alias name untouched.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+deleteIndexAliasFrom ::
+  IndexName ->
+  IndexAliasName ->
+  BHRequest StatusIndependant Acknowledged
+deleteIndexAliasFrom srcIndex (IndexAliasName name) =
+  delete [unIndexName srcIndex, "_alias", unIndexName name]
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at

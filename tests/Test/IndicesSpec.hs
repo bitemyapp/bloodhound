@@ -81,7 +81,7 @@ spec = do
   describe "Index aliases" $ do
     let aName = IndexAliasName ([qqIndexName|bloodhound-tests-twitter-1-alias|])
     let alias = IndexAlias testIndex aName
-    let create = IndexAliasCreate Nothing Nothing
+    let create = defaultIndexAliasCreate
     let action = AddAlias alias create
     it "handles the simple case of aliasing an existing index" $ do
       withTestEnv $ do
@@ -110,6 +110,57 @@ spec = do
         )
         summs
         `shouldBe` Nothing
+
+    it "round-trips is_write_index through updateIndexAliases and getIndexAliases" $ do
+      let writeCreate = defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True}
+          writeAction = AddAlias alias writeCreate
+      IndexAliasesSummary summs <-
+        ( do
+            withTestEnv $ do
+              resetIndex
+              (resp, _) <- performBHRequest $ keepBHResponse $ updateIndexAliases (writeAction :| [])
+              liftIO $ validateStatus resp 200
+              performBHRequest getIndexAliases
+          )
+          `finally` withTestEnv (performBHRequest $ updateIndexAliases (RemoveAlias alias :| []))
+      let found = L.find ((== alias) . indexAliasSummaryAlias) summs
+          writeFlag = aliasCreateIsWriteIndex . indexAliasSummaryCreate <$> found
+      writeFlag `shouldBe` Just (Just True)
+
+    it "accepts master_timeout on updateIndexAliasesWith" $ do
+      let opts = defaultUpdateAliasesOptions {uaoMasterTimeout = Just (TimeUnitSeconds, 1)}
+      withTestEnv $ do
+        resetIndex
+        (resp, _) <-
+          performBHRequest $
+            keepBHResponse $
+              updateIndexAliasesWith opts (action :| [])
+        liftIO $ validateStatus resp 200
+        _ <- performBHRequest $ updateIndexAliases (RemoveAlias alias :| [])
+        pure ()
+
+    it "deleteIndexAliasFrom only detaches the alias from the named source index" $
+      let otherSrc = [qqIndexName|bloodhound-tests-delete-alias-from-other|]
+          otherAlias = IndexAlias otherSrc aName
+          addOther = AddAlias otherAlias create
+       in ( do
+              IndexAliasesSummary summs <-
+                withTestEnv $ do
+                  resetIndex
+                  _ <- tryEsError $ performBHRequest $ deleteIndex otherSrc
+                  _ <- performBHRequest $ createIndex defaultIndexSettings otherSrc
+                  _ <- performBHRequest $ updateIndexAliases (action :| [])
+                  _ <- performBHRequest $ updateIndexAliases (addOther :| [])
+                  _ <- performBHRequest $ deleteIndexAliasFrom testIndex aName
+                  performBHRequest getIndexAliases
+              -- The alias should no longer be attached to @testIndex@...
+              let onTest = L.find (\s -> indexAliasSummaryAlias s == alias) summs
+              onTest `shouldBe` Nothing
+              -- ...but it should still be attached to @otherSrc@.
+              let onOther = L.find (\s -> indexAliasSummaryAlias s == otherAlias) summs
+              onOther `shouldSatisfy` isJust
+          )
+            `finally` withTestEnv (tryEsError $ performBHRequest $ deleteIndex otherSrc)
 
   describe "Index Listing" $ do
     it "returns a list of index names" $
@@ -254,7 +305,7 @@ spec = do
         _ <- createExampleIndex
         let aName = IndexAliasName [qqIndexName|bloodhound-tests-getindex-alias|]
         let alias = IndexAlias testIndex aName
-        let create = IndexAliasCreate Nothing Nothing
+        let create = defaultIndexAliasCreate
         _ <- performBHRequest $ keepBHResponse $ updateIndexAliases (AddAlias alias create :| [])
         info <- performBHRequest $ getIndex testIndex
         liftIO $ do
@@ -741,7 +792,7 @@ spec = do
             aliasPattern = IndexPattern (unIndexName [qqIndexName|bloodhound-tests-resolve-alias|])
         _ <- deleteExampleIndex
         _ <- createExampleIndex
-        _ <- performBHRequest $ keepBHResponse $ updateIndexAliases (AddAlias alias (IndexAliasCreate Nothing Nothing) :| [])
+        _ <- performBHRequest $ keepBHResponse $ updateIndexAliases (AddAlias alias defaultIndexAliasCreate :| [])
         -- Resolving by *index* name lists the alias in the per-index
         -- @aliases@ field.
         byIndex <-

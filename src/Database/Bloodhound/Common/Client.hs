@@ -80,8 +80,14 @@ module Database.Bloodhound.Common.Client
 
     -- *** Index Aliases
     updateIndexAliases,
+    updateIndexAliasesWith,
+    UpdateAliasesOptions (..),
+    defaultUpdateAliasesOptions,
+    updateAliasesOptionsParams,
     getIndexAliases,
     deleteIndexAlias,
+    deleteIndexAliasFrom,
+    defaultIndexAliasCreate,
 
     -- *** Index Templates
     putTemplate,
@@ -806,7 +812,7 @@ catIndices = performBHRequest $ Requests.catIndices
 -- >>> let src = IndexName "a-real-index"
 -- >>> let aliasName = IndexName "an-alias"
 -- >>> let iAlias = IndexAlias src (IndexAliasName aliasName)
--- >>> let aliasCreate = IndexAliasCreate Nothing Nothing
+-- >>> let aliasCreate = defaultIndexAliasCreate
 -- >>> _ <- runBH' $ deleteIndex src
 -- >>> isSuccess <$> runBH' (createIndex defaultIndexSettings src)
 -- True
@@ -819,14 +825,38 @@ catIndices = performBHRequest $ Requests.catIndices
 updateIndexAliases :: (MonadBH m) => NonEmpty IndexAliasAction -> m Acknowledged
 updateIndexAliases actions = performBHRequest $ Requests.updateIndexAliases actions
 
+-- | 'updateIndexAliasesWith' is the fully-parameterised form of
+-- 'updateIndexAliases'. See "Database.Bloodhound.Common.Requests" for
+-- the underlying builder and 'UpdateAliasesOptions' for the available
+-- URI parameters.
+updateIndexAliasesWith ::
+  (MonadBH m) =>
+  UpdateAliasesOptions ->
+  NonEmpty IndexAliasAction ->
+  m Acknowledged
+updateIndexAliasesWith opts actions =
+  performBHRequest $ Requests.updateIndexAliasesWith opts actions
+
 -- | Get all aliases configured on the server.
 getIndexAliases :: (MonadBH m) => m IndexAliasesSummary
 getIndexAliases = performBHRequest $ Requests.getIndexAliases
 
--- | Delete a single alias, removing it from all indices it
---  is currently associated with.
+-- | Delete a single alias name, removing it from /every/ index it is
+-- currently associated with (the underlying request uses the @_all@
+-- wildcard). See 'deleteIndexAliasFrom' for a per-source-index variant.
 deleteIndexAlias :: (MonadBH m) => IndexAliasName -> m Acknowledged
 deleteIndexAlias indexAliasName = performBHRequest $ Requests.deleteIndexAlias indexAliasName
+
+-- | Remove an alias from a single source index, hitting
+-- @DELETE /{index}/_alias/{name}@. Leaves any other index publishing
+-- the same alias name untouched.
+deleteIndexAliasFrom ::
+  (MonadBH m) =>
+  IndexName ->
+  IndexAliasName ->
+  m Acknowledged
+deleteIndexAliasFrom srcIndex aliasName =
+  performBHRequest $ Requests.deleteIndexAliasFrom srcIndex aliasName
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at

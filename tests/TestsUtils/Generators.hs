@@ -168,6 +168,9 @@ instance Arbitrary IndexAliasCreate where
     IndexAliasCreate
       <$> arbitrary
       <*> reduceSize arbitrary
+      <*> reduceSize arbitrary
+      <*> reduceSize arbitrary
+      <*> reduceSize arbitrary
 
 instance Arbitrary Query where
   arbitrary =

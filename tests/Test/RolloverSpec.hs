@@ -28,7 +28,7 @@ secondIndexName = [qqIndexName|bh-rollover-000002|]
 -- on an alias that does not have a designated write index.
 writeIndexAlias :: KM.KeyMap Value
 writeIndexAlias =
-  KM.singleton "bh-rollover" (object ["is_write_index" .= True])
+  KM.singleton "bh-rollover" (toJSON defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True})
 
 -- | Tear down any indices + alias left over from a previous run. Both
 -- possible target indices are deleted because rollover may have
@@ -40,9 +40,9 @@ cleanupRollover = do
   pure ()
 
 -- | Create @bh-rollover-000001@ with the alias @bh-rollover@ already
--- attached as the write index. Uses 'createIndexOptions' because the
--- typed 'IndexAliasCreate' does not yet model @is_write_index@ (see
--- bead bloodhound-04f.7.18).
+-- attached as the write index (see 'writeIndexAlias'). The rollover
+-- API refuses to operate on an alias that does not have a designated
+-- write index.
 seedRolloverAlias :: BH IO ()
 seedRolloverAlias = do
   _ <- cleanupRollover

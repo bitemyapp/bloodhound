@@ -53,9 +53,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     TemplateName (..),
     TemplateNamePattern (..),
     UpdatableIndexSetting (..),
+    UpdateAliasesOptions (..),
     defaultCreateIndexOptions,
     defaultComposableTemplateOptions,
     defaultForceMergeIndexSettings,
+    defaultIndexAliasCreate,
     defaultIndexDocumentSettings,
     defaultIndexMappingsLimits,
     defaultIndexSettings,
@@ -63,7 +65,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultShrinkSettings,
     defaultSplitSettings,
     defaultCloneSettings,
+    defaultUpdateAliasesOptions,
     renderActiveShardCount,
+    updateAliasesOptionsParams,
 
     -- * Optics
     statusNameLens,
@@ -124,10 +128,15 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexAliasLens,
     indexAliasCreateRoutingLens,
     indexAliasCreateFilterLens,
+    indexAliasCreateIsWriteIndexLens,
+    indexAliasCreateIsHiddenLens,
+    indexAliasCreateMustExistLens,
     routingValueLens,
     indexAliasesSummaryLens,
     indexAliasSummaryAliasLens,
     indexAliasSummaryCreateLens,
+    uaoMasterTimeoutLens,
+    uaoTimeoutLens,
     indexDocumentSettingsVersionControlLens,
     indexDocumentSettingsJoinRelationLens,
     indexDocumentSettingsOpTypeLens,
@@ -1406,17 +1415,68 @@ data IndexAliasAction
   | RemoveAlias IndexAlias
   deriving stock (Eq, Show)
 
+-- | 'IndexAliasCreate' carries the per-alias options that may accompany
+-- an @add@ action in 'updateIndexAliases'. Every field is optional, so
+-- 'defaultIndexAliasCreate' renders to the empty object @{}@, which the
+-- server accepts as a no-op alias body.
+--
+-- Beyond the legacy 'aliasCreateRouting' and 'aliasCreateFilter' fields,
+-- the record also models the body fields documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>:
+--
+--   * 'aliasCreateIsWriteIndex' — @is_write_index@ (ES 6.4+). Marks the
+--     alias as the write target when several indices share it. Required
+--     for rollover to operate on the alias.
+--   * 'aliasCreateIsHidden' — @is_hidden@ (ES 7.x+). Hides the alias
+--     from wildcard expansions unless explicitly named.
+--   * 'aliasCreateMustExist' — @must_exist@ (ES 7.10+). When @Just True@,
+--     the action fails if the alias does not already exist; useful for
+--     idempotent remove actions.
 data IndexAliasCreate = IndexAliasCreate
   { aliasCreateRouting :: Maybe AliasRouting,
-    aliasCreateFilter :: Maybe Filter
+    aliasCreateFilter :: Maybe Filter,
+    aliasCreateIsWriteIndex :: Maybe Bool,
+    aliasCreateIsHidden :: Maybe Bool,
+    aliasCreateMustExist :: Maybe Bool
   }
   deriving stock (Eq, Show)
+
+-- | 'IndexAliasCreate' with every field set to 'Nothing'. Renders to the
+-- empty object @{}@. New code is encouraged to start from
+-- 'defaultIndexAliasCreate' and override individual fields via the
+-- @...Lens@ accessors:
+--
+-- @
+-- let body = 'defaultIndexAliasCreate' { 'aliasCreateIsWriteIndex' = 'Just' 'True' }
+-- in 'updateIndexAliases' ('AddAlias' alias body :| [])
+-- @
+defaultIndexAliasCreate :: IndexAliasCreate
+defaultIndexAliasCreate =
+  IndexAliasCreate
+    { aliasCreateRouting = Nothing,
+      aliasCreateFilter = Nothing,
+      aliasCreateIsWriteIndex = Nothing,
+      aliasCreateIsHidden = Nothing,
+      aliasCreateMustExist = Nothing
+    }
 
 indexAliasCreateRoutingLens :: Lens' IndexAliasCreate (Maybe AliasRouting)
 indexAliasCreateRoutingLens = lens aliasCreateRouting (\x y -> x {aliasCreateRouting = y})
 
 indexAliasCreateFilterLens :: Lens' IndexAliasCreate (Maybe Filter)
 indexAliasCreateFilterLens = lens aliasCreateFilter (\x y -> x {aliasCreateFilter = y})
+
+indexAliasCreateIsWriteIndexLens :: Lens' IndexAliasCreate (Maybe Bool)
+indexAliasCreateIsWriteIndexLens =
+  lens aliasCreateIsWriteIndex (\x y -> x {aliasCreateIsWriteIndex = y})
+
+indexAliasCreateIsHiddenLens :: Lens' IndexAliasCreate (Maybe Bool)
+indexAliasCreateIsHiddenLens =
+  lens aliasCreateIsHidden (\x y -> x {aliasCreateIsHidden = y})
+
+indexAliasCreateMustExistLens :: Lens' IndexAliasCreate (Maybe Bool)
+indexAliasCreateMustExistLens =
+  lens aliasCreateMustExist (\x y -> x {aliasCreateMustExist = y})
 
 data AliasRouting
   = AllAliasRouting RoutingValue
@@ -1474,10 +1534,17 @@ instance ToJSON IndexAlias where
       ]
 
 instance ToJSON IndexAliasCreate where
-  toJSON IndexAliasCreate {..} = Object (filterObj <> routingObj)
+  toJSON IndexAliasCreate {..} =
+    Object $
+      filterObj
+        <> routingObj
+        <> boolField "is_write_index" aliasCreateIsWriteIndex
+        <> boolField "is_hidden" aliasCreateIsHidden
+        <> boolField "must_exist" aliasCreateMustExist
     where
       filterObj = maybe mempty (X.singleton "filter" . toJSON) aliasCreateFilter
       routingObj = jsonObject $ maybe (Object mempty) toJSON aliasCreateRouting
+      boolField k = maybe mempty (X.singleton k . Bool)
 
 instance ToJSON AliasRouting where
   toJSON (AllAliasRouting v) = object ["routing" .= v]
@@ -1507,6 +1574,9 @@ instance FromJSON IndexAliasCreate where
         IndexAliasCreate
           <$> optional (parseJSON v)
           <*> o .:? "filter"
+          <*> o .:? "is_write_index"
+          <*> o .:? "is_hidden"
+          <*> o .:? "must_exist"
 
 -- | 'IndexAliasSummary' is a summary of an index alias configured for a server.
 data IndexAliasSummary = IndexAliasSummary
@@ -1520,6 +1590,52 @@ indexAliasSummaryAliasLens = lens indexAliasSummaryAlias (\x y -> x {indexAliasS
 
 indexAliasSummaryCreateLens :: Lens' IndexAliasSummary IndexAliasCreate
 indexAliasSummaryCreateLens = lens indexAliasSummaryCreate (\x y -> x {indexAliasSummaryCreate = y})
+
+-- | The URI parameters accepted by @POST /_aliases@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>):
+-- @master_timeout@ (the pre-7.16 alias of @cluster_manager_timeout@,
+-- still accepted by every supported backend) and @timeout@. Both are
+-- modelled as a magnitude paired with a 'TimeUnits' suffix (e.g.
+-- @('TimeUnitSeconds', 30)@ renders as @30s@).
+--
+-- Every field is optional, so 'defaultUpdateAliasesOptions' produces no
+-- query string at all — byte-for-byte identical to a parameterless call
+-- to 'updateIndexAliases'.
+data UpdateAliasesOptions = UpdateAliasesOptions
+  { uaoMasterTimeout :: Maybe (TimeUnits, Word32),
+    uaoTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'UpdateAliasesOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so @'updateIndexAliasesWith'
+-- 'defaultUpdateAliasesOptions'@ emits a request identical to
+-- 'updateIndexAliases'.
+defaultUpdateAliasesOptions :: UpdateAliasesOptions
+defaultUpdateAliasesOptions =
+  UpdateAliasesOptions
+    { uaoMasterTimeout = Nothing,
+      uaoTimeout = Nothing
+    }
+
+uaoMasterTimeoutLens :: Lens' UpdateAliasesOptions (Maybe (TimeUnits, Word32))
+uaoMasterTimeoutLens = lens uaoMasterTimeout (\x y -> x {uaoMasterTimeout = y})
+
+uaoTimeoutLens :: Lens' UpdateAliasesOptions (Maybe (TimeUnits, Word32))
+uaoTimeoutLens = lens uaoTimeout (\x y -> x {uaoTimeout = y})
+
+-- | Render 'UpdateAliasesOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultUpdateAliasesOptions' produces an empty list (and therefore
+-- no query string).
+updateAliasesOptionsParams :: UpdateAliasesOptions -> [(Text, Maybe Text)]
+updateAliasesOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> uaoMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> uaoTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 data JoinRelation
   = ParentDocument FieldName RelationName
