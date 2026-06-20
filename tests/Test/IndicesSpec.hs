@@ -456,7 +456,7 @@ spec = do
     it "accepts index.search.slowlog.threshold.query.warn" $
       withTestEnv $ do
         _ <- deleteExampleIndex
-        let updates = [SearchSlowLogThresholdQueryWarn 10]
+        let updates = [SearchSlowlogThresholdQueryWarn (EsDuration 10 TimeUnitSeconds)]
         (createResp, _) <- performBHRequest $ keepBHResponse $ createIndexWith (updates ++ [NumberOfReplicas (ReplicaCount 0)]) 1 testIndex
         liftIO $ validateStatus createResp 200
         checkHasSettings updates
