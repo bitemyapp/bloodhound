@@ -602,17 +602,6 @@ spec = do
           encoded = Aeson.encode envelope
           decoded = Aeson.decode' encoded :: Maybe GetTemplatesResponse
       decoded `shouldBe` Just envelope
-  where
-    -- Build a TemplateInfo by decoding the body and stamping on the
-    -- name (mirrors what GetTemplatesResponse's decoder does).
-    withBody :: TemplateName -> Aeson.Value -> TemplateInfo
-    withBody name body =
-      ( case Aeson.decode' (Aeson.encode body) :: Maybe TemplateInfo of
-          Just info -> info
-          Nothing -> error "TemplateInfo JSON fixture did not decode"
-      )
-        { tiName = name
-        }
 
   -- ComponentTemplateInfo / GetComponentTemplatesResponse JSON:         --
   -- pure, no ES required. Locks in the GET /_component_template         --
@@ -677,3 +666,14 @@ spec = do
       let encoded = Aeson.encode (Aeson.object ["component_templates" Aeson..= ([] :: [Aeson.Value])])
           decoded = Aeson.decode' encoded :: Maybe GetComponentTemplatesResponse
       decoded `shouldBe` Just (GetComponentTemplatesResponse [])
+  where
+    -- Build a TemplateInfo by decoding the body and stamping on the
+    -- name (mirrors what GetTemplatesResponse's decoder does).
+    withBody :: TemplateName -> Aeson.Value -> TemplateInfo
+    withBody name body =
+      ( case Aeson.decode' (Aeson.encode body) :: Maybe TemplateInfo of
+          Just info -> info
+          Nothing -> error "TemplateInfo JSON fixture did not decode"
+      )
+        { tiName = name
+        }
