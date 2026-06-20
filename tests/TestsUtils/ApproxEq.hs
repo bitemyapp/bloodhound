@@ -59,6 +59,14 @@ instance ApproxEq InitialShardCount where (=~) = (==)
 
 instance ApproxEq FSType where (=~) = (==)
 
+instance ApproxEq TimeUnits where (=~) = (==)
+
+instance ApproxEq EsDuration where (=~) = (==)
+
+instance ApproxEq DiskWatermark where (=~) = (==)
+
+instance ApproxEq Compression where (=~) = (==)
+
 -- | Due to the way nodeattrfilters get serialized here, they may come
 -- out in a different order, but they are morally equivalent
 instance ApproxEq UpdatableIndexSetting where

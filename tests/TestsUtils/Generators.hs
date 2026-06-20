@@ -542,6 +542,31 @@ deriving newtype instance Arbitrary Tokenizer
 
 instance Arbitrary Compression where arbitrary = genericArbitraryU
 
+instance Arbitrary TimeUnits where
+  arbitrary =
+    elements
+      [ TimeUnitDays,
+        TimeUnitHours,
+        TimeUnitMinutes,
+        TimeUnitSeconds,
+        TimeUnitMilliseconds,
+        TimeUnitMicroseconds,
+        TimeUnitNanoseconds
+      ]
+
+instance Arbitrary EsDuration where arbitrary = genericArbitraryU
+
+-- | Hand-written (not generic) so the generated value always round-trips:
+-- 'Bytes' must carry a non-negative count (the parser rejects a leading
+-- minus sign) and the percent 'Double' must be finite (NaN breaks the
+-- Eq-based 'ApproxEq' fallback).
+instance Arbitrary DiskWatermark where
+  arbitrary =
+    oneof
+      [ DiskWatermarkPercent <$> choose (0, 1000000 :: Double),
+        DiskWatermarkBytes . Bytes <$> choose (0, 10 ^ (9 :: Int))
+      ]
+
 deriving newtype instance Arbitrary Bytes
 
 instance Arbitrary AllocationPolicy where arbitrary = genericArbitraryU

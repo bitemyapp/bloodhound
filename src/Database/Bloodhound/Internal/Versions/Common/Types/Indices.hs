@@ -13,6 +13,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     ComposableTemplateOptions (..),
     Compression (..),
     CreateIndexOptions (..),
+    DiskWatermark (..),
+    EsDuration (..),
     FSType (..),
     FieldDefinition (..),
     FieldType (..),
@@ -72,6 +74,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultCloneSettings,
     defaultUpdateAliasesOptions,
     renderActiveShardCount,
+    renderEsDuration,
     updateAliasesOptionsParams,
 
     -- * Optics
@@ -359,7 +362,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe (mapMaybe)
 import qualified Data.Text as T
 import qualified Data.Traversable as DT
-import Data.Word (Word32, Word64)
+import Data.Word (Word, Word32, Word64)
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
@@ -559,6 +562,124 @@ forceMergeIndexSettingsFlushAfterOptimizeLens = lens flushAfterOptimize (\x y ->
 defaultForceMergeIndexSettings :: ForceMergeIndexSettings
 defaultForceMergeIndexSettings = ForceMergeIndexSettings Nothing False True
 
+-- | An Elasticsearch time-duration value rendered as @<magnitude><suffix>@
+-- (e.g. @200ms@, @5s@, @1m@). Unlike 'NominalDiffTimeJSON' — which is
+-- seconds-only and silently rounds sub-second values — 'EsDuration'
+-- preserves the full set of time units accepted by Elasticsearch
+-- (matching 'timeUnitsSuffix'). Used by settings such as slowlog
+-- thresholds and @index.search.idle.after@.
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/api-conventions.html#time-units>
+data EsDuration = EsDuration
+  { edMagnitude :: Word,
+    edUnit :: TimeUnits
+  }
+  deriving stock (Eq, Ord, Show, Generic)
+
+-- | Render an 'EsDuration' as the bare ES wire string
+-- (@<magnitude><suffix>@), e.g. @EsDuration 200 TimeUnitMilliseconds@
+-- → @"200ms"@. Used both by the 'ToJSON' instance and by URI renderers.
+renderEsDuration :: EsDuration -> Text
+renderEsDuration (EsDuration n u) = showText n <> timeUnitsSuffix u
+
+instance ToJSON EsDuration where
+  toJSON = String . renderEsDuration
+
+instance FromJSON EsDuration where
+  parseJSON = withText "EsDuration" $ \t ->
+    case parseEsDuration t of
+      Just d -> pure d
+      Nothing -> fail ("Invalid EsDuration (expected <n><suffix>): " <> show t)
+
+-- | Parse the @<n><suffix>@ wire form. Multi-char suffixes (@ms@,
+-- @micros@, @nanos@) are tried before their single-char tails as a
+-- defensive measure — @stripSuffix@ + the all-digit check on the
+-- remainder already disambiguates in practice, but trying the longest
+-- suffix first keeps the match unambiguous if the digit check ever
+-- loosens.
+parseEsDuration :: Text -> Maybe EsDuration
+parseEsDuration t = go unitsBySuffixLength
+  where
+    go [] = Nothing
+    go (u : us) =
+      case T.stripSuffix (timeUnitsSuffix u) t of
+        Just digits
+          | not (T.null digits),
+            Just n <- readMay (T.unpack digits) ->
+              Just (EsDuration n u)
+        _ -> go us
+    -- Longest suffix first so "ms"/"micros"/"nanos" win over "m"/"s".
+    unitsBySuffixLength =
+      [ TimeUnitMicroseconds,
+        TimeUnitNanoseconds,
+        TimeUnitMilliseconds,
+        TimeUnitDays,
+        TimeUnitHours,
+        TimeUnitMinutes,
+        TimeUnitSeconds
+      ]
+
+-- | A disk-allocation watermark value as accepted by the
+-- @index.routing.allocation.disk.watermark.{low,high,flood_stage}@
+-- settings. Elasticsearch accepts either a percentage string
+-- (e.g. @"85%"@) or a fixed byte size (e.g. @"500gb"@).
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/disk-allocator.html>
+data DiskWatermark
+  = -- | Render as @"<n>%"@ (e.g. @DiskWatermarkPercent 85@ → @"85%"@).
+    DiskWatermarkPercent Double
+  | -- | Render as @"<n>b"@ using the raw byte count carried by 'Bytes'
+    -- (e.g. @DiskWatermarkBytes (gigabytes 500)@ → @"500000000000b"@).
+    DiskWatermarkBytes Bytes
+  deriving stock (Eq, Ord, Show, Generic)
+
+instance ToJSON DiskWatermark where
+  toJSON (DiskWatermarkPercent p) = String (showText p <> "%")
+  toJSON (DiskWatermarkBytes (Bytes n)) = String (showText n <> "b")
+
+instance FromJSON DiskWatermark where
+  parseJSON = withText "DiskWatermark" $ \t ->
+    case parseDiskWatermark t of
+      Just w -> pure w
+      Nothing -> fail ("Invalid DiskWatermark: " <> show t)
+
+-- | Parse a 'DiskWatermark' from its ES wire form: @"<n>%"@ for a
+-- percentage, otherwise an ES byte-size string (@500gb@, @1024b@, bare
+-- @1024@ treated as bytes).
+parseDiskWatermark :: Text -> Maybe DiskWatermark
+parseDiskWatermark t
+  | Just rest <- T.stripSuffix "%" t = DiskWatermarkPercent <$> readMay (T.unpack rest)
+  | otherwise = DiskWatermarkBytes <$> parseByteSize t
+
+-- | Parse an ES byte-size string (@500gb@, @1024b@, bare @1024@) into
+-- raw 'Bytes'. Returns 'Nothing' for an unparseable magnitude, an
+-- unknown suffix, or a value that would overflow 'Bytes'\'s 'Int'
+-- (e.g. an absurd @9999pb@). The multiplier is applied in 'Integer'
+-- and bounds-checked before being narrowed back to 'Int'.
+parseByteSize :: Text -> Maybe Bytes
+parseByteSize t =
+  if T.null numStr
+    then Nothing
+    else do
+      n <- readMay (T.unpack numStr) :: Maybe Integer
+      mult <- lookupMultiplier suffixStr
+      let product = n * toInteger mult
+      if product > toInteger (maxBound :: Int)
+        then Nothing
+        else Just (Bytes (fromInteger product))
+  where
+    isAsciiDigit c = c >= '0' && c <= '9'
+    (numStr, suffixStr) = T.span isAsciiDigit t
+    lookupMultiplier s = case T.unpack s of
+      "" -> Just 1
+      "b" -> Just 1
+      "kb" -> Just 1000
+      "mb" -> Just (1000 * 1000)
+      "gb" -> Just (1000 * 1000 * 1000)
+      "tb" -> Just (1000 * 1000 * 1000 * 1000)
+      "pb" -> Just (1000 * 1000 * 1000 * 1000 * 1000)
+      _ -> Nothing
+
 -- | 'UpdatableIndexSetting' are settings which may be updated after an index is created.
 --
 --  <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>
@@ -666,6 +787,60 @@ data UpdatableIndexSetting
     IndexingSlowLogThresholdDebug NominalDiffTime
   | -- | @index.indexing.slowlog.threshold.index.trace@
     IndexingSlowLogThresholdTrace NominalDiffTime
+  | -- | How long a shard can go without a search/get before being
+    -- marked search-idle. @index.search.idle.after@ (default @30s@).
+    IndexSearchIdleAfter EsDuration
+  | -- | Enables or disables the request cache for the index.
+    -- @index.requests.cache.enable@.
+    RequestsCacheEnable Bool
+  | -- | Hides the index from wildcard lookups unless explicitly requested.
+    -- @index.hidden@.
+    IndexHidden Bool
+  | -- | Sets @index.blocks.read_only_allow_delete@ — the index can be
+    -- read and documents deleted, but no writes, mapping changes, or
+    -- setting changes are allowed. ES sets this automatically when a
+    -- disk hits the flood-stage watermark; it can also be set manually.
+    -- Distinct from 'BlocksReadOnly' (which does not allow deletes).
+    BlocksReadOnlyAllowDelete Bool
+  | -- | Index recovery priority (lower numbers are recovered first).
+    -- @index.priority@.
+    IndexPriority Int
+  | -- | Disk watermark for shard allocation — low water mark.
+    -- @index.routing.allocation.disk.watermark.low@.
+    RoutingAllocationDiskWatermarkLow DiskWatermark
+  | -- | Disk watermark for shard allocation — high water mark.
+    -- @index.routing.allocation.disk.watermark.high@.
+    RoutingAllocationDiskWatermarkHigh DiskWatermark
+  | -- | Disk watermark for shard allocation — flood-stage water mark.
+    -- @index.routing.allocation.disk.watermark.flood_stage@.
+    RoutingAllocationDiskWatermarkFloodStage DiskWatermark
+  | -- | Search slowlog threshold for the query phase at @warn@ level.
+    -- @index.search.slowlog.threshold.query.warn@.
+    SearchSlowlogThresholdQueryWarn EsDuration
+  | -- | @index.search.slowlog.threshold.query.info@.
+    SearchSlowlogThresholdQueryInfo EsDuration
+  | -- | @index.search.slowlog.threshold.query.debug@.
+    SearchSlowlogThresholdQueryDebug EsDuration
+  | -- | @index.search.slowlog.threshold.query.trace@.
+    SearchSlowlogThresholdQueryTrace EsDuration
+  | -- | Search slowlog threshold for the fetch phase at @warn@ level.
+    -- @index.search.slowlog.threshold.fetch.warn@.
+    SearchSlowlogThresholdFetchWarn EsDuration
+  | -- | @index.search.slowlog.threshold.fetch.info@.
+    SearchSlowlogThresholdFetchInfo EsDuration
+  | -- | @index.search.slowlog.threshold.fetch.debug@.
+    SearchSlowlogThresholdFetchDebug EsDuration
+  | -- | @index.search.slowlog.threshold.fetch.trace@.
+    SearchSlowlogThresholdFetchTrace EsDuration
+  | -- | Indexing slowlog threshold at @warn@ level.
+    -- @index.indexing.slowlog.threshold.index.warn@.
+    IndexingSlowlogThresholdIndexWarn EsDuration
+  | -- | @index.indexing.slowlog.threshold.index.info@.
+    IndexingSlowlogThresholdIndexInfo EsDuration
+  | -- | @index.indexing.slowlog.threshold.index.debug@.
+    IndexingSlowlogThresholdIndexDebug EsDuration
+  | -- | @index.indexing.slowlog.threshold.index.trace@.
+    IndexingSlowlogThresholdIndexTrace EsDuration
   deriving stock (Eq, Show, Generic)
 
 attrFilterJSON :: NonEmpty NodeAttrFilter -> Value
@@ -736,6 +911,26 @@ instance ToJSON UpdatableIndexSetting where
   toJSON (IndexingSlowLogThresholdInfo x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "info"]) (NominalDiffTimeJSON x)
   toJSON (IndexingSlowLogThresholdDebug x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "debug"]) (NominalDiffTimeJSON x)
   toJSON (IndexingSlowLogThresholdTrace x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "trace"]) (NominalDiffTimeJSON x)
+  toJSON (IndexSearchIdleAfter x) = oPath ("index" :| ["search", "idle", "after"]) x
+  toJSON (RequestsCacheEnable x) = oPath ("index" :| ["requests", "cache", "enable"]) x
+  toJSON (IndexHidden x) = oPath ("index" :| ["hidden"]) x
+  toJSON (BlocksReadOnlyAllowDelete x) = oPath ("blocks" :| ["read_only_allow_delete"]) x
+  toJSON (IndexPriority x) = oPath ("index" :| ["priority"]) x
+  toJSON (RoutingAllocationDiskWatermarkLow x) = oPath ("index" :| ["routing", "allocation", "disk", "watermark", "low"]) x
+  toJSON (RoutingAllocationDiskWatermarkHigh x) = oPath ("index" :| ["routing", "allocation", "disk", "watermark", "high"]) x
+  toJSON (RoutingAllocationDiskWatermarkFloodStage x) = oPath ("index" :| ["routing", "allocation", "disk", "watermark", "flood_stage"]) x
+  toJSON (SearchSlowlogThresholdQueryWarn x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "warn"]) x
+  toJSON (SearchSlowlogThresholdQueryInfo x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "info"]) x
+  toJSON (SearchSlowlogThresholdQueryDebug x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "debug"]) x
+  toJSON (SearchSlowlogThresholdQueryTrace x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "trace"]) x
+  toJSON (SearchSlowlogThresholdFetchWarn x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "warn"]) x
+  toJSON (SearchSlowlogThresholdFetchInfo x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "info"]) x
+  toJSON (SearchSlowlogThresholdFetchDebug x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "debug"]) x
+  toJSON (SearchSlowlogThresholdFetchTrace x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "trace"]) x
+  toJSON (IndexingSlowlogThresholdIndexWarn x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "warn"]) x
+  toJSON (IndexingSlowlogThresholdIndexInfo x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "info"]) x
+  toJSON (IndexingSlowlogThresholdIndexDebug x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "debug"]) x
+  toJSON (IndexingSlowlogThresholdIndexTrace x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "trace"]) x
 
 instance FromJSON UpdatableIndexSetting where
   parseJSON = withObject "UpdatableIndexSetting" parse
@@ -838,6 +1033,45 @@ instance FromJSON UpdatableIndexSetting where
           <|> indexingSlowLogThresholdDebug
           `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "debug"]
           <|> indexingSlowLogThresholdTrace
+          <|> indexSearchIdleAfter
+          `taggedAt` ["index", "search", "idle", "after"]
+          <|> requestsCacheEnable
+          `taggedAt` ["index", "requests", "cache", "enable"]
+          <|> indexHidden
+          `taggedAt` ["index", "hidden"]
+          <|> blocksReadOnlyAllowDelete
+          `taggedAt` ["blocks", "read_only_allow_delete"]
+          <|> indexPriority
+          `taggedAt` ["index", "priority"]
+          <|> routingAllocationDiskWatermarkLow
+          `taggedAt` ["index", "routing", "allocation", "disk", "watermark", "low"]
+          <|> routingAllocationDiskWatermarkHigh
+          `taggedAt` ["index", "routing", "allocation", "disk", "watermark", "high"]
+          <|> routingAllocationDiskWatermarkFloodStage
+          `taggedAt` ["index", "routing", "allocation", "disk", "watermark", "flood_stage"]
+          <|> searchSlowlogThresholdQueryWarn
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "warn"]
+          <|> searchSlowlogThresholdQueryInfo
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "info"]
+          <|> searchSlowlogThresholdQueryDebug
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "debug"]
+          <|> searchSlowlogThresholdQueryTrace
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "trace"]
+          <|> searchSlowlogThresholdFetchWarn
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "warn"]
+          <|> searchSlowlogThresholdFetchInfo
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "info"]
+          <|> searchSlowlogThresholdFetchDebug
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "debug"]
+          <|> searchSlowlogThresholdFetchTrace
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "trace"]
+          <|> indexingSlowlogThresholdIndexWarn
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "warn"]
+          <|> indexingSlowlogThresholdIndexInfo
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "info"]
+          <|> indexingSlowlogThresholdIndexDebug
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "debug"]
+          <|> indexingSlowlogThresholdIndexTrace
           `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "trace"]
         where
           taggedAt :: (FromJSON a) => (a -> Parser b) -> [Key] -> Parser b
@@ -901,6 +1135,26 @@ instance FromJSON UpdatableIndexSetting where
       indexingSlowLogThresholdInfo = pure . IndexingSlowLogThresholdInfo . ndtJSON
       indexingSlowLogThresholdDebug = pure . IndexingSlowLogThresholdDebug . ndtJSON
       indexingSlowLogThresholdTrace = pure . IndexingSlowLogThresholdTrace . ndtJSON
+      indexSearchIdleAfter = pure . IndexSearchIdleAfter
+      requestsCacheEnable = pure . RequestsCacheEnable
+      indexHidden = pure . IndexHidden
+      blocksReadOnlyAllowDelete = pure . BlocksReadOnlyAllowDelete
+      indexPriority = pure . IndexPriority
+      routingAllocationDiskWatermarkLow = pure . RoutingAllocationDiskWatermarkLow
+      routingAllocationDiskWatermarkHigh = pure . RoutingAllocationDiskWatermarkHigh
+      routingAllocationDiskWatermarkFloodStage = pure . RoutingAllocationDiskWatermarkFloodStage
+      searchSlowlogThresholdQueryWarn = pure . SearchSlowlogThresholdQueryWarn
+      searchSlowlogThresholdQueryInfo = pure . SearchSlowlogThresholdQueryInfo
+      searchSlowlogThresholdQueryDebug = pure . SearchSlowlogThresholdQueryDebug
+      searchSlowlogThresholdQueryTrace = pure . SearchSlowlogThresholdQueryTrace
+      searchSlowlogThresholdFetchWarn = pure . SearchSlowlogThresholdFetchWarn
+      searchSlowlogThresholdFetchInfo = pure . SearchSlowlogThresholdFetchInfo
+      searchSlowlogThresholdFetchDebug = pure . SearchSlowlogThresholdFetchDebug
+      searchSlowlogThresholdFetchTrace = pure . SearchSlowlogThresholdFetchTrace
+      indexingSlowlogThresholdIndexWarn = pure . IndexingSlowlogThresholdIndexWarn
+      indexingSlowlogThresholdIndexInfo = pure . IndexingSlowlogThresholdIndexInfo
+      indexingSlowlogThresholdIndexDebug = pure . IndexingSlowlogThresholdIndexDebug
+      indexingSlowlogThresholdIndexTrace = pure . IndexingSlowlogThresholdIndexTrace
 
 data ReplicaBounds
   = ReplicasBounded Int Int
@@ -935,18 +1189,25 @@ data Compression
     --   <https://www.elastic.co/blog/elasticsearch-storage-the-true-story-2.0 blogs>
     --   that this can reduce disk use by 15%-25%.
     CompressionBest
+  | -- | ZSTD compression. Native on OpenSearch (accepted as the
+    -- @index.codec@ value @"zstd"@ from OpenSearch 2.4); on Elasticsearch
+    -- the @best_compression@ codec already uses ZSTD internally, so this
+    -- constructor is primarily of interest for OpenSearch backends.
+    CompressionZstd
   deriving stock (Eq, Show, Generic)
 
 instance ToJSON Compression where
   toJSON x = case x of
     CompressionDefault -> toJSON ("default" :: Text)
     CompressionBest -> toJSON ("best_compression" :: Text)
+    CompressionZstd -> toJSON ("zstd" :: Text)
 
 instance FromJSON Compression where
   parseJSON = withText "Compression" $ \t -> case t of
     "default" -> return CompressionDefault
     "best_compression" -> return CompressionBest
-    _ -> fail "invalid compression codec"
+    "zstd" -> return CompressionZstd
+    _ -> fail ("invalid compression codec: " <> show t)
 
 data FSType
   = FSSimple

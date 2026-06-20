@@ -280,3 +280,6 @@ spec = do
     propApproxJSON (Proxy :: Proxy AllocationPolicy)
     propApproxJSON (Proxy :: Proxy InitialShardCount)
     propApproxJSON (Proxy :: Proxy FSType)
+    propApproxJSON (Proxy :: Proxy EsDuration)
+    propApproxJSON (Proxy :: Proxy DiskWatermark)
+    propApproxJSON (Proxy :: Proxy Compression)

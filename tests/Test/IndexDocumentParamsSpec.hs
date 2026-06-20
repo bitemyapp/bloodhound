@@ -2,6 +2,7 @@
 
 module Test.IndexDocumentParamsSpec (spec) where
 
+import Data.Aeson (decode, encode)
 import Data.List (sort)
 import Data.Text (Text)
 import Database.Bloodhound.Common.Requests (indexQueryString)
@@ -64,6 +65,29 @@ spec =
         let cfg = defaultIndexDocumentSettings {idsOpType = Just OpIndex}
         indexQueryString cfg (DocId "1")
           `shouldBe` [("op_type", Just "index")]
+
+    -- \| Regression coverage for the underlying 'OpType' type and the
+    -- @idsOpType@ lens (the URI-rendering tests above exercise the
+    -- downstream output only; these pin the type-level building blocks
+    -- so a refactor of 'OpType' or its instances cannot silently break
+    -- @op_type@ support). Bead bloodhound-04f.7.14.
+    describe "OpType type and lens (regression)" $ do
+      it "renderOpType yields the bare URI value" $ do
+        renderOpType OpCreate `shouldBe` "create"
+        renderOpType OpIndex `shouldBe` "index"
+      it "ToJSON renders as the quoted string ES expects in bodies" $ do
+        encode OpCreate `shouldBe` "\"create\""
+        encode OpIndex `shouldBe` "\"index\""
+      it "FromJSON round-trips both constructors" $ do
+        decode "\"create\"" `shouldBe` Just OpCreate
+        decode "\"index\"" `shouldBe` Just OpIndex
+      it "FromJSON rejects unknown values" $ do
+        (decode "\"upsert\"" :: Maybe OpType) `shouldBe` Nothing
+      it "idsOpType field round-trips set/get" $ do
+        let s = defaultIndexDocumentSettings {idsOpType = Just OpCreate}
+        idsOpType s `shouldBe` Just OpCreate
+      it "defaultIndexDocumentSettings has no op_type (Nothing)" $
+        idsOpType defaultIndexDocumentSettings `shouldBe` Nothing
 
     it "pipeline renders the supplied pipeline id verbatim" $ do
       let cfg = defaultIndexDocumentSettings {idsPipeline = Just "my-pipeline"}

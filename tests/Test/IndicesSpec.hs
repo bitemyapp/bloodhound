@@ -461,6 +461,174 @@ spec = do
         liftIO $ validateStatus createResp 200
         checkHasSettings updates
 
+  -- ------------------------------------------------------------------ --
+  -- Modern dynamic settings (bloodhound-04f.7.14)                       --
+  -- Each is set via PUT /{index}/_settings and read back with           --
+  -- GET /{index}/_settings. ES returns leaf values as strings; the      --
+  -- 'unStringlyTypeJSON' fallback in the 'FromJSON' parser handles      --
+  -- the Bool/Int round-trip transparently.                              --
+  -- ------------------------------------------------------------------ --
+  describe "Index Settings (modern dynamic settings)" $ do
+    it "persists index.search.idle.after" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let updates = IndexSearchIdleAfter (EsDuration 60 TimeUnitSeconds) :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [IndexSearchIdleAfter (EsDuration 60 TimeUnitSeconds)]
+
+    it "persists index.requests.cache.enable" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let updates = RequestsCacheEnable True :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [RequestsCacheEnable True]
+
+    it "persists index.priority" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let updates = IndexPriority 42 :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [IndexPriority 42]
+
+    it "persists index.hidden" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let updates = IndexHidden True :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [IndexHidden True]
+
+    it "persists a search slowlog threshold (query.warn = 200ms)" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let setting = SearchSlowlogThresholdQueryWarn (EsDuration 200 TimeUnitMilliseconds)
+            updates = setting :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [setting]
+
+    it "persists an indexing slowlog threshold (index.info = 1s)" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let setting = IndexingSlowlogThresholdIndexInfo (EsDuration 1 TimeUnitSeconds)
+            updates = setting :| []
+        (updateResp, _) <- performBHRequest $ keepBHResponse $ updateIndexSettings updates testIndex
+        liftIO $ validateStatus updateResp 200
+        checkHasSettings [setting]
+
+  describe "Index Settings (modern constructors, pure JSON round-trip)" $ do
+    -- Pure encode/decode pinning the exact wire shape — exercised for
+    -- every constructor via propApproxJSON in Test/JSONSpec.hs; these
+    -- 'it' cases lock representative wire paths so a path rename is
+    -- caught as a readable failure, not a QuickCheck shrink-sequence.
+    let encEq :: (ToJSON a) => a -> BL8.ByteString -> Expectation
+        encEq x expected = encode x `shouldBe` expected
+        decRoundTrip :: (Eq a, Show a, FromJSON a, ToJSON a) => a -> Expectation
+        decRoundTrip x = decode (encode x) `shouldBe` Just x
+
+    it "encodes IndexPriority at index.priority" $
+      encEq (IndexPriority 42) "{\"index\":{\"priority\":42}}"
+    it "round-trips IndexPriority" $ decRoundTrip (IndexPriority 42)
+
+    it "encodes IndexHidden at index.hidden" $
+      encEq (IndexHidden True) "{\"index\":{\"hidden\":true}}"
+    it "round-trips IndexHidden" $ decRoundTrip (IndexHidden True)
+
+    it "encodes RequestsCacheEnable at index.requests.cache.enable" $
+      encEq (RequestsCacheEnable True) "{\"index\":{\"requests\":{\"cache\":{\"enable\":true}}}}"
+    it "round-trips RequestsCacheEnable" $ decRoundTrip (RequestsCacheEnable True)
+
+    it "encodes BlocksReadOnlyAllowDelete at blocks.read_only_allow_delete" $
+      encEq (BlocksReadOnlyAllowDelete True) "{\"blocks\":{\"read_only_allow_delete\":true}}"
+    it "round-trips BlocksReadOnlyAllowDelete" $ decRoundTrip (BlocksReadOnlyAllowDelete True)
+
+    it "encodes IndexSearchIdleAfter with a string duration at index.search.idle.after" $
+      encEq
+        (IndexSearchIdleAfter (EsDuration 30 TimeUnitSeconds))
+        "{\"index\":{\"search\":{\"idle\":{\"after\":\"30s\"}}}}"
+    it "round-trips IndexSearchIdleAfter" $
+      decRoundTrip (IndexSearchIdleAfter (EsDuration 30 TimeUnitSeconds))
+
+    it "encodes a percent disk watermark at the low water mark" $
+      encEq
+        (RoutingAllocationDiskWatermarkLow (DiskWatermarkPercent 85))
+        "{\"index\":{\"routing\":{\"allocation\":{\"disk\":{\"watermark\":{\"low\":\"85.0%\"}}}}}}"
+    it "encodes a byte disk watermark at the high water mark" $
+      encEq
+        (RoutingAllocationDiskWatermarkHigh (DiskWatermarkBytes (Bytes 5000)))
+        "{\"index\":{\"routing\":{\"allocation\":{\"disk\":{\"watermark\":{\"high\":\"5000b\"}}}}}}"
+    it "round-trips both disk watermark forms" $ do
+      decRoundTrip (RoutingAllocationDiskWatermarkFloodStage (DiskWatermarkPercent 95))
+      decRoundTrip (RoutingAllocationDiskWatermarkFloodStage (DiskWatermarkBytes (Bytes 1024)))
+
+    it "encodes a search slowlog threshold at the deep query.warn path" $
+      encEq
+        (SearchSlowlogThresholdQueryWarn (EsDuration 200 TimeUnitMilliseconds))
+        "{\"index\":{\"search\":{\"slowlog\":{\"threshold\":{\"query\":{\"warn\":\"200ms\"}}}}}}"
+    it "encodes an indexing slowlog threshold at the deep index.info path" $
+      encEq
+        (IndexingSlowlogThresholdIndexInfo (EsDuration 5 TimeUnitSeconds))
+        "{\"index\":{\"indexing\":{\"slowlog\":{\"threshold\":{\"index\":{\"info\":\"5s\"}}}}}}"
+
+    it "decodes the search slowlog threshold from the wire path" $
+      decode
+        "{\"index\":{\"search\":{\"slowlog\":{\"threshold\":{\"fetch\":{\"trace\":\"500ms\"}}}}}}"
+        `shouldBe` Just (SearchSlowlogThresholdFetchTrace (EsDuration 500 TimeUnitMilliseconds))
+
+    it "round-trips every slowlog threshold constructor" $ do
+      decRoundTrip (SearchSlowlogThresholdQueryWarn (EsDuration 1 TimeUnitMilliseconds))
+      decRoundTrip (SearchSlowlogThresholdFetchInfo (EsDuration 2 TimeUnitSeconds))
+      decRoundTrip (IndexingSlowlogThresholdIndexDebug (EsDuration 3 TimeUnitMilliseconds))
+
+  -- Disk watermarks are NOT exercised by a live integration test:
+  -- @index.routing.allocation.disk.watermark.*@ can be refused by the
+  -- per-index @/_settings@ API on some backends (they are
+  -- cluster-level allocation settings). The constructors are
+  -- round-tripped purely above and covered by propApproxJSON.
+
+  describe "Compression codec (pure)" $ do
+    -- CompressionDefault / CompressionBest are exercised by the live
+    -- "Index Settings" block above; CompressionZstd is unit-only because
+    -- the ES test backend does not accept it (zstd is OpenSearch-native).
+    it "encodes default/best/zstd" $ do
+      encode CompressionDefault `shouldBe` "\"default\""
+      encode CompressionBest `shouldBe` "\"best_compression\""
+      encode CompressionZstd `shouldBe` "\"zstd\""
+    it "decodes all three codec names" $ do
+      decode "\"default\"" `shouldBe` Just CompressionDefault
+      decode "\"best_compression\"" `shouldBe` Just CompressionBest
+      decode "\"zstd\"" `shouldBe` Just CompressionZstd
+    it "rejects an unknown codec" $
+      (decode "\"lz4\"" :: Maybe Compression) `shouldBe` Nothing
+
+  describe "EsDuration / DiskWatermark (pure)" $ do
+    it "renders every TimeUnits suffix" $ do
+      renderEsDuration (EsDuration 5 TimeUnitMilliseconds) `shouldBe` "5ms"
+      renderEsDuration (EsDuration 5 TimeUnitMicroseconds) `shouldBe` "5micros"
+      renderEsDuration (EsDuration 5 TimeUnitNanoseconds) `shouldBe` "5nanos"
+      renderEsDuration (EsDuration 5 TimeUnitSeconds) `shouldBe` "5s"
+    it "parses ms before s (200ms is milliseconds, not 200m+s)" $
+      decode "\"200ms\"" `shouldBe` Just (EsDuration 200 TimeUnitMilliseconds)
+    it "parses bare seconds" $
+      decode "\"5s\"" `shouldBe` Just (EsDuration 5 TimeUnitSeconds)
+    it "parses a percent watermark" $
+      decode "\"85%\"" `shouldBe` Just (DiskWatermarkPercent 85)
+    it "parses a byte-size watermark (gb)" $
+      decode "\"500gb\"" `shouldBe` Just (DiskWatermarkBytes (Bytes 500000000000))
+    it "parses a bare-bytes watermark (b suffix)" $
+      decode "\"1024b\"" `shouldBe` Just (DiskWatermarkBytes (Bytes 1024))
+    it "rejects an unparseable duration" $
+      (decode "\"abc\"" :: Maybe EsDuration) `shouldBe` Nothing
+
   describe "GET /{index} (getIndex)" $ do
     it "returns the requested index name, settings and mappings" $
       withTestEnv $ do
