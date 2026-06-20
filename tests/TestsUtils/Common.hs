@@ -90,8 +90,13 @@ createExampleIndex = do
     Right ack -> return ack
 
 deleteExampleIndex :: (MonadBH m) => m (BHResponse StatusDependant Acknowledged, Acknowledged)
-deleteExampleIndex =
-  performBHRequest $ keepBHResponse $ deleteIndex testIndex
+deleteExampleIndex = do
+  result <- tryPerformBHRequest (keepBHResponse $ deleteIndex testIndex)
+  case result of
+    Left e
+      | errorStatus e == Just 404 -> return (error "deleteExampleIndex: 404 has no response body", Acknowledged False)
+      | otherwise -> throwEsError e
+    Right ack -> return ack
 
 validateStatus :: (Show body) => BHResponse contextualized body -> Int -> Expectation
 validateStatus resp expected =

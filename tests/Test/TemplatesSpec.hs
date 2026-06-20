@@ -523,6 +523,16 @@ spec = do
               "index_patterns" Aeson..= ["tweet-*" :: T.Text],
               "mappings" Aeson..= toJSON TweetMapping
             ]
+        -- Build a TemplateInfo by decoding the body and stamping on the
+        -- name (mirrors what GetTemplatesResponse's decoder does).
+        withBody :: TemplateName -> Aeson.Value -> TemplateInfo
+        withBody name body =
+          ( case Aeson.decode' (Aeson.encode body) :: Maybe TemplateInfo of
+              Just info -> info
+              Nothing -> error "TemplateInfo JSON fixture did not decode"
+          )
+            { tiName = name
+            }
 
     it "decodes the legacy {name: body} envelope and lifts the key into tiName" $ do
       let payload = Aeson.object ["tweet-tpl" Aeson..= sampleBody]
@@ -603,6 +613,7 @@ spec = do
           decoded = Aeson.decode' encoded :: Maybe GetTemplatesResponse
       decoded `shouldBe` Just envelope
 
+  -- ------------------------------------------------------------------ --
   -- ComponentTemplateInfo / GetComponentTemplatesResponse JSON:         --
   -- pure, no ES required. Locks in the GET /_component_template         --
   -- envelope shape:                                                     --
