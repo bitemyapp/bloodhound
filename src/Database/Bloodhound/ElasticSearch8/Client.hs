@@ -6,6 +6,7 @@
 module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
+    eqlSearch,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -214,6 +215,22 @@ runInference ::
   m (ParsedEsResponse InferenceResult)
 runInference taskType' inferenceId input =
   performBHRequest $ Requests8.runInference taskType' inferenceId input
+
+-- | 'eqlSearch' submits an EQL (Event Query Language) search via
+-- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is
+-- parameterized by the document-source type @a@.
+--
+-- The wire format is identical to ES 7.10+, so the ES8 request builder
+-- delegates to the ES7 implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexName ->
+  EQLRequest ->
+  m (ParsedEsResponse (EQLResult a))
+eqlSearch indexName req = performBHRequest $ Requests8.eqlSearch indexName req
 
 -- | 'getDataStreams' lists data streams. The wire format is identical
 -- across ES 7.x, 8.x and 9.x, so the ES7 request builder is reused

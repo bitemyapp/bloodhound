@@ -17,6 +17,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     putDataStreamLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
+    eqlSearch,
   )
 where
 
@@ -188,8 +189,8 @@ migrateToDataStream = performBHRequest . Requests.migrateToDataStream
 -- | 'promoteDataStream' promotes a frozen or cloned data stream back to a
 -- regular data stream (disaster recovery). A stream that is not
 -- currently frozen surfaces as an 'EsError'. The wire format is
--- identical across ES 7.x, 8.x and 9.x, so this implementation is
--- shared via the ES8 and ES9 client modules.
+-- identical to ES 7.x, 8.x and 9.x, so this implementation is shared via
+-- the ES8 and ES9 client modules.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
@@ -246,3 +247,19 @@ deleteDataStreamLifecycle ::
   DataStreamName ->
   m Acknowledged
 deleteDataStreamLifecycle = performBHRequest . Requests.deleteDataStreamLifecycle
+
+-- | 'eqlSearch' submits an EQL (Event Query Language) search via
+-- @POST /{index}/_eql/search@ (Elasticsearch >= 7.10). The result is
+-- parameterized by the document-source type @a@.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  EQLRequest ->
+  m (ParsedEsResponse (EQLResult a))
+eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req

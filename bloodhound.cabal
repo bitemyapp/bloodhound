@@ -112,6 +112,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Units
       Database.Bloodhound.Internal.Versions.Common.Types.VersionType
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
@@ -185,6 +186,7 @@ test-suite bloodhound-tests
       Test.DocumentsSpec
       Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
+      Test.EventQueryLanguageSpec
       Test.FieldCapsSpec
       Test.HighlightsSpec
       Test.ILMSpec

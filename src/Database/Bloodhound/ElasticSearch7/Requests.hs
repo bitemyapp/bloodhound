@@ -15,6 +15,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     putDataStreamLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
+    eqlSearch,
   )
 where
 
@@ -263,3 +264,34 @@ deleteDataStreamLifecycle ::
   BHRequest StatusDependant Acknowledged
 deleteDataStreamLifecycle (DataStreamName dsName) =
   delete @StatusDependant ["_data_stream", dsName, "_lifecycle"]
+
+-- $eql
+--
+-- /Event Query Language/ (EQL) is an event-based query language for
+-- sequences and time-series data. The synchronous search endpoint
+-- @POST /{index}/_eql/search@ was added in Elasticsearch 7.10 and the
+-- wire format is identical across ES 7.x, 8.x and 9.x, so the request
+-- builder lives here and is re-exported by the ES8 and ES9 client
+-- modules.
+
+-- | 'eqlSearch' builds the 'BHRequest' for the EQL
+-- @POST /{index}/_eql/search@ endpoint (Elasticsearch >= 7.10). The body
+-- is the encoded 'EQLRequest' (whose 'eqlQuery' field holds the EQL
+-- source); the response is parsed into 'EQLResult'.
+--
+-- The result is parameterized by the document-source type @a@: pass the
+-- concrete type you want @_source@ decoded into (e.g.
+-- @eqlSearch \@MyEvent ...@).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  EQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+eqlSearch indexName req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint [unIndexName indexName, "_eql", "search"]

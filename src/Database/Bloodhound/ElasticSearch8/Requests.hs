@@ -8,12 +8,14 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    eqlSearch,
   )
 where
 
-import Data.Aeson (encode)
+import Data.Aeson (FromJSON, encode)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
+import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
 import Database.Bloodhound.ElasticSearch8.Types
 import Database.Bloodhound.Internal.Utils.Requests
 
@@ -135,3 +137,17 @@ runInference taskType' inferenceId input =
           taskTypeToText taskType',
           unInferenceId inferenceId
         ]
+
+-- | 'eqlSearch' builds the 'BHRequest' for the EQL
+-- @POST /{index}/_eql/search@ endpoint (Elasticsearch 8.x). The wire
+-- format is identical to ES 7.10+, so the ES7 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  EQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+eqlSearch = Requests7.eqlSearch

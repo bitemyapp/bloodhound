@@ -10,6 +10,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     openPointInTime,
     closePointInTime,
     esql,
+    eqlSearch,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -126,6 +127,22 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests9.esql
+
+-- | 'eqlSearch' submits an EQL (Event Query Language) search via
+-- @POST /{index}/_eql/search@ (Elasticsearch 9.x). The result is
+-- parameterized by the document-source type @a@.
+--
+-- The wire format is identical to ES 7.10+\/8.x, so the ES9 request
+-- builder delegates to the ES8 implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  EQLRequest ->
+  m (ParsedEsResponse (EQLResult a))
+eqlSearch indexName req = performBHRequest $ Requests9.eqlSearch indexName req
 
 -- | 'putInferenceEndpoint' creates or updates an inference endpoint via
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The
