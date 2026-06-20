@@ -241,6 +241,9 @@ module Database.Bloodhound.Common.Requests
     retryILMStep,
     removeILM,
 
+    -- ** Snapshot Lifecycle Management (SLM)
+    putSLMPolicy,
+
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
@@ -3284,6 +3287,41 @@ removeILM ::
   BHRequest StatusDependant Acknowledged
 removeILM indexName =
   post ["_ilm", "remove", unIndexName indexName] emptyBody
+
+-- --------------------------------------------------------------------------
+-- Snapshot Lifecycle Management (SLM)
+------------------------------------------------------------------------------
+
+-- $slm
+--
+-- /Snapshot Lifecycle Management/ is the Elasticsearch-native automation
+-- for taking periodic snapshots of cluster indices and applying retention
+-- rules (unrelated to ILM, which rolls indices over\/shrinks\/deletes).
+-- Available on Elasticsearch 7.4 and later, so the request lives in the
+-- Common layer and is re-exported by every ES client module. The bead
+-- @bloodhound-04f.5.4.1@ tracks @PUT \/_slm\/policy\/{id}@; the GET, DELETE,
+-- status and execute endpoints live in sibling beads and will extend this
+-- section.
+
+-- | 'putSLMPolicy' creates or updates a single snapshot lifecycle policy by
+-- id. Maps to @PUT /_slm/policy/{id}@ and returns 'Acknowledged' on
+-- success. Unlike 'putILMPolicy', the 'SLMPolicy' body is sent as-is at
+-- the top level of the request — SLM does @not@ wrap the policy under a
+-- @policy@ key, so callers must build the JSON object directly (see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.SLM" for an example).
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the request
+-- builder lives in the Common layer and is re-exported by every ES client
+-- module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-slm-lifecycle-policy.html>.
+putSLMPolicy ::
+  SLMPolicyId ->
+  SLMPolicy ->
+  BHRequest StatusDependant Acknowledged
+putSLMPolicy (SLMPolicyId pid) policy =
+  put ["_slm", "policy", pid] (encode policy)
 
 -- --------------------------------------------------------------------------
 -- Async Search

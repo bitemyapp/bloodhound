@@ -336,6 +336,11 @@ module Database.Bloodhound.Common.Client
     ILMOperationMode (..),
     ILMStatus (..),
 
+    -- ** Snapshot Lifecycle Management (SLM)
+    putSLMPolicy,
+    SLMPolicyId (..),
+    SLMPolicy (..),
+
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
@@ -1904,6 +1909,18 @@ retryILMStep indexName =
 removeILM :: (MonadBH m) => IndexName -> m Acknowledged
 removeILM indexName =
   performBHRequest $ Requests.removeILM indexName
+
+-- | 'putSLMPolicy' creates or updates a single snapshot lifecycle policy
+-- by id. Maps to @PUT /_slm/policy/{id}@ and returns 'Acknowledged' on
+-- success. The 'SLMPolicy' body is sent as-is at the top level of the
+-- request — SLM, unlike ILM, does @not@ wrap the policy under a @policy@
+-- key.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-slm-lifecycle-policy.html>.
+putSLMPolicy :: (MonadBH m) => SLMPolicyId -> SLMPolicy -> m Acknowledged
+putSLMPolicy policyId policy =
+  performBHRequest $ Requests.putSLMPolicy policyId policy
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

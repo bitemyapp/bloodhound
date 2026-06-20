@@ -103,6 +103,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Search
+      Database.Bloodhound.Internal.Versions.Common.Types.SLM
       Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
       Database.Bloodhound.Internal.Versions.Common.Types.Sort
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
@@ -219,6 +220,7 @@ test-suite bloodhound-tests
       Test.SearchOptionsSpec
       Test.SearchIntegrationSpec
       Test.SnapshotsSpec
+      Test.SLMSpec
       Test.SortingSpec
       Test.SourceFilteringSpec
       Test.SuggestSpec
