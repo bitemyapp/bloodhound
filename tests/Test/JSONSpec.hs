@@ -95,6 +95,70 @@ spec = do
       let mbJson = decode "{\"took\":9,\"timed_out\":false,\"total\":3,\"updated\":1,\"deleted\":0,\"batches\":1,\"version_conflicts\":2,\"noops\":0,\"retries\":{\"bulk\":0,\"search\":0},\"throttled_millis\":0,\"requests_per_second\":-1.0,\"throttled_until_millis\":0,\"failures\":[{\"index\":\"directory_test\",\"type\":\"_doc\",\"id\":\"9fda4188-2afd-490d-8796-e023df61a4e9\",\"cause\":{\"type\":\"version_conflict_engine_exception\",\"reason\":\"[9fda4188-2afd-490d-8796-e023df61a4e9]: version conflict, required seqNo [11], primary term [1]. current document has seqNo [16] and primary term [1]\",\"index\":\"directory_test\",\"shard\":\"0\",\"index_uuid\":\"Y3RpVY_DQEW9ULn8oGulrg\"},\"status\":409},{\"index\":\"directory_test\",\"type\":\"_doc\",\"id\":\"d70b631d-966a-4951-a94c-35ddc210f28a\",\"cause\":{\"type\":\"version_conflict_engine_exception\",\"reason\":\"[d70b631d-966a-4951-a94c-35ddc210f28a]: version conflict, required seqNo [13], primary term [1]. current document has seqNo [15] and primary term [1]\",\"index\":\"directory_test\",\"shard\":\"0\",\"index_uuid\":\"Y3RpVY_DQEW9ULn8oGulrg\"},\"status\":409}]}"
       mbJson `shouldBe` Just (EsError (Just 409) "[9fda4188-2afd-490d-8796-e023df61a4e9]: version conflict, required seqNo [11], primary term [1]. current document has seqNo [16] and primary term [1]")
 
+  -- Golden tests for the new 'UpdatableIndexSetting' constructors added
+  -- in bloodhound-04f.7.14. Each case pins the exact wire shape AND
+  -- round-trips through FromJSON, so a typo between the twelve slowlog
+  -- paths (warn/info/debug/trace x query/fetch x search/indexing) would
+  -- fail. Paths verified against a running ES 7.17 instance: each
+  -- golden JSON, when PUT to /{idx}, is accepted without "unknown
+  -- setting" errors.
+  describe "UpdatableIndexSetting wire shape (04f.7.14)" $ do
+    let roundTrips :: UpdatableIndexSetting -> Value -> Expectation
+        roundTrips setting expected = do
+          toJSON setting `shouldBe` expected
+          parseEither parseJSON expected `shouldBe` Right setting
+
+    it "index.priority" $
+      roundTrips (IndexPriority 5) (object ["index" .= object ["priority" .= (5 :: Int)]])
+
+    it "index.hidden" $
+      roundTrips (IndexHidden True) (object ["index" .= object ["hidden" .= True]])
+
+    it "index.blocks.read_only_allow_delete" $
+      roundTrips (BlocksReadOnlyAllowDelete True) (object ["index" .= object ["blocks" .= object ["read_only_allow_delete" .= True]]])
+
+    it "index.requests.cache.enable" $
+      roundTrips (IndexRequestsCacheEnable False) (object ["index" .= object ["requests" .= object ["cache" .= object ["enable" .= False]]]])
+
+    it "index.search.idle.after" $
+      roundTrips (IndexSearchIdleAfter 30) (object ["index" .= object ["search" .= object ["idle" .= object ["after" .= String "30s"]]]])
+
+    it "index.search.slowlog.threshold.query.warn" $
+      roundTrips (SearchSlowLogThresholdQueryWarn 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["query" .= object ["warn" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.query.info" $
+      roundTrips (SearchSlowLogThresholdQueryInfo 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["query" .= object ["info" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.query.debug" $
+      roundTrips (SearchSlowLogThresholdQueryDebug 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["query" .= object ["debug" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.query.trace" $
+      roundTrips (SearchSlowLogThresholdQueryTrace 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["query" .= object ["trace" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.fetch.warn" $
+      roundTrips (SearchSlowLogThresholdFetchWarn 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["fetch" .= object ["warn" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.fetch.info" $
+      roundTrips (SearchSlowLogThresholdFetchInfo 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["fetch" .= object ["info" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.fetch.debug" $
+      roundTrips (SearchSlowLogThresholdFetchDebug 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["fetch" .= object ["debug" .= String "10s"]]]]]])
+
+    it "index.search.slowlog.threshold.fetch.trace" $
+      roundTrips (SearchSlowLogThresholdFetchTrace 10) (object ["index" .= object ["search" .= object ["slowlog" .= object ["threshold" .= object ["fetch" .= object ["trace" .= String "10s"]]]]]])
+
+    it "index.indexing.slowlog.threshold.index.warn" $
+      roundTrips (IndexingSlowLogThresholdWarn 10) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["warn" .= String "10s"]]]]]])
+
+    it "index.indexing.slowlog.threshold.index.info" $
+      roundTrips (IndexingSlowLogThresholdInfo 10) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["info" .= String "10s"]]]]]])
+
+    it "index.indexing.slowlog.threshold.index.debug" $
+      roundTrips (IndexingSlowLogThresholdDebug 10) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["debug" .= String "10s"]]]]]])
+
+    it "index.indexing.slowlog.threshold.index.trace" $
+      roundTrips (IndexingSlowLogThresholdTrace 10) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["trace" .= String "10s"]]]]]])
+
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
     propJSON (Proxy :: Proxy DocId)

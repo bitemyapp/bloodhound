@@ -615,6 +615,55 @@ data UpdatableIndexSetting
     AnalysisSetting Analysis
   | -- | Sets a delay to the allocation of replica shards which become unassigned because a node has left, giving them chance to return. See <https://www.elastic.co/guide/en/elasticsearch/reference/5.6/delayed-allocation.html>
     UnassignedNodeLeftDelayedTimeout NominalDiffTime
+  | -- | @index.priority@ — index recovery priority. Indices with
+    --   higher priority are recovered first after a node restart /
+    --   full cluster restart.
+    --   See <https://www.elastic.co/guide/en/elasticsearch/reference/current/index-modules.html#index-modules-settings>
+    IndexPriority Int
+  | -- | @index.hidden@ — when @True@ the index is excluded from
+    --   wildcard responses (e.g. @*@, @log-*@, @-*hidden*@).
+    IndexHidden Bool
+  | -- | @index.blocks.read_only_allow_delete@ — automatically set to
+    --   @True@ by the disk @flood_stage@ watermark action, and the
+    --   only such flood-stage setting users may also toggle
+    --   themselves. Distinct from 'BlocksReadOnly' which is a
+    --   user-controlled general read-only switch.
+    BlocksReadOnlyAllowDelete Bool
+  | -- | @index.requests.cache.enable@ — per-index toggle for the shard
+    --   request cache.
+    IndexRequestsCacheEnable Bool
+  | -- | @index.search.idle.after@ — how long a shard must be idle
+    --   before it is considered search-idle (default @30s@).
+    IndexSearchIdleAfter NominalDiffTime
+  | -- | @index.search.slowlog.threshold.query.warn@ — query-phase
+    --   threshold; the search slowlog splits thresholds per phase
+    --   (@query@ / @fetch@).
+    SearchSlowLogThresholdQueryWarn NominalDiffTime
+  | -- | @index.search.slowlog.threshold.query.info@
+    SearchSlowLogThresholdQueryInfo NominalDiffTime
+  | -- | @index.search.slowlog.threshold.query.debug@
+    SearchSlowLogThresholdQueryDebug NominalDiffTime
+  | -- | @index.search.slowlog.threshold.query.trace@
+    SearchSlowLogThresholdQueryTrace NominalDiffTime
+  | -- | @index.search.slowlog.threshold.fetch.warn@ — fetch-phase
+    --   counterpart of 'SearchSlowLogThresholdQueryWarn'.
+    SearchSlowLogThresholdFetchWarn NominalDiffTime
+  | -- | @index.search.slowlog.threshold.fetch.info@
+    SearchSlowLogThresholdFetchInfo NominalDiffTime
+  | -- | @index.search.slowlog.threshold.fetch.debug@
+    SearchSlowLogThresholdFetchDebug NominalDiffTime
+  | -- | @index.search.slowlog.threshold.fetch.trace@
+    SearchSlowLogThresholdFetchTrace NominalDiffTime
+  | -- | @index.indexing.slowlog.threshold.index.warn@ — the indexing
+    --   slowlog uses an @index@ segment (the phase name) before the
+    --   level.
+    IndexingSlowLogThresholdWarn NominalDiffTime
+  | -- | @index.indexing.slowlog.threshold.index.info@
+    IndexingSlowLogThresholdInfo NominalDiffTime
+  | -- | @index.indexing.slowlog.threshold.index.debug@
+    IndexingSlowLogThresholdDebug NominalDiffTime
+  | -- | @index.indexing.slowlog.threshold.index.trace@
+    IndexingSlowLogThresholdTrace NominalDiffTime
   deriving stock (Eq, Show, Generic)
 
 attrFilterJSON :: NonEmpty NodeAttrFilter -> Value
@@ -668,6 +717,23 @@ instance ToJSON UpdatableIndexSetting where
   toJSON (MappingTotalFieldsLimit x) = oPath ("index" :| ["mapping", "total_fields", "limit"]) x
   toJSON (AnalysisSetting x) = oPath ("index" :| ["analysis"]) x
   toJSON (UnassignedNodeLeftDelayedTimeout x) = oPath ("index" :| ["unassigned", "node_left", "delayed_timeout"]) (NominalDiffTimeJSON x)
+  toJSON (IndexPriority x) = oPath ("index" :| ["priority"]) x
+  toJSON (IndexHidden x) = oPath ("index" :| ["hidden"]) x
+  toJSON (BlocksReadOnlyAllowDelete x) = oPath ("index" :| ["blocks", "read_only_allow_delete"]) x
+  toJSON (IndexRequestsCacheEnable x) = oPath ("index" :| ["requests", "cache", "enable"]) x
+  toJSON (IndexSearchIdleAfter x) = oPath ("index" :| ["search", "idle", "after"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdQueryWarn x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "warn"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdQueryInfo x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "info"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdQueryDebug x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "debug"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdQueryTrace x) = oPath ("index" :| ["search", "slowlog", "threshold", "query", "trace"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdFetchWarn x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "warn"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdFetchInfo x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "info"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdFetchDebug x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "debug"]) (NominalDiffTimeJSON x)
+  toJSON (SearchSlowLogThresholdFetchTrace x) = oPath ("index" :| ["search", "slowlog", "threshold", "fetch", "trace"]) (NominalDiffTimeJSON x)
+  toJSON (IndexingSlowLogThresholdWarn x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "warn"]) (NominalDiffTimeJSON x)
+  toJSON (IndexingSlowLogThresholdInfo x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "info"]) (NominalDiffTimeJSON x)
+  toJSON (IndexingSlowLogThresholdDebug x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "debug"]) (NominalDiffTimeJSON x)
+  toJSON (IndexingSlowLogThresholdTrace x) = oPath ("index" :| ["indexing", "slowlog", "threshold", "index", "trace"]) (NominalDiffTimeJSON x)
 
 instance FromJSON UpdatableIndexSetting where
   parseJSON = withObject "UpdatableIndexSetting" parse
@@ -737,6 +803,40 @@ instance FromJSON UpdatableIndexSetting where
           `taggedAt` ["index", "analysis"]
           <|> unassignedNodeLeftDelayedTimeout
           `taggedAt` ["index", "unassigned", "node_left", "delayed_timeout"]
+          <|> indexPriority
+          `taggedAt` ["index", "priority"]
+          <|> indexHidden
+          `taggedAt` ["index", "hidden"]
+          <|> blocksReadOnlyAllowDelete
+          `taggedAt` ["index", "blocks", "read_only_allow_delete"]
+          <|> indexRequestsCacheEnable
+          `taggedAt` ["index", "requests", "cache", "enable"]
+          <|> indexSearchIdleAfter
+          `taggedAt` ["index", "search", "idle", "after"]
+          <|> searchSlowLogThresholdQueryWarn
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "warn"]
+          <|> searchSlowLogThresholdQueryInfo
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "info"]
+          <|> searchSlowLogThresholdQueryDebug
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "debug"]
+          <|> searchSlowLogThresholdQueryTrace
+          `taggedAt` ["index", "search", "slowlog", "threshold", "query", "trace"]
+          <|> searchSlowLogThresholdFetchWarn
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "warn"]
+          <|> searchSlowLogThresholdFetchInfo
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "info"]
+          <|> searchSlowLogThresholdFetchDebug
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "debug"]
+          <|> searchSlowLogThresholdFetchTrace
+          `taggedAt` ["index", "search", "slowlog", "threshold", "fetch", "trace"]
+          <|> indexingSlowLogThresholdWarn
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "warn"]
+          <|> indexingSlowLogThresholdInfo
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "info"]
+          <|> indexingSlowLogThresholdDebug
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "debug"]
+          <|> indexingSlowLogThresholdTrace
+          `taggedAt` ["index", "indexing", "slowlog", "threshold", "index", "trace"]
         where
           taggedAt :: (FromJSON a) => (a -> Parser b) -> [Key] -> Parser b
           taggedAt f ks = taggedAt' f (Object o) ks
@@ -782,6 +882,23 @@ instance FromJSON UpdatableIndexSetting where
       mappingTotalFieldsLimit = pure . MappingTotalFieldsLimit
       analysisSetting = pure . AnalysisSetting
       unassignedNodeLeftDelayedTimeout = pure . UnassignedNodeLeftDelayedTimeout . ndtJSON
+      indexPriority = pure . IndexPriority
+      indexHidden = pure . IndexHidden
+      blocksReadOnlyAllowDelete = pure . BlocksReadOnlyAllowDelete
+      indexRequestsCacheEnable = pure . IndexRequestsCacheEnable
+      indexSearchIdleAfter = pure . IndexSearchIdleAfter . ndtJSON
+      searchSlowLogThresholdQueryWarn = pure . SearchSlowLogThresholdQueryWarn . ndtJSON
+      searchSlowLogThresholdQueryInfo = pure . SearchSlowLogThresholdQueryInfo . ndtJSON
+      searchSlowLogThresholdQueryDebug = pure . SearchSlowLogThresholdQueryDebug . ndtJSON
+      searchSlowLogThresholdQueryTrace = pure . SearchSlowLogThresholdQueryTrace . ndtJSON
+      searchSlowLogThresholdFetchWarn = pure . SearchSlowLogThresholdFetchWarn . ndtJSON
+      searchSlowLogThresholdFetchInfo = pure . SearchSlowLogThresholdFetchInfo . ndtJSON
+      searchSlowLogThresholdFetchDebug = pure . SearchSlowLogThresholdFetchDebug . ndtJSON
+      searchSlowLogThresholdFetchTrace = pure . SearchSlowLogThresholdFetchTrace . ndtJSON
+      indexingSlowLogThresholdWarn = pure . IndexingSlowLogThresholdWarn . ndtJSON
+      indexingSlowLogThresholdInfo = pure . IndexingSlowLogThresholdInfo . ndtJSON
+      indexingSlowLogThresholdDebug = pure . IndexingSlowLogThresholdDebug . ndtJSON
+      indexingSlowLogThresholdTrace = pure . IndexingSlowLogThresholdTrace . ndtJSON
 
 data ReplicaBounds
   = ReplicasBounded Int Int

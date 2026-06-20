@@ -361,6 +361,30 @@ spec = do
         IndexSettingsSummary _ _ b <- performBHRequest $ getIndexSettingsWith testIndex defaultGetIndexSettingsOptions
         liftIO $ a `shouldBe` b
 
+    -- Verifies a dynamic per-index setting from the modern set added in
+    -- bloodhound-04f.7.14 round-trips through the Index API. index.priority
+    -- is chosen because it is documented as dynamic and accepted by all ES
+    -- versions Bloodhound supports.
+    it "accepts index.priority" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        let updates = [IndexPriority 5]
+        (createResp, _) <- performBHRequest $ keepBHResponse $ createIndexWith (updates ++ [NumberOfReplicas (ReplicaCount 0)]) 1 testIndex
+        liftIO $ validateStatus createResp 200
+        checkHasSettings updates
+
+    -- Verifies a search-slowlog threshold from the modern set added in
+    -- bloodhound-04f.7.14 round-trips through the Index API. Uses the
+    -- query-phase path (ES splits the search slowlog into query/fetch
+    -- phases). Slowlog thresholds are dynamic since ES 7.x.
+    it "accepts index.search.slowlog.threshold.query.warn" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        let updates = [SearchSlowLogThresholdQueryWarn 10]
+        (createResp, _) <- performBHRequest $ keepBHResponse $ createIndexWith (updates ++ [NumberOfReplicas (ReplicaCount 0)]) 1 testIndex
+        liftIO $ validateStatus createResp 200
+        checkHasSettings updates
+
   describe "GET /{index} (getIndex)" $ do
     it "returns the requested index name, settings and mappings" $
       withTestEnv $ do
