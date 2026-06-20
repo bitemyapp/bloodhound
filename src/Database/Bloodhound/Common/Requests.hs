@@ -32,6 +32,7 @@ module Database.Bloodhound.Common.Requests
     getIndex,
     getIndexStats,
     getIndexRecovery,
+    getIndexSegments,
     forceMergeIndex,
     indexExists,
     openIndex,
@@ -981,6 +982,16 @@ getIndex indexName =
 getIndexRecovery :: IndexName -> BHRequest StatusDependant IndexRecovery
 getIndexRecovery indexName =
   get [unIndexName indexName, "_recovery"]
+
+-- | 'getIndexSegments' returns low-level Lucene segment information
+-- (one entry per shard copy: primary and each replica) for the given
+-- index. Wraps the @GET \/\<index\>\/_segments@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>,
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
+getIndexSegments :: IndexName -> BHRequest StatusDependant IndexSegments
+getIndexSegments indexName =
+  get [unIndexName indexName, "_segments"]
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps the @GET /_resolve/index\/{name}@ endpoint

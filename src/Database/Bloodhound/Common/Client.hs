@@ -40,6 +40,7 @@ module Database.Bloodhound.Common.Client
     getIndex,
     getIndexStats,
     getIndexRecovery,
+    getIndexSegments,
     IndexInfo (..),
     IndexStats (..),
     IndexStatEntry (..),
@@ -48,6 +49,7 @@ module Database.Bloodhound.Common.Client
     IndexStatDocs (..),
     IndexStatStore (..),
     IndexRecovery (..),
+    IndexSegments (..),
     ShardRecovery (..),
     ShardRecoveryIndex (..),
     ShardRecoveryFiles (..),
@@ -736,6 +738,15 @@ getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
 getIndexRecovery :: (MonadBH m) => IndexName -> m IndexRecovery
 getIndexRecovery indexName = performBHRequest $ Requests.getIndexRecovery indexName
+
+-- | 'getIndexSegments' returns low-level Lucene segment information
+-- for the given index, one entry per shard copy (primary and each
+-- replica). Wraps the @GET \/\<index\>\/_segments@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>;
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
+getIndexSegments :: (MonadBH m) => IndexName -> m IndexSegments
+getIndexSegments indexName = performBHRequest $ Requests.getIndexSegments indexName
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps @GET /_resolve/index\/{name}@

@@ -240,6 +240,35 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     shardRecoveryFilesRecoveredLens,
     shardRecoveryFilesPercentLens,
 
+    -- * Index Segments
+    IndexSegments (..),
+    IndexSegmentsShard (..),
+    SegmentRouting (..),
+    SegmentInfo (..),
+
+    -- * Index Segments Optics
+    indexSegmentsShardsLens,
+    indexSegmentsIndicesLens,
+    indexSegmentsShardRoutingLens,
+    indexSegmentsShardNumCommittedLens,
+    indexSegmentsShardNumSearchLens,
+    indexSegmentsShardSegmentsLens,
+    segmentRoutingStateLens,
+    segmentRoutingPrimaryLens,
+    segmentRoutingNodeLens,
+    segmentRoutingRelocatingNodeLens,
+    segmentGenerationLens,
+    segmentNumDocsLens,
+    segmentDeletedDocsLens,
+    segmentSizeInBytesLens,
+    segmentMemoryInBytesLens,
+    segmentCommittedLens,
+    segmentSearchLens,
+    segmentVersionLens,
+    segmentCompoundLens,
+    segmentAttributesLens,
+    segmentOtherLens,
+
     -- * Resolve Index
     ResolveIndexOptions (..),
     defaultResolveIndexOptions,
@@ -2771,6 +2800,278 @@ instance FromJSON ShardRecoveryFiles where
           <*> o .:? "reused"
           <*> o .:? "recovered"
           <*> o .:? "percent"
+
+-- * Index Segments
+
+--
+-- Response shape for @GET /{index}/_segments@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
+--
+-- The endpoint exposes low-level Lucene segment information for every
+-- shard copy (primary + replicas) of the requested index. The response
+-- is a @indices@ map keyed by index name; each index's @shards@ map is
+-- keyed by shard number (a string like @"0"@) whose value is an /array/
+-- of shard entries — ES lists the primary and each replica under the
+-- same shard number.
+--
+-- The types below cover every field documented on ES 7.17. Fields
+-- introduced by later versions (@segment_sort@, @vector_dimension@,
+-- @rank_positions@, @lucene_version@, @tier_size_in_bytes@, ...) are
+-- preserved verbatim in 'segmentOther' so the parser works on every
+-- backend without losing information, mirroring the strategy used by
+-- 'IndexStats' and 'ShardRecovery'.
+
+-- | Top-level envelope of the @GET /{index}/_segments@ response. The
+-- outer map is keyed by index name (parsed through 'IndexName'\'s
+-- 'FromJSON' instance, the lenient validator that accepts hidden
+-- indices like @.kibana@, matching 'IndexStats' and 'IndexRecovery').
+-- The inner map is keyed by shard number as a string.
+data IndexSegments = IndexSegments
+  { indexSegmentsShards :: ShardResult,
+    indexSegmentsIndices :: M.Map IndexName (M.Map Text [IndexSegmentsShard])
+  }
+  deriving stock (Eq, Show)
+
+indexSegmentsShardsLens :: Lens' IndexSegments ShardResult
+indexSegmentsShardsLens =
+  lens indexSegmentsShards (\x y -> x {indexSegmentsShards = y})
+
+indexSegmentsIndicesLens ::
+  Lens' IndexSegments (M.Map IndexName (M.Map Text [IndexSegmentsShard]))
+indexSegmentsIndicesLens =
+  lens indexSegmentsIndices (\x y -> x {indexSegmentsIndices = y})
+
+-- | A single shard copy's segments report. ES lists the primary and
+-- every replica under the same shard number, so each shard number
+-- maps to a list of these.
+data IndexSegmentsShard = IndexSegmentsShard
+  { indexSegmentsShardRouting :: SegmentRouting,
+    indexSegmentsShardNumCommitted :: Int,
+    indexSegmentsShardNumSearch :: Int,
+    indexSegmentsShardSegments :: M.Map Text SegmentInfo
+  }
+  deriving stock (Eq, Show)
+
+indexSegmentsShardRoutingLens :: Lens' IndexSegmentsShard SegmentRouting
+indexSegmentsShardRoutingLens =
+  lens indexSegmentsShardRouting (\x y -> x {indexSegmentsShardRouting = y})
+
+indexSegmentsShardNumCommittedLens :: Lens' IndexSegmentsShard Int
+indexSegmentsShardNumCommittedLens =
+  lens indexSegmentsShardNumCommitted (\x y -> x {indexSegmentsShardNumCommitted = y})
+
+indexSegmentsShardNumSearchLens :: Lens' IndexSegmentsShard Int
+indexSegmentsShardNumSearchLens =
+  lens indexSegmentsShardNumSearch (\x y -> x {indexSegmentsShardNumSearch = y})
+
+indexSegmentsShardSegmentsLens ::
+  Lens' IndexSegmentsShard (M.Map Text SegmentInfo)
+indexSegmentsShardSegmentsLens =
+  lens indexSegmentsShardSegments (\x y -> x {indexSegmentsShardSegments = y})
+
+-- | The @routing@ sub-object of a shard entry, describing where the
+-- shard copy is currently allocated.
+data SegmentRouting = SegmentRouting
+  { segmentRoutingState :: Maybe Text,
+    segmentRoutingPrimary :: Bool,
+    segmentRoutingNode :: Maybe Text,
+    segmentRoutingRelocatingNode :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+segmentRoutingStateLens :: Lens' SegmentRouting (Maybe Text)
+segmentRoutingStateLens =
+  lens segmentRoutingState (\x y -> x {segmentRoutingState = y})
+
+segmentRoutingPrimaryLens :: Lens' SegmentRouting Bool
+segmentRoutingPrimaryLens =
+  lens segmentRoutingPrimary (\x y -> x {segmentRoutingPrimary = y})
+
+segmentRoutingNodeLens :: Lens' SegmentRouting (Maybe Text)
+segmentRoutingNodeLens =
+  lens segmentRoutingNode (\x y -> x {segmentRoutingNode = y})
+
+segmentRoutingRelocatingNodeLens :: Lens' SegmentRouting (Maybe Text)
+segmentRoutingRelocatingNodeLens =
+  lens segmentRoutingRelocatingNode (\x y -> x {segmentRoutingRelocatingNode = y})
+
+-- | A single Lucene segment. The segment id (e.g. @"_0"@) is the key
+-- in 'indexSegmentsShardSegments', not a field of the segment itself.
+--
+-- The typed fields are those documented on ES 7.17; later versions
+-- add @segment_sort@, @vector_dimension@, @rank_positions@,
+-- @lucene_version@, @tier_size_in_bytes@ and others. Those are
+-- preserved verbatim in 'segmentOther' (as the original object minus
+-- the promoted keys) so callers can navigate them with aeson while
+-- later beads promote individual sections to typed fields.
+data SegmentInfo = SegmentInfo
+  { segmentGeneration :: Int,
+    segmentNumDocs :: Int,
+    segmentDeletedDocs :: Int,
+    segmentSizeInBytes :: Int,
+    segmentMemoryInBytes :: Maybe Int,
+    segmentCommitted :: Bool,
+    segmentSearch :: Bool,
+    segmentVersion :: Maybe Text,
+    segmentCompound :: Maybe Bool,
+    segmentAttributes :: Maybe (M.Map Text Text),
+    segmentOther :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+segmentGenerationLens :: Lens' SegmentInfo Int
+segmentGenerationLens =
+  lens segmentGeneration (\x y -> x {segmentGeneration = y})
+
+segmentNumDocsLens :: Lens' SegmentInfo Int
+segmentNumDocsLens =
+  lens segmentNumDocs (\x y -> x {segmentNumDocs = y})
+
+segmentDeletedDocsLens :: Lens' SegmentInfo Int
+segmentDeletedDocsLens =
+  lens segmentDeletedDocs (\x y -> x {segmentDeletedDocs = y})
+
+segmentSizeInBytesLens :: Lens' SegmentInfo Int
+segmentSizeInBytesLens =
+  lens segmentSizeInBytes (\x y -> x {segmentSizeInBytes = y})
+
+segmentMemoryInBytesLens :: Lens' SegmentInfo (Maybe Int)
+segmentMemoryInBytesLens =
+  lens segmentMemoryInBytes (\x y -> x {segmentMemoryInBytes = y})
+
+segmentCommittedLens :: Lens' SegmentInfo Bool
+segmentCommittedLens =
+  lens segmentCommitted (\x y -> x {segmentCommitted = y})
+
+segmentSearchLens :: Lens' SegmentInfo Bool
+segmentSearchLens =
+  lens segmentSearch (\x y -> x {segmentSearch = y})
+
+segmentVersionLens :: Lens' SegmentInfo (Maybe Text)
+segmentVersionLens =
+  lens segmentVersion (\x y -> x {segmentVersion = y})
+
+segmentCompoundLens :: Lens' SegmentInfo (Maybe Bool)
+segmentCompoundLens =
+  lens segmentCompound (\x y -> x {segmentCompound = y})
+
+segmentAttributesLens :: Lens' SegmentInfo (Maybe (M.Map Text Text))
+segmentAttributesLens =
+  lens segmentAttributes (\x y -> x {segmentAttributes = y})
+
+segmentOtherLens :: Lens' SegmentInfo (Maybe Value)
+segmentOtherLens =
+  lens segmentOther (\x y -> x {segmentOther = y})
+
+instance FromJSON IndexSegments where
+  parseJSON = withObject "IndexSegments" $ \o -> do
+    -- _shards is documented by every backend but is omitted by some
+    -- OpenSearch builds on single-index stats; we mirror the defensive
+    -- parse used by IndexStats rather than fail the whole decode.
+    shards <- o .:? "_shards" .!= defaultShardResult
+    indicesVal <- o .:? "indices" .!= Object mempty
+    indices <- parseSegmentsIndicesMap indicesVal
+    pure $ IndexSegments shards indices
+
+-- | Parse the @indices@ sub-object of a segments response. The keys are
+-- index names echoed back by the server; they are parsed through
+-- 'IndexName'\'s 'FromJSON' instance (the lenient validator that
+-- accepts hidden indices like @.kibana@), matching 'IndexStats' and
+-- 'IndexRecovery'.
+parseSegmentsIndicesMap ::
+  Value ->
+  Parser (M.Map IndexName (M.Map Text [IndexSegmentsShard]))
+parseSegmentsIndicesMap = withObject "IndexSegments.indices" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      ixn <- parseJSON (toJSON k)
+      shards <-
+        withObject "IndexSegments.shards" (.: "shards") v
+      inner <- parseShardsMap shards
+      pure (ixn, inner)
+
+-- | Parse the shard-number-keyed map. The shard number is kept as
+-- 'Text' because ES documents it as a string and uses non-numeric
+-- suffixes for relocating copies in some responses.
+parseShardsMap ::
+  Value ->
+  Parser (M.Map Text [IndexSegmentsShard])
+parseShardsMap = withObject "IndexSegments.shards map" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      entries <- parseJSON v
+      pure (toText k, entries)
+
+instance FromJSON IndexSegmentsShard where
+  parseJSON = withObject "IndexSegmentsShard" parse
+    where
+      parse o =
+        IndexSegmentsShard
+          <$> o .: "routing"
+          <*> o .:? "num_committed_segments" .!= 0
+          <*> o .:? "num_search_segments" .!= 0
+          <*> o .:? "segments" .!= mempty
+
+instance FromJSON SegmentRouting where
+  parseJSON = withObject "SegmentRouting" parse
+    where
+      parse o =
+        SegmentRouting
+          <$> o .:? "state"
+          <*> o .:? "primary" .!= False
+          <*> o .:? "node"
+          <*> o .:? "relocating_node"
+
+instance FromJSON SegmentInfo where
+  parseJSON = withObject "SegmentInfo" parse
+    where
+      knownKeys =
+        [ "generation",
+          "num_docs",
+          "deleted_docs",
+          "size_in_bytes",
+          "memory_in_bytes",
+          "committed",
+          "search",
+          "version",
+          "compound",
+          "attributes"
+        ]
+      parse o = do
+        generation <- o .:? "generation" .!= 0
+        numDocs <- o .:? "num_docs" .!= 0
+        deletedDocs <- o .:? "deleted_docs" .!= 0
+        sizeInBytes <- o .:? "size_in_bytes" .!= 0
+        memoryInBytes <- o .:? "memory_in_bytes"
+        committed <- o .:? "committed" .!= False
+        search <- o .:? "search" .!= False
+        version <- o .:? "version"
+        compound <- o .:? "compound"
+        attributes <- o .:? "attributes"
+        -- Anything outside the promoted keys is preserved verbatim so
+        -- ES-8+/9+ fields (segment_sort, vector_dimension, rank_positions,
+        -- lucene_version, tier_size_in_bytes, ...) survive round-trip.
+        let other =
+              case X.filterWithKey (\k _ -> toText k `notElem` knownKeys) o of
+                km | X.null km -> Nothing
+                km -> Just (Object km)
+        pure $
+          SegmentInfo
+            generation
+            numDocs
+            deletedDocs
+            sizeInBytes
+            memoryInBytes
+            committed
+            search
+            version
+            compound
+            attributes
+            other
 
 -- * Resolve Index
 

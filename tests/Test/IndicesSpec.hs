@@ -65,6 +65,22 @@ extractFieldMappingType fieldName = parseEither parser
       leaf <- withObject "mapping blob" (.: fromText fieldName) inner
       withObject "field type" (.: "type") leaf
 
+-- | First shard copy across all shard numbers in a segments response.
+-- Used by the @GET /{index}/_segments@ spec to navigate the
+-- @indices -> {<idx>: {shards: {<n>: [<copy>, ...]}}}@ envelope.
+firstShardCopy :: M.Map Text [IndexSegmentsShard] -> Maybe IndexSegmentsShard
+firstShardCopy shardsMap =
+  case concat (M.elems shardsMap) of
+    (copy : _) -> Just copy
+    [] -> Nothing
+
+-- | First segment (by segment id) in a shard copy.
+firstSegment :: IndexSegmentsShard -> Maybe SegmentInfo
+firstSegment shardCopy =
+  case M.elems (indexSegmentsShardSegments shardCopy) of
+    (seg : _) -> Just seg
+    [] -> Nothing
+
 spec :: Spec
 spec = do
   describe "Index create/delete API" $ do
@@ -723,6 +739,84 @@ spec = do
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+  describe "GET /{index}/_segments (getIndexSegments)" $ do
+    it "returns segment info for the requested index with typed core fields" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+        _ <- performBHRequest $ refreshIndex testIndex
+        segments <- performBHRequest $ getIndexSegments testIndex
+        liftIO $ shardsSuccessful (indexSegmentsShards segments) `shouldSatisfy` (>= 1)
+        case M.lookup testIndex (indexSegmentsIndices segments) of
+          Nothing -> liftIO $ expectationFailure "expected an entry for the test index"
+          Just shardsMap -> case firstShardCopy shardsMap of
+            Nothing -> liftIO $ expectationFailure "expected at least one shard copy"
+            Just shardCopy -> do
+              liftIO $ segmentRoutingPrimary (indexSegmentsShardRouting shardCopy) `shouldBe` True
+              case firstSegment shardCopy of
+                Nothing -> liftIO $ expectationFailure "expected at least one segment after indexing a document"
+                Just seg -> liftIO $ do
+                  segmentNumDocs seg `shouldSatisfy` (>= 1)
+                  segmentSizeInBytes seg `shouldSatisfy` (>= 1)
+                  segmentGeneration seg `shouldSatisfy` (>= 0)
+                  segmentDeletedDocs seg `shouldSatisfy` (>= 0)
+                  -- version is always populated once a segment exists
+                  case segmentVersion seg of
+                    Nothing -> expectationFailure "expected a segment version"
+                    Just _ -> pure ()
+
+    it "exposes _shards and the index entry even on a fresh empty index" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        segments <- performBHRequest $ getIndexSegments testIndex
+        liftIO $ do
+          shardTotal (indexSegmentsShards segments) `shouldSatisfy` (>= 1)
+          M.member testIndex (indexSegmentsIndices segments) `shouldBe` True
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getIndexSegments [qqIndexName|bloodhound-no-such-index-04f-2-9|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+    it "SegmentInfo preserves non-promoted keys in segmentOther" $ do
+      -- ES 8+/9+ add fields like lucene_version, segment_sort,
+      -- vector_dimension that the typed SegmentInfo does not (yet)
+      -- promote. This pure unit test pins the knownKeys filter so a
+      -- future field addition cannot silently drop them.
+      let blob =
+            object
+              [ "generation" .= Number 0,
+                "num_docs" .= Number 1,
+                "deleted_docs" .= Number 0,
+                "size_in_bytes" .= Number 4278,
+                "memory_in_bytes" .= Number 1428,
+                "committed" .= Bool False,
+                "search" .= Bool True,
+                "version" .= String "8.11.3",
+                "compound" .= Bool True,
+                "attributes" .= object ["Lucene87StoredFieldsFormat.mode" .= String "BEST_SPEED"],
+                -- exotic / future fields:
+                "lucene_version" .= String "9.0.0",
+                "segment_sort" .= String "doc",
+                "vector_dimension" .= Number 768
+              ]
+      case eitherDecode (encode blob) of
+        Right seg -> case segmentOther seg of
+          Just (Object km) -> do
+            length km `shouldBe` 3
+            KM.member "lucene_version" km `shouldBe` True
+            KM.member "segment_sort" km `shouldBe` True
+            KM.member "vector_dimension" km `shouldBe` True
+          other ->
+            expectationFailure $ "expected non-empty object, got " <> show other
+        Left err -> expectationFailure $ "decode failed: " <> err
 
   describe "GET /_resolve/index (resolveIndex)" $ do
     -- Pure FromJSON unit tests exercise the @string | array[string]@
