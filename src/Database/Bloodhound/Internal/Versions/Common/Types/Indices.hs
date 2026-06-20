@@ -200,6 +200,36 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     shardRecoveryFilesRecoveredLens,
     shardRecoveryFilesPercentLens,
 
+    -- * Resolve Index
+    ResolveIndexOptions (..),
+    defaultResolveIndexOptions,
+    resolveIndexOptionsParams,
+    ResolvedIndices (..),
+    ResolvedIndex (..),
+    ResolvedAlias (..),
+    ResolvedDataStream (..),
+
+    -- * Resolve Index Optics
+    rioExpandWildcardsLens,
+    rioIgnoreUnavailableLens,
+    rioAllowNoIndicesLens,
+    resolvedIndicesIndicesLens,
+    resolvedIndicesAliasesLens,
+    resolvedIndicesDataStreamsLens,
+    resolvedIndexNameLens,
+    resolvedIndexAttributesLens,
+    resolvedIndexAliasesLens,
+    resolvedIndexDataStreamLens,
+    resolvedIndexModeLens,
+    resolvedIndexOtherLens,
+    resolvedAliasNameLens,
+    resolvedAliasIndicesLens,
+    resolvedAliasOtherLens,
+    resolvedDataStreamNameLens,
+    resolvedDataStreamBackingIndicesLens,
+    resolvedDataStreamTimestampFieldLens,
+    resolvedDataStreamOtherLens,
+
     -- * Utils
     jsonObject,
   )
@@ -216,6 +246,10 @@ import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
 import Database.Bloodhound.Internal.Versions.Common.Types.Analysis
+import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
+  ( ExpandWildcards,
+    expandWildcardsText,
+  )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes
 import Database.Bloodhound.Internal.Versions.Common.Types.OpType (OpType)
@@ -1640,7 +1674,7 @@ newtype TemplateName = TemplateName Text deriving newtype (Eq, Show, ToJSON, Fro
 newtype TemplateNamePattern = TemplateNamePattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 -- | 'IndexPattern' represents a pattern which is matched against index names
-newtype IndexPattern = IndexPattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)
+newtype IndexPattern = IndexPattern {unIndexPattern :: Text} deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 -- | Conditions under which 'rolloverIndex' should roll the alias over to a new
 -- index. At least one field should be 'Just' when the value is actually sent
@@ -2207,3 +2241,253 @@ instance FromJSON ShardRecoveryFiles where
           <*> o .:? "reused"
           <*> o .:? "recovered"
           <*> o .:? "percent"
+
+-- * Resolve Index
+
+--
+-- Response and option shapes for @GET /_resolve/index\/{name}@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
+--
+-- The endpoint resolves one or more comma-separated index patterns (or
+-- literal names, aliases, or @\<cluster\>:\<name\>@ remote-cluster
+-- references) into the concrete indices, aliases and data streams they
+-- expand to. It is available on every supported backend (ES 7.9+,
+-- OpenSearch 1.0+); the wire format modelled here is the lowest common
+-- denominator, with the ES-9-only @data_stream@ and @mode@ fields on
+-- each index entry kept as 'Maybe' so the same parser works on every
+-- version.
+
+-- | URI parameters accepted by @GET /_resolve/index@. Only
+-- @expand_wildcards@ is documented by every backend (ES 7.17, ES 8.x,
+-- ES 9.x, OpenSearch); @ignore_unavailable@ and @allow_no_indices@ are
+-- documented by ES 8.x\/9.x but accepted (undocumented) by OpenSearch.
+-- The deprecated ES-7.x-only @ignore_throttled@ and the ES-9.2-only
+-- @mode@ parameters are not modelled here.
+--
+-- @expand_wildcards@ is a list because the server accepts a
+-- comma-separated combination (e.g.
+-- @[ExpandWildcardsOpen, ExpandWildcardsHidden]@). Note that
+-- 'ExpandWildcardsHidden' must be combined with 'ExpandWildcardsOpen'
+-- and\/or 'ExpandWildcardsClosed' — the server rejects a bare
+-- @hidden@.
+data ResolveIndexOptions = ResolveIndexOptions
+  { rioExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    rioIgnoreUnavailable :: Maybe Bool,
+    rioAllowNoIndices :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ResolveIndexOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so a call made with this value is byte-identical to a
+-- parameterless call.
+defaultResolveIndexOptions :: ResolveIndexOptions
+defaultResolveIndexOptions =
+  ResolveIndexOptions
+    { rioExpandWildcards = Nothing,
+      rioIgnoreUnavailable = Nothing,
+      rioAllowNoIndices = Nothing
+    }
+
+rioExpandWildcardsLens :: Lens' ResolveIndexOptions (Maybe (NonEmpty ExpandWildcards))
+rioExpandWildcardsLens = lens rioExpandWildcards (\x y -> x {rioExpandWildcards = y})
+
+rioIgnoreUnavailableLens :: Lens' ResolveIndexOptions (Maybe Bool)
+rioIgnoreUnavailableLens = lens rioIgnoreUnavailable (\x y -> x {rioIgnoreUnavailable = y})
+
+rioAllowNoIndicesLens :: Lens' ResolveIndexOptions (Maybe Bool)
+rioAllowNoIndicesLens = lens rioAllowNoIndices (\x y -> x {rioAllowNoIndices = y})
+
+-- | Render 'ResolveIndexOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultResolveIndexOptions' produces an empty list (and therefore no
+-- query string).
+resolveIndexOptionsParams :: ResolveIndexOptions -> [(Text, Maybe Text)]
+resolveIndexOptionsParams opts =
+  catMaybes
+    [ ("expand_wildcards",) . Just . renderExpandWildcards <$> rioExpandWildcards opts,
+      ("ignore_unavailable",) . Just . renderBool <$> rioIgnoreUnavailable opts,
+      ("allow_no_indices",) . Just . renderBool <$> rioAllowNoIndices opts
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | Top-level envelope of the @GET /_resolve/index@ response. Carries
+-- the three arrays the server always returns (even when empty):
+-- @indices@, @aliases@ and @data_streams@.
+data ResolvedIndices = ResolvedIndices
+  { resolvedIndicesIndices :: [ResolvedIndex],
+    resolvedIndicesAliases :: [ResolvedAlias],
+    resolvedIndicesDataStreams :: [ResolvedDataStream]
+  }
+  deriving stock (Eq, Show)
+
+resolvedIndicesIndicesLens :: Lens' ResolvedIndices [ResolvedIndex]
+resolvedIndicesIndicesLens = lens resolvedIndicesIndices (\x y -> x {resolvedIndicesIndices = y})
+
+resolvedIndicesAliasesLens :: Lens' ResolvedIndices [ResolvedAlias]
+resolvedIndicesAliasesLens = lens resolvedIndicesAliases (\x y -> x {resolvedIndicesAliases = y})
+
+resolvedIndicesDataStreamsLens :: Lens' ResolvedIndices [ResolvedDataStream]
+resolvedIndicesDataStreamsLens =
+  lens resolvedIndicesDataStreams (\x y -> x {resolvedIndicesDataStreams = y})
+
+-- | One entry in the @indices@ array. The universally-present @name@
+-- and @attributes@ fields are typed; @aliases@ (the alias names that
+-- point at this index) is optional and defaults to empty when absent;
+-- @data_stream@ and @mode@ are ES-9.x-only and kept as 'Maybe'.
+--
+-- @attributes@ is intentionally @[Text]@ rather than a sum type: the
+-- documented value set differs across versions (ES 8.17 enumerates
+-- @open@, @closed@, @hidden@, @system@, @frozen@; @frozen@ is removed
+-- in ES 9.x; OpenSearch does not enumerate the values at all), so a
+-- permissive list preserves forward compatibility.
+--
+-- The remainder of the entry (any not-yet-typed field the server may
+-- add) is captured verbatim in 'resolvedIndexOther' so callers can
+-- navigate it with aeson.
+--
+-- /Strict names/: 'resolvedIndexName' is parsed through
+-- 'IndexName'\'s 'FromJSON' instance, which runs 'mkIndexNameSystem'.
+-- A name that violates that validator — most realistically a
+-- @\<cluster\>:\<index\>@ remote-cluster reference (the @:@ is
+-- rejected) — fails the /entire/ 'ResolvedIndices' parse, not just
+-- this entry. This matches the precedent set by 'FieldMappingResponse'
+-- and 'IndexStats'.
+data ResolvedIndex = ResolvedIndex
+  { resolvedIndexName :: IndexName,
+    resolvedIndexAttributes :: [Text],
+    resolvedIndexAliases :: [IndexAliasName],
+    resolvedIndexDataStream :: Maybe Text,
+    resolvedIndexMode :: Maybe Text,
+    resolvedIndexOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+resolvedIndexNameLens :: Lens' ResolvedIndex IndexName
+resolvedIndexNameLens = lens resolvedIndexName (\x y -> x {resolvedIndexName = y})
+
+resolvedIndexAttributesLens :: Lens' ResolvedIndex [Text]
+resolvedIndexAttributesLens = lens resolvedIndexAttributes (\x y -> x {resolvedIndexAttributes = y})
+
+resolvedIndexAliasesLens :: Lens' ResolvedIndex [IndexAliasName]
+resolvedIndexAliasesLens = lens resolvedIndexAliases (\x y -> x {resolvedIndexAliases = y})
+
+resolvedIndexDataStreamLens :: Lens' ResolvedIndex (Maybe Text)
+resolvedIndexDataStreamLens = lens resolvedIndexDataStream (\x y -> x {resolvedIndexDataStream = y})
+
+resolvedIndexModeLens :: Lens' ResolvedIndex (Maybe Text)
+resolvedIndexModeLens = lens resolvedIndexMode (\x y -> x {resolvedIndexMode = y})
+
+resolvedIndexOtherLens :: Lens' ResolvedIndex Value
+resolvedIndexOtherLens = lens resolvedIndexOther (\x y -> x {resolvedIndexOther = y})
+
+-- | One entry in the @aliases@ array. @name@ is the alias;
+-- @indices@ lists the concrete indices the alias resolves to. The
+-- ES-9.x OpenAPI spec types @indices@ as @string | array[string]@, but
+-- every documented example renders it as an array; the 'FromJSON'
+-- instance below accepts both forms (a bare string is lifted to a
+-- singleton list) so the same parser works regardless of backend.
+data ResolvedAlias = ResolvedAlias
+  { resolvedAliasName :: IndexAliasName,
+    resolvedAliasIndices :: [IndexName],
+    resolvedAliasOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+resolvedAliasNameLens :: Lens' ResolvedAlias IndexAliasName
+resolvedAliasNameLens = lens resolvedAliasName (\x y -> x {resolvedAliasName = y})
+
+resolvedAliasIndicesLens :: Lens' ResolvedAlias [IndexName]
+resolvedAliasIndicesLens = lens resolvedAliasIndices (\x y -> x {resolvedAliasIndices = y})
+
+resolvedAliasOtherLens :: Lens' ResolvedAlias Value
+resolvedAliasOtherLens = lens resolvedAliasOther (\x y -> x {resolvedAliasOther = y})
+
+-- | One entry in the @data_streams@ array. The ES-9.x OpenAPI spec
+-- types @backing_indices@ as @string | array[string]@; as with
+-- 'ResolvedAlias', the parser accepts both forms. OpenSearch's example
+-- always returns an empty @data_streams@ array, so this type is
+-- exercised primarily against Elasticsearch.
+data ResolvedDataStream = ResolvedDataStream
+  { resolvedDataStreamName :: Text,
+    resolvedDataStreamBackingIndices :: [IndexName],
+    resolvedDataStreamTimestampField :: Text,
+    resolvedDataStreamOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+resolvedDataStreamNameLens :: Lens' ResolvedDataStream Text
+resolvedDataStreamNameLens =
+  lens resolvedDataStreamName (\x y -> x {resolvedDataStreamName = y})
+
+resolvedDataStreamBackingIndicesLens :: Lens' ResolvedDataStream [IndexName]
+resolvedDataStreamBackingIndicesLens =
+  lens resolvedDataStreamBackingIndices (\x y -> x {resolvedDataStreamBackingIndices = y})
+
+resolvedDataStreamTimestampFieldLens :: Lens' ResolvedDataStream Text
+resolvedDataStreamTimestampFieldLens =
+  lens resolvedDataStreamTimestampField (\x y -> x {resolvedDataStreamTimestampField = y})
+
+resolvedDataStreamOtherLens :: Lens' ResolvedDataStream Value
+resolvedDataStreamOtherLens =
+  lens resolvedDataStreamOther (\x y -> x {resolvedDataStreamOther = y})
+
+instance FromJSON ResolvedIndices where
+  parseJSON = withObject "ResolvedIndices" parse
+    where
+      parse o =
+        ResolvedIndices
+          <$> o .:? "indices" .!= []
+          <*> o .:? "aliases" .!= []
+          <*> o .:? "data_streams" .!= []
+
+instance FromJSON ResolvedIndex where
+  parseJSON = withObject "ResolvedIndex" parse
+    where
+      parse o =
+        ResolvedIndex
+          <$> o .: "name"
+          <*> o .:? "attributes" .!= []
+          <*> o .:? "aliases" .!= []
+          <*> o .:? "data_stream"
+          <*> o .:? "mode"
+          <*> pure (Object o)
+
+instance FromJSON ResolvedAlias where
+  parseJSON = withObject "ResolvedAlias" parse
+    where
+      parse o = do
+        name <- o .: "name"
+        indices <- parseStringOrArray =<< o .:? "indices"
+        pure $ ResolvedAlias name indices (Object o)
+
+instance FromJSON ResolvedDataStream where
+  parseJSON = withObject "ResolvedDataStream" parse
+    where
+      parse o = do
+        name <- o .: "name"
+        backing <- parseStringOrArray =<< o .:? "backing_indices"
+        ts <- o .: "timestamp_field"
+        pure $ ResolvedDataStream name backing ts (Object o)
+
+-- | Accept either a JSON array of strings or a bare JSON string,
+-- returning a list of 'IndexName'. The ES-9.x OpenAPI spec types
+-- @aliases[].indices@ and @data_streams[].backing_indices@ as
+-- @string | array[string]@; every documented example uses the array
+-- form, but the parser tolerates the bare-string form for spec
+-- compliance. Missing or null yields the empty list. A bare string is
+-- parsed through 'IndexName'\'s 'FromJSON' instance so it undergoes
+-- the same 'mkIndexNameSystem' validation as the array form. Kept as
+-- a @'Maybe' 'Value' -> 'Parser' […]@ (rather than wrapping a
+-- 'Parser' action) so it can be unit-tested directly via
+-- 'Data.Aeson.Types.parseEither'.
+parseStringOrArray :: Maybe Value -> Parser [IndexName]
+parseStringOrArray Nothing = pure []
+parseStringOrArray (Just Null) = pure []
+parseStringOrArray (Just s@(String _)) = (: []) <$> parseJSON s
+parseStringOrArray (Just v@(Array _)) = parseJSON v
+parseStringOrArray (Just other) = typeMismatch "string or array of strings" other

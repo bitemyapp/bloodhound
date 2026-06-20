@@ -60,6 +60,14 @@ module Database.Bloodhound.Common.Client
     RolloverResponse (..),
     defaultRolloverConditions,
     Requests.HealthStatus (..),
+    resolveIndex,
+    resolveIndexWith,
+    ResolveIndexOptions (..),
+    defaultResolveIndexOptions,
+    ResolvedIndices (..),
+    ResolvedIndex (..),
+    ResolvedAlias (..),
+    ResolvedDataStream (..),
 
     -- *** Index Aliases
     updateIndexAliases,
@@ -591,6 +599,34 @@ getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
 getIndexRecovery :: (MonadBH m) => IndexName -> m IndexRecovery
 getIndexRecovery indexName = performBHRequest $ Requests.getIndexRecovery indexName
+
+-- | 'resolveIndex' resolves indices, aliases and data streams matching
+-- the given patterns. Wraps @GET /_resolve/index\/{name}@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>;
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
+--
+-- Patterns are comma-joined into a single path segment; an empty list
+-- is treated as the wildcard @*@. Use 'resolveIndexWith' to pass URI
+-- parameters such as @expand_wildcards@. Surfaced as 'StatusDependant'
+-- so genuine server-side errors (auth, malformed pattern, ...) decode
+-- as an 'EsError'. A missing concrete target usually returns 200 with
+-- empty result arrays rather than a 404 — see 'ResolveIndexOptions'
+-- for the @ignore_unavailable@ knob (documented on ES 8.x+, silently
+-- accepted by OpenSearch).
+resolveIndex :: (MonadBH m) => [IndexPattern] -> m ResolvedIndices
+resolveIndex patterns = performBHRequest $ Requests.resolveIndex patterns
+
+-- | Like 'resolveIndex' but additionally accepts 'ResolveIndexOptions'
+-- rendered as URI parameters. 'defaultResolveIndexOptions' makes this
+-- byte-for-byte identical to 'resolveIndex'.
+resolveIndexWith ::
+  (MonadBH m) =>
+  ResolveIndexOptions ->
+  [IndexPattern] ->
+  m ResolvedIndices
+resolveIndexWith opts patterns =
+  performBHRequest $ Requests.resolveIndexWith opts patterns
 
 -- | 'forceMergeIndex'
 --

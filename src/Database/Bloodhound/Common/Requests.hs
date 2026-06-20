@@ -39,6 +39,8 @@ module Database.Bloodhound.Common.Requests
     catIndices,
     waitForYellowIndex,
     rolloverIndex,
+    resolveIndex,
+    resolveIndexWith,
     HealthStatus (..),
 
     -- *** Index Aliases
@@ -795,6 +797,53 @@ getIndex indexName =
 getIndexRecovery :: IndexName -> BHRequest StatusDependant IndexRecovery
 getIndexRecovery indexName =
   get [unIndexName indexName, "_recovery"]
+
+-- | 'resolveIndex' resolves indices, aliases and data streams matching
+-- the given patterns. Wraps the @GET /_resolve/index\/{name}@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>,
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
+--
+-- The patterns are joined with @,@ into a single path segment, matching
+-- the server's comma-separated multi-target syntax. An empty list is
+-- treated as the wildcard @*@ (resolve every index the caller can
+-- see). Individual patterns may be literal index names, glob
+-- expressions (e.g. @logs-*@), alias names, data-stream names, or
+-- @\<cluster\>:\<name\>@ remote-cluster references — the server does
+-- the expansion.
+--
+-- Equivalent to @'resolveIndexWith' 'defaultResolveIndexOptions'@. Use
+-- the @With@ variant to pass @expand_wildcards@ (e.g. to surface
+-- closed or hidden indices), @ignore_unavailable@ or
+-- @allow_no_indices@.
+--
+-- This builder is 'StatusDependant' so genuine server-side failures
+-- (auth, malformed pattern, 5xx, ...) surface as an 'EsError'. Note
+-- that on most backends a missing concrete target does /not/ produce
+-- a 404 — the server returns 200 with empty @indices@/@aliases@\/
+-- @data_streams@ arrays. Use the @ignore_unavailable@ option on
+-- 'ResolveIndexOptions' (documented on ES 8.x+, silently accepted by
+-- OpenSearch) if you need the server to reject unavailable targets.
+resolveIndex ::
+  [IndexPattern] ->
+  BHRequest StatusDependant ResolvedIndices
+resolveIndex = resolveIndexWith defaultResolveIndexOptions
+
+-- | Like 'resolveIndex' but additionally accepts 'ResolveIndexOptions'
+-- rendered as URI parameters. Use 'defaultResolveIndexOptions' to send
+-- no parameters at all, in which case the emitted request is
+-- byte-for-byte identical to 'resolveIndex'.
+resolveIndexWith ::
+  ResolveIndexOptions ->
+  [IndexPattern] ->
+  BHRequest StatusDependant ResolvedIndices
+resolveIndexWith opts patterns =
+  get $ ["_resolve", "index", renderedPatterns] `withQueries` resolveIndexOptionsParams opts
+  where
+    renderedPatterns =
+      if null patterns
+        then "*"
+        else T.intercalate "," (map unIndexPattern patterns)
 
 -- | 'forceMergeIndex'
 --

@@ -7,6 +7,7 @@ module Test.IndicesSpec where
 import Control.Exception (finally)
 import Data.Aeson.Key (fromText, toText)
 import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as BL8
 import qualified Data.List as L
 import qualified Data.Map as M
 import qualified Data.Text as T
@@ -647,3 +648,159 @@ spec = do
       case result of
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing index, got success"
+
+  describe "GET /_resolve/index (resolveIndex)" $ do
+    -- Pure FromJSON unit tests exercise the @string | array[string]@
+    -- union and missing-field paths that the integration tests below
+    -- can't reach (the live server always emits the array form and
+    -- always populates every documented field).
+    describe "ResolvedIndices FromJSON" $ do
+      let decodeResolved = (decode :: BL8.ByteString -> Maybe ResolvedIndices)
+
+      it "parses aliases[].indices as an array of strings" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":[],\"aliases\":[{\"name\":\"a1\",\"indices\":[\"ix1\",\"ix2\"]}],\"data_streams\":[]}"
+        let Just (resolved :: ResolvedIndices) = decodeResolved body
+        case resolvedIndicesAliases resolved of
+          [alias] -> resolvedAliasIndices alias `shouldBe` [[qqIndexName|ix1|], [qqIndexName|ix2|]]
+          other -> expectationFailure $ "expected one alias entry, got " <> show other
+
+      it "parses aliases[].indices as a bare string (ES-9.x OpenAPI union)" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":[],\"aliases\":[{\"name\":\"a1\",\"indices\":\"ix1\"}],\"data_streams\":[]}"
+        let Just (resolved :: ResolvedIndices) = decodeResolved body
+        case resolvedIndicesAliases resolved of
+          [alias] -> resolvedAliasIndices alias `shouldBe` [[qqIndexName|ix1|]]
+          other -> expectationFailure $ "expected one alias entry, got " <> show other
+
+      it "parses a data_streams entry with bare-string backing_indices" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":[],\"aliases\":[],\"data_streams\":[{\"name\":\"ds1\",\"backing_indices\":\"ds-ds1-2024-01-01-000001\",\"timestamp_field\":\"@timestamp\"}]}"
+        let Just (resolved :: ResolvedIndices) = decodeResolved body
+        case resolvedIndicesDataStreams resolved of
+          [ds] -> do
+            resolvedDataStreamName ds `shouldBe` "ds1"
+            resolvedDataStreamBackingIndices ds `shouldBe` [[qqIndexName|ds-ds1-2024-01-01-000001|]]
+            resolvedDataStreamTimestampField ds `shouldBe` "@timestamp"
+          other -> expectationFailure $ "expected one data stream entry, got " <> show other
+
+      it "treats a missing aliases field on an index entry as empty" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":[{\"name\":\"ix1\",\"attributes\":[\"open\"]}],\"aliases\":[],\"data_streams\":[]}"
+        let Just (resolved :: ResolvedIndices) = decodeResolved body
+        case resolvedIndicesIndices resolved of
+          [entry] -> resolvedIndexAliases entry `shouldBe` []
+          other -> expectationFailure $ "expected one index entry, got " <> show other
+
+      it "treats a missing/null indices field on an alias entry as empty" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":[],\"aliases\":[{\"name\":\"a1\"}],\"data_streams\":[]}"
+        let Just (resolved :: ResolvedIndices) = decodeResolved body
+        case resolvedIndicesAliases resolved of
+          [alias] -> resolvedAliasIndices alias `shouldBe` []
+          other -> expectationFailure $ "expected one alias entry, got " <> show other
+
+    let findResolvedIndex name = L.find (\e -> resolvedIndexName e == name) . resolvedIndicesIndices
+        findResolvedAlias name = L.find (\e -> resolvedAliasName e == name) . resolvedIndicesAliases
+
+    it "returns the requested index with its attributes" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        resolved <- performBHRequest $ resolveIndex [IndexPattern (unIndexName testIndex)]
+        case findResolvedIndex testIndex resolved of
+          Nothing ->
+            liftIO $
+              expectationFailure $
+                "expected an entry for " <> show testIndex <> ", got " <> show resolved
+          Just entry -> liftIO $ do
+            resolvedIndexName entry `shouldBe` testIndex
+            -- A freshly-created, open index reports "open" in its
+            -- attributes (the only universally-documented value across
+            -- ES and OpenSearch).
+            resolvedIndexAttributes entry `shouldContain` ["open"]
+
+    it "treats an empty pattern list as the wildcard *" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        resolved <- performBHRequest $ resolveIndex []
+        liftIO $
+          (testIndex `elem` map resolvedIndexName (resolvedIndicesIndices resolved))
+            `shouldBe` True
+
+    it "surfaces aliases both per-index and in the top-level aliases array" $
+      withTestEnv $ do
+        let aliasName = IndexAliasName [qqIndexName|bloodhound-tests-resolve-alias|]
+            alias = IndexAlias testIndex aliasName
+            aliasPattern = IndexPattern (unIndexName [qqIndexName|bloodhound-tests-resolve-alias|])
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ keepBHResponse $ updateIndexAliases (AddAlias alias (IndexAliasCreate Nothing Nothing) :| [])
+        -- Resolving by *index* name lists the alias in the per-index
+        -- @aliases@ field.
+        byIndex <-
+          performBHRequest $
+            resolveIndex [IndexPattern (unIndexName testIndex)]
+        -- Resolving by *alias* name surfaces the alias in the
+        -- top-level @aliases@ array with its backing indices.
+        byAlias <- performBHRequest $ resolveIndex [aliasPattern]
+        -- Clean up the alias so the next test starts clean. (Best-effort;
+        -- a parse failure during the resolves above would leak it, but
+        -- the test itself would already be failing by then.)
+        _ <- performBHRequest $ deleteIndexAlias aliasName
+        case findResolvedIndex testIndex byIndex of
+          Nothing ->
+            liftIO $
+              expectationFailure $
+                "expected an entry for " <> show testIndex <> ", got " <> show byIndex
+          Just entry ->
+            liftIO $ (aliasName `elem` resolvedIndexAliases entry) `shouldBe` True
+        case findResolvedAlias aliasName byAlias of
+          Nothing ->
+            liftIO $
+              expectationFailure $
+                "expected a top-level alias entry for " <> show aliasName <> ", got " <> show byAlias
+          Just aliasEntry ->
+            liftIO $ (testIndex `elem` resolvedAliasIndices aliasEntry) `shouldBe` True
+
+    it "expands to closed indices when expand_wildcards includes closed" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ closeIndex testIndex
+        let opts =
+              defaultResolveIndexOptions
+                { rioExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+                }
+        resolved <-
+          performBHRequest $
+            resolveIndexWith opts [IndexPattern (unIndexName testIndex)]
+        -- Reopen so downstream tests can use the index.
+        _ <- performBHRequest $ openIndex testIndex
+        case findResolvedIndex testIndex resolved of
+          Nothing ->
+            liftIO $
+              expectationFailure $
+                "expected a closed entry for " <> show testIndex <> ", got " <> show resolved
+          Just entry ->
+            liftIO $ (resolvedIndexAttributes entry `shouldContain` ["closed"])
+
+    it "returns an empty result for a missing concrete index" $
+      -- Note: Elasticsearch's resolve-index endpoint does NOT surface
+      -- a 404 for a missing concrete index — it returns 200 with empty
+      -- @indices@/@aliases@/@data_streams@ arrays. The builder is still
+      -- 'StatusDependant' so genuine server-side failures (auth, malformed
+      -- pattern, etc.) surface as 'EsError', but a missing target is not
+      -- among them.
+      withTestEnv $ do
+        resolved <-
+          performBHRequest $
+            resolveIndex [IndexPattern "bloodhound-no-such-index-04f-2-14"]
+        liftIO $
+          resolvedIndicesIndices resolved `shouldBe` []

@@ -99,6 +99,7 @@ import Data.Word (Word32)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
+import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
@@ -643,32 +644,15 @@ instance FromJSON SearchTemplateSource where
   parseJSON (String s) = pure $ SearchTemplateSource s
   parseJSON _ = empty
 
-data ExpandWildcards
-  = ExpandWildcardsAll
-  | ExpandWildcardsOpen
-  | ExpandWildcardsClosed
-  | ExpandWildcardsNone
-  deriving stock (Eq, Show)
-
--- | Wire rendering of a single 'ExpandWildcards' value. Both the
--- 'ToJSON' instance and the URI param renderer
--- ('Database.Bloodhound.Common.Requests.searchOptionsParams') go through
--- this function, so there is a single source of truth for the string.
-expandWildcardsText :: ExpandWildcards -> Text
-expandWildcardsText ExpandWildcardsAll = "all"
-expandWildcardsText ExpandWildcardsOpen = "open"
-expandWildcardsText ExpandWildcardsClosed = "closed"
-expandWildcardsText ExpandWildcardsNone = "none"
-
-instance ToJSON ExpandWildcards where
-  toJSON = String . expandWildcardsText
-
-instance FromJSON ExpandWildcards where
-  parseJSON (String "all") = pure $ ExpandWildcardsAll
-  parseJSON (String "open") = pure $ ExpandWildcardsOpen
-  parseJSON (String "closed") = pure $ ExpandWildcardsClosed
-  parseJSON (String "none") = pure $ ExpandWildcardsNone
-  parseJSON _ = empty
+-- $expandWildcards
+--
+-- The @expand_wildcards@ sum type lives in
+-- "Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards"
+-- (a leaf module) so that every type module can import it without
+-- risking a cycle. It is re-exported from here for backwards
+-- compatibility — existing call sites that import it from
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Search" keep
+-- working unchanged.
 
 data SearchTemplate = SearchTemplate
   { searchTemplate :: Either SearchTemplateId SearchTemplateSource,

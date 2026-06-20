@@ -389,7 +389,7 @@ qqIndexName =
           return a
 
 newtype IndexAliasName = IndexAliasName {indexAliasName :: IndexName}
-  deriving newtype (Eq, Show, ToJSON)
+  deriving newtype (Eq, Show, ToJSON, FromJSON)
 
 newtype MaybeNA a = MaybeNA {unMaybeNA :: Maybe a}
   deriving newtype (Eq, Show, Functor, Applicative, Monad)

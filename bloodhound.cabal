@@ -69,6 +69,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Document
+      Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
       Database.Bloodhound.Internal.Versions.Common.Types.ILM
