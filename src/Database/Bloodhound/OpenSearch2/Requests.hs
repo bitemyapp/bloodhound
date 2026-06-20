@@ -24,6 +24,9 @@ module Database.Bloodhound.OpenSearch2.Requests
     registerModelWith,
     deployModel,
     predict,
+    submitOSAsyncSearch,
+    getOSAsyncSearch,
+    deleteOSAsyncSearch,
   )
 where
 
@@ -352,3 +355,50 @@ predict algo modelId body =
     endpoint =
       mkEndpoint
         ["_plugins", "_ml", "_predict", unAlgorithmName algo, unModelId modelId]
+
+-- =========================================================================
+-- Async Search plugin
+-- =========================================================================
+
+-- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
+-- the OpenSearch async search plugin (@POST /_plugins/_async_search@). It
+-- returns immediately with an id and partial results; poll the returned id
+-- with 'getOSAsyncSearch' until 'asyncSearchIsRunning' is @False@.
+--
+-- The OpenSearch async search response is shaped exactly like Elasticsearch's
+-- (the plugin was forked from ES 7.7's async search), so the result is decoded
+-- into the shared 'AsyncSearchResult' — no OpenSearch-specific type is needed.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+submitOSAsyncSearch ::
+  (FromJSON a) =>
+  Search ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+submitOSAsyncSearch search =
+  post ["_plugins", "_async_search"] (encode search)
+
+-- | 'getOSAsyncSearch' retrieves the current state and (partial or final)
+-- results of an OpenSearch async search by id
+-- (@GET /_plugins/_async_search/{id}@).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#get>.
+getOSAsyncSearch ::
+  (FromJSON a) =>
+  AsyncSearchId ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+getOSAsyncSearch (AsyncSearchId searchId) =
+  get ["_plugins", "_async_search", searchId]
+
+-- | 'deleteOSAsyncSearch' deletes an OpenSearch async search result and its
+-- context by id (@DELETE /_plugins/_async_search/{id}@) and returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#delete>.
+deleteOSAsyncSearch ::
+  AsyncSearchId ->
+  BHRequest StatusIndependant Acknowledged
+deleteOSAsyncSearch (AsyncSearchId searchId) =
+  delete ["_plugins", "_async_search", searchId]

@@ -31,6 +31,9 @@ module Database.Bloodhound.OpenSearch3.Client
     explainISMIndexWith,
     getISMPolicy,
     getISMPolicies,
+    submitOSAsyncSearch,
+    getOSAsyncSearch,
+    deleteOSAsyncSearch,
   )
 where
 
@@ -378,3 +381,42 @@ deleteISMPolicy ::
   PolicyId ->
   m (ParsedEsResponse IndexedDocument)
 deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId
+
+-- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
+-- the OpenSearch async search plugin (@POST /_plugins/_async_search@),
+-- returning immediately with an id and partial results. This is the
+-- OpenSearch-plugin-path analogue of the Elasticsearch 'submitAsyncSearch';
+-- poll the returned id with 'getOSAsyncSearch' until 'asyncSearchIsRunning'
+-- is @False@.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+submitOSAsyncSearch ::
+  (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
+  Search ->
+  m (AsyncSearchResult a)
+submitOSAsyncSearch = performBHRequest . Requests.submitOSAsyncSearch
+
+-- | 'getOSAsyncSearch' polls an OpenSearch async search by id, returning its
+-- current state and (partial or final) results. Maps to
+-- @GET /_plugins/_async_search/{id}@.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#get>.
+getOSAsyncSearch ::
+  (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
+  AsyncSearchId ->
+  m (AsyncSearchResult a)
+getOSAsyncSearch = performBHRequest . Requests.getOSAsyncSearch
+
+-- | 'deleteOSAsyncSearch' deletes an OpenSearch async search result and its
+-- context by id. Maps to @DELETE /_plugins/_async_search/{id}@ and returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#delete>.
+deleteOSAsyncSearch ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AsyncSearchId ->
+  m Acknowledged
+deleteOSAsyncSearch = performBHRequest . Requests.deleteOSAsyncSearch
