@@ -159,6 +159,7 @@ spec = do
     it "index.indexing.slowlog.threshold.index.trace" $
       roundTrips (IndexingSlowlogThresholdIndexTrace (EsDuration 10 TimeUnitSeconds)) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["trace" .= String "10s"]]]]]])
 
+
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
     propJSON (Proxy :: Proxy DocId)
