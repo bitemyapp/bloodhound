@@ -7,6 +7,7 @@ module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
     getDataStreams,
+    getDataStreamStats,
     createDataStream,
     deleteDataStream,
     migrateToDataStream,
@@ -187,6 +188,23 @@ getDataStreams ::
   Maybe [DataStreamName] ->
   m [DataStreamInfo]
 getDataStreams = performBHRequest . Requests7.getDataStreams
+
+-- | 'getDataStreamStats' returns statistics about data streams
+-- (document counts, store sizes, shard counts, etc.). The wire format
+-- is identical to ES7, so the ES7 request builder is reused verbatim.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_stats@ returns
+--   statistics for every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_stats@
+--   returns statistics for only the named data streams.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats>.
+getDataStreamStats ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe [DataStreamName] ->
+  m DataStreamStats
+getDataStreamStats = performBHRequest . Requests7.getDataStreamStats
 
 -- | 'createDataStream' creates a data stream with the given name. The
 -- stream's configuration is derived from the matching index template

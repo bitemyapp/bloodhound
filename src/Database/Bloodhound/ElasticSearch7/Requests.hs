@@ -7,6 +7,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     openPointInTime,
     closePointInTime,
     getDataStreams,
+    getDataStreamStats,
     createDataStream,
     deleteDataStream,
     migrateToDataStream,
@@ -83,6 +84,34 @@ getDataStreams mDataStreamNames =
       Just [] -> ["_data_stream"]
       Just (first : rest) ->
         ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest))]
+    renderDataStreamName (DataStreamName dsName) = dsName
+
+-- | 'getDataStreamStats' returns statistics about one or more data
+-- streams (document counts, store sizes, shard counts, etc.).
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_stats@ returns
+--   statistics for every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_stats@
+--   returns statistics for only the named data streams (comma-joined
+--   path segment, mirroring 'getDataStreams').
+--
+-- The response carries the @_shards@ summary, cluster-wide aggregates
+-- (@data_stream_count@, @backing_indices@, @total_store_size_bytes@,
+-- @total_store_size@) and a per-stream breakdown in @data_streams@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats>.
+getDataStreamStats ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant DataStreamStats
+getDataStreamStats mDataStreamNames =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream", "_stats"]
+      Just [] -> ["_data_stream", "_stats"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_stats"]
     renderDataStreamName (DataStreamName dsName) = dsName
 
 -- | 'createDataStream' creates a data stream with the given name. The

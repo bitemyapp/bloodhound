@@ -4,6 +4,7 @@
 module Test.DataStreamsSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Int (Int64)
 import Data.List (sort)
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7
 import TestsUtils.Import
@@ -61,6 +62,28 @@ sampleNoIlmPolicyResponse =
 
 streamName :: DataStream -> Text
 streamName = (\(DataStreamName n) -> n) . dataStreamName
+
+-- | Fixture mimicking the @GET /_data_stream/_stats@ response with a
+-- single data stream. Adapted from the shape documented at
+-- https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats.
+sampleStatsResponse :: LBS.ByteString
+sampleStatsResponse =
+  "{\
+  \  \"_shards\": { \"total\": 2, \"successful\": 2, \"skipped\": 0, \"failed\": 0 },\
+  \  \"data_stream_count\": 1,\
+  \  \"backing_indices\": 2,\
+  \  \"total_store_size_bytes\": 786432,\
+  \  \"total_store_size\": \"786kb\",\
+  \  \"data_streams\": [\
+  \    {\
+  \      \"data_stream\": \"logs-foobar\",\
+  \      \"backing_indices\": 2,\
+  \      \"store_size_bytes\": 786432,\
+  \      \"store_size\": \"786kb\",\
+  \      \"maximum_timestamp\": 1716854400000\
+  \    }\
+  \  ]\
+  \}"
 
 spec :: Spec
 spec = describe "Data Streams API" $ do
@@ -192,3 +215,103 @@ spec = describe "Data Streams API" $ do
     it "sends an empty body (ES derives the config from the alias and its write index)" $ do
       let req = ES7.migrateToDataStream (IndexAliasName [qqIndexName|logs-alias|])
       bhRequestBody req `shouldBe` Just ""
+
+  describe "DataStreamStat JSON" $ do
+    it "decodes a stat with all fields populated" $ do
+      let decoded = decode "{ \"data_stream\": \"logs-foobar\", \"backing_indices\": 2, \"store_size_bytes\": 786432, \"store_size\": \"786kb\", \"maximum_timestamp\": 1716854400000 }" :: Maybe DataStreamStat
+      (dataStreamStatName <$> decoded) `shouldBe` Just (DataStreamName "logs-foobar")
+      (dataStreamStatBackingIndices <$> decoded) `shouldBe` Just 2
+      (dataStreamStatStoreSizeBytes <$> decoded) `shouldBe` Just (786432 :: Int64)
+      (dataStreamStatStoreSize <$> decoded) `shouldBe` Just "786kb"
+      (dataStreamStatMaximumTimestamp <$> decoded) `shouldBe` Just 1716854400000
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just decoded = decode "{ \"data_stream\": \"ds\", \"backing_indices\": 1, \"store_size_bytes\": 1024, \"store_size\": \"1kb\", \"maximum_timestamp\": 1700000000 }" :: Maybe DataStreamStat
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "rejects a body missing the required 'data_stream' field" $ do
+      let decoded = decode "{ \"backing_indices\": 1 }" :: Maybe DataStreamStat
+      decoded `shouldBe` Nothing
+
+    it "rejects a per-stream stat using 'name' instead of 'data_stream'" $ do
+      let decoded = decode "{ \"name\": \"logs-foobar\", \"backing_indices\": 2, \"store_size_bytes\": 786432, \"store_size\": \"786kb\", \"maximum_timestamp\": 1716854400000 }" :: Maybe DataStreamStat
+      decoded `shouldBe` Nothing
+
+  describe "DataStreamStats JSON" $ do
+    it "decodes the full response with one data stream" $ do
+      let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
+      dataStreamStatsCount decoded `shouldBe` 1
+      dataStreamStatsBackingIndices decoded `shouldBe` 2
+      dataStreamStatsTotalStoreSizeBytes decoded `shouldBe` (786432 :: Int64)
+      dataStreamStatsTotalStoreSize decoded `shouldBe` "786kb"
+      length (dataStreamStatsDataStreams decoded) `shouldBe` 1
+
+    it "decodes the _shards summary into a ShardResult" $ do
+      let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
+      dataStreamStatsShards decoded `shouldBe` ShardResult 2 2 0 0
+
+    it "preserves per-stream fields through decode" $ do
+      let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
+          [stat] = dataStreamStatsDataStreams decoded
+      dataStreamStatName stat `shouldBe` DataStreamName "logs-foobar"
+      dataStreamStatStoreSize stat `shouldBe` "786kb"
+      dataStreamStatMaximumTimestamp stat `shouldBe` 1716854400000
+
+    it "decodes multiple data streams in the data_streams array" $ do
+      let payload =
+            "{ \"_shards\": { \"total\": 4, \"successful\": 4, \"skipped\": 0, \"failed\": 0 }"
+              <> ", \"data_stream_count\": 2, \"backing_indices\": 4, \"total_store_size_bytes\": 1000, \"total_store_size\": \"1kb\""
+              <> ", \"data_streams\": ["
+              <> "  { \"data_stream\": \"a\", \"backing_indices\": 2, \"store_size_bytes\": 500, \"store_size\": \"500b\", \"maximum_timestamp\": 1 },"
+              <> "  { \"data_stream\": \"b\", \"backing_indices\": 2, \"store_size_bytes\": 500, \"store_size\": \"500b\", \"maximum_timestamp\": 2 }"
+              <> "] }"
+          Just decoded = decode payload :: Maybe DataStreamStats
+      length (dataStreamStatsDataStreams decoded) `shouldBe` 2
+      sort (map (\s -> (\(DataStreamName n) -> n) (dataStreamStatName s)) (dataStreamStatsDataStreams decoded))
+        `shouldBe` ["a", "b"]
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "decodes an empty data_streams array as the empty list" $ do
+      let decoded = decode "{ \"_shards\": { \"total\": 0, \"successful\": 0, \"skipped\": 0, \"failed\": 0 }, \"data_stream_count\": 0, \"backing_indices\": 0, \"total_store_size_bytes\": 0, \"total_store_size\": \"0b\", \"data_streams\": [] }" :: Maybe DataStreamStats
+      (dataStreamStatsDataStreams <$> decoded) `shouldBe` Just []
+
+    it "rejects a response missing the _shards field" $ do
+      let decoded = decode "{ \"data_stream_count\": 0, \"backing_indices\": 0, \"total_store_size_bytes\": 0, \"total_store_size\": \"0b\", \"data_streams\": [] }" :: Maybe DataStreamStats
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array (the response must be a keyed object)" $ do
+      let decoded = decode "[]" :: Maybe DataStreamStats
+      decoded `shouldBe` Nothing
+
+    it "rejects malformed JSON" $ do
+      let decoded = decode "{ this is not json" :: Maybe DataStreamStats
+      decoded `shouldBe` Nothing
+
+  describe "getDataStreamStats endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "GETs /_data_stream/_stats when given Nothing" $ do
+      let req = ES7.getDataStreamStats Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/_stats when given Just [] (empty list collapses to all)" $ do
+      let req = ES7.getDataStreamStats (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{name}/_stats when given a single-element list" $ do
+      let req = ES7.getDataStreamStats (Just [DataStreamName "logs-foobar"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{a,b,c}/_stats when given a multi-element list (comma-joined)" $ do
+      let req = ES7.getDataStreamStats (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b,c", "_stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "does not attach a body (GET semantics)" $ do
+      let req = ES7.getDataStreamStats Nothing
+      bhRequestBody req `shouldBe` Nothing
