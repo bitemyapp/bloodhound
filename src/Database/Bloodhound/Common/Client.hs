@@ -260,6 +260,11 @@ module Database.Bloodhound.Common.Client
 
     -- * Count
     countByIndex,
+    countByIndexWith,
+    countAll,
+    CountOptions (..),
+    defaultCountOptions,
+    countOptionsParams,
 
     -- * Analyze
     analyzeText,
@@ -1251,6 +1256,23 @@ basicAuthHook (EsUsername u) (EsPassword p) = return . applyBasicAuth u' p'
 
 countByIndex :: (MonadBH m) => IndexName -> CountQuery -> m CountResponse
 countByIndex indexName q = performBHRequest $ Requests.countByIndex indexName q
+
+-- | 'countByIndexWith' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.countByIndexWith'. See that
+-- function for the request-shape details.
+countByIndexWith ::
+  (MonadBH m) =>
+  Maybe [IndexName] ->
+  CountOptions ->
+  CountQuery ->
+  m CountResponse
+countByIndexWith mIndices opts q =
+  performBHRequest $ Requests.countByIndexWith mIndices opts q
+
+-- | 'countAll' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.countAll'.
+countAll :: (MonadBH m) => CountQuery -> m CountResponse
+countAll q = performBHRequest $ Requests.countAll q
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Pass 'Nothing' to call @POST /_analyze@ with

@@ -208,6 +208,8 @@ module Database.Bloodhound.Common.Requests
 
     -- * Count
     countByIndex,
+    countByIndexWith,
+    countAll,
 
     -- * Analyze
     analyzeText,
@@ -2105,9 +2107,54 @@ boolQP :: Bool -> Text
 boolQP True = "true"
 boolQP False = "false"
 
+-- | 'countByIndex' counts the documents matching 'CountQuery' in a
+-- single index. Wraps @POST \/{index}\\/_count@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-count.html>,
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/count/>).
+--
+-- This is the simple, parameterless form; it is byte-for-byte
+-- identical to a call made with 'defaultCountOptions'. Pass URI
+-- parameters (@allow_no_indices@, @expand_wildcards@,
+-- @ignore_unavailable@, @min_score@, @preference@, @routing@)
+-- via 'countByIndexWith', and count across the whole cluster (or a
+-- list of indices) via 'countAll' \/ 'countByIndexWith'.
 countByIndex :: IndexName -> CountQuery -> BHRequest StatusDependant CountResponse
 countByIndex indexName q =
-  post [unIndexName indexName, "_count"] (encode q)
+  countByIndexWith (Just [indexName]) defaultCountOptions q
+
+-- | 'countByIndexWith' is the fully-parameterised form of
+-- 'countByIndex'. Every URI parameter accepted by @/_count@ is exposed
+-- via 'CountOptions'. The index argument selects the request path:
+--
+--   * 'Nothing' or @'Just' []@ — @POST /_count@, counts across every
+--     index on the cluster (this is also what 'countAll' does).
+--   * @'Just' [i]@ — @POST \/{i}\\/_count@, equivalent to 'countByIndex'.
+--   * @'Just' (i : is)@ — @POST \/{i,is...}\\/_count@, with the index
+--     names joined by commas; the server expands wildcard patterns and
+--     honours 'coExpandWildcards'.
+countByIndexWith ::
+  Maybe [IndexName] ->
+  CountOptions ->
+  CountQuery ->
+  BHRequest StatusDependant CountResponse
+countByIndexWith mIndices opts q =
+  post @StatusDependant endpoint (encode q)
+  where
+    endpoint = path `withQueries` countOptionsParams opts
+    path =
+      case mIndices of
+        Nothing -> ["_count"]
+        Just [] -> ["_count"]
+        Just (first : rest) ->
+          [T.intercalate "," (map unIndexName (first : rest)), "_count"]
+
+-- | 'countAll' counts the documents matching 'CountQuery' across every
+-- index on the cluster. Wraps @POST /_count@ (without an index path
+-- segment). It is 'countByIndexWith' with the index argument set to
+-- 'Nothing' and 'defaultCountOptions'; pass URI parameters by calling
+-- 'countByIndexWith' directly.
+countAll :: CountQuery -> BHRequest StatusDependant CountResponse
+countAll q = countByIndexWith Nothing defaultCountOptions q
 
 -- | 'getFieldCaps' returns the capabilities of fields (searchable,
 -- aggregatable, type, contributing indices) across the given indices
