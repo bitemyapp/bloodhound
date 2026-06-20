@@ -341,6 +341,16 @@ module Database.Bloodhound.Common.Client
     SLMPolicyId (..),
     SLMPolicy (..),
 
+    -- ** Ingest Pipelines
+    putIngestPipeline,
+    getIngestPipeline,
+    deleteIngestPipeline,
+    simulateIngestPipeline,
+    PipelineId (..),
+    IngestPipeline (..),
+    IngestPipelineInfo (..),
+    SimulateResult (..),
+
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
@@ -1921,6 +1931,65 @@ removeILM indexName =
 putSLMPolicy :: (MonadBH m) => SLMPolicyId -> SLMPolicy -> m Acknowledged
 putSLMPolicy policyId policy =
   performBHRequest $ Requests.putSLMPolicy policyId policy
+
+-- | 'putIngestPipeline' creates or updates a single ingest pipeline by id.
+-- Maps to @PUT /_ingest/pipeline/{id}@ and returns 'Acknowledged' on
+-- success. The 'IngestPipeline' body is sent as-is at the top level of the
+-- request — ingest, unlike ILM, does @not@ wrap the pipeline under a
+-- @pipeline@ key.
+--
+-- Available on Elasticsearch 5.0+ and OpenSearch 1.x\/2.x\/3.x, so the
+-- request lives in the Common layer and is re-exported by every client
+-- module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-pipeline-api.html>.
+putIngestPipeline ::
+  (MonadBH m) =>
+  PipelineId ->
+  IngestPipeline ->
+  m Acknowledged
+putIngestPipeline pipelineId pipeline =
+  performBHRequest $ Requests.putIngestPipeline pipelineId pipeline
+
+-- | 'getIngestPipeline' lists one or all ingest pipelines. Maps to
+-- @GET /_ingest/pipeline[\/{id}]@. The response is keyed by pipeline id
+-- on the wire; the client decoder walks the keys and returns a flat list
+-- of 'IngestPipelineInfo' values (the same shape 'getILMPolicy' uses).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-pipeline-api.html>.
+getIngestPipeline ::
+  (MonadBH m) =>
+  Maybe PipelineId ->
+  m [IngestPipelineInfo]
+getIngestPipeline = performBHRequest . Requests.getIngestPipeline
+
+-- | 'deleteIngestPipeline' deletes a single ingest pipeline by id. Maps to
+-- @DELETE /_ingest/pipeline/{id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-pipeline-api.html>.
+deleteIngestPipeline :: (MonadBH m) => PipelineId -> m Acknowledged
+deleteIngestPipeline = performBHRequest . Requests.deleteIngestPipeline
+
+-- | 'simulateIngestPipeline' runs the supplied documents through an ingest
+-- pipeline without indexing anything, returning the per-document
+-- transformed results. The 'PipelineId' argument selects between the
+-- stored-pipeline form (@POST /_ingest/pipeline/{id}/_simulate@) and the
+-- inline-only form (@POST /_ingest/pipeline/_simulate@).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/simulate-pipeline-api.html>.
+simulateIngestPipeline ::
+  (MonadBH m) =>
+  Maybe PipelineId ->
+  IngestPipeline ->
+  [Value] ->
+  m SimulateResult
+simulateIngestPipeline mPipelineId pipeline docs =
+  performBHRequest $
+    Requests.simulateIngestPipeline mPipelineId pipeline docs
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

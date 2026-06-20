@@ -123,6 +123,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ILM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Ingest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport

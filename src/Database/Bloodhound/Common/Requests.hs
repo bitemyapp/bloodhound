@@ -245,6 +245,12 @@ module Database.Bloodhound.Common.Requests
     -- ** Snapshot Lifecycle Management (SLM)
     putSLMPolicy,
 
+    -- ** Ingest Pipelines
+    putIngestPipeline,
+    getIngestPipeline,
+    deleteIngestPipeline,
+    simulateIngestPipeline,
+
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
@@ -3328,6 +3334,117 @@ putSLMPolicy ::
   BHRequest StatusDependant Acknowledged
 putSLMPolicy (SLMPolicyId pid) policy =
   put ["_slm", "policy", pid] (encode policy)
+
+-- --------------------------------------------------------------------------
+-- Ingest Pipelines
+------------------------------------------------------------------------------
+
+-- $ingest
+--
+-- /Ingest pipelines/ parse, enrich and transform documents before they
+-- are indexed (a chain of @processors@: @grok@, @set@, @uppercase@,
+-- @script@, ...). Available on Elasticsearch 5.0 and later, and on every
+-- OpenSearch version, so the request builders live in the Common layer
+-- and are re-exported by every client module.
+
+-- | 'putIngestPipeline' creates or updates a single ingest pipeline by id.
+-- Maps to @PUT /_ingest/pipeline/{id}@ and returns 'Acknowledged' on
+-- success. The 'IngestPipeline' body is sent as-is at the top level of the
+-- request — ingest, unlike ILM, does @not@ wrap the pipeline under a
+-- @pipeline@ key (the same shape SLM uses).
+--
+-- The wire format is identical across ES 7.x, 8.x, 9.x and OS 1.x, 2.x,
+-- 3.x, so the request builder lives in the Common layer and is
+-- re-exported by every client module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-pipeline-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/ingest-apis/create-pipeline/>.
+putIngestPipeline ::
+  PipelineId ->
+  IngestPipeline ->
+  BHRequest StatusDependant Acknowledged
+putIngestPipeline (PipelineId pid) pipeline =
+  put ["_ingest", "pipeline", pid] (encode pipeline)
+
+-- | 'getIngestPipeline' lists ingest pipelines.
+--
+-- * @'Nothing'@  → @GET /_ingest/pipeline@ returns every pipeline on the cluster.
+-- * @'Just' pid@ → @GET /_ingest/pipeline/{pid}@ returns just that one (as a
+--   singleton list).
+--
+-- The response is a JSON object keyed by pipeline id, so the body decoder
+-- walks the keys and folds each one into the corresponding
+-- 'IngestPipelineInfo' (overriding the placeholder id set by its own
+-- 'FromJSON' instance — the same trick 'getILMPolicy' uses).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-pipeline-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/ingest-apis/get-pipeline/>.
+getIngestPipeline ::
+  Maybe PipelineId ->
+  BHRequest StatusDependant [IngestPipelineInfo]
+getIngestPipeline mPipelineId =
+  unIngestPipelines <$> get @StatusDependant endpoint
+  where
+    endpoint = case mPipelineId of
+      Nothing -> ["_ingest", "pipeline"]
+      Just (PipelineId pid) -> ["_ingest", "pipeline", pid]
+
+-- | 'deleteIngestPipeline' deletes a single ingest pipeline by id. Maps to
+-- @DELETE /_ingest/pipeline/{id}@ and returns 'Acknowledged' on success.
+-- Deleting a pipeline that does not exist fails with an HTTP error (hence
+-- 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-pipeline-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/ingest-apis/delete-pipeline/>.
+deleteIngestPipeline ::
+  PipelineId ->
+  BHRequest StatusDependant Acknowledged
+deleteIngestPipeline (PipelineId pid) =
+  delete ["_ingest", "pipeline", pid]
+
+-- | 'simulateIngestPipeline' runs the supplied documents through an ingest
+-- pipeline without indexing anything, returning the per-document
+-- transformed results. Maps to @POST /_ingest/pipeline[\/{id}]\/_simulate@.
+--
+-- The first argument is the pipeline id:
+--
+-- * @'Nothing'@  → @POST /_ingest/pipeline/_simulate@ runs the supplied
+--   'IngestPipeline' body.
+-- * @'Just' pid@ → @POST /_ingest/pipeline/{pid}/_simulate@ runs the
+--   pipeline /stored/ at @pid@; the supplied 'IngestPipeline' argument is
+--   serialized into the request body's @pipeline@ field but Elasticsearch
+--   /ignores/ it in favor of the stored pipeline. To simulate an inline
+--   pipeline body, pass 'Nothing' for the first argument.
+--
+-- The public API forces the caller to supply an 'IngestPipeline' (per the
+-- bead spec) even though it is functionally ignored when a 'Just pid' is
+-- given. This is deliberate (the bead locks the signature) and tracked as
+-- a follow-up: a @simulateIngestPipelineById :: MonadBH m => PipelineId ->
+-- [Value] -> m SimulateResult@ variant would not need a body argument at
+-- all.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/simulate-pipeline-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/ingest-apis/run-pipeline/>.
+simulateIngestPipeline ::
+  Maybe PipelineId ->
+  IngestPipeline ->
+  [Value] ->
+  BHRequest StatusDependant SimulateResult
+simulateIngestPipeline mPipelineId pipeline docs =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint = case mPipelineId of
+      Nothing -> ["_ingest", "pipeline", "_simulate"]
+      Just (PipelineId pid) -> ["_ingest", "pipeline", pid, "_simulate"]
+    body = SimulateIngestPipelineRequest (Just pipeline) docs
 
 -- --------------------------------------------------------------------------
 -- Async Search
