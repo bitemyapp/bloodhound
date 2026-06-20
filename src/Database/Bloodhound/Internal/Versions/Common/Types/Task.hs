@@ -326,3 +326,54 @@ taskListOptionsTimeoutLens = lens taskListOptionsTimeout (\x y -> x {taskListOpt
 
 taskListOptionsGroupByLens :: Lens' TaskListOptions (Maybe TaskListGroupBy)
 taskListOptionsGroupByLens = lens taskListOptionsGroupBy (\x y -> x {taskListOptionsGroupBy = y})
+
+-- $taskGet
+--
+-- /Get task/ (@GET /_tasks/{task_id}@) returns the current state of a
+-- single task. Unlike the list endpoint, it cannot be filtered by node
+-- or action, so 'TaskGetOptions' exposes only the URI parameters
+-- documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#get-task>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/tasks/#get-a-task>:
+-- @wait_for_completion@ and @timeout@.
+--
+-- /Note/: @detailed@ is intentionally omitted. Unlike @GET /_tasks@
+-- ('TaskListOptions'), the single-task endpoint always returns the full
+-- task description, so Elasticsearch and OpenSearch reject
+-- @?detailed=...@ with HTTP 400 (@contains unrecognized parameter:
+-- [detailed]@). The same applies to @nodes@, @actions@, @parent_task_id@
+-- and @group_by@ — see 'TaskListOptions' for those.
+--
+-- OpenSearch additionally documents @master_timeout@,
+-- @cluster_manager_timeout@ and @request_timeout@ for this endpoint;
+-- they are intentionally omitted here to match the Elasticsearch
+-- contract. A future bead can widen the type if cross-backend parity is
+-- needed.
+
+-- | The URI parameters accepted by @GET /_tasks/{task_id}@:
+-- @wait_for_completion@ and @timeout@. Every field is optional so
+-- 'defaultTaskGetOptions' renders to no parameters at all —
+-- byte-for-byte identical to a parameterless call.
+data TaskGetOptions = TaskGetOptions
+  { taskGetOptionsWaitForCompletion :: Maybe Bool,
+    taskGetOptionsTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'TaskGetOptions' with every parameter set to 'Nothing'. Produces no
+-- query string, so @'Database.Bloodhound.Common.Requests.getTaskWith'
+-- 'defaultTaskGetOptions'@ emits a request identical to
+-- 'Database.Bloodhound.Common.Requests.getTask'.
+defaultTaskGetOptions :: TaskGetOptions
+defaultTaskGetOptions =
+  TaskGetOptions
+    { taskGetOptionsWaitForCompletion = Nothing,
+      taskGetOptionsTimeout = Nothing
+    }
+
+taskGetOptionsWaitForCompletionLens :: Lens' TaskGetOptions (Maybe Bool)
+taskGetOptionsWaitForCompletionLens = lens taskGetOptionsWaitForCompletion (\x y -> x {taskGetOptionsWaitForCompletion = y})
+
+taskGetOptionsTimeoutLens :: Lens' TaskGetOptions (Maybe (TimeUnits, Word32))
+taskGetOptionsTimeoutLens = lens taskGetOptionsTimeout (\x y -> x {taskGetOptionsTimeout = y})

@@ -1,10 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
+{-# LANGUAGE TypeApplications #-}
 
 module Test.TasksSpec (spec) where
 
+import Control.Concurrent (threadDelay)
 import qualified Data.List as L
 import qualified Data.Text as T
+import Numeric.Natural
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -177,6 +180,41 @@ spec = do
                    ]
 
   -- ------------------------------------------------------------------ --
+  -- taskGetOptionsParams: pure URI rendering (no ES required)           --
+  -- ------------------------------------------------------------------ --
+  describe "taskGetOptionsParams URI rendering" $ do
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultTaskGetOptions emits no params" $
+      taskGetOptionsParams defaultTaskGetOptions
+        `shouldBe` []
+
+    it "renders wait_for_completion as lowercase true/false" $ do
+      let trueOpts = defaultTaskGetOptions {taskGetOptionsWaitForCompletion = Just True}
+          falseOpts = defaultTaskGetOptions {taskGetOptionsWaitForCompletion = Just False}
+      taskGetOptionsParams trueOpts
+        `shouldBe` [("wait_for_completion", Just "true")]
+      taskGetOptionsParams falseOpts
+        `shouldBe` [("wait_for_completion", Just "false")]
+
+    it "renders timeout as <n><suffix>" $ do
+      let opts = defaultTaskGetOptions {taskGetOptionsTimeout = Just (TimeUnitSeconds, 30)}
+      taskGetOptionsParams opts
+        `shouldBe` [("timeout", Just "30s")]
+
+    it "emits both params together when all are set" $ do
+      let opts =
+            defaultTaskGetOptions
+              { taskGetOptionsWaitForCompletion = Just True,
+                taskGetOptionsTimeout = Just (TimeUnitMilliseconds, 500)
+              }
+      normalize (taskGetOptionsParams opts)
+        `shouldBe` [ ("timeout", Just "500ms"),
+                     ("wait_for_completion", Just "true")
+                   ]
+
+  -- ------------------------------------------------------------------ --
   -- Live integration (requires ES/OpenSearch at ES_TEST_SERVER)         --
   -- ------------------------------------------------------------------ --
   describe "listTasks live" $ do
@@ -190,6 +228,42 @@ spec = do
         let opts = defaultTaskListOptions {taskListOptionsDetailed = Just True}
         resp <- performBHRequest $ listTasks (Just opts)
         liftIO $ length (taskListResponseNodes resp) `shouldSatisfy` (>= 1)
+
+  -- ------------------------------------------------------------------ --
+  -- getTask / getTaskWith live (requires ES/OpenSearch at ES_TEST_SERVER) --
+  -- ------------------------------------------------------------------ --
+  describe "getTaskWith live" $ do
+    it "getTask polls a reindex task to completion" $
+      withTestEnv $ do
+        _ <- insertData
+        let target = [qqIndexName|bloodhound-tests-twitter-gettask-default|]
+        _ <- tryPerformBHRequest $ deleteIndex target
+        _ <-
+          performBHRequest $
+            createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) target
+        taskNodeId <- assertRight =<< tryPerformBHRequest (reindexAsync $ mkReindexRequest testIndex target)
+        resp <- waitForCompletion 10 taskNodeId
+        liftIO $ taskResponseCompleted resp `shouldBe` True
+
+    it "getTaskWith forwards wait_for_completion=true and returns a completed TaskResponse" $
+      withTestEnv $ do
+        _ <- insertData
+        let target = [qqIndexName|bloodhound-tests-twitter-gettask-opts|]
+        _ <- tryPerformBHRequest $ deleteIndex target
+        _ <-
+          performBHRequest $
+            createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) target
+        taskNodeId <- assertRight =<< tryPerformBHRequest (reindexAsync $ mkReindexRequest testIndex target)
+        -- The single-doc reindex typically finishes in milliseconds, so
+        -- wait_for_completion=true returns immediately with a completed
+        -- TaskResponse rather than exercising the blocking path; the
+        -- assertion holds either way.
+        let opts =
+              defaultTaskGetOptions
+                { taskGetOptionsWaitForCompletion = Just True
+                }
+        resp <- assertRight =<< tryPerformBHRequest (getTaskWith @ReindexResponse opts taskNodeId)
+        liftIO $ taskResponseCompleted resp `shouldBe` True
 
   -- ------------------------------------------------------------------ --
   -- cancelTask live (requires ES/OpenSearch at ES_TEST_SERVER)          --
@@ -213,3 +287,19 @@ spec = do
 assertRight :: (Show a, MonadFail m) => Either a b -> m b
 assertRight (Left x) = fail $ "Expected Right, got Left: " <> show x
 assertRight (Right x) = pure x
+
+-- | Poll getTask until the task reports completed or the retry budget
+-- runs out. The response is returned so its @completed@ flag can be
+-- asserted.
+waitForCompletion ::
+  (MonadBH m, MonadFail m) =>
+  Natural ->
+  TaskNodeId ->
+  m (TaskResponse ReindexResponse)
+waitForCompletion 0 taskNodeId =
+  fail $ "Timed out waiting for task to complete, taskNodeId = " <> show taskNodeId
+waitForCompletion n taskNodeId = do
+  resp <- assertRight =<< tryPerformBHRequest (getTask taskNodeId)
+  if taskResponseCompleted resp
+    then pure resp
+    else liftIO (threadDelay 100000) >> waitForCompletion (n - 1) taskNodeId

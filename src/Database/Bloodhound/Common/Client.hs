@@ -251,6 +251,7 @@ module Database.Bloodhound.Common.Client
 
     -- *** Task
     getTask,
+    getTaskWith,
     cancelTask,
     listTasks,
     TaskInfo (..),
@@ -260,6 +261,8 @@ module Database.Bloodhound.Common.Client
     TaskListOptions (..),
     TaskListGroupBy (..),
     defaultTaskListOptions,
+    TaskGetOptions (..),
+    defaultTaskGetOptions,
 
     -- ** Async Search
     getAsyncSearch,
@@ -1672,8 +1675,16 @@ reindexAsync = performBHRequest . Requests.reindexAsync
 reindexAsyncWith :: (MonadBH m) => ReindexOptions -> ReindexRequest -> m TaskNodeId
 reindexAsyncWith opts = performBHRequest . Requests.reindexAsyncWith opts
 
+-- | Legacy 'getTask'; equivalent to @'getTaskWith' 'defaultTaskGetOptions'@.
 getTask :: (MonadBH m, FromJSON a) => TaskNodeId -> m (TaskResponse a)
 getTask = performBHRequest . Requests.getTask
+
+-- | Like 'getTask' but accepts 'TaskGetOptions' carrying the URI-level
+-- parameters documented for @GET /_tasks/{task_id}@
+-- (@wait_for_completion@, @timeout@). Pass 'defaultTaskGetOptions' to
+-- reproduce the legacy behaviour.
+getTaskWith :: (MonadBH m, FromJSON a) => TaskGetOptions -> TaskNodeId -> m (TaskResponse a)
+getTaskWith opts = performBHRequest . Requests.getTaskWith opts
 
 -- | 'cancelTask' cancels a currently running task by id. Maps to
 -- @POST /_tasks/{task_id}/_cancel@. The response lists the tasks that

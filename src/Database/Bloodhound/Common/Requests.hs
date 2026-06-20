@@ -193,9 +193,11 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Task
     getTask,
+    getTaskWith,
     cancelTask,
     listTasks,
     taskListOptionsParams,
+    taskGetOptionsParams,
 
     -- ** Async Search
     getAsyncSearch,
@@ -2867,12 +2869,46 @@ reindexAsyncWith opts req =
                           <> [("wait_for_completion", Just "false")]
                       )
 
+-- | Legacy 'getTask'; equivalent to @'getTaskWith' 'defaultTaskGetOptions'@.
 getTask ::
   (FromJSON a) =>
   TaskNodeId ->
   BHRequest StatusDependant (TaskResponse a)
-getTask (TaskNodeId task) =
-  get ["_tasks", task]
+getTask = getTaskWith defaultTaskGetOptions
+
+-- | 'getTask' with explicit URI parameters. Maps to
+-- @GET /_tasks/{task_id}@. Pass 'defaultTaskGetOptions' to reproduce
+-- the legacy parameterless behaviour; populate the fields to send
+-- @wait_for_completion@ (block until the task finishes) or @timeout@
+-- (how long to wait).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#get-task>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/tasks/#get-a-task>.
+getTaskWith ::
+  (FromJSON a) =>
+  TaskGetOptions ->
+  TaskNodeId ->
+  BHRequest StatusDependant (TaskResponse a)
+getTaskWith opts (TaskNodeId task) =
+  get $ ["_tasks", task] `withQueries` taskGetOptionsParams opts
+
+-- | Render the 'TaskGetOptions' URI parameters (@wait_for_completion@,
+-- @timeout@) as a list of @(key, value)@ pairs suitable for
+-- 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultTaskGetOptions' produces an empty list (and therefore no
+-- query string).
+taskGetOptionsParams :: TaskGetOptions -> [(Text, Maybe Text)]
+taskGetOptionsParams opts =
+  catMaybes
+    [ ("wait_for_completion",) . Just . renderBool <$> taskGetOptionsWaitForCompletion opts,
+      ("timeout",) . Just . renderDuration <$> taskGetOptionsTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 -- | 'cancelTask' cancels a currently running task by id. Maps to
 -- @POST /_tasks/{task_id}/_cancel@. The response uses the same
