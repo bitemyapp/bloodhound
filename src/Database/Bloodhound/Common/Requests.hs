@@ -223,6 +223,7 @@ module Database.Bloodhound.Common.Requests
     clusterSettingsUpdateOptionsParams,
     getClusterState,
     getClusterStats,
+    getPendingTasks,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -749,6 +750,27 @@ getClusterState = get ["_cluster", "state"]
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-stats.html>)
 getClusterStats :: BHRequest StatusDependant ClusterStats
 getClusterStats = get ["_cluster", "stats"]
+
+-- | 'getPendingTasks' returns the cluster-level changes not yet
+-- executed by the master — the @GET /_cluster/pending_tasks@ endpoint.
+-- These are pending index creations, mapping updates, shard starts,
+-- reroutes and the like. The endpoint wraps its payload in a
+-- @tasks@ array; 'getPendingTasks' unwraps it so callers receive the
+-- plain list of 'PendingTask' values (empty when the cluster is idle).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-pending.html>)
+getPendingTasks :: BHRequest StatusDependant [PendingTask]
+getPendingTasks = unPendingTasksResponse <$> get ["_cluster", "pending_tasks"]
+
+-- | Wrapper used to decode the @{"tasks": [...]}@ envelope of
+-- 'getPendingTasks' into the bare @['PendingTask']@ it carries. Mirrors
+-- the @ListedIndexName@ trick used by 'listIndices'.
+newtype PendingTasksResponse = PendingTasksResponse {unPendingTasksResponse :: [PendingTask]}
+  deriving stock (Eq, Show)
+
+instance FromJSON PendingTasksResponse where
+  parseJSON = withObject "PendingTasksResponse" $ \o ->
+    PendingTasksResponse <$> o .:? "tasks" .!= []
 
 -- | 'getClusterSettings' fetches cluster-wide settings — the
 -- @GET /_cluster/settings@ endpoint. Returns the persistent and

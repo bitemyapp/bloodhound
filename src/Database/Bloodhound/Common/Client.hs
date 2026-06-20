@@ -296,6 +296,9 @@ module Database.Bloodhound.Common.Client
     defaultClusterSettingsUpdateOptions,
     getClusterState,
     getClusterStats,
+    getPendingTasks,
+    PendingTask (..),
+    PendingTaskPriority (..),
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -616,6 +619,14 @@ getClusterState = performBHRequest Requests.getClusterState
 -- 'Requests.getClusterStats'.
 getClusterStats :: (MonadBH m) => m ClusterStats
 getClusterStats = performBHRequest Requests.getClusterStats
+
+-- | Fetch the cluster-level changes not yet executed by the master
+-- (@GET /_cluster/pending_tasks@): pending index creations, mapping
+-- updates, shard starts, reroutes and the like. Returns the plain
+-- list of 'PendingTask' values (empty when the cluster is idle). See
+-- 'Requests.getPendingTasks'.
+getPendingTasks :: (MonadBH m) => m [PendingTask]
+getPendingTasks = performBHRequest Requests.getPendingTasks
 
 -- | Fetch cluster-wide settings (@GET /_cluster/settings@). Returns the
 -- persistent and transient layers; the defaults layer is omitted unless

@@ -130,6 +130,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch as Reexpor
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.OpType as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.PendingTask as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Query as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
