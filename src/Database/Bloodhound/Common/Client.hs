@@ -92,6 +92,7 @@ module Database.Bloodhound.Common.Client
     UpdateAliasesOptions (..),
     defaultUpdateAliasesOptions,
     updateAliasesOptionsParams,
+    createIndexAlias,
     getIndexAliases,
     deleteIndexAlias,
     deleteIndexAliasFrom,
@@ -924,6 +925,21 @@ deleteIndexAliasFrom ::
   m Acknowledged
 deleteIndexAliasFrom srcIndex aliasName =
   performBHRequest $ Requests.deleteIndexAliasFrom srcIndex aliasName
+
+-- | Add an alias to a single index via @PUT /{index}/_alias/{name}@ —
+-- the non-atomic, single-action variant of 'updateIndexAliases'. Pass
+-- 'defaultIndexAliasCreate' for an empty body. Returns the server's
+-- 'Acknowledged' flag.
+--
+-- >>> _ <- runBH' $ createIndexAlias (IndexName "my-index") (IndexAliasName (IndexName "my-alias")) defaultIndexAliasCreate
+createIndexAlias ::
+  (MonadBH m) =>
+  IndexName ->
+  IndexAliasName ->
+  IndexAliasCreate ->
+  m Acknowledged
+createIndexAlias srcIndex aliasName body =
+  performBHRequest $ Requests.createIndexAlias srcIndex aliasName body
 
 -- | Check whether an alias name exists anywhere in the cluster, hitting
 -- @HEAD /_alias/{name}@. Returns 'False' when the alias is absent (404)

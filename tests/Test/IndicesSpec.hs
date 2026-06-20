@@ -122,6 +122,19 @@ spec = do
           present `shouldBe` True
           absent `shouldBe` False
 
+    it "creates a single alias via PUT /{index}/_alias/{name} (createIndexAlias)" $ do
+      withTestEnv $ do
+        resetIndex
+        let writeCreate = defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True}
+        resp <- performBHRequest $ createIndexAlias testIndex aName writeCreate
+        liftIO $ isAcknowledged resp `shouldBe` True
+        present <- performBHRequest $ aliasExists aName
+        liftIO $ present `shouldBe` True
+        IndexAliasesSummary summs <- performBHRequest getIndexAliases
+        let found = L.find ((== alias) . indexAliasSummaryAlias) summs
+            writeFlag = (aliasCreateIsWriteIndex . indexAliasSummaryCreate) <$> found
+        liftIO $ writeFlag `shouldBe` Just (Just True)
+
     it "round-trips is_write_index through updateIndexAliases and getIndexAliases" $ do
       let writeCreate = defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True}
           writeAction = AddAlias alias writeCreate

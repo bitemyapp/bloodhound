@@ -56,6 +56,7 @@ module Database.Bloodhound.Common.Requests
     UpdateAliasesOptions (..),
     defaultUpdateAliasesOptions,
     updateAliasesOptionsParams,
+    createIndexAlias,
     getIndexAliases,
     deleteIndexAlias,
     deleteIndexAliasFrom,
@@ -1344,6 +1345,25 @@ deleteIndexAliasFrom ::
   BHRequest StatusIndependant Acknowledged
 deleteIndexAliasFrom srcIndex (IndexAliasName name) =
   delete [unIndexName srcIndex, "_alias", unIndexName name]
+
+-- | Add an alias to a single index, hitting
+-- @PUT /{index}/_alias/{name}@. This is the non-atomic, single-action
+-- variant of 'updateIndexAliases': unlike the bulk @POST /_aliases@
+-- endpoint, it does not bundle multiple actions and is not atomic
+-- across several indices. Pass 'defaultIndexAliasCreate' for an empty
+-- alias body, or override fields such as 'aliasCreateIsWriteIndex' via
+-- record update.
+--
+-- >>> _ <- runBH' $ createIndexAlias (IndexName "my-index") (IndexAliasName (IndexName "my-alias")) defaultIndexAliasCreate
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+createIndexAlias ::
+  IndexName ->
+  IndexAliasName ->
+  IndexAliasCreate ->
+  BHRequest StatusIndependant Acknowledged
+createIndexAlias srcIndex (IndexAliasName name) body =
+  put [unIndexName srcIndex, "_alias", unIndexName name] (encode body)
 
 -- | Check whether an alias name exists anywhere in the cluster,
 -- hitting @HEAD /_alias/{name}@. Returns 'True' on a 2xx response and
