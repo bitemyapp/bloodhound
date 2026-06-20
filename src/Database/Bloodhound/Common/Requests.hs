@@ -37,6 +37,7 @@ module Database.Bloodhound.Common.Requests
     getIndexSegments,
     forceMergeIndex,
     indexExists,
+    doesExist,
     openIndex,
     openIndexWith,
     closeIndex,
@@ -1162,6 +1163,11 @@ deepMerge = LS.foldl' (X.unionWith merge) mempty
     merge (Object a) (Object b) = Object (deepMerge [a, b])
     merge _ b = b
 
+-- | 'doesExist' issues a HEAD request against the given endpoint and
+-- returns 'True' on any 2xx response, 'False' otherwise. Used by
+-- 'indexExists', 'aliasExists', 'templateExists' and the
+-- version-specific @*Exists@ helpers. Note that any non-2xx status
+-- (including 5xx server errors) decodes to 'False'.
 doesExist :: Endpoint -> BHRequest StatusDependant Bool
 doesExist =
   withBHResponse_ isSuccess . head' @StatusDependant @IgnoredBody

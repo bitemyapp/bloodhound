@@ -9,10 +9,12 @@ module Database.Bloodhound.ElasticSearch7.Requests
     getDataStreams,
     getDataStreamStats,
     createDataStream,
+    dataStreamExists,
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
     putDataStreamLifecycle,
+    putDataStreamsLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
@@ -138,6 +140,23 @@ createDataStream ::
 createDataStream (DataStreamName dsName) =
   put @StatusDependant ["_data_stream", dsName] emptyBody
 
+-- | 'dataStreamExists' checks whether a data stream with the given
+-- name exists. Issues a @HEAD /_data_stream\/{name}@ request and
+-- returns 'True' on any 2xx response, 'False' otherwise. The wire
+-- format is identical across ES 7.x, 8.x and 9.x, so the request
+-- builder lives here and is re-exported by the ES8 and ES9 client
+-- modules.
+--
+-- Requires Elasticsearch >= 7.9.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+dataStreamExists ::
+  DataStreamName ->
+  BHRequest StatusDependant Bool
+dataStreamExists (DataStreamName dsName) =
+  doesExist ["_data_stream", dsName]
+
 -- | 'deleteDataStream' deletes a data stream and its backing indices.
 -- Returns 'Acknowledged' on success. Deleting a non-existent stream
 -- fails with an HTTP error (hence 'StatusDependant'), surfaced as an
@@ -223,6 +242,30 @@ putDataStreamLifecycle ::
   BHRequest StatusDependant Acknowledged
 putDataStreamLifecycle (DataStreamName dsName) lifecycle =
   put @StatusDependant ["_data_stream", dsName, "_lifecycle"] (encode lifecycle)
+
+-- | 'putDataStreamsLifecycle' sets or updates the lifecycle of multiple
+-- data streams in a single request. Issues a bulk
+-- @PUT /_data_stream/_lifecycle@ with a body of the form
+-- @{"data_streams":[{name,lifecycle},\u2026]}@ (see
+-- 'PutDataStreamsLifecycleRequest'). Returns 'Acknowledged' on success.
+--
+-- Each 'DataStreamLifecycleInfo' in the request pairs a stream name
+-- with its 'DataStreamLifecycle'; the @lifecycle@ field of an entry
+-- may be 'Nothing' to disable lifecycle management for that stream.
+-- Setting a lifecycle on a non-existent stream fails with an HTTP
+-- error (hence 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the
+-- request builder lives here and is re-exported by the ES8 and ES9
+-- client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+putDataStreamsLifecycle ::
+  PutDataStreamsLifecycleRequest ->
+  BHRequest StatusDependant Acknowledged
+putDataStreamsLifecycle =
+  put @StatusDependant ["_data_stream", "_lifecycle"] . encode
 
 -- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
 -- one or more data streams.

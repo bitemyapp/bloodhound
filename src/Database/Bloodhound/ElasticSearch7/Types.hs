@@ -61,6 +61,8 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime as
 -- The "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream"
 -- module defines types for representing ES Data Streams ('DataStream',
 -- 'DataStreamName', 'DataStreamStatus', etc.). These types are re-exported
--- here so they are reachable from the public API, but no client functions
--- (create / get / delete data stream, migrate, promote, stats) exist yet.
--- Full Data Streams API coverage is tracked in bead @bloodhound-ief@.
+-- here so they are reachable from the public API. The full Data Streams
+-- client API (create / exists / get / delete, migrate, promote, stats,
+-- lifecycle) lives in
+-- "Database.Bloodhound.ElasticSearch7.Requests" and is re-exported by the
+-- ES8 and ES9 client modules.

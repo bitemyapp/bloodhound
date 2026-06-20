@@ -17,10 +17,12 @@ module Database.Bloodhound.ElasticSearch9.Client
     getDataStreams,
     getDataStreamStats,
     createDataStream,
+    dataStreamExists,
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
     putDataStreamLifecycle,
+    putDataStreamsLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
@@ -324,6 +326,20 @@ createDataStream ::
   m Acknowledged
 createDataStream = performBHRequest . Requests7.createDataStream
 
+-- | 'dataStreamExists' checks whether a data stream with the given
+-- name exists. Returns 'True' if the stream exists, 'False'
+-- otherwise (any non-2xx status, including @404@, decodes to
+-- 'False'; no 'EsError' is raised). The wire format is identical to
+-- ES7, so the ES7 request builder is reused verbatim.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+dataStreamExists ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  DataStreamName ->
+  m Bool
+dataStreamExists = performBHRequest . Requests7.dataStreamExists
+
 -- | 'deleteDataStream' deletes a data stream and its backing indices.
 -- Deleting a non-existent stream surfaces as an 'EsError'. The wire
 -- format is identical to ES7, so the ES7 request builder is reused
@@ -377,6 +393,19 @@ putDataStreamLifecycle ::
   DataStreamLifecycle ->
   m Acknowledged
 putDataStreamLifecycle = (performBHRequest .) . Requests7.putDataStreamLifecycle
+
+-- | 'putDataStreamsLifecycle' sets or updates the lifecycle of
+-- multiple data streams in a single bulk request (see
+-- 'PutDataStreamsLifecycleRequest'). The wire format is identical to
+-- ES7, so the ES7 request builder is reused verbatim.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+putDataStreamsLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  PutDataStreamsLifecycleRequest ->
+  m Acknowledged
+putDataStreamsLifecycle = performBHRequest . Requests7.putDataStreamsLifecycle
 
 -- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
 -- one or more data streams. The wire format is identical to ES7, so

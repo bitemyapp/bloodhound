@@ -597,6 +597,7 @@ spec = describe "Data Streams API" $ do
           Just firstLifecycle = dataStreamLifecycleInfoLifecycle firstStream
       dataStreamLifecycleEnabled firstLifecycle `shouldBe` Just True
       dataStreamLifecycleDataRetention firstLifecycle `shouldBe` Just "7d"
+
   -- ============================================================
   -- Modify data stream (POST /_data_stream/_modify, ES 7.16+)
   -- ============================================================
@@ -722,3 +723,105 @@ spec = describe "Data Streams API" $ do
       bhRequestBody req
         `shouldBe` Just
           "{\"actions\":[{\"remove_backing_index\":{\"data_stream\":\"a\",\"index\":\"ds-a-000001\"}},{\"add_backing_index\":{\"data_stream\":\"b\",\"index\":\"ds-b-000001\"}}]}"
+
+  -- ============================================================
+  -- dataStreamExists (HEAD /_data_stream/{name})
+  -- ============================================================
+
+  describe "dataStreamExists endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "HEADs /_data_stream/{name} for the given data stream" $ do
+      let req = ES7.dataStreamExists (DataStreamName "logs-foobar")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the HEAD method" $ do
+      let req = ES7.dataStreamExists (DataStreamName "logs-foobar")
+      bhRequestMethod req `shouldBe` "HEAD"
+
+    it "does not attach a body (HEAD semantics)" $ do
+      let req = ES7.dataStreamExists (DataStreamName "logs-foobar")
+      bhRequestBody req `shouldBe` Nothing
+
+  -- ============================================================
+  -- PutDataStreamsLifecycleRequest (bulk PUT /_data_stream/_lifecycle)
+  -- ============================================================
+
+  describe "PutDataStreamsLifecycleRequest JSON" $ do
+    it "decodes a request with two lifecycle entries" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } },"
+              <> "  { \"name\": \"b\", \"lifecycle\": { \"data_retention\": \"2d\" } } ] }"
+          Just decoded = decode payload :: Maybe PutDataStreamsLifecycleRequest
+      length (putDataStreamsLifecycleRequestStreams decoded) `shouldBe` 2
+
+    it "decodes an empty data_streams array" $ do
+      let decoded = decode "{ \"data_streams\": [] }" :: Maybe PutDataStreamsLifecycleRequest
+      (putDataStreamsLifecycleRequestStreams <$> decoded) `shouldBe` Just []
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"a\", \"lifecycle\": { \"data_retention\": \"1d\" } } ] }"
+          Just decoded = decode payload :: Maybe PutDataStreamsLifecycleRequest
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "round-trips an entry whose lifecycle is Nothing (disables management)" $ do
+      let value =
+            PutDataStreamsLifecycleRequest
+              [DataStreamLifecycleInfo (DataStreamName "unmanaged") Nothing]
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes as a {\"data_streams\":[...]} object" $ do
+      let value =
+            PutDataStreamsLifecycleRequest
+              [ DataStreamLifecycleInfo
+                  (DataStreamName "ds")
+                  (Just (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing))
+              ]
+      encode value
+        `shouldBe` "{\"data_streams\":[{\"lifecycle\":{\"data_retention\":\"7d\"},\"name\":\"ds\"}]}"
+
+    it "encodes an empty request as {\"data_streams\":[]}" $ do
+      encode (PutDataStreamsLifecycleRequest []) `shouldBe` "{\"data_streams\":[]}"
+
+    it "rejects a request missing the data_streams field" $ do
+      let decoded = decode "{}" :: Maybe PutDataStreamsLifecycleRequest
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe PutDataStreamsLifecycleRequest
+      decoded `shouldBe` Nothing
+
+  describe "putDataStreamsLifecycle endpoint shape" $ do
+    it "PUTs /_data_stream/_lifecycle for the bulk lifecycle update" $ do
+      let req =
+            ES7.putDataStreamsLifecycle
+              ( PutDataStreamsLifecycleRequest
+                  [ DataStreamLifecycleInfo
+                      (DataStreamName "logs-foobar")
+                      (Just (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing))
+                  ]
+              )
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_lifecycle"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the PUT method" $ do
+      let req = ES7.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "sends the encoded PutDataStreamsLifecycleRequest as the body" $ do
+      let req =
+            ES7.putDataStreamsLifecycle
+              ( PutDataStreamsLifecycleRequest
+                  [ DataStreamLifecycleInfo
+                      (DataStreamName "ds")
+                      (Just (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing))
+                  ]
+              )
+      bhRequestBody req `shouldBe` Just "{\"data_streams\":[{\"lifecycle\":{\"data_retention\":\"7d\"},\"name\":\"ds\"}]}"
+
+    it "sends an empty data_streams array body when given no entries" $ do
+      let req = ES7.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
+      bhRequestBody req `shouldBe` Just "{\"data_streams\":[]}"

@@ -22,9 +22,11 @@
 -- The wire format for Data Streams is identical across ES 7.x, 8.x and
 -- 9.x, so these types are re-exported unchanged from
 -- "Database.Bloodhound.ElasticSearch8.Types" and
--- "Database.Bloodhound.ElasticSearch9.Types". Full Data Streams API
--- coverage (PUT, POST, HEAD, DELETE, _stats, _migrate, _promote,
--- lifecycle, _modify) is tracked in bead @bloodhound-ief@.
+-- "Database.Bloodhound.ElasticSearch9.Types". The full Data Streams API
+-- (PUT, POST, HEAD, DELETE, _stats, _migrate, _promote, lifecycle) is
+-- implemented in
+-- "Database.Bloodhound.ElasticSearch7.Requests" and re-exported by the
+-- ES8 and ES9 client modules.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
   ( DataStreamName (..),
     DataStream (..),
@@ -43,6 +45,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     GetDataStreamLifecyclesResponse (..),
     ModifyDataStreamAction (..),
     ModifyDataStreamRequest (..),
+    PutDataStreamsLifecycleRequest (..),
     dataStreamNameLens,
     dataStreamTimestampFieldLens,
     dataStreamIndicesLens,
@@ -77,6 +80,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamGlobalRetentionDefaultRetentionLens,
     dataStreamLifecyclesGlobalRetentionLens,
     modifyDataStreamActionsLens,
+    putDataStreamsLifecycleRequestStreamsLens,
   )
 where
 
@@ -433,6 +437,27 @@ instance ToJSON GetDataStreamLifecyclesResponse where
         "global_retention" .= dataStreamLifecyclesGlobalRetention
       ]
 
+-- | Request body for the bulk @PUT /_data_stream/_lifecycle@ endpoint
+-- (ES 8.11+, back-filled to ES 7.17.x). Carries a flat list of
+-- 'DataStreamLifecycleInfo' entries (one per stream) in the
+-- @data_streams@ array; each entry pairs the stream name with its
+-- 'DataStreamLifecycle' configuration. The wire format is identical to
+-- the body of 'GetDataStreamLifecyclesResponse' minus the
+-- @global_retention@ field, which is never sent on PUT.
+newtype PutDataStreamsLifecycleRequest = PutDataStreamsLifecycleRequest
+  { putDataStreamsLifecycleRequestStreams :: [DataStreamLifecycleInfo]
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving newtype (Semigroup, Monoid)
+
+instance FromJSON PutDataStreamsLifecycleRequest where
+  parseJSON = withObject "PutDataStreamsLifecycleRequest" $ \o ->
+    PutDataStreamsLifecycleRequest <$> o .: "data_streams"
+
+instance ToJSON PutDataStreamsLifecycleRequest where
+  toJSON (PutDataStreamsLifecycleRequest streams) =
+    object ["data_streams" .= streams]
+
 -- Lenses
 
 dataStreamNameLens :: Lens' DataStream DataStreamName
@@ -608,3 +633,6 @@ instance ToJSON ModifyDataStreamRequest where
 
 modifyDataStreamActionsLens :: Lens' ModifyDataStreamRequest [ModifyDataStreamAction]
 modifyDataStreamActionsLens = lens modifyDataStreamActions (\x y -> x {modifyDataStreamActions = y})
+
+putDataStreamsLifecycleRequestStreamsLens :: Lens' PutDataStreamsLifecycleRequest [DataStreamLifecycleInfo]
+putDataStreamsLifecycleRequestStreamsLens = lens putDataStreamsLifecycleRequestStreams (\x y -> x {putDataStreamsLifecycleRequestStreams = y})

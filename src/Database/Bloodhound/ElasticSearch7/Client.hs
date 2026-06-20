@@ -11,10 +11,12 @@ module Database.Bloodhound.ElasticSearch7.Client
     getDataStreams,
     getDataStreamStats,
     createDataStream,
+    dataStreamExists,
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
     putDataStreamLifecycle,
+    putDataStreamsLifecycle,
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
@@ -159,6 +161,21 @@ createDataStream ::
   m Acknowledged
 createDataStream = performBHRequest . Requests.createDataStream
 
+-- | 'dataStreamExists' checks whether a data stream with the given
+-- name exists. Returns 'True' if the stream exists, 'False'
+-- otherwise (any non-2xx status, including @404@, decodes to
+-- 'False'; no 'EsError' is raised). The wire format is identical
+-- across ES 7.x, 8.x and 9.x, so this implementation is shared via
+-- the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+dataStreamExists ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  DataStreamName ->
+  m Bool
+dataStreamExists = performBHRequest . Requests.dataStreamExists
+
 -- | 'deleteDataStream' deletes a data stream and its backing indices.
 -- Deleting a non-existent stream surfaces as an 'EsError'. The wire
 -- format is identical across ES 7.x, 8.x and 9.x, so this
@@ -214,6 +231,21 @@ putDataStreamLifecycle ::
   DataStreamLifecycle ->
   m Acknowledged
 putDataStreamLifecycle = (performBHRequest .) . Requests.putDataStreamLifecycle
+
+-- | 'putDataStreamsLifecycle' sets or updates the lifecycle of
+-- multiple data streams in a single bulk request. The body carries a
+-- list of 'DataStreamLifecycleInfo' entries (see
+-- 'PutDataStreamsLifecycleRequest'). The wire format is identical
+-- across ES 7.x, 8.x and 9.x, so this implementation is shared via
+-- the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+putDataStreamsLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  PutDataStreamsLifecycleRequest ->
+  m Acknowledged
+putDataStreamsLifecycle = performBHRequest . Requests.putDataStreamsLifecycle
 
 -- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
 -- one or more data streams. The wire format is identical across ES
