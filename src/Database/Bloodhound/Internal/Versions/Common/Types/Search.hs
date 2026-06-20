@@ -217,90 +217,57 @@ data Search = Search
   deriving stock (Eq, Show)
 
 instance ToJSON Search where
-  toJSON
-    ( Search
-        mquery
-        sFilter
-        sort
-        searchAggs
-        highlight
-        sTrackSortScores
-        sFrom
-        sSize
-        _
-        sAfter
-        sFields
-        sScriptFields
-        sDocvalueFields
-        sSource
-        sSuggest
-        pPointInTime
-        sKnn
-        sOsKnn
-        sTrackTotalHits
-        sTimeout
-        sMinScore
-        sExplain
-        sSearchVersion
-        sSeqNoPrimaryTerm
-        sTerminateAfter
-        sStats
-        sSearchPipeline
-        sStoredFields
-        sRuntimeMappings
-        sRescore
-        sCollapse
-      ) =
-      omitNulls
-        [ "query" .= querySlot,
-          "sort" .= sort,
-          "aggregations" .= searchAggs,
-          "highlight" .= highlight,
-          "from" .= sFrom,
-          "size" .= sSize,
-          "track_scores" .= sTrackSortScores,
-          "search_after" .= sAfter,
-          "fields" .= sFields,
-          "script_fields" .= sScriptFields,
-          "docvalue_fields" .= sDocvalueFields,
-          "_source" .= sSource,
-          "suggest" .= sSuggest,
-          "pit" .= pPointInTime,
-          "knn" .= sKnn,
-          "track_total_hits" .= sTrackTotalHits,
-          "timeout" .= sTimeout,
-          "min_score" .= sMinScore,
-          "explain" .= sExplain,
-          "version" .= sSearchVersion,
-          "seq_no_primary_term" .= sSeqNoPrimaryTerm,
-          "terminate_after" .= sTerminateAfter,
-          "stats" .= sStats,
-          "search_pipeline" .= sSearchPipeline,
-          "stored_fields" .= sStoredFields,
-          "runtime_mappings" .= sRuntimeMappings,
-          "rescore" .= sRescore,
-          "collapse" .= sCollapse
-        ]
-      where
-        -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
-        -- dropping a caller-supplied 'filterBody', merge it into the kNN
-        -- clause's own @filter@ field (which OS supports natively). 'queryBody'
-        -- cannot be merged and is overridden with a documented warning in the
-        -- Haddock for 'osKnnBody'.
-        querySlot =
-          case sOsKnn of
-            Just osknn -> Just (toJSON (mergeFilterIntoOsKnn sFilter osknn))
-            Nothing -> fmap toJSON query'
-        query' = case sFilter of
-          Nothing -> mquery
-          Just x ->
-            Just
-              . QueryBoolQuery
-              $ mkBoolQuery
-                (maybeToList mquery)
-                [x]
-                []
-                []
+  toJSON Search {..} =
+    omitNulls
+      [ "query" .= querySlot,
+        "sort" .= sortBody,
+        "aggregations" .= aggBody,
+        "highlight" .= highlight,
+        "from" .= from,
+        "size" .= size,
+        "track_scores" .= trackSortScores,
+        "search_after" .= searchAfterKey,
+        "fields" .= fields,
+        "script_fields" .= scriptFields,
+        "docvalue_fields" .= docvalueFields,
+        "_source" .= source,
+        "suggest" .= suggestBody,
+        "pit" .= pointInTime,
+        "knn" .= knnBody,
+        "track_total_hits" .= trackTotalHits,
+        "timeout" .= timeout,
+        "min_score" .= minScore,
+        "explain" .= explain,
+        "version" .= searchVersion,
+        "seq_no_primary_term" .= seqNoPrimaryTerm,
+        "terminate_after" .= terminateAfter,
+        "stats" .= stats,
+        "search_pipeline" .= searchPipeline,
+        "stored_fields" .= storedFields,
+        "runtime_mappings" .= runtimeMappings,
+        "rescore" .= rescore,
+        "collapse" .= collapse
+      ]
+    where
+      -- When 'osKnnBody' is set, it owns the @query@ slot. To avoid silently
+      -- dropping a caller-supplied 'filterBody', merge it into the kNN
+      -- clause's own @filter@ field (which OS supports natively). 'queryBody'
+      -- cannot be merged and is overridden with a documented warning in the
+      -- Haddock for 'osKnnBody'.
+      querySlot =
+        case osKnnBody of
+          Just osknn -> Just (toJSON (mergeFilterIntoOsKnn filterBody osknn))
+          Nothing -> fmap toJSON query'
+      query' = case filterBody of
+        Nothing -> queryBody
+        Just x ->
+          Just
+            . QueryBoolQuery
+            $ mkBoolQuery
+              (maybeToList queryBody)
+              [x]
+              []
+              []
 
 data SearchType
   = SearchTypeQueryThenFetch
