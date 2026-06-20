@@ -114,6 +114,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query.Match as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThisField as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural as X
+import Database.Bloodhound.Internal.Versions.Common.Types.Query.NeuralSparse as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Prefix as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.QueryString as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Range as X
@@ -129,6 +130,7 @@ data Query
   | QueryMatchQuery MatchQuery
   | QueryMultiMatchQuery MultiMatchQuery
   | QueryNeuralQuery NeuralQuery
+  | QueryNeuralSparseQuery NeuralSparseQuery
   | QueryBoolQuery BoolQuery
   | QueryBoostingQuery BoostingQuery
   | QueryCommonTermsQuery CommonTermsQuery
@@ -182,6 +184,8 @@ instance ToJSON Query where
     toJSON multiMatchQuery
   toJSON (QueryNeuralQuery neuralQuery) =
     object ["neural" .= neuralQuery]
+  toJSON (QueryNeuralSparseQuery neuralSparseQuery) =
+    object ["neural_sparse" .= neuralSparseQuery]
   toJSON (QueryBoolQuery boolQuery) =
     object ["bool" .= boolQuery]
   toJSON (QueryBoostingQuery boostingQuery) =
@@ -256,6 +260,8 @@ instance FromJSON Query where
           <|> queryMultiMatchQuery
           <|> queryNeuralQuery
           `taggedWith` "neural"
+          <|> queryNeuralSparseQuery
+          `taggedWith` "neural_sparse"
           <|> queryBoolQuery
           `taggedWith` "bool"
           <|> queryBoostingQuery
@@ -314,6 +320,7 @@ instance FromJSON Query where
       queryMatchQuery = pure . QueryMatchQuery
       queryMultiMatchQuery = QueryMultiMatchQuery <$> parseJSON v
       queryNeuralQuery = pure . QueryNeuralQuery
+      queryNeuralSparseQuery = pure . QueryNeuralSparseQuery
       queryBoolQuery = pure . QueryBoolQuery
       queryBoostingQuery = pure . QueryBoostingQuery
       queryCommonTermsQuery = pure . QueryCommonTermsQuery
