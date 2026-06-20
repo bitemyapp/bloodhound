@@ -3,12 +3,18 @@
 
 module Test.ILMSpec (spec) where
 
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (parseMaybe)
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List (sort)
+import qualified Data.Text as Text
+import Data.Time.Clock.POSIX (getPOSIXTime)
+import Database.Bloodhound.Client.Cluster (BackendType (..))
+import qualified Database.Bloodhound.Common.Client as CommonClient
 import qualified Database.Bloodhound.Common.Requests as Common
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -106,6 +112,28 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
     it "rejects a policy body missing the required 'policy' field" $ do
       let decoded = decode "{ \"version\": 1 }" :: Maybe ILMPolicyInfo
       decoded `shouldBe` Nothing
+
+    it "tolerates modern ES wire shape (modified_date as ISO-8601 string)" $ do
+      let decoded = decode sampleModernPolicyBodyBytes :: Maybe ILMPolicyInfo
+      ilmPolicyInfoVersion <$> decoded `shouldBe` Just (Just 2)
+      ilmPolicyInfoModifiedDate <$> decoded `shouldBe` Just Nothing
+      ilmPolicyInfoModifiedDateString
+        <$> decoded
+          `shouldBe` Just (Just "2026-06-20T07:49:06.354Z")
+      ilmPolicyInfoPolicy <$> decoded `shouldSatisfy` maybe False hasPhasesKey
+
+    it "prefers an explicit modified_date_string over the string-shaped modified_date" $ do
+      let decoded =
+            decode
+              "{ \"version\": 1\
+              \, \"modified_date\": \"2026-06-20T07:49:06.354Z\"\
+              \, \"modified_date_string\": \"2020-01-26T06:53:20.000Z\"\
+              \, \"policy\": { \"phases\": {} } }" ::
+              Maybe ILMPolicyInfo
+      ilmPolicyInfoModifiedDate <$> decoded `shouldBe` Just Nothing
+      ilmPolicyInfoModifiedDateString
+        <$> decoded
+          `shouldBe` Just (Just "2020-01-26T06:53:20.000Z")
 
   describe "ILMPolicies JSON (keyed response)" $ do
     it "decodes the list-all response, stamping each id from the JSON key" $ do
@@ -517,6 +545,41 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldBe` Just ""
 
+  backendSpecific
+    [ElasticSearch7, ElasticSearch8, ElasticSearch9]
+    $ describe "getILMPolicy (live integration)"
+    $ do
+      it "round-trips a single policy via Just pid" $
+        withTestEnv $ do
+          suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+          let pid =
+                ILMPolicyId $
+                  Text.pack $
+                    "bloodhound_test_ilm_live_pid_" <> suffix
+          _ <- CommonClient.putILMPolicy pid sampleLivePolicy
+          policies <- CommonClient.getILMPolicy (Just pid)
+          liftIO $
+            case policies of
+              [p] -> do
+                ilmPolicyInfoId p `shouldBe` pid
+                ilmPolicyInfoPolicy p `shouldSatisfy` hasPhasesKey
+              _ ->
+                expectationFailure $
+                  "expected exactly one policy, got " <> show (length policies)
+
+      it "lists the created policy via Nothing" $
+        withTestEnv $ do
+          suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+          let pid =
+                ILMPolicyId $
+                  Text.pack $
+                    "bloodhound_test_ilm_live_list_" <> suffix
+          _ <- CommonClient.putILMPolicy pid sampleLivePolicy
+          policies <- CommonClient.getILMPolicy Nothing
+          liftIO $
+            map (unILMPolicyId . ilmPolicyInfoId) policies
+              `shouldSatisfy` elem (unILMPolicyId pid)
+
 -- | Single per-index entry, copied from the canonical example at
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
 sampleExplainEntryBytes :: LBS.ByteString
@@ -558,6 +621,40 @@ sampleExplainResponseBytes =
        \    }\n\
        \  }\n\
        \}"
+
+-- | Modern ES (7.17+\/8\/9) wire shape for a single policy body:
+-- @modified_date@ is an ISO-8601 string and there is no
+-- @modified_date_string@ sibling. Pins the tolerant parser independently of
+-- the live cluster (the classic-shape fixtures above use epoch-millis).
+sampleModernPolicyBodyBytes :: LBS.ByteString
+sampleModernPolicyBodyBytes =
+  "{\
+  \  \"version\": 2,\n\
+  \  \"modified_date\": \"2026-06-20T07:49:06.354Z\",\n\
+  \  \"policy\": { \"phases\": {} }\n\
+  \}"
+
+-- | Minimal ILM policy body used by the live integration tests: a single
+-- @warm@ phase with a @forcemerge@ action. Small enough to be accepted by
+-- every supported ES version (7.17+) and recognisable enough that the
+-- round-trip assertion can confirm the body survived the PUT\/GET cycle.
+sampleLivePolicy :: ILMPolicy
+sampleLivePolicy =
+  ILMPolicy $
+    object
+      [ "phases"
+          .= object
+            [ "warm"
+                .= object
+                  [ "min_age" .= ("10d" :: Text),
+                    "actions"
+                      .= object
+                        [ "forcemerge"
+                            .= object ["max_num_segments" .= (1 :: Int)]
+                        ]
+                  ]
+            ]
+      ]
 
 -- | True iff the given Value is an object containing a @phases@ key. Used to
 -- assert the opaque policy body without modelling the full ILM schema.

@@ -135,11 +135,25 @@ data ILMPolicyInfo = ILMPolicyInfo
 -- the value; 'ilmPolicyInfoId' is therefore filled with @""@ here and the
 -- list-decoding wrapper in "Database.Bloodhound.Common.Requests" overwrites
 -- it with the real key.
+--
+-- The @modified_date@ field is tolerant of both wire shapes seen across
+-- supported ES versions: early 7.x emits it as an epoch-millis 'Number'
+-- alongside a @modified_date_string@ sibling, while ES 7.17+ (and 8.x\/9.x)
+-- emit it as an ISO-8601 'String' and drop the @*_string@ sibling. A
+-- 'Number' populates 'ilmPolicyInfoModifiedDate'; a 'String' falls through
+-- to 'ilmPolicyInfoModifiedDateString' (an explicit @modified_date_string@
+-- sibling, when present, takes precedence on either path).
 instance FromJSON ILMPolicyInfo where
   parseJSON = withObject "ILMPolicyInfo" $ \o -> do
     ilmPolicyInfoVersion <- o .:? "version"
-    ilmPolicyInfoModifiedDate <- o .:? "modified_date"
-    ilmPolicyInfoModifiedDateString <- o .:? "modified_date_string"
+    rawModifiedDate <- (o .:? "modified_date") :: Parser (Maybe Value)
+    explicitDateString <- o .:? "modified_date_string"
+    let (ilmPolicyInfoModifiedDate, inheritedDateString) =
+          case rawModifiedDate of
+            Just (Number n) -> (Just (round n), Nothing)
+            Just (String s) -> (Nothing, Just s)
+            _ -> (Nothing, Nothing)
+        ilmPolicyInfoModifiedDateString = explicitDateString <|> inheritedDateString
     ilmPolicyInfoPolicy <- o .: "policy"
     ilmPolicyInfoInUseBy <- o .:? "in_use_by"
     return ILMPolicyInfo {ilmPolicyInfoId = ILMPolicyId "", ..}
