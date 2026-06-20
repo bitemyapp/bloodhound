@@ -8,6 +8,7 @@ module Database.Bloodhound.OpenSearch2.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    getMLTask,
     deleteISMPolicy,
     addISMPolicy,
     putISMPolicy,
@@ -117,6 +118,19 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
+
+-- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
+-- (model registration, deployment, training, ...). Poll this with the
+-- @task_id@ returned by the submit endpoint until 'mlTaskInfoState' reaches
+-- 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+getMLTask ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  MLTaskId ->
+  m (ParsedEsResponse MLTaskInfo)
+getMLTask mlTaskId = performBHRequest $ Requests.getMLTask mlTaskId
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>

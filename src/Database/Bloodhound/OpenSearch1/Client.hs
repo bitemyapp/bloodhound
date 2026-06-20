@@ -4,6 +4,7 @@ module Database.Bloodhound.OpenSearch1.Client
   ( module Reexport,
     deleteISMPolicy,
     addISMPolicy,
+    getMLTask,
     putISMPolicy,
     putISMPolicyWith,
     removeISMPolicy,
@@ -204,3 +205,16 @@ predict ::
   Value ->
   m (ParsedEsResponse Value)
 predict algo modelId body = performBHRequest $ Requests.predict algo modelId body
+
+-- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
+-- (model registration, deployment, training, ...). Poll this with the
+-- @task_id@ returned by the submit endpoint until 'mlTaskInfoState' reaches
+-- 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+getMLTask ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MLTaskId ->
+  m (ParsedEsResponse MLTaskInfo)
+getMLTask mlTaskId = performBHRequest $ Requests.getMLTask mlTaskId

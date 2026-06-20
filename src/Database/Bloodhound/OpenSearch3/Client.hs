@@ -19,6 +19,7 @@ module Database.Bloodhound.OpenSearch3.Client
     deployModel,
     predict,
     knnSearch,
+    getMLTask,
     deleteISMPolicy,
     addISMPolicy,
     putISMPolicy,
@@ -260,6 +261,19 @@ knnSearch ::
   Search ->
   m (SearchResult a)
 knnSearch indexName osknnQuery search = performBHRequest $ Requests.knnSearch indexName osknnQuery search
+
+-- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
+-- (model registration, deployment, training, ...). Poll this with the
+-- @task_id@ returned by the submit endpoint until 'mlTaskInfoState' reaches
+-- 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+getMLTask ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  MLTaskId ->
+  m (ParsedEsResponse MLTaskInfo)
+getMLTask mlTaskId = performBHRequest $ Requests.getMLTask mlTaskId
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
 -- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>

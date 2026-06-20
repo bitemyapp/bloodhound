@@ -19,6 +19,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     deployModel,
     predict,
     knnSearch,
+    getMLTask,
     putISMPolicy,
     putISMPolicyWith,
     removeISMPolicy,
@@ -198,6 +199,24 @@ knnSearch indexName osknnQuery search =
   where
     endpoint = mkEndpoint [unIndexName indexName, "_search"]
     searchWithKnn = search {osKnnBody = Just osknnQuery}
+
+-- | 'getMLTask' calls the ML Commons plugin Get Task API
+-- (@GET /_plugins/_ml/tasks/{task_id}@). The plugin returns the current state
+-- of a single asynchronous task created by @POST /_plugins/_ml/models/_register@,
+-- @POST /_plugins/_ml/models/{id}/_deploy@, training, and friends. Callers
+-- poll this endpoint with the @task_id@ returned by the submit call until
+-- 'mlTaskInfoState' reaches 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+getMLTask ::
+  MLTaskId ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskInfo)
+getMLTask mlTaskId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "tasks", unMLTaskId mlTaskId]
 
 -- | 'putISMPolicy' creates or updates an ISM policy. Equivalent to
 -- 'putISMPolicyWith' with 'Nothing' (no optimistic-concurrency guard), so

@@ -119,14 +119,18 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Paths_bloodhound
@@ -226,6 +230,7 @@ test-suite bloodhound-tests
       Test.KnnEs9Spec
       Test.KnnOs3Spec
       Test.KnnStatsSpec
+      Test.MLTaskSpec
       Test.TypesSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
