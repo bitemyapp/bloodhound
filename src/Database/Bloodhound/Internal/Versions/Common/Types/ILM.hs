@@ -36,6 +36,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
     ILMExplainOptions (..),
     defaultILMExplainOptions,
 
+    -- * ILM control (start/stop/status/move)
+    ILMStepKey (..),
+    MoveStepRequest (..),
+    ILMOperationMode (..),
+    ILMStatus (..),
+
     -- * Optics
     ilmPolicyBodyLens,
     ilmPolicyInfoIdLens,
@@ -70,6 +76,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
     ilmeoOnlyErrorsLens,
     ilmeoOnlyManagedLens,
     ilmeoMasterTimeoutLens,
+    ilmStepKeyPhaseLens,
+    ilmStepKeyActionLens,
+    ilmStepKeyNameLens,
+    moveStepRequestCurrentStepLens,
+    moveStepRequestNextStepLens,
+    ilmStatusOperationModeLens,
   )
 where
 
@@ -446,3 +458,148 @@ ilmeoOnlyManagedLens = lens ilmeoOnlyManaged (\x y -> x {ilmeoOnlyManaged = y})
 
 ilmeoMasterTimeoutLens :: Lens' ILMExplainOptions (Maybe (TimeUnits, Word32))
 ilmeoMasterTimeoutLens = lens ilmeoMasterTimeout (\x y -> x {ilmeoMasterTimeout = y})
+
+-- $ilm-control
+--
+-- /ILM control/ endpoints drive the plugin's overall operation mode and
+-- force individual indices between lifecycle steps. They are:
+--
+-- * @POST /_ilm/start@, @POST /_ilm/stop@ — start/stop the plugin
+--   ('startILM', 'stopILM').
+-- * @GET /_ilm/status@ — read the operation mode ('getILMStatus',
+--   'ILMStatus' \/ 'ILMOperationMode').
+-- * @POST /_ilm/move/{index}@ — force an index into a specific step
+--   ('moveILMStep', 'MoveStepRequest' \/ 'ILMStepKey').
+-- * @POST /_ilm/retry/{index}@ — retry an errored step ('retryILMStep').
+-- * @POST /_ilm/remove/{index}@ — detach an index from ILM ('removeILM').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+
+-- | A single step identifier inside a 'MoveStepRequest' body. Each of the
+-- @current_step@ and @next_step@ objects in the @POST /_ilm/move/{index}@
+-- request is one of these.
+--
+-- Note the wire-shape gotcha: the step identifier is carried under the
+-- @name@ key (NOT @step@, unlike the 'ilmExplanationStep' field of the
+-- /explain/ response — the two endpoints genuinely disagree). The
+-- 'ToJSON'\/'FromJSON' instances below honour that.
+--
+-- Only the @phase@ is required; @action@ and @name@ are optional, and
+-- ES will resolve a partial @next_step@ (phase-only, or phase+action) to
+-- the first matching step in the policy.
+data ILMStepKey = ILMStepKey
+  { ilmStepKeyPhase :: Text,
+    ilmStepKeyAction :: Maybe Text,
+    -- | Step identifier. Rendered as the @name@ JSON key (see the note
+    -- above).
+    ilmStepKeyName :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ILMStepKey where
+  toJSON ILMStepKey {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("phase" .= ilmStepKeyPhase),
+          ("action" .=) <$> ilmStepKeyAction,
+          ("name" .=) <$> ilmStepKeyName
+        ]
+
+instance FromJSON ILMStepKey where
+  parseJSON = withObject "ILMStepKey" $ \o -> do
+    ilmStepKeyPhase <- o .: "phase"
+    ilmStepKeyAction <- o .:? "action"
+    ilmStepKeyName <- o .:? "name"
+    return ILMStepKey {..}
+
+-- | Request body of @POST /_ilm/move/{index}@. Forces the index from
+-- 'moveStepRequestCurrentStep' into 'moveStepRequestNextStep'. Both
+-- steps must be present in the request body (ES rejects a partial body),
+-- though each individual 'ILMStepKey' may leave @action@\/@name@ absent.
+data MoveStepRequest = MoveStepRequest
+  { moveStepRequestCurrentStep :: ILMStepKey,
+    moveStepRequestNextStep :: ILMStepKey
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON MoveStepRequest where
+  toJSON MoveStepRequest {..} =
+    object
+      [ "current_step" .= moveStepRequestCurrentStep,
+        "next_step" .= moveStepRequestNextStep
+      ]
+
+instance FromJSON MoveStepRequest where
+  parseJSON = withObject "MoveStepRequest" $ \o -> do
+    moveStepRequestCurrentStep <- o .: "current_step"
+    moveStepRequestNextStep <- o .: "next_step"
+    return MoveStepRequest {..}
+
+-- | The cluster-wide ILM operation mode returned by @GET /_ilm/status@.
+-- ES exposes exactly three values, all in upper case; the
+-- 'ToJSON'\/'FromJSON' instances honour that spelling. An unknown value
+-- fails to decode (the enum has been stable since ILM shipped, so a new
+-- mode would warrant a deliberate constructor addition here).
+data ILMOperationMode
+  = ILMOperationModeRunning
+  | ILMOperationModeStopping
+  | ILMOperationModeStopped
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON ILMOperationMode where
+  toJSON ILMOperationModeRunning = String "RUNNING"
+  toJSON ILMOperationModeStopping = String "STOPPING"
+  toJSON ILMOperationModeStopped = String "STOPPED"
+
+instance FromJSON ILMOperationMode where
+  parseJSON = withText "ILMOperationMode" $ \case
+    "RUNNING" -> pure ILMOperationModeRunning
+    "STOPPING" -> pure ILMOperationModeStopping
+    "STOPPED" -> pure ILMOperationModeStopped
+    other -> fail ("unknown ILM operation_mode: " <> show other)
+
+-- | Response body of @GET /_ilm/status@. Wraps the single
+-- 'ilmStatusOperationMode' field.
+newtype ILMStatus = ILMStatus {ilmStatusOperationMode :: ILMOperationMode}
+  deriving stock (Eq, Show)
+
+instance ToJSON ILMStatus where
+  toJSON (ILMStatus mode) =
+    object ["operation_mode" .= mode]
+
+instance FromJSON ILMStatus where
+  parseJSON = withObject "ILMStatus" $ \o ->
+    ILMStatus <$> o .: "operation_mode"
+
+-- ILMStepKey lenses
+
+ilmStepKeyPhaseLens :: Lens' ILMStepKey Text
+ilmStepKeyPhaseLens = lens ilmStepKeyPhase (\x y -> x {ilmStepKeyPhase = y})
+
+ilmStepKeyActionLens :: Lens' ILMStepKey (Maybe Text)
+ilmStepKeyActionLens = lens ilmStepKeyAction (\x y -> x {ilmStepKeyAction = y})
+
+ilmStepKeyNameLens :: Lens' ILMStepKey (Maybe Text)
+ilmStepKeyNameLens = lens ilmStepKeyName (\x y -> x {ilmStepKeyName = y})
+
+-- MoveStepRequest lenses
+
+moveStepRequestCurrentStepLens :: Lens' MoveStepRequest ILMStepKey
+moveStepRequestCurrentStepLens =
+  lens moveStepRequestCurrentStep (\x y -> x {moveStepRequestCurrentStep = y})
+
+moveStepRequestNextStepLens :: Lens' MoveStepRequest ILMStepKey
+moveStepRequestNextStepLens =
+  lens moveStepRequestNextStep (\x y -> x {moveStepRequestNextStep = y})
+
+-- ILMStatus lens
+
+ilmStatusOperationModeLens :: Lens' ILMStatus ILMOperationMode
+ilmStatusOperationModeLens =
+  lens ilmStatusOperationMode (\x y -> x {ilmStatusOperationMode = y})

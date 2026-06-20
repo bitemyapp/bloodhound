@@ -59,6 +59,15 @@ module Database.Bloodhound.Common.Client
     RolloverConditions (..),
     RolloverResponse (..),
     defaultRolloverConditions,
+    shrinkIndex,
+    ShrinkSettings (..),
+    defaultShrinkSettings,
+    splitIndex,
+    SplitSettings (..),
+    defaultSplitSettings,
+    cloneIndex,
+    CloneSettings (..),
+    defaultCloneSettings,
     Requests.HealthStatus (..),
     resolveIndex,
     resolveIndexWith,
@@ -235,6 +244,12 @@ module Database.Bloodhound.Common.Client
     putILMPolicy,
     explainILM,
     explainILMWith,
+    startILM,
+    stopILM,
+    getILMStatus,
+    moveILMStep,
+    retryILMStep,
+    removeILM,
     ILMPolicyId (..),
     ILMPolicy (..),
     ILMPolicyInfo (..),
@@ -243,6 +258,10 @@ module Database.Bloodhound.Common.Client
     ILMExplanations (..),
     ILMExplainOptions (..),
     defaultILMExplainOptions,
+    ILMStepKey (..),
+    MoveStepRequest (..),
+    ILMOperationMode (..),
+    ILMStatus (..),
 
     -- ** Async Search
     deleteAsyncSearch,
@@ -704,6 +723,59 @@ rolloverIndex ::
   Maybe RolloverConditions ->
   m RolloverResponse
 rolloverIndex alias mConditions = performBHRequest $ Requests.rolloverIndex alias mConditions
+
+-- | Shrink an existing index into a new index with fewer primary shards.
+-- Wraps @POST /\<source\>/_shrink/\<target\>@. The source must be
+-- read-only (@index.blocks.write: true@) and all primary shards must be
+-- co-located on one node; the target's @number_of_shards@ must be a
+-- divisor of the source's. Override 'shrinkSettingsOptions' to set the
+-- target shard count, aliases and the other body fields and URI
+-- parameters (@wait_for_active_shards@, @master_timeout@, @timeout@).
+--
+-- @since 0.26.0.0
+shrinkIndex ::
+  (MonadBH m) =>
+  IndexName ->
+  IndexName ->
+  ShrinkSettings ->
+  m Acknowledged
+shrinkIndex source target settings =
+  performBHRequest $ Requests.shrinkIndex source target settings
+
+-- | Split an existing index into a new index with more primary shards.
+-- Wraps @POST /\<source\>/_split/\<target\>@. The source must be
+-- read-only (@index.blocks.write: true@); the target's
+-- @number_of_shards@ must be a multiple of the source's, and the
+-- source's @index.number_of_routing_shards@ must be a multiple of the
+-- target's. See 'shrinkSettingsOptions' for the body and URI parameter
+-- surface.
+--
+-- @since 0.26.0.0
+splitIndex ::
+  (MonadBH m) =>
+  IndexName ->
+  IndexName ->
+  SplitSettings ->
+  m Acknowledged
+splitIndex source target settings =
+  performBHRequest $ Requests.splitIndex source target settings
+
+-- | Clone an existing index into a new index with the same mappings and
+-- settings. Wraps @POST /\<source\>/_clone/\<target\>@. The source must
+-- be read-only (@index.blocks.write: true@); the target inherits the
+-- source's @number_of_shards@. See 'shrinkSettingsOptions' for the
+-- body and URI parameter surface (the record is wrapped under
+-- 'cloneSettingsOptions' here).
+--
+-- @since 0.26.0.0
+cloneIndex ::
+  (MonadBH m) =>
+  IndexName ->
+  IndexName ->
+  CloneSettings ->
+  m Acknowledged
+cloneIndex source target settings =
+  performBHRequest $ Requests.cloneIndex source target settings
 
 -- | 'openIndex' opens an index given a 'Server' and an 'IndexName'. Explained in further detail at
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
@@ -1386,6 +1458,64 @@ explainILMWith ::
   m ILMExplanations
 explainILMWith opts indexName =
   performBHRequest $ Requests.explainILMWith opts indexName
+
+-- | 'startILM' starts the ILM plugin. Maps to @POST /_ilm/start@ and
+-- returns 'Acknowledged' on success. ILM runs by default; this is only
+-- needed to resume after 'stopILM'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>.
+startILM :: (MonadBH m) => m Acknowledged
+startILM = performBHRequest Requests.startILM
+
+-- | 'stopILM' stops the ILM plugin. Maps to @POST /_ilm/stop@ and
+-- returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>.
+stopILM :: (MonadBH m) => m Acknowledged
+stopILM = performBHRequest Requests.stopILM
+
+-- | 'getILMStatus' reports the cluster-wide ILM operation mode.
+-- Maps to @GET /_ilm/status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>.
+getILMStatus :: (MonadBH m) => m ILMStatus
+getILMStatus = performBHRequest Requests.getILMStatus
+
+-- | 'moveILMStep' forces the given index from one lifecycle step into
+-- another. Maps to @POST /_ilm/move/{index}@. Returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>.
+moveILMStep ::
+  (MonadBH m) =>
+  IndexName ->
+  MoveStepRequest ->
+  m Acknowledged
+moveILMStep indexName body =
+  performBHRequest $ Requests.moveILMStep indexName body
+
+-- | 'retryILMStep' retries the current ILM step for an index in an error
+-- state. Maps to @POST /_ilm/retry/{index}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>.
+retryILMStep :: (MonadBH m) => IndexName -> m Acknowledged
+retryILMStep indexName =
+  performBHRequest $ Requests.retryILMStep indexName
+
+-- | 'removeILM' detaches the given index from ILM management. Maps to
+-- @POST /_ilm/remove/{index}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+removeILM :: (MonadBH m) => IndexName -> m Acknowledged
+removeILM indexName =
+  performBHRequest $ Requests.removeILM indexName
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

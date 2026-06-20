@@ -45,6 +45,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     RoutingValue (..),
     RolloverConditions (..),
     RolloverResponse (..),
+    ShrinkSettings (..),
+    SplitSettings (..),
+    CloneSettings (..),
     SearchAliasRouting (..),
     Status (..),
     TemplateName (..),
@@ -57,6 +60,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultIndexMappingsLimits,
     defaultIndexSettings,
     defaultRolloverConditions,
+    defaultShrinkSettings,
+    defaultSplitSettings,
+    defaultCloneSettings,
     renderActiveShardCount,
 
     -- * Optics
@@ -152,6 +158,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     rolloverResponseRolledOverLens,
     rolloverResponseDryRunLens,
     rolloverResponseConditionsLens,
+
+    -- * Resize optics
+    shrinkSettingsOptionsLens,
+    splitSettingsOptionsLens,
+    cloneSettingsOptionsLens,
 
     -- * Index Stats
     IndexStats (..),
@@ -1905,6 +1916,90 @@ rolloverResponseDryRunLens =
 rolloverResponseConditionsLens :: Lens' RolloverResponse (Maybe (M.Map Text Bool))
 rolloverResponseConditionsLens =
   lens rolloverResponseConditions (\x y -> x {rolloverResponseConditions = y})
+
+-- $resize
+--
+-- /Shrink, split and clone/ all share the same body shape as
+-- 'createIndexOptions' (@settings@, @mappings@, @aliases@) and the same
+-- URI parameters (@wait_for_active_shards@, @master_timeout@,
+-- @timeout@). Each endpoint is therefore modelled as a thin typed
+-- newtype around 'CreateIndexOptions': nominal type-safety (a
+-- 'CloneSettings' cannot be passed to 'shrinkIndex') while reusing the
+-- whole body\/param rendering pipeline.
+--
+-- See
+--
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shrink-index.html>
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-split-index.html>
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clone-index.html>
+-- * <https://docs.opensearch.org/latest/api-reference/index-apis/shrink-index/>
+-- * <https://docs.opensearch.org/latest/api-reference/index-apis/split-index/>
+-- * <https://docs.opensearch.org/latest/api-reference/index-apis/clone-index/>
+
+-- | Body and URI parameters for @POST /<index>/_shrink/<target>@. The
+-- source index must be read-only (@index.blocks.write: true@) and every
+-- primary shard of the source must be resident on a single node before
+-- the call; the target's @number_of_shards@ must be a divisor of the
+-- source's. Wrap 'defaultCreateIndexOptions' (or override
+-- 'shrinkSettingsOptions') to populate @settings@ \/ @aliases@ for the
+-- new index.
+--
+-- @since 0.26.0.0
+newtype ShrinkSettings = ShrinkSettings {shrinkSettingsOptions :: CreateIndexOptions}
+  deriving stock (Eq, Show)
+
+-- | 'ShrinkSettings' with every optional field set to 'Nothing':
+-- empty body, no URI parameters. The server then copies the source
+-- index's settings verbatim and applies its built-in defaults for
+-- anything missing.
+--
+-- @since 0.26.0.0
+defaultShrinkSettings :: ShrinkSettings
+defaultShrinkSettings = ShrinkSettings defaultCreateIndexOptions
+
+shrinkSettingsOptionsLens :: Lens' ShrinkSettings CreateIndexOptions
+shrinkSettingsOptionsLens =
+  lens shrinkSettingsOptions (\x y -> x {shrinkSettingsOptions = y})
+
+-- | Body and URI parameters for @POST /<index>/_split/<target>@. The
+-- source index must be read-only (@index.blocks.write: true@); the
+-- target's @number_of_shards@ must be a multiple of the source's, and
+-- the source's @index.number_of_routing_shards@ must be a multiple of
+-- the target's. See 'ShrinkSettings' for the field layout — both
+-- newtypes wrap 'CreateIndexOptions'.
+--
+-- @since 0.26.0.0
+newtype SplitSettings = SplitSettings {splitSettingsOptions :: CreateIndexOptions}
+  deriving stock (Eq, Show)
+
+-- | 'SplitSettings' with every optional field set to 'Nothing'.
+--
+-- @since 0.26.0.0
+defaultSplitSettings :: SplitSettings
+defaultSplitSettings = SplitSettings defaultCreateIndexOptions
+
+splitSettingsOptionsLens :: Lens' SplitSettings CreateIndexOptions
+splitSettingsOptionsLens =
+  lens splitSettingsOptions (\x y -> x {splitSettingsOptions = y})
+
+-- | Body and URI parameters for @POST /<index>/_clone/<target>@. The
+-- source index must be read-only (@index.blocks.write: true@); the
+-- target inherits the source's @number_of_shards@. See
+-- 'ShrinkSettings' for the field layout.
+--
+-- @since 0.26.0.0
+newtype CloneSettings = CloneSettings {cloneSettingsOptions :: CreateIndexOptions}
+  deriving stock (Eq, Show)
+
+-- | 'CloneSettings' with every optional field set to 'Nothing'.
+--
+-- @since 0.26.0.0
+defaultCloneSettings :: CloneSettings
+defaultCloneSettings = CloneSettings defaultCreateIndexOptions
+
+cloneSettingsOptionsLens :: Lens' CloneSettings CreateIndexOptions
+cloneSettingsOptionsLens =
+  lens cloneSettingsOptions (\x y -> x {cloneSettingsOptions = y})
 
 -- * Utils
 

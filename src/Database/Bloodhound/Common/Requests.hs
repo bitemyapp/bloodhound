@@ -41,6 +41,9 @@ module Database.Bloodhound.Common.Requests
     rolloverIndex,
     resolveIndex,
     resolveIndexWith,
+    shrinkIndex,
+    splitIndex,
+    cloneIndex,
     HealthStatus (..),
 
     -- *** Index Aliases
@@ -186,6 +189,12 @@ module Database.Bloodhound.Common.Requests
     explainILM,
     explainILMWith,
     ilmExplainOptionsParams,
+    startILM,
+    stopILM,
+    getILMStatus,
+    moveILMStep,
+    retryILMStep,
+    removeILM,
 
     -- ** Async Search
     deleteAsyncSearch,
@@ -968,6 +977,92 @@ rolloverIndex alias mConditions =
         emptyBody
         (encode . object . pure . ("conditions" .=))
         mConditions
+
+-- $resize
+--
+-- Shrink, split and clone are three near-identical endpoints that all
+-- take a source index, a target index name and the same body\/URI
+-- parameters as 'createIndexOptions'. Each delegates to
+-- 'createIndexOptionsBody' \/ 'createIndexOptionsParams' after
+-- unwrapping the typed settings newtype. Endpoint reference URLs live
+-- next to the types in
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Indices".
+
+-- | Shrink an existing index into a new index with fewer primary shards.
+-- Maps to @POST /<source>/_shrink/<target>@ and returns 'Acknowledged'
+-- on success. The source index must be made read-only
+-- (@index.blocks.write: true@) and every primary shard must be resident
+-- on a single node before the call; the target's @number_of_shards@
+-- must be a divisor of the source's. Pass @settings@ via
+-- 'shrinkSettingsOptions' to override the target's shard count.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shrink-index.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/shrink-index/>.
+--
+-- @since 0.26.0.0
+shrinkIndex ::
+  IndexName ->
+  IndexName ->
+  ShrinkSettings ->
+  BHRequest StatusDependant Acknowledged
+shrinkIndex source target =
+  resizeEndpoint source target "_shrink" . shrinkSettingsOptions
+
+-- | Split an existing index into a new index with more primary shards.
+-- Maps to @POST /<source>/_split/<target>@ and returns 'Acknowledged'
+-- on success. The source index must be read-only
+-- (@index.blocks.write: true@); the target's @number_of_shards@ must
+-- be a multiple of the source's, and the source's
+-- @index.number_of_routing_shards@ must be a multiple of the target's.
+-- Pass @settings@ via 'splitSettingsOptions' to set the target shard
+-- count.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-split-index.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/split-index/>.
+--
+-- @since 0.26.0.0
+splitIndex ::
+  IndexName ->
+  IndexName ->
+  SplitSettings ->
+  BHRequest StatusDependant Acknowledged
+splitIndex source target =
+  resizeEndpoint source target "_split" . splitSettingsOptions
+
+-- | Clone an existing index into a new index with the same mappings and
+-- settings. Maps to @POST /<source>/_clone/<target>@ and returns
+-- 'Acknowledged' on success. The source index must be read-only
+-- (@index.blocks.write: true@); the target inherits the source's
+-- @number_of_shards@.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clone-index.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/clone-index/>.
+--
+-- @since 0.26.0.0
+cloneIndex ::
+  IndexName ->
+  IndexName ->
+  CloneSettings ->
+  BHRequest StatusDependant Acknowledged
+cloneIndex source target =
+  resizeEndpoint source target "_clone" . cloneSettingsOptions
+
+-- | Shared request builder for the shrink\/split\/clone endpoints.
+-- Path: @POST /<source>/<verb>/<target>@; body and URI parameters come
+-- from the wrapped 'CreateIndexOptions'.
+resizeEndpoint ::
+  IndexName ->
+  IndexName ->
+  Text ->
+  CreateIndexOptions ->
+  BHRequest StatusDependant Acknowledged
+resizeEndpoint source target verb opts =
+  post endpoint body
+  where
+    endpoint =
+      [unIndexName source, verb, unIndexName target]
+        `withQueries` createIndexOptionsParams opts
+    body = fromMaybe emptyBody (createIndexOptionsBody opts)
 
 openOrCloseIndexes :: OpenCloseIndex -> IndexName -> BHRequest StatusIndependant Acknowledged
 openOrCloseIndexes oci indexName =
@@ -2434,6 +2529,75 @@ ilmExplainOptionsParams opts =
     renderBool True = "true"
     renderBool False = "false"
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+-- --------------------------------------------------------------------------
+-- ILM control (start/stop/status/move/retry/remove)
+------------------------------------------------------------------------------
+
+-- | 'startILM' starts the ILM plugin. Maps to @POST /_ilm/start@ and
+-- returns 'Acknowledged' on success. ILM runs by default, so this is
+-- only needed to resume after a 'stopILM'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>.
+startILM :: BHRequest StatusDependant Acknowledged
+startILM = post ["_ilm", "start"] emptyBody
+
+-- | 'stopILM' stops the ILM plugin. Maps to @POST /_ilm/stop@ and
+-- returns 'Acknowledged' on success. While stopped, ILM will not manage
+-- any indices; use 'startILM' to resume.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>.
+stopILM :: BHRequest StatusDependant Acknowledged
+stopILM = post ["_ilm", "stop"] emptyBody
+
+-- | 'getILMStatus' reports the cluster-wide ILM operation mode.
+-- Maps to @GET /_ilm/status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>.
+getILMStatus :: BHRequest StatusDependant ILMStatus
+getILMStatus = get ["_ilm", "status"]
+
+-- | 'moveILMStep' forces the given index from one lifecycle step into
+-- another. Maps to @POST /_ilm/move/{index}@. Both the @current_step@
+-- and @next_step@ of the 'MoveStepRequest' body must match steps the
+-- index could legally reach; ES rejects moves across unrelated branches.
+-- Returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>.
+moveILMStep ::
+  IndexName ->
+  MoveStepRequest ->
+  BHRequest StatusDependant Acknowledged
+moveILMStep indexName body =
+  post ["_ilm", "move", unIndexName indexName] (encode body)
+
+-- | 'retryILMStep' retries the current ILM step for an index that has
+-- entered an error state. Maps to @POST /_ilm/retry/{index}@ and
+-- returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>.
+retryILMStep ::
+  IndexName ->
+  BHRequest StatusDependant Acknowledged
+retryILMStep indexName =
+  post ["_ilm", "retry", unIndexName indexName] emptyBody
+
+-- | 'removeILM' detaches the given index from ILM management. Maps to
+-- @POST /_ilm/remove/{index}@ and returns 'Acknowledged' on success.
+-- The index keeps its current state but ILM stops driving it.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+removeILM ::
+  IndexName ->
+  BHRequest StatusDependant Acknowledged
+removeILM indexName =
+  post ["_ilm", "remove", unIndexName indexName] emptyBody
 
 -- --------------------------------------------------------------------------
 -- Async Search

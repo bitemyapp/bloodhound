@@ -189,6 +189,7 @@ test-suite bloodhound-tests
       Test.PointInTimeSpec
       Test.QuerySpec
       Test.ReindexSpec
+      Test.ResizeSpec
       Test.RolloverSpec
       Test.ScanScrollSpec
       Test.ScrollSpec
