@@ -55,6 +55,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     mkIndexName,
     qqIndexName,
     IndexAliasName (..),
+    AliasName (..),
+    aliasNameToIndexAliasName,
+    indexAliasNameToAliasName,
     MaybeNA (..),
     SnapshotName (..),
     MS (..),
@@ -390,6 +393,29 @@ qqIndexName =
 
 newtype IndexAliasName = IndexAliasName {indexAliasName :: IndexName}
   deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | A bare alias name, used as a filter on the read-side alias
+-- endpoints (e.g. @GET /{index}/_alias\/{name}@). Unlike
+-- 'IndexAliasName' — which is the type carried by every write-side
+-- alias operation ('createIndexAlias', 'deleteIndexAlias',
+-- 'updateIndexAliases', ...) — 'AliasName' is only ever used to narrow
+-- a lookup, never to identify an alias for mutation. The two types are
+-- structurally identical (both wrap an 'IndexName') so
+-- 'aliasNameToIndexAliasName' is a zero-cost conversion.
+newtype AliasName = AliasName {aliasName :: IndexName}
+  deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | Convert an 'AliasName' into the equivalent 'IndexAliasName', for
+-- callers that read with 'getIndexAlias' and then mutate via the
+-- write-side alias API.
+aliasNameToIndexAliasName :: AliasName -> IndexAliasName
+aliasNameToIndexAliasName (AliasName n) = IndexAliasName n
+
+-- | The inverse of 'aliasNameToIndexAliasName': convert a write-side
+-- 'IndexAliasName' (e.g. returned by 'indexAliasSummaryAlias') into
+-- the 'AliasName' filter expected by 'getIndexAlias'.
+indexAliasNameToAliasName :: IndexAliasName -> AliasName
+indexAliasNameToAliasName (IndexAliasName n) = AliasName n
 
 newtype MaybeNA a = MaybeNA {unMaybeNA :: Maybe a}
   deriving newtype (Eq, Show, Functor, Applicative, Monad)

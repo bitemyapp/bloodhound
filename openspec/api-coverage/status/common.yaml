@@ -124,6 +124,12 @@ endpoints:
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-alias-exists.html
 
+    get-alias:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getIndexAlias
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html
+
   documents:
     index-document:
       status: implemented

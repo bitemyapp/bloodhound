@@ -102,6 +102,7 @@ module Database.Bloodhound.Common.Client
     updateAliasesOptionsParams,
     createIndexAlias,
     getIndexAliases,
+    getIndexAlias,
     deleteIndexAlias,
     deleteIndexAliasFrom,
     aliasExists,
@@ -1019,6 +1020,22 @@ updateIndexAliasesWith opts actions =
 -- | Get all aliases configured on the server.
 getIndexAliases :: (MonadBH m) => m IndexAliasesSummary
 getIndexAliases = performBHRequest $ Requests.getIndexAliases
+
+-- | Get aliases for a single source index, optionally narrowed to one
+-- alias name (@GET /{index}/_alias[\/{name}]@). See
+-- "Database.Bloodhound.Common.Requests" for the underlying builder and
+-- the wire-shape details. A missing index or named alias surfaces as
+-- an 'EsError' (404); wrap with 'tryEsError' for a miss-tolerant
+-- variant.
+--
+-- >>> IndexAliasesInfo _ <- runBH' $ getIndexAlias (IndexName "my-index") (Just (AliasName (IndexName "my-alias")))
+getIndexAlias ::
+  (MonadBH m) =>
+  IndexName ->
+  Maybe AliasName ->
+  m IndexAliasesInfo
+getIndexAlias srcIndex mAlias =
+  performBHRequest $ Requests.getIndexAlias srcIndex mAlias
 
 -- | Delete a single alias name, removing it from /every/ index it is
 -- currently associated with (the underlying request uses the @_all@

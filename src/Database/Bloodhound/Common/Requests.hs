@@ -61,6 +61,7 @@ module Database.Bloodhound.Common.Requests
     updateAliasesOptionsParams,
     createIndexAlias,
     getIndexAliases,
+    getIndexAlias,
     deleteIndexAlias,
     deleteIndexAliasFrom,
     aliasExists,
@@ -1466,6 +1467,33 @@ updateIndexAliasesWith opts actions =
 getIndexAliases :: BHRequest StatusDependant IndexAliasesSummary
 getIndexAliases =
   get ["_aliases"]
+
+-- | Get aliases for a single source index, optionally narrowed to one
+-- alias name. Hits:
+--
+-- * @GET /{index}/_alias\/{name}@ when the 'AliasName' is supplied;
+-- * @GET /{index}/_alias@ (every alias on that index) when it is not.
+--
+-- The wire shape is identical to 'getIndexAliases' (the
+-- @{index: {aliases: {...}}}@ envelope), but the result is wrapped in
+-- 'IndexAliasesInfo' so callers can distinguish a per-index lookup
+-- from a server-wide one at the type level. Like the other alias
+-- getters, this is 'StatusDependant': a 404 (index missing, or the named alias
+-- not attached to that index) surfaces as an 'EsError' rather than an
+-- empty list — wrap with 'tryEsError' for a miss-tolerant variant.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+getIndexAlias ::
+  IndexName ->
+  Maybe AliasName ->
+  BHRequest StatusDependant IndexAliasesInfo
+getIndexAlias srcIndex mAlias =
+  get endpoint
+  where
+    endpoint =
+      case mAlias of
+        Just (AliasName name) -> [unIndexName srcIndex, "_alias", unIndexName name]
+        Nothing -> [unIndexName srcIndex, "_alias"]
 
 -- | Delete a single alias name, removing it from /every/ index it is
 -- currently associated with. Hits

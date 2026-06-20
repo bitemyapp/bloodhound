@@ -30,6 +30,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexAliasRouting (..),
     IndexAliasSummary (..),
     IndexAliasesSummary (..),
+    IndexAliasesInfo (..),
     IndexDocumentSettings (..),
     IndexMappingsLimits (..),
     IndexPattern (..),
@@ -148,6 +149,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexAliasCreateMustExistLens,
     routingValueLens,
     indexAliasesSummaryLens,
+    indexAliasesInfoLens,
     indexAliasSummaryAliasLens,
     indexAliasSummaryCreateLens,
     uaoMasterTimeoutLens,
@@ -1918,16 +1920,44 @@ newtype IndexAliasesSummary = IndexAliasesSummary {indexAliasesSummary :: [Index
 instance FromJSON IndexAliasesSummary where
   parseJSON = withObject "IndexAliasesSummary" parse
     where
-      parse o = IndexAliasesSummary . mconcat <$> mapM (uncurry go) (X.toList o)
-      go ixn = withObject "index aliases" $ \ia -> do
-        indexName <- parseJSON $ toJSON ixn
-        aliases <- ia .:? "aliases" .!= mempty
-        forM (HM.toList aliases) $ \(aName, v) -> do
-          let indexAlias = IndexAlias indexName (IndexAliasName aName)
-          IndexAliasSummary indexAlias <$> parseJSON v
+      parse o = IndexAliasesSummary <$> parseIndexAliasSummaries o
+
+-- | The per-index counterpart of 'IndexAliasesSummary'. Both types
+-- parse the same wire shape — the
+-- @{"<index>": {"aliases": {"<alias>": body}}}@ envelope returned by
+-- every alias GET endpoint — but 'IndexAliasesInfo' is the result of a
+-- focused 'getIndexAlias' lookup (one index, optionally one alias),
+-- whereas 'IndexAliasesSummary' is the result of the unfiltered
+-- 'getIndexAliases'. They are kept distinct so callers can tell apart
+-- \"I asked for everything\" from \"I asked for one index\/alias\" at
+-- the type level, even though the payload shape is identical.
+newtype IndexAliasesInfo = IndexAliasesInfo {indexAliasesInfo :: [IndexAliasSummary]}
+  deriving stock (Eq, Show)
+
+instance FromJSON IndexAliasesInfo where
+  parseJSON = withObject "IndexAliasesInfo" parse
+    where
+      parse o = IndexAliasesInfo <$> parseIndexAliasSummaries o
+
+-- | Shared parser for the @{"<index>": {"aliases": {...}}}@ envelope
+-- returned by @GET /_aliases@, @GET /_alias@, and
+-- @GET /{index}/_alias[\/{name}]@. Used by both 'IndexAliasesSummary'
+-- and 'IndexAliasesInfo'.
+parseIndexAliasSummaries :: Object -> Parser [IndexAliasSummary]
+parseIndexAliasSummaries o = mconcat <$> mapM (uncurry go) (X.toList o)
+  where
+    go ixn = withObject "index aliases" $ \ia -> do
+      indexName <- parseJSON $ toJSON ixn
+      aliases <- ia .:? "aliases" .!= mempty
+      forM (HM.toList aliases) $ \(aName, v) -> do
+        let indexAlias = IndexAlias indexName (IndexAliasName aName)
+        IndexAliasSummary indexAlias <$> parseJSON v
 
 indexAliasesSummaryLens :: Lens' IndexAliasesSummary [IndexAliasSummary]
 indexAliasesSummaryLens = lens indexAliasesSummary (\x y -> x {indexAliasesSummary = y})
+
+indexAliasesInfoLens :: Lens' IndexAliasesInfo [IndexAliasSummary]
+indexAliasesInfoLens = lens indexAliasesInfo (\x y -> x {indexAliasesInfo = y})
 
 instance ToJSON IndexAliasAction where
   toJSON (AddAlias ia opts) = object ["add" .= (jsonObject ia <> jsonObject opts)]

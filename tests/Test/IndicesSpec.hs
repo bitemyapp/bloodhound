@@ -202,6 +202,82 @@ spec = do
           )
             `finally` withTestEnv (tryEsError $ performBHRequest $ deleteIndex otherSrc)
 
+    it "GET /{index}/_alias/{name} (getIndexAlias) returns the named alias" $
+      let otherAName = IndexAliasName [qqIndexName|bloodhound-tests-get-index-alias-just-other|]
+       in ( do
+              IndexAliasesInfo summs <-
+                withTestEnv $ do
+                  resetIndex
+                  resp <- performBHRequest $ createIndexAlias testIndex aName create
+                  liftIO $ isAcknowledged resp `shouldBe` True
+                  -- Attach a second alias to the same index so the
+                  -- @(Just name)@ branch is observed to filter, not
+                  -- just to mirror the @Nothing@ payload.
+                  _ <- performBHRequest $ createIndexAlias testIndex otherAName create
+                  performBHRequest $
+                    getIndexAlias testIndex (Just (indexAliasNameToAliasName aName))
+              let found = indexAlias . indexAliasSummaryAlias <$> summs
+              liftIO $ do
+                aName `shouldSatisfy` (`elem` found)
+                -- The other alias must NOT appear: proves the filter
+                -- narrowed to the requested name.
+                otherAName `shouldNotSatisfy` (`elem` found)
+          )
+            `finally` withTestEnv
+              ( do
+                  _ <- tryEsError $ performBHRequest $ deleteIndexAlias aName
+                  _ <- tryEsError $ performBHRequest $ deleteIndexAlias otherAName
+                  pure ()
+              )
+
+    it "GET /{index}/_alias (getIndexAlias Nothing) lists every alias on the index" $
+      let otherAName = IndexAliasName [qqIndexName|bloodhound-tests-get-index-alias-list-other|]
+          otherAlias = IndexAlias testIndex otherAName
+       in ( do
+              IndexAliasesInfo summs <-
+                withTestEnv $ do
+                  resetIndex
+                  _ <- performBHRequest $ createIndexAlias testIndex aName create
+                  _ <- performBHRequest $ createIndexAlias testIndex otherAName create
+                  performBHRequest $ getIndexAlias testIndex Nothing
+              let names = indexAlias . indexAliasSummaryAlias <$> summs
+              liftIO $ do
+                aName `shouldSatisfy` (`elem` names)
+                otherAName `shouldSatisfy` (`elem` names)
+          )
+            `finally` withTestEnv
+              ( do
+                  _ <- tryEsError $ performBHRequest $ deleteIndexAlias aName
+                  _ <- tryEsError $ performBHRequest $ deleteIndexAlias otherAName
+                  pure ()
+              )
+
+    it "getIndexAlias surfaces 404 as EsError when the named alias is absent" $ do
+      result <-
+        withTestEnv $
+          tryEsError
+            ( performBHRequest $
+                getIndexAlias
+                  testIndex
+                  (Just (AliasName [qqIndexName|bloodhound-tests-no-such-alias|]))
+            )
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing alias, got success"
+
+    it "getIndexAlias surfaces 404 as EsError when the index is absent" $ do
+      result <-
+        withTestEnv $
+          tryEsError
+            ( performBHRequest $
+                getIndexAlias
+                  [qqIndexName|bloodhound-no-such-index-04f-2-18-3|]
+                  (Just (AliasName [qqIndexName|bloodhound-tests-no-such-alias|]))
+            )
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
+
   describe "Index Listing" $ do
     it "returns a list of index names" $
       withTestEnv $ do
