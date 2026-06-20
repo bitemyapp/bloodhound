@@ -21,6 +21,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query
     GeoPoint (..),
     HasChildQuery (..),
     HasParentQuery (..),
+    HybridQuery (..),
     IndicesQuery (..),
     InnerHits (..),
     LatLon (..),
@@ -35,6 +36,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query
     defaultCache,
     functionScoreFunctionsPair,
     mkBoolQuery,
+    mkHybridQuery,
     showDistanceUnit,
 
     -- * Optics
@@ -68,6 +70,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query
     boostingQueryPositiveQueryLens,
     boostingQueryNegativeQueryLens,
     boostingQueryNegativeBoostLens,
+    hybridQueriesLens,
+    hybridFilterLens,
     termFieldLens,
     termValueLens,
     boolMatchMustMatchPrism,
@@ -131,6 +135,7 @@ data Query
   | QueryMultiMatchQuery MultiMatchQuery
   | QueryNeuralQuery NeuralQuery
   | QueryNeuralSparseQuery NeuralSparseQuery
+  | QueryHybridQuery HybridQuery
   | QueryBoolQuery BoolQuery
   | QueryBoostingQuery BoostingQuery
   | QueryCommonTermsQuery CommonTermsQuery
@@ -186,6 +191,8 @@ instance ToJSON Query where
     object ["neural" .= neuralQuery]
   toJSON (QueryNeuralSparseQuery neuralSparseQuery) =
     object ["neural_sparse" .= neuralSparseQuery]
+  toJSON (QueryHybridQuery hybridQuery) =
+    object ["hybrid" .= hybridQuery]
   toJSON (QueryBoolQuery boolQuery) =
     object ["bool" .= boolQuery]
   toJSON (QueryBoostingQuery boostingQuery) =
@@ -262,6 +269,8 @@ instance FromJSON Query where
           `taggedWith` "neural"
           <|> queryNeuralSparseQuery
           `taggedWith` "neural_sparse"
+          <|> queryHybridQuery
+          `taggedWith` "hybrid"
           <|> queryBoolQuery
           `taggedWith` "bool"
           <|> queryBoostingQuery
@@ -321,6 +330,7 @@ instance FromJSON Query where
       queryMultiMatchQuery = QueryMultiMatchQuery <$> parseJSON v
       queryNeuralQuery = pure . QueryNeuralQuery
       queryNeuralSparseQuery = pure . QueryNeuralSparseQuery
+      queryHybridQuery = pure . QueryHybridQuery
       queryBoolQuery = pure . QueryBoolQuery
       queryBoostingQuery = pure . QueryBoostingQuery
       queryCommonTermsQuery = pure . QueryCommonTermsQuery
@@ -676,6 +686,82 @@ instance FromJSON BoostingQuery where
           <$> o .: "positive"
           <*> o .: "negative"
           <*> o .: "negative_boost"
+
+-- | OpenSearch @hybrid@ query clause, used inside the @\"query\"@ body of a
+-- @POST \/{index}\/_search@ request as the compound query for hybrid
+-- (lexical + neural) search.
+--
+-- <https://docs.opensearch.org/latest/query-dsl/compound/hybrid/>
+--
+-- Serialized as:
+--
+-- @
+-- { "hybrid": { "queries": [ \<Query\>, ... ], "filter": \<Query\> } }
+-- @
+--
+-- Per the upstream documentation:
+--
+-- * @queries@ is required and takes a non-empty array of 1 to 5 sub-query
+--   clauses. The 'NonEmpty' list makes the lower bound unrepresentable by
+--   construction; the upper bound of 5 is not enforced at the type level
+--   and is the caller's responsibility.
+-- * @filter@ is optional and is applied to every sub-query. Omitted from
+--   the JSON when 'Nothing'.
+-- * OpenSearch rejects @hybrid@ at query time when nested inside
+--   @function_score@, @constant_score@, @script_score@, or @boosting@.
+--   This is not enforced at the type level; see
+--   <https://docs.opensearch.org/latest/query-dsl/compound/hybrid/#limitations>.
+--
+-- Score normalization and combination are not configured inline on the
+-- @hybrid@ clause; OpenSearch routes them through an external search
+-- pipeline attached via the @?search_pipeline=\<name\>@ query string. See
+-- the normalization-processor reference for @normalization.technique@
+-- (@min_max@, @l2@, @zscore@) and @combination.technique@
+-- (@arithmetic_mean@, @geometric_mean@, @harmonic_mean@).
+--
+-- This type is co-located in "Database.Bloodhound.Internal.Versions.Common.Types.Query"
+-- rather than split into a @Query.Hybrid@ child module because its
+-- @queries@ \/ @filter@ fields reference the enclosing 'Query' sum type,
+-- which would create an import cycle. This matches the existing
+-- arrangement of 'BoolQuery', 'BoostingQuery', 'NestedQuery',
+-- 'HasChildQuery', 'HasParentQuery', 'IndicesQuery', 'DisMaxQuery', and
+-- 'FunctionScoreQuery'.
+data HybridQuery = HybridQuery
+  { hybridQueries :: NonEmpty Query,
+    hybridFilter :: Maybe Query
+  }
+  deriving stock (Eq, Show, Generic)
+
+hybridQueriesLens :: Lens' HybridQuery (NonEmpty Query)
+hybridQueriesLens = lens hybridQueries (\x y -> x {hybridQueries = y})
+
+hybridFilterLens :: Lens' HybridQuery (Maybe Query)
+hybridFilterLens = lens hybridFilter (\x y -> x {hybridFilter = y})
+
+instance ToJSON HybridQuery where
+  toJSON (HybridQuery queries hybridFilt) =
+    omitNulls
+      [ "queries" .= toList queries,
+        "filter" .= hybridFilt
+      ]
+
+instance FromJSON HybridQuery where
+  parseJSON = withObject "HybridQuery" parse
+    where
+      parse o = do
+        queriesList <- o .: "queries"
+        case queriesList of
+          [] -> fail "HybridQuery: queries must be a non-empty array"
+          (q : qs) -> do
+            hybridFilt <- o .:? "filter"
+            pure $ HybridQuery (q :| qs) hybridFilt
+
+-- | Smart constructor for a 'HybridQuery' with no filter. Takes a
+-- 'NonEmpty' list of sub-query clauses (the OpenSearch API enforces a
+-- maximum of 5 clauses at query time; that bound is the caller's
+-- responsibility).
+mkHybridQuery :: NonEmpty Query -> HybridQuery
+mkHybridQuery queries = HybridQuery queries Nothing
 
 data RangeExecution
   = RangeExecutionIndex

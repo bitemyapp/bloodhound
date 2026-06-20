@@ -190,6 +190,7 @@ test-suite bloodhound-tests
       Test.EventQueryLanguageSpec
       Test.FieldCapsSpec
       Test.HighlightsSpec
+      Test.HybridQuerySpec
       Test.ILMSpec
       Test.IndexDocumentParamsSpec
       Test.IndicesSpec
