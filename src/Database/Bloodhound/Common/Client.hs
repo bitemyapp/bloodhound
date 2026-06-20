@@ -338,8 +338,16 @@ module Database.Bloodhound.Common.Client
 
     -- ** Snapshot Lifecycle Management (SLM)
     putSLMPolicy,
+    getSLMPolicy,
+    deleteSLMPolicy,
+    executeSLMPolicy,
+    getSLMStatus,
     SLMPolicyId (..),
     SLMPolicy (..),
+    SLMPolicyInfo (..),
+    SLMExecutionResult (..),
+    SLMOperationMode (..),
+    SLMStatus (..),
 
     -- ** Ingest Pipelines
     putIngestPipeline,
@@ -1990,6 +1998,43 @@ simulateIngestPipeline ::
 simulateIngestPipeline mPipelineId pipeline docs =
   performBHRequest $
     Requests.simulateIngestPipeline mPipelineId pipeline docs
+
+-- | 'getSLMPolicy' lists SLM policies.
+--
+-- * @'Nothing'@  → @GET /_slm/policy@ returns every policy on the cluster.
+-- * @'Just' pid@ → @GET /_slm/policy/{pid}@ returns just that one (as a
+--   singleton list).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-slm-lifecycle-policy.html>.
+getSLMPolicy :: (MonadBH m) => Maybe SLMPolicyId -> m [SLMPolicyInfo]
+getSLMPolicy = performBHRequest . Requests.getSLMPolicy
+
+-- | 'deleteSLMPolicy' deletes a single SLM policy by id. Maps to
+-- @DELETE /_slm/policy/{id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-slm-lifecycle-policy.html>.
+deleteSLMPolicy :: (MonadBH m) => SLMPolicyId -> m Acknowledged
+deleteSLMPolicy = performBHRequest . Requests.deleteSLMPolicy
+
+-- | 'executeSLMPolicy' triggers a single SLM policy immediately, outside
+-- of its schedule. Maps to @POST /_slm/execute/{id}@ and returns the
+-- 'SnapshotName' of the newly-created snapshot on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/execute-slm-lifecycle-policy.html>.
+executeSLMPolicy :: (MonadBH m) => SLMPolicyId -> m SnapshotName
+executeSLMPolicy = performBHRequest . Requests.executeSLMPolicy
+
+-- | 'getSLMStatus' reports the cluster-wide SLM operation mode
+-- ('SLMOperationMode') alongside the cumulative snapshot creation and
+-- deletion counters. Maps to @GET /_slm/status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/slm-get-status.html>.
+getSLMStatus :: (MonadBH m) => m SLMStatus
+getSLMStatus = performBHRequest Requests.getSLMStatus
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

@@ -244,6 +244,10 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Snapshot Lifecycle Management (SLM)
     putSLMPolicy,
+    getSLMPolicy,
+    deleteSLMPolicy,
+    executeSLMPolicy,
+    getSLMStatus,
 
     -- ** Ingest Pipelines
     putIngestPipeline,
@@ -3309,11 +3313,17 @@ removeILM indexName =
 -- /Snapshot Lifecycle Management/ is the Elasticsearch-native automation
 -- for taking periodic snapshots of cluster indices and applying retention
 -- rules (unrelated to ILM, which rolls indices over\/shrinks\/deletes).
--- Available on Elasticsearch 7.4 and later, so the request lives in the
--- Common layer and is re-exported by every ES client module. The bead
--- @bloodhound-04f.5.4.1@ tracks @PUT \/_slm\/policy\/{id}@; the GET, DELETE,
--- status and execute endpoints live in sibling beads and will extend this
--- section.
+-- Available on Elasticsearch 7.4 and later, so every request lives in the
+-- Common layer and is re-exported by every ES client module. The full
+-- surface is covered:
+--
+-- * @PUT /_slm/policy/{id}@ — create/update a policy ('putSLMPolicy').
+-- * @GET /_slm/policy[/{id}]@ — list one or all policies ('getSLMPolicy').
+-- * @DELETE /_slm/policy/{id}@ — delete a policy ('deleteSLMPolicy').
+-- * @POST /_slm/execute/{id}@ — run a policy out of schedule
+--   ('executeSLMPolicy').
+-- * @GET /_slm/status@ — read the operation mode and snapshot counters
+--   ('getSLMStatus').
 
 -- | 'putSLMPolicy' creates or updates a single snapshot lifecycle policy by
 -- id. Maps to @PUT /_slm/policy/{id}@ and returns 'Acknowledged' on
@@ -3334,6 +3344,65 @@ putSLMPolicy ::
   BHRequest StatusDependant Acknowledged
 putSLMPolicy (SLMPolicyId pid) policy =
   put ["_slm", "policy", pid] (encode policy)
+
+-- | 'getSLMPolicy' lists SLM policies.
+--
+-- * @'Nothing'@  → @GET /_slm/policy@ returns every policy on the cluster.
+-- * @'Just' pid@ → @GET /_slm/policy/{pid}@ returns just that one (as a
+--   singleton list).
+--
+-- The response is a JSON object keyed by policy id, so the body decoder
+-- walks the keys and folds each one into the corresponding
+-- 'SLMPolicyInfo' (overriding the placeholder id set by the
+-- 'SLMPolicyInfo' decoder).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-slm-lifecycle-policy.html>.
+getSLMPolicy ::
+  Maybe SLMPolicyId ->
+  BHRequest StatusDependant [SLMPolicyInfo]
+getSLMPolicy mPolicyId =
+  unSLMPolicies <$> get @StatusDependant endpoint
+  where
+    endpoint = case mPolicyId of
+      Nothing -> ["_slm", "policy"]
+      Just (SLMPolicyId pid) -> ["_slm", "policy", pid]
+
+-- | 'deleteSLMPolicy' deletes a single SLM policy by id. Maps to
+-- @DELETE /_slm/policy/{id}@ and returns 'Acknowledged' on success.
+-- Deleting a policy that does not exist fails with an HTTP error (hence
+-- 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-slm-lifecycle-policy.html>.
+deleteSLMPolicy ::
+  SLMPolicyId ->
+  BHRequest StatusDependant Acknowledged
+deleteSLMPolicy (SLMPolicyId pid) =
+  delete ["_slm", "policy", pid]
+
+-- | 'executeSLMPolicy' triggers a single SLM policy immediately, outside
+-- of its schedule. Maps to @POST /_slm/execute/{id}@ and returns the
+-- 'SnapshotName' of the newly-created snapshot on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/execute-slm-lifecycle-policy.html>.
+executeSLMPolicy ::
+  SLMPolicyId ->
+  BHRequest StatusDependant SnapshotName
+executeSLMPolicy (SLMPolicyId pid) =
+  slmExecutionSnapshot
+    <$> post @StatusDependant ["_slm", "execute", pid] emptyBody
+
+-- | 'getSLMStatus' reports the cluster-wide SLM operation mode
+-- ('SLMOperationMode') alongside the cumulative snapshot creation and
+-- deletion counters. Maps to @GET /_slm/status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/slm-get-status.html>.
+getSLMStatus ::
+  BHRequest StatusDependant SLMStatus
+getSLMStatus = get ["_slm", "status"]
 
 -- --------------------------------------------------------------------------
 -- Ingest Pipelines
