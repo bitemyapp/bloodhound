@@ -21,6 +21,7 @@ module Database.Bloodhound.OpenSearch1.Client
     deployModel,
     predict,
     warmupNeuralIndex,
+    clearNeuralCache,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -224,6 +225,20 @@ warmupNeuralIndex ::
   IndexName ->
   m Acknowledged
 warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
+
+-- | 'clearNeuralCache' drops the neural search cache entries that the
+-- plugin maintains for the given index, freeing the associated
+-- native-memory reservations. Maps to
+-- @POST /_plugins/_neural/clear_cache/{index}@ and returns 'Acknowledged'
+-- on success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+clearNeuralCache ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  IndexName ->
+  m Acknowledged
+clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexName
 
 -- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
 -- (model registration, deployment, training, ...). Poll this with the

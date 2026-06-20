@@ -182,18 +182,20 @@ warmupNeuralIndex ::
   m Acknowledged
 warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
 
--- | 'clearNeuralCache' clears the Neural Search plugin's request cache for
--- a single index (@POST /_plugins/_neural/clear_cache/{index}@). The
--- endpoint carries no body and returns the standard 'Acknowledged'
--- envelope on success.
+-- | 'clearNeuralCache' drops the neural search cache entries that the
+-- plugin maintains for the given index, freeing the associated
+-- native-memory reservations. Maps to
+-- @POST /_plugins/_neural/clear_cache/{index}@ and returns 'Acknowledged'
+-- on success. The resulting cache-size drop is visible immediately in
+-- 'getNeuralStats'.
 --
 -- For more information see
--- <https://github.com/opensearch-project/neural-search>.
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 clearNeuralCache ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
   m Acknowledged
-clearNeuralCache = performBHRequest . Requests.clearNeuralCache
+clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexName
 
 -- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the

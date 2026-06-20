@@ -22,6 +22,7 @@ module Database.Bloodhound.OpenSearch1.Requests
     deployModel,
     predict,
     warmupNeuralIndex,
+    clearNeuralCache,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -336,6 +337,21 @@ warmupNeuralIndex ::
   BHRequest StatusIndependant Acknowledged
 warmupNeuralIndex indexName =
   post (mkEndpoint ["_plugins", "_neural", "warmup", unIndexName indexName]) (encode (object []))
+
+-- | 'clearNeuralCache' calls the Neural Search plugin Clear Cache API
+-- (@POST /_plugins/_neural/clear_cache/{index}@). Drops the neural
+-- search cache entries that the plugin maintains for the supplied index,
+-- freeing the associated native-memory reservations. The request body is
+-- an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
+-- success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+clearNeuralCache ::
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+clearNeuralCache indexName =
+  post (mkEndpoint ["_plugins", "_neural", "clear_cache", unIndexName indexName]) (encode (object []))
 
 -- =========================================================================
 -- Async Search plugin

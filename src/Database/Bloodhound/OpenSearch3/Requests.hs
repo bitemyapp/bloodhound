@@ -146,18 +146,21 @@ warmupNeuralIndex indexName =
   where
     endpoint = mkEndpoint ["_plugins", "_neural", "warmup", unIndexName indexName]
 
--- | 'clearNeuralCache' clears the Neural Search plugin's request cache for
--- a single index (@POST /_plugins/_neural/clear_cache/{index}@). The
--- endpoint carries no body and returns the standard 'Acknowledged'
--- envelope on success.
+-- | 'clearNeuralCache' calls the Neural Search plugin Clear Cache API
+-- (@POST /_plugins/_neural/clear_cache/{index}@). Drops the neural
+-- search cache entries that the plugin maintains for the supplied index,
+-- freeing the associated native-memory reservations. The request body is
+-- an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
+-- success. The resulting cache-size drop is visible immediately in
+-- 'getNeuralStats'.
 --
 -- For more information see
--- <https://github.com/opensearch-project/neural-search>.
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 clearNeuralCache ::
   IndexName ->
   BHRequest StatusIndependant Acknowledged
 clearNeuralCache indexName =
-  post @StatusIndependant endpoint emptyBody
+  post endpoint (encode (object []))
   where
     endpoint = mkEndpoint ["_plugins", "_neural", "clear_cache", unIndexName indexName]
 
