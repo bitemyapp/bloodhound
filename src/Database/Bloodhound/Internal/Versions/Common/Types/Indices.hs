@@ -22,6 +22,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     ForceMergeIndexSettings (..),
     GetIndexTemplatesResponse (..),
     GetTemplatesResponse (..),
+    ComponentTemplateInfo (..),
+    GetComponentTemplatesResponse (..),
     IndexAlias (..),
     IndexAliasAction (..),
     IndexAliasCreate (..),
@@ -127,6 +129,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     tiAliasesLens,
     tiVersionLens,
     getTemplatesResponseTemplatesLens,
+    ctiNameLens,
+    ctiComponentTemplateLens,
+    getComponentTemplatesResponseTemplatesLens,
     mappingFieldNameLens,
     mappingFieldDefinitionLens,
     mappingFieldsLens,
@@ -1384,6 +1389,70 @@ getTemplatesResponseTemplatesLens =
   lens
     getTemplatesResponseTemplates
     (\x y -> x {getTemplatesResponseTemplates = y})
+
+-- $componentTemplateInfo
+--
+-- The @GET /_component_template@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+-- returns a @{"component_templates": [...]}@ envelope in which each
+-- entry pairs a template name with its decoded 'ComponentTemplate' body.
+-- The same envelope is returned whether the request names a single
+-- template, a wildcard pattern, or asks for every component template on
+-- the cluster — the server expands the path argument to the matching
+-- set and always returns a list. 'ComponentTemplateInfo' is the
+-- per-entry record; 'GetComponentTemplatesResponse' is the envelope.
+
+-- | One entry in a @GET /_component_template@ response: the template's
+-- @name@ paired with its @component_template@ body (decoded into a
+-- 'ComponentTemplate'). The wire shape is
+-- @{\"name\": ..., \"component_template\": {...}}@.
+data ComponentTemplateInfo = ComponentTemplateInfo
+  { ctiName :: TemplateName,
+    ctiComponentTemplate :: ComponentTemplate
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ComponentTemplateInfo where
+  toJSON ComponentTemplateInfo {..} =
+    object
+      [ "name" .= ctiName,
+        "component_template" .= ctiComponentTemplate
+      ]
+
+instance FromJSON ComponentTemplateInfo where
+  parseJSON = withObject "ComponentTemplateInfo" $ \o ->
+    ComponentTemplateInfo
+      <$> o .: "name"
+      <*> o .: "component_template"
+
+ctiNameLens :: Lens' ComponentTemplateInfo TemplateName
+ctiNameLens = lens ctiName (\x y -> x {ctiName = y})
+
+ctiComponentTemplateLens :: Lens' ComponentTemplateInfo ComponentTemplate
+ctiComponentTemplateLens =
+  lens ctiComponentTemplate (\x y -> x {ctiComponentTemplate = y})
+
+-- | Envelope returned by @GET /_component_template@. The server wraps
+-- the matching templates in a single @component_templates@ array (see
+-- 'ComponentTemplateInfo'); this newtype peels off that outer key.
+newtype GetComponentTemplatesResponse = GetComponentTemplatesResponse
+  { getComponentTemplatesResponseTemplates :: [ComponentTemplateInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetComponentTemplatesResponse where
+  parseJSON = withObject "GetComponentTemplatesResponse" $ \o ->
+    GetComponentTemplatesResponse <$> o .: "component_templates"
+
+instance ToJSON GetComponentTemplatesResponse where
+  toJSON (GetComponentTemplatesResponse xs) =
+    object ["component_templates" .= xs]
+
+getComponentTemplatesResponseTemplatesLens :: Lens' GetComponentTemplatesResponse [ComponentTemplateInfo]
+getComponentTemplatesResponseTemplatesLens =
+  lens
+    getComponentTemplatesResponseTemplates
+    (\x y -> x {getComponentTemplatesResponseTemplates = y})
 
 -- | URI parameters accepted by @PUT /_index_template/{name}@ that are
 -- modelled here: @create@ (fail the request if a template with the

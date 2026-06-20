@@ -119,6 +119,11 @@ module Database.Bloodhound.Common.Client
     GetIndexTemplatesResponse (..),
     TemplateInfo (..),
     GetTemplatesResponse (..),
+    getComponentTemplate,
+    IndexTemplateInfo (..),
+    GetIndexTemplatesResponse (..),
+    ComponentTemplateInfo (..),
+    GetComponentTemplatesResponse (..),
     TemplateNamePattern (..),
 
     -- ** Mapping
@@ -1012,8 +1017,8 @@ deleteIndexTemplate templateName = performBHRequest $ Requests.deleteIndexTempla
 -- | 'putComponentTemplate' creates or updates a reusable /component/
 -- template (@PUT /_component_template/{name}@, available since
 -- Elasticsearch 7.8 and in OpenSearch 2.x). Component templates are
--- building blocks composed into composable index templates via
--- 'ComposableTemplate'\'s @composed_of@ field; they carry no
+-- building blocks composed into composable index templates (see
+-- 'ComposableTemplate'\'s @composed_of@ field); they have no
 -- @index_patterns@ of their own.
 --
 -- Like 'putIndexTemplate', this surfaces 4xx responses as 'EsError's.
@@ -1029,6 +1034,21 @@ putComponentTemplate templateName template = performBHRequest $ Requests.putComp
 -- 'tryPerformBHRequest' for miss-tolerant deletion.
 deleteComponentTemplate :: (MonadBH m) => TemplateName -> m Acknowledged
 deleteComponentTemplate templateName = performBHRequest $ Requests.deleteComponentTemplate templateName
+
+-- | 'getComponentTemplate' fetches reusable /component/ templates (the
+-- @GET /_component_template@ endpoint, available since Elasticsearch
+-- 7.8 and in OpenSearch 2.x). Read-side counterpart of
+-- 'putComponentTemplate'. See 'Requests.getComponentTemplate' for the
+-- shape of the @Maybe TemplateNamePattern@ argument.
+--
+-- Like 'getIndexTemplate', this is 'StatusDependant': a 4xx (in
+-- particular a @404@ when no component template matches the pattern)
+-- is surfaced as an 'EsError'. Callers that want miss-tolerant lookup
+-- should use 'tryPerformBHRequest'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+getComponentTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [ComponentTemplateInfo]
+getComponentTemplate = performBHRequest . Requests.getComponentTemplate
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

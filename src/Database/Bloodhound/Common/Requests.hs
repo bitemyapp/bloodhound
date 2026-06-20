@@ -83,6 +83,11 @@ module Database.Bloodhound.Common.Requests
     GetIndexTemplatesResponse (..),
     TemplateInfo (..),
     GetTemplatesResponse (..),
+    getComponentTemplate,
+    IndexTemplateInfo (..),
+    GetIndexTemplatesResponse (..),
+    ComponentTemplateInfo (..),
+    GetComponentTemplatesResponse (..),
     TemplateNamePattern (..),
 
     -- ** Mapping
@@ -1539,6 +1544,38 @@ deleteComponentTemplate ::
   BHRequest StatusDependant Acknowledged
 deleteComponentTemplate (TemplateName templateName) =
   delete ["_component_template", templateName]
+
+-- | 'getComponentTemplate' fetches reusable /component/ templates (the
+-- @GET /_component_template@ endpoint, available since Elasticsearch
+-- 7.8 and in OpenSearch 2.x). It is the read-side counterpart of
+-- 'putComponentTemplate'.
+--
+-- * @'Nothing'@                       → @GET /_component_template@
+--   returns every component template on the cluster.
+-- * @'Just' ('TemplateNamePattern' p)@ → @GET /_component_template\/\@p@
+--   returns the templates whose names match the pattern. @p@ may be a
+--   literal name (no wildcard characters) or a glob such as
+--   @"logs-*"@; the server does the matching. A pattern that matches
+--   no template yields a @404@, which (because this builder is
+--   'StatusDependant') surfaces as an 'EsError' — callers that want
+--   miss-tolerant lookup should use 'tryPerformBHRequest'.
+--
+-- The response is always a list (wrapped in a
+-- 'GetComponentTemplatesResponse' envelope on the wire), even when the
+-- pattern matches exactly one template. The body of each
+-- 'ComponentTemplateInfo' is decoded into a 'ComponentTemplate'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+getComponentTemplate ::
+  Maybe TemplateNamePattern ->
+  BHRequest StatusDependant [ComponentTemplateInfo]
+getComponentTemplate mPattern =
+  getComponentTemplatesResponseTemplates <$> get endpoint
+  where
+    endpoint =
+      case mPattern of
+        Nothing -> ["_component_template"]
+        Just (TemplateNamePattern pat) -> ["_component_template", pat]
 
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.

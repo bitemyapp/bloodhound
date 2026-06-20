@@ -413,6 +413,45 @@ spec = do
         Left _ -> pure ()
         Right _ -> expectationFailure "expected EsError for missing component template, got success"
 
+    it "getComponentTemplate (Just name) returns the template we PUT" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putComponentTemplate name tpl
+        infos <- performBHRequest $ getComponentTemplate (Just (TemplateNamePattern "bh-component-tpl"))
+        liftIO $ map ctiName infos `shouldBe` [name]
+        liftIO $ case infos of
+          [info] -> do
+            -- The server may normalise the inner @template@ body
+            -- (re-serialise settings, drop empty objects), so we only
+            -- assert on the typed metadata that round-trips verbatim:
+            -- @version@.
+            cpVersion (ctiComponentTemplate info) `shouldBe` cpVersion tpl
+          _ -> expectationFailure ("expected a singleton list but got " <> show infos)
+
+    it "getComponentTemplate Nothing lists templates including ours" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putComponentTemplate name tpl
+        infos <- performBHRequest $ getComponentTemplate Nothing
+        liftIO $ name `elem` map ctiName infos `shouldBe` True
+
+    it "getComponentTemplate accepts a wildcard pattern" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putComponentTemplate name tpl
+        infos <- performBHRequest $ getComponentTemplate (Just (TemplateNamePattern "bh-component-*"))
+        -- Membership rather than singleton equality: a previous,
+        -- independently-created template with the same prefix would
+        -- make a strict @[name]@ assertion flaky on a shared cluster.
+        liftIO $ name `elem` map ctiName infos `shouldBe` True
+
+    it "getComponentTemplate surfaces a non-matching pattern as an EsError (404)" $
+      withTestEnv $ do
+        result <-
+          tryPerformBHRequest $
+            getComponentTemplate (Just (TemplateNamePattern "definitely-not-a-real-component-template-xyz"))
+        liftIO $ case result of
+          Left _ -> return ()
+          Right infos ->
+            expectationFailure ("expected a 404 EsError but got " <> show infos)
+
   -- ------------------------------------------------------------------ --
   -- ComponentTemplate JSON: pure, no ES required.                       --
   -- Locks in conditional emission of optional fields (absent when       --
@@ -574,3 +613,67 @@ spec = do
       )
         { tiName = name
         }
+
+  -- ComponentTemplateInfo / GetComponentTemplatesResponse JSON:         --
+  -- pure, no ES required. Locks in the GET /_component_template         --
+  -- envelope shape:                                                     --
+  -- {"component_templates": [{"name": ..., "component_template": {...}}]} --
+  -- ------------------------------------------------------------------ --
+  describe "ComponentTemplateInfo JSON" $ do
+    let -- A representative component-template body matching the wire
+        -- format ES returns from GET /_component_template.
+        sampleBody :: ComponentTemplate
+        sampleBody =
+          ComponentTemplate
+            { cpTemplate = Nothing,
+              cpVersion = Just 7,
+              cpMeta = Nothing,
+              cpDeprecated = Nothing
+            }
+
+    it "decodes a single {name, component_template} entry" $ do
+      let payload =
+            Aeson.object
+              [ "name" Aeson..= ("component-tpl" :: T.Text),
+                "component_template" Aeson..= sampleBody
+              ]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe ComponentTemplateInfo
+      decoded
+        `shouldBe` Just
+          ( ComponentTemplateInfo
+              { ctiName = TemplateName "component-tpl",
+                ctiComponentTemplate = sampleBody
+              }
+          )
+
+    it "roundtrips a ComponentTemplateInfo" $ do
+      let info =
+            ComponentTemplateInfo
+              { ctiName = TemplateName "logs-component",
+                ctiComponentTemplate = sampleBody
+              }
+          encoded = Aeson.encode info
+          decoded = Aeson.decode' encoded :: Maybe ComponentTemplateInfo
+      decoded `shouldBe` Just info
+
+    it "decodes the full {\"component_templates\": [...]} envelope" $ do
+      let entries =
+            [ ComponentTemplateInfo
+                { ctiName = TemplateName "a",
+                  ctiComponentTemplate = sampleBody
+                },
+              ComponentTemplateInfo
+                { ctiName = TemplateName "b",
+                  ctiComponentTemplate = sampleBody
+                }
+            ]
+          envelope = GetComponentTemplatesResponse entries
+          encoded = Aeson.encode envelope
+          decoded = Aeson.decode' encoded :: Maybe GetComponentTemplatesResponse
+      decoded `shouldBe` Just envelope
+      getComponentTemplatesResponseTemplates <$> decoded `shouldBe` Just entries
+
+    it "decodes an empty envelope to an empty list" $ do
+      let encoded = Aeson.encode (Aeson.object ["component_templates" Aeson..= ([] :: [Aeson.Value])])
+          decoded = Aeson.decode' encoded :: Maybe GetComponentTemplatesResponse
+      decoded `shouldBe` Just (GetComponentTemplatesResponse [])
