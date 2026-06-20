@@ -77,3 +77,28 @@ closePointInTimeSucceededLens = lens succeeded (\x y -> x {succeeded = y})
 
 closePointInTimeNumFreedLens :: Lens' ClosePointInTimeResponse Int
 closePointInTimeNumFreedLens = lens numFreed (\x y -> x {numFreed = y})
+
+-- | Element type for the @GET /_search/point_in_time@ list-all-PITs
+-- response. The wire shape (@{\"pit_id\",\"_shards\",\"creation_time\"}@)
+-- matches 'OpenPointInTimeResponse', so 'PITInfo' is just an alias.
+type PITInfo = OpenPointInTimeResponse
+
+-- | Envelope of the @GET /_search/point_in_time@ response
+-- (@{\"pits\":[...] }@). OpenSearch does not surface @keep_alive@ in the
+-- list-all-PITs response, so each 'PITInfo' carries only the pit id
+-- (plus @_shards@ and @creation_time@).
+newtype ListPITsResponse = ListPITsResponse
+  { listPITs :: [PITInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ListPITsResponse where
+  toJSON ListPITsResponse {..} =
+    object ["pits" .= listPITs]
+
+instance FromJSON ListPITsResponse where
+  parseJSON (Object o) = ListPITsResponse <$> o .: "pits"
+  parseJSON x = typeMismatch "ListPITsResponse" x
+
+listPITsLens :: Lens' ListPITsResponse [PITInfo]
+listPITsLens = lens listPITs (\x y -> x {listPITs = y})

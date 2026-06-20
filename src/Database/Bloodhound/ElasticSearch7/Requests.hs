@@ -6,6 +6,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
   ( module Reexport,
     openPointInTime,
     closePointInTime,
+    listAllPITs,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -59,6 +60,19 @@ closePointInTime ::
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_pit"] (encode q)
+
+-- | 'listAllPITs' returns every currently-open point in time on the cluster
+-- via @GET /_pit@ (Elasticsearch >= 7.16). Each 'PITInfo' carries the PIT
+-- id and its current @keep_alive@. The wire format is identical across
+-- ES 7.16+, 8.x and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>.
+listAllPITs ::
+  BHRequest StatusDependant [PITInfo]
+listAllPITs =
+  listPITs <$> get @StatusDependant ["_pit"]
 
 -- $dataStreams
 --

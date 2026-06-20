@@ -140,12 +140,22 @@ module Database.Bloodhound.ElasticSearch9.Types
     inferenceInfoServiceSettingsLens,
     inferenceInfoTaskSettingsLens,
     inferenceInfoChunkingSettingsLens,
+
+    -- * Point in time (PIT) - list-all
+    ListPITsResponse (..),
+    PITInfo,
+    listPITsLens,
   )
 where
 
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
+import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
+  ( ListPITsResponse (..),
+    PITInfo,
+    listPITsLens,
+  )
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

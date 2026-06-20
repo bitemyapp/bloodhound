@@ -9,6 +9,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     addISMPolicy,
     openPointInTime,
     closePointInTime,
+    listAllPITs,
     neuralSearch,
     getNeuralStats,
     warmupNeuralIndex,
@@ -76,6 +77,18 @@ closePointInTime ::
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_search", "point_in_time"] (encode q)
+
+-- | 'listAllPITs' returns every currently-open point in time on the cluster
+-- via @GET /_search/point_in_time@. Each 'PITInfo' carries the pit id,
+-- the @_shards@ summary and the @creation_time@; OpenSearch does not
+-- surface @keep_alive@ in the list response.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+listAllPITs ::
+  BHRequest StatusDependant [PITInfo]
+listAllPITs =
+  listPITs <$> get @StatusDependant ["_search", "point_in_time"]
 
 -- | 'neuralSearch' executes a neural search request.
 --

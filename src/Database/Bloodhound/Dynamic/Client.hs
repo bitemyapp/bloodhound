@@ -22,6 +22,7 @@ module Database.Bloodhound.Dynamic.Client
     guessBackendType,
     withFetchedBackendType,
     pitSearch,
+    listAllPITs,
   )
 where
 
@@ -30,12 +31,14 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Versions as Versions
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
+import Database.Bloodhound.Common.Types
 import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
 import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
 import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
-import Database.Bloodhound.OpenSearch2.Types
+import Database.Bloodhound.OpenSearch2.Types (OpenPointInTimeResponse (oos2PitId))
 import qualified Database.Bloodhound.OpenSearch3.Client as ClientOS3
+import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
 import Lens.Micro (toListOf)
 import Prelude hiding (filter, head)
 
@@ -85,3 +88,47 @@ pitSearch backend indexName keepAlive search =
     SOpenSearch1 -> throwEsError $ EsError Nothing "pitSearch is not supported by OpenSearch1"
     SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName keepAlive search
     SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName keepAlive search
+
+-- | 'listAllPITs' lists every currently-open point in time on the cluster,
+-- normalizing the per-backend response into a common 'PITSummary'. The
+-- Elasticsearch backends surface both the PIT id and the configured
+-- @keep_alive@; OpenSearch surfaces only the pit id (plus @_shards@ and
+-- @creation_time@, dropped here), so 'pitSummaryKeepAlive' is 'Nothing'
+-- for OS2/OS3. OpenSearch 1 lacks a PIT API entirely and throws.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>
+-- and
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+listAllPITs ::
+  forall m backend.
+  (MonadBH m) =>
+  SBackendType backend ->
+  m [PITSummary]
+listAllPITs backend =
+  case backend of
+    SElasticSearch7 -> summarizeES <$> (unsafePerformBH @'ElasticSearch7 ClientES7.listAllPITs)
+    SElasticSearch8 -> summarizeES <$> (unsafePerformBH @'ElasticSearch8 ClientES8.listAllPITs)
+    SElasticSearch9 -> summarizeES <$> (unsafePerformBH @'ElasticSearch9 ClientES9.listAllPITs)
+    SOpenSearch1 -> throwEsError $ EsError Nothing "listAllPITs is not supported by OpenSearch1"
+    SOpenSearch2 -> summarizeOS2 <$> (unsafePerformBH @'OpenSearch2 ClientOS2.listAllPITs)
+    SOpenSearch3 -> summarizeOS3 <$> (unsafePerformBH @'OpenSearch3 ClientOS3.listAllPITs)
+
+-- | Collapse an ElasticSearch 'PointInTime' (id + keep_alive) into the
+-- backend-agnostic 'PITSummary'. The keep-alive is always 'Just' on the
+-- ES wire format.
+summarizeES :: [PointInTime] -> [PITSummary]
+summarizeES pits =
+  [PITSummary (pointInTimeId p) (Just (pointInTimeKeepAlive p)) | p <- pits]
+
+-- | Collapse an OpenSearch 2 'OpenPointInTimeResponse' into the
+-- backend-agnostic 'PITSummary'. OS does not surface @keep_alive@ in the
+-- list-all-PITs response, so it is 'Nothing'; @_shards@ and
+-- @creation_time@ are dropped.
+summarizeOS2 :: [OpenPointInTimeResponse] -> [PITSummary]
+summarizeOS2 pits = [PITSummary (oos2PitId p) Nothing | p <- pits]
+
+-- | Collapse an OpenSearch 3 'OpenPointInTimeResponse' into the
+-- backend-agnostic 'PITSummary'. Same field semantics as 'summarizeOS2'.
+summarizeOS3 :: [OS3Types.OpenPointInTimeResponse] -> [PITSummary]
+summarizeOS3 pits = [PITSummary (OS3Types.oos3PitId p) Nothing | p <- pits]

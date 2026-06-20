@@ -8,6 +8,7 @@ module Database.Bloodhound.OpenSearch2.Client
     pitSearch,
     openPointInTime,
     closePointInTime,
+    listAllPITs,
     getMLTask,
     deleteISMPolicy,
     addISMPolicy,
@@ -123,6 +124,18 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
+
+-- | 'listAllPITs' returns every currently-open point in time on the
+-- cluster via @GET /_search/point_in_time@. Each 'PITInfo' carries the
+-- pit id, the @_shards@ summary and the @creation_time@; OpenSearch does
+-- not surface @keep_alive@ in the list response.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+listAllPITs ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m [PITInfo]
+listAllPITs = performBHRequest Requests.listAllPITs
 
 -- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
 -- (model registration, deployment, training, ...). Poll this with the

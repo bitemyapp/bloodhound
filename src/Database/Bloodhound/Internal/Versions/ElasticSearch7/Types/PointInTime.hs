@@ -1,9 +1,13 @@
+{-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
+  ( PointInTime,
+  )
 
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oPitId :: Text
@@ -62,3 +66,27 @@ closePointInTimeSucceededLens = lens succeeded (\x y -> x {succeeded = y})
 
 closePointInTimeNumFreedLens :: Lens' ClosePointInTimeResponse Int
 closePointInTimeNumFreedLens = lens numFreed (\x y -> x {numFreed = y})
+
+-- | Element type for the @GET /_pit@ list-all-PITs response. The wire
+-- shape (@{\"id\",\"keep_alive\"}@) matches the common 'PointInTime', so
+-- 'PITInfo' is just an alias.
+type PITInfo = PointInTime
+
+-- | Envelope of the @GET /_pit@ response (@{\"pits\":[...] }@). The ES
+-- wire format is identical across ES 7.16+, 8.x and 9.x, so this type is
+-- defined here and re-exported by the ES8 and ES9 type modules.
+newtype ListPITsResponse = ListPITsResponse
+  { listPITs :: [PITInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ListPITsResponse where
+  toJSON ListPITsResponse {..} =
+    object ["pits" .= listPITs]
+
+instance FromJSON ListPITsResponse where
+  parseJSON (Object o) = ListPITsResponse <$> o .: "pits"
+  parseJSON x = typeMismatch "ListPITsResponse" x
+
+listPITsLens :: Lens' ListPITsResponse [PITInfo]
+listPITsLens = lens listPITs (\x y -> x {listPITs = y})
