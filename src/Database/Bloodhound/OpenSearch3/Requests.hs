@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     closePointInTime,
     neuralSearch,
     getNeuralStats,
+    warmupNeuralIndex,
     getKnnStats,
     getMLStats,
     getModel,
@@ -122,6 +123,27 @@ getNeuralStats mNodeId mStatName =
         <> foldMap (pure . unNeuralNodeId) mNodeId
         <> ["stats"]
         <> foldMap (pure . unNeuralStatName) mStatName
+
+-- | 'warmupNeuralIndex' calls the Neural Search plugin Warmup API
+-- (@POST /_plugins/_neural/warmup/{index}@). Preloads the neural models
+-- backing the supplied index into native memory on the data nodes so the
+-- first neural query against the index does not pay the model-load
+-- latency. The request body is an empty JSON object (@{}@); the response
+-- is a bare 'Acknowledged' on success.
+--
+-- The warmup is asynchronous: the ack is returned as soon as the load is
+-- scheduled, not when it completes. Poll 'getNeuralStats' to observe
+-- progress.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndex ::
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+warmupNeuralIndex indexName =
+  post endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_neural", "warmup", unIndexName indexName]
 
 -- | 'getKnnStats' calls the k-NN plugin Stats API
 -- (@GET /_plugins/_knn/[{nodeId}/]stats[/{stat}]@). Both arguments are

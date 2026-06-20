@@ -24,6 +24,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     registerModelWith,
     deployModel,
     predict,
+    warmupNeuralIndex,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -355,6 +356,31 @@ predict algo modelId body =
     endpoint =
       mkEndpoint
         ["_plugins", "_ml", "_predict", unAlgorithmName algo, unModelId modelId]
+
+-- =========================================================================
+-- Neural Search plugin
+-- =========================================================================
+
+-- | 'warmupNeuralIndex' calls the Neural Search plugin Warmup API
+-- (@POST /_plugins/_neural/warmup/{index}@). Preloads the neural models
+-- backing the supplied index into native memory on the data nodes so the
+-- first neural query against the index does not pay the model-load
+-- latency. The request body is an empty JSON object (@{}@); the response
+-- is a bare 'Acknowledged' on success.
+--
+-- The warmup is asynchronous: the ack is returned as soon as the load is
+-- scheduled, not when it completes. Use 'getNeuralStats' to observe
+-- progress.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndex ::
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+warmupNeuralIndex indexName =
+  post endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_neural", "warmup", unIndexName indexName]
 
 -- =========================================================================
 -- Async Search plugin

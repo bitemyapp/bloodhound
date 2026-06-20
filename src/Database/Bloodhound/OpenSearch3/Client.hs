@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch3.Client
     neuralSearchByIndices,
     neuralSearchByIndex,
     getNeuralStats,
+    warmupNeuralIndex,
     getKnnStats,
     getMLStats,
     getModel,
@@ -164,6 +165,21 @@ getNeuralStats ::
   Maybe NeuralStatName ->
   m (ParsedEsResponse NeuralStats)
 getNeuralStats mNodeId mStatName = performBHRequest $ Requests.getNeuralStats mNodeId mStatName
+
+-- | 'warmupNeuralIndex' preloads the neural models backing the given
+-- index into native memory on the data nodes, so the first neural query
+-- against the index does not pay the model-load latency. Maps to
+-- @POST /_plugins/_neural/warmup/{index}@ and returns 'Acknowledged' on
+-- success. The warmup is asynchronous — the ack is returned as soon as
+-- the load is scheduled; poll 'getNeuralStats' to observe progress.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndex ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m Acknowledged
+warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
 
 -- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the

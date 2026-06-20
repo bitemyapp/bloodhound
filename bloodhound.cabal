@@ -209,6 +209,7 @@ test-suite bloodhound-tests
       Test.NeuralQuerySpec
       Test.NeuralSparseQuerySpec
       Test.NeuralStatsSpec
+      Test.NeuralWarmupSpec
       Test.NodesSpec
       Test.OSAsyncSearchSpec
       Test.PointInTimeSpec

@@ -20,6 +20,7 @@ module Database.Bloodhound.OpenSearch1.Client
     registerModelWith,
     deployModel,
     predict,
+    warmupNeuralIndex,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -208,6 +209,21 @@ predict ::
   Value ->
   m (ParsedEsResponse Value)
 predict algo modelId body = performBHRequest $ Requests.predict algo modelId body
+
+-- | 'warmupNeuralIndex' preloads the neural models backing the given
+-- index into native memory on the data nodes, so the first neural query
+-- against the index does not pay the model-load latency. Maps to
+-- @POST /_plugins/_neural/warmup/{index}@ and returns 'Acknowledged' on
+-- success. The warmup is asynchronous — the ack is returned as soon as
+-- the load is scheduled.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndex ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  IndexName ->
+  m Acknowledged
+warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
 
 -- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
 -- (model registration, deployment, training, ...). Poll this with the
