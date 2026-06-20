@@ -8,6 +8,9 @@ module Database.Bloodhound.ElasticSearch9.Requests
     openPointInTime,
     closePointInTime,
     esql,
+    esqlAsync,
+    getAsyncESQL,
+    deleteAsyncESQL,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -17,6 +20,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
 where
 
 import Data.Aeson
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
@@ -88,6 +92,40 @@ esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
 esql = Requests8.esql
+
+-- | 'esqlAsync' builds the 'BHRequest' for the async ES|QL
+-- @POST /_query\/async@ endpoint on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsync ::
+  AsyncESQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+esqlAsync = Requests8.esqlAsync
+
+-- | 'getAsyncESQL' builds the 'BHRequest' for
+-- @GET /_query\/async\/{id}@ on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQL ::
+  AsyncESQLId ->
+  Maybe Text ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+getAsyncESQL = Requests8.getAsyncESQL
+
+-- | 'deleteAsyncESQL' builds the 'BHRequest' for
+-- @DELETE /_query\/async\/{id}@ on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+deleteAsyncESQL ::
+  AsyncESQLId ->
+  BHRequest StatusIndependant Acknowledged
+deleteAsyncESQL = Requests8.deleteAsyncESQL
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The wire

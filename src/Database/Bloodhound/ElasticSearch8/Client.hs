@@ -7,6 +7,9 @@ module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
     eqlSearch,
+    esqlAsync,
+    getAsyncESQL,
+    deleteAsyncESQL,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -27,6 +30,7 @@ where
 
 import Control.Monad
 import Data.Aeson
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
@@ -148,6 +152,47 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests8.esql
+
+-- | 'esqlAsync' submits a long-running ES|QL query via @POST /_query/async@
+-- (Elasticsearch 8.11+). The 'AsyncESQLRequest' carries both the base
+-- query and the async-only body parameters (@wait_for_completion_timeout@,
+-- @keep_alive@, @keep_on_completion@, ...). Construct one with
+-- 'mkAsyncESQLRequest' from a plain 'ESQLRequest', then populate the
+-- async fields via their lenses. Poll the returned id with 'getAsyncESQL'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsync ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLRequest ->
+  m (ParsedEsResponse AsyncESQLResult)
+esqlAsync = performBHRequest . Requests8.esqlAsync
+
+-- | 'getAsyncESQL' polls an async ES|QL query by id, returning its current
+-- state and (partial or final) results. Maps to
+-- @GET /_query/async/{id}@. The optional 'Text' sets
+-- @wait_for_completion_timeout@ as a duration-string query parameter
+-- (e.g. @"5s"@).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQL ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLId ->
+  Maybe Text ->
+  m (ParsedEsResponse AsyncESQLResult)
+getAsyncESQL = (performBHRequest .) . Requests8.getAsyncESQL
+
+-- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id.
+-- Maps to @DELETE /_query/async/{id}@ and returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+deleteAsyncESQL ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLId ->
+  m Acknowledged
+deleteAsyncESQL = performBHRequest . Requests8.deleteAsyncESQL
 
 -- | 'putInferenceEndpoint' creates or updates an inference endpoint via
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).

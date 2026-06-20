@@ -11,6 +11,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     closePointInTime,
     esql,
     eqlSearch,
+    esqlAsync,
+    getAsyncESQL,
+    deleteAsyncESQL,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -29,6 +32,7 @@ where
 
 import Control.Monad
 import Data.Aeson
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
@@ -143,6 +147,42 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests9.eqlSearch indexName req
+
+-- | 'esqlAsync' submits a long-running ES|QL query via @POST /_query/async@
+-- on Elasticsearch 9. The wire format is identical to ES8. See
+-- "Database.Bloodhound.ElasticSearch8.Client"#esqlAsync for details.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsync ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLRequest ->
+  m (ParsedEsResponse AsyncESQLResult)
+esqlAsync = performBHRequest . Requests9.esqlAsync
+
+-- | 'getAsyncESQL' polls an async ES|QL query by id on Elasticsearch 9.
+-- The wire format is identical to ES8. See
+-- "Database.Bloodhound.ElasticSearch8.Client"#getAsyncESQL for details.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQL ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLId ->
+  Maybe Text ->
+  m (ParsedEsResponse AsyncESQLResult)
+getAsyncESQL = (performBHRequest .) . Requests9.getAsyncESQL
+
+-- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id
+-- on Elasticsearch 9. The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+deleteAsyncESQL ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLId ->
+  m Acknowledged
+deleteAsyncESQL = performBHRequest . Requests9.deleteAsyncESQL
 
 -- | 'putInferenceEndpoint' creates or updates an inference endpoint via
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The

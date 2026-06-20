@@ -5,6 +5,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
   ( ESQLRequest (..),
     ESQLResult (..),
     ESQLColumn (..),
+    AsyncESQLRequest (..),
+    mkAsyncESQLRequest,
+    AsyncESQLId (..),
+    AsyncESQLResult (..),
     esqlQueryLens,
     esqlLocaleLens,
     esqlTimeZoneLens,
@@ -18,9 +22,30 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     esqlTotalRowsLens,
     esqlColumnNameLens,
     esqlColumnTypeLens,
+    asyncESQLRequestBaseLens,
+    asyncESQLRequestWaitForCompletionTimeoutLens,
+    asyncESQLRequestKeepAliveLens,
+    asyncESQLRequestKeepOnCompletionLens,
+    asyncESQLRequestColumnarLens,
+    asyncESQLRequestProfileLens,
+    asyncESQLRequestIncludeCcsMetadataLens,
+    asyncESQLIdLens,
+    asyncESQLResultIdLens,
+    asyncESQLResultIsRunningLens,
+    asyncESQLResultIsPartialLens,
+    asyncESQLResultStartTimeInMillisLens,
+    asyncESQLResultExpirationTimeInMillisLens,
+    asyncESQLResultCompletionTimeInMillisLens,
+    asyncESQLResultTookLens,
+    asyncESQLResultDocumentsFoundLens,
+    asyncESQLResultValuesLoadedLens,
+    asyncESQLResultColumnsLens,
+    asyncESQLResultValuesLens,
   )
 where
 
+import Data.Aeson.KeyMap (union)
+import qualified Data.Aeson.KeyMap as KM
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 
@@ -161,3 +186,235 @@ esqlTookLens = lens esqlTook (\x y -> x {esqlTook = y})
 
 esqlTotalRowsLens :: Lens' ESQLResult (Maybe Int)
 esqlTotalRowsLens = lens esqlTotalRows (\x y -> x {esqlTotalRows = y})
+
+-- | Request body for the async ES|QL @POST /_query/async@ API
+-- (Elasticsearch 8.11+, identical wire format in ES9).
+--
+-- Wraps a regular 'ESQLRequest' with the async-only body parameters ES
+-- accepts on this endpoint. The synchronous @POST /_query@ endpoint
+-- rejects these keys, which is why they live here rather than on
+-- 'ESQLRequest' itself.
+--
+-- * @wait_for_completion_timeout@ — duration string (e.g. @"5s"@) the
+--   server waits before either returning the completed result or
+--   deferring and returning only an 'AsyncESQLId' to poll. 'Nothing'
+--   uses the server default (currently @1s@).
+-- * @keep_alive@ — duration string (e.g. @"10d"@) controlling how long
+--   the stored result remains retrievable after the query completes.
+--   'Nothing' uses the server default (currently 5 days).
+-- * @keep_on_completion@ — when @'Just' 'True'@ the result is stored
+--   even if the query finished synchronously within
+--   @wait_for_completion_timeout@.
+-- * @columnar@ — request columnar rather than row-oriented @values@.
+-- * @profile@ — when @'Just' 'True'@ the response carries a @profile@
+--   object (returned as an opaque aeson 'Value' via
+--   'asyncESQLResultProfile').
+-- * @include_ccs_metadata@ — include cross-cluster search metadata in
+--   the response when applicable.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+data AsyncESQLRequest = AsyncESQLRequest
+  { asyncESQLRequestBase :: ESQLRequest,
+    asyncESQLRequestWaitForCompletionTimeout :: Maybe Text,
+    asyncESQLRequestKeepAlive :: Maybe Text,
+    asyncESQLRequestKeepOnCompletion :: Maybe Bool,
+    asyncESQLRequestColumnar :: Maybe Bool,
+    asyncESQLRequestProfile :: Maybe Bool,
+    asyncESQLRequestIncludeCcsMetadata :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | Smart constructor that promotes a plain 'ESQLRequest' to an
+-- 'AsyncESQLRequest' with every async-only field defaulted to
+-- 'Nothing' (use the record-update syntax or the @*@Lens setters to
+-- populate them).
+mkAsyncESQLRequest :: ESQLRequest -> AsyncESQLRequest
+mkAsyncESQLRequest base =
+  AsyncESQLRequest
+    { asyncESQLRequestBase = base,
+      asyncESQLRequestWaitForCompletionTimeout = Nothing,
+      asyncESQLRequestKeepAlive = Nothing,
+      asyncESQLRequestKeepOnCompletion = Nothing,
+      asyncESQLRequestColumnar = Nothing,
+      asyncESQLRequestProfile = Nothing,
+      asyncESQLRequestIncludeCcsMetadata = Nothing
+    }
+
+instance ToJSON AsyncESQLRequest where
+  toJSON areq =
+    case toJSON (asyncESQLRequestBase areq) of
+      Object baseObj -> Object (baseObj `union` asyncFields)
+      other -> other
+    where
+      asyncFields =
+        omitNullsKeyMap
+          [ "wait_for_completion_timeout" .= asyncESQLRequestWaitForCompletionTimeout areq,
+            "keep_alive" .= asyncESQLRequestKeepAlive areq,
+            "keep_on_completion" .= asyncESQLRequestKeepOnCompletion areq,
+            "columnar" .= asyncESQLRequestColumnar areq,
+            "profile" .= asyncESQLRequestProfile areq,
+            "include_ccs_metadata" .= asyncESQLRequestIncludeCcsMetadata areq
+          ]
+
+instance FromJSON AsyncESQLRequest where
+  parseJSON (Object o) =
+    AsyncESQLRequest
+      <$> parseJSON (Object o)
+      <*> o .:? "wait_for_completion_timeout"
+      <*> o .:? "keep_alive"
+      <*> o .:? "keep_on_completion"
+      <*> o .:? "columnar"
+      <*> o .:? "profile"
+      <*> o .:? "include_ccs_metadata"
+  parseJSON x = typeMismatch "AsyncESQLRequest" x
+
+asyncESQLRequestBaseLens :: Lens' AsyncESQLRequest ESQLRequest
+asyncESQLRequestBaseLens =
+  lens asyncESQLRequestBase (\x y -> x {asyncESQLRequestBase = y})
+
+asyncESQLRequestWaitForCompletionTimeoutLens :: Lens' AsyncESQLRequest (Maybe Text)
+asyncESQLRequestWaitForCompletionTimeoutLens =
+  lens
+    asyncESQLRequestWaitForCompletionTimeout
+    (\x y -> x {asyncESQLRequestWaitForCompletionTimeout = y})
+
+asyncESQLRequestKeepAliveLens :: Lens' AsyncESQLRequest (Maybe Text)
+asyncESQLRequestKeepAliveLens =
+  lens asyncESQLRequestKeepAlive (\x y -> x {asyncESQLRequestKeepAlive = y})
+
+asyncESQLRequestKeepOnCompletionLens :: Lens' AsyncESQLRequest (Maybe Bool)
+asyncESQLRequestKeepOnCompletionLens =
+  lens asyncESQLRequestKeepOnCompletion (\x y -> x {asyncESQLRequestKeepOnCompletion = y})
+
+asyncESQLRequestColumnarLens :: Lens' AsyncESQLRequest (Maybe Bool)
+asyncESQLRequestColumnarLens =
+  lens asyncESQLRequestColumnar (\x y -> x {asyncESQLRequestColumnar = y})
+
+asyncESQLRequestProfileLens :: Lens' AsyncESQLRequest (Maybe Bool)
+asyncESQLRequestProfileLens =
+  lens asyncESQLRequestProfile (\x y -> x {asyncESQLRequestProfile = y})
+
+asyncESQLRequestIncludeCcsMetadataLens :: Lens' AsyncESQLRequest (Maybe Bool)
+asyncESQLRequestIncludeCcsMetadataLens =
+  lens
+    asyncESQLRequestIncludeCcsMetadata
+    (\x y -> x {asyncESQLRequestIncludeCcsMetadata = y})
+
+-- | Identifies an async ES|QL query in the @\/_query\/async\/{id}@ URL
+-- path. Wraps 'Text' so it round-trips through JSON as a bare string.
+newtype AsyncESQLId = AsyncESQLId {unAsyncESQLId :: Text}
+  deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+asyncESQLIdLens :: Lens' AsyncESQLId Text
+asyncESQLIdLens = lens unAsyncESQLId (\x y -> x {unAsyncESQLId = y})
+
+-- | Response shape for the async ES|QL API
+-- (@POST \/_query\/async@ and @GET \/_query\/async\/{id}@). The same record
+-- covers both the submission and the polling responses because ES uses a
+-- single wire shape — only field presence differs.
+--
+-- While the query is still running @asyncESQLResultIsRunning@ is @True@,
+-- @asyncESQLResultColumns@\/@asyncESQLResultValues@ are empty (or absent),
+-- and @asyncESQLResultCompletionTimeInMillis@ is absent. The
+-- @asyncESQLResultId@ is present only when ES deferred the result (because
+-- @wait_for_completion_timeout@ elapsed before completion); a synchronous
+-- completion within the timeout omits it.
+--
+-- Field set verified against an Elasticsearch 9.3 backend: @id@,
+-- @is_running@, @is_partial@, @took@, @start_time_in_millis@,
+-- @expiration_time_in_millis@, @completion_time_in_millis@,
+-- @documents_found@, @values_loaded@, @columns@, @values@ and (when
+-- requested) @profile@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+data AsyncESQLResult = AsyncESQLResult
+  { asyncESQLResultId :: Maybe AsyncESQLId,
+    asyncESQLResultIsRunning :: Bool,
+    asyncESQLResultIsPartial :: Bool,
+    asyncESQLResultStartTimeInMillis :: Maybe Int,
+    asyncESQLResultExpirationTimeInMillis :: Maybe Int,
+    asyncESQLResultCompletionTimeInMillis :: Maybe Int,
+    asyncESQLResultTook :: Maybe Int,
+    asyncESQLResultDocumentsFound :: Maybe Int,
+    asyncESQLResultValuesLoaded :: Maybe Int,
+    asyncESQLResultColumns :: Maybe [ESQLColumn],
+    asyncESQLResultValues :: Maybe [[Value]],
+    asyncESQLResultProfile :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AsyncESQLResult where
+  parseJSON = withObject "AsyncESQLResult" $ \v ->
+    AsyncESQLResult
+      <$> v .:? "id"
+      <*> v .:? "is_running" .!= False
+      <*> v .:? "is_partial" .!= True
+      <*> v .:? "start_time_in_millis"
+      <*> v .:? "expiration_time_in_millis"
+      <*> v .:? "completion_time_in_millis"
+      <*> v .:? "took"
+      <*> v .:? "documents_found"
+      <*> v .:? "values_loaded"
+      <*> v .:? "columns"
+      <*> v .:? "values"
+      <*> v .:? "profile"
+
+-- Note: no 'ToJSON' instance, by precedent with 'AsyncSearchResult' —
+-- response types are decode-only. 'AsyncESQLId' (a path-wrapping newtype)
+-- does round-trip.
+
+asyncESQLResultIdLens :: Lens' AsyncESQLResult (Maybe AsyncESQLId)
+asyncESQLResultIdLens =
+  lens asyncESQLResultId (\x y -> x {asyncESQLResultId = y})
+
+asyncESQLResultIsRunningLens :: Lens' AsyncESQLResult Bool
+asyncESQLResultIsRunningLens =
+  lens asyncESQLResultIsRunning (\x y -> x {asyncESQLResultIsRunning = y})
+
+asyncESQLResultIsPartialLens :: Lens' AsyncESQLResult Bool
+asyncESQLResultIsPartialLens =
+  lens asyncESQLResultIsPartial (\x y -> x {asyncESQLResultIsPartial = y})
+
+asyncESQLResultStartTimeInMillisLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultStartTimeInMillisLens =
+  lens asyncESQLResultStartTimeInMillis (\x y -> x {asyncESQLResultStartTimeInMillis = y})
+
+asyncESQLResultExpirationTimeInMillisLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultExpirationTimeInMillisLens =
+  lens asyncESQLResultExpirationTimeInMillis (\x y -> x {asyncESQLResultExpirationTimeInMillis = y})
+
+asyncESQLResultCompletionTimeInMillisLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultCompletionTimeInMillisLens =
+  lens asyncESQLResultCompletionTimeInMillis (\x y -> x {asyncESQLResultCompletionTimeInMillis = y})
+
+asyncESQLResultTookLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultTookLens =
+  lens asyncESQLResultTook (\x y -> x {asyncESQLResultTook = y})
+
+asyncESQLResultDocumentsFoundLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultDocumentsFoundLens =
+  lens asyncESQLResultDocumentsFound (\x y -> x {asyncESQLResultDocumentsFound = y})
+
+asyncESQLResultValuesLoadedLens :: Lens' AsyncESQLResult (Maybe Int)
+asyncESQLResultValuesLoadedLens =
+  lens asyncESQLResultValuesLoaded (\x y -> x {asyncESQLResultValuesLoaded = y})
+
+asyncESQLResultColumnsLens :: Lens' AsyncESQLResult (Maybe [ESQLColumn])
+asyncESQLResultColumnsLens =
+  lens asyncESQLResultColumns (\x y -> x {asyncESQLResultColumns = y})
+
+asyncESQLResultValuesLens :: Lens' AsyncESQLResult (Maybe [[Value]])
+asyncESQLResultValuesLens =
+  lens asyncESQLResultValues (\x y -> x {asyncESQLResultValues = y})
+
+-- | Build a 'KM.KeyMap' from a list of @(key, value)@ pairs, dropping
+-- entries whose value encodes to JSON @null@. Mirrors the behaviour of
+-- 'omitNulls' but returns a 'KM.KeyMap' so it can be 'union'ed with the
+-- base 'ESQLRequest' object when encoding an 'AsyncESQLRequest'.
+omitNullsKeyMap :: [(Key, Value)] -> KM.KeyMap Value
+omitNullsKeyMap = foldr go mempty
+  where
+    go (_, Null) acc = acc
+    go (k, v) acc = KM.insert k v acc

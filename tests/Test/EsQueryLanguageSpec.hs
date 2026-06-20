@@ -146,3 +146,215 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
               -- Canned tweet is `user = "bitemyapp"`; assert it appears in the rows
               let flattened = concat values
               flattened `shouldContain` [String "bitemyapp"]
+
+  describe "Async ES|QL API (POST/GET/DELETE /_query/async)" $ do
+    describe "AsyncESQLId JSON" $ do
+      it "round-trips as a bare JSON string" $ do
+        let i = ES8Types.AsyncESQLId "FmRleEct"
+        decode (encode i) `shouldBe` Just i
+        encode i `shouldBe` "\"FmRleEct\""
+
+    describe "AsyncESQLRequest JSON" $ do
+      it "merges async-only fields onto the base ESQLRequest body" $ do
+        let base =
+              ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
+            areq =
+              (ES8Types.mkAsyncESQLRequest base)
+                { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                  ES8Types.asyncESQLRequestKeepAlive = Just "10d",
+                  ES8Types.asyncESQLRequestKeepOnCompletion = Just True
+                }
+            json = encode areq
+        json `shouldSatisfy` hasKey "query"
+        json `shouldSatisfy` hasKey "wait_for_completion_timeout"
+        json `shouldSatisfy` hasKey "keep_alive"
+        json `shouldSatisfy` hasKey "keep_on_completion"
+
+      it "omits async fields when they are Nothing" $ do
+        let base =
+              ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
+            areq = ES8Types.mkAsyncESQLRequest base
+            json = encode areq
+        json `shouldNotSatisfy` hasKey "wait_for_completion_timeout"
+        json `shouldNotSatisfy` hasKey "keep_alive"
+        json `shouldNotSatisfy` hasKey "keep_on_completion"
+
+      it "round-trips a fully-populated AsyncESQLRequest" $ do
+        let base =
+              ES8Types.ESQLRequest
+                { esqlQuery = "FROM logs | LIMIT 10",
+                  esqlLocale = Just "en-US",
+                  esqlTimeZone = Just "UTC",
+                  esqlFieldMultiValueLeniency = Just True,
+                  esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
+                  esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
+                }
+            areq =
+              (ES8Types.mkAsyncESQLRequest base)
+                { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                  ES8Types.asyncESQLRequestKeepAlive = Just "10d",
+                  ES8Types.asyncESQLRequestKeepOnCompletion = Just True,
+                  ES8Types.asyncESQLRequestColumnar = Just True,
+                  ES8Types.asyncESQLRequestProfile = Just True,
+                  ES8Types.asyncESQLRequestIncludeCcsMetadata = Just True
+                }
+        decode (encode areq) `shouldBe` Just areq
+
+    describe "AsyncESQLResult JSON" $ do
+      it "decodes a deferred submission (id present, query still running)" $ do
+        let raw =
+              LBS.pack
+                "{\"id\":\"FmRleEct\",\"is_running\":true,\"documents_found\":0,\"values_loaded\":0,\"start_time_in_millis\":1700000000000,\"expiration_time_in_millis\":1700000060000,\"columns\":[],\"values\":[]}"
+            Just result = decode raw
+        ES8Types.asyncESQLResultId result
+          `shouldBe` Just (ES8Types.AsyncESQLId "FmRleEct")
+        ES8Types.asyncESQLResultIsRunning result `shouldBe` True
+        ES8Types.asyncESQLResultStartTimeInMillis result `shouldBe` Just 1700000000000
+        ES8Types.asyncESQLResultExpirationTimeInMillis result `shouldBe` Just 1700000060000
+        ES8Types.asyncESQLResultDocumentsFound result `shouldBe` Just 0
+        ES8Types.asyncESQLResultValuesLoaded result `shouldBe` Just 0
+        ES8Types.asyncESQLResultCompletionTimeInMillis result `shouldSatisfy` isNothing
+
+      it "decodes a completed result with columns, values, completion_time and counters" $ do
+        let raw =
+              LBS.pack
+                "{\"id\":\"FmRleEct\",\"is_running\":false,\"is_partial\":false,\"completion_time_in_millis\":1700000010000,\"took\":42,\"documents_found\":2,\"values_loaded\":4,\"start_time_in_millis\":1700000000000,\"expiration_time_in_millis\":1700000060000,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"}],\"values\":[[\"alice\"]]}"
+            Just result = decode raw
+        ES8Types.asyncESQLResultIsRunning result `shouldBe` False
+        ES8Types.asyncESQLResultIsPartial result `shouldBe` False
+        ES8Types.asyncESQLResultCompletionTimeInMillis result `shouldBe` Just 1700000010000
+        ES8Types.asyncESQLResultTook result `shouldBe` Just 42
+        ES8Types.asyncESQLResultDocumentsFound result `shouldBe` Just 2
+        ES8Types.asyncESQLResultValuesLoaded result `shouldBe` Just 4
+        ES8Types.asyncESQLResultColumns result
+          `shouldBe` Just [ES8Types.ESQLColumn "user" "keyword"]
+        ES8Types.asyncESQLResultValues result `shouldBe` Just [[String "alice"]]
+
+      it "decodes a wait_for_completion_timeout synchronous-completion response (no id)" $ do
+        let raw =
+              LBS.pack
+                "{\"is_running\":false,\"is_partial\":false,\"completion_time_in_millis\":1700000010000,\"took\":7,\"documents_found\":1,\"values_loaded\":1,\"start_time_in_millis\":1700000000000,\"expiration_time_in_millis\":1700000060000,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"}],\"values\":[[\"bob\"]]}"
+            Just result = decode raw
+        ES8Types.asyncESQLResultId result `shouldSatisfy` isNothing
+        ES8Types.asyncESQLResultIsRunning result `shouldBe` False
+        ES8Types.asyncESQLResultValues result `shouldBe` Just [[String "bob"]]
+
+      it "decodes a profile section when one is attached" $ do
+        let raw =
+              LBS.pack
+                "{\"is_running\":false,\"is_partial\":false,\"took\":1,\"columns\":[],\"values\":[],\"profile\":{\"query\":{\"took_millis\":1}}}"
+            Just result = decode raw
+        ES8Types.asyncESQLResultProfile result
+          `shouldSatisfy` (isJust :: Maybe Value -> Bool)
+
+      it "defaults is_running to False and is_partial to True when keys are absent" $ do
+        let raw = LBS.pack "{\"id\":\"Fm_==_RxD_123\"}"
+            Just result = decode raw
+        ES8Types.asyncESQLResultIsRunning result `shouldBe` False
+        ES8Types.asyncESQLResultIsPartial result `shouldBe` True
+
+      it "rejects malformed input (non-object)" $
+        decode (LBS.pack "[1,2,3]") `shouldSatisfy` (isNothing :: Maybe ES8Types.AsyncESQLResult -> Bool)
+
+    describe "endpoint shape" $ do
+      it "esqlAsync POSTs to /_query/async with no query string (params go in the body)" $ do
+        let req =
+              RequestsES8.esqlAsync $
+                ES8Types.mkAsyncESQLRequest $
+                  ES8Types.ESQLRequest "FROM x" Nothing Nothing Nothing Nothing Nothing
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async"]
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+      it "esqlAsync embeds wait_for_completion_timeout in the body when set" $ do
+        let areq =
+              ( ES8Types.mkAsyncESQLRequest $
+                  ES8Types.ESQLRequest "FROM x" Nothing Nothing Nothing Nothing Nothing
+              )
+                { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s"
+                }
+            req = RequestsES8.esqlAsync areq
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async"]
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+        let Just bodyBytes = bhRequestBody req
+        hasKey "wait_for_completion_timeout" bodyBytes `shouldBe` True
+
+      it "esqlAsync embeds the query field in the body" $ do
+        let req =
+              RequestsES8.esqlAsync $
+                ES8Types.mkAsyncESQLRequest $
+                  ES8Types.ESQLRequest "FROM x | LIMIT 1" Nothing Nothing Nothing Nothing Nothing
+        let Just bodyBytes = bhRequestBody req
+        hasKey "query" bodyBytes `shouldBe` True
+
+      it "getAsyncESQL GETs /_query/async/{id} with no query when timeout is Nothing" $ do
+        let req = RequestsES8.getAsyncESQL (ES8Types.AsyncESQLId "Fm_==_RxD_123") Nothing
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "Fm_==_RxD_123"]
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+      it "getAsyncESQL forwards wait_for_completion_timeout as a query string" $ do
+        let req = RequestsES8.getAsyncESQL (ES8Types.AsyncESQLId "abc") (Just "5s")
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "abc"]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+      it "deleteAsyncESQL DELETEs /_query/async/{id} with no query" $ do
+        let req = RequestsES8.deleteAsyncESQL (ES8Types.AsyncESQLId "FmRleEct")
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "FmRleEct"]
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    describe "live integration (requires ES8+ backend)" $
+      backendSpecific [ElasticSearch8, ElasticSearch9] $ do
+        it "submit→poll→delete round-trip returns rows from an indexed document" $
+          withTestEnv $ do
+            _ <- insertData
+            backend <- liftIO detectBackendType
+            let base =
+                  ES8Types.ESQLRequest
+                    ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
+                    Nothing
+                    Nothing
+                    Nothing
+                    Nothing
+                    Nothing
+                -- wait_for_completion_timeout=5s + keep_on_completion=true so
+                -- the POST returns a completed result *and* stores it under
+                -- an id we can poll and delete.
+                areq =
+                  (ES8Types.mkAsyncESQLRequest base)
+                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                      ES8Types.asyncESQLRequestKeepOnCompletion = Just True
+                    }
+            submitted <-
+              if backend == Just ElasticSearch9
+                then ClientES9.esqlAsync areq
+                else ClientES8.esqlAsync areq
+            case submitted of
+              Left e ->
+                liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
+              Right sub -> do
+                liftIO $ ES8Types.asyncESQLResultIsRunning sub `shouldBe` False
+                case ES8Types.asyncESQLResultId sub of
+                  Nothing ->
+                    -- Server completed synchronously but did not retain the
+                    -- result (no keep_on_completion in this branch). Nothing
+                    -- to poll or delete; assert the rows were returned.
+                    liftIO $
+                      ES8Types.asyncESQLResultValues sub
+                        `shouldSatisfy` (isJust :: Maybe [[Value]] -> Bool)
+                  Just asyncId -> do
+                    polled <-
+                      if backend == Just ElasticSearch9
+                        then ClientES9.getAsyncESQL asyncId (Just "5s")
+                        else ClientES8.getAsyncESQL asyncId (Just "5s")
+                    liftIO $
+                      case polled of
+                        Left e ->
+                          expectationFailure $ "getAsyncESQL failed: " <> show e
+                        Right polledRes -> do
+                          ES8Types.asyncESQLResultIsRunning polledRes `shouldBe` False
+                          ES8Types.asyncESQLResultColumns polledRes `shouldSatisfy` isJust
+                    del <-
+                      if backend == Just ElasticSearch9
+                        then ClientES9.deleteAsyncESQL asyncId
+                        else ClientES8.deleteAsyncESQL asyncId
+                    liftIO $ del `shouldBe` Acknowledged True

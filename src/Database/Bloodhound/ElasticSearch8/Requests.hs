@@ -1,9 +1,13 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
 
 module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
     esql,
+    esqlAsync,
+    getAsyncESQL,
+    deleteAsyncESQL,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -13,6 +17,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
 where
 
 import Data.Aeson (FromJSON, encode)
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
@@ -33,6 +38,65 @@ esql req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_query"]
+
+-- | 'esqlAsync' builds the 'BHRequest' for the async ES|QL
+-- @POST /_query\/async@ endpoint (Elasticsearch 8.11+, identical wire
+-- format in ES9). The body is the encoded 'AsyncESQLRequest' — unlike
+-- async search, ES|QL async carries @wait_for_completion_timeout@,
+-- @keep_alive@, @keep_on_completion@, etc. as JSON body fields, /not/
+-- as query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsync ::
+  AsyncESQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+esqlAsync req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_query", "async"]
+
+-- | 'getAsyncESQL' builds the 'BHRequest' for
+-- @GET /_query\/async\/{id}@ — polling the state and (partial or final)
+-- results of an async ES|QL query. The optional 'Text' sets
+-- @wait_for_completion_timeout@ as a query parameter (duration string
+-- such as @"5s"@); 'Nothing' uses the server default (return immediately
+-- with the current state).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQL ::
+  AsyncESQLId ->
+  Maybe Text ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+getAsyncESQL (AsyncESQLId searchId) mTimeout =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_query", "async", searchId]
+        `withQueries` waitForCompletionTimeoutQuery mTimeout
+
+-- | 'deleteAsyncESQL' builds the 'BHRequest' for
+-- @DELETE /_query\/async\/{id}@ — deleting an async ES|QL result and its
+-- context. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+deleteAsyncESQL ::
+  AsyncESQLId ->
+  BHRequest StatusIndependant Acknowledged
+deleteAsyncESQL (AsyncESQLId searchId) =
+  delete (mkEndpoint ["_query", "async", searchId])
+
+-- | Render the @wait_for_completion_timeout@ query parameter used by
+-- @GET /_query\/async\/{id}@. 'Nothing' omits the parameter entirely,
+-- letting Elasticsearch apply its own default.
+waitForCompletionTimeoutQuery :: Maybe Text -> [(Text, Maybe Text)]
+waitForCompletionTimeoutQuery = \case
+  Nothing -> []
+  Just t -> [("wait_for_completion_timeout", Just t)]
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
