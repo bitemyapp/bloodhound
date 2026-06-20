@@ -349,6 +349,20 @@ spec = do
         resp <- performBHRequest $ putComponentTemplate name tpl
         liftIO $ resp `shouldBe` Acknowledged True
 
+    it "deleteComponentTemplate returns Acknowledged True for an existing template" $
+      withTestEnv $ do
+        _ <- performBHRequest $ putComponentTemplate name tpl
+        resp <- performBHRequest $ deleteComponentTemplate name
+        liftIO $ resp `shouldBe` Acknowledged True
+
+    it "deleteComponentTemplate on a missing template yields EsError" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ deleteComponentTemplate (TemplateName "bh-component-tpl-missing-04f-2-17-8"))
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing component template, got success"
+
   -- ------------------------------------------------------------------ --
   -- ComponentTemplate JSON: pure, no ES required.                       --
   -- Locks in conditional emission of optional fields (absent when       --
