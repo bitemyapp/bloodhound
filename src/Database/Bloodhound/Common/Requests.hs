@@ -110,7 +110,9 @@ module Database.Bloodhound.Common.Requests
     searchAll,
     searchAllWith,
     multiSearch,
+    multiSearchWith,
     multiSearchByIndex,
+    multiSearchByIndexWith,
     searchByIndex,
     searchByIndexWith,
     searchByIndices,
@@ -1934,7 +1936,8 @@ searchOptionsParams SearchOptions {..} st =
         boolParam "ccs_minimize_roundtrips" <$> soCcsMinimizeRoundtrips,
         boolParam "allow_partial_search_results" <$> soAllowPartialSearchResults,
         intParam "pre_filter_shard_size" <$> soPreFilterShardSize,
-        ("cancel_after_time_interval",) . Just . renderDuration <$> soCancelAfterTimeInterval
+        ("cancel_after_time_interval",) . Just . renderDuration <$> soCancelAfterTimeInterval,
+        intParam "max_concurrent_searches" <$> soMaxConcurrentSearches
       ]
   where
     -- 'SearchTypeQueryThenFetch' is the server default, so omit it to
@@ -2010,46 +2013,84 @@ searchByIndicesWith ixs opts =
   where
     renderedIxs = T.intercalate (T.singleton ',') (map unIndexName (toList ixs))
 
-encodeMultiSearch :: NonEmpty MultiSearchItem -> L.ByteString
-encodeMultiSearch items = toLazyByteString result
-  where
-    result = mappend encodedItems (byteString "\n")
-    encodedItems = foldr encodeItem mempty items
-    encodeItem :: MultiSearchItem -> Builder -> Builder
-    encodeItem item acc =
-      acc
-        <> lazyByteString (encode (header item))
-        <> byteString "\n"
-        <> lazyByteString (encode (multiSearchItemSearch item))
-        <> byteString "\n"
-    header item = case multiSearchItemIndex item of
-      -- See MultiSearch.hs ToJSON note: flat index string, not nested object.
-      Just idx -> object ["index" .= idx]
-      Nothing -> object []
-
 dispatchMultiSearch ::
   (FromJSON a) =>
   Endpoint ->
+  SearchOptions ->
   NonEmpty MultiSearchItem ->
   BHRequest StatusDependant (MultiSearchResponse a)
-dispatchMultiSearch endpoint items =
-  post endpoint (encodeMultiSearch items)
+dispatchMultiSearch endpoint opts items =
+  post endpoint' (encodeMultiSearchItems items)
+  where
+    -- The URI-level @search_type@ parameter is omitted by
+    -- 'searchOptionsParams' under 'SearchTypeQueryThenFetch' (the server
+    -- default). Per-item @search_type@ in 'multiSearchItemSearchType'
+    -- overrides the URI level for that sub-request.
+    endpoint' = endpoint `withQueries` searchOptionsParams opts SearchTypeQueryThenFetch
 
+-- | 'multiSearch' performs a multi-search request against @_msearch@ with
+-- 'defaultSearchOptions', preserving the legacy wire shape (no URI
+-- parameters beyond what the server applies by default).
 multiSearch ::
   (FromJSON a) =>
   NonEmpty MultiSearchItem ->
   BHRequest StatusDependant (MultiSearchResponse a)
-multiSearch = dispatchMultiSearch ["_msearch"]
+multiSearch = multiSearchWith defaultSearchOptions
 
+-- | 'multiSearchWith' is a variant of 'multiSearch' that accepts a
+-- 'SearchOptions' record carrying URI-level parameters
+-- (@max_concurrent_searches@, @typed_keys@, @pre_filter_shard_size@,
+-- @ccs_minimize_roundtrips@, ...). Per-header fields live on each
+-- 'MultiSearchItem'; the URI-level @search_type@ is intentionally
+-- omitted by 'dispatchMultiSearch' (it conflicts with the per-item
+-- semantics) so set 'multiSearchItemSearchType' to choose
+-- @query_then_fetch@ vs @dfs_query_then_fetch@ per sub-request.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search.html>
+-- and <https://docs.opensearch.org/latest/api-reference/multi-search/>.
+multiSearchWith ::
+  (FromJSON a) =>
+  SearchOptions ->
+  NonEmpty MultiSearchItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchWith = dispatchMultiSearch ["_msearch"]
+
+-- | 'multiSearchByIndex' runs an @_msearch@ scoped to a single index,
+-- with each 'Search' wrapped in a 'MultiSearchItem' that has no per-item
+-- header fields set. Uses 'defaultSearchOptions'.
 multiSearchByIndex ::
   (FromJSON a) =>
   IndexName ->
   NonEmpty Search ->
   BHRequest StatusDependant (MultiSearchResponse a)
-multiSearchByIndex indexName searches =
-  dispatchMultiSearch [unIndexName indexName, "_msearch"] items
+multiSearchByIndex = multiSearchByIndexWith defaultSearchOptions
+
+-- | 'multiSearchByIndexWith' is a variant of 'multiSearchByIndex' that
+-- accepts a 'SearchOptions' record. The per-item header fields are
+-- cleared because the index is already pinned by the URL
+-- (@\/{index}\/_msearch@) and the remaining header fields
+-- (@routing@, @search_type@, @preference@, ...) have no natural
+-- "all sub-searches get the same value" default at this layer; callers
+-- who need per-item values should switch to 'multiSearchWith'.
+multiSearchByIndexWith ::
+  (FromJSON a) =>
+  SearchOptions ->
+  IndexName ->
+  NonEmpty Search ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchByIndexWith opts indexName searches =
+  dispatchMultiSearch [unIndexName indexName, "_msearch"] opts items
   where
-    items = fmap (MultiSearchItem Nothing) searches
+    items = fmap emptyHeader searches
+    emptyHeader s =
+      MultiSearchItem
+        { multiSearchItemIndex = Nothing,
+          multiSearchItemRouting = Nothing,
+          multiSearchItemSearchType = Nothing,
+          multiSearchItemPreference = Nothing,
+          multiSearchItemAllowPartialSearchResults = Nothing,
+          multiSearchItemSearch = s
+        }
 
 dispatchSearchTemplate ::
   (FromJSON a) =>

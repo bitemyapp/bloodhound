@@ -63,10 +63,12 @@ spec =
             defaultSearchOptions
               { soMaxConcurrentShardRequests = Just 16,
                 soBatchedReduceSize = Just 512,
-                soPreFilterShardSize = Just 128
+                soPreFilterShardSize = Just 128,
+                soMaxConcurrentSearches = Just 4
               }
       normalize (searchOptionsParams opts SearchTypeQueryThenFetch)
         `shouldBe` [ ("batched_reduce_size", Just "512"),
+                     ("max_concurrent_searches", Just "4"),
                      ("max_concurrent_shard_requests", Just "16"),
                      ("pre_filter_shard_size", Just "128")
                    ]
@@ -132,13 +134,14 @@ spec =
                 soCcsMinimizeRoundtrips = Just True,
                 soAllowPartialSearchResults = Just False,
                 soPreFilterShardSize = Just 128,
-                soCancelAfterTimeInterval = Just (TimeUnitSeconds, 3)
+                soCancelAfterTimeInterval = Just (TimeUnitSeconds, 3),
+                soMaxConcurrentSearches = Just 8
               }
       -- Use DfsQueryThenFetch to verify search_type is included exactly
-      -- once alongside the 14 SearchOptions keys, locking both the count
+      -- once alongside the 15 SearchOptions keys, locking both the count
       -- and the exact wire key set.
       let rendered = searchOptionsParams opts SearchTypeDfsQueryThenFetch
-      length rendered `shouldBe` 15
+      length rendered `shouldBe` 16
       rendered `shouldSatisfy` all (isJust . snd)
       sort (map fst rendered)
         `shouldBe` sort
@@ -149,6 +152,7 @@ spec =
             "ccs_minimize_roundtrips",
             "expand_wildcards",
             "ignore_unavailable",
+            "max_concurrent_searches",
             "max_concurrent_shard_requests",
             "pre_filter_shard_size",
             "preference",

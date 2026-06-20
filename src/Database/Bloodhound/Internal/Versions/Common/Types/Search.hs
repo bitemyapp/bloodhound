@@ -91,6 +91,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     soAllowPartialSearchResultsLens,
     soPreFilterShardSizeLens,
     soCancelAfterTimeIntervalLens,
+    soMaxConcurrentSearchesLens,
   )
 where
 
@@ -343,7 +344,19 @@ data SearchOptions = SearchOptions
     -- error if it is set on an ES backend. The field is included in the
     -- common record for caller convenience; backend-aware gating is
     -- tracked as a follow-up.
-    soCancelAfterTimeInterval :: Maybe (TimeUnits, Word32)
+    soCancelAfterTimeInterval :: Maybe (TimeUnits, Word32),
+    -- | Cap the number of concurrent @_msearch@ sub-requests the
+    -- coordinator will fan out. Rendered as @max_concurrent_searches@.
+    -- Documented for @\/_msearch@ and @\/{index}\/_msearch@ only
+    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search.html>);
+    -- regular @\/_search@ ignores it. Defaults to the product of
+    -- @node.search.concurrent_segment_search_threshold@ and
+    -- @data_nodes@ server-side.
+    --
+    -- /Warning:/ meaningless on @searchByIndex*@. Included in the shared
+    -- 'SearchOptions' record so the @*With@ msearch variants can reuse
+    -- the same parameter plumbing.
+    soMaxConcurrentSearches :: Maybe Int
   }
   deriving stock (Eq, Show)
 
@@ -366,7 +379,8 @@ defaultSearchOptions =
       soCcsMinimizeRoundtrips = Nothing,
       soAllowPartialSearchResults = Nothing,
       soPreFilterShardSize = Nothing,
-      soCancelAfterTimeInterval = Nothing
+      soCancelAfterTimeInterval = Nothing,
+      soMaxConcurrentSearches = Nothing
     }
 
 soAllowNoIndicesLens :: Lens' SearchOptions (Maybe Bool)
@@ -410,6 +424,9 @@ soPreFilterShardSizeLens = lens soPreFilterShardSize (\x y -> x {soPreFilterShar
 
 soCancelAfterTimeIntervalLens :: Lens' SearchOptions (Maybe (TimeUnits, Word32))
 soCancelAfterTimeIntervalLens = lens soCancelAfterTimeInterval (\x y -> x {soCancelAfterTimeInterval = y})
+
+soMaxConcurrentSearchesLens :: Lens' SearchOptions (Maybe Int)
+soMaxConcurrentSearchesLens = lens soMaxConcurrentSearches (\x y -> x {soMaxConcurrentSearches = y})
 
 data Source
   = NoSource

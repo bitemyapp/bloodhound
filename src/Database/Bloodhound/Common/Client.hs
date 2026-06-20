@@ -156,7 +156,9 @@ module Database.Bloodhound.Common.Client
     searchAll,
     searchAllWith,
     multiSearch,
+    multiSearchWith,
     multiSearchByIndex,
+    multiSearchByIndexWith,
     searchByIndex,
     searchByIndexWith,
     searchByIndices,
@@ -1259,6 +1261,18 @@ multiSearch ::
   m (MultiSearchResponse a)
 multiSearch items = performBHRequest $ Requests.multiSearch items
 
+-- | 'multiSearchWith' is a variant of 'multiSearch' that accepts a
+-- 'SearchOptions' record for URI-level parameters
+-- (@max_concurrent_searches@, @typed_keys@, ...). Per-header fields ride
+-- on each 'MultiSearchItem'.
+multiSearchWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  SearchOptions ->
+  NonEmpty MultiSearchItem ->
+  m (MultiSearchResponse a)
+multiSearchWith opts items = performBHRequest $ Requests.multiSearchWith opts items
+
 multiSearchByIndex ::
   forall a m.
   (MonadBH m, FromJSON a) =>
@@ -1266,6 +1280,18 @@ multiSearchByIndex ::
   NonEmpty Search ->
   m (MultiSearchResponse a)
 multiSearchByIndex indexName searches = performBHRequest $ Requests.multiSearchByIndex indexName searches
+
+-- | 'multiSearchByIndexWith' is a variant of 'multiSearchByIndex' that
+-- accepts a 'SearchOptions' record.
+multiSearchByIndexWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  SearchOptions ->
+  IndexName ->
+  NonEmpty Search ->
+  m (MultiSearchResponse a)
+multiSearchByIndexWith opts indexName searches =
+  performBHRequest $ Requests.multiSearchByIndexWith opts indexName searches
 
 searchByIndexTemplate ::
   forall a m.
