@@ -30,7 +30,7 @@ services:
       - esnet
 
   elasticsearch8:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.16
     container_name: elasticsearch8
     hostname: elasticsearch8
     environment:
@@ -49,7 +49,7 @@ services:
       - esnet
 
   elasticsearch9:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
     container_name: elasticsearch9
     hostname: elasticsearch9
     environment:
@@ -85,7 +85,7 @@ services:
       - esnet
 
   opensearch2:
-    image: opensearchproject/opensearch:2.19.0
+    image: opensearchproject/opensearch:2.19.5
     container_name: opensearch2
     hostname: opensearch2
     environment:
@@ -102,7 +102,7 @@ services:
       - esnet
 
   opensearch3:
-    image: opensearchproject/opensearch:3.0.0
+    image: opensearchproject/opensearch:3.7.0
     container_name: opensearch3
     hostname: opensearch3
     environment:

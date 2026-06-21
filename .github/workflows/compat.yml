@@ -14,13 +14,25 @@ jobs:
             dockerCommand: |
               docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" docker.elastic.co/elasticsearch/elasticsearch:7.17.25
             readyCondition: GREEN
+          - versionTitle: ElasticSearch 8.19.16
+            dockerCommand: |
+              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" -e "xpack.security.enabled=false" -e "xpack.ml.enabled=false" -e "xpack.watcher.enabled=false" docker.elastic.co/elasticsearch/elasticsearch:8.19.16
+            readyCondition: GREEN
+          - versionTitle: ElasticSearch 9.4.2
+            dockerCommand: |
+              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" -e "xpack.security.enabled=false" -e "xpack.ml.enabled=false" -e "xpack.watcher.enabled=false" docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+            readyCondition: GREEN
           - versionTitle: OpenSearch 1.3.19
             dockerCommand: |
               docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:1.3.19
             readyCondition: Init AD version hash ring successfully
-          - versionTitle: OpenSearch 2.9.0
+          - versionTitle: OpenSearch 2.19.5
             dockerCommand: |
-              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:2.9.0
+              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:2.19.5
+            readyCondition: Init AD version hash ring successfully
+          - versionTitle: OpenSearch 3.7.0
+            dockerCommand: |
+              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:3.7.0
             readyCondition: Init AD version hash ring successfully
       fail-fast: false
     steps:
