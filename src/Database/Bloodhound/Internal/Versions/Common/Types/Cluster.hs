@@ -26,9 +26,15 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     AllocationCurrentNode (..),
     AllocationUnassignedInfo (..),
     AllocationDecision (..),
+    NodeAllocationDecision (..),
     aeCurrentNodeTyped,
     aeUnassignedInfoTyped,
     aeDecisionsTyped,
+    aeCanRemainOnCurrentNodeTyped,
+    aeCanRebalanceClusterTyped,
+    aeCanRebalanceToOtherNodeTyped,
+    aeRebalanceExplanationTyped,
+    aeNodeAllocationDecisionsTyped,
 
     -- * Optics
     clusterHealthClusterNameLens,
@@ -70,6 +76,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     aeClusterInfoLens,
     aeNodesLens,
     aeDecisionsLens,
+    aeOtherLens,
     acnIdLens,
     acnNameLens,
     acnTransportAddressLens,
@@ -86,6 +93,15 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     adExplanationLens,
     adDetailsLens,
     adOtherLens,
+    nadNodeIdLens,
+    nadNodeNameLens,
+    nadTransportAddressLens,
+    nadRolesLens,
+    nadNodeAttributesLens,
+    nadNodeDecisionLens,
+    nadWeightRankingLens,
+    nadDecidersLens,
+    nadOtherLens,
   )
 where
 
@@ -402,11 +418,17 @@ aerCurrentNodeLens = lens aerCurrentNode (\x y -> x {aerCurrentNode = y})
 -- decoding, since their schema varies across ES\/OS versions and is
 -- primarily consumed for diagnostics rather than program logic.
 --
--- Every field except 'aeCurrentState' is 'Maybe' because the server
+-- Every field except 'aeCurrentState' and 'aeOther' is 'Maybe' because the server
 -- omits them when they do not apply (e.g. an explanation for the
 -- \"first unassigned shard\" carries no @index@\/@shard@\/@primary@
 -- until one is selected, and @current_node@ is absent for unassigned
--- shards).
+-- shards). 'aeOther' captures the verbatim response object with every
+-- key the typed fields above do not model (modern ES diagnostics such
+-- as @can_remain_on_current_node@, @can_rebalance_cluster@,
+-- @can_rebalance_to_other_node@, @rebalance_explanation@ and
+-- @node_allocation_decisions@), so the payload round-trips through
+-- 'ToJSON'\/'FromJSON' without loss; the 'aeXxxTyped' helpers below
+-- lift the most useful of those keys into typed views.
 --
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>
 data AllocationExplanation = AllocationExplanation
@@ -421,7 +443,8 @@ data AllocationExplanation = AllocationExplanation
     aeAllocateDroning :: Maybe Bool,
     aeClusterInfo :: Maybe Value,
     aeNodes :: Maybe Value,
-    aeDecisions :: Maybe Value
+    aeDecisions :: Maybe Value,
+    aeOther :: Value
   }
   deriving stock (Eq, Show)
 
@@ -440,6 +463,7 @@ instance FromJSON AllocationExplanation where
       <*> o .:? "cluster_info"
       <*> o .:? "nodes"
       <*> o .:? "decisions"
+      <*> pure (Object o)
 
 aeIndexLens :: Lens' AllocationExplanation (Maybe IndexName)
 aeIndexLens = lens aeIndex (\x y -> x {aeIndex = y})
@@ -476,6 +500,30 @@ aeNodesLens = lens aeNodes (\x y -> x {aeNodes = y})
 
 aeDecisionsLens :: Lens' AllocationExplanation (Maybe Value)
 aeDecisionsLens = lens aeDecisions (\x y -> x {aeDecisions = y})
+
+aeOtherLens :: Lens' AllocationExplanation Value
+aeOtherLens = lens aeOther (\x y -> x {aeOther = y})
+
+instance ToJSON AllocationExplanation where
+  toJSON ex =
+    case aeOther ex of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "index" .= (unIndexName <$> aeIndex ex),
+          "shard" .= (shardId <$> aeShard ex),
+          "primary" .= aePrimary ex,
+          "current_state" .= aeCurrentState ex,
+          "current_node" .= aeCurrentNode ex,
+          "relocating_node" .= aeRelocatingNode ex,
+          "shard_state" .= aeShardState ex,
+          "unassigned_info" .= aeUnassignedInfo ex,
+          "allocate_droning" .= aeAllocateDroning ex,
+          "cluster_info" .= aeClusterInfo ex,
+          "nodes" .= aeNodes ex,
+          "decisions" .= aeDecisions ex
+        ]
 
 -- --------------------------------------------------------------------------
 -- Typed views onto the @Value@ blobs
@@ -685,11 +733,157 @@ aeUnassignedInfoTyped ex = aeUnassignedInfo ex >>= parseMaybe parseJSON
 aeDecisionsTyped :: AllocationExplanation -> Maybe [AllocationDecision]
 aeDecisionsTyped ex = aeDecisions ex >>= parseMaybe parseJSON
 
+-- --------------------------------------------------------------------------
+-- Modern ES allocation diagnostics (can_* / node_allocation_decisions)
+-- --------------------------------------------------------------------------
+--
+-- ES 7.x+ emits a richer top-level diagnostic set alongside the legacy
+-- @decisions@ array: scalar @can_remain_on_current_node@,
+-- @can_rebalance_cluster@, @can_rebalance_to_other_node@ and
+-- @rebalance_explanation@ fields, plus a @node_allocation_decisions@
+-- array whose entries each carry per-node diagnostics (node identity,
+-- @node_decision@, @weight_ranking@) and a nested @deciders@ list. The
+-- @deciders@ entries share their shape with the legacy top-level
+-- @decisions@ entries, so they reuse 'AllocationDecision'.
+--
+-- The keys survive verbatim in 'aeOther'; the helpers below lift the
+-- most useful ones into typed values via aeson.
+
+-- | Typed view of a single entry of the @node_allocation_decisions@
+-- array emitted by modern ES. For entries in this array the node
+-- identifier appears under @node_id@ (modern ES\/OS) with @id@ as a
+-- fallback for older ES shapes, and the display name appears under
+-- @node_name@ with @name@ as a fallback. (This is the reverse
+-- orientation from 'AllocationCurrentNode', whose @current_node@
+-- sub-object prefers @id@\/@name@ — both orientations are intentional
+-- and match what real ES responses emit for their respective
+-- sub-objects.) The parser tries the primary key first then falls
+-- back via the throwing '.:' accessor wrapped in 'Just' (a naive
+-- @.?: \<|\> .:?@ would be dead code because @.?:@ always succeeds
+-- with 'Nothing'). Forward-compat keys survive in 'nadOther'.
+data NodeAllocationDecision = NodeAllocationDecision
+  { nadNodeId :: Maybe Text,
+    nadNodeName :: Maybe Text,
+    nadTransportAddress :: Maybe Text,
+    nadRoles :: Maybe Value,
+    nadNodeAttributes :: Maybe Value,
+    nadNodeDecision :: Maybe Text,
+    nadWeightRanking :: Maybe Int,
+    nadDeciders :: Maybe [AllocationDecision],
+    nadOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON NodeAllocationDecision where
+  parseJSON = withObject "NodeAllocationDecision" $ \o ->
+    NodeAllocationDecision
+      <$> resolveKey o "node_id" "id"
+      <*> resolveKey o "node_name" "name"
+      <*> o .:? "transport_address"
+      <*> o .:? "roles"
+      <*> o .:? "node_attributes"
+      <*> o .:? "node_decision"
+      <*> o .:? "weight_ranking"
+      <*> o .:? "deciders"
+      <*> pure (Object o)
+    where
+      resolveKey o primary fallback =
+        (Just <$> o .: primary) <|> (Just <$> o .: fallback) <|> pure Nothing
+
+instance ToJSON NodeAllocationDecision where
+  toJSON d =
+    case nadOther d of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "node_id" .= nadNodeId d,
+          "node_name" .= nadNodeName d,
+          "transport_address" .= nadTransportAddress d,
+          "roles" .= nadRoles d,
+          "node_attributes" .= nadNodeAttributes d,
+          "node_decision" .= nadNodeDecision d,
+          "weight_ranking" .= nadWeightRanking d,
+          "deciders" .= nadDeciders d
+        ]
+
+nadNodeIdLens :: Lens' NodeAllocationDecision (Maybe Text)
+nadNodeIdLens = lens nadNodeId (\x y -> x {nadNodeId = y})
+
+nadNodeNameLens :: Lens' NodeAllocationDecision (Maybe Text)
+nadNodeNameLens = lens nadNodeName (\x y -> x {nadNodeName = y})
+
+nadTransportAddressLens :: Lens' NodeAllocationDecision (Maybe Text)
+nadTransportAddressLens = lens nadTransportAddress (\x y -> x {nadTransportAddress = y})
+
+nadRolesLens :: Lens' NodeAllocationDecision (Maybe Value)
+nadRolesLens = lens nadRoles (\x y -> x {nadRoles = y})
+
+nadNodeAttributesLens :: Lens' NodeAllocationDecision (Maybe Value)
+nadNodeAttributesLens = lens nadNodeAttributes (\x y -> x {nadNodeAttributes = y})
+
+nadNodeDecisionLens :: Lens' NodeAllocationDecision (Maybe Text)
+nadNodeDecisionLens = lens nadNodeDecision (\x y -> x {nadNodeDecision = y})
+
+nadWeightRankingLens :: Lens' NodeAllocationDecision (Maybe Int)
+nadWeightRankingLens = lens nadWeightRanking (\x y -> x {nadWeightRanking = y})
+
+nadDecidersLens :: Lens' NodeAllocationDecision (Maybe [AllocationDecision])
+nadDecidersLens = lens nadDeciders (\x y -> x {nadDeciders = y})
+
+nadOtherLens :: Lens' NodeAllocationDecision Value
+nadOtherLens = lens nadOther (\x y -> x {nadOther = y})
+
+-- | Extract the @can_remain_on_current_node@ scalar from the
+-- 'aeOther' blob. Returns 'Nothing' when the key is absent or the
+-- 'aeOther' blob is not a JSON object.
+aeCanRemainOnCurrentNodeTyped :: AllocationExplanation -> Maybe Text
+aeCanRemainOnCurrentNodeTyped ex = aeKey ex "can_remain_on_current_node"
+
+-- | Extract the @can_rebalance_cluster@ scalar from the 'aeOther' blob.
+-- Returns 'Nothing' when the key is absent or the 'aeOther' blob is not
+-- a JSON object.
+aeCanRebalanceClusterTyped :: AllocationExplanation -> Maybe Text
+aeCanRebalanceClusterTyped ex = aeKey ex "can_rebalance_cluster"
+
+-- | Extract the @can_rebalance_to_other_node@ scalar from the 'aeOther'
+-- blob. Returns 'Nothing' when the key is absent or the 'aeOther' blob
+-- is not a JSON object.
+aeCanRebalanceToOtherNodeTyped :: AllocationExplanation -> Maybe Text
+aeCanRebalanceToOtherNodeTyped ex = aeKey ex "can_rebalance_to_other_node"
+
+-- | Extract the @rebalance_explanation@ scalar from the 'aeOther' blob.
+-- Returns 'Nothing' when the key is absent or the 'aeOther' blob is not
+-- a JSON object.
+aeRebalanceExplanationTyped :: AllocationExplanation -> Maybe Text
+aeRebalanceExplanationTyped ex = aeKey ex "rebalance_explanation"
+
+-- | Decode the @node_allocation_decisions@ array from the 'aeOther' blob
+-- into a typed list of 'NodeAllocationDecision'. Returns 'Nothing' when
+-- the key is absent or the underlying 'Value' is not a JSON array of
+-- objects.
+aeNodeAllocationDecisionsTyped :: AllocationExplanation -> Maybe [NodeAllocationDecision]
+aeNodeAllocationDecisionsTyped ex = aeKey ex "node_allocation_decisions" >>= parseMaybe parseJSON
+
+-- | Project a single key from the 'aeOther' blob as a decoded value.
+-- Returns 'Nothing' when 'aeOther' is not a JSON object or the key is
+-- missing. Used by the @aeCanRemainOnCurrentNodeTyped@,
+-- @aeCanRebalanceClusterTyped@, @aeCanRebalanceToOtherNodeTyped@,
+-- @aeRebalanceExplanationTyped@ and @aeNodeAllocationDecisionsTyped@
+-- helpers above.
+aeKey :: (FromJSON a) => AllocationExplanation -> Key -> Maybe a
+aeKey ex key =
+  case aeOther ex of
+    Object o -> KM.lookup key o >>= parseMaybe parseJSON
+    _ -> Nothing
+
 -- | Merge typed @(key, value)@ pairs into a 'KM.KeyMap', dropping
--- @Null@ values (matching 'omitNulls' semantics). Typed pairs take
--- precedence over stale duplicates in the @*Other@ blob so round-trips
--- overwrite the verbatim entries with the typed projections. Mirrors
--- the helper in
+-- @Null@ values (matching 'omitNulls' semantics). Typed pairs whose
+-- value is non-@Null@ take precedence over stale duplicates in the
+-- @*Other@ blob so round-trips overwrite the verbatim entries with the
+-- typed projections; @Null@ typed values defer to the blob so that
+-- round-trips preserve keys the typed record omits. Mirrors the helper
+-- in
 -- "Database.Bloodhound.Internal.Versions.Common.Types.PendingTask".
 mergeIgnoringNulls :: [(Key, Value)] -> KM.KeyMap Value -> KM.KeyMap Value
 mergeIgnoringNulls kvs o = KM.union (KM.fromList (filter notNull kvs)) o

@@ -48,6 +48,40 @@ sampleExplanation =
   \  ]\
   \}"
 
+-- | A captured sample of the modern (ES 7.x+) allocation-explain
+-- response carrying the richer top-level diagnostics that live in
+-- 'aeOther': the @can_*@ and @rebalance_explanation@ scalars plus a
+-- @node_allocation_decisions@ array whose per-node entries nest a
+-- @deciders@ list. The deciders entries share their shape with the
+-- legacy top-level @decisions@ array, so 'AllocationDecision' decodes
+-- both.
+sampleModernExplanation :: L.ByteString
+sampleModernExplanation =
+  "{\
+  \  \"index\": \"bloodhound-tests-allocation-explain\",\
+  \  \"shard\": 0,\
+  \  \"primary\": false,\
+  \  \"current_state\": \"UNASSIGNED\",\
+  \  \"can_remain_on_current_node\": \"no\",\
+  \  \"can_rebalance_cluster\": \"yes\",\
+  \  \"can_rebalance_to_other_node\": \"no\",\
+  \  \"rebalance_explanation\": \"cannot rebalance because no target node exists\",\
+  \  \"node_allocation_decisions\": [\
+  \    {\
+  \      \"node_id\": \"node-1\",\
+  \      \"node_name\": \"node-1\",\
+  \      \"transport_address\": \"127.0.0.1:9300\",\
+  \      \"roles\": [\"data\", \"master\"],\
+  \      \"node_attributes\": {\"data\": \"hot\"},\
+  \      \"node_decision\": \"NO\",\
+  \      \"weight_ranking\": 1,\
+  \      \"deciders\": [\
+  \        {\"decider\": \"filter\", \"decision\": \"NO\", \"explanation\": \"node does not match filter\"}\
+  \      ]\
+  \    }\
+  \  ]\
+  \}"
+
 spec :: Spec
 spec = do
   -- ------------------------------------------------------------------ --
@@ -160,6 +194,85 @@ spec = do
                 Just again -> again `shouldBe` cn
                 Nothing -> expectationFailure "typed current_node did not round-trip"
             Nothing -> expectationFailure "expected typed current_node"
+
+  describe "AllocationExplanation aeOther capture and modern typed views" $ do
+    -- ES 7.x+ emits can_* / rebalance_explanation scalars plus a
+    -- node_allocation_decisions[] array alongside the legacy fields.
+    -- The bead's acceptance is: round-trip preserves a real ES7+
+    -- node_allocation_decisions payload, and the new typed accessors
+    -- expose can_remain_on_current_node and the per-node decisions
+    -- array.
+
+    it "aeOther captures the modern diagnostics verbatim" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+      aeCurrentState ex `shouldBe` "UNASSIGNED"
+      case aeOther ex of
+        Object _ -> pure ()
+        other -> expectationFailure ("aeOther should be an Object, got " <> show other)
+
+    it "aeCanRemainOnCurrentNodeTyped exposes the can_remain_on_current_node scalar" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+      aeCanRemainOnCurrentNodeTyped ex `shouldBe` Just "no"
+
+    it "aeCanRebalanceClusterTyped / aeCanRebalanceToOtherNodeTyped expose the rebalance scalars" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+      aeCanRebalanceClusterTyped ex `shouldBe` Just "yes"
+      aeCanRebalanceToOtherNodeTyped ex `shouldBe` Just "no"
+
+    it "aeRebalanceExplanationTyped exposes the rebalance_explanation scalar" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+      aeRebalanceExplanationTyped ex `shouldBe` Just "cannot rebalance because no target node exists"
+
+    it "aeCanRemainOnCurrentNodeTyped returns Nothing when the key is absent" $ do
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+      aeCanRemainOnCurrentNodeTyped ex `shouldBe` Nothing
+      aeCanRebalanceClusterTyped ex `shouldBe` Nothing
+      aeCanRebalanceToOtherNodeTyped ex `shouldBe` Nothing
+      aeRebalanceExplanationTyped ex `shouldBe` Nothing
+
+    it "aeNodeAllocationDecisionsTyped decodes the per-node array with nested deciders" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+      case aeNodeAllocationDecisionsTyped ex of
+        Just (nad : _) -> do
+          nadNodeId nad `shouldBe` Just "node-1"
+          nadNodeName nad `shouldBe` Just "node-1"
+          nadTransportAddress nad `shouldBe` Just "127.0.0.1:9300"
+          nadNodeDecision nad `shouldBe` Just "NO"
+          nadWeightRanking nad `shouldBe` Just 1
+          case nadDeciders nad of
+            Just (d : _) -> do
+              adDecider d `shouldBe` Just "filter"
+              adDecision d `shouldBe` Just "NO"
+              adExplanation d `shouldBe` Just "node does not match filter"
+            other -> expectationFailure ("expected non-empty deciders, got " <> show other)
+        other -> expectationFailure ("expected non-empty node_allocation_decisions, got " <> show other)
+
+    it "aeNodeAllocationDecisionsTyped returns Nothing when the key is absent" $ do
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+      aeNodeAllocationDecisionsTyped ex `shouldBe` Nothing
+
+    it "NodeAllocationDecision decodes legacy id/name keys (pre-7.x node decision shape)" $ do
+      let payload =
+            "[{\"id\":\"legacy-id\",\"name\":\"legacy-name\",\
+            \  \"transport_address\":\"127.0.0.1:9301\",\
+            \  \"node_decision\":\"YES\"}]"
+      case decode payload :: Maybe [NodeAllocationDecision] of
+        Just (nad : _) -> do
+          nadNodeId nad `shouldBe` Just "legacy-id"
+          nadNodeName nad `shouldBe` Just "legacy-name"
+        other -> expectationFailure ("expected non-empty list, got " <> show other)
+
+    it "AllocationExplanation round-trip preserves the typed top-level fields and aeOther" $ do
+      let Just ex = decode sampleModernExplanation :: Maybe AllocationExplanation
+          Just again = decode (encode ex) :: Maybe AllocationExplanation
+      aeCurrentState again `shouldBe` "UNASSIGNED"
+      aeShard again `shouldBe` Just (ShardId 0)
+      aePrimary again `shouldBe` Just False
+      aeCanRemainOnCurrentNodeTyped again `shouldBe` Just "no"
+      aeNodeAllocationDecisionsTyped again `shouldSatisfy` isJust
+      case aeNodeAllocationDecisionsTyped again of
+        Just (nad : _) -> nadNodeId nad `shouldBe` Just "node-1"
+        Nothing -> expectationFailure "node_allocation_decisions lost on round-trip"
 
   describe "AllocationExplainRequest ToJSON" $ do
     it "mkAllocationExplainRequest renders index/shard/primary" $ do
