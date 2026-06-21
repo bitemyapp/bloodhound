@@ -327,8 +327,8 @@ predict algo modelId body =
 -- is a bare 'Acknowledged' on success.
 --
 -- The warmup is asynchronous: the ack is returned as soon as the load is
--- scheduled, not when it completes. Use 'getNeuralStats' to observe
--- progress.
+-- scheduled, not when it completes. OpenSearch 1.x does not expose a
+-- neural-stats endpoint, so progress must be observed out-of-band.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.

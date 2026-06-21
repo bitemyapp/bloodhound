@@ -286,6 +286,27 @@ spec = describe "Neural Sparse query clause (OpenSearch)" $ do
         Just (Object obj) -> KM.member "neural_sparse" obj
         _ -> False
 
+    -- Regression guard for the double-wrap bug: the Query wrapper must NOT
+    -- re-wrap the leaf (which already self-wraps under "neural_sparse").
+    -- The wire shape must be exactly {"neural_sparse": {<field>: {...}}},
+    -- not {"neural_sparse": {"neural_sparse": {<field>: {...}}}}.
+    it "QueryNeuralSparseQuery does NOT double-wrap the leaf neural_sparse key" $ do
+      let inner = mkNeuralSparseQueryText textField "Hi world" modelId
+      let json = encode (QueryNeuralSparseQuery inner)
+      let Just (Object outer) = decode json
+          Just (Object neuralSparseObj) = KM.lookup "neural_sparse" outer
+      neuralSparseObj `shouldNotSatisfy` KM.member "neural_sparse"
+      neuralSparseObj `shouldSatisfy` KM.member (AK.fromText "passage_embedding")
+
+    -- Walk-into-body assertion: the body shape under obj.neural_sparse.<field>
+    -- must match the OS-correct clause body. This is the test that would
+    -- have caught the double-wrap bug.
+    it "QueryNeuralSparseQuery produces OS-correct body shape under neural_sparse.<field>" $ do
+      let inner = mkNeuralSparseQueryText textField "Hi world" modelId
+      let Just (Object body) = walk ["neural_sparse", AK.fromText "passage_embedding"] (fromJust (decode (encode (QueryNeuralSparseQuery inner))))
+      KM.lookup "query_text" body `shouldBe` Just (String "Hi world")
+      KM.lookup "model_id" body `shouldBe` Just (String modelId)
+
     it "QueryNeuralSparseQuery round-trips through the parent Query sum type" $ do
       let inner = mkNeuralSparseQueryText textField "Hi world" modelId
       let wrapped = QueryNeuralSparseQuery inner
@@ -309,6 +330,14 @@ spec = describe "Neural Sparse query clause (OpenSearch)" $ do
               }
       let wrapped = QueryNeuralSparseQuery inner
       decode (encode wrapped) `shouldBe` Just wrapped
+
+    -- End-to-end: an OS-shaped wire JSON decodes to the expected Query.
+    -- Pre-fix, this returned Nothing because the decoder expected the
+    -- double-wrapped shape; post-fix, it succeeds.
+    it "decodes a real OS-shaped neural_sparse wire JSON" $ do
+      let wire = "{\"neural_sparse\":{\"passage_embedding\":{\"query_text\":\"Hi world\",\"model_id\":\"aP2Q8ooBpBj3wT4HVS8a\"}}}"
+      let expected = QueryNeuralSparseQuery (mkNeuralSparseQueryText textField "Hi world" modelId)
+      (decode wire :: Maybe Query) `shouldBe` Just expected
 
     it "distinguishes neural_sparse from neural in the parser" $ do
       let inner = mkNeuralSparseQueryText textField "Hi world" modelId

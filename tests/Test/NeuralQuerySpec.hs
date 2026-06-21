@@ -177,6 +177,34 @@ spec = describe "Neural query clause (OpenSearch)" $ do
         Just (Object obj) -> KM.member "neural" obj
         _ -> False
 
+    -- Regression guard for the double-wrap bug: the Query wrapper must NOT
+    -- re-wrap the leaf (which already self-wraps under "neural"). The
+    -- wire shape must be exactly {"neural": {<field>: {...}}}, not
+    -- {"neural": {"neural": {<field>: {...}}}}.
+    it "QueryNeuralQuery does NOT double-wrap the leaf neural key" $ do
+      let inner = mkNeuralQuery textField (NeuralTextInput "hello") modelId 5
+      let json = encode (QueryNeuralQuery inner)
+      let Just (Object outer) = decode json
+          Just (Object neuralObj) = KM.lookup "neural" outer
+      -- The inner object must be field-keyed (NOT re-keyed under "neural").
+      neuralObj `shouldNotSatisfy` KM.member "neural"
+      neuralObj `shouldSatisfy` KM.member (AK.fromText "passage_embedding")
+
+    -- Walk-into-body assertion: the body shape under obj.neural.<field>
+    -- must match the OS-correct clause body. This is the test that would
+    -- have caught the double-wrap bug.
+    it "QueryNeuralQuery produces OS-correct body shape under neural.<field>" $ do
+      let inner = mkNeuralQuery textField (NeuralTextInput "hello") modelId 5
+      let Just (Object body) = walk ["neural", AK.fromText "passage_embedding"] (fromJust (decode (encode (QueryNeuralQuery inner))))
+      KM.lookup "query_text" body `shouldBe` Just (String "hello")
+      KM.lookup "model_id" body `shouldBe` Just (String modelId)
+      KM.lookup "k" body `shouldBe` Just (toJSON (5 :: Int))
+
+    it "QueryNeuralQuery preserves boost in the body shape" $ do
+      let inner = (mkNeuralQuery textField (NeuralTextInput "hello") modelId 5) {neuralBoost = Just 2.0}
+      let Just (Object body) = walk ["neural", AK.fromText "passage_embedding"] (fromJust (decode (encode (QueryNeuralQuery inner))))
+      KM.lookup "boost" body `shouldBe` Just (toJSON (2.0 :: Double))
+
     it "QueryNeuralQuery round-trips through the parent Query sum type" $ do
       let inner = mkNeuralQuery textField (NeuralTextInput "hello") modelId 5
       let wrapped = QueryNeuralQuery inner
@@ -189,6 +217,21 @@ spec = describe "Neural query clause (OpenSearch)" $ do
               }
       let wrapped = QueryNeuralQuery inner
       decode (encode wrapped) `shouldBe` Just wrapped
+
+    -- End-to-end: an OS-shaped wire JSON decodes to the expected Query.
+    -- Pre-fix, this returned Nothing because the decoder expected the
+    -- double-wrapped shape; post-fix, it succeeds.
+    it "decodes a real OS-shaped neural wire JSON" $ do
+      let wire = "{\"neural\":{\"passage_embedding\":{\"query_text\":\"hello\",\"model_id\":\"aVeifm3sBaaSkm0rKKxQ\",\"k\":5}}}"
+      let expected = QueryNeuralQuery (mkNeuralQuery textField (NeuralTextInput "hello") modelId 5)
+      (decode wire :: Maybe Query) `shouldBe` Just expected
+
+    it "distinguishes neural from neural_sparse in the parser" $ do
+      let inner = mkNeuralQuery textField (NeuralTextInput "hello") modelId 5
+      let wrapped = QueryNeuralQuery inner
+      let Just (Object obj) = decode (encode wrapped)
+      obj `shouldSatisfy` KM.member "neural"
+      obj `shouldNotSatisfy` KM.member "neural_sparse"
 
     it "rejects neural clause with multiple field keys" $ do
       let bad =

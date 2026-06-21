@@ -187,10 +187,15 @@ instance ToJSON Query where
     object ["match" .= matchQuery]
   toJSON (QueryMultiMatchQuery multiMatchQuery) =
     toJSON multiMatchQuery
+  -- The neural / neural_sparse leaf types already emit their outer clause
+  -- key (@neural@ \/ @neural_sparse@) in their own ToJSON; delegating here
+  -- avoids a double-wrap that would produce wire JSON like
+  -- @{"neural": {"neural": {...}}}@ which OpenSearch rejects. Same pattern
+  -- as 'QueryMultiMatchQuery' above.
   toJSON (QueryNeuralQuery neuralQuery) =
-    object ["neural" .= neuralQuery]
+    toJSON neuralQuery
   toJSON (QueryNeuralSparseQuery neuralSparseQuery) =
-    object ["neural_sparse" .= neuralSparseQuery]
+    toJSON neuralSparseQuery
   toJSON (QueryHybridQuery hybridQuery) =
     object ["hybrid" .= hybridQuery]
   toJSON (QueryBoolQuery boolQuery) =
@@ -266,9 +271,7 @@ instance FromJSON Query where
           `taggedWith` "match"
           <|> queryMultiMatchQuery
           <|> queryNeuralQuery
-          `taggedWith` "neural"
           <|> queryNeuralSparseQuery
-          `taggedWith` "neural_sparse"
           <|> queryHybridQuery
           `taggedWith` "hybrid"
           <|> queryBoolQuery
@@ -328,8 +331,8 @@ instance FromJSON Query where
       queryQueryStringQuery = pure . QueryQueryStringQuery
       queryMatchQuery = pure . QueryMatchQuery
       queryMultiMatchQuery = QueryMultiMatchQuery <$> parseJSON v
-      queryNeuralQuery = pure . QueryNeuralQuery
-      queryNeuralSparseQuery = pure . QueryNeuralSparseQuery
+      queryNeuralQuery = QueryNeuralQuery <$> parseJSON v
+      queryNeuralSparseQuery = QueryNeuralSparseQuery <$> parseJSON v
       queryHybridQuery = pure . QueryHybridQuery
       queryBoolQuery = pure . QueryBoolQuery
       queryBoostingQuery = pure . QueryBoostingQuery
@@ -715,9 +718,11 @@ instance FromJSON BoostingQuery where
 -- Score normalization and combination are not configured inline on the
 -- @hybrid@ clause; OpenSearch routes them through an external search
 -- pipeline attached via the @?search_pipeline=\<name\>@ query string. See
--- the normalization-processor reference for @normalization.technique@
--- (@min_max@, @l2@, @zscore@) and @combination.technique@
--- (@arithmetic_mean@, @geometric_mean@, @harmonic_mean@).
+-- the normalization-processor reference
+-- <https://docs.opensearch.org/latest/search-plugins/search-pipelines/normalization-processor/>
+-- for @normalization.technique@ (@min_max@, @l2@, @zscore@) and
+-- @combination.technique@ (@arithmetic_mean@, @geometric_mean@,
+-- @harmonic_mean@).
 --
 -- This type is co-located in "Database.Bloodhound.Internal.Versions.Common.Types.Query"
 -- rather than split into a @Query.Hybrid@ child module because its
