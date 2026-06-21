@@ -149,6 +149,8 @@ module Database.Bloodhound.Common.Client
     SimulatedTemplateOverlap (..),
     simulateIndexTemplate,
     simulateIndexTemplateWith,
+    simulateIndex,
+    simulateIndexWith,
 
     -- ** Mapping
     putMapping,
@@ -1387,6 +1389,26 @@ simulateIndexTemplate = performBHRequest . Requests.simulateIndexTemplate
 -- 'defaultComposableTemplateOptions' to send no parameters at all.
 simulateIndexTemplateWith :: (MonadBH m) => ComposableTemplate -> ComposableTemplateOptions -> m SimulatedTemplate
 simulateIndexTemplateWith template opts = performBHRequest $ Requests.simulateIndexTemplateWith template opts
+
+-- | 'simulateIndex' resolves the composable index template(s) that
+-- Elasticsearch /would/ apply to a hypothetical new index with the given
+-- name (@POST /_index_template/_simulate_index/{name}@, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). Returns the merged
+-- @settings@\/@mappings@\/@aliases@ and any lower-priority templates that
+-- also matched. Read-only — safe to call without side effects.
+--
+-- This is the index-name-driven counterpart of 'simulateIndexTemplate'
+-- (which takes a 'ComposableTemplate' body).
+simulateIndex :: (MonadBH m) => IndexName -> m SimulatedTemplate
+simulateIndex = performBHRequest . Requests.simulateIndex
+
+-- | Like 'simulateIndex' but additionally accepts 'ComposableTemplateOptions'
+-- rendered as URI parameters. Use 'defaultComposableTemplateOptions' to
+-- send no parameters at all, in which case the emitted request is
+-- byte-for-byte identical to 'simulateIndex'. See 'simulateIndexWith' in
+-- the Requests module for the wire-shape details.
+simulateIndexWith :: (MonadBH m) => IndexName -> ComposableTemplateOptions -> m SimulatedTemplate
+simulateIndexWith indexName opts = performBHRequest $ Requests.simulateIndexWith indexName opts
 
 -- | 'putComponentTemplate' creates or updates a reusable /component/
 -- template (@PUT /_component_template/{name}@, available since

@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.TemplatesSpec (spec) where
 
@@ -320,6 +321,35 @@ spec = do
         liftIO $
           ctcSettings (stTemplate r2) `shouldSatisfy` isJust
 
+    it "simulateIndex resolves a hypothetical name against a PUT template" $
+      withTestEnv $ do
+        -- Persist @tpl@ under @name@ (patterns @composable-tweet-*@),
+        -- then simulate the index name @composable-tweet-simulated@ which
+        -- the template should match. The resolved body must carry the
+        -- settings we PUT. Cleanup before the assertion so an HUnit
+        -- failure does not leak the template onto a shared cluster.
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        simulated <-
+          performBHRequest $
+            simulateIndex [qqIndexName|composable-tweet-simulated|]
+        _ <- tryPerformBHRequest $ deleteIndexTemplate name
+        liftIO $
+          ctcSettings (stTemplate simulated)
+            `shouldSatisfy` isJust
+
+    it "simulateIndex resolves a name with no matching template to an empty-ish body" $
+      withTestEnv $ do
+        -- A name matching no registered template returns a
+        -- 'SimulatedTemplate' whose @template@ is present (carrying only
+        -- server defaults) and whose @overlapping@ is empty. This pins
+        -- the read-only contract: the endpoint always succeeds for a
+        -- syntactically valid name, regardless of template coverage.
+        simulated <-
+          performBHRequest $
+            simulateIndex [qqIndexName|bh-simulate-index-no-match-2026|]
+        liftIO $
+          stOverlapping simulated `shouldBe` []
+
   -- ------------------------------------------------------------------ --
   -- composableTemplateOptionsParams: pure URI rendering (no ES needed)  --
   -- ------------------------------------------------------------------ --
@@ -606,6 +636,58 @@ spec = do
               _ -> Nothing
       wireObject `shouldSatisfy` maybe False (not . AKM.member "index_template")
       wireObject `shouldSatisfy` maybe False (AKM.member "index_patterns")
+
+  -- ------------------------------------------------------------------ --
+  -- simulateIndex endpoint shape (POST /_index_template/_simulate_index/{name}).  --
+  -- Pure wire-shape pins; the SimulatedTemplate response decoder is     --
+  -- covered by the "SimulatedTemplate JSON" section above (shared with  --
+  -- the simulateIndexTemplate sibling).                                 --
+  -- ------------------------------------------------------------------ --
+  describe "simulateIndex endpoint shape" $ do
+    let idxName = [qqIndexName|logs-2026-06-21|]
+
+    it "POSTs to /_index_template/_simulate_index/{name}" $ do
+      let req = simulateIndex idxName
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_index_template", "_simulate_index", "logs-2026-06-21"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $ do
+      let req = simulateIndex idxName
+      bhRequestMethod req `shouldBe` "POST"
+    it "attaches an empty body (the index name carries all the input)" $ do
+      let req = simulateIndex idxName
+      -- emptyBody is the empty string; the server treats the absence of
+      -- a body as "resolve against the already-registered templates".
+      -- A {} body would be rejected (the server then requires an
+      -- index_patterns field), so we pin the empty-string invariant.
+      bhRequestBody req `shouldBe` Just ""
+    it "is distinct from simulateIndexTemplate (different path, no body arg)" $ do
+      -- Guard against a copy-paste regression where simulateIndex might
+      -- accidentally hit the sibling _simulate endpoint (which takes a
+      -- ComposableTemplate body) instead of _simulate_index/{name}.
+      let ct =
+            ComposableTemplate
+              { ctIndexPatterns = [IndexPattern "logs-*"],
+                ctTemplate = Nothing,
+                ctPriority = Nothing,
+                ctVersion = Nothing,
+                ctComposedOf = Nothing,
+                ctAllowAutoCreate = Nothing
+              }
+          indexReq = simulateIndex idxName
+          templateReq = simulateIndexTemplate ct
+      getRawEndpoint (bhRequestEndpoint indexReq)
+        `shouldNotBe` getRawEndpoint (bhRequestEndpoint templateReq)
+    it "simulateIndexWith renders master_timeout as a query parameter" $ do
+      let opts = defaultComposableTemplateOptions {ctoMasterTimeout = Just (TimeUnitSeconds, 30)}
+          req = simulateIndexWith idxName opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_index_template", "_simulate_index", "logs-2026-06-21"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("master_timeout", Just "30s")]
+    it "simulateIndexWith defaultComposableTemplateOptions emits no query" $ do
+      let req = simulateIndexWith idxName defaultComposableTemplateOptions
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
   -- ------------------------------------------------------------------ --
   -- Component templates (PUT /_component_template/{name}).              --
