@@ -6,6 +6,7 @@ module Test.MultiSearchSpec where
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LC
+import Data.Either (rights)
 import Data.List (sort)
 import Database.Bloodhound.Common.Types
 import TestsUtils.Common
@@ -84,6 +85,61 @@ spec = do
       searchOptionsParams opts SearchTypeQueryThenFetch
         `shouldBe` [("max_concurrent_searches", Just "8")]
 
+  describe "MultiSearchResponse per-item error decoding" $ do
+    -- No server round-trip: the decoder is exercised directly so the
+    -- assertions are stable across ES/OS versions and don't depend on
+    -- a live cluster. The wire shapes mirror what ES returns for a
+    -- per-item 404 (missing index) and a normal success sub-search.
+    it "decodes a per-item error as Left EsError" $ do
+      let perItemError =
+            LC.pack
+              "{\"responses\":[{\"error\":\"index_not_found_exception\",\
+              \\"status\":404}]}"
+      let Just (resp :: MultiSearchResponse Tweet) = decode perItemError
+      multiSearchResponses resp
+        `shouldBe` [Left (EsError (Just 404) "index_not_found_exception")]
+
+    it "decodes the modern ES error object form (error.reason) as Left EsError" $ do
+      -- ES 7+ returns per-item errors as objects carrying
+      -- {"type":..., "reason":...}. EsError's FromJSON p2 alternative
+      -- extracts .reason as the message. See BHRequest.hs EsError parser.
+      let perItemErrorObject =
+            LC.pack
+              "{\"responses\":[{\"error\":{\"type\":\"index_not_found_exception\",\
+              \\"reason\":\"no such index [foo]\",\
+              \\"index\":\"foo\"},\"status\":404}]}"
+      let Just (resp :: MultiSearchResponse Tweet) = decode perItemErrorObject
+      multiSearchResponses resp
+        `shouldBe` [Left (EsError (Just 404) "no such index [foo]")]
+
+    it "preserves order when mixing successes and errors" $ do
+      let mixed =
+            LC.pack
+              "{\"responses\":[\
+              \{\"took\":1,\"timed_out\":false,\"_shards\":{},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"max_score\":null,\"hits\":[]}},\
+              \{\"error\":\"index_not_found_exception\",\"status\":404}\
+              \]}"
+      let Just (resp :: MultiSearchResponse Tweet) = decode mixed
+      length (multiSearchResponses resp) `shouldBe` 2
+      -- Order preserved: first item is a successful SearchResult, the
+      -- second is a per-item EsError carrying the 404 status.
+      length (rights (multiSearchResponses resp)) `shouldBe` 1
+      length [() | Left _ <- multiSearchResponses resp] `shouldBe` 1
+      case multiSearchResponses resp of
+        [Right _, Left _] -> pure ()
+        _ -> expectationFailure "expected [Right _, Left _] in order"
+
+    it "still decodes an all-success payload as all Right" $ do
+      let allOk =
+            LC.pack
+              "{\"responses\":[\
+              \{\"took\":1,\"timed_out\":false,\"_shards\":{},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"max_score\":null,\"hits\":[]}},\
+              \{\"took\":2,\"timed_out\":false,\"_shards\":{},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"max_score\":null,\"hits\":[]}}\
+              \]}"
+      let Just (resp :: MultiSearchResponse Tweet) = decode allOk
+      multiSearchResponses resp `shouldSatisfy` all (either (const False) (const True))
+      length (multiSearchResponses resp) `shouldBe` 2
+
   describe "multi-search API" $ do
     it "executes multiple searches in a single request" $
       withTestEnv $ do
@@ -99,6 +155,7 @@ spec = do
           Left _ -> liftIO $ expectationFailure "Multi-search failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
 
     it "executes multiple searches on a specific index" $
@@ -114,8 +171,9 @@ spec = do
           Left _ -> liftIO $ expectationFailure "Multi-search by index failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
-            let firstResult = head responses
+            let firstResult = head (rights responses)
             let hitsCount = value . hitsTotal . searchHits $ firstResult
             liftIO $ hitsCount `shouldSatisfy` (> 0)
 
@@ -136,6 +194,7 @@ spec = do
           Left _ -> liftIO $ expectationFailure "Multi-search failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
 
     it "multiSearchWith forwards URI params (max_concurrent_searches, typed_keys)" $
@@ -157,6 +216,7 @@ spec = do
           Left _ -> liftIO $ expectationFailure "Multi-search with options failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
 
     it "per-header fields land on the header line and are accepted by ES" $
@@ -175,4 +235,5 @@ spec = do
           Left _ -> liftIO $ expectationFailure "Multi-search with header fields failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 1

@@ -24,6 +24,7 @@ where
 import Data.Aeson
 import Data.ByteString.Builder (Builder, byteString, lazyByteString, toLazyByteString)
 import qualified Data.ByteString.Lazy as L
+import Database.Bloodhound.Internal.Client.BHRequest (EsError)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
@@ -88,12 +89,19 @@ newtype MultiSearch = MultiSearch
   }
   deriving stock (Eq, Show)
 
+-- | Each element corresponds to one 'MultiSearchItem' in the request,
+-- preserving order. A per-item failure (e.g. the header referenced a
+-- missing index, returning @{\"error\": ..., \"status\": 404}@) is
+-- decoded as 'Left' 'EsError' rather than failing the whole parse with
+-- 'EsProtocolException'. A successful sub-search is 'Right'.
+--
+-- See 'bloodhound-0vc' for the rationale and the wire shape.
 newtype MultiSearchResponse a = MultiSearchResponse
-  { multiSearchResponses :: [SearchResult a]
+  { multiSearchResponses :: [Either EsError (SearchResult a)]
   }
   deriving stock (Eq, Show)
 
-multiSearchResponsesLens :: Lens' (MultiSearchResponse a) [SearchResult a]
+multiSearchResponsesLens :: Lens' (MultiSearchResponse a) [Either EsError (SearchResult a)]
 multiSearchResponsesLens = lens multiSearchResponses (\x y -> x {multiSearchResponses = y})
 
 instance ToJSON MultiSearchItem where
@@ -129,5 +137,20 @@ encodeMultiSearchItems items = toLazyByteString result
 instance (FromJSON a) => FromJSON (MultiSearchResponse a) where
   parseJSON = withObject "MultiSearchResponse" $ \o -> do
     responses <- o .: "responses"
-    parsedResponses <- mapM parseJSON responses
+    parsedResponses <- mapM decodeItem responses
     return $ MultiSearchResponse parsedResponses
+
+-- | Each item is either a per-search error (carrying an @error@ key,
+-- see 'EsError's 'FromJSON' for the accepted shapes) or a full
+-- 'SearchResult'. Discriminating on the @error@ key keeps a single bad
+-- sub-search from poisoning the whole response with an
+-- 'EsProtocolException' @key "took" not found@. See 'bloodhound-0vc'.
+decodeItem ::
+  (FromJSON a) =>
+  Value ->
+  Parser (Either EsError (SearchResult a))
+decodeItem = withObject "MultiSearchResponse item" $ \obj -> do
+  mError <- obj .:? "error"
+  case (mError :: Maybe Value) of
+    Just _ -> Left <$> parseJSON (Object obj)
+    Nothing -> Right <$> parseJSON (Object obj)
