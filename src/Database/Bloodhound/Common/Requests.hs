@@ -237,6 +237,9 @@ module Database.Bloodhound.Common.Requests
     updateClusterSettingsWith,
     clusterSettingsUpdateOptionsParams,
     getClusterState,
+    getClusterStateWith,
+    clusterStateOptionsParams,
+    clusterStateOptionsPathSegments,
     getClusterStats,
     getPendingTasks,
     explainAllocation,
@@ -847,8 +850,40 @@ clusterHealthOptionsParams opts =
     renderClusterHealthStatus ClusterHealthYellow = "yellow"
     renderClusterHealthStatus ClusterHealthRed = "red"
 
+-- | 'getClusterState' fetches the full cluster state — the
+-- @GET /_cluster/state@ endpoint. Equivalent to
+-- @'getClusterStateWith' 'defaultClusterStateOptions'@ (no path
+-- filters, no query parameters, server returns everything). Use
+-- 'getClusterStateWith' to pass metric\/index filters or
+-- @local@\/@master_timeout@\/@wait_for_metadata_version@\/@filter_path@.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html>)
 getClusterState :: BHRequest StatusDependant ClusterState
-getClusterState = get ["_cluster", "state"]
+getClusterState = getClusterStateWith defaultClusterStateOptions
+
+-- | 'getClusterStateWith' is the fully-parameterised form of
+-- 'getClusterState'. Every URI shape accepted by
+-- @GET /_cluster/state@ is exposed via 'ClusterStateOptions':
+--
+--  * @cstoMetrics@ selects which top-level sections come back
+--    (@/_cluster/state/{metric}@); 'Nothing' renders as @_all@.
+--  * @cstoIndices@ narrows the @metadata@ and @routing_table@ sections
+--    to a comma-separated index expression
+--    (@/_cluster/state/{metric}/{index}@).
+--  * @cstoLocal@, @cstoMasterTimeout@, @cstoWaitForMetadataVersion@
+--    and @cstoFilterPath@ are forwarded as query parameters.
+--
+-- Pass 'defaultClusterStateOptions' to reproduce the bare behaviour
+-- (no path segments beyond @/_cluster/state@, no query string).
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html>)
+getClusterStateWith ::
+  ClusterStateOptions ->
+  BHRequest StatusDependant ClusterState
+getClusterStateWith opts =
+  get $
+    mkEndpoint (["_cluster", "state"] ++ clusterStateOptionsPathSegments opts)
+      `withQueries` clusterStateOptionsParams opts
 
 -- | 'getClusterStats' returns cluster-level statistics — the
 -- @GET /_cluster/stats@ endpoint. The response rolls up indices counts,

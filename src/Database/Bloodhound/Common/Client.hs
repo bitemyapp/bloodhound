@@ -326,6 +326,11 @@ module Database.Bloodhound.Common.Client
     ClusterSettingsUpdateOptions (..),
     defaultClusterSettingsUpdateOptions,
     getClusterState,
+    getClusterStateWith,
+    ClusterStateOptions (..),
+    ClusterStateMetric (..),
+    renderClusterStateMetric,
+    defaultClusterStateOptions,
     getClusterStats,
     getPendingTasks,
     PendingTask (..),
@@ -722,6 +727,18 @@ explainAllocation ::
   Maybe AllocationExplainRequest ->
   m AllocationExplanation
 explainAllocation = performBHRequest . Requests.explainAllocation
+
+-- | Fully-parameterised cluster state query
+-- (@GET /_cluster/state/{metric}/{index}@). See
+-- 'Requests.getClusterStateWith' and 'ClusterStateOptions' for the
+-- available URI parameters. Passing 'defaultClusterStateOptions'
+-- reproduces 'getClusterState' byte-for-byte.
+getClusterStateWith ::
+  (MonadBH m) =>
+  ClusterStateOptions ->
+  m ClusterState
+getClusterStateWith opts =
+  performBHRequest $ Requests.getClusterStateWith opts
 
 -- | Fetch cluster-level statistics (@GET /_cluster/stats@): indices
 -- counts, shards, docs, store size, versions and per-node aggregates
