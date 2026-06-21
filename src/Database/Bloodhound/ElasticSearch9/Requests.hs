@@ -12,6 +12,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    stopAsyncESQL,
     putESQLView,
     getESQLView,
     deleteESQLView,
@@ -167,6 +168,17 @@ deleteAsyncESQL ::
   AsyncESQLId ->
   BHRequest StatusIndependant Acknowledged
 deleteAsyncESQL = Requests8.deleteAsyncESQL
+
+-- | 'stopAsyncESQL' builds the 'BHRequest' for
+-- @POST /_query\/async\/{id}\/stop@ on Elasticsearch 9. The wire format
+-- is identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api>.
+stopAsyncESQL ::
+  AsyncESQLId ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+stopAsyncESQL = Requests8.stopAsyncESQL
 
 -- | 'putESQLView' builds the 'BHRequest' for
 -- @PUT \/_query\/view\/{name}@ on Elasticsearch 9. The wire format is

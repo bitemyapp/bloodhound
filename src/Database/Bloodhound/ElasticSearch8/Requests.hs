@@ -8,6 +8,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    stopAsyncESQL,
     putESQLView,
     getESQLView,
     deleteESQLView,
@@ -103,6 +104,24 @@ deleteAsyncESQL ::
   BHRequest StatusIndependant Acknowledged
 deleteAsyncESQL (AsyncESQLId searchId) =
   delete (mkEndpoint ["_query", "async", searchId])
+
+-- | 'stopAsyncESQL' builds the 'BHRequest' for
+-- @POST /_query\/async\/{id}\/stop@ — requesting the server to stop a
+-- running async ES|QL query (Elasticsearch 9.4+). The response is the
+-- full 'AsyncESQLResult' for the stopped query: @is_running@ flips to
+-- @False@, and @columns@\/@values@ carry whatever the query produced
+-- before being stopped.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api>.
+stopAsyncESQL ::
+  AsyncESQLId ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+stopAsyncESQL (AsyncESQLId searchId) =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint emptyBody
+  where
+    endpoint = mkEndpoint ["_query", "async", searchId, "stop"]
 
 -- | Render the @wait_for_completion_timeout@ query parameter used by
 -- @GET /_query\/async\/{id}@. 'Nothing' omits the parameter entirely,

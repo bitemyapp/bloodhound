@@ -7,6 +7,7 @@ import Data.Aeson.Key (Key)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Maybe (isJust, isNothing)
+import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
 import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
@@ -302,6 +303,11 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "FmRleEct"]
         getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
+      it "stopAsyncESQL POSTs /_query/async/{id}/stop with no query" $ do
+        let req = RequestsES8.stopAsyncESQL (ES8Types.AsyncESQLId "FmRleEct")
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "FmRleEct", "stop"]
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
     describe "live integration (requires ES8+ backend)" $
       backendSpecific [ElasticSearch8, ElasticSearch9] $ do
         it "submit→poll→delete round-trip returns rows from an indexed document" $
@@ -358,3 +364,58 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                         then ClientES9.deleteAsyncESQL asyncId
                         else ClientES8.deleteAsyncESQL asyncId
                     liftIO $ del `shouldBe` Acknowledged True
+
+    describe "stop running async query (requires ES9.4+)" $
+      backendSpecific [ElasticSearch9] $ do
+        it "submit→stop returns the final result with is_running=false" $
+          withTestEnv $ do
+            -- Submit a long-running async query (wait_for_completion_timeout=0ms
+            -- forces the server to defer; keep_alive=5m retains the result under
+            -- an id we can stop and then clean up).
+            let base =
+                  ES8Types.ESQLRequest
+                    { esqlQuery = "ROW x = 1",
+                      esqlLocale = Nothing,
+                      esqlTimeZone = Nothing,
+                      esqlFieldMultiValueLeniency = Nothing,
+                      esqlFilter = Nothing,
+                      esqlParams = Nothing
+                    }
+                areq =
+                  (ES8Types.mkAsyncESQLRequest base)
+                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                      ES8Types.asyncESQLRequestKeepAlive = Just "5m"
+                    }
+            submitted <- ClientES9.esqlAsync areq
+            case submitted of
+              Left e
+                | endpointMissing e ->
+                    liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 9.4+"
+                | otherwise ->
+                    liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
+              Right sub -> case ES8Types.asyncESQLResultId sub of
+                Nothing ->
+                  liftIO $
+                    pendingWith
+                      "Async submission did not return an id to stop (server completed synchronously)"
+                Just asyncId -> do
+                  stopResp <- ClientES9.stopAsyncESQL asyncId
+                  case stopResp of
+                    Left e
+                      | endpointMissing e ->
+                          liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 9.4+"
+                      | otherwise ->
+                          liftIO $ expectationFailure $ "stopAsyncESQL failed: " <> show e
+                    Right stopped -> liftIO $ do
+                      ES8Types.asyncESQLResultIsRunning stopped `shouldBe` False
+                      ES8Types.asyncESQLResultColumns stopped `shouldSatisfy` isJust
+                  -- Clean up the retained async result regardless of outcome.
+                  void $ tryEsError $ ClientES9.deleteAsyncESQL asyncId
+
+-- | Detect the @no handler found for uri@ shape returned by Elasticsearch
+-- when an endpoint isn't registered on this version (e.g.
+-- @/_query/async/{id}/stop@ on 9.3.x). Mirrors the helper in
+-- "Test.EsQueryViewsSpec".
+endpointMissing :: EsError -> Bool
+endpointMissing e =
+  "no handler found" `T.isInfixOf` T.toLower (errorMessage e)

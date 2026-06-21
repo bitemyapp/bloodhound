@@ -67,10 +67,24 @@ instance ToJSON ESQLView where
       ]
 
 instance FromJSON ESQLView where
-  parseJSON = withObject "ESQLView" $ \o ->
-    ESQLView
-      <$> o .: "name"
-      <*> o .: "query"
+  parseJSON = withObject "ESQLView" $ \o -> do
+    -- ES 9.4+ wraps the single view in a @views@ array envelope
+    -- (@\{"views\":[\{"name\":...,\"query\":...\}]\}@); earlier docs and
+    -- the symmetric PUT/POST request bodies use the bare object shape.
+    -- Accept both so the parser round-trips either wire form. The
+    -- recursion in the envelope branch is bounded by the input nesting
+    -- depth (a finite JSON byte stream produces a finite 'Value' tree),
+    -- so adversarial nesting terminates rather than looping.
+    mViews <- o .:? "views"
+    case mViews of
+      Just (firstView : _) ->
+        parseJSON firstView
+      Just [] ->
+        fail "ESQLView: empty \"views\" envelope"
+      Nothing ->
+        ESQLView
+          <$> o .: "name"
+          <*> o .: "query"
 
 esqlViewQueryLens :: Lens' ESQLView Text
 esqlViewQueryLens =

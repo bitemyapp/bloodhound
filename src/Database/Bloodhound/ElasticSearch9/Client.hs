@@ -18,6 +18,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    stopAsyncESQL,
     putESQLView,
     getESQLView,
     deleteESQLView,
@@ -257,6 +258,21 @@ deleteAsyncESQL ::
   AsyncESQLId ->
   m Acknowledged
 deleteAsyncESQL = performBHRequest . Requests9.deleteAsyncESQL
+
+-- | 'stopAsyncESQL' requests the server to stop a running async ES|QL
+-- query by id on Elasticsearch 9. Maps to @POST /_query/async/{id}/stop@
+-- (Elasticsearch 9.4+) and returns the final 'AsyncESQLResult' —
+-- @is_running@ will be @False@ and @columns@\/@values@ carry whatever
+-- the query produced before being stopped. The wire format is identical
+-- to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api>.
+stopAsyncESQL ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLId ->
+  m (ParsedEsResponse AsyncESQLResult)
+stopAsyncESQL = performBHRequest . Requests9.stopAsyncESQL
 
 -- | 'putInferenceEndpoint' creates or updates an inference endpoint via
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The

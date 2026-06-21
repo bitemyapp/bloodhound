@@ -55,6 +55,23 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               }
       decode raw `shouldBe` Just expected
 
+    it "decodes the {\"views\":[...]} envelope returned by ES 9.4+" $ do
+      -- GET /_query/view/{name} on ES 9.4 wraps the single view in a
+      -- `views` array. The parser must unwrap it transparently.
+      let raw =
+            LBS.pack
+              "{\"views\":[{\"name\":\"logs-view\",\"query\":\"FROM logs | LIMIT 10\"}]}"
+      let expected =
+            ES8Types.ESQLView
+              { esqlViewName = "logs-view",
+                esqlViewQuery = "FROM logs | LIMIT 10"
+              }
+      decode raw `shouldBe` Just expected
+
+    it "rejects an empty {\"views\":[]} envelope" $ do
+      let raw = LBS.pack "{\"views\":[]}"
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLView -> Bool)
+
     it "round-trips through ToJSON/FromJSON" $ do
       let v =
             ES8Types.ESQLView
