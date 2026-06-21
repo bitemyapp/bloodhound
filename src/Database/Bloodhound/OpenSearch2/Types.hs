@@ -49,6 +49,14 @@ module Database.Bloodhound.OpenSearch2.Types
     MLTaskType (..),
     MLTaskState (..),
     MLTaskInfo (..),
+    SQLRequest (..),
+    PPLRequest (..),
+    SQLParameter (..),
+    SQLCursor (..),
+    SQLCursorRequest (..),
+    SQLColumn (..),
+    SQLResult (..),
+    SQLCloseResult (..),
   )
 where
 
@@ -58,3 +66,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL as Reexport

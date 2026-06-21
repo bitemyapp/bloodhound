@@ -43,6 +43,18 @@ module Database.Bloodhound.OpenSearch1.Types
     RegisterModelRequest (..),
     MLTaskAck (..),
     DeployModelRequest (..),
+    MLTaskId (..),
+    MLTaskType (..),
+    MLTaskState (..),
+    MLTaskInfo (..),
+    SQLRequest (..),
+    PPLRequest (..),
+    SQLParameter (..),
+    SQLCursor (..),
+    SQLCursorRequest (..),
+    SQLColumn (..),
+    SQLResult (..),
+    SQLCloseResult (..),
   )
 where
 

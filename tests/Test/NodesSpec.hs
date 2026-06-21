@@ -79,78 +79,78 @@ spec = do
     let path req = getRawEndpoint (bhRequestEndpoint req)
 
     it "no metrics -> identical to getNodesInfo (LocalNode)" $
-      path (getNodesInfoWith LocalNode [])
+      path (getNodesInfoWith LocalNode defaultNodeInfoOptions)
         `shouldBe` path (getNodesInfo LocalNode)
 
     it "no metrics -> identical to getNodesInfo (AllNodes)" $
-      path (getNodesInfoWith AllNodes [])
+      path (getNodesInfoWith AllNodes defaultNodeInfoOptions)
         `shouldBe` path (getNodesInfo AllNodes)
 
     it "no metrics -> identical to getNodesInfo (NodeList)" $
       let sel = NodeList (NodeByName (NodeName "node-1") :| [])
-       in path (getNodesInfoWith sel []) `shouldBe` path (getNodesInfo sel)
+       in path (getNodesInfoWith sel defaultNodeInfoOptions) `shouldBe` path (getNodesInfo sel)
 
-    it "LocalNode + [jvm, os] -> /_nodes/_local/jvm,os" $
-      path (getNodesInfoWith LocalNode [NodeInfoMetricJVM, NodeInfoMetricOS])
-        `shouldBe` ["_nodes", "_local", "jvm,os"]
+    it "LocalNode + [jvm, os] -> /_nodes/_local/info/jvm,os" $
+      path (getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM, NodeInfoMetricOS]})
+        `shouldBe` ["_nodes", "_local", "info", "jvm,os"]
 
-    it "AllNodes + [jvm] -> /_nodes/_all/jvm" $
-      path (getNodesInfoWith AllNodes [NodeInfoMetricJVM])
-        `shouldBe` ["_nodes", "_all", "jvm"]
+    it "AllNodes + [jvm] -> /_nodes/_all/info/jvm" $
+      path (getNodesInfoWith AllNodes defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]})
+        `shouldBe` ["_nodes", "_all", "info", "jvm"]
 
-    it "NodeList + [jvm] -> /_nodes/{sel}/jvm" $
+    it "NodeList + [jvm] -> /_nodes/{sel}/info/jvm" $
       let sel = NodeList (NodeByName (NodeName "node-1") :| [NodeByFullNodeId (FullNodeId "abc")])
-       in path (getNodesInfoWith sel [NodeInfoMetricJVM])
-            `shouldBe` ["_nodes", "node-1,abc", "jvm"]
+       in path (getNodesInfoWith sel defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]})
+            `shouldBe` ["_nodes", "node-1,abc", "info", "jvm"]
 
     it "NodeByHost selector renders host as-is" $
       let sel = NodeList (NodeByHost (Server "10.0.0.1") :| [])
-       in path (getNodesInfoWith sel [NodeInfoMetricHTTP])
-            `shouldBe` ["_nodes", "10.0.0.1", "http"]
+       in path (getNodesInfoWith sel defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricHTTP]})
+            `shouldBe` ["_nodes", "10.0.0.1", "info", "http"]
 
     it "NodeByAttribute renders as key:value" $
       let sel = NodeList (NodeByAttribute (NodeAttrName "rack") "r1" :| [])
-       in path (getNodesInfoWith sel [NodeInfoMetricOS])
-            `shouldBe` ["_nodes", "rack:r1", "os"]
+       in path (getNodesInfoWith sel defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricOS]})
+            `shouldBe` ["_nodes", "rack:r1", "info", "os"]
 
     it "OtherNodeInfoMetric renders verbatim" $
-      path (getNodesInfoWith LocalNode [OtherNodeInfoMetric "custom_metric"])
-        `shouldBe` ["_nodes", "_local", "custom_metric"]
+      path (getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [OtherNodeInfoMetric "custom_metric"]})
+        `shouldBe` ["_nodes", "_local", "info", "custom_metric"]
 
     it "multiple metrics comma-joined in declaration order" $
       path
         ( getNodesInfoWith
             LocalNode
-            [NodeInfoMetricPlugins, NodeInfoMetricIngest, NodeInfoMetricJVM]
+            defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricPlugins, NodeInfoMetricIngest, NodeInfoMetricJVM]}
         )
-        `shouldBe` ["_nodes", "_local", "plugins,ingest,jvm"]
+        `shouldBe` ["_nodes", "_local", "info", "plugins,ingest,jvm"]
 
   describe "getNodesStatsWith endpoint shape" $ do
     let path req = getRawEndpoint (bhRequestEndpoint req)
 
     it "no metrics -> identical to getNodesStats (LocalNode)" $
-      path (getNodesStatsWith LocalNode [])
+      path (getNodesStatsWith LocalNode defaultNodeStatsOptions)
         `shouldBe` path (getNodesStats LocalNode)
 
     it "no metrics -> identical to getNodesStats (AllNodes)" $
-      path (getNodesStatsWith AllNodes [])
+      path (getNodesStatsWith AllNodes defaultNodeStatsOptions)
         `shouldBe` path (getNodesStats AllNodes)
 
     it "LocalNode + [jvm, os] -> /_nodes/_local/stats/jvm,os" $
-      path (getNodesStatsWith LocalNode [NodeStatsMetricJVM, NodeStatsMetricOS])
+      path (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricJVM, NodeStatsMetricOS]})
         `shouldBe` ["_nodes", "_local", "stats", "jvm,os"]
 
     it "AllNodes + [fs] -> /_nodes/_all/stats/fs" $
-      path (getNodesStatsWith AllNodes [NodeStatsMetricFS])
+      path (getNodesStatsWith AllNodes defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricFS]})
         `shouldBe` ["_nodes", "_all", "stats", "fs"]
 
     it "NodeList + [jvm, breakers] preserves selector rendering" $
       let sel = NodeList (NodeByName (NodeName "n1") :| [])
-       in path (getNodesStatsWith sel [NodeStatsMetricJVM, NodeStatsMetricBreakers])
+       in path (getNodesStatsWith sel defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricJVM, NodeStatsMetricBreakers]})
             `shouldBe` ["_nodes", "n1", "stats", "jvm,breakers"]
 
     it "OtherNodeStatsMetric renders verbatim" $
-      path (getNodesStatsWith LocalNode [OtherNodeStatsMetric "indexing_pressure"])
+      path (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [OtherNodeStatsMetric "indexing_pressure"]})
         `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]
 
   -- Endpoint-shape tests for 'reloadSecureSettings'. Pure (no live ES)
@@ -194,34 +194,10 @@ spec = do
     it "renders NodeInfoMetricThreadPool as \"thread_pool\"" $
       encode NodeInfoMetricThreadPool `shouldBe` "\"thread_pool\""
 
-    it "round-trips known metrics through ToJSON/FromJSON" $
-      -- Explicit list because 'NodeInfoMetric' is not 'Enum' — the
-      -- 'OtherNodeInfoMetric' constructor carries a 'Text' and so
-      -- breaks 'Bounded'/'Enum' derivation.
-      let knownMetrics =
-            [ NodeInfoMetricSettings,
-              NodeInfoMetricOS,
-              NodeInfoMetricProcess,
-              NodeInfoMetricJVM,
-              NodeInfoMetricThreadPool,
-              NodeInfoMetricTransport,
-              NodeInfoMetricHTTP,
-              NodeInfoMetricPlugins,
-              NodeInfoMetricIngest,
-              NodeInfoMetricAggregations,
-              NodeInfoMetricIndices,
-              NodeInfoMetricDiscovery,
-              NodeInfoMetricScripting,
-              NodeInfoMetricAction,
-              NodeInfoMetricIndexingPressure,
-              NodeInfoMetricFeatureStates
-            ]
-       in forM_ knownMetrics $ \m ->
-            (decode . encode) m `shouldBe` (Just m :: Maybe NodeInfoMetric)
+    it "rejects unknown metrics" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeInfoMetric)
 
-    it "decodes an unknown metric as OtherNodeInfoMetric (forward-compat)" $ do
-      let Just (OtherNodeInfoMetric t) = decode "\"future_metric\"" :: Maybe NodeInfoMetric
-      t `shouldBe` "future_metric"
+    mapM_ roundTripInfo allNodeInfoMetricsForRoundTrip
 
   describe "NodeStatsMetric JSON" $ do
     it "renders NodeStatsMetricIndices as \"indices\"" $
@@ -230,31 +206,56 @@ spec = do
     it "renders NodeStatsMetricAdaptiveSelection as \"adaptive_selection\"" $
       encode NodeStatsMetricAdaptiveSelection `shouldBe` "\"adaptive_selection\""
 
-    it "round-trips known metrics through ToJSON/FromJSON" $
-      let knownMetrics =
-            [ NodeStatsMetricIndices,
-              NodeStatsMetricOS,
-              NodeStatsMetricProcess,
-              NodeStatsMetricJVM,
-              NodeStatsMetricThreadPool,
-              NodeStatsMetricFS,
-              NodeStatsMetricTransport,
-              NodeStatsMetricHTTP,
-              NodeStatsMetricBreakers,
-              NodeStatsMetricScript,
-              NodeStatsMetricDiscovery,
-              NodeStatsMetricIngest,
-              NodeStatsMetricAdaptiveSelection,
-              NodeStatsMetricScriptCache,
-              NodeStatsMetricIndexingPressure,
-              NodeStatsMetricCgroup
-            ]
-       in forM_ knownMetrics $ \m ->
-            (decode . encode) m `shouldBe` (Just m :: Maybe NodeStatsMetric)
+    it "rejects unknown metrics" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeStatsMetric)
 
-    it "decodes an unknown metric as OtherNodeStatsMetric (forward-compat)" $ do
-      let Just (OtherNodeStatsMetric t) = decode "\"future_stat\"" :: Maybe NodeStatsMetric
-      t `shouldBe` "future_stat"
+    mapM_ roundTripStats allNodeStatsMetricsForRoundTrip
+  where
+    roundTripInfo m =
+      it ("round-trips " <> show m) $
+        decode (encode m) `shouldBe` (Just m :: Maybe NodeInfoMetric)
+    roundTripStats m =
+      it ("round-trips " <> show m) $
+        decode (encode m) `shouldBe` (Just m :: Maybe NodeStatsMetric)
+    -- Exhaustive lists of the named constructors (excluding the open-ended
+    -- 'Other*Metric Text' escape hatches). Replaces the previous
+    -- @[minBound .. maxBound]@ enumeration, which stopped being derivable
+    -- when the escape hatches landed. Listed inline here to keep the test
+    -- self-contained.
+    allNodeInfoMetricsForRoundTrip =
+      [ NodeInfoMetricSettings,
+        NodeInfoMetricOS,
+        NodeInfoMetricProcess,
+        NodeInfoMetricJVM,
+        NodeInfoMetricThreadPool,
+        NodeInfoMetricTransport,
+        NodeInfoMetricHTTP,
+        NodeInfoMetricPlugins,
+        NodeInfoMetricIngest,
+        NodeInfoMetricAggregations,
+        NodeInfoMetricIndices,
+        NodeInfoMetricDiscovery,
+        NodeInfoMetricScripting,
+        NodeInfoMetricAction
+      ]
+    allNodeStatsMetricsForRoundTrip =
+      [ NodeStatsMetricIndices,
+        NodeStatsMetricOS,
+        NodeStatsMetricProcess,
+        NodeStatsMetricJVM,
+        NodeStatsMetricThreadPool,
+        NodeStatsMetricFS,
+        NodeStatsMetricTransport,
+        NodeStatsMetricHTTP,
+        NodeStatsMetricBreakers,
+        NodeStatsMetricScript,
+        NodeStatsMetricDiscovery,
+        NodeStatsMetricIngest,
+        NodeStatsMetricAdaptiveSelection,
+        NodeStatsMetricScriptCache,
+        NodeStatsMetricIndexingPressure,
+        NodeStatsMetricCgroup
+      ]
 
 -- | Extract the top-level keys of the first (and typically only) entry
 -- under @.nodes@ in a @_nodes/{sel}/info@ or @/_nodes/{sel}/stats@

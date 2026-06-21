@@ -64,8 +64,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodesStats (..),
     defaultNodeInfoOptions,
     defaultNodeStatsOptions,
-    renderNodeInfoMetric,
-    renderNodeStatsMetric,
     PID (..),
     PluginName (..),
     ShardResult (..),
@@ -493,8 +491,6 @@ data NodeInfoMetric
   | NodeInfoMetricScripting
   | NodeInfoMetricAction
   | OtherNodeInfoMetric Text
-  | NodeInfoMetricIndexingPressure
-  | NodeInfoMetricFeatureStates
   deriving stock (Eq, Show)
 
 -- | Wire string for a 'NodeInfoMetric'. Used by
@@ -515,8 +511,6 @@ renderNodeInfoMetric NodeInfoMetricIndices = "indices"
 renderNodeInfoMetric NodeInfoMetricDiscovery = "discovery"
 renderNodeInfoMetric NodeInfoMetricScripting = "scripting"
 renderNodeInfoMetric NodeInfoMetricAction = "action"
-renderNodeInfoMetric NodeInfoMetricIndexingPressure = "indexing_pressure"
-renderNodeInfoMetric NodeInfoMetricFeatureStates = "feature_states"
 renderNodeInfoMetric (OtherNodeInfoMetric t) = t
 
 -- | Metric filters accepted by @GET /_nodes\/{nodeIds}\/stats\/{metrics}@.
@@ -2637,34 +2631,9 @@ instance FromJSON NodeInfoMetric where
     where
       parse t = case lookup t pairs of
         Just m -> return m
-        Nothing -> return (OtherNodeInfoMetric t)
+        Nothing -> fail ("Unexpected node info metric " <> T.unpack t)
         where
-          -- 'OtherNodeInfoMetric' is the escape hatch for unknown
-          -- metric names, so unknown text round-trips losslessly
-          -- rather than failing. Explicit list because the type is
-          -- not 'Enum' (the 'OtherNodeInfoMetric' constructor carries
-          -- a 'Text', breaking enumeration).
-          pairs =
-            [ (renderNodeInfoMetric m, m)
-              | m <-
-                  [ NodeInfoMetricSettings,
-                    NodeInfoMetricOS,
-                    NodeInfoMetricProcess,
-                    NodeInfoMetricJVM,
-                    NodeInfoMetricThreadPool,
-                    NodeInfoMetricTransport,
-                    NodeInfoMetricHTTP,
-                    NodeInfoMetricPlugins,
-                    NodeInfoMetricIngest,
-                    NodeInfoMetricAggregations,
-                    NodeInfoMetricIndices,
-                    NodeInfoMetricDiscovery,
-                    NodeInfoMetricScripting,
-                    NodeInfoMetricAction,
-                    NodeInfoMetricIndexingPressure,
-                    NodeInfoMetricFeatureStates
-                  ]
-            ]
+          pairs = [(renderNodeInfoMetric m, m) | m <- allNodeInfoMetrics]
 
 instance ToJSON NodeStatsMetric where
   toJSON = toJSON . renderNodeStatsMetric
@@ -2674,32 +2643,53 @@ instance FromJSON NodeStatsMetric where
     where
       parse t = case lookup t pairs of
         Just m -> return m
-        Nothing -> return (OtherNodeStatsMetric t)
+        Nothing -> fail ("Unexpected node stats metric " <> T.unpack t)
         where
-          -- See 'FromJSON NodeInfoMetric' for the explicit-list
-          -- rationale (the 'OtherNodeStatsMetric' constructor breaks
-          -- 'Enum'/'Bounded').
-          pairs =
-            [ (renderNodeStatsMetric m, m)
-              | m <-
-                  [ NodeStatsMetricIndices,
-                    NodeStatsMetricOS,
-                    NodeStatsMetricProcess,
-                    NodeStatsMetricJVM,
-                    NodeStatsMetricThreadPool,
-                    NodeStatsMetricFS,
-                    NodeStatsMetricTransport,
-                    NodeStatsMetricHTTP,
-                    NodeStatsMetricBreakers,
-                    NodeStatsMetricScript,
-                    NodeStatsMetricDiscovery,
-                    NodeStatsMetricIngest,
-                    NodeStatsMetricAdaptiveSelection,
-                    NodeStatsMetricScriptCache,
-                    NodeStatsMetricIndexingPressure,
-                    NodeStatsMetricCgroup
-                  ]
-            ]
+          pairs = [(renderNodeStatsMetric m, m) | m <- allNodeStatsMetrics]
+
+-- | Exhaustive list of the named 'NodeInfoMetric' constructors (excluding
+-- 'OtherNodeInfoMetric', which is open-ended). Used by 'FromJSON' to look
+-- up known wire strings; unknown strings decode to 'Nothing' (preserving
+-- the pre-existing reject-unknown semantics).
+allNodeInfoMetrics :: [NodeInfoMetric]
+allNodeInfoMetrics =
+  [ NodeInfoMetricSettings,
+    NodeInfoMetricOS,
+    NodeInfoMetricProcess,
+    NodeInfoMetricJVM,
+    NodeInfoMetricThreadPool,
+    NodeInfoMetricTransport,
+    NodeInfoMetricHTTP,
+    NodeInfoMetricPlugins,
+    NodeInfoMetricIngest,
+    NodeInfoMetricAggregations,
+    NodeInfoMetricIndices,
+    NodeInfoMetricDiscovery,
+    NodeInfoMetricScripting,
+    NodeInfoMetricAction
+  ]
+
+-- | Exhaustive list of the named 'NodeStatsMetric' constructors (excluding
+-- 'OtherNodeStatsMetric').
+allNodeStatsMetrics :: [NodeStatsMetric]
+allNodeStatsMetrics =
+  [ NodeStatsMetricIndices,
+    NodeStatsMetricOS,
+    NodeStatsMetricProcess,
+    NodeStatsMetricJVM,
+    NodeStatsMetricThreadPool,
+    NodeStatsMetricFS,
+    NodeStatsMetricTransport,
+    NodeStatsMetricHTTP,
+    NodeStatsMetricBreakers,
+    NodeStatsMetricScript,
+    NodeStatsMetricDiscovery,
+    NodeStatsMetricIngest,
+    NodeStatsMetricAdaptiveSelection,
+    NodeStatsMetricScriptCache,
+    NodeStatsMetricIndexingPressure,
+    NodeStatsMetricCgroup
+  ]
 
 instance FromJSON NodeTransportInfo where
   parseJSON = withObject "NodeTransportInfo" parse

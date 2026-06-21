@@ -32,6 +32,10 @@ module Database.Bloodhound.OpenSearch2.Requests
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    sqlQuery,
+    sqlQueryNextPage,
+    closeSqlCursor,
+    pplQuery,
   )
 where
 
@@ -510,3 +514,89 @@ deleteOSAsyncSearch ::
   BHRequest StatusIndependant Acknowledged
 deleteOSAsyncSearch (AsyncSearchId searchId) =
   delete ["_plugins", "_async_search", searchId]
+
+-- =========================================================================
+-- SQL & PPL plugin
+-- =========================================================================
+
+-- | 'sqlQuery' calls the SQL plugin Query API
+-- (@POST /_plugins/_sql@). Executes a SQL query against the cluster and
+-- returns a JDBC-style rowset ('SQLResult'). Pagination is opt-in: pass a
+-- positive 'sqlRequestFetchSize' to receive a 'SQLResult' carrying a
+-- 'sqlResultCursor' and then use 'sqlQueryNextPage' to walk subsequent
+-- pages. Release an unfinished cursor with 'closeSqlCursor' to free the
+-- server-side context.
+--
+-- Surfaced as 'StatusDependant' so a 4xx error (bad SQL, missing index)
+-- decodes as 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+sqlQuery ::
+  SQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse SQLResult)
+sqlQuery req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_sql"]
+
+-- | 'sqlQueryNextPage' fetches the next page of a paginated SQL result by
+-- POSTing a cursor body (@{"cursor": ...}@) to @/_plugins/_sql@. Use the
+-- 'sqlResultCursor' returned by the previous 'sqlQuery' or
+-- 'sqlQueryNextPage' call. Continuation responses carry only 'sqlResultDatarows'
+-- and a new 'sqlResultCursor'; @schema@, @total@, @size@ and @status@ are
+-- dropped by the server, so every other 'SQLResult' field is 'Maybe'.
+--
+-- When the response no longer carries a 'sqlResultCursor' the last page has
+-- been consumed and the server-side context is released automatically; no
+-- 'closeSqlCursor' call is needed in that case.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+sqlQueryNextPage ::
+  SQLCursor ->
+  BHRequest StatusDependant (ParsedEsResponse SQLResult)
+sqlQueryNextPage cursor =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (SQLCursorRequest cursor))
+  where
+    endpoint = mkEndpoint ["_plugins", "_sql"]
+
+-- | 'closeSqlCursor' releases the server-side context held by a SQL
+-- pagination cursor (@POST /_plugins/_sql/close@). Call this to free the
+-- context when you stop reading before the cursor is naturally exhausted
+-- (i.e. before 'sqlResultCursor' disappears from a 'sqlQueryNextPage'
+-- response). Closing an already-released cursor is a no-op server-side.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+closeSqlCursor ::
+  SQLCursor ->
+  BHRequest StatusDependant (ParsedEsResponse SQLCloseResult)
+closeSqlCursor cursor =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (SQLCursorRequest cursor))
+  where
+    endpoint = mkEndpoint ["_plugins", "_sql", "close"]
+
+-- | 'pplQuery' calls the PPL plugin Query API
+-- (@POST /_plugins/_ppl@). Executes a PPL (Piped Processing Language) query
+-- against the cluster and returns the same JDBC-style rowset shape as
+-- 'sqlQuery' (typed here as 'PPLResult', an alias of 'SQLResult'). PPL does
+-- not support cursor pagination (the plugin documents 'fetch_size' as
+-- SQL-only), so 'sqlResultCursor' will always be 'Nothing' on a PPL
+-- response.
+--
+-- Surfaced as 'StatusDependant' so a 4xx error decodes as 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+pplQuery ::
+  PPLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse PPLResult)
+pplQuery req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ppl"]

@@ -9,6 +9,14 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types
     MLTaskType (..),
     MLTaskState (..),
     MLTaskInfo (..),
+    SQLRequest (..),
+    PPLRequest (..),
+    SQLParameter (..),
+    SQLCursor (..),
+    SQLCursorRequest (..),
+    SQLColumn (..),
+    SQLResult (..),
+    SQLCloseResult (..),
   )
 where
 
@@ -17,3 +25,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL as Reexport

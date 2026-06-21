@@ -8,6 +8,7 @@ dist-newstyle/
 TAGS
 *.hi
 *.o
+*.orig
 bloodhound-*-docs/
 bloodhound-*-docs.tar.gz
 bloodhound.iml

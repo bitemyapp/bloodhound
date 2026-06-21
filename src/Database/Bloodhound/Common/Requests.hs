@@ -679,64 +679,68 @@ restoreSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotRest
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 getNodesInfo :: NodeSelection -> BHRequest StatusDependant NodesInfo
-getNodesInfo sel = getNodesInfoWith sel []
+getNodesInfo sel = getNodesInfoWith sel defaultNodeInfoOptions
 
 -- | 'getNodesInfoWith' is the fully-parameterised form of
--- 'getNodesInfo'. The @metrics@ argument is a list of 'NodeInfoMetric'
--- filters (@jvm@, @os@, @thread_pool@, ...) that narrow the response
--- payload; the metric names are rendered as a single comma-joined path
--- segment appended to the request, matching the ES\/OS wire format
--- @GET /_nodes\/{nodeIds}\/{metrics}@. An empty list reproduces
--- 'getNodesInfo' byte-for-byte (no metric segment emitted).
+-- 'getNodesInfo'. 'NodeInfoOptions' carries the @/{metrics}@ path
+-- segment and the @master_timeout@ query parameter.
 --
--- See 'NodeInfoMetric' for the enumerated metric set, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>
--- (or the OpenSearch equivalent) for the full list of accepted metrics.
+-- Passing 'defaultNodeInfoOptions' yields a request byte-for-byte
+-- identical to 'getNodesInfo'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>)
 getNodesInfoWith ::
   NodeSelection ->
-  [NodeInfoMetric] ->
+  NodeInfoOptions ->
   BHRequest StatusDependant NodesInfo
-getNodesInfoWith sel metrics =
-  get path
+getNodesInfoWith sel opts =
+  get $ mkEndpoint endpointParts `withQueries` queries
   where
-    path = case metricsSeg of
-      Just ms -> ["_nodes", selectionSeg, ms]
-      Nothing -> ["_nodes", selectionSeg]
+    endpointParts =
+      ["_nodes", selectionSeg]
+        <> case nioMetrics opts of
+          Just ms
+            | not (null ms) ->
+                ["info", T.intercalate "," (renderNodeInfoMetric <$> ms)]
+          _ -> []
     selectionSeg = nodeSelectionSeg sel
-    metricsSeg =
-      case metrics of
-        [] -> Nothing
-        xs -> Just (T.intercalate "," (renderNodeInfoMetric <$> xs))
+    queries =
+      catMaybes
+        [ ("master_timeout",) . Just . renderDuration <$> nioMasterTimeout opts
+        ]
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 getNodesStats :: NodeSelection -> BHRequest StatusDependant NodesStats
-getNodesStats sel = getNodesStatsWith sel []
+getNodesStats sel = getNodesStatsWith sel defaultNodeStatsOptions
 
 -- | 'getNodesStatsWith' is the fully-parameterised form of
--- 'getNodesStats'. The @metrics@ argument is a list of 'NodeStatsMetric'
--- filters (@jvm@, @fs@, @breakers@, ...) that narrow the response
--- payload; the metric names are rendered as a single comma-joined path
--- segment appended after @stats@, matching the ES\/OS wire format
--- @GET /_nodes\/{nodeIds}\/stats\/{metrics}@. An empty list reproduces
--- 'getNodesStats' byte-for-byte (no metric segment emitted).
+-- 'getNodesStats'. 'NodeStatsOptions' carries the @/{metrics}@ path
+-- segment and the @master_timeout@ query parameter.
 --
--- See 'NodeStatsMetric' for the enumerated metric set, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>
--- (or the OpenSearch equivalent) for the full list of accepted metrics.
+-- Passing 'defaultNodeStatsOptions' yields a request byte-for-byte
+-- identical to 'getNodesStats'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>)
 getNodesStatsWith ::
   NodeSelection ->
-  [NodeStatsMetric] ->
+  NodeStatsOptions ->
   BHRequest StatusDependant NodesStats
-getNodesStatsWith sel metrics =
-  get path
+getNodesStatsWith sel opts =
+  get $ mkEndpoint endpointParts `withQueries` queries
   where
-    path = case metricsSeg of
-      Just ms -> ["_nodes", selectionSeg, "stats", ms]
-      Nothing -> ["_nodes", selectionSeg, "stats"]
+    endpointParts =
+      ["_nodes", selectionSeg, "stats"]
+        <> case nsoMetrics opts of
+          Just ms
+            | not (null ms) ->
+                [T.intercalate "," (renderNodeStatsMetric <$> ms)]
+          _ -> []
     selectionSeg = nodeSelectionSeg sel
-    metricsSeg =
-      case metrics of
-        [] -> Nothing
-        xs -> Just (T.intercalate "," (renderNodeStatsMetric <$> xs))
+    queries =
+      catMaybes
+        [ ("master_timeout",) . Just . renderDuration <$> nsoMasterTimeout opts
+        ]
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 -- | 'nodeSelectionSeg' renders a 'NodeSelection' as the single path
 -- segment ES\/OS use to identify nodes in @_nodes@, @_cluster@, and

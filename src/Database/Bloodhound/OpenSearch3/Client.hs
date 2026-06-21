@@ -40,6 +40,10 @@ module Database.Bloodhound.OpenSearch3.Client
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    sqlQuery,
+    sqlQueryNextPage,
+    closeSqlCursor,
+    pplQuery,
   )
 where
 
@@ -518,3 +522,56 @@ deleteOSAsyncSearch ::
   AsyncSearchId ->
   m Acknowledged
 deleteOSAsyncSearch = performBHRequest . Requests.deleteOSAsyncSearch
+
+-- | 'sqlQuery' executes a SQL query via the OpenSearch SQL plugin
+-- (@POST /_plugins/_sql@). Returns a JDBC-style rowset ('SQLResult'). Use
+-- 'sqlRequestFetchSize' to opt into cursor pagination, then walk subsequent
+-- pages with 'sqlQueryNextPage' and release an unfinished cursor with
+-- 'closeSqlCursor'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+sqlQuery ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SQLRequest ->
+  m (ParsedEsResponse SQLResult)
+sqlQuery = performBHRequest . Requests.sqlQuery
+
+-- | 'sqlQueryNextPage' fetches the next page of a paginated SQL result by
+-- POSTing the opaque 'SQLCursor' returned by a previous 'sqlQuery' or
+-- 'sqlQueryNextPage' call. The server drops @schema@, @total@, @size@ and
+-- @status@ from continuation responses, so every 'SQLResult' field except
+-- 'sqlResultDatarows' is 'Maybe'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+sqlQueryNextPage ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SQLCursor ->
+  m (ParsedEsResponse SQLResult)
+sqlQueryNextPage = performBHRequest . Requests.sqlQueryNextPage
+
+-- | 'closeSqlCursor' releases the server-side context held by a SQL
+-- pagination cursor (@POST /_plugins/_sql/close@). Call this when you stop
+-- reading before the cursor is naturally exhausted.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+closeSqlCursor ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SQLCursor ->
+  m (ParsedEsResponse SQLCloseResult)
+closeSqlCursor = performBHRequest . Requests.closeSqlCursor
+
+-- | 'pplQuery' executes a PPL (Piped Processing Language) query via the
+-- OpenSearch SQL plugin's PPL endpoint (@POST /_plugins/_ppl@). Returns the
+-- same JDBC-style rowset shape as 'sqlQuery' (typed as 'PPLResult'). PPL
+-- does not support cursor pagination.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+pplQuery ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  PPLRequest ->
+  m (ParsedEsResponse PPLResult)
+pplQuery = performBHRequest . Requests.pplQuery
