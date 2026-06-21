@@ -17,6 +17,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     clearNeuralCache,
     getKnnStats,
     warmupKnnIndex,
+    getKnnModel,
     getMLStats,
     getModel,
     registerModel,
@@ -250,6 +251,25 @@ warmupKnnIndex indexName =
   post endpoint (encode (object []))
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName]
+
+-- | 'getKnnModel' calls the k-NN plugin Get Model API
+-- (@GET /_plugins/_knn/models/{model_id}@). Returns the model's metadata,
+-- including its lifecycle 'KnnModelState', the base64-serialized
+-- 'knnModelModelBlob' (large, often excluded server-side via @?filter_path@),
+-- the vector 'knnModelDimension' and distance 'knnModelSpaceType', and the
+-- native 'knnModelEngine' (@faiss@ or deprecated @nmslib@). The response is a
+-- bare object (no envelope), decoded into 'KnnModel'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#get-a-model>.
+getKnnModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse KnnModel)
+getKnnModel modelId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
 
 -- | 'getMLStats' calls the ML Commons plugin Stats API
 -- (@GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]@). Both arguments are

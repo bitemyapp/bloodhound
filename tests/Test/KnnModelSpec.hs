@@ -1,0 +1,181 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.KnnModelSpec (spec) where
+
+import qualified Data.ByteString.Char8 as BS
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types
+import TestsUtils.Import
+import Prelude
+
+-- | A representative response body for @GET /_plugins/_knn/models/{model_id}@,
+-- drawn from the OpenSearch vector-search API documentation. @model_blob@ is
+-- truncated; the real value is a large base64 serialization of the trained
+-- graph.
+sampleFullResponse :: LBS.ByteString
+sampleFullResponse =
+  "{\
+  \  \"model_id\" : \"test-model\",\
+  \  \"model_blob\" : \"SXdGbIAAAAAAAAAAAA...\",\
+  \  \"state\" : \"created\",\
+  \  \"timestamp\" : \"2021-11-15T18:45:07.505369036Z\",\
+  \  \"description\" : \"Default\",\
+  \  \"error\" : \"\",\
+  \  \"space_type\" : \"l2\",\
+  \  \"dimension\" : 128,\
+  \  \"engine\" : \"faiss\"\
+  \}"
+
+-- | A metadata-only response: a caller that passes @?filter_path=model_id,state@
+-- (or @_source_excludes=model_blob@) receives a subset. The parser must
+-- tolerate any field being absent.
+samplePartialResponse :: LBS.ByteString
+samplePartialResponse =
+  "{\
+  \  \"model_id\" : \"test-model\",\
+  \  \"state\" : \"created\"\
+  \}"
+
+-- | A model still undergoing training has no @model_blob@ yet and reports a
+-- @training@ state.
+sampleTrainingResponse :: LBS.ByteString
+sampleTrainingResponse =
+  "{\
+  \  \"model_id\" : \"train-model\",\
+  \  \"state\" : \"training\"\
+  \}"
+
+spec :: Spec
+spec = describe "k-NN Get Model API" $ do
+  describe "KnnModelState JSON" $ do
+    it "encodes the three documented states as bare strings" $ do
+      encode KnnModelStateCreated `shouldBe` "\"created\""
+      encode KnnModelStateFailed `shouldBe` "\"failed\""
+      encode KnnModelStateTraining `shouldBe` "\"training\""
+
+    it "decodes the three documented states" $ do
+      decode "\"created\"" `shouldBe` Just KnnModelStateCreated
+      decode "\"failed\"" `shouldBe` Just KnnModelStateFailed
+      decode "\"training\"" `shouldBe` Just KnnModelStateTraining
+
+    it "rejects an unknown state" $ do
+      let decoded = decode "\"loaded\"" :: Maybe KnnModelState
+      decoded `shouldBe` Nothing
+
+  describe "KnnEngine JSON (OpenSearchKnnEngine reuse)" $ do
+    it "encodes the documented engines as bare strings" $ do
+      encode KnnEngineFaiss `shouldBe` "\"faiss\""
+      encode KnnEngineNmslib `shouldBe` "\"nmslib\""
+      encode KnnEngineLucene `shouldBe` "\"lucene\""
+
+    it "decodes the documented engines" $ do
+      decode "\"faiss\"" `shouldBe` Just KnnEngineFaiss
+      decode "\"nmslib\"" `shouldBe` Just KnnEngineNmslib
+      decode "\"lucene\"" `shouldBe` Just KnnEngineLucene
+
+    it "rejects an unknown engine" $ do
+      let decoded = decode "\"annoy\"" :: Maybe OpenSearchKnnEngine
+      decoded `shouldBe` Nothing
+
+  describe "KnnModel JSON" $ do
+    it "decodes a fully-populated response" $ do
+      let Just decoded = decode sampleFullResponse :: Maybe KnnModel
+      knnModelModelId decoded `shouldBe` "test-model"
+      knnModelState decoded `shouldBe` Just KnnModelStateCreated
+      knnModelDimension decoded `shouldBe` Just 128
+      knnModelEngine decoded `shouldBe` Just KnnEngineFaiss
+      knnModelModelBlob decoded `shouldBe` Just "SXdGbIAAAAAAAAAAAA..."
+
+    it "decodes a metadata-only (filter_path) response" $ do
+      let Just decoded = decode samplePartialResponse :: Maybe KnnModel
+      knnModelModelId decoded `shouldBe` "test-model"
+      knnModelState decoded `shouldBe` Just KnnModelStateCreated
+      knnModelModelBlob decoded `shouldBe` Nothing
+      knnModelDimension decoded `shouldBe` Nothing
+      knnModelEngine decoded `shouldBe` Nothing
+
+    it "decodes a training-state model without a blob" $ do
+      let Just decoded = decode sampleTrainingResponse :: Maybe KnnModel
+      knnModelModelId decoded `shouldBe` "train-model"
+      knnModelState decoded `shouldBe` Just KnnModelStateTraining
+      knnModelModelBlob decoded `shouldBe` Nothing
+
+    it "decodes a failed-state model carrying a non-empty error" $ do
+      let Just decoded =
+            decode
+              "{\
+              \  \"model_id\":\"bad-model\",\
+              \  \"state\":\"failed\",\
+              \  \"error\":\"training failed: cluster timeout\"\
+              \}" ::
+              Maybe KnnModel
+      knnModelModelId decoded `shouldBe` "bad-model"
+      knnModelState decoded `shouldBe` Just KnnModelStateFailed
+      knnModelError decoded `shouldBe` Just "training failed: cluster timeout"
+
+    it "tolerates unknown fields (forward compatibility)" $ do
+      let Just decoded = decode "{\"model_id\":\"x\",\"future_field\":42}" :: Maybe KnnModel
+      knnModelModelId decoded `shouldBe` "x"
+
+    it "requires the model_id field" $ do
+      let decoded = decode "{\"state\":\"created\"}" :: Maybe KnnModel
+      decoded `shouldBe` Nothing
+
+    it "decodes an empty error string as Just \"\"" $ do
+      let Just decoded = decode sampleFullResponse :: Maybe KnnModel
+      knnModelError decoded `shouldBe` Just ""
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe KnnModel
+      decoded `shouldBe` Nothing
+
+    it "rejects malformed JSON" $ do
+      let decoded = decode "{ not json" :: Maybe KnnModel
+      decoded `shouldBe` Nothing
+
+    it "round-trips a full body through ToJSON/FromJSON" $ do
+      let Just decoded = decode sampleFullResponse :: Maybe KnnModel
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "round-trips a partial body through ToJSON/FromJSON" $ do
+      let Just decoded = decode samplePartialResponse :: Maybe KnnModel
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "ToJSON omits Nothing fields (no null leakage)" $ do
+      let Just decoded = decode samplePartialResponse :: Maybe KnnModel
+          encoded = LBS.toStrict (encode decoded)
+      encoded `shouldSatisfy` not . BS.isInfixOf "\"model_blob\""
+      encoded `shouldSatisfy` not . BS.isInfixOf "\"dimension\""
+
+    it "ToJSON emits a field when it is present" $ do
+      let Just decoded = decode sampleFullResponse :: Maybe KnnModel
+          encoded = LBS.toStrict (encode decoded)
+      encoded `shouldSatisfy` BS.isInfixOf "\"engine\""
+      encoded `shouldSatisfy` BS.isInfixOf "\"dimension\""
+
+  describe "getKnnModel endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "GETs /_plugins/_knn/models/{model_id} for the given ModelId" $ do
+      let req = OS3Requests.getKnnModel (ModelId "test-model")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "test-model"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the model id as a single opaque path segment" $ do
+      let req = OS3Requests.getKnnModel (ModelId "faiss-ivf-pq_42")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "faiss-ivf-pq_42"]
+
+    it "uses a distinct id in the path when given a different ModelId" $ do
+      let req = OS3Requests.getKnnModel (ModelId "other-model")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "other-model"]
+
+    it "uses the GET method" $ do
+      let req = OS3Requests.getKnnModel (ModelId "test-model")
+      bhRequestMethod req `shouldBe` "GET"
+
+    it "does not attach a body (GET semantics)" $ do
+      let req = OS3Requests.getKnnModel (ModelId "test-model")
+      bhRequestBody req `shouldBe` Nothing

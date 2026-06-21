@@ -17,6 +17,7 @@ module Database.Bloodhound.OpenSearch3.Client
     clearNeuralCache,
     getKnnStats,
     warmupKnnIndex,
+    getKnnModel,
     getMLStats,
     getModel,
     registerModel,
@@ -260,6 +261,20 @@ warmupKnnIndex ::
   IndexName ->
   m Acknowledged
 warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
+
+-- | 'getKnnModel' fetches metadata for a trained k-NN model by its
+-- 'ModelId'. Maps to @GET /_plugins/_knn/models/{model_id}@. The response is
+-- a bare object (no envelope), decoded into 'KnnModel'; the
+-- 'knnModelModelBlob' field is large and may be absent when the caller has
+-- excluded it via @?filter_path@.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#get-a-model>.
+getKnnModel ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  ModelId ->
+  m (ParsedEsResponse KnnModel)
+getKnnModel modelId = performBHRequest $ Requests.getKnnModel modelId
 
 -- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
