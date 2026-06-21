@@ -121,6 +121,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
+      Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
@@ -204,6 +205,7 @@ test-suite bloodhound-tests
       Test.DocumentsSpec
       Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
+      Test.EsQueryViewsSpec
       Test.EventQueryLanguageSpec
       Test.ExplainSpec
       Test.FieldCapsSpec

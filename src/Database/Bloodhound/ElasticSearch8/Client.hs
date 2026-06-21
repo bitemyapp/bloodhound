@@ -12,6 +12,10 @@ module Database.Bloodhound.ElasticSearch8.Client
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    putESQLView,
+    getESQLView,
+    deleteESQLView,
+    getESQLQuery,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -691,3 +695,60 @@ deleteEQLSearch ::
   EQLSearchId ->
   m Acknowledged
 deleteEQLSearch = performBHRequest . Requests8.deleteEQLSearch
+
+-- | 'putESQLView' creates or updates an ES|QL view via
+-- @PUT \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental). The
+-- body is a single required @query@ field (passed as a plain 'Text');
+-- the server returns 'Acknowledged'. The wire format is shared with
+-- ES9, so the ES8 request builder is the canonical implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
+putESQLView ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ESQLViewName ->
+  Text ->
+  m Acknowledged
+putESQLView viewName query =
+  performBHRequest $ Requests8.putESQLView viewName query
+
+-- | 'getESQLView' fetches an ES|QL view by name via
+-- @GET \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental).
+-- The response includes the path-echoed @name@ and the stored @query@.
+-- A @404@ for a missing view surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
+getESQLView ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ESQLViewName ->
+  m ESQLView
+getESQLView = performBHRequest . Requests8.getESQLView
+
+-- | 'deleteESQLView' deletes an ES|QL view by name via
+-- @DELETE \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental).
+-- Deleting a non-existent view surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
+deleteESQLView ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ESQLViewName ->
+  m Acknowledged
+deleteESQLView = performBHRequest . Requests8.deleteESQLView
+
+-- | 'getESQLQuery' fetches information about a currently-running ES|QL
+-- query via @GET \/_query\/queries\/{id}@ (Elasticsearch 9.1+,
+-- experimental). The @id@ is the encoded async-id string returned by
+-- @POST \/_query\/async@; the response carries the underlying numeric
+-- task id alongside node, timing and query-source metadata.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
+getESQLQuery ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLId ->
+  m ESQLQueryInfo
+getESQLQuery = performBHRequest . Requests8.getESQLQuery

@@ -18,6 +18,10 @@ module Database.Bloodhound.ElasticSearch9.Client
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    putESQLView,
+    getESQLView,
+    deleteESQLView,
+    getESQLQuery,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -676,3 +680,57 @@ deleteEQLSearch ::
   EQLSearchId ->
   m Acknowledged
 deleteEQLSearch = performBHRequest . Requests9.deleteEQLSearch
+
+-- | 'putESQLView' creates or updates an ES|QL view via
+-- @PUT \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
+-- experimental). The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
+putESQLView ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ESQLViewName ->
+  Text ->
+  m Acknowledged
+putESQLView viewName query =
+  performBHRequest $ Requests9.putESQLView viewName query
+
+-- | 'getESQLView' fetches an ES|QL view by name via
+-- @GET \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
+-- experimental). The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
+getESQLView ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ESQLViewName ->
+  m ESQLView
+getESQLView = performBHRequest . Requests9.getESQLView
+
+-- | 'deleteESQLView' deletes an ES|QL view by name via
+-- @DELETE \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
+-- experimental). The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
+deleteESQLView ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ESQLViewName ->
+  m Acknowledged
+deleteESQLView = performBHRequest . Requests9.deleteESQLView
+
+-- | 'getESQLQuery' fetches information about a currently-running ES|QL
+-- query via @GET \/_query\/queries\/{id}@ on Elasticsearch 9 (9.1+,
+-- experimental). The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
+getESQLQuery ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLId ->
+  m ESQLQueryInfo
+getESQLQuery = performBHRequest . Requests9.getESQLQuery

@@ -8,6 +8,10 @@ module Database.Bloodhound.ElasticSearch8.Requests
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
+    putESQLView,
+    getESQLView,
+    deleteESQLView,
+    getESQLQuery,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -25,7 +29,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
   )
 where
 
-import Data.Aeson (FromJSON, encode)
+import Data.Aeson (FromJSON, encode, object, (.=))
 import qualified Data.ByteString.Lazy as L
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
@@ -107,6 +111,79 @@ waitForCompletionTimeoutQuery :: Maybe Text -> [(Text, Maybe Text)]
 waitForCompletionTimeoutQuery = \case
   Nothing -> []
   Just t -> [("wait_for_completion_timeout", Just t)]
+
+-- | 'putESQLView' builds the 'BHRequest' for
+-- @PUT \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which creates or replaces an ES|QL view — a stored, named ES|QL
+-- query string that can be referenced from other queries via
+-- @FROM <view_name>@. The body is a single required @query@ field;
+-- the response is the shared 'Acknowledged' wrapper
+-- (@{\"acknowledged\": true\}@).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
+putESQLView ::
+  ESQLViewName ->
+  Text ->
+  BHRequest StatusDependant Acknowledged
+putESQLView viewName query =
+  put @StatusDependant endpoint (encode (object ["query" .= query]))
+  where
+    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
+
+-- | 'getESQLView' builds the 'BHRequest' for
+-- @GET \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which returns the stored 'ESQLView' — its @name@ (echoed from the
+-- path) and @query@. A @404@ for a missing view surfaces as an
+-- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
+getESQLView ::
+  ESQLViewName ->
+  BHRequest StatusDependant ESQLView
+getESQLView viewName =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
+
+-- | 'deleteESQLView' builds the 'BHRequest' for
+-- @DELETE \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which removes an ES|QL view. Returns 'Acknowledged' on success.
+-- Deleting a non-existent view surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
+deleteESQLView ::
+  ESQLViewName ->
+  BHRequest StatusDependant Acknowledged
+deleteESQLView viewName =
+  delete (mkEndpoint ["_query", "view", unESQLViewName viewName])
+
+-- | 'getESQLQuery' builds the 'BHRequest' for
+-- @GET \/_query\/queries\/{id}@ (Elasticsearch 9.1+, experimental),
+-- which returns information about a currently-running ES|QL query —
+-- its numeric task id, the node running it, start time and running
+-- time, the query source, and the coordinating\/data nodes involved.
+--
+-- The @id@ path segment is the same encoded async-id string returned
+-- by @POST \/_query\/async@ (wrapped as 'AsyncESQLId' here); the
+-- response's numeric @id@ field is the underlying task identifier, not
+-- the encoded string. A query that has already completed and been
+-- purged surfaces as a 500 'EsError'; callers typically use this
+-- endpoint to inspect long-running queries found via
+-- @GET \/_query\/queries@ (not yet wrapped in this binding).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
+getESQLQuery ::
+  AsyncESQLId ->
+  BHRequest StatusDependant ESQLQueryInfo
+getESQLQuery (AsyncESQLId queryId) =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query", "queries", queryId]
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
