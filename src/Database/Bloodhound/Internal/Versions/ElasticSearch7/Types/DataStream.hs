@@ -46,6 +46,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     ModifyDataStreamAction (..),
     ModifyDataStreamRequest (..),
     PutDataStreamsLifecycleRequest (..),
+    DataStreamFailureStoreLifecycle (..),
+    DataStreamFailureStore (..),
+    UpdateDataStreamOptionsRequest (..),
+    DataStreamOptions (..),
+    DataStreamOptionsEntry (..),
+    GetDataStreamOptionsResponse (..),
     dataStreamNameLens,
     dataStreamTimestampFieldLens,
     dataStreamIndicesLens,
@@ -81,6 +87,15 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamLifecyclesGlobalRetentionLens,
     modifyDataStreamActionsLens,
     putDataStreamsLifecycleRequestStreamsLens,
+    dataStreamFailureStoreLifecycleDataRetentionLens,
+    dataStreamFailureStoreLifecycleEnabledLens,
+    dataStreamFailureStoreEnabledLens,
+    dataStreamFailureStoreLifecycleLens,
+    updateDataStreamOptionsRequestFailureStoreLens,
+    dataStreamOptionsFailureStoreLens,
+    dataStreamOptionsEntryNameLens,
+    dataStreamOptionsEntryOptionsLens,
+    getDataStreamOptionsResponseDataStreamsLens,
   )
 where
 
@@ -636,3 +651,195 @@ modifyDataStreamActionsLens = lens modifyDataStreamActions (\x y -> x {modifyDat
 
 putDataStreamsLifecycleRequestStreamsLens :: Lens' PutDataStreamsLifecycleRequest [DataStreamLifecycleInfo]
 putDataStreamsLifecycleRequestStreamsLens = lens putDataStreamsLifecycleRequestStreams (\x y -> x {putDataStreamsLifecycleRequestStreams = y})
+
+-- $dataStreamOptions
+--
+-- /Data Stream Options/ (ES 8.19+, also in ES 9.x) expose per-stream
+-- feature toggles that live outside the lifecycle and ILM machinery.
+-- The only documented option today is the @failure_store@, but the
+-- wire shape is open-ended (@options@ is an arbitrary object), so the
+-- 'DataStreamOptions' wrapper is structured to admit further fields
+-- later without breaking the public API.
+--
+-- The wire format is identical across ES 8.19+ and 9.x, so the
+-- request builders live in
+-- "Database.Bloodhound.ElasticSearch7.Requests" (the shared
+-- version-agnostic home) and are re-exported by the ES8 and ES9
+-- client modules. Note: the endpoints do NOT exist in ES 7.x; the
+-- shared placement follows the project's \"one wire format, one
+-- builder\" convention rather than the actual server availability.
+
+-- | Lifecycle configuration for the failure store of a data stream.
+-- This is a strict subset of 'DataStreamLifecycle' (no downsampling,
+-- no read-only fields) — the failure store lifecycle only honours the
+-- @data_retention@ and @enabled@ keys.
+data DataStreamFailureStoreLifecycle = DataStreamFailureStoreLifecycle
+  { dataStreamFailureStoreLifecycleDataRetention :: Maybe Text,
+    dataStreamFailureStoreLifecycleEnabled :: Maybe Bool
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamFailureStoreLifecycle where
+  parseJSON = withObject "DataStreamFailureStoreLifecycle" $ \o ->
+    DataStreamFailureStoreLifecycle
+      <$> o .:? "data_retention"
+      <*> o .:? "enabled"
+
+instance ToJSON DataStreamFailureStoreLifecycle where
+  toJSON DataStreamFailureStoreLifecycle {..} =
+    omitNulls
+      [ "data_retention" .= dataStreamFailureStoreLifecycleDataRetention,
+        "enabled" .= dataStreamFailureStoreLifecycleEnabled
+      ]
+
+-- | Configuration for the failure store of a data stream. Used both as
+-- the interior of 'UpdateDataStreamOptionsRequest' (PUT) and as the
+-- @options.failure_store@ field of a 'DataStreamOptions' (GET). All
+-- fields are optional: an empty 'DataStreamFailureStore' is a valid
+-- PUT body that simply clears any explicit @enabled@ override (per ES
+-- docs, @enabled@ defaults to @true@ when set).
+data DataStreamFailureStore = DataStreamFailureStore
+  { dataStreamFailureStoreEnabled :: Maybe Bool,
+    dataStreamFailureStoreLifecycle :: Maybe DataStreamFailureStoreLifecycle
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamFailureStore where
+  parseJSON = withObject "DataStreamFailureStore" $ \o ->
+    DataStreamFailureStore
+      <$> o .:? "enabled"
+      <*> o .:? "lifecycle"
+
+instance ToJSON DataStreamFailureStore where
+  toJSON DataStreamFailureStore {..} =
+    omitNulls
+      [ "enabled" .= dataStreamFailureStoreEnabled,
+        "lifecycle" .= dataStreamFailureStoreLifecycle
+      ]
+
+-- | Request body for @PUT /_data_stream\/{name}/_options@ (see
+-- 'Database.Bloodhound.ElasticSearch7.Client.updateDataStreamOptions').
+-- Carries at most one 'DataStreamFailureStore'; the @failure_store@
+-- key is omitted from the encoded body when the value is 'Nothing'.
+--
+-- The wire format of the wrapped 'DataStreamFailureStore' is
+-- intentionally identical to that of the @failure_store@ field inside
+-- a 'DataStreamOptions' (GET response side); the two newtypes are
+-- kept distinct so the PUT-request and GET-response shapes can
+-- diverge in future without breaking the public API.
+--
+-- The ES docs mark the PUT body as Required but do not specify the
+-- server's reaction to an empty body (@{ }@, no @failure_store@
+-- key); callers should prefer sending an explicit
+-- 'DataStreamFailureStore'.
+newtype UpdateDataStreamOptionsRequest = UpdateDataStreamOptionsRequest
+  { updateDataStreamOptionsRequestFailureStore :: Maybe DataStreamFailureStore
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON UpdateDataStreamOptionsRequest where
+  parseJSON = withObject "UpdateDataStreamOptionsRequest" $ \o ->
+    UpdateDataStreamOptionsRequest <$> o .:? "failure_store"
+
+instance ToJSON UpdateDataStreamOptionsRequest where
+  toJSON (UpdateDataStreamOptionsRequest mFailureStore) =
+    omitNulls ["failure_store" .= mFailureStore]
+
+-- | Per-stream options returned inside the @data_streams@ array of a
+-- 'GetDataStreamOptionsResponse' from
+-- @GET /_data_stream\/{name}/_options@. The @failure_store@ field is
+-- the only documented option today; it is decoded as 'Nothing' when
+-- the stream has no options set (ES omits the key entirely for
+-- unoptioned streams).
+--
+-- The @options@ object is open-ended on the server side; this type
+-- silently ignores unknown keys (via 'aeson''s default
+-- 'withObject' behaviour) so that future ES options decode without
+-- breaking clients. The wire format of the wrapped
+-- 'DataStreamFailureStore' is intentionally identical to that inside
+-- an 'UpdateDataStreamOptionsRequest' (PUT request side); the two
+-- newtypes are kept distinct so the GET-response and PUT-request
+-- shapes can diverge in future without breaking the public API.
+newtype DataStreamOptions = DataStreamOptions
+  { dataStreamOptionsFailureStore :: Maybe DataStreamFailureStore
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamOptions where
+  parseJSON = withObject "DataStreamOptions" $ \o ->
+    DataStreamOptions <$> o .:? "failure_store"
+
+instance ToJSON DataStreamOptions where
+  toJSON (DataStreamOptions mFailureStore) =
+    omitNulls ["failure_store" .= mFailureStore]
+
+-- | One entry inside the @data_streams@ array of a
+-- 'GetDataStreamOptionsResponse'. The per-stream name is read from
+-- the @name@ JSON key. The @options@ field is 'Nothing' when the
+-- stream has no options set: ES omits the @options@ key entirely for
+-- unoptioned streams; we additionally tolerate an explicit @null@ for
+-- robustness (both decode to 'Nothing').
+data DataStreamOptionsEntry = DataStreamOptionsEntry
+  { dataStreamOptionsEntryName :: DataStreamName,
+    dataStreamOptionsEntryOptions :: Maybe DataStreamOptions
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamOptionsEntry where
+  parseJSON = withObject "DataStreamOptionsEntry" $ \o ->
+    DataStreamOptionsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .:? "options"
+
+instance ToJSON DataStreamOptionsEntry where
+  toJSON DataStreamOptionsEntry {..} =
+    omitNulls
+      [ "name" .= dataStreamOptionsEntryName,
+        "options" .= dataStreamOptionsEntryOptions
+      ]
+
+-- | Top-level response of @GET /_data_stream\/{name}/_options@.
+-- Carries a flat list of 'DataStreamOptionsEntry' values in the
+-- @data_streams@ array. An entry with @options = Nothing@ indicates
+-- the corresponding stream has no options set.
+newtype GetDataStreamOptionsResponse = GetDataStreamOptionsResponse
+  { getDataStreamOptionsResponseDataStreams :: [DataStreamOptionsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamOptionsResponse where
+  parseJSON = withObject "GetDataStreamOptionsResponse" $ \o ->
+    GetDataStreamOptionsResponse <$> o .: "data_streams"
+
+instance ToJSON GetDataStreamOptionsResponse where
+  toJSON (GetDataStreamOptionsResponse entries) =
+    object ["data_streams" .= entries]
+
+-- Data Stream Options lenses
+
+dataStreamFailureStoreLifecycleDataRetentionLens :: Lens' DataStreamFailureStoreLifecycle (Maybe Text)
+dataStreamFailureStoreLifecycleDataRetentionLens = lens dataStreamFailureStoreLifecycleDataRetention (\x y -> x {dataStreamFailureStoreLifecycleDataRetention = y})
+
+dataStreamFailureStoreLifecycleEnabledLens :: Lens' DataStreamFailureStoreLifecycle (Maybe Bool)
+dataStreamFailureStoreLifecycleEnabledLens = lens dataStreamFailureStoreLifecycleEnabled (\x y -> x {dataStreamFailureStoreLifecycleEnabled = y})
+
+dataStreamFailureStoreEnabledLens :: Lens' DataStreamFailureStore (Maybe Bool)
+dataStreamFailureStoreEnabledLens = lens dataStreamFailureStoreEnabled (\x y -> x {dataStreamFailureStoreEnabled = y})
+
+dataStreamFailureStoreLifecycleLens :: Lens' DataStreamFailureStore (Maybe DataStreamFailureStoreLifecycle)
+dataStreamFailureStoreLifecycleLens = lens dataStreamFailureStoreLifecycle (\x y -> x {dataStreamFailureStoreLifecycle = y})
+
+updateDataStreamOptionsRequestFailureStoreLens :: Lens' UpdateDataStreamOptionsRequest (Maybe DataStreamFailureStore)
+updateDataStreamOptionsRequestFailureStoreLens = lens updateDataStreamOptionsRequestFailureStore (\x y -> x {updateDataStreamOptionsRequestFailureStore = y})
+
+dataStreamOptionsFailureStoreLens :: Lens' DataStreamOptions (Maybe DataStreamFailureStore)
+dataStreamOptionsFailureStoreLens = lens dataStreamOptionsFailureStore (\x y -> x {dataStreamOptionsFailureStore = y})
+
+dataStreamOptionsEntryNameLens :: Lens' DataStreamOptionsEntry DataStreamName
+dataStreamOptionsEntryNameLens = lens dataStreamOptionsEntryName (\x y -> x {dataStreamOptionsEntryName = y})
+
+dataStreamOptionsEntryOptionsLens :: Lens' DataStreamOptionsEntry (Maybe DataStreamOptions)
+dataStreamOptionsEntryOptionsLens = lens dataStreamOptionsEntryOptions (\x y -> x {dataStreamOptionsEntryOptions = y})
+
+getDataStreamOptionsResponseDataStreamsLens :: Lens' GetDataStreamOptionsResponse [DataStreamOptionsEntry]
+getDataStreamOptionsResponseDataStreamsLens = lens getDataStreamOptionsResponseDataStreams (\x y -> x {getDataStreamOptionsResponseDataStreams = y})

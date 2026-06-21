@@ -21,6 +21,9 @@ module Database.Bloodhound.ElasticSearch7.Client
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
+    getDataStreamOptions,
+    updateDataStreamOptions,
+    deleteDataStreamOptions,
     eqlSearch,
   )
 where
@@ -308,6 +311,66 @@ modifyDataStream ::
   ModifyDataStreamRequest ->
   m Acknowledged
 modifyDataStream = performBHRequest . Requests.modifyDataStream
+
+-- | 'getDataStreamOptions' retrieves the options (e.g. failure store
+-- configuration) of one or more data streams.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
+--   returns the options of every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_options@
+--   returns only the options of the named data streams.
+--
+-- Streams that have no options set appear with their @options@ field
+-- decoded as 'Nothing'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so this implementation is shared via the
+-- ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options>.
+getDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [DataStreamName] ->
+  m GetDataStreamOptionsResponse
+getDataStreamOptions = performBHRequest . Requests.getDataStreamOptions
+
+-- | 'updateDataStreamOptions' sets the options (e.g. failure store
+-- configuration) of one or more data streams. The body carries an
+-- 'UpdateDataStreamOptionsRequest'; the @failure_store@ override it
+-- describes is applied to every stream resolved by the path's name
+-- expression. Referencing a non-existent stream surfaces as an
+-- 'EsError'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so this implementation is shared via the
+-- ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
+updateDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [DataStreamName] ->
+  UpdateDataStreamOptionsRequest ->
+  m Acknowledged
+updateDataStreamOptions = (performBHRequest .) . Requests.updateDataStreamOptions
+
+-- | 'deleteDataStreamOptions' removes the options (e.g. failure store
+-- configuration) from one or more data streams, resetting them to
+-- their defaults. Deleting the options of a non-existent stream
+-- surfaces as an 'EsError'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so this implementation is shared via the
+-- ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
+deleteDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [DataStreamName] ->
+  m Acknowledged
+deleteDataStreamOptions = performBHRequest . Requests.deleteDataStreamOptions
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch >= 7.10). The result is

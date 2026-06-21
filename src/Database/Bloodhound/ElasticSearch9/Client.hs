@@ -27,6 +27,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
+    getDataStreamOptions,
+    updateDataStreamOptions,
+    deleteDataStreamOptions,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -466,3 +469,50 @@ modifyDataStream ::
   ModifyDataStreamRequest ->
   m Acknowledged
 modifyDataStream = performBHRequest . Requests7.modifyDataStream
+
+-- | 'getDataStreamOptions' retrieves the options (e.g. failure store
+-- configuration) of one or more data streams. The wire format is
+-- identical to ES 8.19+, so the ES7 request builder is reused
+-- verbatim.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
+--   returns the options of every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_options@
+--   returns only the options of the named data streams.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options>.
+getDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  m GetDataStreamOptionsResponse
+getDataStreamOptions = performBHRequest . Requests7.getDataStreamOptions
+
+-- | 'updateDataStreamOptions' sets the options (e.g. failure store
+-- configuration) of one or more data streams. Referencing a
+-- non-existent stream surfaces as an 'EsError'. The wire format is
+-- identical to ES 8.19+, so the ES7 request builder is reused
+-- verbatim.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
+updateDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  UpdateDataStreamOptionsRequest ->
+  m Acknowledged
+updateDataStreamOptions = (performBHRequest .) . Requests7.updateDataStreamOptions
+
+-- | 'deleteDataStreamOptions' removes the options (e.g. failure store
+-- configuration) from one or more data streams, resetting them to
+-- their defaults. Deleting the options of a non-existent stream
+-- surfaces as an 'EsError'. The wire format is identical to ES
+-- 8.19+, so the ES7 request builder is reused verbatim.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
+deleteDataStreamOptions ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  m Acknowledged
+deleteDataStreamOptions = performBHRequest . Requests7.deleteDataStreamOptions

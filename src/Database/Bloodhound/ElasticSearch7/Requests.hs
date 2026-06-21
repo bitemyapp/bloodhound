@@ -19,6 +19,9 @@ module Database.Bloodhound.ElasticSearch7.Requests
     getDataStreamLifecycle,
     deleteDataStreamLifecycle,
     modifyDataStream,
+    getDataStreamOptions,
+    updateDataStreamOptions,
+    deleteDataStreamOptions,
     eqlSearch,
   )
 where
@@ -345,6 +348,130 @@ modifyDataStream ::
   BHRequest StatusDependant Acknowledged
 modifyDataStream req =
   post @StatusDependant ["_data_stream", "_modify"] (encode req)
+
+-- $dataStreamOptions
+--
+-- /Data Stream Options/ (ES 8.19+, also in ES 9.x) expose per-stream
+-- feature toggles that live outside the lifecycle and ILM machinery
+-- (currently just the @failure_store@). The wire format is identical
+-- across ES 8.19+ and 9.x, so the request builders live here and are
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- Note: these endpoints do NOT exist in ES 7.x. The shared placement
+-- follows the project's \"one wire format, one builder\" convention
+-- rather than actual server availability; users of the ES7 client
+-- should restrict themselves to clusters running ES 8.19 or newer.
+--
+-- /Path-segment asymmetry/: 'getDataStreamOptions' omits the name
+-- segment when given @'Nothing'@ or @'Just' []@ (matching
+-- 'getDataStreams'); 'updateDataStreamOptions' and
+-- 'deleteDataStreamOptions' substitute the wildcard @*@ in that case,
+-- because the ES API requires the @{name}@ segment on PUT and DELETE.
+-- The wildcard is a cluster-wide fan-out — see the @CAUTION@ haddock
+-- on each builder.
+
+-- | 'getDataStreamOptions' retrieves the options (e.g. failure store
+-- configuration) of one or more data streams.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
+--   returns the options of every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_options@
+--   returns only the options of the named data streams (comma-joined
+--   path segment, mirroring 'getDataStreams'). Wildcards (@*@) and
+--   @_all@ are accepted by the server in place of literal names.
+--
+-- Streams that have no options set appear in the response with their
+-- @options@ field decoded as 'Nothing'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options>.
+getDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamOptionsResponse
+getDataStreamOptions mDataStreamNames =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream", "_options"]
+      Just [] -> ["_data_stream", "_options"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_options"]
+    renderDataStreamName (DataStreamName dsName) = dsName
+
+-- | 'updateDataStreamOptions' sets the options (e.g. failure store
+-- configuration) of one or more data streams. The body carries an
+-- 'UpdateDataStreamOptionsRequest'; the @failure_store@ override it
+-- describes is applied to every stream resolved by the path's
+-- name expression (literal names, comma-separated lists or
+-- wildcards — see 'getDataStreamOptions').
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the builder
+-- substitutes the wildcard @*@ for the @{name}@ path segment, so the
+-- @failure_store@ override is applied to /every/ data stream on the
+-- cluster. Pass an explicit 'DataStreamName' list if you want to
+-- scope the update.
+--
+-- Referencing a non-existent stream surfaces as an 'EsError'. The
+-- server's reaction to an empty PUT body (@{ }@, no @failure_store@
+-- key) is not specified by the ES docs and may be rejected; prefer
+-- sending an explicit 'DataStreamFailureStore'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
+updateDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  UpdateDataStreamOptionsRequest ->
+  BHRequest StatusDependant Acknowledged
+updateDataStreamOptions mDataStreamNames req =
+  put @StatusDependant endpoint (encode req)
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream", "*", "_options"]
+      Just [] -> ["_data_stream", "*", "_options"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_options"]
+    renderDataStreamName (DataStreamName dsName) = dsName
+
+-- | 'deleteDataStreamOptions' removes the options (e.g. failure store
+-- configuration) from one or more data streams, resetting them to
+-- their defaults. Returns 'Acknowledged' on success. The path's name
+-- expression follows the same comma-separated\/wildcard rules as
+-- 'getDataStreamOptions'.
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the builder
+-- substitutes the wildcard @*@ for the @{name}@ path segment, so the
+-- options are reset on /every/ data stream on the cluster. Pass an
+-- explicit 'DataStreamName' list if you want to scope the deletion.
+--
+-- Deleting the options of a non-existent stream fails with an HTTP
+-- error (hence 'StatusDependant'), surfaced as an 'EsError'.
+--
+-- Requires Elasticsearch >= 8.19. The wire format is identical
+-- across ES 8.19+ and 9.x, so the request builder lives here and is
+-- re-exported by the ES8 and ES9 client modules.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
+deleteDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant Acknowledged
+deleteDataStreamOptions mDataStreamNames =
+  delete @StatusDependant endpoint
+  where
+    endpoint = case mDataStreamNames of
+      Nothing -> ["_data_stream", "*", "_options"]
+      Just [] -> ["_data_stream", "*", "_options"]
+      Just (first : rest) ->
+        ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_options"]
+    renderDataStreamName (DataStreamName dsName) = dsName
 
 -- $eql
 --

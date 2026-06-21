@@ -825,3 +825,292 @@ spec = describe "Data Streams API" $ do
     it "sends an empty data_streams array body when given no entries" $ do
       let req = ES7.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
       bhRequestBody req `shouldBe` Just "{\"data_streams\":[]}"
+
+  -- ============================================================
+  -- Data Stream Options (GET/PUT/DELETE /_data_stream/{name}/_options, ES 8.19+)
+  -- ============================================================
+
+  describe "DataStreamFailureStoreLifecycle JSON" $ do
+    it "decodes a fully-populated lifecycle" $ do
+      let decoded = decode "{ \"data_retention\": \"7d\", \"enabled\": true }" :: Maybe DataStreamFailureStoreLifecycle
+      decoded `shouldBe` Just (DataStreamFailureStoreLifecycle (Just "7d") (Just True))
+
+    it "decodes an empty object as all-Nothing" $ do
+      let decoded = decode "{}" :: Maybe DataStreamFailureStoreLifecycle
+      decoded `shouldBe` Just (DataStreamFailureStoreLifecycle Nothing Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value = DataStreamFailureStoreLifecycle (Just "30d") (Just False)
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes {} for the all-Nothing value (omitNulls)" $ do
+      encode (DataStreamFailureStoreLifecycle Nothing Nothing) `shouldBe` "{}"
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe DataStreamFailureStoreLifecycle
+      decoded `shouldBe` Nothing
+
+  describe "DataStreamFailureStore JSON" $ do
+    it "decodes the verbatim ES docs example (enabled + lifecycle)" $ do
+      let decoded = decode "{ \"enabled\": true, \"lifecycle\": { \"data_retention\": \"string\", \"enabled\": true } }" :: Maybe DataStreamFailureStore
+      decoded
+        `shouldBe` Just
+          ( DataStreamFailureStore
+              (Just True)
+              (Just (DataStreamFailureStoreLifecycle (Just "string") (Just True)))
+          )
+
+    it "decodes a store with only `enabled` set" $ do
+      let decoded = decode "{ \"enabled\": false }" :: Maybe DataStreamFailureStore
+      decoded `shouldBe` Just (DataStreamFailureStore (Just False) Nothing)
+
+    it "decodes an empty object as all-Nothing" $ do
+      let decoded = decode "{}" :: Maybe DataStreamFailureStore
+      decoded `shouldBe` Just (DataStreamFailureStore Nothing Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value =
+            DataStreamFailureStore
+              (Just True)
+              (Just (DataStreamFailureStoreLifecycle (Just "7d") Nothing))
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes the verbatim ES docs curl --data body" $ do
+      let value =
+            DataStreamFailureStore
+              (Just True)
+              (Just (DataStreamFailureStoreLifecycle (Just "string") (Just True)))
+      encode value `shouldBe` "{\"enabled\":true,\"lifecycle\":{\"data_retention\":\"string\",\"enabled\":true}}"
+
+    it "encodes {} for the all-Nothing value (omitNulls)" $ do
+      encode (DataStreamFailureStore Nothing Nothing) `shouldBe` "{}"
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe DataStreamFailureStore
+      decoded `shouldBe` Nothing
+
+  describe "UpdateDataStreamOptionsRequest JSON" $ do
+    it "decodes a request with failure_store populated" $ do
+      let decoded = decode "{ \"failure_store\": { \"enabled\": true } }" :: Maybe UpdateDataStreamOptionsRequest
+      decoded
+        `shouldBe` Just
+          (UpdateDataStreamOptionsRequest (Just (DataStreamFailureStore (Just True) Nothing)))
+
+    it "decodes a request with no failure_store key as Nothing" $ do
+      let decoded = decode "{}" :: Maybe UpdateDataStreamOptionsRequest
+      decoded `shouldBe` Just (UpdateDataStreamOptionsRequest Nothing)
+
+    it "decodes a request with explicit null failure_store as Nothing" $ do
+      let decoded = decode "{ \"failure_store\": null }" :: Maybe UpdateDataStreamOptionsRequest
+      decoded `shouldBe` Just (UpdateDataStreamOptionsRequest Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value =
+            UpdateDataStreamOptionsRequest
+              (Just (DataStreamFailureStore (Just False) Nothing))
+      (decode . encode) value `shouldBe` Just value
+
+    it "round-trips a Nothing failure_store through ToJSON/FromJSON" $ do
+      let value = UpdateDataStreamOptionsRequest Nothing
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes the verbatim ES docs curl body (failure_store wrapping the docs example)" $ do
+      let value =
+            UpdateDataStreamOptionsRequest
+              ( Just
+                  ( DataStreamFailureStore
+                      (Just True)
+                      (Just (DataStreamFailureStoreLifecycle (Just "string") (Just True)))
+                  )
+              )
+      encode value `shouldBe` "{\"failure_store\":{\"enabled\":true,\"lifecycle\":{\"data_retention\":\"string\",\"enabled\":true}}}"
+
+    it "encodes a Nothing failure_store as {} (omitNulls)" $ do
+      encode (UpdateDataStreamOptionsRequest Nothing) `shouldBe` "{}"
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe UpdateDataStreamOptionsRequest
+      decoded `shouldBe` Nothing
+
+  describe "DataStreamOptions JSON" $ do
+    it "decodes an options object with failure_store" $ do
+      let decoded = decode "{ \"failure_store\": { \"enabled\": false } }" :: Maybe DataStreamOptions
+      decoded `shouldBe` Just (DataStreamOptions (Just (DataStreamFailureStore (Just False) Nothing)))
+
+    it "decodes an empty object as all-Nothing" $ do
+      let decoded = decode "{}" :: Maybe DataStreamOptions
+      decoded `shouldBe` Just (DataStreamOptions Nothing)
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value = DataStreamOptions (Just (DataStreamFailureStore (Just True) Nothing))
+      (decode . encode) value `shouldBe` Just value
+
+    it "decodes an options object with unknown future keys (forward-compat)" $ do
+      -- The `options` object is open-ended on the server side; unknown keys
+      -- must decode without breaking the client.
+      let decoded = decode "{ \"failure_store\": { \"enabled\": true }, \"future_field\": 42 }" :: Maybe DataStreamOptions
+      decoded `shouldBe` Just (DataStreamOptions (Just (DataStreamFailureStore (Just True) Nothing)))
+
+  describe "DataStreamOptionsEntry JSON" $ do
+    it "decodes an entry with options" $ do
+      let decoded = decode "{ \"name\": \"logs\", \"options\": { \"failure_store\": { \"enabled\": true } } }" :: Maybe DataStreamOptionsEntry
+      decoded
+        `shouldBe` Just
+          ( DataStreamOptionsEntry
+              (DataStreamName "logs")
+              (Just (DataStreamOptions (Just (DataStreamFailureStore (Just True) Nothing))))
+          )
+
+    it "decodes an entry whose options key is absent (unmanaged stream)" $ do
+      let decoded = decode "{ \"name\": \"plain\" }" :: Maybe DataStreamOptionsEntry
+      decoded `shouldBe` Just (DataStreamOptionsEntry (DataStreamName "plain") Nothing)
+
+    it "decodes an entry whose options key is explicitly null as Nothing" $ do
+      let decoded = decode "{ \"name\": \"plain\", \"options\": null }" :: Maybe DataStreamOptionsEntry
+      decoded `shouldBe` Just (DataStreamOptionsEntry (DataStreamName "plain") Nothing)
+
+    it "round-trips an entry with options through ToJSON/FromJSON" $ do
+      let value =
+            DataStreamOptionsEntry
+              (DataStreamName "ds")
+              (Just (DataStreamOptions (Just (DataStreamFailureStore (Just True) Nothing))))
+      (decode . encode) value `shouldBe` Just value
+
+    it "round-trips an entry with no options through ToJSON/FromJSON" $ do
+      let value = DataStreamOptionsEntry (DataStreamName "ds") Nothing
+      (decode . encode) value `shouldBe` Just value
+
+    it "rejects an entry missing the name field" $ do
+      let decoded = decode "{ \"options\": {} }" :: Maybe DataStreamOptionsEntry
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe DataStreamOptionsEntry
+      decoded `shouldBe` Nothing
+
+  describe "GetDataStreamOptionsResponse JSON" $ do
+    it "decodes a response with multiple entries" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"a\", \"options\": { \"failure_store\": { \"enabled\": true } } },"
+              <> "  { \"name\": \"b\" } ] }"
+          decoded = decode payload :: Maybe GetDataStreamOptionsResponse
+      length . getDataStreamOptionsResponseDataStreams <$> decoded `shouldBe` Just 2
+
+    it "decodes an empty data_streams array" $ do
+      let decoded = decode "{ \"data_streams\": [] }" :: Maybe GetDataStreamOptionsResponse
+      (getDataStreamOptionsResponseDataStreams <$> decoded) `shouldBe` Just []
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let value =
+            GetDataStreamOptionsResponse
+              [ DataStreamOptionsEntry
+                  (DataStreamName "ds")
+                  (Just (DataStreamOptions (Just (DataStreamFailureStore (Just True) Nothing))))
+              ]
+      (decode . encode) value `shouldBe` Just value
+
+    it "rejects a response missing the data_streams field" $ do
+      let decoded = decode "{}" :: Maybe GetDataStreamOptionsResponse
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe GetDataStreamOptionsResponse
+      decoded `shouldBe` Nothing
+
+  describe "getDataStreamOptions endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "GETs /_data_stream/_options when given Nothing" $ do
+      let req = ES7.getDataStreamOptions Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/_options when given Just []" $ do
+      let req = ES7.getDataStreamOptions (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{a,b,c}/_options for multiple names" $ do
+      let req = ES7.getDataStreamOptions (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b,c", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{name}/_options for a single name" $ do
+      let req = ES7.getDataStreamOptions (Just [DataStreamName "logs"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the GET method" $ do
+      let req = ES7.getDataStreamOptions (Just [DataStreamName "logs"])
+      bhRequestMethod req `shouldBe` "GET"
+
+    it "does not attach a body (GET semantics)" $ do
+      let req = ES7.getDataStreamOptions Nothing
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "updateDataStreamOptions endpoint shape" $ do
+    it "PUTs /_data_stream/{name}/_options for a single name" $ do
+      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "PUTs /_data_stream/{a,b}/_options for multiple names" $ do
+      let req = ES7.updateDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"]) (UpdateDataStreamOptionsRequest Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "PUTs /_data_stream/*/_options when given Nothing (server resolves wildcard)" $ do
+      let req = ES7.updateDataStreamOptions Nothing (UpdateDataStreamOptionsRequest Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "PUTs /_data_stream/*/_options when given Just [] (server resolves wildcard)" $ do
+      let req = ES7.updateDataStreamOptions (Just []) (UpdateDataStreamOptionsRequest Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the PUT method" $ do
+      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "sends the encoded UpdateDataStreamOptionsRequest as the body" $ do
+      let req =
+            ES7.updateDataStreamOptions
+              (Just [DataStreamName "logs"])
+              ( UpdateDataStreamOptionsRequest
+                  (Just (DataStreamFailureStore (Just True) Nothing))
+              )
+      bhRequestBody req `shouldBe` Just "{\"failure_store\":{\"enabled\":true}}"
+
+    it "sends {} as the body when failure_store is Nothing (omitNulls)" $ do
+      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      bhRequestBody req `shouldBe` Just "{}"
+
+  describe "deleteDataStreamOptions endpoint shape" $ do
+    it "DELETEs /_data_stream/{name}/_options for a single name" $ do
+      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "DELETEs /_data_stream/{a,b}/_options for multiple names" $ do
+      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "DELETEs /_data_stream/*/_options when given Nothing (server resolves wildcard)" $ do
+      let req = ES7.deleteDataStreamOptions Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "DELETEs /_data_stream/*/_options when given Just [] (server resolves wildcard)" $ do
+      let req = ES7.deleteDataStreamOptions (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the DELETE method" $ do
+      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      bhRequestMethod req `shouldBe` "DELETE"
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      bhRequestBody req `shouldBe` Nothing
