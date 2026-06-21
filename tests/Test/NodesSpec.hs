@@ -4,6 +4,7 @@
 module Test.NodesSpec (spec) where
 
 import Data.Aeson (decode)
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as T
 import Test.Hspec (Spec, describe, it, shouldBe)
 import TestsUtils.Common
@@ -73,3 +74,84 @@ spec = do
 
     it "rejects unknown thread pool types" $
       decode "\"bogus\"" `shouldBe` (Nothing :: Maybe ThreadPoolType)
+
+  -- Endpoint-shape tests for the metric-filter variants. These are pure
+  -- (no live ES) — they pin the URL path that 'getNodesInfoWith' /
+  -- 'getNodesStatsWith' emit so the wire format cannot drift silently.
+  describe "getNodesInfoWith endpoint shape" $ do
+    let path req = getRawEndpoint (bhRequestEndpoint req)
+
+    it "no metrics -> identical to getNodesInfo (LocalNode)" $
+      path (getNodesInfoWith LocalNode [])
+        `shouldBe` path (getNodesInfo LocalNode)
+
+    it "no metrics -> identical to getNodesInfo (AllNodes)" $
+      path (getNodesInfoWith AllNodes [])
+        `shouldBe` path (getNodesInfo AllNodes)
+
+    it "no metrics -> identical to getNodesInfo (NodeList)" $
+      let sel = NodeList (NodeByName (NodeName "node-1") :| [])
+       in path (getNodesInfoWith sel []) `shouldBe` path (getNodesInfo sel)
+
+    it "LocalNode + [jvm, os] -> /_nodes/_local/jvm,os" $
+      path (getNodesInfoWith LocalNode [NodeInfoMetricJVM, NodeInfoMetricOS])
+        `shouldBe` ["_nodes", "_local", "jvm,os"]
+
+    it "AllNodes + [jvm] -> /_nodes/_all/jvm" $
+      path (getNodesInfoWith AllNodes [NodeInfoMetricJVM])
+        `shouldBe` ["_nodes", "_all", "jvm"]
+
+    it "NodeList + [jvm] -> /_nodes/{sel}/jvm" $
+      let sel = NodeList (NodeByName (NodeName "node-1") :| [NodeByFullNodeId (FullNodeId "abc")])
+       in path (getNodesInfoWith sel [NodeInfoMetricJVM])
+            `shouldBe` ["_nodes", "node-1,abc", "jvm"]
+
+    it "NodeByHost selector renders host as-is" $
+      let sel = NodeList (NodeByHost (Server "10.0.0.1") :| [])
+       in path (getNodesInfoWith sel [NodeInfoMetricHTTP])
+            `shouldBe` ["_nodes", "10.0.0.1", "http"]
+
+    it "NodeByAttribute renders as key:value" $
+      let sel = NodeList (NodeByAttribute (NodeAttrName "rack") "r1" :| [])
+       in path (getNodesInfoWith sel [NodeInfoMetricOS])
+            `shouldBe` ["_nodes", "rack:r1", "os"]
+
+    it "OtherNodeInfoMetric renders verbatim" $
+      path (getNodesInfoWith LocalNode [OtherNodeInfoMetric "custom_metric"])
+        `shouldBe` ["_nodes", "_local", "custom_metric"]
+
+    it "multiple metrics comma-joined in declaration order" $
+      path
+        ( getNodesInfoWith
+            LocalNode
+            [NodeInfoMetricPlugins, NodeInfoMetricIngest, NodeInfoMetricJVM]
+        )
+        `shouldBe` ["_nodes", "_local", "plugins,ingest,jvm"]
+
+  describe "getNodesStatsWith endpoint shape" $ do
+    let path req = getRawEndpoint (bhRequestEndpoint req)
+
+    it "no metrics -> identical to getNodesStats (LocalNode)" $
+      path (getNodesStatsWith LocalNode [])
+        `shouldBe` path (getNodesStats LocalNode)
+
+    it "no metrics -> identical to getNodesStats (AllNodes)" $
+      path (getNodesStatsWith AllNodes [])
+        `shouldBe` path (getNodesStats AllNodes)
+
+    it "LocalNode + [jvm, os] -> /_nodes/_local/stats/jvm,os" $
+      path (getNodesStatsWith LocalNode [NodeStatsMetricJVM, NodeStatsMetricOS])
+        `shouldBe` ["_nodes", "_local", "stats", "jvm,os"]
+
+    it "AllNodes + [fs] -> /_nodes/_all/stats/fs" $
+      path (getNodesStatsWith AllNodes [NodeStatsMetricFS])
+        `shouldBe` ["_nodes", "_all", "stats", "fs"]
+
+    it "NodeList + [jvm, breakers] preserves selector rendering" $
+      let sel = NodeList (NodeByName (NodeName "n1") :| [])
+       in path (getNodesStatsWith sel [NodeStatsMetricJVM, NodeStatsMetricBreakers])
+            `shouldBe` ["_nodes", "n1", "stats", "jvm,breakers"]
+
+    it "OtherNodeStatsMetric renders verbatim" $
+      path (getNodesStatsWith LocalNode [OtherNodeStatsMetric "indexing_pressure"])
+        `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]

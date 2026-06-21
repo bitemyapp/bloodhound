@@ -291,8 +291,14 @@ module Database.Bloodhound.Common.Client
 
     -- ** Nodes
     getNodesInfo,
+    getNodesInfoWith,
     getNodesStats,
+    getNodesStatsWith,
     getNodesHotThreads,
+    NodeInfoMetric (..),
+    renderNodeInfoMetric,
+    NodeStatsMetric (..),
+    renderNodeStatsMetric,
 
     -- ** Cluster
     getClusterHealth,
@@ -642,8 +648,22 @@ restoreSnapshot repoName snapName settings = performBHRequest $ Requests.restore
 getNodesInfo :: (MonadBH m) => NodeSelection -> m NodesInfo
 getNodesInfo sel = performBHRequest $ Requests.getNodesInfo sel
 
+-- | Fully-parameterised 'getNodesInfo' — accepts a list of
+-- 'NodeInfoMetric' filters that narrow the response payload. Pass @[]@
+-- to reproduce 'getNodesInfo' byte-for-byte. See
+-- 'Requests.getNodesInfoWith'.
+getNodesInfoWith :: (MonadBH m) => NodeSelection -> [NodeInfoMetric] -> m NodesInfo
+getNodesInfoWith sel metrics = performBHRequest $ Requests.getNodesInfoWith sel metrics
+
 getNodesStats :: (MonadBH m) => NodeSelection -> m NodesStats
 getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
+
+-- | Fully-parameterised 'getNodesStats' — accepts a list of
+-- 'NodeStatsMetric' filters that narrow the response payload. Pass @[]@
+-- to reproduce 'getNodesStats' byte-for-byte. See
+-- 'Requests.getNodesStatsWith'.
+getNodesStatsWith :: (MonadBH m) => NodeSelection -> [NodeStatsMetric] -> m NodesStats
+getNodesStatsWith sel metrics = performBHRequest $ Requests.getNodesStatsWith sel metrics
 
 -- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
 -- (high-CPU diagnostic). See 'Requests.getNodesHotThreads' for the

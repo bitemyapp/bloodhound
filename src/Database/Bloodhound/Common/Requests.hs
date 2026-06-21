@@ -214,7 +214,9 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Nodes
     getNodesInfo,
+    getNodesInfoWith,
     getNodesStats,
+    getNodesStatsWith,
     getNodesHotThreads,
 
     -- ** Cluster
@@ -662,30 +664,84 @@ restoreSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotRest
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 getNodesInfo :: NodeSelection -> BHRequest StatusDependant NodesInfo
-getNodesInfo sel =
-  get ["_nodes", selectionSeg]
+getNodesInfo sel = getNodesInfoWith sel []
+
+-- | 'getNodesInfoWith' is the fully-parameterised form of
+-- 'getNodesInfo'. The @metrics@ argument is a list of 'NodeInfoMetric'
+-- filters (@jvm@, @os@, @thread_pool@, ...) that narrow the response
+-- payload; the metric names are rendered as a single comma-joined path
+-- segment appended to the request, matching the ES\/OS wire format
+-- @GET /_nodes\/{nodeIds}\/{metrics}@. An empty list reproduces
+-- 'getNodesInfo' byte-for-byte (no metric segment emitted).
+--
+-- See 'NodeInfoMetric' for the enumerated metric set, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>
+-- (or the OpenSearch equivalent) for the full list of accepted metrics.
+getNodesInfoWith ::
+  NodeSelection ->
+  [NodeInfoMetric] ->
+  BHRequest StatusDependant NodesInfo
+getNodesInfoWith sel metrics =
+  get path
   where
-    selectionSeg = case sel of
-      LocalNode -> "_local"
-      NodeList (l :| ls) -> T.intercalate "," (selToSeg <$> (l : ls))
-      AllNodes -> "_all"
-    selToSeg (NodeByName (NodeName n)) = n
-    selToSeg (NodeByFullNodeId (FullNodeId i)) = i
-    selToSeg (NodeByHost (Server s)) = s
-    selToSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
+    path = case metricsSeg of
+      Just ms -> ["_nodes", selectionSeg, ms]
+      Nothing -> ["_nodes", selectionSeg]
+    selectionSeg = nodeSelectionSeg sel
+    metricsSeg =
+      case metrics of
+        [] -> Nothing
+        xs -> Just (T.intercalate "," (renderNodeInfoMetric <$> xs))
 
 getNodesStats :: NodeSelection -> BHRequest StatusDependant NodesStats
-getNodesStats sel =
-  get ["_nodes", selectionSeg, "stats"]
+getNodesStats sel = getNodesStatsWith sel []
+
+-- | 'getNodesStatsWith' is the fully-parameterised form of
+-- 'getNodesStats'. The @metrics@ argument is a list of 'NodeStatsMetric'
+-- filters (@jvm@, @fs@, @breakers@, ...) that narrow the response
+-- payload; the metric names are rendered as a single comma-joined path
+-- segment appended after @stats@, matching the ES\/OS wire format
+-- @GET /_nodes\/{nodeIds}\/stats\/{metrics}@. An empty list reproduces
+-- 'getNodesStats' byte-for-byte (no metric segment emitted).
+--
+-- See 'NodeStatsMetric' for the enumerated metric set, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>
+-- (or the OpenSearch equivalent) for the full list of accepted metrics.
+getNodesStatsWith ::
+  NodeSelection ->
+  [NodeStatsMetric] ->
+  BHRequest StatusDependant NodesStats
+getNodesStatsWith sel metrics =
+  get path
   where
-    selectionSeg = case sel of
-      LocalNode -> "_local"
-      NodeList (l :| ls) -> T.intercalate "," (selToSeg <$> (l : ls))
-      AllNodes -> "_all"
-    selToSeg (NodeByName (NodeName n)) = n
-    selToSeg (NodeByFullNodeId (FullNodeId i)) = i
-    selToSeg (NodeByHost (Server s)) = s
-    selToSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
+    path = case metricsSeg of
+      Just ms -> ["_nodes", selectionSeg, "stats", ms]
+      Nothing -> ["_nodes", selectionSeg, "stats"]
+    selectionSeg = nodeSelectionSeg sel
+    metricsSeg =
+      case metrics of
+        [] -> Nothing
+        xs -> Just (T.intercalate "," (renderNodeStatsMetric <$> xs))
+
+-- | 'nodeSelectionSeg' renders a 'NodeSelection' as the single path
+-- segment ES\/OS use to identify nodes in @_nodes@, @_cluster@, and
+-- related endpoints: @_local@ for 'LocalNode', @_all@ for 'AllNodes',
+-- or a comma-joined list of selector renderings for 'NodeList'.
+nodeSelectionSeg :: NodeSelection -> Text
+nodeSelectionSeg sel = case sel of
+  LocalNode -> "_local"
+  NodeList (l :| ls) -> T.intercalate "," (nodeSelectorSeg <$> (l : ls))
+  AllNodes -> "_all"
+
+-- | 'nodeSelectorSeg' renders a single 'NodeSelector' as it appears in
+-- a comma-joined 'NodeList' path segment. Pattern matches the
+-- individual 'NodeSelector' forms (by name, full id, host, or
+-- attribute).
+nodeSelectorSeg :: NodeSelector -> Text
+nodeSelectorSeg (NodeByName (NodeName n)) = n
+nodeSelectorSeg (NodeByFullNodeId (FullNodeId i)) = i
+nodeSelectorSeg (NodeByHost (Server s)) = s
+nodeSelectorSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 
 -- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
 -- (the first diagnostic tool for high CPU). The response is plain text,
@@ -710,10 +766,6 @@ getNodesHotThreads mSel mThreadCount =
       catMaybes
         [ ("threads",) . Just . showText . threadCount <$> mThreadCount
         ]
-    nodeSelectorSeg (NodeByName (NodeName n)) = n
-    nodeSelectorSeg (NodeByFullNodeId (FullNodeId i)) = i
-    nodeSelectorSeg (NodeByHost (Server s)) = s
-    nodeSelectorSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 
 getClusterHealth :: BHRequest StatusDependant ClusterHealth
 getClusterHealth = getClusterHealthWith defaultClusterHealthOptions

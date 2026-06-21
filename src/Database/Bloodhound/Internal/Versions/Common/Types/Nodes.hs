@@ -36,6 +36,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodeHTTPStats (..),
     NodeIndicesStats (..),
     NodeInfo (..),
+    NodeInfoMetric (..),
+    renderNodeInfoMetric,
     NodeJVMInfo (..),
     NodeJVMStats (..),
     NodeName (..),
@@ -50,6 +52,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodeSelection (..),
     NodeSelector (..),
     NodeStats (..),
+    NodeStatsMetric (..),
+    renderNodeStatsMetric,
     NodeThreadPoolInfo (..),
     NodeThreadPoolStats (..),
     NodeTransportInfo (..),
@@ -452,6 +456,105 @@ data NodeSelector
 -- validation should add a smart constructor at the call site.
 newtype ThreadCount = ThreadCount {threadCount :: Int}
   deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
+
+-- | Metric filters accepted by @GET /_nodes\/{nodeIds}\/{metrics}@ —
+-- the @/_nodes@ /info/ endpoint, distinct from 'NodeStatsMetric' which
+-- covers @/_nodes\/...\/stats@. Each documented top-level metric is
+-- enumerated; anything else (e.g. version-specific or plugin-emitted
+-- metric names) is preserved verbatim via 'OtherNodeInfoMetric'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-info/>.
+data NodeInfoMetric
+  = NodeInfoMetricSettings
+  | NodeInfoMetricOS
+  | NodeInfoMetricProcess
+  | NodeInfoMetricJVM
+  | NodeInfoMetricThreadPool
+  | NodeInfoMetricTransport
+  | NodeInfoMetricHTTP
+  | NodeInfoMetricPlugins
+  | NodeInfoMetricIngest
+  | NodeInfoMetricAggregations
+  | NodeInfoMetricIndices
+  | NodeInfoMetricDiscovery
+  | NodeInfoMetricScripting
+  | NodeInfoMetricAction
+  | OtherNodeInfoMetric Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'NodeInfoMetric'. Used by
+-- 'Database.Bloodhound.Common.Requests.getNodesInfoWith' to render the
+-- path segment of @GET /_nodes\/{nodeIds}\/{metrics}@.
+renderNodeInfoMetric :: NodeInfoMetric -> Text
+renderNodeInfoMetric NodeInfoMetricSettings = "settings"
+renderNodeInfoMetric NodeInfoMetricOS = "os"
+renderNodeInfoMetric NodeInfoMetricProcess = "process"
+renderNodeInfoMetric NodeInfoMetricJVM = "jvm"
+renderNodeInfoMetric NodeInfoMetricThreadPool = "thread_pool"
+renderNodeInfoMetric NodeInfoMetricTransport = "transport"
+renderNodeInfoMetric NodeInfoMetricHTTP = "http"
+renderNodeInfoMetric NodeInfoMetricPlugins = "plugins"
+renderNodeInfoMetric NodeInfoMetricIngest = "ingest"
+renderNodeInfoMetric NodeInfoMetricAggregations = "aggregations"
+renderNodeInfoMetric NodeInfoMetricIndices = "indices"
+renderNodeInfoMetric NodeInfoMetricDiscovery = "discovery"
+renderNodeInfoMetric NodeInfoMetricScripting = "scripting"
+renderNodeInfoMetric NodeInfoMetricAction = "action"
+renderNodeInfoMetric (OtherNodeInfoMetric t) = t
+
+-- | Metric filters accepted by @GET /_nodes\/{nodeIds}\/stats\/{metrics}@.
+-- The stats endpoint shares some metric names with 'NodeInfoMetric' but
+-- covers a different (mostly runtime-counter) set; metrics only valid
+-- here (e.g. @fs@, @breakers@, @cgroup@) are not in 'NodeInfoMetric'.
+-- Anything not enumerated (e.g. version-specific or plugin-emitted
+-- metric names) is preserved verbatim via 'OtherNodeStatsMetric'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-stats/>.
+data NodeStatsMetric
+  = NodeStatsMetricIndices
+  | NodeStatsMetricOS
+  | NodeStatsMetricProcess
+  | NodeStatsMetricJVM
+  | NodeStatsMetricThreadPool
+  | NodeStatsMetricFS
+  | NodeStatsMetricTransport
+  | NodeStatsMetricHTTP
+  | NodeStatsMetricBreakers
+  | NodeStatsMetricScript
+  | NodeStatsMetricDiscovery
+  | NodeStatsMetricIngest
+  | NodeStatsMetricAdaptiveSelection
+  | NodeStatsMetricScriptCache
+  | NodeStatsMetricIndexingPressure
+  | NodeStatsMetricCgroup
+  | OtherNodeStatsMetric Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'NodeStatsMetric'. Used by
+-- 'Database.Bloodhound.Common.Requests.getNodesStatsWith' to render the
+-- path segment of @GET /_nodes\/{nodeIds}\/stats\/{metrics}@.
+renderNodeStatsMetric :: NodeStatsMetric -> Text
+renderNodeStatsMetric NodeStatsMetricIndices = "indices"
+renderNodeStatsMetric NodeStatsMetricOS = "os"
+renderNodeStatsMetric NodeStatsMetricProcess = "process"
+renderNodeStatsMetric NodeStatsMetricJVM = "jvm"
+renderNodeStatsMetric NodeStatsMetricThreadPool = "thread_pool"
+renderNodeStatsMetric NodeStatsMetricFS = "fs"
+renderNodeStatsMetric NodeStatsMetricTransport = "transport"
+renderNodeStatsMetric NodeStatsMetricHTTP = "http"
+renderNodeStatsMetric NodeStatsMetricBreakers = "breakers"
+renderNodeStatsMetric NodeStatsMetricScript = "script"
+renderNodeStatsMetric NodeStatsMetricDiscovery = "discovery"
+renderNodeStatsMetric NodeStatsMetricIngest = "ingest"
+renderNodeStatsMetric NodeStatsMetricAdaptiveSelection = "adaptive_selection"
+renderNodeStatsMetric NodeStatsMetricScriptCache = "script_cache"
+renderNodeStatsMetric NodeStatsMetricIndexingPressure = "indexing_pressure"
+renderNodeStatsMetric NodeStatsMetricCgroup = "cgroup"
+renderNodeStatsMetric (OtherNodeStatsMetric t) = t
 
 nodeSelectorNodeByNamePrism :: Prism' NodeSelector NodeName
 nodeSelectorNodeByNamePrism = prism NodeByName extract
