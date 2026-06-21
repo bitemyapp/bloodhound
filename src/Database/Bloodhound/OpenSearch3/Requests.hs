@@ -18,6 +18,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     getKnnStats,
     warmupKnnIndex,
     getKnnModel,
+    trainKnnModel,
     getMLStats,
     getModel,
     registerModel,
@@ -275,6 +276,27 @@ getKnnModel modelId =
     get @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
+
+-- | 'trainKnnModel' calls the k-NN plugin Train Model API
+-- (@POST /_plugins/_knn/models/{model_id}/_train@). Schedules asynchronous
+-- training of a native library model (FAISS IVF and friends) from the
+-- @knn_vector@ field of a training index. The request returns as soon as
+-- training is scheduled, carrying only the @model_id@ in
+-- 'KnnTrainResponse'; the model enters the @training@ state. Poll
+-- 'getKnnModel' to observe the transition to @created@ (success) or
+-- @failed@ (with the @error@ field populated).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+trainKnnModel ::
+  ModelId ->
+  KnnTrainingRequest ->
+  BHRequest StatusDependant (ParsedEsResponse KnnTrainResponse)
+trainKnnModel modelId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId, "_train"]
 
 -- | 'getMLStats' calls the ML Commons plugin Stats API
 -- (@GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]@). Both arguments are

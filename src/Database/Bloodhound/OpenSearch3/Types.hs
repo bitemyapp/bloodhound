@@ -44,6 +44,9 @@ module Database.Bloodhound.OpenSearch3.Types
     KnnStats (..),
     KnnModelState (..),
     KnnModel (..),
+    KnnTrainingMethod (..),
+    KnnTrainingRequest (..),
+    KnnTrainResponse (..),
     MLNodeId (..),
     MLStatName (..),
     MLStats (..),
@@ -75,6 +78,7 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask as Reexport
