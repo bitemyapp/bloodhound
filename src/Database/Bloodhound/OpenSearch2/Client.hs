@@ -30,6 +30,7 @@ module Database.Bloodhound.OpenSearch2.Client
     predict,
     warmupNeuralIndex,
     clearNeuralCache,
+    warmupKnnIndex,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -374,6 +375,21 @@ clearNeuralCache ::
   IndexName ->
   m Acknowledged
 clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexName
+
+-- | 'warmupKnnIndex' loads the k-NN native library indices for the given
+-- index into memory on the data nodes, so the first k-NN search against
+-- the index does not pay the native-engine load latency. Maps to
+-- @POST /_plugins/_knn/warmup/{index}@ and returns 'Acknowledged' on
+-- success. The warmup is asynchronous — the ack is returned as soon as
+-- the load is scheduled.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+warmupKnnIndex ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  IndexName ->
+  m Acknowledged
+warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
 -- the OpenSearch async search plugin (@POST /_plugins/_async_search@),

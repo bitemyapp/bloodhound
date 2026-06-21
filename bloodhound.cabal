@@ -244,6 +244,7 @@ test-suite bloodhound-tests
       Test.KnnEs9Spec
       Test.KnnOs3Spec
       Test.KnnStatsSpec
+      Test.KnnWarmupSpec
       Test.MLTaskSpec
       Test.TypesSpec
       TestsUtils.ApproxEq

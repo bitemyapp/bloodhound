@@ -16,6 +16,7 @@ module Database.Bloodhound.OpenSearch3.Client
     warmupNeuralIndex,
     clearNeuralCache,
     getKnnStats,
+    warmupKnnIndex,
     getMLStats,
     getModel,
     registerModel,
@@ -244,6 +245,21 @@ getKnnStats ::
   Maybe KnnStatName ->
   m (ParsedEsResponse KnnStats)
 getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId mStatName
+
+-- | 'warmupKnnIndex' loads the k-NN native library indices for the given
+-- index into memory on the data nodes, so the first k-NN search against
+-- the index does not pay the native-engine load latency. Maps to
+-- @POST /_plugins/_knn/warmup/{index}@ and returns 'Acknowledged' on
+-- success. The warmup is asynchronous — the ack is returned as soon as
+-- the load is scheduled; poll 'getKnnStats' to observe progress.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+warmupKnnIndex ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m Acknowledged
+warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
 
 -- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
