@@ -282,6 +282,37 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     segmentAttributesLens,
     segmentOtherLens,
 
+    -- * Shard Stores
+    ShardStores (..),
+    ShardStoresShard (..),
+    ShardStore (..),
+    ShardStoreNode (..),
+    ShardStoreAllocation (..),
+    ShardStoreException (..),
+
+    -- * Shard Stores Optics
+    shardStoresShardsLens,
+    shardStoresIndicesLens,
+    shardStoresShardStoresLens,
+    shardStoreAllocationIdLens,
+    shardStoreAllocationLens,
+    shardStoreNodeLens,
+    shardStoreStoreExceptionLens,
+    shardStoreOtherLens,
+    shardStoreNodeNameLens,
+    shardStoreNodeEphemeralIdLens,
+    shardStoreNodeTransportAddressLens,
+    shardStoreNodeExternalIdLens,
+    shardStoreNodeAttributesLens,
+    shardStoreNodeRolesLens,
+    shardStoreNodeVersionLens,
+    shardStoreNodeMinIndexVersionLens,
+    shardStoreNodeMaxIndexVersionLens,
+    shardStoreNodeOtherLens,
+    shardStoreExceptionTypeLens,
+    shardStoreExceptionReasonLens,
+    shardStoreExceptionOtherLens,
+
     -- * Resolve Index
     ResolveIndexOptions (..),
     defaultResolveIndexOptions,
@@ -309,6 +340,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     GetIndexSettingsOptions (..),
     defaultGetIndexSettingsOptions,
     getIndexSettingsOptionsParams,
+
+    -- * Shard Stores options
+    ShardStoresStatus (..),
+    shardStoresStatusText,
+    ShardStoresOptions (..),
+    defaultShardStoresOptions,
+    shardStoresOptionsParams,
 
     -- * Resolve Index Optics
     rioExpandWildcardsLens,
@@ -357,6 +395,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     gisoFlatSettingsLens,
     gisoIncludeDefaultsLens,
     gisoLocalLens,
+
+    -- * Shard Stores options optics
+    ssoStatusLens,
+    ssoIgnoreUnavailableLens,
+    ssoAllowNoIndicesLens,
+    ssoExpandWildcardsLens,
 
     -- * Utils
     jsonObject,
@@ -3523,6 +3567,439 @@ instance FromJSON SegmentInfo where
             compound
             attributes
             other
+
+-- * Shard Stores
+
+--
+-- Response and option shapes for @GET /{index}/_shard_stores@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
+--
+-- The endpoint returns the store information for every shard copy of
+-- the requested index (or every index when no target is supplied),
+-- describing where each copy lives (node id + node metadata), its
+-- allocation id and its allocation state
+-- ('ShardStoreAllocationPrimary' \/ 'ShardStoreAllocationReplica' \/
+-- 'ShardStoreAllocationUnavailable'). The wire shape is identical
+-- between ES and OpenSearch; ES additionally emits richer per-node
+-- fields (@external_id@, @roles@, @version@, @min_index_version@,
+-- @max_index_version@) which are typed here, with anything else
+-- preserved verbatim in 'shardStoreNodeOther' (mirroring 'segmentOther').
+
+-- | Top-level envelope of the @GET /{index}/_shard_stores@ response.
+-- The outer map is keyed by index name (parsed through 'IndexName'\'s
+-- 'FromJSON' instance, the lenient validator that accepts hidden
+-- indices like @.kibana@, matching 'IndexSegments' and 'IndexRecovery').
+-- The inner map is keyed by shard number as a string (kept as 'Text'
+-- because ES documents it as a string and uses non-numeric suffixes
+-- for relocating copies in some responses).
+data ShardStores = ShardStores
+  { shardStoresShards :: ShardResult,
+    shardStoresIndices :: M.Map IndexName (M.Map Text ShardStoresShard)
+  }
+  deriving stock (Eq, Show)
+
+shardStoresShardsLens :: Lens' ShardStores ShardResult
+shardStoresShardsLens =
+  lens shardStoresShards (\x y -> x {shardStoresShards = y})
+
+shardStoresIndicesLens ::
+  Lens' ShardStores (M.Map IndexName (M.Map Text ShardStoresShard))
+shardStoresIndicesLens =
+  lens shardStoresIndices (\x y -> x {shardStoresIndices = y})
+
+-- | Per-shard wrapper inside a 'ShardStores' response. ES reports
+-- every copy of a shard (primary and each replica) under the same
+-- shard number, collected in 'shardStoresShardStores'. A shard with
+-- no assigned copy stores emits an empty list.
+data ShardStoresShard = ShardStoresShard
+  { shardStoresShardStores :: [ShardStore]
+  }
+  deriving stock (Eq, Show)
+
+shardStoresShardStoresLens :: Lens' ShardStoresShard [ShardStore]
+shardStoresShardStoresLens =
+  lens shardStoresShardStores (\x y -> x {shardStoresShardStores = y})
+
+-- | A single store copy. The server emits a dynamic per-node key (the
+-- node id) alongside the known sibling fields ('shardStoreAllocationId',
+-- 'shardStoreAllocation', 'shardStoreStoreException'); the parser peels
+-- off the known keys and treats the single remaining 'Object'-valued key
+-- as @(node_id, 'ShardStoreNode')@. Any other non-known entry (typically
+-- a future scalar sibling field) is preserved verbatim in
+-- 'shardStoreOther', mirroring 'segmentOther' and 'shardStoreNodeOther'.
+data ShardStore = ShardStore
+  { shardStoreAllocationId :: Maybe Text,
+    shardStoreAllocation :: Maybe ShardStoreAllocation,
+    shardStoreNode :: Maybe (Text, ShardStoreNode),
+    shardStoreStoreException :: Maybe ShardStoreException,
+    shardStoreOther :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+shardStoreAllocationIdLens :: Lens' ShardStore (Maybe Text)
+shardStoreAllocationIdLens =
+  lens shardStoreAllocationId (\x y -> x {shardStoreAllocationId = y})
+
+shardStoreAllocationLens :: Lens' ShardStore (Maybe ShardStoreAllocation)
+shardStoreAllocationLens =
+  lens shardStoreAllocation (\x y -> x {shardStoreAllocation = y})
+
+shardStoreNodeLens :: Lens' ShardStore (Maybe (Text, ShardStoreNode))
+shardStoreNodeLens =
+  lens shardStoreNode (\x y -> x {shardStoreNode = y})
+
+shardStoreStoreExceptionLens :: Lens' ShardStore (Maybe ShardStoreException)
+shardStoreStoreExceptionLens =
+  lens shardStoreStoreException (\x y -> x {shardStoreStoreException = y})
+
+shardStoreOtherLens :: Lens' ShardStore (Maybe Value)
+shardStoreOtherLens =
+  lens shardStoreOther (\x y -> x {shardStoreOther = y})
+
+-- | Per-node metadata attached to each store copy. ES emits a richer
+-- set of fields than OpenSearch (which only documents @name@,
+-- @ephemeral_id@, @transport_address@ and @attributes@); the typed
+-- subset below is the union of both, with anything else preserved
+-- verbatim in 'shardStoreNodeOther' (mirroring 'segmentOther').
+data ShardStoreNode = ShardStoreNode
+  { shardStoreNodeName :: Maybe Text,
+    shardStoreNodeEphemeralId :: Maybe Text,
+    shardStoreNodeTransportAddress :: Maybe Text,
+    shardStoreNodeExternalId :: Maybe Text,
+    shardStoreNodeAttributes :: Maybe (M.Map Text Text),
+    shardStoreNodeRoles :: Maybe [Text],
+    shardStoreNodeVersion :: Maybe Text,
+    shardStoreNodeMinIndexVersion :: Maybe Int,
+    shardStoreNodeMaxIndexVersion :: Maybe Int,
+    shardStoreNodeOther :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+shardStoreNodeNameLens :: Lens' ShardStoreNode (Maybe Text)
+shardStoreNodeNameLens =
+  lens shardStoreNodeName (\x y -> x {shardStoreNodeName = y})
+
+shardStoreNodeEphemeralIdLens :: Lens' ShardStoreNode (Maybe Text)
+shardStoreNodeEphemeralIdLens =
+  lens shardStoreNodeEphemeralId (\x y -> x {shardStoreNodeEphemeralId = y})
+
+shardStoreNodeTransportAddressLens :: Lens' ShardStoreNode (Maybe Text)
+shardStoreNodeTransportAddressLens =
+  lens shardStoreNodeTransportAddress (\x y -> x {shardStoreNodeTransportAddress = y})
+
+shardStoreNodeExternalIdLens :: Lens' ShardStoreNode (Maybe Text)
+shardStoreNodeExternalIdLens =
+  lens shardStoreNodeExternalId (\x y -> x {shardStoreNodeExternalId = y})
+
+shardStoreNodeAttributesLens :: Lens' ShardStoreNode (Maybe (M.Map Text Text))
+shardStoreNodeAttributesLens =
+  lens shardStoreNodeAttributes (\x y -> x {shardStoreNodeAttributes = y})
+
+shardStoreNodeRolesLens :: Lens' ShardStoreNode (Maybe [Text])
+shardStoreNodeRolesLens =
+  lens shardStoreNodeRoles (\x y -> x {shardStoreNodeRoles = y})
+
+shardStoreNodeVersionLens :: Lens' ShardStoreNode (Maybe Text)
+shardStoreNodeVersionLens =
+  lens shardStoreNodeVersion (\x y -> x {shardStoreNodeVersion = y})
+
+shardStoreNodeMinIndexVersionLens :: Lens' ShardStoreNode (Maybe Int)
+shardStoreNodeMinIndexVersionLens =
+  lens shardStoreNodeMinIndexVersion (\x y -> x {shardStoreNodeMinIndexVersion = y})
+
+shardStoreNodeMaxIndexVersionLens :: Lens' ShardStoreNode (Maybe Int)
+shardStoreNodeMaxIndexVersionLens =
+  lens shardStoreNodeMaxIndexVersion (\x y -> x {shardStoreNodeMaxIndexVersion = y})
+
+shardStoreNodeOtherLens :: Lens' ShardStoreNode (Maybe Value)
+shardStoreNodeOtherLens =
+  lens shardStoreNodeOther (\x y -> x {shardStoreNodeOther = y})
+
+-- | The per-copy @allocation@ enum. Wire values are lowercase strings.
+-- ES recognises three values; OpenSearch documents only
+-- 'ShardStoreAllocationPrimary' and 'ShardStoreAllocationReplica'. The
+-- 'ShardStoreAllocationOther' constructor preserves any future /
+-- engine-specific value verbatim.
+data ShardStoreAllocation
+  = ShardStoreAllocationPrimary
+  | ShardStoreAllocationReplica
+  | ShardStoreAllocationUnavailable
+  | ShardStoreAllocationOther Text
+  deriving stock (Eq, Show)
+
+-- | The optional @store_exception@ sub-object, emitted when a store
+-- could not be read. OpenSearch documents @type@ and @reason@; ES
+-- emits the same pair (and occasionally additional fields, preserved
+-- in 'shardStoreExceptionOther').
+data ShardStoreException = ShardStoreException
+  { shardStoreExceptionType :: Maybe Text,
+    shardStoreExceptionReason :: Maybe Text,
+    shardStoreExceptionOther :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+shardStoreExceptionTypeLens :: Lens' ShardStoreException (Maybe Text)
+shardStoreExceptionTypeLens =
+  lens shardStoreExceptionType (\x y -> x {shardStoreExceptionType = y})
+
+shardStoreExceptionReasonLens :: Lens' ShardStoreException (Maybe Text)
+shardStoreExceptionReasonLens =
+  lens shardStoreExceptionReason (\x y -> x {shardStoreExceptionReason = y})
+
+shardStoreExceptionOtherLens :: Lens' ShardStoreException (Maybe Value)
+shardStoreExceptionOtherLens =
+  lens shardStoreExceptionOther (\x y -> x {shardStoreExceptionOther = y})
+
+instance FromJSON ShardStores where
+  parseJSON = withObject "ShardStores" $ \o -> do
+    -- _shards is documented by every backend but is omitted by some
+    -- OpenSearch builds on single-index responses; we mirror the
+    -- defensive parse used by IndexSegments / IndexStats.
+    shards <- o .:? "_shards" .!= defaultShardResult
+    indicesVal <- o .:? "indices" .!= Object mempty
+    indices <- parseShardStoresIndicesMap indicesVal
+    pure $ ShardStores shards indices
+
+-- | Parse the @indices@ sub-object of a shard stores response. The
+-- keys are index names echoed back by the server; they are parsed
+-- through 'IndexName'\'s 'FromJSON' instance (the lenient validator
+-- that accepts hidden indices like @.kibana@), matching 'IndexStats'
+-- and 'IndexRecovery'.
+parseShardStoresIndicesMap ::
+  Value ->
+  Parser (M.Map IndexName (M.Map Text ShardStoresShard))
+parseShardStoresIndicesMap = withObject "ShardStores.indices" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      ixn <- parseJSON (toJSON k)
+      shards <- withObject "ShardStores.shards" (.: "shards") v
+      inner <- parseShardStoresShardsMap shards
+      pure (ixn, inner)
+
+-- | Parse the shard-number-keyed map. The shard number is kept as
+-- 'Text' because ES documents it as a string and uses non-numeric
+-- suffixes for relocating copies in some responses.
+parseShardStoresShardsMap ::
+  Value ->
+  Parser (M.Map Text ShardStoresShard)
+parseShardStoresShardsMap = withObject "ShardStores.shards map" parse
+  where
+    parse o = M.fromList <$> traverse parseEntry (X.toList o)
+    parseEntry (k, v) = do
+      entry <- parseJSON v
+      pure (toText k, entry)
+
+instance FromJSON ShardStoresShard where
+  parseJSON = withObject "ShardStoresShard" parse
+    where
+      parse o = ShardStoresShard <$> o .:? "stores" .!= []
+
+instance FromJSON ShardStore where
+  parseJSON = withObject "ShardStore" parse
+    where
+      knownKeys = ["allocation_id", "allocation", "store_exception"]
+      parse o = do
+        allocationId <- o .:? "allocation_id"
+        allocation <- o .:? "allocation"
+        storeException <- o .:? "store_exception"
+        -- The node copy is the single 'Object'-valued dynamic key (its
+        -- value is always the node metadata object, while
+        -- @allocation_id@\/@allocation@ are scalars and
+        -- @store_exception@ is already in @knownKeys@). Any other
+        -- non-known entry (typically a future scalar sibling field) is
+        -- preserved verbatim in 'shardStoreOther' so a future ES\/OS
+        -- addition does not break the parser.
+        let nonKnown =
+              X.filterWithKey (\k _ -> toText k `notElem` knownKeys) o
+            partitionEntry (k, v) = case v of
+              Object _ -> Left (k, v)
+              _ -> Right (k, v)
+            partitioned = foldr step ([], []) (map partitionEntry (X.toList nonKnown))
+            step (Left x) (os, ss) = (x : os, ss)
+            step (Right x) (os, ss) = (os, x : ss)
+            (objectEntries, scalarEntries) = partitioned
+        node <- case objectEntries of
+          [] -> pure Nothing
+          [(k, v)] -> Just . (toText k,) <$> parseJSON v
+          _ ->
+            fail $
+              "ShardStore: expected 0 or 1 node entry, got "
+                <> show (length objectEntries)
+        let other =
+              case scalarEntries of
+                [] -> Nothing
+                _ -> Just (Object (X.fromList scalarEntries))
+        pure $ ShardStore allocationId allocation node storeException other
+
+instance ToJSON ShardStoreAllocation where
+  toJSON ShardStoreAllocationPrimary = String "primary"
+  toJSON ShardStoreAllocationReplica = String "replica"
+  toJSON ShardStoreAllocationUnavailable = String "unavailable"
+  toJSON (ShardStoreAllocationOther t) = String t
+
+instance FromJSON ShardStoreAllocation where
+  parseJSON (String "primary") = pure ShardStoreAllocationPrimary
+  parseJSON (String "replica") = pure ShardStoreAllocationReplica
+  parseJSON (String "unavailable") = pure ShardStoreAllocationUnavailable
+  parseJSON (String other) = pure $ ShardStoreAllocationOther other
+  parseJSON other = typeMismatch "ShardStoreAllocation" other
+
+instance FromJSON ShardStoreNode where
+  parseJSON = withObject "ShardStoreNode" parse
+    where
+      knownKeys =
+        [ "name",
+          "ephemeral_id",
+          "transport_address",
+          "external_id",
+          "attributes",
+          "roles",
+          "version",
+          "min_index_version",
+          "max_index_version"
+        ]
+      parse o = do
+        name <- o .:? "name"
+        ephemeralId <- o .:? "ephemeral_id"
+        transportAddress <- o .:? "transport_address"
+        externalId <- o .:? "external_id"
+        attributes <- o .:? "attributes"
+        roles <- o .:? "roles"
+        version <- o .:? "version"
+        minIndexVersion <- o .:? "min_index_version"
+        maxIndexVersion <- o .:? "max_index_version"
+        let other =
+              case X.filterWithKey (\k _ -> toText k `notElem` knownKeys) o of
+                km | X.null km -> Nothing
+                km -> Just (Object km)
+        pure $
+          ShardStoreNode
+            name
+            ephemeralId
+            transportAddress
+            externalId
+            attributes
+            roles
+            version
+            minIndexVersion
+            maxIndexVersion
+            other
+
+instance FromJSON ShardStoreException where
+  parseJSON = withObject "ShardStoreException" parse
+    where
+      knownKeys = ["type", "reason"]
+      parse o = do
+        ty <- o .:? "type"
+        reason <- o .:? "reason"
+        let other =
+              case X.filterWithKey (\k _ -> toText k `notElem` knownKeys) o of
+                km | X.null km -> Nothing
+                km -> Just (Object km)
+        pure $ ShardStoreException ty reason other
+
+-- * Shard Stores options
+
+-- | The @status@ URI parameter accepted by @GET /{index}/_shard_stores@.
+-- Filters the returned shard stores by cluster health of the shard
+-- copy. Wire values are lowercase strings. The server-side default is
+-- @yellow,red@ (i.e. only shards that are unassigned or have one or
+-- more unassigned replica shards) — see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html#indices-shard-stores-path-params>.
+data ShardStoresStatus
+  = ShardStoresStatusGreen
+  | ShardStoresStatusYellow
+  | ShardStoresStatusRed
+  | ShardStoresStatusAll
+  deriving stock (Eq, Show)
+
+-- | Wire rendering of a single 'ShardStoresStatus' value. Used by both
+-- 'ToJSON' and 'shardStoresOptionsParams' so there is a single source
+-- of truth for the string.
+shardStoresStatusText :: ShardStoresStatus -> Text
+shardStoresStatusText ShardStoresStatusGreen = "green"
+shardStoresStatusText ShardStoresStatusYellow = "yellow"
+shardStoresStatusText ShardStoresStatusRed = "red"
+shardStoresStatusText ShardStoresStatusAll = "all"
+
+instance ToJSON ShardStoresStatus where
+  toJSON = String . shardStoresStatusText
+
+instance FromJSON ShardStoresStatus where
+  parseJSON (String "green") = pure ShardStoresStatusGreen
+  parseJSON (String "yellow") = pure ShardStoresStatusYellow
+  parseJSON (String "red") = pure ShardStoresStatusRed
+  parseJSON (String "all") = pure ShardStoresStatusAll
+  parseJSON other = typeMismatch "ShardStoresStatus" other
+
+-- | URI parameters accepted by @GET /{index}/_shard_stores@. The four
+-- documented parameters are modelled: @status@ (cluster-health filter,
+-- comma-joined on the wire), @ignore_unavailable@, @allow_no_indices@
+-- and @expand_wildcards@ (comma-joined). Every field is optional so
+-- 'defaultShardStoresOptions' renders to no query string at all —
+-- byte-for-byte identical to a parameterless call.
+--
+-- @expand_wildcards@ reuses 'ExpandWildcards' (matching
+-- 'ResolveIndexOptions', 'OpenCloseIndexOptions' and friends); @status@
+-- is a list because the server accepts a comma-separated combination
+-- (e.g. @[ShardStoresStatusYellow, ShardStoresStatusRed]@, the
+-- server-side default).
+data ShardStoresOptions = ShardStoresOptions
+  { ssoStatus :: Maybe (NonEmpty ShardStoresStatus),
+    ssoIgnoreUnavailable :: Maybe Bool,
+    ssoAllowNoIndices :: Maybe Bool,
+    ssoExpandWildcards :: Maybe (NonEmpty ExpandWildcards)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ShardStoresOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'getShardStoresWith' 'defaultShardStoresOptions'@
+-- emits a request byte-for-byte identical to 'getShardStores'.
+defaultShardStoresOptions :: ShardStoresOptions
+defaultShardStoresOptions =
+  ShardStoresOptions
+    { ssoStatus = Nothing,
+      ssoIgnoreUnavailable = Nothing,
+      ssoAllowNoIndices = Nothing,
+      ssoExpandWildcards = Nothing
+    }
+
+ssoStatusLens :: Lens' ShardStoresOptions (Maybe (NonEmpty ShardStoresStatus))
+ssoStatusLens = lens ssoStatus (\x y -> x {ssoStatus = y})
+
+ssoIgnoreUnavailableLens :: Lens' ShardStoresOptions (Maybe Bool)
+ssoIgnoreUnavailableLens =
+  lens ssoIgnoreUnavailable (\x y -> x {ssoIgnoreUnavailable = y})
+
+ssoAllowNoIndicesLens :: Lens' ShardStoresOptions (Maybe Bool)
+ssoAllowNoIndicesLens =
+  lens ssoAllowNoIndices (\x y -> x {ssoAllowNoIndices = y})
+
+ssoExpandWildcardsLens ::
+  Lens' ShardStoresOptions (Maybe (NonEmpty ExpandWildcards))
+ssoExpandWildcardsLens =
+  lens ssoExpandWildcards (\x y -> x {ssoExpandWildcards = y})
+
+-- | Render 'ShardStoresOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultShardStoresOptions' produces an empty list (and therefore no
+-- query string).
+shardStoresOptionsParams :: ShardStoresOptions -> [(Text, Maybe Text)]
+shardStoresOptionsParams opts =
+  catMaybes
+    [ ("status",) . Just . renderStatus <$> ssoStatus opts,
+      ("ignore_unavailable",) . Just . renderBool <$> ssoIgnoreUnavailable opts,
+      ("allow_no_indices",) . Just . renderBool <$> ssoAllowNoIndices opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> ssoExpandWildcards opts
+    ]
+  where
+    renderStatus = T.intercalate "," . map shardStoresStatusText . toList
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderBool True = "true"
+    renderBool False = "false"
 
 -- * Resolve Index
 

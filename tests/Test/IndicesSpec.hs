@@ -81,6 +81,16 @@ firstSegment shardCopy =
     (seg : _) -> Just seg
     [] -> Nothing
 
+-- | First store copy across all shard numbers in a shard stores
+-- response. Used by the @GET /{index}/_shard_stores@ spec to navigate
+-- the @indices -> {<idx>: {shards: {<n>: {stores: [<copy>, ...]}}}}@
+-- envelope.
+firstShardStore :: M.Map Text ShardStoresShard -> Maybe ShardStore
+firstShardStore shardsMap =
+  case concatMap shardStoresShardStores (M.elems shardsMap) of
+    (copy : _) -> Just copy
+    [] -> Nothing
+
 spec :: Spec
 spec = do
   describe "Index create/delete API" $ do
@@ -1170,6 +1180,265 @@ spec = do
           other ->
             expectationFailure $ "expected non-empty object, got " <> show other
         Left err -> expectationFailure $ "decode failed: " <> err
+
+  describe "GET /{index}/_shard_stores (getShardStores)" $ do
+    -- Pure FromJSON unit tests exercise the dynamic node-id key shape
+    -- and the forward-compat paths that the integration tests below
+    -- can't reliably reach (the live server always emits the ES-rich
+    -- node metadata set and never returns `unavailable` on a green
+    -- single-node cluster).
+    describe "ShardStores FromJSON" $ do
+      let decodeStores = (decode :: BL8.ByteString -> Maybe ShardStores)
+
+      it "parses the canonical ES example with one primary store copy" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":{\"my-index-000001\":{\"shards\":{\"0\":{\"stores\":[\
+                \{\"sPa3OgxLSYGvQ4oPs-Tajw\":{\"name\":\"node_t0\",\"ephemeral_id\":\"9NlXRFGCT1m8tkvYCMK-8A\",\"transport_address\":\"local[1]\",\"external_id\":\"node_t0\",\"attributes\":{},\"roles\":[],\"version\":\"8.10.0\",\"min_index_version\":7000099,\"max_index_version\":8100099},\"allocation_id\":\"2iNySv_OQVePRX-yaRH_lQ\",\"allocation\":\"primary\"}]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        case M.lookup [qqIndexName|my-index-000001|] (shardStoresIndices stores) of
+          Nothing -> expectationFailure "expected an entry for the index"
+          Just shardsMap -> case M.lookup "0" shardsMap of
+            Nothing -> expectationFailure "expected shard 0"
+            Just shard -> case shardStoresShardStores shard of
+              [copy] -> do
+                shardStoreAllocationId copy `shouldBe` Just "2iNySv_OQVePRX-yaRH_lQ"
+                shardStoreAllocation copy `shouldBe` Just ShardStoreAllocationPrimary
+                case shardStoreNode copy of
+                  Just (nodeId, node) -> do
+                    nodeId `shouldBe` "sPa3OgxLSYGvQ4oPs-Tajw"
+                    shardStoreNodeName node `shouldBe` Just "node_t0"
+                    shardStoreNodeTransportAddress node `shouldBe` Just "local[1]"
+                    shardStoreNodeExternalId node `shouldBe` Just "node_t0"
+                    shardStoreNodeRoles node `shouldBe` Just []
+                    shardStoreNodeVersion node `shouldBe` Just "8.10.0"
+                    shardStoreNodeMinIndexVersion node `shouldBe` Just 7000099
+                    shardStoreNodeMaxIndexVersion node `shouldBe` Just 8100099
+                  other ->
+                    expectationFailure $ "expected node entry, got " <> show other
+              other ->
+                expectationFailure $ "expected exactly one store copy, got " <> show other
+
+      it "parses the OpenSearch (minimal) node metadata shape" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":{\"logs-shardstore\":{\"shards\":{\"0\":{\"stores\":[\
+                \{\"UFyVYVMCSDOUbA1wPxSW5w\":{\"name\":\"opensearch-node1\",\"ephemeral_id\":\"vkSB_-M7QVyFXvgda6oRZg\",\"transport_address\":\"172.19.0.2:9300\",\"attributes\":{\"shard_indexing_pressure_enabled\":\"true\"}},\"allocation_id\":\"PEM5YjEWSz-jJEj-Not6Aw\",\"allocation\":\"replica\"}]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        case M.lookup [qqIndexName|logs-shardstore|] (shardStoresIndices stores) of
+          Just shardsMap -> case M.lookup "0" shardsMap of
+            Just shard -> case shardStoresShardStores shard of
+              [copy] -> case shardStoreNode copy of
+                Just (_, node) -> do
+                  shardStoreNodeName node `shouldBe` Just "opensearch-node1"
+                  shardStoreNodeExternalId node `shouldBe` Nothing
+                  shardStoreNodeRoles node `shouldBe` Nothing
+                  shardStoreNodeVersion node `shouldBe` Nothing
+                  shardStoreNodeMinIndexVersion node `shouldBe` Nothing
+                  shardStoreNodeAttributes node
+                    `shouldBe` Just (M.fromList [("shard_indexing_pressure_enabled", "true")])
+                other ->
+                  expectationFailure $ "expected node entry, got " <> show other
+              other ->
+                expectationFailure $ "expected one store copy, got " <> show other
+            Nothing -> expectationFailure "expected shard 0"
+          Nothing -> expectationFailure "expected an entry for the index"
+
+      it "parses an empty stores array (shard with no assigned copy)" $ do
+        let body = BL8.pack "{\"indices\":{\"ix\":{\"shards\":{\"1\":{\"stores\":[]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        case M.lookup [qqIndexName|ix|] (shardStoresIndices stores) of
+          Just shardsMap -> case M.lookup "1" shardsMap of
+            Just shard -> shardStoresShardStores shard `shouldBe` []
+            Nothing -> expectationFailure "expected shard 1"
+          Nothing -> expectationFailure "expected an entry for the index"
+
+      it "parses the unavailable allocation with a store_exception" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":{\"ix\":{\"shards\":{\"0\":{\"stores\":[\
+                \{\"abc\":{\"name\":\"n\"},\"allocation_id\":\"id1\",\"allocation\":\"unavailable\",\"store_exception\":{\"type\":\"file_corrupt\",\"reason\":\"boom\"}}]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        case M.lookup [qqIndexName|ix|] (shardStoresIndices stores) of
+          Just shardsMap -> case M.lookup "0" shardsMap of
+            Just shard -> case shardStoresShardStores shard of
+              [copy] -> do
+                shardStoreAllocation copy `shouldBe` Just ShardStoreAllocationUnavailable
+                case shardStoreStoreException copy of
+                  Just exc -> do
+                    shardStoreExceptionType exc `shouldBe` Just "file_corrupt"
+                    shardStoreExceptionReason exc `shouldBe` Just "boom"
+                  Nothing -> expectationFailure "expected store_exception"
+            Nothing -> expectationFailure "expected shard 0"
+          Nothing -> expectationFailure "expected an entry for the index"
+
+      it "rejects payloads with multiple Object-valued node entries" $ do
+        let body =
+              BL8.pack
+                "{\"indices\":{\"ix\":{\"shards\":{\"0\":{\"stores\":[\
+                \{\"abc\":{\"name\":\"n\"},\"def\":{\"name\":\"m\"},\"allocation\":\"primary\"}]}}}}}"
+        case decodeStores body of
+          Just (_ :: ShardStores) ->
+            expectationFailure "expected decode to fail with multiple node entries"
+          Nothing -> pure ()
+
+      it "preserves unknown scalar sibling keys in shardStoreOther" $ do
+        -- Future scalar sibling fields (e.g. a hypothetical
+        -- `recovery_state`) survive round-trip in shardStoreOther
+        -- without breaking the node-id detection.
+        let body =
+              BL8.pack
+                "{\"indices\":{\"ix\":{\"shards\":{\"0\":{\"stores\":[\
+                \{\"abc\":{\"name\":\"n\"},\"allocation\":\"primary\",\
+                \\"recovery_state\":\"active\",\"priority\":42}]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        case M.lookup [qqIndexName|ix|] (shardStoresIndices stores) of
+          Just shardsMap -> case M.lookup "0" shardsMap of
+            Just shard -> case shardStoresShardStores shard of
+              [copy] -> do
+                -- node entry still detected alongside the new scalars
+                case shardStoreNode copy of
+                  Just (nodeId, node) -> do
+                    nodeId `shouldBe` "abc"
+                    shardStoreNodeName node `shouldBe` Just "n"
+                  Nothing -> expectationFailure "expected node entry"
+                -- unknown scalars captured verbatim
+                case shardStoreOther copy of
+                  Just (Object km) -> do
+                    length km `shouldBe` 2
+                    KM.member "recovery_state" km `shouldBe` True
+                    KM.member "priority" km `shouldBe` True
+                  other ->
+                    expectationFailure $ "expected non-empty object, got " <> show other
+            Nothing -> expectationFailure "expected shard 0"
+          Nothing -> expectationFailure "expected an entry for the index"
+
+      it "preserves non-promoted keys in shardStoreExceptionOther" $ do
+        let blob =
+              object
+                [ "type" .= String "file_corrupt",
+                  "reason" .= String "boom",
+                  -- exotic / future fields:
+                  "stack_hash" .= String "0xdeadbeef",
+                  "retryable" .= Bool False
+                ]
+        case eitherDecode (encode blob) of
+          Right exc -> case shardStoreExceptionOther exc of
+            Just (Object km) -> do
+              length km `shouldBe` 2
+              KM.member "stack_hash" km `shouldBe` True
+              KM.member "retryable" km `shouldBe` True
+            other ->
+              expectationFailure $ "expected non-empty object, got " <> show other
+          Left err -> expectationFailure $ "decode failed: " <> err
+
+      it "preserves non-promoted keys in shardStoreNodeOther" $ do
+        -- Future / engine-specific node fields survive round-trip in
+        -- shardStoreNodeOther (mirrors segmentOther behaviour).
+        let blob =
+              object
+                [ "name" .= String "n",
+                  "ephemeral_id" .= String "eid",
+                  "transport_address" .= String "ta",
+                  "external_id" .= String "eid2",
+                  "attributes" .= object [],
+                  "roles" .= ([] :: [Text]),
+                  "version" .= String "9.0.0",
+                  "min_index_version" .= Number 7,
+                  "max_index_version" .= Number 9,
+                  -- exotic / future fields:
+                  "node_role" .= String "data_hot",
+                  "build_type" .= String "docker"
+                ]
+        case eitherDecode (encode blob) of
+          Right node -> case shardStoreNodeOther node of
+            Just (Object km) -> do
+              length km `shouldBe` 2
+              KM.member "node_role" km `shouldBe` True
+              KM.member "build_type" km `shouldBe` True
+            other ->
+              expectationFailure $ "expected non-empty object, got " <> show other
+          Left err -> expectationFailure $ "decode failed: " <> err
+
+      it "tolerates a missing _shards envelope (defensive parse)" $ do
+        let body = BL8.pack "{\"indices\":{\"ix\":{\"shards\":{\"0\":{\"stores\":[]}}}}}"
+        let Just (stores :: ShardStores) = decodeStores body
+        shardTotal (shardStoresShards stores) `shouldBe` 0
+
+      it "round-trips ShardStoresStatus through ToJSON/FromJSON" $ do
+        let roundTrip s = decode (encode s) :: Maybe ShardStoresStatus
+        roundTrip ShardStoresStatusGreen `shouldBe` Just ShardStoresStatusGreen
+        roundTrip ShardStoresStatusYellow `shouldBe` Just ShardStoresStatusYellow
+        roundTrip ShardStoresStatusRed `shouldBe` Just ShardStoresStatusRed
+        roundTrip ShardStoresStatusAll `shouldBe` Just ShardStoresStatusAll
+
+      it "round-trips ShardStoreAllocation through ToJSON/FromJSON" $ do
+        let roundTrip a = decode (encode a) :: Maybe ShardStoreAllocation
+        roundTrip ShardStoreAllocationPrimary `shouldBe` Just ShardStoreAllocationPrimary
+        roundTrip ShardStoreAllocationReplica `shouldBe` Just ShardStoreAllocationReplica
+        roundTrip ShardStoreAllocationUnavailable `shouldBe` Just ShardStoreAllocationUnavailable
+        roundTrip (ShardStoreAllocationOther "postprimary")
+          `shouldBe` Just (ShardStoreAllocationOther "postprimary")
+
+      it "shardStoresOptionsParams renders status as a comma-joined list" $ do
+        let opts =
+              defaultShardStoresOptions
+                { ssoStatus = Just (ShardStoresStatusYellow :| [ShardStoresStatusRed])
+                }
+        shardStoresOptionsParams opts
+          `shouldContain` [("status", Just "yellow,red")]
+
+      it "defaultShardStoresOptions emits no query string" $ do
+        shardStoresOptionsParams defaultShardStoresOptions `shouldBe` []
+
+    it "returns store info for the requested index with typed allocation" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        _ <- performBHRequest $ putMapping @Value testIndex TweetMapping
+        _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+        _ <- performBHRequest $ refreshIndex testIndex
+        -- The server's default status filter is @yellow,red@ which
+        -- excludes healthy primaries on a green single-node cluster;
+        -- widen the filter to surface the test index's stores.
+        let allStatus = defaultShardStoresOptions {ssoStatus = Just (ShardStoresStatusAll :| [])}
+        stores <- performBHRequest $ getShardStoresWith testIndex allStatus
+        case M.lookup testIndex (shardStoresIndices stores) of
+          Nothing ->
+            liftIO $ expectationFailure "expected an entry for the test index"
+          Just shardsMap -> case firstShardStore shardsMap of
+            Nothing ->
+              liftIO $ expectationFailure "expected at least one store copy"
+            Just copy -> do
+              liftIO $ case shardStoreAllocation copy of
+                Just ShardStoreAllocationPrimary -> pure ()
+                other ->
+                  expectationFailure $
+                    "expected primary allocation on single-node cluster, got "
+                      <> show other
+              case shardStoreNode copy of
+                Just (_, node) ->
+                  liftIO $ case shardStoreNodeName node of
+                    Nothing -> expectationFailure "expected a node name"
+                    Just _ -> pure ()
+                Nothing ->
+                  liftIO $ expectationFailure "expected a node entry"
+
+    it "exposes the index entry even on a fresh empty index" $
+      withTestEnv $ do
+        _ <- deleteExampleIndex
+        _ <- createExampleIndex
+        let allStatus = defaultShardStoresOptions {ssoStatus = Just (ShardStoresStatusAll :| [])}
+        stores <- performBHRequest $ getShardStoresWith testIndex allStatus
+        liftIO $ M.member testIndex (shardStoresIndices stores) `shouldBe` True
+
+    it "surfaces server-side errors (404) for a non-existent index" $ do
+      result <-
+        withTestEnv $
+          tryEsError (performBHRequest $ getShardStores [qqIndexName|bloodhound-no-such-index-04f-2-11|])
+      case result of
+        Left _ -> pure ()
+        Right _ -> expectationFailure "expected EsError for missing index, got success"
 
   describe "GET /_resolve/index (resolveIndex)" $ do
     -- Pure FromJSON unit tests exercise the @string | array[string]@

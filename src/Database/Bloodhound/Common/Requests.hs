@@ -35,6 +35,11 @@ module Database.Bloodhound.Common.Requests
     getIndexStats,
     getIndexRecovery,
     getIndexSegments,
+    getShardStores,
+    getShardStoresWith,
+    ShardStoresOptions (..),
+    defaultShardStoresOptions,
+    shardStoresOptionsParams,
     forceMergeIndex,
     indexExists,
     doesExist,
@@ -1286,6 +1291,31 @@ getIndexRecovery indexName =
 getIndexSegments :: IndexName -> BHRequest StatusDependant IndexSegments
 getIndexSegments indexName =
   get [unIndexName indexName, "_segments"]
+
+-- | 'getShardStores' returns store information for every shard copy
+-- (primary and each replica) of the given index — where each copy is
+-- allocated and its allocation state. Wraps the
+-- @GET \/\<index\>\/_shard_stores@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>,
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
+--
+-- Equivalent to @'getShardStoresWith' 'defaultShardStoresOptions'@. Use
+-- the @With@ variant to pass @status@ (cluster-health filter),
+-- @expand_wildcards@, @ignore_unavailable@ or @allow_no_indices@.
+getShardStores :: IndexName -> BHRequest StatusDependant ShardStores
+getShardStores indexName =
+  getShardStoresWith indexName defaultShardStoresOptions
+
+-- | Like 'getShardStores' but additionally accepts 'ShardStoresOptions'
+-- rendered as URI parameters. 'defaultShardStoresOptions' makes this
+-- byte-for-byte identical to 'getShardStores'.
+getShardStoresWith ::
+  IndexName ->
+  ShardStoresOptions ->
+  BHRequest StatusDependant ShardStores
+getShardStoresWith indexName opts =
+  get ([unIndexName indexName, "_shard_stores"] `withQueries` shardStoresOptionsParams opts)
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps the @GET /_resolve/index\/{name}@ endpoint

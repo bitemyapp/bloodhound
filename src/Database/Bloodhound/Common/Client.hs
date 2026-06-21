@@ -47,6 +47,10 @@ module Database.Bloodhound.Common.Client
     getIndexStats,
     getIndexRecovery,
     getIndexSegments,
+    getShardStores,
+    getShardStoresWith,
+    ShardStoresOptions (..),
+    defaultShardStoresOptions,
     IndexInfo (..),
     IndexStats (..),
     IndexStatEntry (..),
@@ -56,6 +60,12 @@ module Database.Bloodhound.Common.Client
     IndexStatStore (..),
     IndexRecovery (..),
     IndexSegments (..),
+    ShardStores (..),
+    ShardStoresShard (..),
+    ShardStore (..),
+    ShardStoreNode (..),
+    ShardStoreAllocation (..),
+    ShardStoreException (..),
     ShardRecovery (..),
     ShardRecoveryIndex (..),
     ShardRecoveryFiles (..),
@@ -959,6 +969,33 @@ getIndexRecovery indexName = performBHRequest $ Requests.getIndexRecovery indexN
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
 getIndexSegments :: (MonadBH m) => IndexName -> m IndexSegments
 getIndexSegments indexName = performBHRequest $ Requests.getIndexSegments indexName
+
+-- | 'getShardStores' returns store information for every shard copy
+-- (primary and each replica) of the given index, one entry per copy
+-- describing where it is allocated and its allocation state. Wraps the
+-- @GET \/\<index\>\/_shard_stores@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>;
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
+--
+-- Equivalent to @'getShardStoresWith' 'defaultShardStoresOptions'@. Use
+-- the @With@ variant to pass URI parameters such as @status@
+-- (cluster-health filter). Surfaced as 'StatusDependant' so genuine
+-- server-side errors (auth, missing index, 5xx, ...) decode as an
+-- 'EsError'.
+getShardStores :: (MonadBH m) => IndexName -> m ShardStores
+getShardStores indexName = performBHRequest $ Requests.getShardStores indexName
+
+-- | Like 'getShardStores' but additionally accepts 'ShardStoresOptions'
+-- rendered as URI parameters. 'defaultShardStoresOptions' makes this
+-- byte-for-byte identical to 'getShardStores'.
+getShardStoresWith ::
+  (MonadBH m) =>
+  IndexName ->
+  ShardStoresOptions ->
+  m ShardStores
+getShardStoresWith indexName opts =
+  performBHRequest $ Requests.getShardStoresWith indexName opts
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps @GET /_resolve/index\/{name}@
