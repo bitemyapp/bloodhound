@@ -72,3 +72,38 @@ spec =
     it "rejects a non-object body" $ do
       let result = parseEither parseJSON =<< eitherDecode "[1,2,3]" :: Either String ClearScrollResponse
       result `shouldSatisfy` isLeft
+
+    describe "advanceScrollOptionsParams rendering" $ do
+      -- The renderer is the wire contract for the new @?rest_total_hits_as_int@
+      -- parameter on @POST /_search/scroll@. These tests pin its output so
+      -- regressions are caught even without an integration test.
+      it "defaultAdvanceScrollOptions renders no parameters" $ do
+        advanceScrollOptionsParams defaultAdvanceScrollOptions
+          `shouldBe` []
+
+      it "asoRestTotalHitsAsInt = Just True renders rest_total_hits_as_int=true" $ do
+        let opts = defaultAdvanceScrollOptions {asoRestTotalHitsAsInt = Just True}
+        advanceScrollOptionsParams opts
+          `shouldBe` [("rest_total_hits_as_int", Just "true")]
+
+      it "asoRestTotalHitsAsInt = Just False renders rest_total_hits_as_int=false" $ do
+        let opts = defaultAdvanceScrollOptions {asoRestTotalHitsAsInt = Just False}
+        advanceScrollOptionsParams opts
+          `shouldBe` [("rest_total_hits_as_int", Just "false")]
+
+    describe "HitsTotal parses both wire shapes" $ do
+      -- The server emits the object form by default and the bare-integer
+      -- form when the client passes @?rest_total_hits_as_int=true@. Both
+      -- must decode into the same 'HitsTotal' value for the option to be
+      -- usable.
+      it "decodes the object form {value, relation}" $ do
+        let decoded = decode "{ \"value\": 5, \"relation\": \"eq\" }" :: Maybe HitsTotal
+        decoded `shouldBe` Just (HitsTotal 5 HTR_EQ)
+
+      it "decodes a bare integer as value with relation=eq" $ do
+        let decoded = decode "5" :: Maybe HitsTotal
+        decoded `shouldBe` Just (HitsTotal 5 HTR_EQ)
+
+      it "rejects a non-numeric, non-object scalar" $ do
+        let result = parseEither parseJSON =<< eitherDecode "\"five\"" :: Either String HitsTotal
+        result `shouldSatisfy` isLeft

@@ -3,6 +3,7 @@
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 {-# LANGUAGE UndecidableInstances #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Search
@@ -12,8 +13,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     Include (..),
     Pattern (..),
     PatternOrPatterns (..),
+    AdvanceScrollOptions (..),
     ClearScrollResponse (..),
     ScrollId (..),
+    defaultAdvanceScrollOptions,
+    advanceScrollOptionsParams,
+    asoRestTotalHitsAsIntLens,
     Search (..),
     SearchResult (..),
     SearchTemplate (..),
@@ -638,6 +643,64 @@ mergeFilterIntoOsKnn sFilter osknn =
 newtype ScrollId
   = ScrollId Text
   deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
+
+-- | URI-level parameters accepted by @POST /_search/scroll@ (the
+-- 'advanceScroll' endpoint). Both Elasticsearch and OpenSearch accept
+-- @scroll@ and @scroll_id@ as either URI parameters or JSON body fields;
+-- this client always sends them in the body (see 'advanceScroll' /
+-- 'advanceScrollWith'), which is the documented preferred form, so the
+-- 'AdvanceScrollOptions' record only carries the parameters that are
+-- /not/ already part of the request body.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/scroll-search.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/scroll-search/>.
+--
+-- @'defaultAdvanceScrollOptions'@ produces no URI parameters, so
+-- @'advanceScrollWith' 'defaultAdvanceScrollOptions'@ is byte-for-byte
+-- identical to the legacy 'advanceScroll'.
+data AdvanceScrollOptions = AdvanceScrollOptions
+  { -- | When @'Just' 'True'@, send @?rest_total_hits_as_int=true@ so the
+    -- server renders @hits.total@ as a bare integer (e.g. @5@) instead of
+    -- the object form @{"value": 5, "relation": "eq"}@. The
+    -- 'FromJSON' 'HitsTotal' instance accepts both shapes, so callers can
+    -- enable this without breaking response decoding. The server-side
+    -- default is @false@; explicit @'Just' 'False'@ is sent as
+    -- @rest_total_hits_as_int=false@ (matching the rendering convention
+    -- used by the other option records), and 'Nothing' omits the
+    -- parameter entirely.
+    asoRestTotalHitsAsInt :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'AdvanceScrollOptions' with every field set to 'Nothing'. Produces
+-- an empty query string, preserving the wire behaviour of the legacy
+-- parameterless 'advanceScroll'.
+defaultAdvanceScrollOptions :: AdvanceScrollOptions
+defaultAdvanceScrollOptions =
+  AdvanceScrollOptions
+    { asoRestTotalHitsAsInt = Nothing
+    }
+
+asoRestTotalHitsAsIntLens :: Lens' AdvanceScrollOptions (Maybe Bool)
+asoRestTotalHitsAsIntLens =
+  lens asoRestTotalHitsAsInt (\x y -> x {asoRestTotalHitsAsInt = y})
+
+-- | Render 'AdvanceScrollOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultAdvanceScrollOptions' produces an empty list (and therefore
+-- no query string). Explicit @'Just' 'False'@ is sent as
+-- @rest_total_hits_as_int=false@, matching the convention used by the
+-- other @*OptionsParams@ renderers in this package.
+advanceScrollOptionsParams :: AdvanceScrollOptions -> [(Text, Maybe Text)]
+advanceScrollOptionsParams opts =
+  catMaybes
+    [ ("rest_total_hits_as_int",) . Just . boolQP <$> asoRestTotalHitsAsInt opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
 
 -- | Response body for @DELETE /_search/scroll@ (Clear Scroll API).
 -- Same shape as 'ClosePointInTimeResponse' from the PIT API, but kept

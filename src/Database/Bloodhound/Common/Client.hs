@@ -216,6 +216,10 @@ module Database.Bloodhound.Common.Client
     getInitialScroll,
     getInitialSortedScroll,
     advanceScroll,
+    advanceScrollWith,
+    AdvanceScrollOptions (..),
+    defaultAdvanceScrollOptions,
+    advanceScrollOptionsParams,
     clearScroll,
     refreshIndex,
     refreshIndexWith,
@@ -1867,6 +1871,9 @@ getInitialSortedScroll indexName search = performBHRequest $ Requests.getInitial
 
 -- | Use the given scroll to fetch the next page of documents. If there are no
 -- further pages, 'SearchResult.searchHits.hits' will be '[]'.
+--
+-- Equivalent to @'advanceScrollWith' 'defaultAdvanceScrollOptions'@. Use
+-- the @With@ variant to send @?rest_total_hits_as_int=true@.
 advanceScroll ::
   forall a m.
   (MonadBH m, FromJSON a) =>
@@ -1875,6 +1882,24 @@ advanceScroll ::
   NominalDiffTime ->
   m (SearchResult a)
 advanceScroll sid scroll = performBHRequest $ Requests.advanceScroll sid scroll
+
+-- | Like 'advanceScroll' but accepts an 'AdvanceScrollOptions' record
+-- carrying URI-level parameters for @POST /_search/scroll@ (currently
+-- only @rest_total_hits_as_int@).
+--
+-- @'advanceScrollWith' 'defaultAdvanceScrollOptions'@ is byte-for-byte
+-- identical to 'advanceScroll'.
+advanceScrollWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  AdvanceScrollOptions ->
+  ScrollId ->
+  -- | How long should the snapshot of data be kept around? See
+  -- 'advanceScroll' for details.
+  NominalDiffTime ->
+  m (SearchResult a)
+advanceScrollWith opts sid scroll =
+  performBHRequest $ Requests.advanceScrollWith opts sid scroll
 
 -- | Release a scroll context immediately rather than waiting for its
 -- @keep_alive@ to expire. Use this after finishing (or abandoning) a

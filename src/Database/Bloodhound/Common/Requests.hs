@@ -151,6 +151,7 @@ module Database.Bloodhound.Common.Requests
     getInitialScroll,
     getInitialSortedScroll,
     advanceScroll,
+    advanceScrollWith,
     clearScroll,
     refreshIndex,
     refreshIndexWith,
@@ -3034,15 +3035,41 @@ getInitialSortedScroll indexName search = do
 
 -- | Use the given scroll to fetch the next page of documents. If there are no
 -- further pages, 'SearchResult.searchHits.hits' will be '[]'.
+--
+-- Equivalent to @'advanceScrollWith' 'defaultAdvanceScrollOptions'@. Use
+-- the @With@ variant to send @?rest_total_hits_as_int=true@ (useful when
+-- you want the server to render @hits.total@ as a bare integer rather
+-- than the @{value, relation}@ object).
 advanceScroll ::
   (FromJSON a) =>
   ScrollId ->
   -- | How long should the snapshot of data be kept around? This timeout is updated every time 'advanceScroll' is used, so don't feel the need to set it to the entire duration of your search processing. Note that durations < 1s will be rounded up. Also note that 'NominalDiffTime' is an instance of Num so literals like 60 will be interpreted as seconds. 60s is a reasonable default.
   NominalDiffTime ->
   BHRequest StatusDependant (SearchResult a)
-advanceScroll (ScrollId sid) scroll =
-  post ["_search", "scroll"] (encode scrollObject)
+advanceScroll =
+  advanceScrollWith defaultAdvanceScrollOptions
+
+-- | Like 'advanceScroll' but accepts an 'AdvanceScrollOptions' record
+-- carrying URI-level parameters for @POST /_search/scroll@. Currently
+-- the only exposed parameter is @rest_total_hits_as_int@; see
+-- 'AdvanceScrollOptions' for details.
+--
+-- @'advanceScrollWith' 'defaultAdvanceScrollOptions'@ is byte-for-byte
+-- identical to 'advanceScroll'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/scroll-search.html>)
+advanceScrollWith ::
+  (FromJSON a) =>
+  AdvanceScrollOptions ->
+  ScrollId ->
+  -- | How long should the snapshot of data be kept around? This timeout is updated every time 'advanceScroll' is used, so don't feel the need to set it to the entire duration of your search processing. Note that durations < 1s will be rounded up. Also note that 'NominalDiffTime' is an instance of Num so literals like 60 will be interpreted as seconds. 60s is a reasonable default.
+  NominalDiffTime ->
+  BHRequest StatusDependant (SearchResult a)
+advanceScrollWith opts (ScrollId sid) scroll =
+  post endpoint (encode scrollObject)
   where
+    endpoint =
+      ["_search", "scroll"] `withQueries` advanceScrollOptionsParams opts
     scrollTime = showText secs <> "s"
     secs :: Integer
     secs = round scroll

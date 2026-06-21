@@ -1554,6 +1554,18 @@ instance FromJSON HitsTotal where
     HitsTotal
       <$> v .: "value"
       <*> v .: "relation"
+  -- When the client sends @?rest_total_hits_as_int=true@ on
+  -- @POST /_search/scroll@ (see 'advanceScrollWith' in
+  -- "Database.Bloodhound.Common.Client"), both Elasticsearch and
+  -- OpenSearch render @hits.total@ as a bare integer rather than the
+  -- @{value, relation}@ object. The relation is implicitly @eq@ in that
+  -- form, so we accept any integer-valued 'Number' and tag it
+  -- accordingly. Non-integer numbers (e.g. @5.5@) are rejected, matching
+  -- the object-form parser's behaviour on @{"value": 5.5}@.
+  parseJSON n@(Number _) =
+    case fromJSON n of
+      Success i -> pure (HitsTotal i HTR_EQ)
+      Error e -> fail e
   parseJSON _ = empty
 
 instance Semigroup HitsTotal where
