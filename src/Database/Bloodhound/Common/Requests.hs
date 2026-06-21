@@ -1883,7 +1883,7 @@ removeIndexBlock ::
 removeIndexBlock indexName block =
   put [unIndexName indexName, "_settings"] (encode body)
   where
-    body = Object (deepMerge [u | Object u <- toJSON <$> toList (indexBlockToSetting False block :| [])])
+    body = toJSON (indexBlockToUpdatable block)
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at

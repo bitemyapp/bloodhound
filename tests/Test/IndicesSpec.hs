@@ -1968,6 +1968,23 @@ spec = do
       indexBlockToSetting False IndexBlockMetadata `shouldBe` BlocksMetaData False
       indexBlockToSetting True IndexBlockWrite `shouldBe` BlocksWrite True
 
+  -- Pins the 'IndexBlock' -> 'UpdatableIndexSetting' mapping that
+  -- 'removeIndexBlock' (PUT /_settings) uses to clear a block. A wrong
+  -- mapping would otherwise fail silently in the 'withBlockedIndex'
+  -- teardown (which wraps 'removeIndexBlock' in 'tryPerformBHRequest')
+  -- and leak a blocked index rather than surface as a test failure —
+  -- cf. bloodhound-5gs.
+  describe "indexBlockToUpdatable mapping" $
+    it "maps every IndexBlock to its matching BlocksX False" $
+      map
+        indexBlockToUpdatable
+        [IndexBlockWrite, IndexBlockRead, IndexBlockReadOnly, IndexBlockMetadata]
+        `shouldBe` [ BlocksWrite False,
+                     BlocksRead False,
+                     BlocksReadOnly False,
+                     BlocksMetaData False
+                   ]
+
   -- ------------------------------------------------------------------ --
   -- addIndexBlock integration (mirrors openIndexWith/closeIndexWith)    --
   -- ------------------------------------------------------------------ --

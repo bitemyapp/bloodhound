@@ -78,6 +78,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultUpdateAliasesOptions,
     indexBlockText,
     indexBlockToSetting,
+    indexBlockToUpdatable,
     renderActiveShardCount,
     renderEsDuration,
     updateAliasesOptionsParams,
@@ -1357,6 +1358,22 @@ indexBlockToSetting b IndexBlockWrite = BlocksWrite b
 indexBlockToSetting b IndexBlockRead = BlocksRead b
 indexBlockToSetting b IndexBlockReadOnly = BlocksReadOnly b
 indexBlockToSetting b IndexBlockMetadata = BlocksMetaData b
+
+-- | Maps an 'IndexBlock' to its matching 'UpdatableIndexSetting' with
+-- the block disabled, suitable for 'updateIndexSettings' to clear a
+-- block applied by 'Database.Bloodhound.Common.Requests.addIndexBlock'
+-- or any other source. The dedicated @DELETE /\<index\>/_block/\<block\>@
+-- endpoint ('indices.remove_block', ES 9.1+) is the natural counterpart
+-- to 'Database.Bloodhound.Common.Requests.addIndexBlock' but does not
+-- exist on ES 7\/8 or OpenSearch, so the portable teardown path is
+-- 'updateIndexSettings' with this mapping. The 'ToJSON' renderers for
+-- the 'BlocksX' constructors emit the @index.blocks.X@ shape ES
+-- requires (fixed in bloodhound-442).
+indexBlockToUpdatable :: IndexBlock -> UpdatableIndexSetting
+indexBlockToUpdatable IndexBlockWrite = BlocksWrite False
+indexBlockToUpdatable IndexBlockRead = BlocksRead False
+indexBlockToUpdatable IndexBlockReadOnly = BlocksReadOnly False
+indexBlockToUpdatable IndexBlockMetadata = BlocksMetaData False
 
 data FieldType
   = GeoPointType
