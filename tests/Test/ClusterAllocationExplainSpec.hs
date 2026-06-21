@@ -92,6 +92,75 @@ spec = do
             Left e -> expectationFailure e
             Right ex -> aeCurrentState ex `shouldBe` "STARTED"
 
+  describe "AllocationExplanation typed views" $ do
+    -- The maintainer's record keeps current_node / unassigned_info /
+    -- decisions as opaque Value blobs. The typed-view helpers lift
+    -- them into dedicated records (AllocationCurrentNode,
+    -- AllocationUnassignedInfo, AllocationDecision) so callers can
+    -- access fields without manually decoding aeson.
+
+    it "aeCurrentNodeTyped decodes id/name (modern ES shape)" $ do
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+      case aeCurrentNodeTyped ex of
+        Just cn -> do
+          acnId cn `shouldBe` Just "node-1"
+          acnName cn `shouldBe` Just "node-1"
+          acnTransportAddress cn `shouldBe` Just "127.0.0.1:9300"
+        Nothing -> expectationFailure "expected typed current_node"
+
+    it "aeCurrentNodeTyped falls back to node_id/node_name (legacy ES shape)" $ do
+      let payload =
+            "{\"current_state\":\"STARTED\",\
+            \ \"current_node\":{\"node_id\":\"legacy-id\",\"node_name\":\"legacy-name\"}}"
+          Just ex = decode payload :: Maybe AllocationExplanation
+      case aeCurrentNodeTyped ex of
+        Just cn -> do
+          acnId cn `shouldBe` Just "legacy-id"
+          acnName cn `shouldBe` Just "legacy-name"
+        Nothing -> expectationFailure "expected typed current_node"
+
+    it "aeCurrentNodeTyped returns Nothing when current_node is absent" $ do
+      let payload = "{\"current_state\":\"UNASSIGNED\"}"
+          Just ex = decode payload :: Maybe AllocationExplanation
+      aeCurrentNodeTyped ex `shouldBe` Nothing
+
+    it "aeDecisionsTyped decodes the decider/decision/explanation trio" $ do
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+      case aeDecisionsTyped ex of
+        Just (d : _) -> do
+          adDecider d `shouldBe` Just "same_shard"
+          adDecision d `shouldBe` Just "YES"
+          adExplanation d `shouldBe` Just "the shard is not allocated to the same node"
+        other -> expectationFailure ("expected non-empty decisions, got " <> show other)
+
+    it "aeUnassignedInfoTyped returns Nothing on the assigned-shard sample" $ do
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+      aeUnassignedInfoTyped ex `shouldBe` Nothing
+
+    it "aeUnassignedInfoTyped decodes reason / last_allocation_status when present" $ do
+      let payload =
+            "{\"current_state\":\"UNASSIGNED\",\
+            \ \"unassigned_info\":{\
+            \   \"reason\":\"NODE_LEFT\",\
+            \   \"at\":\"2024-01-01T00:00:00.000Z\",\
+            \   \"last_allocation_status\":\"no\"}}"
+          Just ex = decode payload :: Maybe AllocationExplanation
+      case aeUnassignedInfoTyped ex of
+        Just ui -> do
+          auiReason ui `shouldBe` Just "NODE_LEFT"
+          auiAt ui `shouldBe` Just "2024-01-01T00:00:00.000Z"
+          auiLastAllocationStatus ui `shouldBe` Just "no"
+        Nothing -> expectationFailure "expected typed unassigned_info"
+
+    it "typed records round-trip through ToJSON/FromJSON without dropping fields" $
+      let Just ex = decode sampleExplanation :: Maybe AllocationExplanation
+       in case aeCurrentNodeTyped ex of
+            Just cn ->
+              case decode (encode cn) :: Maybe AllocationCurrentNode of
+                Just again -> again `shouldBe` cn
+                Nothing -> expectationFailure "typed current_node did not round-trip"
+            Nothing -> expectationFailure "expected typed current_node"
+
   describe "AllocationExplainRequest ToJSON" $ do
     it "mkAllocationExplainRequest renders index/shard/primary" $ do
       let req =

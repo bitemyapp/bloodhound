@@ -19,6 +19,17 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     mkAllocationExplainRequest,
     AllocationExplanation (..),
 
+    -- ** Typed views onto the @Value@ blobs
+
+    --
+    -- $typedViews
+    AllocationCurrentNode (..),
+    AllocationUnassignedInfo (..),
+    AllocationDecision (..),
+    aeCurrentNodeTyped,
+    aeUnassignedInfoTyped,
+    aeDecisionsTyped,
+
     -- * Optics
     clusterHealthClusterNameLens,
     clusterHealthStatusLens,
@@ -59,10 +70,27 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     aeClusterInfoLens,
     aeNodesLens,
     aeDecisionsLens,
+    acnIdLens,
+    acnNameLens,
+    acnTransportAddressLens,
+    acnAttributesLens,
+    acnDecisionLens,
+    acnOtherLens,
+    auiReasonLens,
+    auiAtLens,
+    auiDetailsLens,
+    auiLastAllocationStatusLens,
+    auiOtherLens,
+    adDeciderLens,
+    adDecisionLens,
+    adExplanationLens,
+    adDetailsLens,
+    adOtherLens,
   )
 where
 
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices (ActiveShardCount)
@@ -448,3 +476,223 @@ aeNodesLens = lens aeNodes (\x y -> x {aeNodes = y})
 
 aeDecisionsLens :: Lens' AllocationExplanation (Maybe Value)
 aeDecisionsLens = lens aeDecisions (\x y -> x {aeDecisions = y})
+
+-- --------------------------------------------------------------------------
+-- Typed views onto the @Value@ blobs
+-- --------------------------------------------------------------------------
+--
+
+-- $typedViews
+--
+-- The maintainer's 'AllocationExplanation' deliberately keeps the
+-- nested @current_node@, @unassigned_info@ and @decisions@ sub-objects
+-- as 'Value' blobs because their schema varies across ES\/OS versions
+-- and is primarily consumed for diagnostics. The records below give
+-- callers an /opt-in/ path to typed access: each comes with a
+-- 'FromJSON' instance (and a 'ToJSON' round-trip), and the
+-- @aeXxxTyped@ helpers lift the corresponding 'Value' field into the
+-- typed shape via aeson. Callers who need a key the typed record does
+-- not expose can still drop down to the raw 'Value' and decode with
+-- aeson directly.
+
+-- | Typed view of the @current_node@ sub-object carried by
+-- 'aeCurrentNode'. The node identifier has been emitted under both
+-- @id@ (modern ES\/OS) and @node_id@ (older ES, and the per-node
+-- decision entries), and the display name similarly appears as @name@
+-- or @node_name@. The parser tries the primary key first then falls
+-- back to the legacy key via the throwing 'Data.Aeson..:' accessor
+-- wrapped in 'Just' (a naive @.?: \<|\> .:?@ would be dead code because
+-- @.?:@ always succeeds with 'Nothing').
+data AllocationCurrentNode = AllocationCurrentNode
+  { acnId :: Maybe Text,
+    acnName :: Maybe Text,
+    acnTransportAddress :: Maybe Text,
+    acnAttributes :: Maybe Value,
+    acnDecision :: Maybe Text,
+    acnOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AllocationCurrentNode where
+  parseJSON = withObject "AllocationCurrentNode" $ \o ->
+    AllocationCurrentNode
+      <$> resolveKey o "id" "node_id"
+      <*> resolveKey o "name" "node_name"
+      <*> o .:? "transport_address"
+      <*> o .:? "attributes"
+      <*> o .:? "node_decision"
+      <*> pure (Object o)
+    where
+      resolveKey o primary fallback =
+        (Just <$> o .: primary) <|> (Just <$> o .: fallback) <|> pure Nothing
+
+instance ToJSON AllocationCurrentNode where
+  toJSON cn =
+    case acnOther cn of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "id" .= acnId cn,
+          "name" .= acnName cn,
+          "transport_address" .= acnTransportAddress cn,
+          "attributes" .= acnAttributes cn,
+          "node_decision" .= acnDecision cn
+        ]
+
+acnIdLens :: Lens' AllocationCurrentNode (Maybe Text)
+acnIdLens = lens acnId (\x y -> x {acnId = y})
+
+acnNameLens :: Lens' AllocationCurrentNode (Maybe Text)
+acnNameLens = lens acnName (\x y -> x {acnName = y})
+
+acnTransportAddressLens :: Lens' AllocationCurrentNode (Maybe Text)
+acnTransportAddressLens = lens acnTransportAddress (\x y -> x {acnTransportAddress = y})
+
+acnAttributesLens :: Lens' AllocationCurrentNode (Maybe Value)
+acnAttributesLens = lens acnAttributes (\x y -> x {acnAttributes = y})
+
+acnDecisionLens :: Lens' AllocationCurrentNode (Maybe Text)
+acnDecisionLens = lens acnDecision (\x y -> x {acnDecision = y})
+
+acnOtherLens :: Lens' AllocationCurrentNode Value
+acnOtherLens = lens acnOther (\x y -> x {acnOther = y})
+
+-- | Typed view of the @unassigned_info@ sub-object carried by
+-- 'aeUnassignedInfo'. Present when @current_state@ is @UNASSIGNED@;
+-- carries the reason the shard became unassigned, the @at@ timestamp,
+-- optional human-readable @details@, and the
+-- @last_allocation_status@ the allocator last computed. Forward-compat
+-- keys survive in 'auiOther'.
+data AllocationUnassignedInfo = AllocationUnassignedInfo
+  { auiReason :: Maybe Text,
+    auiAt :: Maybe Text,
+    auiDetails :: Maybe Text,
+    auiLastAllocationStatus :: Maybe Text,
+    auiOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AllocationUnassignedInfo where
+  parseJSON = withObject "AllocationUnassignedInfo" $ \o ->
+    AllocationUnassignedInfo
+      <$> o .:? "reason"
+      <*> o .:? "at"
+      <*> o .:? "details"
+      <*> o .:? "last_allocation_status"
+      <*> pure (Object o)
+
+instance ToJSON AllocationUnassignedInfo where
+  toJSON ui =
+    case auiOther ui of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "reason" .= auiReason ui,
+          "at" .= auiAt ui,
+          "details" .= auiDetails ui,
+          "last_allocation_status" .= auiLastAllocationStatus ui
+        ]
+
+auiReasonLens :: Lens' AllocationUnassignedInfo (Maybe Text)
+auiReasonLens = lens auiReason (\x y -> x {auiReason = y})
+
+auiAtLens :: Lens' AllocationUnassignedInfo (Maybe Text)
+auiAtLens = lens auiAt (\x y -> x {auiAt = y})
+
+auiDetailsLens :: Lens' AllocationUnassignedInfo (Maybe Text)
+auiDetailsLens = lens auiDetails (\x y -> x {auiDetails = y})
+
+auiLastAllocationStatusLens :: Lens' AllocationUnassignedInfo (Maybe Text)
+auiLastAllocationStatusLens = lens auiLastAllocationStatus (\x y -> x {auiLastAllocationStatus = y})
+
+auiOtherLens :: Lens' AllocationUnassignedInfo Value
+auiOtherLens = lens auiOther (\x y -> x {auiOther = y})
+
+-- | Typed view of a single entry of the @decisions@ array carried by
+-- 'aeDecisions'. Each entry carries the @decider@ name (e.g. @filter@,
+-- @same_shard@, @awareness@), its @decision@ (@YES@\/@NO@\/@THROTTLE@),
+-- a human-readable @explanation@, and an optional decider-specific
+-- @details@ sub-object. Forward-compat keys survive in 'adOther'.
+--
+-- This shape matches the entries of both the legacy top-level
+-- @decisions@ array and the modern nested
+-- @node_allocation_decisions[].deciders@ list, so callers can decode
+-- either with 'Data.Aeson.fromJSON' against this type.
+data AllocationDecision = AllocationDecision
+  { adDecider :: Maybe Text,
+    adDecision :: Maybe Text,
+    adExplanation :: Maybe Text,
+    adDetails :: Maybe Value,
+    adOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AllocationDecision where
+  parseJSON = withObject "AllocationDecision" $ \o ->
+    AllocationDecision
+      <$> o .:? "decider"
+      <*> o .:? "decision"
+      <*> o .:? "explanation"
+      <*> o .:? "details"
+      <*> pure (Object o)
+
+instance ToJSON AllocationDecision where
+  toJSON d =
+    case adOther d of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "decider" .= adDecider d,
+          "decision" .= adDecision d,
+          "explanation" .= adExplanation d,
+          "details" .= adDetails d
+        ]
+
+adDeciderLens :: Lens' AllocationDecision (Maybe Text)
+adDeciderLens = lens adDecider (\x y -> x {adDecider = y})
+
+adDecisionLens :: Lens' AllocationDecision (Maybe Text)
+adDecisionLens = lens adDecision (\x y -> x {adDecision = y})
+
+adExplanationLens :: Lens' AllocationDecision (Maybe Text)
+adExplanationLens = lens adExplanation (\x y -> x {adExplanation = y})
+
+adDetailsLens :: Lens' AllocationDecision (Maybe Value)
+adDetailsLens = lens adDetails (\x y -> x {adDetails = y})
+
+adOtherLens :: Lens' AllocationDecision Value
+adOtherLens = lens adOther (\x y -> x {adOther = y})
+
+-- | Decode the 'aeCurrentNode' blob into a typed 'AllocationCurrentNode'.
+-- Returns 'Nothing' when the field is absent (e.g. for an unassigned
+-- shard) or when the underlying 'Value' is not a JSON object.
+aeCurrentNodeTyped :: AllocationExplanation -> Maybe AllocationCurrentNode
+aeCurrentNodeTyped ex = aeCurrentNode ex >>= parseMaybe parseJSON
+
+-- | Decode the 'aeUnassignedInfo' blob into a typed
+-- 'AllocationUnassignedInfo'. Returns 'Nothing' when the field is
+-- absent (e.g. for an assigned shard) or when the underlying 'Value'
+-- is not a JSON object.
+aeUnassignedInfoTyped :: AllocationExplanation -> Maybe AllocationUnassignedInfo
+aeUnassignedInfoTyped ex = aeUnassignedInfo ex >>= parseMaybe parseJSON
+
+-- | Decode the 'aeDecisions' blob into a typed list of
+-- 'AllocationDecision'. Returns 'Nothing' when the field is absent or
+-- when the underlying 'Value' is not a JSON array of objects.
+aeDecisionsTyped :: AllocationExplanation -> Maybe [AllocationDecision]
+aeDecisionsTyped ex = aeDecisions ex >>= parseMaybe parseJSON
+
+-- | Merge typed @(key, value)@ pairs into a 'KM.KeyMap', dropping
+-- @Null@ values (matching 'omitNulls' semantics). Typed pairs take
+-- precedence over stale duplicates in the @*Other@ blob so round-trips
+-- overwrite the verbatim entries with the typed projections. Mirrors
+-- the helper in
+-- "Database.Bloodhound.Internal.Versions.Common.Types.PendingTask".
+mergeIgnoringNulls :: [(Key, Value)] -> KM.KeyMap Value -> KM.KeyMap Value
+mergeIgnoringNulls kvs o = KM.union (KM.fromList (filter notNull kvs)) o
+  where
+    notNull (_, Null) = False
+    notNull _ = True
