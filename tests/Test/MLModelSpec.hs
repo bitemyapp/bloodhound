@@ -337,6 +337,178 @@ spec = do
         parsed `shouldBe` Nothing
 
   -- =========================================================================
+  -- ML Agent API types (pure round-trip; no live cluster)
+  -- =========================================================================
+  describe "ML Agent API types" $ do
+    -- Sample fixtures copied verbatim from the OS ML Commons
+    -- register-agent docs, then exercised through encode/decode to pin
+    -- the wire shape against future plugin drift.
+    let fullFlowAgentJson :: LBS.ByteString
+        fullFlowAgentJson =
+          "{\
+          \  \"name\": \"my-flow-agent\",\
+          \  \"type\": \"flow\",\
+          \  \"description\": \"A flow agent with tools\",\
+          \  \"llm\": {\
+          \    \"model_id\": \"gTLE_Eo=\",\
+          \    \"parameters\": { \"temperature\": 0.5 }\
+          \  },\
+          \  \"tools\": [\
+          \    \"CatIndexTool\",\
+          \    {\
+          \      \"type\": \"VectorDBTool\",\
+          \      \"parameters\": { \"index\": \"test-index\" },\
+          \      \"description\": \"vector db tool\"\
+          \    }\
+          \  ],\
+          \  \"parameters\": { \"key\": \"value\" },\
+          \  \"memory\": { \"type\": \"conversation\" }\
+          \}"
+        minimalConversationJson :: LBS.ByteString
+        minimalConversationJson =
+          "{\
+          \  \"name\": \"my-conversation-agent\",\
+          \  \"type\": \"conversation\",\
+          \  \"llm\": { \"model_id\": \"gTLE_Eo=\" }\
+          \}"
+
+    it "AgentId round-trips as a bare JSON string" $ do
+      encode (OS3Types.AgentId "8X7x9o8Bj7KqQ") `shouldBe` "\"8X7x9o8Bj7KqQ\""
+      decode "\"8X7x9o8Bj7KqQ\"" `shouldBe` Just (OS3Types.AgentId "8X7x9o8Bj7KqQ")
+    it "AgentId rejects a non-string JSON value" $
+      (decode "42" :: Maybe OS3Types.AgentId) `shouldBe` Nothing
+
+    it "encodes the six documented agent types" $ do
+      encode OS3Types.AgentTypeFlow `shouldBe` "\"flow\""
+      encode OS3Types.AgentTypeConversation `shouldBe` "\"conversation\""
+      encode OS3Types.AgentTypeRouter `shouldBe` "\"router\""
+      encode OS3Types.AgentTypeCoordinator `shouldBe` "\"coordinator\""
+      encode OS3Types.AgentTypeTemplate `shouldBe` "\"template\""
+      encode OS3Types.AgentTypeManual `shouldBe` "\"manual\""
+    it "decodes the six documented agent types" $ do
+      decode "\"flow\"" `shouldBe` Just OS3Types.AgentTypeFlow
+      decode "\"conversation\"" `shouldBe` Just OS3Types.AgentTypeConversation
+      decode "\"router\"" `shouldBe` Just OS3Types.AgentTypeRouter
+      decode "\"coordinator\"" `shouldBe` Just OS3Types.AgentTypeCoordinator
+      decode "\"template\"" `shouldBe` Just OS3Types.AgentTypeTemplate
+      decode "\"manual\"" `shouldBe` Just OS3Types.AgentTypeManual
+    it "rejects an unknown agent type" $
+      (decode "\"vibes\"" :: Maybe OS3Types.AgentType) `shouldBe` Nothing
+
+    it "LlmConfig decodes a minimal binding (model_id only)" $
+      decode "{\"model_id\": \"gTLE_Eo=\"}"
+        `shouldBe` Just
+          OS3Types.LlmConfig
+            { OS3Types.llmConfigModelId = "gTLE_Eo=",
+              OS3Types.llmConfigParameters = Nothing
+            }
+    it "LlmConfig round-trips a full binding" $ do
+      let cfg =
+            OS3Types.LlmConfig
+              { OS3Types.llmConfigModelId = "m1",
+                OS3Types.llmConfigParameters = Just (object ["temperature" .= (0.5 :: Double)])
+              }
+      decode (encode cfg) `shouldBe` Just cfg
+
+    it "MemoryConfig decodes {\"type\": \"conversation\"}" $
+      decode "{\"type\": \"conversation\"}"
+        `shouldBe` Just
+          OS3Types.MemoryConfig
+            { OS3Types.memoryConfigType = "conversation",
+              OS3Types.memoryConfigParameters = Nothing
+            }
+
+    it "ToolConfig decodes the string shorthand" $
+      decode "\"CatIndexTool\"" `shouldBe` Just (OS3Types.ToolConfigNamed "CatIndexTool")
+    it "ToolConfig decodes the inline object form" $ do
+      let parsed = decode "{\"type\": \"VectorDBTool\", \"parameters\": {\"index\": \"ix\"}}" :: Maybe OS3Types.ToolConfig
+      parsed
+        `shouldBe` Just
+          ( OS3Types.ToolConfigInline
+              OS3Types.ToolInlineConfig
+                { OS3Types.toolInlineConfigType = "VectorDBTool",
+                  OS3Types.toolInlineConfigParameters = Just (object ["index" .= ("ix" :: Text)]),
+                  OS3Types.toolInlineConfigDescription = Nothing
+                }
+          )
+    it "ToolConfig round-trips both forms" $ do
+      let shorthand = OS3Types.ToolConfigNamed "CatIndexTool"
+          inline =
+            OS3Types.ToolConfigInline
+              OS3Types.ToolInlineConfig
+                { OS3Types.toolInlineConfigType = "VectorDBTool",
+                  OS3Types.toolInlineConfigParameters = Nothing,
+                  OS3Types.toolInlineConfigDescription = Just "vector db"
+                }
+      decode (encode shorthand) `shouldBe` Just shorthand
+      decode (encode inline) `shouldBe` Just inline
+    it "ToolConfig rejects a number" $
+      (decode "42" :: Maybe OS3Types.ToolConfig) `shouldBe` Nothing
+
+    it "RegisterAgentRequest decodes the full flow-agent fixture" $ do
+      let parsed = decode fullFlowAgentJson :: Maybe OS3Types.RegisterAgentRequest
+      parsed
+        `shouldSatisfy` \case
+          Just req ->
+            OS3Types.registerAgentName req == "my-flow-agent"
+              && OS3Types.registerAgentType req == OS3Types.AgentTypeFlow
+              && OS3Types.registerAgentDescription req == Just "A flow agent with tools"
+              && isJust (OS3Types.registerAgentLlm req)
+              && (length <$> OS3Types.registerAgentTools req) == Just 2
+              && isJust (OS3Types.registerAgentMemory req)
+          Nothing -> False
+    it "RegisterAgentRequest decodes the minimal conversation fixture" $ do
+      let parsed = decode minimalConversationJson :: Maybe OS3Types.RegisterAgentRequest
+      parsed
+        `shouldBe` Just
+          OS3Types.RegisterAgentRequest
+            { OS3Types.registerAgentName = "my-conversation-agent",
+              OS3Types.registerAgentType = OS3Types.AgentTypeConversation,
+              OS3Types.registerAgentDescription = Nothing,
+              OS3Types.registerAgentLlm =
+                Just
+                  OS3Types.LlmConfig
+                    { OS3Types.llmConfigModelId = "gTLE_Eo=",
+                      OS3Types.llmConfigParameters = Nothing
+                    },
+              OS3Types.registerAgentTools = Nothing,
+              OS3Types.registerAgentParameters = Nothing,
+              OS3Types.registerAgentMemory = Nothing,
+              OS3Types.registerAgentAppType = Nothing
+            }
+    it "RegisterAgentRequest round-trips the full fixture" $ do
+      let parsed = decode fullFlowAgentJson :: Maybe OS3Types.RegisterAgentRequest
+      parsed `shouldSatisfy` isJust
+      case parsed of
+        Just req -> decode (encode req) `shouldBe` Just req
+        Nothing -> expectationFailure "decode failed"
+    it "RegisterAgentRequest omits Nothing fields on encode" $ do
+      let req =
+            OS3Types.RegisterAgentRequest
+              { OS3Types.registerAgentName = "n",
+                OS3Types.registerAgentType = OS3Types.AgentTypeFlow,
+                OS3Types.registerAgentDescription = Nothing,
+                OS3Types.registerAgentLlm = Nothing,
+                OS3Types.registerAgentTools = Nothing,
+                OS3Types.registerAgentParameters = Nothing,
+                OS3Types.registerAgentMemory = Nothing,
+                OS3Types.registerAgentAppType = Nothing
+              }
+      encode req `shouldBe` "{\"name\":\"n\",\"type\":\"flow\"}"
+
+    it "RegisterAgentResponse decodes {\"agent_id\": \"...\"}" $
+      decode "{\"agent_id\": \"8X7x9o8Bj7KqQ\"}"
+        `shouldBe` Just
+          (OS3Types.RegisterAgentResponse (OS3Types.AgentId "8X7x9o8Bj7KqQ"))
+    it "RegisterAgentResponse rejects a missing agent_id" $
+      (decode "{}" :: Maybe OS3Types.RegisterAgentResponse) `shouldBe` Nothing
+    it "RegisterAgentResponse rejects a non-string agent_id" $
+      (decode "{\"agent_id\": 42}" :: Maybe OS3Types.RegisterAgentResponse) `shouldBe` Nothing
+    it "RegisterAgentResponse round-trips" $ do
+      let resp = OS3Types.RegisterAgentResponse (OS3Types.AgentId "abc")
+      decode (encode resp) `shouldBe` Just resp
+
+  -- =========================================================================
   -- Endpoint shape (pure checks against the BHRequest, no live backend)
   -- =========================================================================
   describe "getModel endpoint shape (OS3)" $ do
@@ -420,6 +592,35 @@ spec = do
     it "does not attach a body" $ do
       let req = OS3Requests.deleteModel (OS3Types.ModelId "x")
       bhRequestBody req `shouldBe` Nothing
+
+  describe "registerAgent endpoint shape (OS3)" $ do
+    let agentReq =
+          OS3Types.RegisterAgentRequest
+            { OS3Types.registerAgentName = "my-conversation-agent",
+              OS3Types.registerAgentType = OS3Types.AgentTypeConversation,
+              OS3Types.registerAgentDescription = Nothing,
+              OS3Types.registerAgentLlm =
+                Just
+                  OS3Types.LlmConfig
+                    { OS3Types.llmConfigModelId = "gTLE_Eo=",
+                      OS3Types.llmConfigParameters = Nothing
+                    },
+              OS3Types.registerAgentTools = Nothing,
+              OS3Types.registerAgentParameters = Nothing,
+              OS3Types.registerAgentMemory = Nothing,
+              OS3Types.registerAgentAppType = Nothing
+            }
+    it "POSTs to /_plugins/_ml/agents/_register" $ do
+      let req = OS3Requests.registerAgent agentReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "_register"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $ do
+      let req = OS3Requests.registerAgent agentReq
+      bhRequestMethod req `shouldBe` "POST"
+    it "attaches an encoded body" $ do
+      let req = OS3Requests.registerAgent agentReq
+      bhRequestBody req `shouldSatisfy` isJust
 
   -- =========================================================================
   -- Cross-version parity (OS1 = OS2 = OS3 path shapes)
@@ -515,6 +716,34 @@ spec = do
       q1 `shouldBe` [("deploy", Just "true")]
       q2 `shouldBe` q1
       q3 `shouldBe` q1
+
+    it "OS2/OS3 build the same registerAgent path (OS1 excluded: agents shipped in OS 2.12)" $ do
+      let os2Req =
+            OS2Types.RegisterAgentRequest
+              { OS2Types.registerAgentName = "x",
+                OS2Types.registerAgentType = OS2Types.AgentTypeFlow,
+                OS2Types.registerAgentDescription = Nothing,
+                OS2Types.registerAgentLlm = Nothing,
+                OS2Types.registerAgentTools = Nothing,
+                OS2Types.registerAgentParameters = Nothing,
+                OS2Types.registerAgentMemory = Nothing,
+                OS2Types.registerAgentAppType = Nothing
+              }
+          os3Req =
+            OS3Types.RegisterAgentRequest
+              { OS3Types.registerAgentName = "x",
+                OS3Types.registerAgentType = OS3Types.AgentTypeFlow,
+                OS3Types.registerAgentDescription = Nothing,
+                OS3Types.registerAgentLlm = Nothing,
+                OS3Types.registerAgentTools = Nothing,
+                OS3Types.registerAgentParameters = Nothing,
+                OS3Types.registerAgentMemory = Nothing,
+                OS3Types.registerAgentAppType = Nothing
+              }
+          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.registerAgent os2Req))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.registerAgent os3Req))
+      path2 `shouldBe` ["_plugins", "_ml", "agents", "_register"]
+      path3 `shouldBe` path2
 
   -- =========================================================================
   -- Live integration tests (OS3 only; OS1/OS2 share identical code paths)

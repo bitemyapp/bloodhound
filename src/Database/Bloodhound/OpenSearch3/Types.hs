@@ -64,6 +64,14 @@ module Database.Bloodhound.OpenSearch3.Types
     MLTaskType (..),
     MLTaskState (..),
     MLTaskInfo (..),
+    AgentId (..),
+    AgentType (..),
+    LlmConfig (..),
+    MemoryConfig (..),
+    ToolConfig (..),
+    ToolInlineConfig (..),
+    RegisterAgentRequest (..),
+    RegisterAgentResponse (..),
     SQLRequest (..),
     PPLRequest (..),
     SQLParameter (..),
@@ -80,6 +88,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask as Reexport

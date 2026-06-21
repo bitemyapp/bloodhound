@@ -29,6 +29,7 @@ module Database.Bloodhound.OpenSearch2.Client
     deployModel,
     deleteModel,
     predict,
+    registerAgent,
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
@@ -365,6 +366,18 @@ predict ::
   Value ->
   m (ParsedEsResponse Value)
 predict algo modelId body = performBHRequest $ Requests.predict algo modelId body
+
+-- | 'registerAgent' registers an ML Commons agent (OS 2.12+) — a named
+-- configuration binding an LLM (or a routed population of sub-agents and
+-- tools) behind a server-assigned 'AgentId'. Unlike 'registerModel',
+-- registration is synchronous: the response carries the @agent_id@
+-- directly, with no @task_id@ to poll.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>
+registerAgent ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  RegisterAgentRequest ->
+  m (ParsedEsResponse RegisterAgentResponse)
+registerAgent = performBHRequest . Requests.registerAgent
 
 -- | 'warmupNeuralIndex' preloads the neural models backing the given
 -- index into native memory on the data nodes, so the first neural query

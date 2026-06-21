@@ -131,6 +131,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
@@ -140,6 +141,7 @@ library
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain
+       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask

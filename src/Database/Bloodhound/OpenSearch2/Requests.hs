@@ -27,6 +27,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     deployModel,
     deleteModel,
     predict,
+    registerAgent,
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
@@ -401,6 +402,33 @@ deleteModel modelId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- =========================================================================
+-- ML Commons agent APIs
+-- =========================================================================
+
+-- | 'registerAgent' registers an ML Commons agent (OS 2.12+) — a named
+-- configuration that binds a large-language model (or a routed
+-- population of sub-agents and tools) behind a server-assigned
+-- 'AgentId'. Unlike 'registerModel', registration is synchronous: the
+-- POST persists a single config document in the @.plugins-ml-agent@
+-- system index and returns @{"agent_id": "..."}@ directly, so the
+-- returned 'RegisterAgentResponse' carries no @task_id@ to poll and the
+-- agent is callable immediately (subject to its bound model being
+-- deployed).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (e.g. an unknown tool @type@,
+-- a missing @llm@ on a @conversation@ agent, or an @app_type@ mismatch
+-- on a @template@ agent) decodes as an 'EsError' rather than throwing.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>
+registerAgent ::
+  RegisterAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse RegisterAgentResponse)
+registerAgent req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", "_register"]
 
 -- | 'predict' invokes a deployed model. The path carries an
 -- @algorithm_name@ and a @model_id@; the request body and the response are
