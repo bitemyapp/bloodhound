@@ -299,6 +299,7 @@ module Database.Bloodhound.Common.Client
 
     -- *** Snapshots
     createSnapshot,
+    cloneSnapshot,
     getSnapshots,
     getSnapshotsWith,
     SnapshotSelectionOptions (..),
@@ -679,6 +680,20 @@ createSnapshot ::
   SnapshotCreateSettings ->
   m Acknowledged
 createSnapshot repoName snapName settings = performBHRequest $ Requests.createSnapshot repoName snapName settings
+
+-- | Clone a snapshot within the same repository, copying a (partial or
+-- full) selection of indices from the source snapshot to a new target
+-- snapshot. A missing repository\/source snapshot (404) or an
+-- already-existing target (409) surfaces as an 'EsError'.
+cloneSnapshot ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotName ->
+  SnapshotName ->
+  SnapshotCloneSettings ->
+  m Acknowledged
+cloneSnapshot repoName src target settings =
+  performBHRequest $ Requests.cloneSnapshot repoName src target settings
 
 -- | Get info about known snapshots given a pattern and repo name.
 getSnapshots :: (MonadBH m) => SnapshotRepoName -> SnapshotSelection -> m [SnapshotInfo]

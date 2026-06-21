@@ -15,6 +15,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     RestoreRenamePattern (..),
     RestoreRenameToken (..),
     SnapshotCleanupResult (..),
+    SnapshotCloneSettings (..),
     SnapshotCreateSettings (..),
     SnapshotFileCounts (..),
     SnapshotInfo (..),
@@ -42,6 +43,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotStatus (..),
     SnapshotVerification (..),
     defaultSnapshotCreateSettings,
+    defaultSnapshotCloneSettings,
     defaultSnapshotRepoUpdateSettings,
     defaultSnapshotRestoreSettings,
     defaultSnapshotSelectionOptions,
@@ -104,6 +106,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotShardFailureShardIdLens,
     snapshotCleanupDeletedBytesLens,
     snapshotCleanupDeletedBlobsLens,
+    snapshotCloneSettingsIndicesLens,
+    snapshotCloneSettingsMasterTimeoutLens,
     snapshotFileCountsFileCountLens,
     snapshotFileCountsSizeInBytesLens,
     snapshotShardStatsInitializingLens,
@@ -927,6 +931,47 @@ snapshotCleanupDeletedBytesLens =
 snapshotCleanupDeletedBlobsLens :: Lens' SnapshotCleanupResult Int
 snapshotCleanupDeletedBlobsLens =
   lens snapshotCleanupDeletedBlobs (\x y -> x {snapshotCleanupDeletedBlobs = y})
+
+-- ----------------------------------------------------------------------------
+-- Snapshot clone (POST /_snapshot/{repository}/{snapshot}/_clone)
+-- ----------------------------------------------------------------------------
+
+-- | Settings for 'Requests.cloneSnapshot'. The @target@ snapshot name
+-- is supplied as a separate positional argument to 'cloneSnapshot'
+-- (matching the source name), so this record carries only the optional
+-- body\/query parameters of the endpoint:
+--
+-- * 'snapCloneIndices' — @Nothing@ (the default) clones every index
+--   in the source snapshot; @'Just' sel@ restricts the clone to the
+--   indices matched by 'IndexSelection' (rendered comma-separated,
+--   mirroring 'SnapshotCreateSettings').
+-- * 'snapCloneMasterTimeout' — @master_timeout@ URI parameter,
+--   rendered via 'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ ->
+--   @30s@). 'Nothing' (the default) omits the parameter.
+data SnapshotCloneSettings = SnapshotCloneSettings
+  { snapCloneIndices :: Maybe IndexSelection,
+    snapCloneMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+snapshotCloneSettingsIndicesLens :: Lens' SnapshotCloneSettings (Maybe IndexSelection)
+snapshotCloneSettingsIndicesLens =
+  lens snapCloneIndices (\x y -> x {snapCloneIndices = y})
+
+snapshotCloneSettingsMasterTimeoutLens :: Lens' SnapshotCloneSettings (Maybe (TimeUnits, Word32))
+snapshotCloneSettingsMasterTimeoutLens =
+  lens snapCloneMasterTimeout (\x y -> x {snapCloneMasterTimeout = y})
+
+-- | Reasonable defaults for snapshot cloning:
+--
+-- * snapCloneIndices Nothing
+-- * snapCloneMasterTimeout Nothing
+defaultSnapshotCloneSettings :: SnapshotCloneSettings
+defaultSnapshotCloneSettings =
+  SnapshotCloneSettings
+    { snapCloneIndices = Nothing,
+      snapCloneMasterTimeout = Nothing
+    }
 
 -- ----------------------------------------------------------------------------
 -- Snapshot status (GET /_snapshot/{repository}/{snapshot}/_status)

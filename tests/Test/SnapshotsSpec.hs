@@ -354,6 +354,54 @@ spec = do
         Left _ -> return ()
         Right v -> expectationFailure ("expected parse failure, got " <> show v)
 
+  describe "cloneSnapshot endpoint shape" $ do
+    let repo = SnapshotRepoName "repo-1"
+        src = SnapshotName "snap-1"
+        target = SnapshotName "clone-1"
+
+    it "POSTs /_snapshot/{repo}/{src}/_clone with target in body by default" $ do
+      let req = cloneSnapshot repo src target defaultSnapshotCloneSettings
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "snap-1", "_clone"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> X.lookup "target" o `shouldBe` Just (String "clone-1")
+        Nothing -> expectationFailure "expected a JSON object body"
+
+    it "omits indices from the body when snapCloneIndices is Nothing" $ do
+      let req = cloneSnapshot repo src target defaultSnapshotCloneSettings
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> X.lookup "indices" o `shouldBe` Nothing
+        Nothing -> expectationFailure "expected a JSON object body"
+
+    it "serializes snapCloneIndices as a comma-separated string under indices" $ do
+      let settings =
+            defaultSnapshotCloneSettings
+              { snapCloneIndices = Just (IndexList ([qqIndexName|idx-a|] :| [[qqIndexName|idx-b|]]))
+              }
+          req = cloneSnapshot repo src target settings
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> X.lookup "indices" o `shouldBe` Just (String "idx-a,idx-b")
+        Nothing -> expectationFailure "expected a JSON object body"
+
+    it "renders AllIndexes as \"_all\" under indices" $ do
+      let settings = defaultSnapshotCloneSettings {snapCloneIndices = Just AllIndexes}
+          req = cloneSnapshot repo src target settings
+      case decode =<< bhRequestBody req :: Maybe Object of
+        Just o -> X.lookup "indices" o `shouldBe` Just (String "_all")
+        Nothing -> expectationFailure "expected a JSON object body"
+
+    it "omits master_timeout by default" $
+      ( lookup "master_timeout" . getRawEndpointQueries . bhRequestEndpoint $
+          cloneSnapshot repo src target defaultSnapshotCloneSettings
+      )
+        `shouldBe` Nothing
+
+    it "forwards master_timeout when snapCloneMasterTimeout is set" $ do
+      let settings = defaultSnapshotCloneSettings {snapCloneMasterTimeout = Just (TimeUnitSeconds, 30)}
+          req = cloneSnapshot repo src target settings
+      lookup "master_timeout" (getRawEndpointQueries (bhRequestEndpoint req)) `shouldBe` Just (Just "30s")
+
   describe "Snapshot repos" $ do
     it "always parses all snapshot repos API" $
       when' canSnapshot $

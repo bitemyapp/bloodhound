@@ -224,6 +224,7 @@ module Database.Bloodhound.Common.Requests
 
     -- *** Snapshots
     createSnapshot,
+    cloneSnapshot,
     getSnapshots,
     getSnapshotsWith,
     snapshotSelectionOptionsParams,
@@ -589,6 +590,44 @@ createSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotCreat
 indexSelectionName :: IndexSelection -> Text
 indexSelectionName AllIndexes = "_all"
 indexSelectionName (IndexList (i :| is)) = T.intercalate "," (unIndexName <$> (i : is))
+
+-- | Clone a snapshot within the same repository, copying a (partial or
+-- full) selection of indices from the source snapshot to a new target
+-- snapshot. Pinned to 'StatusDependant' so that a 404 (missing
+-- repository or source snapshot) and a 409 (target already exists)
+-- surface as an 'EsError'. The wire format is identical across
+-- Elasticsearch and OpenSearch, so this builder is shared by every
+-- versioned client via "Database.Bloodhound.Common.Client".
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/clone-snapshot-api.html>,
+-- <https://docs.opensearch.org/latest/api-reference/snapshots/clone-snapshot/>)
+cloneSnapshot ::
+  SnapshotRepoName ->
+  SnapshotName ->
+  SnapshotName ->
+  SnapshotCloneSettings ->
+  BHRequest StatusDependant Acknowledged
+cloneSnapshot
+  (SnapshotRepoName repoName)
+  (SnapshotName snapName)
+  (SnapshotName targetName)
+  SnapshotCloneSettings {..} =
+    post endpoint (encode body)
+    where
+      endpoint =
+        ["_snapshot", repoName, snapName, "_clone"]
+          `withQueries` params
+      params =
+        catMaybes
+          [ ("master_timeout",) . Just . renderDuration <$> snapCloneMasterTimeout
+          ]
+      body =
+        object $
+          catMaybes
+            [ Just ("target" .= targetName),
+              ("indices" .=) . indexSelectionName <$> snapCloneIndices
+            ]
+      renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
 -- | Get info about known snapshots given a pattern and repo name.
 getSnapshots :: SnapshotRepoName -> SnapshotSelection -> BHRequest StatusDependant [SnapshotInfo]
