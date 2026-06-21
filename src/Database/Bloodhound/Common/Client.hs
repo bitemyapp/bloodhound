@@ -80,6 +80,8 @@ module Database.Bloodhound.Common.Client
     listIndices,
     catIndices,
     catIndicesWith,
+    catAliases,
+    catAliasesWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1301,6 +1303,24 @@ catIndices = performBHRequest $ Requests.catIndices
 -- for the available parameters.
 catIndicesWith :: (MonadBH m) => CatIndicesOptions -> m [CatIndicesRow]
 catIndicesWith = performBHRequest . Requests.catIndicesWith
+
+-- | 'catAliases' lists every index alias on the cluster via
+-- @GET /_cat\/aliases?format=json@. Equivalent to
+-- @'catAliasesWith' 'Nothing' 'defaultCatAliasesOptions'@.
+catAliases :: (MonadBH m) => m [CatAliasesRow]
+catAliases = performBHRequest $ Requests.catAliases
+
+-- | 'catAliasesWith' is the fully-parameterised form of 'catAliases'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatAliasesOptions'
+-- for the available parameters.
+catAliasesWith ::
+  (MonadBH m) =>
+  Maybe AliasName ->
+  CatAliasesOptions ->
+  m [CatAliasesRow]
+catAliasesWith mAlias opts =
+  performBHRequest $ Requests.catAliasesWith mAlias opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

@@ -50,6 +50,8 @@ module Database.Bloodhound.Common.Requests
     listIndices,
     catIndices,
     catIndicesWith,
+    catAliases,
+    catAliasesWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -1854,6 +1856,43 @@ instance FromJSON ListedIndexNameWithCount where
 catIndicesWith :: CatIndicesOptions -> BHRequest StatusDependant [CatIndicesRow]
 catIndicesWith opts =
   get $ ["_cat", "indices"] `withQueries` catIndicesOptionsParams opts
+
+-- | 'catAliases' lists every index alias on the cluster via
+-- @GET /_cat\/aliases?format=json@. Equivalent to
+-- @'catAliasesWith' 'Nothing' 'defaultCatAliasesOptions'@.
+--
+-- See 'catAliasesWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- for the upstream documentation.
+catAliases :: BHRequest StatusDependant [CatAliasesRow]
+catAliases = catAliasesWith Nothing defaultCatAliasesOptions
+
+-- | 'catAliasesWith' is the fully-parameterised form of 'catAliases'.
+-- The optional 'AliasName' narrows the result to a single alias name;
+-- it is rendered as the @/<alias>@ path segment. (The ES spec also
+-- permits comma-separated lists and wildcards in that segment; pass
+-- them through by constructing an 'AliasName' wrapping an 'IndexName'
+-- that already contains those characters.) Every URI parameter
+-- accepted by @GET /_cat\/aliases@ is exposed via 'CatAliasesOptions';
+-- pass 'defaultCatAliasesOptions' to reproduce the legacy behaviour
+-- (no parameters besides @format=json@). The response is a structured
+-- 'CatAliasesRow' per alias, with every default column typed (including
+-- the @"-"@ sentinel for @is_write_index@) and any future columns
+-- preserved verbatim in 'carOther'.
+--
+-- See 'catAliasesOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- for the upstream documentation.
+catAliasesWith ::
+  Maybe AliasName ->
+  CatAliasesOptions ->
+  BHRequest StatusDependant [CatAliasesRow]
+catAliasesWith mAlias opts =
+  get $ path `withQueries` catAliasesOptionsParams opts
+  where
+    path = case mAlias of
+      Nothing -> ["_cat", "aliases"]
+      Just (AliasName name) -> ["_cat", "aliases", unIndexName name]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

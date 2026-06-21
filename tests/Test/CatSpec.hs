@@ -302,6 +302,253 @@ spec = do
                 cirStoreSize row `shouldBe` Nothing
               [] ->
                 expectationFailure "expected at least one row for the freshly-created index"
+
+  -- ------------------------------------------------------------------ --
+  -- catAliasesOptionsParams: pure URI rendering (no ES required)        --
+  -- ------------------------------------------------------------------ --
+  describe "catAliasesOptionsParams URI rendering" $ do
+    it "defaultCatAliasesOptions emits only format=json" $
+      catAliasesOptionsParams defaultCatAliasesOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatAliasesOptions
+              { caaColumns = Just (CatAliasColAlias :| [CatAliasColIndex, CatAliasColIsWriteIndex])
+              }
+      catAliasesOptionsParams opts
+        `shouldContain` [("h", Just "alias,index,is_write_index")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatAliasesOptions
+              { caaColumns = Just (CatAliasColOther "ts" :| [])
+              }
+      catAliasesOptionsParams opts
+        `shouldContain` [("h", Just "ts")]
+
+    it "renders expand_wildcards as a comma-joined list" $ do
+      let opts =
+            defaultCatAliasesOptions
+              { caaExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+              }
+      catAliasesOptionsParams opts
+        `shouldContain` [("expand_wildcards", Just "open,closed")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatAliasesOptions
+              { caaHelp = Just True,
+                caaLocal = Just False,
+                caaVerbose = Just True
+              }
+      let ps = catAliasesOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatAliasesOptions {caaMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catAliasesOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatAliasesOptions
+              { caaSort =
+                  Just
+                    ( CatAliasesSortSpec CatAliasColAlias (Just CatSortDesc)
+                        :| [CatAliasesSortSpec CatAliasColIndex Nothing]
+                    )
+              }
+      catAliasesOptionsParams opts
+        `shouldContain` [("s", Just "alias:desc,index")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                             --
+  -- ------------------------------------------------------------------ --
+  describe "catAliasesColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catAliasesColumnText
+        [ CatAliasColAlias,
+          CatAliasColIndex,
+          CatAliasColFilter,
+          CatAliasColRoutingIndex,
+          CatAliasColRoutingSearch,
+          CatAliasColIsWriteIndex
+        ]
+        `shouldBe` ["alias", "index", "filter", "routing.index", "routing.search", "is_write_index"]
+
+  describe "catAliasesIsWriteIndexToText / FromText round-trip" $ do
+    it "encodes Nothing as \"-\"" $
+      catAliasesIsWriteIndexToText Nothing `shouldBe` "-"
+    it "encodes Just True / Just False as \"true\" / \"false\"" $ do
+      catAliasesIsWriteIndexToText (Just True) `shouldBe` "true"
+      catAliasesIsWriteIndexToText (Just False) `shouldBe` "false"
+    it "round-trips every documented sentinel through FromText" $ do
+      catAliasesIsWriteIndexFromText "-" `shouldBe` Just Nothing
+      catAliasesIsWriteIndexFromText "true" `shouldBe` Just (Just True)
+      catAliasesIsWriteIndexFromText "false" `shouldBe` Just (Just False)
+    it "rejects unknown sentinels" $
+      catAliasesIsWriteIndexFromText "maybe" `shouldBe` Nothing
+
+  -- ------------------------------------------------------------------ --
+  -- CatAliasesRow JSON decoding                                         --
+  -- ------------------------------------------------------------------ --
+  describe "CatAliasesRow FromJSON" $ do
+    let fullRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-full\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"filter\":\"*-*\",\
+          \  \"routing.index\":\"1\",\
+          \  \"routing.search\":\"2\",\
+          \  \"is_write_index\":\"true\"\
+          \}"
+        minimalRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-min\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\"\
+          \}"
+        noWriteIndexRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-nowrite\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"is_write_index\":\"-\"\
+          \}"
+        falseWriteIndexRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-false\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"is_write_index\":\"false\"\
+          \}"
+        nativeBoolRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-native\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"is_write_index\":true\
+          \}"
+        extraColumnRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-extra\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"ts\":\"1700000000000\"\
+          \}"
+        badWriteIndexRow =
+          "{\
+          \  \"alias\":\"bloodhound-tests-cat-alias-bad\",\
+          \  \"index\":\"bloodhound-tests-cat-aliases-src\",\
+          \  \"is_write_index\":\"maybe\"\
+          \}"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String CatAliasesRow of
+        Right row -> do
+          carAlias row `shouldBe` [qqIndexName|bloodhound-tests-cat-alias-full|]
+          carIndex row `shouldBe` [qqIndexName|bloodhound-tests-cat-aliases-src|]
+          carFilter row `shouldBe` Just "*-*"
+          carRoutingIndex row `shouldBe` Just "1"
+          carRoutingSearch row `shouldBe` Just "2"
+          carIsWriteIndex row `shouldBe` Just True
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only alias and index" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String CatAliasesRow of
+        Right row -> do
+          carAlias row `shouldBe` [qqIndexName|bloodhound-tests-cat-alias-min|]
+          carIndex row `shouldBe` [qqIndexName|bloodhound-tests-cat-aliases-src|]
+          carFilter row `shouldBe` Nothing
+          carRoutingIndex row `shouldBe` Nothing
+          carRoutingSearch row `shouldBe` Nothing
+          carIsWriteIndex row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "decodes the \"-\" sentinel for is_write_index as Nothing" $
+      case parseEither parseJSON =<< eitherDecode noWriteIndexRow :: Either String CatAliasesRow of
+        Right row -> carIsWriteIndex row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "decodes \"false\" for is_write_index as Just False" $
+      case parseEither parseJSON =<< eitherDecode falseWriteIndexRow :: Either String CatAliasesRow of
+        Right row -> carIsWriteIndex row `shouldBe` Just False
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON bool for is_write_index" $
+      case parseEither parseJSON =<< eitherDecode nativeBoolRow :: Either String CatAliasesRow of
+        Right row -> carIsWriteIndex row `shouldBe` Just True
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in carOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String CatAliasesRow of
+        Right row ->
+          case carOther row of
+            Object o -> KM.keys o `shouldContain` ["alias", "index", "ts"]
+            _ -> expectationFailure "expected carOther to be an Object"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised is_write_index string" $
+      case parseEither parseJSON =<< eitherDecode badWriteIndexRow :: Either String CatAliasesRow of
+        Right row -> expectationFailure ("expected parse failure, got " <> show row)
+        Left _ -> return ()
+
+  -- ------------------------------------------------------------------ --
+  -- catAliasesWith integration (live ES)                                --
+  -- ------------------------------------------------------------------ --
+  describe "catAliasesWith integration" $ do
+    it "returns a row for an alias we just created"
+      $ withTestEnv
+      $ withCatAlias
+        [qqIndexName|bloodhound-tests-cat-aliases-src|]
+        [qqIndexName|bloodhound-tests-cat-alias|]
+      $ \idx alias -> do
+        rows <- Client.catAliases
+        liftIO $
+          case filter ((== alias) . carAlias) rows of
+            (row : _) -> do
+              carAlias row `shouldBe` alias
+              carIndex row `shouldBe` idx
+              carIsWriteIndex row `shouldSatisfy` isJust
+            [] ->
+              expectationFailure "expected at least one row for the freshly-created alias"
+
+    it "filters by alias name via the /<alias> path segment"
+      $ withTestEnv
+      $ withCatAlias
+        [qqIndexName|bloodhound-tests-cat-aliases-filter-src|]
+        [qqIndexName|bloodhound-tests-cat-alias-filter|]
+      $ \_idx alias -> do
+        rows <- Client.catAliasesWith (Just (AliasName alias)) defaultCatAliasesOptions
+        liftIO $ do
+          -- At least one row matches the filter, and every returned
+          -- row points at our alias (the path-segment filter narrows
+          -- the result to a single name).
+          rows `shouldSatisfy` not . null
+          map carAlias rows `shouldSatisfy` all (== alias)
+
+    it "honours the h= parameter and leaves unrequested columns absent"
+      $ withTestEnv
+      $ withCatAlias
+        [qqIndexName|bloodhound-tests-cat-aliases-col-src|]
+        [qqIndexName|bloodhound-tests-cat-alias-col|]
+      $ \idx alias -> do
+        let opts =
+              defaultCatAliasesOptions
+                { caaColumns = Just (CatAliasColAlias :| [CatAliasColIndex])
+                }
+        rows <- Client.catAliasesWith (Just (AliasName alias)) opts
+        liftIO $
+          case filter ((== alias) . carAlias) rows of
+            (row : _) -> do
+              -- Requested columns come back populated:
+              carAlias row `shouldBe` alias
+              carIndex row `shouldBe` idx
+              -- Columns we did not request should be absent:
+              carFilter row `shouldBe` Nothing
+              carRoutingIndex row `shouldBe` Nothing
+              carRoutingSearch row `shouldBe` Nothing
+            [] ->
+              expectationFailure "expected at least one row for the freshly-created alias"
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the
@@ -318,3 +565,28 @@ spec = do
                 (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
                 idx
         teardown = void $ tryPerformBHRequest $ deleteIndex idx
+
+    -- \| Create a freshly-emptied source index and a write-index alias on
+    -- top of it, run the action with both names, and tear the alias and
+    -- the index down afterwards even if the action throws. Mirrors
+    -- 'withCatIndex' but additionally wires up 'createIndexAlias' /
+    -- 'deleteIndexAlias' so the @_cat\/aliases@ smoke test always has a
+    -- concrete alias to look for.
+    withCatAlias :: IndexName -> IndexName -> (IndexName -> IndexName -> BH IO a) -> BH IO a
+    withCatAlias idx alias action =
+      bracket_ setup teardown (action idx alias)
+      where
+        aliasName = IndexAliasName alias
+        writeCreate = defaultIndexAliasCreate {aliasCreateIsWriteIndex = Just True}
+        setup = do
+          _ <- tryPerformBHRequest $ deleteIndexAlias aliasName
+          _ <- tryPerformBHRequest $ deleteIndex idx
+          void $
+            performBHRequest $
+              createIndex
+                (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
+                idx
+          void $ performBHRequest $ createIndexAlias idx aliasName writeCreate
+        teardown = do
+          _ <- tryPerformBHRequest $ deleteIndexAlias aliasName
+          void $ tryPerformBHRequest $ deleteIndex idx

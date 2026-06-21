@@ -24,7 +24,7 @@
 -- The parsers below tolerate both string and native JSON scalars so
 -- callers do not have to care which renderer the server picked.
 module Database.Bloodhound.Internal.Versions.Common.Types.Cat
-  ( -- * URI parameters
+  ( -- * @_cat\/indices@ URI parameters
     CatIndicesOptions (..),
     defaultCatIndicesOptions,
     catIndicesOptionsParams,
@@ -48,14 +48,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     catoSortLens,
     catoVerboseLens,
 
-    -- * URI parameter types
+    -- ** @_cat\/indices@ URI parameter types
     CatBytesSize (..),
     CatHealthFilter (..),
     CatIndicesColumn (..),
     CatSortSpec (..),
     CatSortDirection (..),
 
-    -- * Response row
+    -- * @_cat\/indices@ response row
     CatIndicesRow (..),
     CatIndexHealth (..),
     CatIndexStatus (..),
@@ -63,7 +63,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     catIndexStatusText,
     catSizeInBytes,
 
-    -- ** Response optics
+    -- ** Optics
     cirDatasetLens,
     cirDocsCountLens,
     cirDocsDeletedLens,
@@ -76,6 +76,42 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     cirStatusLens,
     cirStoreSizeLens,
     cirUuidLens,
+
+    -- * @_cat\/aliases@ URI parameters
+    CatAliasesOptions (..),
+    defaultCatAliasesOptions,
+    catAliasesOptionsParams,
+
+    -- ** Parameter renderers
+    catAliasesColumnText,
+    catAliasesSortSpecText,
+
+    -- ** Optics
+    caaColumnsLens,
+    caaExpandWildcardsLens,
+    caaHelpLens,
+    caaLocalLens,
+    caaMasterTimeoutLens,
+    caaSortLens,
+    caaVerboseLens,
+
+    -- ** @_cat\/aliases@ URI parameter types
+    CatAliasesColumn (..),
+    CatAliasesSortSpec (..),
+
+    -- * @_cat\/aliases@ response row
+    CatAliasesRow (..),
+    catAliasesIsWriteIndexFromText,
+    catAliasesIsWriteIndexToText,
+
+    -- ** Optics
+    carAliasLens,
+    carFilterLens,
+    carIndexLens,
+    carIsWriteIndexLens,
+    carOtherLens,
+    carRoutingIndexLens,
+    carRoutingSearchLens,
   )
 where
 
@@ -560,3 +596,247 @@ parseCatSize raw =
         Nothing ->
           fail ("unrecognised byte-size unit in " <> show raw)
     [] -> fail ("could not parse byte-size value " <> show raw)
+
+-- =========================================================================
+-- @_cat\/aliases@
+-- =========================================================================
+--
+-- The @_cat\/aliases@ endpoint lists the cluster's index aliases. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-aliases/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- boolean @is_write_index@ — is rendered as a JSON string when
+-- @format=json@ is set, with @"-"@ used as the cat sentinel for
+-- \"not applicable\" (no write index). The parsers below tolerate
+-- both the string form and a native JSON scalar, matching the
+-- defensive parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/aliases@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatAliasColOther'.
+data CatAliasesColumn
+  = CatAliasColAlias
+  | CatAliasColIndex
+  | CatAliasColFilter
+  | CatAliasColRoutingIndex
+  | CatAliasColRoutingSearch
+  | CatAliasColIsWriteIndex
+  | CatAliasColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatAliasesColumn'. Used by
+-- 'catAliasesOptionsParams' (for the @h@ parameter) and by
+-- 'catAliasesSortSpecText' (for the @s@ parameter).
+catAliasesColumnText :: CatAliasesColumn -> Text
+catAliasesColumnText CatAliasColAlias = "alias"
+catAliasesColumnText CatAliasColIndex = "index"
+catAliasesColumnText CatAliasColFilter = "filter"
+catAliasesColumnText CatAliasColRoutingIndex = "routing.index"
+catAliasesColumnText CatAliasColRoutingSearch = "routing.search"
+catAliasesColumnText CatAliasColIsWriteIndex = "is_write_index"
+catAliasesColumnText (CatAliasColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/aliases@. Structurally identical to 'CatSortSpec' but tied
+-- to 'CatAliasesColumn' so the indices and aliases column spaces can
+-- evolve independently.
+data CatAliasesSortSpec = CatAliasesSortSpec
+  { catAliasesSortSpecColumn :: CatAliasesColumn,
+    catAliasesSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatAliasesSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catAliasesSortSpecText :: CatAliasesSortSpec -> Text
+catAliasesSortSpecText (CatAliasesSortSpec col mDir) =
+  case mDir of
+    Nothing -> catAliasesColumnText col
+    Just dir -> catAliasesColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/aliases@. A subset of
+-- 'CatIndicesOptions' — @_cat\/aliases@ has no byte-sized columns,
+-- no health bucket, and no primary-shard toggle, so those fields are
+-- absent. Every parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-aliases/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatAliasesOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+data CatAliasesOptions = CatAliasesOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    caaColumns :: Maybe (NonEmpty CatAliasesColumn),
+    -- | Wildcard expansion control, reused from
+    -- 'Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards.ExpandWildcards'.
+    caaExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    -- | Return the help table instead of data. Informational only.
+    caaHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    caaLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    caaMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    caaSort :: Maybe (NonEmpty CatAliasesSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    caaVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatAliasesOptions' with every parameter set to 'Nothing'. Combined
+-- with @format=json@ always being added by 'catAliasesOptionsParams',
+-- the resulting request is byte-identical (modulo the cleaner
+-- @/_cat\/aliases?format=json@ URL) to a no-parameter call.
+defaultCatAliasesOptions :: CatAliasesOptions
+defaultCatAliasesOptions =
+  CatAliasesOptions
+    { caaColumns = Nothing,
+      caaExpandWildcards = Nothing,
+      caaHelp = Nothing,
+      caaLocal = Nothing,
+      caaMasterTimeout = Nothing,
+      caaSort = Nothing,
+      caaVerbose = Nothing
+    }
+
+caaColumnsLens :: Lens' CatAliasesOptions (Maybe (NonEmpty CatAliasesColumn))
+caaColumnsLens = lens caaColumns (\x y -> x {caaColumns = y})
+
+caaExpandWildcardsLens :: Lens' CatAliasesOptions (Maybe (NonEmpty ExpandWildcards))
+caaExpandWildcardsLens = lens caaExpandWildcards (\x y -> x {caaExpandWildcards = y})
+
+caaHelpLens :: Lens' CatAliasesOptions (Maybe Bool)
+caaHelpLens = lens caaHelp (\x y -> x {caaHelp = y})
+
+caaLocalLens :: Lens' CatAliasesOptions (Maybe Bool)
+caaLocalLens = lens caaLocal (\x y -> x {caaLocal = y})
+
+caaMasterTimeoutLens :: Lens' CatAliasesOptions (Maybe (TimeUnits, Word32))
+caaMasterTimeoutLens = lens caaMasterTimeout (\x y -> x {caaMasterTimeout = y})
+
+caaSortLens :: Lens' CatAliasesOptions (Maybe (NonEmpty CatAliasesSortSpec))
+caaSortLens = lens caaSort (\x y -> x {caaSort = y})
+
+caaVerboseLens :: Lens' CatAliasesOptions (Maybe Bool)
+caaVerboseLens = lens caaVerbose (\x y -> x {caaVerbose = y})
+
+-- | Render 'CatAliasesOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatAliasesOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catAliasesOptionsParams :: CatAliasesOptions -> [(Text, Maybe Text)]
+catAliasesOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> caaColumns opts,
+        ("expand_wildcards",) . Just . renderExpandWildcards <$> caaExpandWildcards opts,
+        ("help",) . Just . boolQP <$> caaHelp opts,
+        ("local",) . Just . boolQP <$> caaLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> caaMasterTimeout opts,
+        ("s",) . Just . renderSort <$> caaSort opts,
+        ("v",) . Just . boolQP <$> caaVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catAliasesColumnText . toList
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderSort = T.intercalate "," . map catAliasesSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/aliases?format=json@. The @alias@
+-- and @index@ columns are always present and therefore strict; every
+-- other documented column is 'Maybe' because the @h@ URI parameter
+-- lets the caller request a strict subset, and because some columns
+-- are omitted under cluster configurations that don't track them.
+-- Anything the server adds in future (or that surfaces under
+-- non-default options) is preserved verbatim in 'carOther'.
+data CatAliasesRow = CatAliasesRow
+  { carAlias :: IndexName,
+    carIndex :: IndexName,
+    -- | The @filter@ column. Cat emits @"*-*"@ when no filter is
+    -- attached to the alias; that sentinel is preserved verbatim so
+    -- callers can distinguish it from a real query body.
+    carFilter :: Maybe Text,
+    carRoutingIndex :: Maybe Text,
+    carRoutingSearch :: Maybe Text,
+    -- | The @is_write_index@ column. Cat emits @"-"@ when the value
+    -- is not applicable (no write index); that sentinel is decoded
+    -- as 'Nothing'. @"true"@\/@"false"@ (and, defensively, native
+    -- JSON booleans emitted by some OpenSearch builds) decode to
+    -- 'Just' 'True'\/'False'.
+    carIsWriteIndex :: Maybe Bool,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther'.
+    carOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+carAliasLens :: Lens' CatAliasesRow IndexName
+carAliasLens = lens carAlias (\x y -> x {carAlias = y})
+
+carIndexLens :: Lens' CatAliasesRow IndexName
+carIndexLens = lens carIndex (\x y -> x {carIndex = y})
+
+carFilterLens :: Lens' CatAliasesRow (Maybe Text)
+carFilterLens = lens carFilter (\x y -> x {carFilter = y})
+
+carRoutingIndexLens :: Lens' CatAliasesRow (Maybe Text)
+carRoutingIndexLens = lens carRoutingIndex (\x y -> x {carRoutingIndex = y})
+
+carRoutingSearchLens :: Lens' CatAliasesRow (Maybe Text)
+carRoutingSearchLens = lens carRoutingSearch (\x y -> x {carRoutingSearch = y})
+
+carIsWriteIndexLens :: Lens' CatAliasesRow (Maybe Bool)
+carIsWriteIndexLens = lens carIsWriteIndex (\x y -> x {carIsWriteIndex = y})
+
+carOtherLens :: Lens' CatAliasesRow Value
+carOtherLens = lens carOther (\x y -> x {carOther = y})
+
+-- | Parse the @is_write_index@ wire string. @"-"@ is the cat sentinel
+-- for \"not applicable\" and decodes to 'Nothing'; @"true"@\/@"false"@
+-- decode to 'Just'. Unknown strings fail the parser, matching the
+-- defensive-strict precedent of 'catIndexHealthFromText' (a future
+-- server-emitted value should surface as a parse failure rather than
+-- a silent drop).
+catAliasesIsWriteIndexFromText :: Text -> Maybe (Maybe Bool)
+catAliasesIsWriteIndexFromText "-" = Just Nothing
+catAliasesIsWriteIndexFromText "true" = Just (Just True)
+catAliasesIsWriteIndexFromText "false" = Just (Just False)
+catAliasesIsWriteIndexFromText _ = Nothing
+
+-- | Inverse of 'catAliasesIsWriteIndexFromText', useful for golden
+-- tests and round-trip assertions.
+catAliasesIsWriteIndexToText :: Maybe Bool -> Text
+catAliasesIsWriteIndexToText Nothing = "-"
+catAliasesIsWriteIndexToText (Just True) = "true"
+catAliasesIsWriteIndexToText (Just False) = "false"
+
+instance FromJSON CatAliasesRow where
+  parseJSON = withObject "CatAliasesRow" $ \o ->
+    CatAliasesRow
+      <$> o .: "alias"
+      <*> o .: "index"
+      <*> o .:? "filter"
+      <*> o .:? "routing.index"
+      <*> o .:? "routing.search"
+      <*> (o .:? "is_write_index" >>= maybe (pure Nothing) parseIsWriteIndex)
+      <*> pure (Object o)
+    where
+      -- Cat emits @is_write_index@ as a JSON string (@"-"@, @"true"@,
+      -- @"false"@). Some OpenSearch builds emit a native JSON boolean
+      -- instead; tolerate both so callers do not have to care which
+      -- renderer the server picked (same defensive shape as the
+      -- numeric-column path of 'CatIndicesRow').
+      parseIsWriteIndex (Bool b) = pure (Just b)
+      parseIsWriteIndex v = parseAsString "is_write_index" go v
+      go t = case catAliasesIsWriteIndexFromText t of
+        Just mb -> pure mb
+        Nothing -> fail ("invalid cat is_write_index: " <> T.unpack t)
