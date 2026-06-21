@@ -169,6 +169,12 @@ module Database.Bloodhound.Common.Client
     defaultTermVectorsRequest,
     defaultTermVectorsFilter,
     getTermVectors,
+    MultiTermVectorsDoc (..),
+    mkMultiTermVectorsDoc,
+    MultiTermVectors (..),
+    MultiTermVectorsResponse (..),
+    getMultiTermVectors,
+    getMultiTermVectorsByIndex,
     GetDocumentOptions (..),
     defaultGetDocumentOptions,
     ByQueryOptions (..),
@@ -1467,6 +1473,30 @@ getTermVectors ::
   TermVectorsRequest ->
   m TermVectors
 getTermVectors indexName docId body = performBHRequest $ Requests.getTermVectors indexName docId body
+
+-- | 'getMultiTermVectors' returns term vectors for multiple documents
+-- in a single request. Maps to @POST \/\\_mtermvectors@ (no index in
+-- the URL). Each 'MultiTermVectorsDoc' must carry its own @_index@.
+-- For the single-index form, see 'getMultiTermVectorsByIndex'.
+getMultiTermVectors ::
+  (MonadBH m) =>
+  MultiTermVectors ->
+  m MultiTermVectorsResponse
+getMultiTermVectors body = performBHRequest $ Requests.getMultiTermVectors body
+
+-- | 'getMultiTermVectorsByIndex' is the single-index form of
+-- 'getMultiTermVectors'. Maps to
+-- @POST \/{index}\\/_mtermvectors@. Each 'DocId' is wrapped with
+-- 'mkMultiTermVectorsDoc' (no per-doc @_index@, no parameter
+-- overrides); for per-document overrides, build the
+-- 'MultiTermVectors' body directly and use 'getMultiTermVectors'.
+getMultiTermVectorsByIndex ::
+  (MonadBH m) =>
+  IndexName ->
+  [DocId] ->
+  m MultiTermVectorsResponse
+getMultiTermVectorsByIndex indexName docIds =
+  performBHRequest $ Requests.getMultiTermVectorsByIndex indexName docIds
 
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId

@@ -163,6 +163,103 @@ spec = do
             bytes `shouldContain` "\"filter\""
             bytes `shouldContain` "\"max_num_terms\""
 
+  describe "MultiTermVectors JSON round-trip" $ do
+    it "encodes a minimal MultiTermVectorsDoc as just {_id}" $
+      let doc = mkMultiTermVectorsDoc (DocId "1")
+          json = toJSON doc :: Value
+       in json `shouldBe` object ["_id" .= DocId "1"]
+
+    it "omits _index when not set, includes it when set" $
+      let without = toJSON (mkMultiTermVectorsDoc (DocId "1")) :: Value
+          withIdx =
+            toJSON
+              (mkMultiTermVectorsDoc (DocId "1"))
+                { multiTermVectorsDocIndex = Just testIndex
+                } ::
+              Value
+          lookupField :: Value -> Text -> Maybe Value
+          lookupField v field =
+            parseMaybe (withObject "doc" $ \o -> o .: fromText field) v
+       in do
+            lookupField without "_index" `shouldBe` Nothing
+            lookupField withIdx "_index" `shouldBe` Just (toJSON testIndex)
+
+    it "encodes parameter overrides alongside _id and _index" $
+      let doc =
+            (mkMultiTermVectorsDoc (DocId "42"))
+              { multiTermVectorsDocIndex = Just testIndex,
+                multiTermVectorsDocFields = Just [FieldName "message"],
+                multiTermVectorsDocTermStatistics = Just True,
+                multiTermVectorsDocOffsets = Just False
+              }
+          bytes = BL8.unpack (encode doc)
+       in do
+            bytes `shouldContain` "\"_id\":\"42\""
+            bytes `shouldContain` "\"_index\""
+            bytes `shouldContain` "\"fields\":[\"message\"]"
+            bytes `shouldContain` "\"term_statistics\":true"
+            bytes `shouldContain` "\"offsets\":false"
+            -- Fields the caller left as Nothing must be omitted.
+            bytes `shouldNotContain` "\"positions\""
+            bytes `shouldNotContain` "\"payload\""
+            bytes `shouldNotContain` "\"filter\""
+
+    it "encodes a MultiTermVectors body as {docs:[...]}" $
+      let body =
+            MultiTermVectors
+              [ mkMultiTermVectorsDoc (DocId "1"),
+                mkMultiTermVectorsDoc (DocId "2")
+              ]
+          Just obj = decode (encode body) :: Maybe Value
+          lookupDocs :: Value -> Maybe [Value]
+          lookupDocs v =
+            parseMaybe (withObject "body" $ \o -> o .: "docs") v
+       in length <$> lookupDocs obj `shouldBe` Just (2 :: Int)
+
+    it "encodes an empty docs list as {docs:[]}" $
+      encode (MultiTermVectors []) `shouldBe` "{\"docs\":[]}"
+
+    it "decodes a realistic MultiTermVectorsResponse with two docs" $
+      let bytes =
+            BL8.pack
+              "{\"docs\":[{\"_index\":\"idx\",\"_id\":\"1\",\"found\":true,\"term_vectors\":{\"text\":{\"terms\":{\"foo\":{\"term_freq\":1}}}}},{\"_index\":\"idx\",\"_id\":\"2\",\"found\":false}]}"
+          Just resp = decode bytes :: Maybe MultiTermVectorsResponse
+          docs = multiTermVectorsResponseDocs resp
+       in do
+            length docs `shouldBe` 2
+            termVectorsFound (docs !! 0) `shouldBe` True
+            termVectorsFound (docs !! 1) `shouldBe` False
+
+    it "rejects a MultiTermVectorsResponse missing the docs key" $
+      let bytes = BL8.pack "{\"notdocs\":[]}"
+          result = decode bytes :: Maybe MultiTermVectorsResponse
+       in result `shouldBe` Nothing
+
+    it "round-trips MultiTermVectors through encode/decode preserving doc count" $
+      let body =
+            MultiTermVectors
+              [ (mkMultiTermVectorsDoc (DocId "a"))
+                  { multiTermVectorsDocIndex = Just testIndex,
+                    multiTermVectorsDocFields = Just [FieldName "f1", FieldName "f2"]
+                  },
+                (mkMultiTermVectorsDoc (DocId "b"))
+                  { multiTermVectorsDocFilter =
+                      Just
+                        defaultTermVectorsFilter
+                          { termVectorsFilterMaxNumTerms = Just 5
+                          }
+                  }
+              ]
+          decoded = decode (encode body) :: Maybe Value
+          lookupDocs :: Value -> Maybe [Value]
+          lookupDocs v =
+            parseMaybe (withObject "body" $ \o -> o .: "docs") v
+       in do
+            -- Body has the right envelope shape.
+            lookupDocs <$> decoded `shouldSatisfy` isJust
+            -- Encode is stable: re-encoding the decoded JSON produces the same bytes.
+            encode decoded `shouldBe` encode body
+
   describe "TermVectors endpoint" $ do
     -- The body of these tests needs a live ES/OpenSearch at the URL
     -- pointed to by ES_TEST_SERVER (default http://localhost:9200).
@@ -193,3 +290,63 @@ spec = do
         resp <- performBHRequest $ getTermVectors testIndex (DocId "does-not-exist") req
         _ <- deleteExampleIndex
         liftIO $ termVectorsFound resp `shouldBe` False
+
+  describe "MultiTermVectors endpoint" $ do
+    -- The body of these tests needs a live ES/OpenSearch at the URL
+    -- pointed to by ES_TEST_SERVER (default http://localhost:9200).
+    it "returns one entry per requested document (index in URL)" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        _ <- insertData
+        -- Index a second document so we have two to multi-get.
+        _ <-
+          performBHRequest $
+            indexDocument
+              testIndex
+              defaultIndexDocumentSettings
+              (object ["message" .= String "second doc"])
+              (DocId "2")
+        _ <- performBHRequest $ refreshIndex testIndex
+        resp <-
+          performBHRequest $
+            getMultiTermVectorsByIndex testIndex [DocId "1", DocId "2"]
+        _ <- deleteExampleIndex
+        liftIO $ do
+          let docs = multiTermVectorsResponseDocs resp
+          length docs `shouldBe` 2
+          termVectorsFound (docs !! 0) `shouldBe` True
+          termVectorsFound (docs !! 1) `shouldBe` True
+
+    it "returns found=false for missing documents in the batch" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        _ <- insertData
+        resp <-
+          performBHRequest $
+            getMultiTermVectorsByIndex
+              testIndex
+              [DocId "1", DocId "does-not-exist"]
+        _ <- deleteExampleIndex
+        liftIO $ do
+          let docs = multiTermVectorsResponseDocs resp
+          length docs `shouldBe` 2
+          termVectorsFound (docs !! 0) `shouldBe` True
+          termVectorsFound (docs !! 1) `shouldBe` False
+
+    it "accepts the cross-index body variant with _index on each doc" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        _ <- insertData
+        let body =
+              MultiTermVectors
+                [ (mkMultiTermVectorsDoc (DocId "1"))
+                    { multiTermVectorsDocIndex = Just testIndex,
+                      multiTermVectorsDocFields = Just [FieldName "message"]
+                    }
+                ]
+        resp <- performBHRequest $ getMultiTermVectors body
+        _ <- deleteExampleIndex
+        liftIO $ do
+          let docs = multiTermVectorsResponseDocs resp
+          length docs `shouldBe` 1
+          termVectorsFound (docs !! 0) `shouldBe` True

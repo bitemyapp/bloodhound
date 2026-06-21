@@ -114,6 +114,8 @@ module Database.Bloodhound.Common.Requests
     getDocumentsMulti,
     getDocumentsMultiWith,
     getTermVectors,
+    getMultiTermVectors,
+    getMultiTermVectorsByIndex,
     documentExists,
     deleteDocument,
     deleteByQuery,
@@ -2299,6 +2301,37 @@ getTermVectors ::
   BHRequest StatusDependant TermVectors
 getTermVectors indexName (DocId docId) body =
   post [unIndexName indexName, "_termvectors", docId] (encode body)
+
+-- | 'getMultiTermVectors' returns information and statistics about
+-- terms in the fields of multiple documents in a single request.
+-- Maps to @POST \\_mtermvectors@ (no index in URL). Each
+-- 'MultiTermVectorsDoc' must carry its own @_index@ since the URL
+-- path does not supply one. For the single-index form, see
+-- 'getMultiTermVectorsByIndex'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/document-apis/multi-term-vectors/>.
+getMultiTermVectors ::
+  MultiTermVectors ->
+  BHRequest StatusDependant MultiTermVectorsResponse
+getMultiTermVectors body =
+  post ["_mtermvectors"] (encode body)
+
+-- | 'getMultiTermVectorsByIndex' is the single-index form of
+-- 'getMultiTermVectors'. Maps to
+-- @POST \/{index}\\/_mtermvectors@. The 'IndexName' is supplied in
+-- the URL, so each 'MultiTermVectorsDoc' built by 'mkMultiTermVectorsDoc'
+-- (no @_index@) is sufficient.
+getMultiTermVectorsByIndex ::
+  IndexName ->
+  [DocId] ->
+  BHRequest StatusDependant MultiTermVectorsResponse
+getMultiTermVectorsByIndex indexName docIds =
+  post [unIndexName indexName, "_mtermvectors"] (encode body)
+  where
+    body = MultiTermVectors (map mkMultiTermVectorsDoc docIds)
 
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =

@@ -18,19 +18,20 @@
 -- version-specific client.
 --
 -- The companion @POST \\_mtermvectors@ (multi term vectors) endpoint
--- is tracked separately; this module only covers the single-document
--- variant. The @per_field_analyzer@ request field and the
+-- is also covered by this module — see 'MultiTermVectorsDoc',
+-- 'MultiTermVectors', and 'MultiTermVectorsResponse'. The
+-- @per_field_analyzer@ request field and the
 -- URI-level parameters (@routing@, @preference@, @realtime@,
 -- @version@, @version_type@) are intentionally not exposed here —
--- callers can add a @…With@ variant in a follow-up if needed.
+-- callers can add a @...With@ variant in a follow-up if needed.
 module Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
-  ( -- * Request
+  ( -- * Single-document request
     TermVectorsRequest (..),
     defaultTermVectorsRequest,
     TermVectorsFilter (..),
     defaultTermVectorsFilter,
 
-    -- * Request optics
+    -- * Single-document request optics
     termVectorsRequestFieldsLens,
     termVectorsRequestOffsetsLens,
     termVectorsRequestPositionsLens,
@@ -43,6 +44,25 @@ module Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
     termVectorsFilterMaxTermFreqLens,
     termVectorsFilterMinDocFreqLens,
     termVectorsFilterMaxDocFreqLens,
+
+    -- * Multi-document request
+    MultiTermVectorsDoc (..),
+    mkMultiTermVectorsDoc,
+    MultiTermVectors (..),
+    MultiTermVectorsResponse (..),
+
+    -- * Multi-document request optics
+    multiTermVectorsDocIndexLens,
+    multiTermVectorsDocIdLens,
+    multiTermVectorsDocFieldsLens,
+    multiTermVectorsDocOffsetsLens,
+    multiTermVectorsDocPositionsLens,
+    multiTermVectorsDocTermStatisticsLens,
+    multiTermVectorsDocFieldStatisticsLens,
+    multiTermVectorsDocPayloadLens,
+    multiTermVectorsDocFilterLens,
+    multiTermVectorsDocsLens,
+    multiTermVectorsResponseDocsLens,
 
     -- * Response
     TermVectors (..),
@@ -75,12 +95,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
 where
 
 import Data.Aeson
+import Data.Aeson.Types (Pair)
 import Data.HashMap.Strict (HashMap)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( DocId (..),
     FieldName (..),
+    IndexName (..),
   )
 import Optics.Lens
 
@@ -122,15 +144,14 @@ defaultTermVectorsRequest =
 instance ToJSON TermVectorsRequest where
   toJSON req =
     object $
-      catMaybes
-        [ ("fields" .=) <$> termVectorsRequestFields req,
-          ("offsets" .=) <$> termVectorsRequestOffsets req,
-          ("positions" .=) <$> termVectorsRequestPositions req,
-          ("term_statistics" .=) <$> termVectorsRequestTermStatistics req,
-          ("field_statistics" .=) <$> termVectorsRequestFieldStatistics req,
-          ("payload" .=) <$> termVectorsRequestPayload req,
-          ("filter" .=) <$> termVectorsRequestFilter req
-        ]
+      termVectorsParamPairs
+        (termVectorsRequestFields req)
+        (termVectorsRequestOffsets req)
+        (termVectorsRequestPositions req)
+        (termVectorsRequestTermStatistics req)
+        (termVectorsRequestFieldStatistics req)
+        (termVectorsRequestPayload req)
+        (termVectorsRequestFilter req)
 
 -- | Optional filter applied to the terms returned. Every field
 -- corresponds to a constraint documented at
@@ -212,6 +233,173 @@ termVectorsFilterMinDocFreqLens =
 termVectorsFilterMaxDocFreqLens :: Lens' TermVectorsFilter (Maybe Int)
 termVectorsFilterMaxDocFreqLens =
   lens termVectorsFilterMaxDocFreq (\x y -> x {termVectorsFilterMaxDocFreq = y})
+
+-- * Multi-document request
+
+--
+
+-- $multiDoc
+--
+-- The @POST \\_mtermvectors@ endpoint takes a body of the shape
+-- @{"docs": [...]}@ where each entry mirrors the single-document
+-- request body but adds @_index@ and @_id@ selectors. When the index
+-- is supplied in the URL path (@POST \\/{index}\\/_mtermvectors@),
+-- the per-doc @_index@ may be omitted.
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/document-apis/multi-term-vectors/>.
+
+-- | One document entry in a 'MultiTermVectors' body. Fields mirror
+-- 'TermVectorsRequest' so each document can override the
+-- @fields@\/@offsets@\/@positions@\/@term_statistics@\/
+-- @field_statistics@\/@payload@\/@filter@ knobs independently.
+-- 'multiTermVectorsDocIndex' is only required when the index is not
+-- already in the URL path (i.e. when calling
+-- 'Database.Bloodhound.Common.Requests.getMultiTermVectors' rather
+-- than the by-index variant).
+data MultiTermVectorsDoc = MultiTermVectorsDoc
+  { multiTermVectorsDocIndex :: Maybe IndexName,
+    multiTermVectorsDocId :: DocId,
+    multiTermVectorsDocFields :: Maybe [FieldName],
+    multiTermVectorsDocOffsets :: Maybe Bool,
+    multiTermVectorsDocPositions :: Maybe Bool,
+    multiTermVectorsDocTermStatistics :: Maybe Bool,
+    multiTermVectorsDocFieldStatistics :: Maybe Bool,
+    multiTermVectorsDocPayload :: Maybe Bool,
+    multiTermVectorsDocFilter :: Maybe TermVectorsFilter
+  }
+  deriving stock (Eq, Show)
+
+-- | Construct a 'MultiTermVectorsDoc' from just its id, with no
+-- @_index@ and no per-doc parameter overrides. The most common case
+-- when targeting a single index via the URL-path variant
+-- ('Database.Bloodhound.Common.Requests.getMultiTermVectorsByIndex').
+mkMultiTermVectorsDoc :: DocId -> MultiTermVectorsDoc
+mkMultiTermVectorsDoc docId =
+  MultiTermVectorsDoc
+    { multiTermVectorsDocIndex = Nothing,
+      multiTermVectorsDocId = docId,
+      multiTermVectorsDocFields = Nothing,
+      multiTermVectorsDocOffsets = Nothing,
+      multiTermVectorsDocPositions = Nothing,
+      multiTermVectorsDocTermStatistics = Nothing,
+      multiTermVectorsDocFieldStatistics = Nothing,
+      multiTermVectorsDocPayload = Nothing,
+      multiTermVectorsDocFilter = Nothing
+    }
+
+-- | Lenses for 'MultiTermVectorsDoc'.
+multiTermVectorsDocIndexLens :: Lens' MultiTermVectorsDoc (Maybe IndexName)
+multiTermVectorsDocIndexLens =
+  lens multiTermVectorsDocIndex (\x y -> x {multiTermVectorsDocIndex = y})
+
+multiTermVectorsDocIdLens :: Lens' MultiTermVectorsDoc DocId
+multiTermVectorsDocIdLens =
+  lens multiTermVectorsDocId (\x y -> x {multiTermVectorsDocId = y})
+
+multiTermVectorsDocFieldsLens :: Lens' MultiTermVectorsDoc (Maybe [FieldName])
+multiTermVectorsDocFieldsLens =
+  lens multiTermVectorsDocFields (\x y -> x {multiTermVectorsDocFields = y})
+
+multiTermVectorsDocOffsetsLens :: Lens' MultiTermVectorsDoc (Maybe Bool)
+multiTermVectorsDocOffsetsLens =
+  lens multiTermVectorsDocOffsets (\x y -> x {multiTermVectorsDocOffsets = y})
+
+multiTermVectorsDocPositionsLens :: Lens' MultiTermVectorsDoc (Maybe Bool)
+multiTermVectorsDocPositionsLens =
+  lens multiTermVectorsDocPositions (\x y -> x {multiTermVectorsDocPositions = y})
+
+multiTermVectorsDocTermStatisticsLens :: Lens' MultiTermVectorsDoc (Maybe Bool)
+multiTermVectorsDocTermStatisticsLens =
+  lens multiTermVectorsDocTermStatistics (\x y -> x {multiTermVectorsDocTermStatistics = y})
+
+multiTermVectorsDocFieldStatisticsLens :: Lens' MultiTermVectorsDoc (Maybe Bool)
+multiTermVectorsDocFieldStatisticsLens =
+  lens multiTermVectorsDocFieldStatistics (\x y -> x {multiTermVectorsDocFieldStatistics = y})
+
+multiTermVectorsDocPayloadLens :: Lens' MultiTermVectorsDoc (Maybe Bool)
+multiTermVectorsDocPayloadLens =
+  lens multiTermVectorsDocPayload (\x y -> x {multiTermVectorsDocPayload = y})
+
+multiTermVectorsDocFilterLens :: Lens' MultiTermVectorsDoc (Maybe TermVectorsFilter)
+multiTermVectorsDocFilterLens =
+  lens multiTermVectorsDocFilter (\x y -> x {multiTermVectorsDocFilter = y})
+
+-- | Helper used by both 'TermVectorsRequest' and 'MultiTermVectorsDoc'
+-- encoders. Returns the JSON pairs for the seven shared request-body
+-- fields, omitting any field set to 'Nothing' so the server falls
+-- back to its documented defaults.
+termVectorsParamPairs ::
+  Maybe [FieldName] ->
+  Maybe Bool ->
+  Maybe Bool ->
+  Maybe Bool ->
+  Maybe Bool ->
+  Maybe Bool ->
+  Maybe TermVectorsFilter ->
+  [Pair]
+termVectorsParamPairs fields offsets positions termStats fieldStats payload filt =
+  catMaybes
+    [ ("fields" .=) <$> fields,
+      ("offsets" .=) <$> offsets,
+      ("positions" .=) <$> positions,
+      ("term_statistics" .=) <$> termStats,
+      ("field_statistics" .=) <$> fieldStats,
+      ("payload" .=) <$> payload,
+      ("filter" .=) <$> filt
+    ]
+
+instance ToJSON MultiTermVectorsDoc where
+  toJSON MultiTermVectorsDoc {..} =
+    object $
+      case multiTermVectorsDocIndex of
+        Just idx -> basePairs <> ["_index" .= idx]
+        Nothing -> basePairs
+    where
+      basePairs =
+        ["_id" .= multiTermVectorsDocId]
+          <> termVectorsParamPairs
+            multiTermVectorsDocFields
+            multiTermVectorsDocOffsets
+            multiTermVectorsDocPositions
+            multiTermVectorsDocTermStatistics
+            multiTermVectorsDocFieldStatistics
+            multiTermVectorsDocPayload
+            multiTermVectorsDocFilter
+
+-- | Body for @POST \\_mtermvectors@ and @POST \\/{index}\\/_mtermvectors@.
+-- Wraps a list of 'MultiTermVectorsDoc' entries and encodes as
+-- @{"docs": [...]}@.
+newtype MultiTermVectors = MultiTermVectors
+  { multiTermVectorsDocs :: [MultiTermVectorsDoc]
+  }
+  deriving stock (Eq, Show)
+
+multiTermVectorsDocsLens :: Lens' MultiTermVectors [MultiTermVectorsDoc]
+multiTermVectorsDocsLens =
+  lens multiTermVectorsDocs (\x y -> x {multiTermVectorsDocs = y})
+
+instance ToJSON MultiTermVectors where
+  toJSON MultiTermVectors {..} = object ["docs" .= multiTermVectorsDocs]
+
+-- | Response body for @POST \\_mtermvectors@. The server returns one
+-- 'TermVectors' entry per requested document, in request order,
+-- wrapped in a @{"docs": [...]}@ envelope.
+newtype MultiTermVectorsResponse = MultiTermVectorsResponse
+  { multiTermVectorsResponseDocs :: [TermVectors]
+  }
+  deriving stock (Eq, Show)
+
+multiTermVectorsResponseDocsLens :: Lens' MultiTermVectorsResponse [TermVectors]
+multiTermVectorsResponseDocsLens =
+  lens multiTermVectorsResponseDocs (\x y -> x {multiTermVectorsResponseDocs = y})
+
+instance FromJSON MultiTermVectorsResponse where
+  parseJSON =
+    withObject "MultiTermVectorsResponse" $ \o -> do
+      docs <- o .: "docs"
+      MultiTermVectorsResponse <$> mapM parseJSON docs
 
 -- | Response body for @POST \/{index}\\/_termvectors\\/{id}@.
 --
