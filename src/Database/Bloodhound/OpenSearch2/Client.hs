@@ -410,9 +410,11 @@ warmupKnnIndex ::
   m Acknowledged
 warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
 
--- | 'clearKnnCache' drops the k-NN cache entries that the plugin maintains
--- for the given index, freeing the associated native-memory reservations.
--- Maps to @POST /_plugins/_knn/clear_cache/{index}@ (available since
+-- | 'clearKnnCache' drops the native cache entries that the k-NN plugin
+-- maintains for the given index (the @faiss@ \/ @nmslib@ native library
+-- index handles), freeing the associated native-memory reservations. Has
+-- no effect on @lucene@ indexes. Maps to
+-- @POST /_plugins/_knn/clear_cache/{index}@ (available since
 -- OpenSearch 2.4) and returns 'Acknowledged' on success.
 --
 -- For more information see

@@ -489,10 +489,20 @@ warmupKnnIndex indexName =
 
 -- | 'clearKnnCache' calls the k-NN plugin Clear Cache API
 -- (@POST /_plugins/_knn/clear_cache/{index}@), available since OpenSearch 2.4.
--- Drops the k-NN cache entries that the plugin maintains for the supplied
--- index, freeing the associated native-memory reservations. The request body
--- is an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
+-- Drops the native cache entries that @faiss@ and @nmslib@ (deprecated)
+-- maintain for the supplied index, freeing the associated native-memory
+-- reservations. This API has no effect on @lucene@ indexes — their graph
+-- lives in the Lucene heap and is not cleared here. The request body is
+-- an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
 -- success.
+--
+-- The 'Acknowledged' response type mirrors the sibling 'warmupKnnIndex'
+-- and 'clearNeuralCache' endpoints, which share the same wire shape and
+-- are tracked together for live-cluster verification in bead
+-- bloodhound-04f.6.2.7. (The OS k-NN API docs page shows a generic
+-- @_shards@ response example for this route, but the same page also
+-- mislabels the warmup method as GET rather than POST, so its response
+-- samples are treated as unreliable here.)
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
