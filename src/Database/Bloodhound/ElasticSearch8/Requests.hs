@@ -12,6 +12,9 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    putQueryRuleset,
+    getQueryRuleset,
+    deleteQueryRuleset,
     eqlSearch,
   )
 where
@@ -215,3 +218,50 @@ eqlSearch ::
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 eqlSearch = Requests7.eqlSearch
+
+-- | 'putQueryRuleset' builds the 'BHRequest' for
+-- @PUT \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which
+-- creates or replaces a query ruleset. The body is the encoded
+-- 'QueryRuleset'; the server returns a 'QueryRulesetPutResponse'
+-- whose @result@ field is @"created"@ or @"updated"@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+putQueryRuleset ::
+  RulesetId ->
+  QueryRuleset ->
+  BHRequest StatusDependant QueryRulesetPutResponse
+putQueryRuleset rulesetId ruleset =
+  put @StatusDependant endpoint (encode ruleset)
+  where
+    endpoint = mkEndpoint ["_query_rules", unRulesetId rulesetId]
+
+-- | 'getQueryRuleset' builds the 'BHRequest' for
+-- @GET \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which
+-- returns the stored ruleset and its metadata. A @404@ for a missing
+-- ruleset surfaces as an 'EsError'; wrap with 'tryPerformBHRequest'
+-- for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+getQueryRuleset ::
+  RulesetId ->
+  BHRequest StatusDependant QueryRulesetInfo
+getQueryRuleset rulesetId =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query_rules", unRulesetId rulesetId]
+
+-- | 'deleteQueryRuleset' builds the 'BHRequest' for
+-- @DELETE \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which
+-- removes a ruleset. Returns 'Acknowledged' on success. Deleting a
+-- non-existent ruleset surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+deleteQueryRuleset ::
+  RulesetId ->
+  BHRequest StatusDependant Acknowledged
+deleteQueryRuleset rulesetId =
+  delete (mkEndpoint ["_query_rules", unRulesetId rulesetId])

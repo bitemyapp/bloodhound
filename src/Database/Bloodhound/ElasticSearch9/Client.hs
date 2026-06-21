@@ -35,6 +35,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    putQueryRuleset,
+    getQueryRuleset,
+    deleteQueryRuleset,
   )
 where
 
@@ -286,6 +289,47 @@ runInference ::
   m (ParsedEsResponse InferenceResult)
 runInference taskType' inferenceId input =
   performBHRequest $ Requests9.runInference taskType' inferenceId input
+
+-- | 'putQueryRuleset' creates or updates a query ruleset via
+-- @PUT \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+putQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  RulesetId ->
+  QueryRuleset ->
+  m QueryRulesetPutResponse
+putQueryRuleset rulesetId ruleset =
+  performBHRequest $ Requests9.putQueryRuleset rulesetId ruleset
+
+-- | 'getQueryRuleset' fetches a query ruleset by id via
+-- @GET \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8. A @404@ surfaces as an 'EsError'; wrap
+-- with 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+getQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  RulesetId ->
+  m QueryRulesetInfo
+getQueryRuleset = performBHRequest . Requests9.getQueryRuleset
+
+-- | 'deleteQueryRuleset' deletes a query ruleset by id via
+-- @DELETE \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8. Deleting a non-existent ruleset surfaces
+-- as an 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant
+-- deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+deleteQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  RulesetId ->
+  m Acknowledged
+deleteQueryRuleset = performBHRequest . Requests9.deleteQueryRuleset
 
 -- | Elasticsearch 9 client module.
 -- Currently re-exports all Common functionality.

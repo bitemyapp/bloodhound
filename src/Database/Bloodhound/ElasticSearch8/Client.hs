@@ -34,6 +34,9 @@ module Database.Bloodhound.ElasticSearch8.Client
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    putQueryRuleset,
+    getQueryRuleset,
+    deleteQueryRuleset,
   )
 where
 
@@ -305,6 +308,49 @@ runInference ::
   m (ParsedEsResponse InferenceResult)
 runInference taskType' inferenceId input =
   performBHRequest $ Requests8.runInference taskType' inferenceId input
+
+-- | 'putQueryRuleset' creates or updates a query ruleset via
+-- @PUT \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+). The
+-- 'QueryRuleset' body carries an ordered list of 'Rule's; ES
+-- evaluates them top-down and applies the actions of the first match.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+putQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  RulesetId ->
+  QueryRuleset ->
+  m QueryRulesetPutResponse
+putQueryRuleset rulesetId ruleset =
+  performBHRequest $ Requests8.putQueryRuleset rulesetId ruleset
+
+-- | 'getQueryRuleset' fetches a query ruleset by id via
+-- @GET \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+). The
+-- response includes the stored 'QueryRuleset' plus @_id@ and
+-- optional @_version@ metadata. A @404@ for a missing ruleset surfaces
+-- as an 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant
+-- reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+getQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  RulesetId ->
+  m QueryRulesetInfo
+getQueryRuleset = performBHRequest . Requests8.getQueryRuleset
+
+-- | 'deleteQueryRuleset' deletes a query ruleset by id via
+-- @DELETE \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+).
+-- Deleting a non-existent ruleset surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+deleteQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  RulesetId ->
+  m Acknowledged
+deleteQueryRuleset = performBHRequest . Requests8.deleteQueryRuleset
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is

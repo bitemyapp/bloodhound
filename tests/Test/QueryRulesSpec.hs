@@ -1,0 +1,455 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.QueryRulesSpec (spec) where
+
+import Data.Aeson
+import Data.Aeson.Key (Key)
+import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import Data.Maybe (isJust, isNothing)
+import qualified Data.Text as T
+import Database.Bloodhound.Client.Cluster (BackendType (..))
+import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
+import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
+import qualified Database.Bloodhound.ElasticSearch8.Types as Types
+import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
+import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import TestsUtils.Common
+import TestsUtils.Import
+
+hasKey :: Key -> LBS.ByteString -> Bool
+hasKey k bs = case decode bs of
+  Just (Object obj) -> k `KM.member` obj
+  _ -> False
+
+spec :: Spec
+spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ do
+  describe "RulesetId / RuleId JSON" $ do
+    it "round-trips a RulesetId" $ do
+      let rid = Types.RulesetId "my-ruleset"
+      decode (encode rid) `shouldBe` Just rid
+
+    it "round-trips a RuleId" $ do
+      let rid = Types.RuleId "my-rule"
+      decode (encode rid) `shouldBe` Just rid
+
+    it "unRulesetId extracts the underlying Text" $
+      Types.unRulesetId (Types.RulesetId "abc") `shouldBe` ("abc" :: Text)
+
+    it "unRuleId extracts the underlying Text" $
+      Types.unRuleId (Types.RuleId "abc") `shouldBe` ("abc" :: Text)
+
+  describe "RuleType JSON" $ do
+    it "serializes PinnedRuleType as \"pinned\"" $ do
+      encode Types.PinnedRuleType `shouldBe` "\"pinned\""
+      Types.ruleTypeToText Types.PinnedRuleType `shouldBe` "pinned"
+
+    it "serializes ExcludeRuleType as \"exclude\"" $ do
+      encode Types.ExcludeRuleType `shouldBe` "\"exclude\""
+      Types.ruleTypeToText Types.ExcludeRuleType `shouldBe` "exclude"
+
+    it "round-trips PinnedRuleType" $
+      decode (encode Types.PinnedRuleType) `shouldBe` Just Types.PinnedRuleType
+
+    it "round-trips ExcludeRuleType" $
+      decode (encode Types.ExcludeRuleType) `shouldBe` Just Types.ExcludeRuleType
+
+    it "round-trips an unknown rule type via OtherRuleType" $ do
+      let t = Types.OtherRuleType "rewind"
+      decode (encode t) `shouldBe` Just t
+      Types.ruleTypeFromText "rewind" `shouldBe` t
+
+    it "parses \"pinned\" as PinnedRuleType (not OtherRuleType)" $
+      Types.ruleTypeFromText "pinned" `shouldBe` Types.PinnedRuleType
+
+    it "parses \"exclude\" as ExcludeRuleType (not OtherRuleType)" $
+      Types.ruleTypeFromText "exclude" `shouldBe` Types.ExcludeRuleType
+
+  describe "Criterion JSON wire shape" $ do
+    it "encodes AlwaysCriterion with no metadata/values" $ do
+      encode Types.AlwaysCriterion `shouldBe` "{\"type\":\"always\"}"
+      decode (encode Types.AlwaysCriterion) `shouldBe` Just Types.AlwaysCriterion
+
+    it "encodes ExactCriterion with metadata + values array" $ do
+      let c = Types.ExactCriterion "user_country" (String "FR" :| [])
+      encode c
+        `shouldBe` "{\"metadata\":\"user_country\",\"type\":\"exact\",\"values\":[\"FR\"]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes FuzzyCriterion" $ do
+      let c = Types.FuzzyCriterion "user_country" (String "FR" :| [String "DE"])
+      encode c
+        `shouldBe` "{\"metadata\":\"user_country\",\"type\":\"fuzzy\",\"values\":[\"FR\",\"DE\"]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes ContainsCriterion" $ do
+      let c = Types.ContainsCriterion "tag" (String "shoes" :| [])
+      encode c
+        `shouldBe` "{\"metadata\":\"tag\",\"type\":\"contains\",\"values\":[\"shoes\"]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes PrefixCriterion" $ do
+      let c = Types.PrefixCriterion "q" (String "star" :| [])
+      encode c `shouldBe` "{\"metadata\":\"q\",\"type\":\"prefix\",\"values\":[\"star\"]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes SuffixCriterion" $ do
+      let c = Types.SuffixCriterion "q" (String "wars" :| [])
+      encode c `shouldBe` "{\"metadata\":\"q\",\"type\":\"suffix\",\"values\":[\"wars\"]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes GreaterThanCriterion" $ do
+      let c = Types.GreaterThanCriterion "age" (Number 30)
+      encode c `shouldBe` "{\"metadata\":\"age\",\"type\":\"gt\",\"values\":[30]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes GreaterThanEqualCriterion" $ do
+      let c = Types.GreaterThanEqualCriterion "age" (Number 30)
+      encode c `shouldBe` "{\"metadata\":\"age\",\"type\":\"gte\",\"values\":[30]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes LessThanCriterion" $ do
+      let c = Types.LessThanCriterion "age" (Number 30)
+      encode c `shouldBe` "{\"metadata\":\"age\",\"type\":\"lt\",\"values\":[30]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes LessThanEqualCriterion" $ do
+      let c = Types.LessThanEqualCriterion "age" (Number 30)
+      encode c `shouldBe` "{\"metadata\":\"age\",\"type\":\"lte\",\"values\":[30]}"
+      decode (encode c) `shouldBe` Just c
+
+    it "encodes GenericCriterion as raw JSON" $ do
+      let raw =
+            object
+              [ "type" .= ("future_type" :: Text),
+                "metadata" .= ("k" :: Text),
+                "values" .= [Number 42]
+              ]
+          c = Types.GenericCriterion raw
+      encode c `shouldBe` encode raw
+      decode (encode c) `shouldBe` Just c
+
+    it "decodes an unknown criterion type as GenericCriterion" $ do
+      let raw =
+            LBS.pack
+              "{\"type\":\"future_type\",\"metadata\":\"k\",\"values\":[1]}"
+      case decode raw :: Maybe Types.Criterion of
+        Just (Types.GenericCriterion _) -> pure ()
+        other -> expectationFailure $ "expected GenericCriterion, got: " <> show other
+
+    it "rejects ExactCriterion with an empty values array" $ do
+      let raw =
+            LBS.pack
+              "{\"type\":\"exact\",\"metadata\":\"k\",\"values\":[]}"
+      (decode raw :: Maybe Types.Criterion) `shouldBe` Nothing
+
+    it "rejects GreaterThanCriterion with multiple values" $ do
+      let raw =
+            LBS.pack
+              "{\"type\":\"gt\",\"metadata\":\"k\",\"values\":[1,2]}"
+      (decode raw :: Maybe Types.Criterion) `shouldBe` Nothing
+
+  describe "PinnedDoc JSON" $ do
+    it "round-trips a doc with _index and _id" $ do
+      let d = Types.PinnedDoc (Just "my-index") "doc1"
+      decode (encode d) `shouldBe` Just d
+
+    it "round-trips a doc with bare _id (omits _index)" $ do
+      let d = Types.PinnedDoc Nothing "doc1"
+      let json = encode d
+      json `shouldNotSatisfy` hasKey "_index"
+      decode (encode d) `shouldBe` Just d
+
+  describe "PinnedActions JSON" $ do
+    it "omits docs/ids/organic when not set" $ do
+      let pa = Types.PinnedActions [] [] Nothing
+      encode pa `shouldBe` "{}"
+
+    it "emits docs when set" $ do
+      let pa = Types.PinnedActions [Types.PinnedDoc Nothing "a"] [] Nothing
+      let json = encode pa
+      json `shouldSatisfy` hasKey "docs"
+      json `shouldNotSatisfy` hasKey "ids"
+      json `shouldNotSatisfy` hasKey "organic"
+
+    it "emits ids when set" $ do
+      let pa = Types.PinnedActions [] ["a", "b"] Nothing
+      let json = encode pa
+      json `shouldSatisfy` hasKey "ids"
+      json `shouldNotSatisfy` hasKey "docs"
+
+    it "emits organic when set" $ do
+      let pa =
+            Types.PinnedActions
+              [Types.PinnedDoc (Just "idx") "a"]
+              []
+              (Just [Types.PinnedDoc Nothing "b"])
+      let json = encode pa
+      json `shouldSatisfy` hasKey "organic"
+
+    it "decodes a missing docs/ids as empty lists" $ do
+      let raw = LBS.pack "{}"
+      case decode raw :: Maybe Types.PinnedActions of
+        Just pa -> do
+          Types.paDocs pa `shouldBe` []
+          Types.paIds pa `shouldBe` []
+          Types.paOrganic pa `shouldBe` Nothing
+        Nothing -> expectationFailure "failed to decode empty PinnedActions"
+
+  describe "Rule JSON" $ do
+    it "round-trips a fully-populated pinned rule" $ do
+      let rule =
+            Types.Rule
+              { Types.rRuleId = "r1",
+                Types.rType = Types.PinnedRuleType,
+                Types.rCriteria =
+                  [ Types.AlwaysCriterion,
+                    Types.ExactCriterion
+                      "user_country"
+                      (String "FR" :| [])
+                  ],
+                Types.rActions =
+                  Types.PinnedActions
+                    [Types.PinnedDoc (Just "movies") "tt0114709"]
+                    []
+                    (Just [Types.PinnedDoc Nothing "tt0076759"])
+              }
+      decode (encode rule) `shouldBe` Just rule
+
+    it "round-trips an exclude rule with ids actions" $ do
+      let rule =
+            Types.Rule
+              { Types.rRuleId = "r2",
+                Types.rType = Types.ExcludeRuleType,
+                Types.rCriteria =
+                  [Types.GreaterThanCriterion "age" (Number 65)],
+                Types.rActions = Types.PinnedActions [] ["1", "2"] Nothing
+              }
+      decode (encode rule) `shouldBe` Just rule
+
+    it "encodes the rule_id, type, criteria, actions keys" $ do
+      let rule =
+            Types.Rule
+              { Types.rRuleId = "r1",
+                Types.rType = Types.PinnedRuleType,
+                Types.rCriteria = [Types.AlwaysCriterion],
+                Types.rActions =
+                  Types.PinnedActions [Types.PinnedDoc Nothing "x"] [] Nothing
+              }
+      let json = encode rule
+      json `shouldSatisfy` hasKey "rule_id"
+      json `shouldSatisfy` hasKey "type"
+      json `shouldSatisfy` hasKey "criteria"
+      json `shouldSatisfy` hasKey "actions"
+
+  describe "QueryRuleset JSON" $ do
+    it "round-trips an empty ruleset" $ do
+      let rs = Types.QueryRuleset []
+      let json = encode rs
+      json `shouldBe` "{\"rules\":[]}"
+      decode json `shouldBe` Just rs
+
+    it "round-trips a populated ruleset" $ do
+      let rs =
+            Types.QueryRuleset
+              [ Types.Rule
+                  { Types.rRuleId = "r1",
+                    Types.rType = Types.PinnedRuleType,
+                    Types.rCriteria = [Types.AlwaysCriterion],
+                    Types.rActions =
+                      Types.PinnedActions
+                        [Types.PinnedDoc (Just "i") "1"]
+                        []
+                        Nothing
+                  }
+              ]
+      decode (encode rs) `shouldBe` Just rs
+
+  describe "QueryRulesetPutResponse JSON" $ do
+    it "decodes a created response" $ do
+      let raw = LBS.pack "{\"result\":\"created\"}"
+      case decode raw :: Maybe Types.QueryRulesetPutResponse of
+        Just resp -> Types.qrprResult resp `shouldBe` "created"
+        Nothing -> expectationFailure "failed to decode created response"
+
+    it "decodes an updated response" $ do
+      let raw = LBS.pack "{\"result\":\"updated\"}"
+      case decode raw :: Maybe Types.QueryRulesetPutResponse of
+        Just resp -> Types.qrprResult resp `shouldBe` "updated"
+        Nothing -> expectationFailure "failed to decode updated response"
+
+    it "round-trips" $ do
+      let resp = Types.QueryRulesetPutResponse "created"
+      decode (encode resp) `shouldBe` Just resp
+
+  describe "QueryRulesetInfo JSON" $ do
+    it "round-trips a complete GET response" $ do
+      let info =
+            Types.QueryRulesetInfo
+              { Types.qriId = "my-ruleset",
+                Types.qriRules =
+                  [ Types.Rule
+                      { Types.rRuleId = "r1",
+                        Types.rType = Types.PinnedRuleType,
+                        Types.rCriteria = [Types.AlwaysCriterion],
+                        Types.rActions =
+                          Types.PinnedActions
+                            [Types.PinnedDoc Nothing "1"]
+                            []
+                            Nothing
+                      }
+                  ]
+              }
+      let json = encode info
+      json `shouldSatisfy` hasKey "ruleset_id"
+      json `shouldSatisfy` hasKey "rules"
+      decode json `shouldBe` Just info
+
+    it "decodes a realistic ES GET response body" $ do
+      let raw =
+            LBS.pack
+              "{\"ruleset_id\":\"my-ruleset\",\"rules\":[{\"rule_id\":\"r1\",\"type\":\"pinned\",\"criteria\":[{\"type\":\"exact\",\"metadata\":\"user_country\",\"values\":[\"FR\"]}],\"actions\":{\"docs\":[{\"_index\":\"movies\",\"_id\":\"tt0114709\"}]}}]}"
+      case decode raw :: Maybe Types.QueryRulesetInfo of
+        Just info -> do
+          Types.qriId info `shouldBe` "my-ruleset"
+          case Types.qriRules info of
+            [rule] -> do
+              Types.unRuleId (Types.rRuleId rule) `shouldBe` "r1"
+              Types.rType rule `shouldBe` Types.PinnedRuleType
+              case Types.rCriteria rule of
+                [Types.ExactCriterion md vals] -> do
+                  md `shouldBe` "user_country"
+                  vals `shouldBe` (String "FR" :| [])
+                other ->
+                  expectationFailure $ "expected ExactCriterion, got: " <> show other
+              Types.paDocs (Types.rActions rule)
+                `shouldBe` [Types.PinnedDoc (Just "movies") "tt0114709"]
+            other ->
+              expectationFailure $ "expected one rule, got: " <> show other
+        Nothing ->
+          expectationFailure "failed to decode QueryRulesetInfo"
+
+  describe "endpoint shape" $ do
+    it "PUTs to /_query_rules/<id> with a body (ES8)" $ do
+      let req =
+            RequestsES8.putQueryRuleset
+              "my-ruleset"
+              (Types.QueryRuleset [])
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_query_rules", "my-ruleset"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "GETs /_query_rules/<id> with no body (ES8)" $ do
+      let req = RequestsES8.getQueryRuleset "my-ruleset"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_query_rules", "my-ruleset"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "DELETEs /_query_rules/<id> with no body (ES8)" $ do
+      let req = RequestsES8.deleteQueryRuleset "my-ruleset"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_query_rules", "my-ruleset"]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "ES9 request builders hit the same paths as ES8" $ do
+      let putReq =
+            RequestsES9.putQueryRuleset
+              "r"
+              (Types.QueryRuleset [])
+      let getReq = RequestsES9.getQueryRuleset "r"
+      let delReq = RequestsES9.deleteQueryRuleset "r"
+      getRawEndpoint (bhRequestEndpoint putReq) `shouldBe` ["_query_rules", "r"]
+      getRawEndpoint (bhRequestEndpoint getReq) `shouldBe` ["_query_rules", "r"]
+      getRawEndpoint (bhRequestEndpoint delReq) `shouldBe` ["_query_rules", "r"]
+      bhRequestBody putReq `shouldSatisfy` isJust
+      bhRequestBody getReq `shouldSatisfy` isNothing
+      bhRequestBody delReq `shouldSatisfy` isNothing
+
+  describe "live integration (requires ES8+ backend)" $
+    backendSpecific [ElasticSearch8, ElasticSearch9] $ do
+      -- The positive PUT → GET → DELETE round-trip is gated in
+      -- production Elasticsearch behind a trial/enterprise license
+      -- (query rules are not available under the free basic license
+      -- that the docker-compose ES8/ES9 containers ship with). The
+      -- pure-JSON and endpoint-shape tests above exercise the
+      -- implementation in detail; this live test exists as a
+      -- manual smoke-test for clusters with an appropriate license.
+      it "round-trips a ruleset via PUT then GET then DELETE" $
+        withTestEnv $ do
+          let ruleset =
+                Types.QueryRuleset
+                  [ Types.Rule
+                      { Types.rRuleId = "bloodhound-test-rule",
+                        Types.rType = Types.PinnedRuleType,
+                        Types.rCriteria =
+                          [ Types.ExactCriterion
+                              "user_country"
+                              (String "FR" :| [])
+                          ],
+                        Types.rActions =
+                          Types.PinnedActions
+                            [ Types.PinnedDoc
+                                (Just "bloodhound-tests-twitter-1")
+                                "1"
+                            ]
+                            []
+                            Nothing
+                      }
+                  ]
+              rid = Types.RulesetId "bloodhound-test-query-rules"
+          _ <-
+            tryPerformBHRequest $
+              RequestsES8.deleteQueryRuleset rid
+          backend <- liftIO detectBackendType
+          let putReq =
+                if backend == Just ElasticSearch9
+                  then ClientES9.putQueryRuleset rid ruleset
+                  else ClientES8.putQueryRuleset rid ruleset
+          putResult <- tryEsError putReq
+          case putResult of
+            Left e
+              | errorStatus e == Just 403
+                  || "license" `T.isInfixOf` T.toLower (errorMessage e) ->
+                  liftIO $
+                    pendingWith
+                      "query rules require trial/enterprise license; \
+                      \skip on basic-license clusters"
+            Left e ->
+              liftIO $
+                expectationFailure $
+                  "unexpected PUT error: " <> show e
+            Right putResp -> do
+              liftIO $
+                Types.qrprResult putResp
+                  `shouldSatisfy` (\r -> r == "created" || r == "updated")
+              info <-
+                if backend == Just ElasticSearch9
+                  then ClientES9.getQueryRuleset rid
+                  else ClientES8.getQueryRuleset rid
+              liftIO $ length (Types.qriRules info) `shouldBe` 1
+              _ <-
+                if backend == Just ElasticSearch9
+                  then ClientES9.deleteQueryRuleset rid
+                  else ClientES8.deleteQueryRuleset rid
+              pure ()
+
+      it "DELETE of a non-existent ruleset surfaces a 4xx EsError" $
+        withTestEnv $ do
+          result <-
+            tryPerformBHRequest $
+              RequestsES8.deleteQueryRuleset
+                (Types.RulesetId "bloodhound-definitely-missing-ruleset")
+          case result of
+            Left e ->
+              case errorStatus e of
+                Just s -> liftIO $ (s >= 400 && s < 500) `shouldBe` True
+                Nothing ->
+                  liftIO $
+                    expectationFailure $
+                      "expected a 4xx status, got none. Message: "
+                        <> show (errorMessage e)
+            Right _ ->
+              liftIO $
+                expectationFailure
+                  "expected DELETE of a missing ruleset to fail, but it succeeded"

@@ -141,6 +141,37 @@ module Database.Bloodhound.ElasticSearch9.Types
     inferenceInfoTaskSettingsLens,
     inferenceInfoChunkingSettingsLens,
 
+    -- * Query Rules
+    RulesetId (..),
+    unRulesetId,
+    RuleId (..),
+    unRuleId,
+    QueryRuleset (..),
+    Rule (..),
+    RuleType (..),
+    ruleTypeToText,
+    ruleTypeFromText,
+    Criterion (..),
+    PinnedDoc (..),
+    PinnedActions (..),
+    QueryRulesetInfo (..),
+    QueryRulesetPutResponse (..),
+    rulesetIdLens,
+    ruleIdLens,
+    queryRulesetRulesLens,
+    ruleRuleIdLens,
+    ruleTypeLens,
+    ruleCriteriaLens,
+    ruleActionsLens,
+    pinnedDocIndexLens,
+    pinnedDocIdLens,
+    pinnedActionsDocsLens,
+    pinnedActionsIdsLens,
+    pinnedActionsOrganicLens,
+    queryRulesetInfoIdLens,
+    queryRulesetInfoRulesLens,
+    queryRulesetPutResponseResultLens,
+
     -- * Point in time (PIT) - list-all
     ListPITsResponse (..),
     PITInfo,
@@ -158,4 +189,5 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
   )
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

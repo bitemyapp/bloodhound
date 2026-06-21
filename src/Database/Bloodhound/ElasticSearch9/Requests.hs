@@ -16,6 +16,9 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    putQueryRuleset,
+    getQueryRuleset,
+    deleteQueryRuleset,
     eqlSearch,
   )
 where
@@ -219,3 +222,40 @@ eqlSearch ::
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 eqlSearch = Requests8.eqlSearch
+
+-- | 'putQueryRuleset' builds the 'BHRequest' for
+-- @PUT \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+putQueryRuleset ::
+  RulesetId ->
+  QueryRuleset ->
+  BHRequest StatusDependant QueryRulesetPutResponse
+putQueryRuleset = Requests8.putQueryRuleset
+
+-- | 'getQueryRuleset' builds the 'BHRequest' for
+-- @GET \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+getQueryRuleset ::
+  RulesetId ->
+  BHRequest StatusDependant QueryRulesetInfo
+getQueryRuleset = Requests8.getQueryRuleset
+
+-- | 'deleteQueryRuleset' builds the 'BHRequest' for
+-- @DELETE \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+deleteQueryRuleset ::
+  RulesetId ->
+  BHRequest StatusDependant Acknowledged
+deleteQueryRuleset = Requests8.deleteQueryRuleset
