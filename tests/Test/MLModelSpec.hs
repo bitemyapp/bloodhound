@@ -75,6 +75,27 @@ sampleDeployResponse :: LBS.ByteString
 sampleDeployResponse =
   "{ \"task_id\": \"hA8P44MBhyWuIwnfvTKP\", \"task_type\": \"DEPLOY_MODEL\", \"status\": \"CREATED\" }"
 
+-- | Delete-model response: OpenSearch stores models as documents in
+-- @.plugins-ml-model@, so DELETE returns the standard document-delete
+-- envelope (parsed here as 'IndexedDocument'), not an ack. Drawn from
+-- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/delete-model/>.
+sampleDeleteModelResponse :: LBS.ByteString
+sampleDeleteModelResponse =
+  "{\
+  \  \"_index\": \".plugins-ml-model\",\
+  \  \"_id\": \"MzcIJ4MBpMjr0oYyaTn9\",\
+  \  \"_version\": 2,\
+  \  \"result\": \"deleted\",\
+  \  \"forced_refresh\": true,\
+  \  \"_shards\": {\
+  \    \"total\": 2,\
+  \    \"successful\": 2,\
+  \    \"failed\": 0\
+  \  },\
+  \  \"_seq_no\": 3,\
+  \  \"_primary_term\": 1\
+  \}"
+
 spec :: Spec
 spec = do
   describe "ML Model API types" $ do
@@ -288,6 +309,33 @@ spec = do
         let req = OS3Types.DeployModelRequest Nothing
         encode req `shouldBe` "{}"
 
+    describe "deleteModel response envelope" $ do
+      -- Models live as documents in @.plugins-ml-model@, so the DELETE
+      -- response is the standard document-delete envelope decoded as
+      -- 'IndexedDocument' (the same type 'deleteISMPolicy' uses), not an
+      -- 'Acknowledged' ack.
+      it "decodes the document-delete envelope" $ do
+        let Just decoded = decode sampleDeleteModelResponse :: Maybe IndexedDocument
+        idxDocIndex decoded `shouldBe` ".plugins-ml-model"
+        idxDocId decoded `shouldBe` "MzcIJ4MBpMjr0oYyaTn9"
+        idxDocVersion decoded `shouldBe` 2
+        idxDocResult decoded `shouldBe` "deleted"
+        idxDocSeqNo decoded `shouldBe` 3
+        idxDocPrimaryTerm decoded `shouldBe` 1
+
+      it "rejects a body missing the _shards object" $ do
+        let parsed =
+              decode
+                "{ \"_index\": \".plugins-ml-model\"\
+                \, \"_id\": \"x\"\
+                \, \"_version\": 1\
+                \, \"result\": \"deleted\"\
+                \, \"_seq_no\": 0\
+                \, \"_primary_term\": 1\
+                \ }" ::
+                Maybe IndexedDocument
+        parsed `shouldBe` Nothing
+
   -- =========================================================================
   -- Endpoint shape (pure checks against the BHRequest, no live backend)
   -- =========================================================================
@@ -360,6 +408,19 @@ spec = do
       bhRequestMethod req `shouldBe` "POST"
       bhRequestBody req `shouldBe` Just "{}"
 
+  describe "deleteModel endpoint shape (OS3)" $ do
+    it "DELETEs /_plugins/_ml/models/{id}" $ do
+      let req = OS3Requests.deleteModel (OS3Types.ModelId "abc123")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "abc123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the DELETE method" $ do
+      let req = OS3Requests.deleteModel (OS3Types.ModelId "x")
+      bhRequestMethod req `shouldBe` "DELETE"
+    it "does not attach a body" $ do
+      let req = OS3Requests.deleteModel (OS3Types.ModelId "x")
+      bhRequestBody req `shouldBe` Nothing
+
   -- =========================================================================
   -- Cross-version parity (OS1 = OS2 = OS3 path shapes)
   -- =========================================================================
@@ -385,6 +446,14 @@ spec = do
           os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.predict (OS2Types.AlgorithmName "remote") (OS2Types.ModelId "z") (object [])))
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.predict (OS3Types.AlgorithmName "remote") (OS3Types.ModelId "z") (object [])))
       os1 `shouldBe` ["_plugins", "_ml", "_predict", "remote", "z"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same deleteModel path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteModel (OS1Types.ModelId "z")))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteModel (OS2Types.ModelId "z")))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteModel (OS3Types.ModelId "z")))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "z"]
       os2 `shouldBe` os1
       os3 `shouldBe` os1
 
@@ -458,10 +527,11 @@ spec = do
   -- @Right MLTaskAck@ synchronously (the async outcome is irrelevant).
   --
   -- Note on state: registerModel registers a model metadata entry on the
-  -- cluster that is not torn down (the DELETE model endpoint is out of
-  -- scope for these beads). Test runs use epoch-suffixed names so they
-  -- don't collide; long-term accumulation is recoverable via
-  -- @make compose-detach-down@ which clears the docker volume.
+  -- cluster. The entry may be torn down via 'deleteModel' once undeployed;
+  -- tests that only need a 404 use a non-existent id to avoid touching
+  -- cluster state. Long-term accumulation from any untorn-down entries is
+  -- recoverable via @make compose-detach-down@ which clears the docker
+  -- volume.
   -- =========================================================================
   describe "ML Model API live integration" $ do
     os3It <- runIO os3OnlyIT
@@ -528,6 +598,15 @@ spec = do
             (OS3Types.AlgorithmName "remote")
             (OS3Types.ModelId "bloodhound-nonexistent-model-id")
             (object ["parameters" .= object []])
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "deleteModel on a non-existent id returns Left (404)" $
+      withTestEnv $ do
+        resp <- OS3Client.deleteModel (OS3Types.ModelId "bloodhound-nonexistent-model-id")
         liftIO $
           case resp of
             Left _ -> pure ()

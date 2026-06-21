@@ -23,6 +23,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     registerModel,
     registerModelWith,
     deployModel,
+    deleteModel,
     predict,
     knnSearch,
     getMLTask,
@@ -571,6 +572,23 @@ deployModel modelId mReq =
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_deploy"]
     body = maybe (encode (object [])) encode mReq
+
+-- | 'deleteModel' deletes a registered model by id. OpenSearch stores
+-- models as documents in @.plugins-ml-model@, so the response is the
+-- standard document-delete envelope (parsed here as 'IndexedDocument'),
+-- not an 'Acknowledged' ack — identical to 'deleteISMPolicy'. A
+-- deployed model must be undeployed before it can be deleted, otherwise
+-- the server returns an error which surfaces as an 'EsError' under
+-- 'StatusDependant'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/delete-model/>
+deleteModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteModel modelId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
 
 -- | 'predict' invokes a deployed or registered model. The path carries an
 -- @algorithm_name@ (e.g. @kmeans@, @text_embedding@, @remote@) and a

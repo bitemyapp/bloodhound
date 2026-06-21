@@ -27,6 +27,7 @@ module Database.Bloodhound.OpenSearch2.Client
     registerModel,
     registerModelWith,
     deployModel,
+    deleteModel,
     predict,
     warmupNeuralIndex,
     clearNeuralCache,
@@ -337,6 +338,19 @@ deployModel ::
   Maybe DeployModelRequest ->
   m (ParsedEsResponse MLTaskAck)
 deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
+
+-- | 'deleteModel' deletes a registered model by id. OpenSearch stores
+-- models as documents in @.plugins-ml-model@, so the response is the
+-- standard document-delete envelope (parsed here as 'IndexedDocument'),
+-- not an 'Acknowledged' ack — identical to 'deleteISMPolicy'. A
+-- deployed model must be undeployed before it can be deleted, otherwise
+-- the server returns an error which surfaces as an 'EsError'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/delete-model/>
+deleteModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  m (ParsedEsResponse IndexedDocument)
+deleteModel modelId = performBHRequest $ Requests.deleteModel modelId
 
 -- | 'predict' invokes a deployed model. The request body and response are
 -- model-specific, so both are opaque 'Value's.
