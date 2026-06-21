@@ -783,6 +783,41 @@ spec = do
         (resp, _) <- performBHRequest $ keepBHResponse $ flushIndex testIndex
         liftIO $ validateStatus resp 200
 
+    -- Regression guard for bloodhound-04f.2.19: flushIndex used to be
+    -- typed as 'BHRequest StatusDependant ShardResult', but the real
+    -- ES/OS response is the @_shards@ envelope. The old 'ShardResult'
+    -- parser silently decoded every field to 0, hiding real shard
+    -- counts. Asserting @shardTotal >= 1@ here is the minimum check
+    -- that catches the silent-zero regression on a live cluster.
+    it "parses the {_shards: ...} envelope from _flush" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        ShardsResult shardResult <- performBHRequest $ flushIndex testIndex
+        liftIO $ do
+          shardTotal shardResult `shouldSatisfy` (>= 1)
+          shardsFailed shardResult `shouldBe` 0
+
+    -- Mirror of the _flush guard above for 'refreshIndex'. Same parser
+    -- (@FromJSON ShardsResult@), same envelope shape, separate endpoint
+    -- so a regression on either path surfaces independently.
+    it "parses the {_shards: ...} envelope from _refresh" $
+      withTestEnv $ do
+        _ <- createExampleIndex
+        ShardsResult shardResult <- performBHRequest $ refreshIndex testIndex
+        liftIO $ do
+          shardTotal shardResult `shouldSatisfy` (>= 1)
+          shardsFailed shardResult `shouldBe` 0
+
+    -- Pure unit test (no ES round-trip): locks the 'FromJSON ShardsResult'
+    -- decoder against the actual wire shape returned by
+    -- @POST /<index>/_flush@ and @POST /<index>/_refresh@, so the
+    -- silent-zero regression cannot sneak back in without a test failure
+    -- even when no cluster is reachable.
+    it "FromJSON ShardsResult decodes the {_shards: ...} envelope from _flush/_refresh" $ do
+      let payload = BL8.pack "{\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0}}"
+          decoded = decode payload :: Maybe ShardsResult
+      decoded `shouldBe` Just (ShardsResult (ShardResult 2 2 0 0))
+
   describe "Index cache clearing" $ do
     it "returns a successful response upon clearing the cache" $
       withTestEnv $ do
@@ -1483,8 +1518,8 @@ spec = do
                 { fioForce = Just True,
                   fioWaitIfOngoing = Just True
                 }
-        ShardResult {shardsSuccessful = ok} <- performBHRequest $ flushIndexWith opts testIndex
-        liftIO $ ok `shouldSatisfy` (>= 0)
+        ShardsResult shardResult <- performBHRequest $ flushIndexWith opts testIndex
+        liftIO $ shardsSuccessful shardResult `shouldSatisfy` (>= 0)
 
     it "refreshIndexWith accepts expand_wildcards" $
       withTestIndex $ do
@@ -1492,5 +1527,5 @@ spec = do
               defaultRefreshIndexOptions
                 { rfioExpandWildcards = Just (ExpandWildcardsOpen :| [])
                 }
-        ShardResult {shardsSuccessful = ok} <- performBHRequest $ refreshIndexWith opts testIndex
-        liftIO $ ok `shouldSatisfy` (>= 0)
+        ShardsResult shardResult <- performBHRequest $ refreshIndexWith opts testIndex
+        liftIO $ shardsSuccessful shardResult `shouldSatisfy` (>= 0)

@@ -1125,7 +1125,11 @@ createIndexOptionsParams opts =
 -- Equivalent to @'flushIndexWith' 'defaultFlushIndexOptions'@. Use the
 -- @With@ variant to pass @wait_if_ongoing@, @force@, @ignore_unavailable@,
 -- @allow_no_indices@ or @expand_wildcards@.
-flushIndex :: IndexName -> BHRequest StatusDependant ShardResult
+--
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope) because
+-- ES\/OS wraps the shard stats in a top-level @_shards@ key. The inner
+-- 'ShardResult' is reachable via 'srShards'.
+flushIndex :: IndexName -> BHRequest StatusDependant ShardsResult
 flushIndex = flushIndexWith defaultFlushIndexOptions
 
 -- | 'flushIndexWith' is the fully-parameterised form of 'flushIndex'.
@@ -1137,7 +1141,7 @@ flushIndex = flushIndexWith defaultFlushIndexOptions
 flushIndexWith ::
   FlushIndexOptions ->
   IndexName ->
-  BHRequest StatusDependant ShardResult
+  BHRequest StatusDependant ShardsResult
 flushIndexWith opts indexName =
   post endpoint emptyBody
   where
@@ -1148,11 +1152,11 @@ flushIndexWith opts indexName =
 -- | 'clearIndexCache' clears the caches (query, fielddata, request)
 -- for a single index. Wraps @POST \/\<index\>\/_cache\/clear@.
 --
--- Uses 'ShardsResult' (the @{\"_shards\": {...}}@ envelope), not
--- 'ShardResult' like the neighbouring 'flushIndex', because the
--- ES\/OS response wraps the shard stats in a top-level @_shards@
--- key. Only @?fielddata@, @?query@, @?request@ for selective
--- clearing are not yet exposed.
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope), like the
+-- neighbouring 'flushIndex' and 'refreshIndex', because the ES\/OS
+-- response wraps the shard stats in a top-level @_shards@ key. Only
+-- @?fielddata@, @?query@, @?request@ for selective clearing are not yet
+-- exposed.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clearcache.html>
@@ -1395,20 +1399,24 @@ indexExists indexName =
 -- Equivalent to @'refreshIndexWith' 'defaultRefreshIndexOptions'@. Use the
 -- @With@ variant to pass @ignore_unavailable@, @allow_no_indices@,
 -- @expand_wildcards@ or @force@.
-refreshIndex :: IndexName -> BHRequest StatusDependant ShardResult
+--
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope) because
+-- ES\/OS wraps the shard stats in a top-level @_shards@ key. The inner
+-- 'ShardResult' is reachable via 'srShards'.
+refreshIndex :: IndexName -> BHRequest StatusDependant ShardsResult
 refreshIndex = refreshIndexWith defaultRefreshIndexOptions
 
 -- | 'refreshIndexWith' is the fully-parameterised form of 'refreshIndex'.
 -- Every URI parameter accepted by @POST /<index>/_refresh@ is exposed via
--- 'RefreshIndexOptions'; pass 'defaultRefreshIndexOptions' to reproduce
--- the legacy behaviour (no parameters). (@force@ has been a no-op server-side
+-- 'RefreshIndexOptions'; pass 'defaultRefreshIndexOptions' to reproduce the
+-- legacy behaviour (no parameters). (@force@ has been a no-op server-side
 -- since ES 2.1 but is still accepted by every backend.)
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>)
 refreshIndexWith ::
   RefreshIndexOptions ->
   IndexName ->
-  BHRequest StatusDependant ShardResult
+  BHRequest StatusDependant ShardsResult
 refreshIndexWith opts indexName =
   post endpoint emptyBody
   where

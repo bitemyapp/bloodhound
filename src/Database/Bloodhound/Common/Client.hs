@@ -839,22 +839,24 @@ createIndexOptions ::
 createIndexOptions opts indexName = performBHRequest $ Requests.createIndexOptions opts indexName
 
 -- | 'flushIndex' will flush an index given a 'Server' and an 'IndexName'.
-flushIndex :: (MonadBH m) => IndexName -> m ShardResult
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope); reach the
+-- inner counts via 'srShards'.
+flushIndex :: (MonadBH m) => IndexName -> m ShardsResult
 flushIndex indexName = performBHRequest $ Requests.flushIndex indexName
 
 -- | 'flushIndexWith' is the fully-parameterised form of 'flushIndex'.
 -- Pass 'defaultFlushIndexOptions' to reproduce the legacy behaviour.
-flushIndexWith :: (MonadBH m) => FlushIndexOptions -> IndexName -> m ShardResult
+flushIndexWith :: (MonadBH m) => FlushIndexOptions -> IndexName -> m ShardsResult
 flushIndexWith opts indexName = performBHRequest $ Requests.flushIndexWith opts indexName
 
 -- | 'clearIndexCache' clears the caches (query, fielddata, request)
 -- for a single index. Wraps @POST \/\<index\>\/_cache\/clear@.
 --
--- Uses 'ShardsResult' (the @{\"_shards\": {...}}@ envelope), not
--- 'ShardResult' like the neighbouring 'flushIndex', because the
--- ES\/OS response wraps the shard stats in a top-level @_shards@
--- key. Only @?fielddata@, @?query@, @?request@ for selective
--- clearing are not yet exposed.
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope), like the
+-- neighbouring 'flushIndex' and 'refreshIndex', because the ES\/OS
+-- response wraps the shard stats in a top-level @_shards@ key. Only
+-- @?fielddata@, @?query@, @?request@ for selective clearing are not yet
+-- exposed.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clearcache.html>
@@ -1018,12 +1020,15 @@ indexExists indexName = performBHRequest $ Requests.indexExists indexName
 --
 -- >>> _ <- runBH' $ createIndex defaultIndexSettings testIndex
 -- >>> _ <- runBH' $ refreshIndex testIndex
-refreshIndex :: (MonadBH m) => IndexName -> m ShardResult
+--
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope); reach the
+-- inner counts via 'srShards'.
+refreshIndex :: (MonadBH m) => IndexName -> m ShardsResult
 refreshIndex indexName = performBHRequest $ Requests.refreshIndex indexName
 
 -- | 'refreshIndexWith' is the fully-parameterised form of 'refreshIndex'.
 -- Pass 'defaultRefreshIndexOptions' to reproduce the legacy behaviour.
-refreshIndexWith :: (MonadBH m) => RefreshIndexOptions -> IndexName -> m ShardResult
+refreshIndexWith :: (MonadBH m) => RefreshIndexOptions -> IndexName -> m ShardsResult
 refreshIndexWith opts indexName = performBHRequest $ Requests.refreshIndexWith opts indexName
 
 -- | Block until the index becomes available for indexing
