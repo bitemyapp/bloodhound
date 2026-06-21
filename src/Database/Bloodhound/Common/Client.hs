@@ -299,12 +299,6 @@ module Database.Bloodhound.Common.Client
     renderNodeInfoMetric,
     NodeStatsMetric (..),
     renderNodeStatsMetric,
-    NodeInfoOptions (..),
-    NodeStatsOptions (..),
-    NodeInfoMetric (..),
-    NodeStatsMetric (..),
-    defaultNodeInfoOptions,
-    defaultNodeStatsOptions,
 
     -- ** Cluster
     getClusterHealth,
@@ -402,21 +396,10 @@ module Database.Bloodhound.Common.Client
     defaultCountOptions,
     countOptionsParams,
 
-    -- * Rank evaluation
+    -- * Rank Evaluation
     evaluateRank,
+    evaluateRankByIndex,
     evaluateRankWith,
-    RankEvalRequest (..),
-    RankEvalSpec (..),
-    RankEvalRating (..),
-    RankEvalMetric (..),
-    RankEvalMeanReciprocalRankOptions (..),
-    RankEvalDiscountedCumulativeGainOptions (..),
-    RankEvalExpectedReciprocalRankOptions (..),
-    RankEvalPrecisionAtKOptions (..),
-    RankEvalResponse (..),
-    RankEvalSpecResult (..),
-    RankEvalUnratedDoc (..),
-    RankEvalHit (..),
     RankEvalOptions (..),
     defaultRankEvalOptions,
     rankEvalOptionsParams,
@@ -680,12 +663,6 @@ getNodesInfo sel = performBHRequest $ Requests.getNodesInfo sel
 getNodesInfoWith :: (MonadBH m) => NodeSelection -> [NodeInfoMetric] -> m NodesInfo
 getNodesInfoWith sel metrics = performBHRequest $ Requests.getNodesInfoWith sel metrics
 
--- | 'getNodesInfoWith' is the fully-parameterised form of
--- 'getNodesInfo'. See 'Requests.getNodesInfoWith' and
--- 'NodeInfoOptions' for the available parameters.
-getNodesInfoWith :: (MonadBH m) => NodeSelection -> NodeInfoOptions -> m NodesInfo
-getNodesInfoWith sel opts = performBHRequest $ Requests.getNodesInfoWith sel opts
-
 getNodesStats :: (MonadBH m) => NodeSelection -> m NodesStats
 getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 
@@ -695,12 +672,6 @@ getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 -- 'Requests.getNodesStatsWith'.
 getNodesStatsWith :: (MonadBH m) => NodeSelection -> [NodeStatsMetric] -> m NodesStats
 getNodesStatsWith sel metrics = performBHRequest $ Requests.getNodesStatsWith sel metrics
-
--- | 'getNodesStatsWith' is the fully-parameterised form of
--- 'getNodesStats'. See 'Requests.getNodesStatsWith' and
--- 'NodeStatsOptions' for the available parameters.
-getNodesStatsWith :: (MonadBH m) => NodeSelection -> NodeStatsOptions -> m NodesStats
-getNodesStatsWith sel opts = performBHRequest $ Requests.getNodesStatsWith sel opts
 
 -- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
 -- (high-CPU diagnostic). See 'Requests.getNodesHotThreads' for the
@@ -1846,33 +1817,27 @@ countAll q = performBHRequest $ Requests.countAll q
 
 -- | 'evaluateRank' is the 'MonadBH' runner for
 -- 'Database.Bloodhound.Common.Requests.evaluateRank'. See that
--- function for the underlying semantics and the
--- @POST \/{index}\\/_rank_eval@ shape.
---
--- Note: the bead spec called for
--- @evaluateRank :: MonadBH m => RankEvalRequest -> m RankEvalResponse@
--- (no 'IndexName'). The ES\/OS @_rank_eval@ API requires
--- @\/<index>@ in the URL, so the 'IndexName' argument is mandatory.
--- Use 'evaluateRankWith' with 'Nothing' for the @_all@ form.
-evaluateRank ::
-  (MonadBH m) =>
-  IndexName ->
-  RankEvalRequest ->
-  m RankEvalResponse
-evaluateRank indexName req =
-  performBHRequest $ Requests.evaluateRank indexName req
+-- function for the request-shape details.
+evaluateRank :: (MonadBH m) => RankEvalRequest -> m RankEvalResponse
+evaluateRank = performBHRequest . Requests.evaluateRank
+
+-- | 'evaluateRankByIndex' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.evaluateRankByIndex'.
+evaluateRankByIndex ::
+  (MonadBH m) => IndexName -> RankEvalRequest -> m RankEvalResponse
+evaluateRankByIndex indexName =
+  performBHRequest . Requests.evaluateRankByIndex indexName
 
 -- | 'evaluateRankWith' is the 'MonadBH' runner for
--- 'Database.Bloodhound.Common.Requests.evaluateRankWith'. See that
--- function for the index-list and 'RankEvalOptions' semantics.
+-- 'Database.Bloodhound.Common.Requests.evaluateRankWith'.
 evaluateRankWith ::
   (MonadBH m) =>
   Maybe [IndexName] ->
   RankEvalOptions ->
   RankEvalRequest ->
   m RankEvalResponse
-evaluateRankWith mIndices opts req =
-  performBHRequest $ Requests.evaluateRankWith mIndices opts req
+evaluateRankWith mIndices opts body =
+  performBHRequest $ Requests.evaluateRankWith mIndices opts body
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Pass 'Nothing' to call @POST /_analyze@ with

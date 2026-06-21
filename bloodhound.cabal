@@ -96,10 +96,10 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Regexp
       Database.Bloodhound.Internal.Versions.Common.Types.Query.SimpleQueryString
-      Database.Bloodhound.Internal.Versions.Common.Types.Query.Wildcard
-      Database.Bloodhound.Internal.Versions.Common.Types.RankEval
+       Database.Bloodhound.Internal.Versions.Common.Types.Query.Wildcard
       Database.Bloodhound.Internal.Versions.Common.Types.Knn
       Database.Bloodhound.Internal.Versions.Common.Types.OpType
+      Database.Bloodhound.Internal.Versions.Common.Types.RankEval
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
       Database.Bloodhound.Internal.Versions.Common.Types.Refresh
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever

@@ -286,8 +286,9 @@ module Database.Bloodhound.Common.Requests
     countByIndexWith,
     countAll,
 
-    -- * Rank evaluation
+    -- * Rank Evaluation
     evaluateRank,
+    evaluateRankByIndex,
     evaluateRankWith,
 
     -- * Analyze
@@ -671,77 +672,76 @@ getNodesInfo :: NodeSelection -> BHRequest StatusDependant NodesInfo
 getNodesInfo sel = getNodesInfoWith sel []
 
 -- | 'getNodesInfoWith' is the fully-parameterised form of
--- 'getNodesInfo'. 'NodeInfoOptions' carries the @/{metrics}@ path
--- segment and the @master_timeout@ query parameter.
+-- 'getNodesInfo'. The @metrics@ argument is a list of 'NodeInfoMetric'
+-- filters (@jvm@, @os@, @thread_pool@, ...) that narrow the response
+-- payload; the metric names are rendered as a single comma-joined path
+-- segment appended to the request, matching the ES\/OS wire format
+-- @GET /_nodes\/{nodeIds}\/{metrics}@. An empty list reproduces
+-- 'getNodesInfo' byte-for-byte (no metric segment emitted).
 --
--- Passing 'defaultNodeInfoOptions' yields a request byte-for-byte
--- identical to 'getNodesInfo'.
---
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>)
+-- See 'NodeInfoMetric' for the enumerated metric set, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>
+-- (or the OpenSearch equivalent) for the full list of accepted metrics.
 getNodesInfoWith ::
   NodeSelection ->
-  NodeInfoOptions ->
+  [NodeInfoMetric] ->
   BHRequest StatusDependant NodesInfo
-getNodesInfoWith sel opts =
-  get $ mkEndpoint endpointParts `withQueries` queries
+getNodesInfoWith sel metrics =
+  get path
   where
-    endpointParts =
-      ["_nodes", selectionSeg]
-        <> case nioMetrics opts of
-          Just ms
-            | not (null ms) ->
-                ["info", T.intercalate "," (renderNodeInfoMetric <$> ms)]
-          _ -> []
+    path = case metricsSeg of
+      Just ms -> ["_nodes", selectionSeg, ms]
+      Nothing -> ["_nodes", selectionSeg]
     selectionSeg = nodeSelectionSeg sel
-    queries =
-      catMaybes
-        [ ("master_timeout",) . Just . renderDuration <$> nioMasterTimeout opts
-        ]
-    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    metricsSeg =
+      case metrics of
+        [] -> Nothing
+        xs -> Just (T.intercalate "," (renderNodeInfoMetric <$> xs))
 
 getNodesStats :: NodeSelection -> BHRequest StatusDependant NodesStats
-getNodesStats sel = getNodesStatsWith sel defaultNodeStatsOptions
+getNodesStats sel = getNodesStatsWith sel []
 
 -- | 'getNodesStatsWith' is the fully-parameterised form of
--- 'getNodesStats'. 'NodeStatsOptions' carries the @/{metrics}@ path
--- segment and the @master_timeout@ query parameter.
+-- 'getNodesStats'. The @metrics@ argument is a list of 'NodeStatsMetric'
+-- filters (@jvm@, @fs@, @breakers@, ...) that narrow the response
+-- payload; the metric names are rendered as a single comma-joined path
+-- segment appended after @stats@, matching the ES\/OS wire format
+-- @GET /_nodes\/{nodeIds}\/stats\/{metrics}@. An empty list reproduces
+-- 'getNodesStats' byte-for-byte (no metric segment emitted).
 --
--- Passing 'defaultNodeStatsOptions' yields a request byte-for-byte
--- identical to 'getNodesStats'.
---
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>)
+-- See 'NodeStatsMetric' for the enumerated metric set, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>
+-- (or the OpenSearch equivalent) for the full list of accepted metrics.
 getNodesStatsWith ::
   NodeSelection ->
-  NodeStatsOptions ->
+  [NodeStatsMetric] ->
   BHRequest StatusDependant NodesStats
-getNodesStatsWith sel opts =
-  get $ mkEndpoint endpointParts `withQueries` queries
+getNodesStatsWith sel metrics =
+  get path
   where
-    endpointParts =
-      ["_nodes", selectionSeg, "stats"]
-        <> case nsoMetrics opts of
-          Just ms
-            | not (null ms) ->
-                [T.intercalate "," (renderNodeStatsMetric <$> ms)]
-          _ -> []
+    path = case metricsSeg of
+      Just ms -> ["_nodes", selectionSeg, "stats", ms]
+      Nothing -> ["_nodes", selectionSeg, "stats"]
     selectionSeg = nodeSelectionSeg sel
-    queries =
-      catMaybes
-        [ ("master_timeout",) . Just . renderDuration <$> nsoMasterTimeout opts
-        ]
-    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    metricsSeg =
+      case metrics of
+        [] -> Nothing
+        xs -> Just (T.intercalate "," (renderNodeStatsMetric <$> xs))
 
--- | Render the URL segment for a 'NodeSelection'. Shared by the info,
--- stats, and (single-selector) hot_threads endpoints.
+-- | 'nodeSelectionSeg' renders a 'NodeSelection' as the single path
+-- segment ES\/OS use to identify nodes in @_nodes@, @_cluster@, and
+-- related endpoints: @_local@ for 'LocalNode', @_all@ for 'AllNodes',
+-- or a comma-joined list of selector renderings for 'NodeList'.
 nodeSelectionSeg :: NodeSelection -> Text
 nodeSelectionSeg sel = case sel of
   LocalNode -> "_local"
   NodeList (l :| ls) -> T.intercalate "," (nodeSelectorSeg <$> (l : ls))
   AllNodes -> "_all"
 
--- | Render the URL segment for a single 'NodeSelector'. Used by
--- 'nodeSelectionSeg' and by 'getNodesHotThreads' (which takes a
--- 'Maybe 'NodeSelector'' rather than a 'NodeSelection').
+-- | 'nodeSelectorSeg' renders a single 'NodeSelector' as it appears in
+-- a comma-joined 'NodeList' path segment. Pattern matches the
+-- individual 'NodeSelector' forms (by name, full id, host, or
+-- attribute).
 nodeSelectorSeg :: NodeSelector -> Text
 nodeSelectorSeg (NodeByName (NodeName n)) = n
 nodeSelectorSeg (NodeByFullNodeId (FullNodeId i)) = i
@@ -3008,49 +3008,65 @@ countByIndexWith mIndices opts q =
 countAll :: CountQuery -> BHRequest StatusDependant CountResponse
 countAll q = countByIndexWith Nothing defaultCountOptions q
 
--- | 'evaluateRankWith' is the fully-parameterised form of
--- 'evaluateRank'. Every URI parameter accepted by
--- @\/{index}\\/_rank_eval@ is exposed via 'RankEvalOptions'. The
--- index argument selects the request path:
+-- $rankEvalOverview
 --
---   * 'Nothing' or @'Just' []@ — @POST \/_all\\/_rank_eval@ (the
---     server expands @_all@ against every index on the cluster).
+-- The @_rank_eval@ endpoints evaluate the quality of ranked search
+-- results against a set of known relevance ratings. They are shared
+-- verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
+-- (1.x\/2.x\/3.x).
+--
+--   * <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES docs>
+--   * <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch docs>
+
+-- | 'evaluateRank' runs a rank-evaluation request against every index
+-- on the cluster. Wraps @POST /_rank_eval@ with
+-- 'defaultRankEvalOptions'. Pass a 'RankEvalMetric' via the
+-- 'RankEvalRequest' to override the server default (mean reciprocal
+-- rank with @k=20@); pass URI parameters via 'evaluateRankWith', and
+-- scope to a single index (or a comma-joined list) via
+-- 'evaluateRankByIndex'.
+evaluateRank ::
+  RankEvalRequest ->
+  BHRequest StatusDependant RankEvalResponse
+evaluateRank = evaluateRankWith Nothing defaultRankEvalOptions
+
+-- | 'evaluateRankByIndex' is the single-index form of 'evaluateRank'.
+-- Maps to @POST \/{index}\\/_rank_eval@. Use 'evaluateRankWith' to
+-- target multiple comma-joined indices or to forward URI parameters
+-- (@search_type@, @allow_no_indices@, @expand_wildcards@,
+-- @ignore_unavailable@).
+evaluateRankByIndex ::
+  IndexName ->
+  RankEvalRequest ->
+  BHRequest StatusDependant RankEvalResponse
+evaluateRankByIndex indexName = evaluateRankWith (Just [indexName]) defaultRankEvalOptions
+
+-- | 'evaluateRankWith' is the fully-parameterised form of
+-- 'evaluateRank'. The index argument selects the request path:
+--
+--   * 'Nothing' or @'Just' []@ — @POST /_rank_eval@, evaluates across
+--     every index on the cluster (this is also what 'evaluateRank'
+--     does).
 --   * @'Just' [i]@ — @POST \/{i}\\/_rank_eval@, equivalent to
---     'evaluateRank'.
+--     'evaluateRankByIndex'.
 --   * @'Just' (i : is)@ — @POST \/{i,is...}\\/_rank_eval@, with the
 --     index names joined by commas; the server expands wildcard
 --     patterns and honours 'reoExpandWildcards'.
---
--- Doc: <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html>
--- and <https://docs.opensearch.org/latest/api-reference/rank-eval/>.
 evaluateRankWith ::
   Maybe [IndexName] ->
   RankEvalOptions ->
   RankEvalRequest ->
   BHRequest StatusDependant RankEvalResponse
-evaluateRankWith mIndices opts req =
-  post @StatusDependant endpoint (encode req)
+evaluateRankWith mIndices opts body =
+  post @StatusDependant endpoint (encode body)
   where
     endpoint = path `withQueries` rankEvalOptionsParams opts
     path =
       case mIndices of
-        Nothing -> ["_all", "_rank_eval"]
-        Just [] -> ["_all", "_rank_eval"]
+        Nothing -> ["_rank_eval"]
+        Just [] -> ["_rank_eval"]
         Just (first : rest) ->
           [T.intercalate "," (map unIndexName (first : rest)), "_rank_eval"]
-
--- | 'evaluateRank' evaluates the quality of ranked search results
--- against the rated 'RankEvalSpec's carried in the
--- 'RankEvalRequest'. Maps to @POST \/{index}\\/_rank_eval@. It is
--- 'evaluateRankWith' with the index pinned to a single 'IndexName'
--- and 'defaultRankEvalOptions'; pass URI parameters by calling
--- 'evaluateRankWith' directly.
-evaluateRank ::
-  IndexName ->
-  RankEvalRequest ->
-  BHRequest StatusDependant RankEvalResponse
-evaluateRank indexName req =
-  evaluateRankWith (Just [indexName]) defaultRankEvalOptions req
 
 -- | 'getFieldCaps' returns the capabilities of fields (searchable,
 -- aggregatable, type, contributing indices) across the given indices

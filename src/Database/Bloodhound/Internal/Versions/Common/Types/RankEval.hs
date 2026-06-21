@@ -10,27 +10,33 @@
 -- Stability : provisional
 -- Portability : GHC
 --
--- Types for the @POST \/{index}\\/_rank_eval@ endpoint, shared
--- verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
--- (1.x\/2.x\/3.x). See
+-- Types for the @POST \/{index}\\/_rank_eval@ and @POST /_rank_eval@
+-- endpoints, shared verbatim by Elasticsearch (7.x\/8.x\/9.x) and
+-- OpenSearch (1.x\/2.x\/3.x). See
 --
 --   * <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES _rank_eval docs>
---   * <https://docs.opensearch.org/latest/api-reference/rank-eval/ OpenSearch _rank_eval docs>
+--   * <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch _rank_eval docs>
 module Database.Bloodhound.Internal.Versions.Common.Types.RankEval
   ( -- * Request body
     RankEvalRequest (..),
-    RankEvalSpec (..),
-    RankEvalRating (..),
-    RankEvalMetric (..),
-    RankEvalMeanReciprocalRankOptions (..),
-    RankEvalDiscountedCumulativeGainOptions (..),
-    RankEvalExpectedReciprocalRankOptions (..),
-    RankEvalPrecisionAtKOptions (..),
+    RankEvalRequestItem (..),
+    DocumentRating (..),
+    UnratedDoc (..),
 
-    -- * Response body
+    -- * Metric specification
+    RankEvalMetric (..),
+    MeanReciprocalRankConfig (..),
+    PrecisionConfig (..),
+    RecallConfig (..),
+    ExpectedReciprocalRankConfig (..),
+    defaultMeanReciprocalRankConfig,
+    defaultPrecisionConfig,
+    defaultRecallConfig,
+    defaultExpectedReciprocalRankConfig,
+
+    -- * Response
     RankEvalResponse (..),
-    RankEvalSpecResult (..),
-    RankEvalUnratedDoc (..),
+    RankEvalDetail (..),
     RankEvalHit (..),
 
     -- * URI parameters
@@ -39,288 +45,591 @@ module Database.Bloodhound.Internal.Versions.Common.Types.RankEval
     rankEvalOptionsParams,
 
     -- * Optics
-    rankEvalRequestRequestsLens,
-    rankEvalRequestMetricLens,
-    rankEvalRequestMaxConcurrentSearchesLens,
-    rankEvalSpecIdLens,
-    rankEvalSpecRequestLens,
-    rankEvalSpecRatingsLens,
-    rankEvalSpecSummaryFieldsLens,
-    rankEvalSpecIgnoreUnlabeledLens,
-    rankEvalRatingIndexLens,
-    rankEvalRatingDocIdLens,
-    rankEvalRatingRatingLens,
-    rankEvalMetricMeanReciprocalRankKLens,
-    rankEvalMetricMeanReciprocalRankRelevantRatingThresholdLens,
-    rankEvalMetricMeanReciprocalRankIgnoreUnlabeledLens,
-    rankEvalMetricDiscountedCumulativeGainNormalizeLens,
-    rankEvalMetricDiscountedCumulativeGainIgnoreUnlabeledLens,
-    rankEvalMetricExpectedReciprocalRankMaximumRelevanceLens,
-    rankEvalMetricExpectedReciprocalRankKLens,
-    rankEvalMetricExpectedReciprocalRankIgnoreUnlabeledLens,
-    rankEvalMetricPrecisionAtKRelevantRatingThresholdLens,
-    rankEvalMetricPrecisionAtKIgnoreUnlabeledLens,
-    rankEvalResponseMetricScoreLens,
-    rankEvalResponseDetailsLens,
-    rankEvalResponseFailuresLens,
-    rankEvalSpecResultMetricScoreLens,
-    rankEvalSpecResultUnratedDocsLens,
-    rankEvalSpecResultHitsLens,
-    rankEvalSpecResultMetricDetailsLens,
-    rankEvalUnratedDocIndexLens,
-    rankEvalUnratedDocDocIdLens,
-    rankEvalHitHitLens,
-    rankEvalHitRatingLens,
+    rerRequestsLens,
+    rerMetricLens,
+    rerMaxConcurrentSearchesLens,
+    reiIdLens,
+    reiRequestLens,
+    reiRatingsLens,
+    reiTemplateIdLens,
+    reiParamsLens,
+    reiSummaryFieldsLens,
+    reiIgnoreUnlabeledLens,
+    drIndexLens,
+    drIdLens,
+    drRatingLens,
+    drPassthroughLens,
+    rerResponseScoreLens,
+    rerResponseShardsLens,
+    rerResponseDetailsLens,
+    rerResponseFailuresLens,
+    redMetricScoreLens,
+    redUnratedDocsLens,
+    redHitsLens,
+    redMetricDetailsLens,
+    rehIndexLens,
+    rehIdLens,
+    rehScoreLens,
+    rehRatingLens,
+    mrrcKLens,
+    pcKLens,
+    pcRelevantRatingThresholdLens,
+    pcIgnoreUnlabeledLens,
+    rcKLens,
+    rcRelevantRatingThresholdLens,
+    errecKLens,
+    errecMaximumRelevanceLens,
+    udIndexLens,
+    udIdLens,
+    reoSearchTypeLens,
     reoAllowNoIndicesLens,
     reoExpandWildcardsLens,
     reoIgnoreUnavailableLens,
-    reoSearchTypeLens,
   )
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as X
-import Data.Aeson.Types (Parser, typeMismatch)
-import qualified Data.Foldable as F
+import Data.Aeson.KeyMap (KeyMap)
 import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
-import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation (Hit)
+import Database.Bloodhound.Internal.Utils.Imports
+  ( Lens',
+    Parser,
+    lens,
+    omitNulls,
+    typeMismatch,
+  )
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
   ( ExpandWildcards,
     expandWildcardsText,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
-  ( DocId,
+  ( DocId (..),
     FieldName,
     IndexName,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes
+  ( ShardResult (..),
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
   ( Search,
     SearchType (..),
   )
-import Numeric.Natural
-import Optics.Lens
 
--- | Top-level body of a @_rank_eval@ request. Carries the rated
--- search 'RankEvalSpec's (at least one), the 'RankEvalMetric' used
--- to score each spec, and an optional @max_concurrent_searches@
--- cap. URI-level parameters (@allow_no_indices@,
--- @expand_wildcards@, @ignore_unavailable@, @search_type@) live on
--- 'RankEvalOptions' and are rendered into the query string by
--- 'rankEvalOptionsParams'.
+-- | Top-level request body for @_rank_eval@. Carries the list of
+-- 'RankEvalRequestItem's to evaluate, an optional 'RankEvalMetric'
+-- (defaults server-side to mean reciprocal rank when 'Nothing'), and
+-- an optional @max_concurrent_searches@ cap.
+--
+-- /Backend note/: Elasticsearch defaults 'rerMetric' to mean
+-- reciprocal rank with @k=20@ when it is 'Nothing'. OpenSearch
+-- instead rejects the request with @Required [metric]@ — always set
+-- 'rerMetric' explicitly if the request may run against an
+-- OpenSearch backend.
 data RankEvalRequest = RankEvalRequest
-  { rerRequests :: NonEmpty RankEvalSpec,
-    rerMetric :: RankEvalMetric,
-    -- | Cap on the number of concurrently executed per-spec searches
-    -- the server may run. The server default is defined in terms of
-    -- the number of search threads and number of 'RankEvalSpec'
-    -- entries; see the ES docs. 'Nothing' means "use the server
-    -- default".
-    rerMaxConcurrentSearches :: Maybe Natural
+  { rerRequests :: [RankEvalRequestItem],
+    -- | When 'Nothing', the server applies its default
+    -- (mean_reciprocal_rank with @k=20@). When @'Just' m@, the chosen
+    -- metric is serialised under its server-recognised key.
+    rerMetric :: Maybe RankEvalMetric,
+    -- | Maximum number of concurrent sub-requests the coordinator
+    -- will fan out. The server default is @1@; raising it trades
+    -- throughput for resource pressure. Forwarded as
+    -- @max_concurrent_searches@.
+    rerMaxConcurrentSearches :: Maybe Int
   }
   deriving stock (Eq, Show)
 
 instance ToJSON RankEvalRequest where
   toJSON RankEvalRequest {..} =
-    omitNulls
-      [ "requests" .= toList rerRequests,
-        "metric" .= rerMetric,
-        "max_concurrent_searches" .= rerMaxConcurrentSearches
-      ]
+    omitNulls $
+      catMaybes
+        [ Just ("requests" .= rerRequests),
+          ("metric" .=) <$> rerMetric,
+          ("max_concurrent_searches" .=) <$> rerMaxConcurrentSearches
+        ]
 
--- | A single rated search evaluation: the 'Search' body to send, the
--- rated documents relevant to it, and optional knobs. The 'resId' is
--- echoed back as a key in 'rersDetails' on the response, so callers
--- can correlate results back to the spec.
---
--- The embedded 'resRequest' is a full 'Search' body — the server
--- accepts the same shape as @\/_search@. For the common case of a
--- bare query, wrap a 'Query' via @'mkSearch' ('Just' query) 'Nothing'@.
-data RankEvalSpec = RankEvalSpec
-  { resId :: Text,
-    resRequest :: Search,
-    resRatings :: [RankEvalRating],
+-- Note: no 'FromJSON RankEvalRequest' instance. The server does not
+-- echo the request back, and 'Search' has no 'FromJSON' instance
+-- anyway. Test the encoding by inspecting 'encode' output directly.
+
+rerRequestsLens :: Lens' RankEvalRequest [RankEvalRequestItem]
+rerRequestsLens = lens rerRequests (\x y -> x {rerRequests = y})
+
+rerMetricLens :: Lens' RankEvalRequest (Maybe RankEvalMetric)
+rerMetricLens = lens rerMetric (\x y -> x {rerMetric = y})
+
+rerMaxConcurrentSearchesLens :: Lens' RankEvalRequest (Maybe Int)
+rerMaxConcurrentSearchesLens = lens rerMaxConcurrentSearches (\x y -> x {rerMaxConcurrentSearches = y})
+
+-- | A single ranked-search evaluation item. The server runs the
+-- 'reiRequest' 'Search' body, compares the top @k@ returned documents
+-- against the 'reiRatings' list, and scores the result with the
+-- request-level 'RankEvalMetric'.
+data RankEvalRequestItem = RankEvalRequestItem
+  { -- | Caller-chosen identifier; surfaces as a key in
+    -- 'rerResponseDetails' so each item's score can be correlated
+    -- back. Must be unique within a single 'RankEvalRequest'.
+    reiId :: Text,
+    -- | The search body to evaluate. Treated as a regular
+    -- @POST \/{index}\\/_search@ body, so callers can build it with
+    -- 'mkSearch' (or any of its helpers) and let the server execute
+    -- it as-is. The @size@ of the 'Search' controls how many hits
+    -- are scored against the ratings.
+    reiRequest :: Search,
+    -- | Known relevance judgements: documents in the target index
+    -- with a numerical @rating@ (the higher the more relevant).
+    -- Metrics interpret the scale differently — see
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html#rank-eval-metric-spec the metric spec docs>.
+    reiRatings :: [DocumentRating],
+    -- | Optional stored search template id. When set, 'reiRequest'
+    -- is ignored and 'reiParams' is fed to the template instead.
+    reiTemplateId :: Maybe Text,
+    -- | Parameters to render the template referenced by
+    -- 'reiTemplateId'. Ignored unless 'reiTemplateId' is set.
+    reiParams :: Maybe Object,
     -- | Optional list of stored fields to include in each hit so the
-    -- caller can inspect them in 'rerHits'. Renders
+    -- caller can inspect them in 'redHits'. Renders
     -- @summary_fields@. 'Nothing' is omitted entirely (the server
     -- default is @[]@).
-    resSummaryFields :: Maybe [FieldName],
-    -- | Drop documents from this spec that have no entry in
-    -- 'resRatings' before computing the metric. Renders
+    reiSummaryFields :: Maybe [FieldName],
+    -- | Drop documents from this item that have no entry in
+    -- 'reiRatings' before computing the metric. Renders
     -- @ignore_unlabeled@. Can also be set on the metric itself (see
-    -- e.g. 'mrrcIgnoreUnlabeled'); the spec-level value takes
+    -- e.g. 'pcIgnoreUnlabeled'); the item-level value takes
     -- precedence when both are set.
-    resIgnoreUnlabeled :: Maybe Bool
+    reiIgnoreUnlabeled :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalSpec where
-  toJSON RankEvalSpec {..} =
-    omitNulls
-      [ "id" .= resId,
-        "request" .= resRequest,
-        "ratings" .= resRatings,
-        "summary_fields" .= resSummaryFields,
-        "ignore_unlabeled" .= resIgnoreUnlabeled
-      ]
+instance ToJSON RankEvalRequestItem where
+  toJSON RankEvalRequestItem {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("id" .= reiId),
+          Just ("request" .= reiRequest),
+          Just ("ratings" .= reiRatings),
+          ("template_id" .=) <$> reiTemplateId,
+          ("params" .=) <$> reiParams,
+          ("summary_fields" .=) <$> reiSummaryFields,
+          ("ignore_unlabeled" .=) <$> reiIgnoreUnlabeled
+        ]
 
--- | A single document rating for a 'RankEvalSpec'. The rating is
--- typed as 'Double' to admit fractional ratings (both ES and OS
--- accept any non-negative number); the threshold above which a
--- document counts as "relevant" is governed by the metric (see
--- e.g. 'mrrcRelevantRatingThreshold').
-data RankEvalRating = RankEvalRating
-  { rrrIndex :: IndexName,
-    rrrDocId :: DocId,
-    rrrRating :: Double
+-- Note: no 'FromJSON RankEvalRequestItem' — see 'RankEvalRequest'.
+
+reiIdLens :: Lens' RankEvalRequestItem Text
+reiIdLens = lens reiId (\x y -> x {reiId = y})
+
+reiRequestLens :: Lens' RankEvalRequestItem Search
+reiRequestLens = lens reiRequest (\x y -> x {reiRequest = y})
+
+reiRatingsLens :: Lens' RankEvalRequestItem [DocumentRating]
+reiRatingsLens = lens reiRatings (\x y -> x {reiRatings = y})
+
+reiTemplateIdLens :: Lens' RankEvalRequestItem (Maybe Text)
+reiTemplateIdLens = lens reiTemplateId (\x y -> x {reiTemplateId = y})
+
+reiParamsLens :: Lens' RankEvalRequestItem (Maybe Object)
+reiParamsLens = lens reiParams (\x y -> x {reiParams = y})
+
+reiSummaryFieldsLens :: Lens' RankEvalRequestItem (Maybe [FieldName])
+reiSummaryFieldsLens = lens reiSummaryFields (\x y -> x {reiSummaryFields = y})
+
+reiIgnoreUnlabeledLens :: Lens' RankEvalRequestItem (Maybe Bool)
+reiIgnoreUnlabeledLens = lens reiIgnoreUnlabeled (\x y -> x {reiIgnoreUnlabeled = y})
+
+-- | A known relevance judgement for a document. Encoded with the
+-- @_index@\/@_id@\/@rating@ keys the server expects; an optional
+-- @passthrough@ object is forwarded verbatim and surfaces on the
+-- matching 'RankEvalHit' so callers can attach domain-specific
+-- metadata (category, query intent, ...).
+data DocumentRating = DocumentRating
+  { drIndex :: IndexName,
+    drId :: DocId,
+    -- | Numerical relevance rating. Higher = more relevant; the
+    -- server does not enforce a scale, but most metrics interpret
+    -- @rating >= 1@ as relevant and @rating = 0@ as irrelevant.
+    -- Typed as 'Double' to admit fractional ratings (both ES and OS
+    -- accept any non-negative number); the threshold above which a
+    -- document counts as "relevant" is governed by the metric (see
+    -- e.g. 'pcRelevantRatingThreshold').
+    drRating :: Double,
+    drPassthrough :: Maybe Object
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalRating where
-  toJSON RankEvalRating {..} =
-    object
-      [ "_index" .= rrrIndex,
-        "_id" .= rrrDocId,
-        "rating" .= rrrRating
-      ]
+instance ToJSON DocumentRating where
+  toJSON DocumentRating {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("_index" .= drIndex),
+          Just ("_id" .= drId),
+          Just ("rating" .= drRating),
+          ("passthrough" .=) <$> drPassthrough
+        ]
 
--- | The evaluation metric to apply. Each constructor wraps the
--- parameter record for one of the four documented metrics; its
--- 'ToJSON' renders the single-key wrapping object the server
--- expects (e.g. @{"mean_reciprocal_rank": {...}}@).
+instance FromJSON DocumentRating where
+  parseJSON = withObject "DocumentRating" $ \o ->
+    DocumentRating
+      <$> o
+        .: "_index"
+      <*> o
+        .: "_id"
+      <*> o
+        .: "rating"
+      <*> o
+        .:? "passthrough"
+
+drIndexLens :: Lens' DocumentRating IndexName
+drIndexLens = lens drIndex (\x y -> x {drIndex = y})
+
+drIdLens :: Lens' DocumentRating DocId
+drIdLens = lens drId (\x y -> x {drId = y})
+
+drRatingLens :: Lens' DocumentRating Double
+drRatingLens = lens drRating (\x y -> x {drRating = y})
+
+drPassthroughLens :: Lens' DocumentRating (Maybe Object)
+drPassthroughLens = lens drPassthrough (\x y -> x {drPassthrough = y})
+
+-- | A document returned by the search but absent from the ratings
+-- list. Surfaces under 'redUnratedDocs' so callers can identify
+-- documents they may want to label.
+data UnratedDoc = UnratedDoc
+  { udIndex :: IndexName,
+    udId :: DocId
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON UnratedDoc where
+  parseJSON = withObject "UnratedDoc" $ \o ->
+    UnratedDoc
+      <$> o
+        .: "_index"
+      <*> o
+        .: "_id"
+
+udIndexLens :: Lens' UnratedDoc IndexName
+udIndexLens = lens udIndex (\x y -> x {udIndex = y})
+
+udIdLens :: Lens' UnratedDoc DocId
+udIdLens = lens udId (\x y -> x {udId = y})
+
+-- | The relevance metric used to score the evaluation. Each
+-- constructor is encoded under its server-recognised key —
+-- e.g. 'RankEvalPrecision' becomes
+-- @{"precision": { ... }}@. When the field is omitted entirely
+-- ('rerMetric' = 'Nothing') the server defaults to mean reciprocal
+-- rank with @k=20@.
+--
+-- The 'RankEvalDCG' and 'RankEvalNDCG' constructors take no
+-- configuration — both metrics are parameterless on the server side.
 data RankEvalMetric
-  = RankEvalMeanReciprocalRank RankEvalMeanReciprocalRankOptions
-  | RankEvalDiscountedCumulativeGain RankEvalDiscountedCumulativeGainOptions
-  | RankEvalExpectedReciprocalRank RankEvalExpectedReciprocalRankOptions
-  | RankEvalPrecisionAtK RankEvalPrecisionAtKOptions
+  = RankEvalMeanReciprocalRank MeanReciprocalRankConfig
+  | RankEvalPrecision PrecisionConfig
+  | RankEvalRecall RecallConfig
+  | RankEvalDCG
+  | RankEvalNDCG
+  | RankEvalExpectedReciprocalRank ExpectedReciprocalRankConfig
   deriving stock (Eq, Show)
 
 instance ToJSON RankEvalMetric where
-  toJSON (RankEvalMeanReciprocalRank opts) =
-    object ["mean_reciprocal_rank" .= opts]
-  toJSON (RankEvalDiscountedCumulativeGain opts) =
-    object ["dcg" .= opts]
-  toJSON (RankEvalExpectedReciprocalRank opts) =
-    object ["expected_reciprocal_rank" .= opts]
-  toJSON (RankEvalPrecisionAtK opts) =
-    object ["precision_at_k" .= opts]
+  toJSON m = object [pair]
+    where
+      pair = case m of
+        RankEvalMeanReciprocalRank cfg -> "mean_reciprocal_rank" .= cfg
+        RankEvalPrecision cfg -> "precision" .= cfg
+        RankEvalRecall cfg -> "recall" .= cfg
+        RankEvalDCG -> "dcg" .= object []
+        RankEvalNDCG -> "ndcg" .= object []
+        RankEvalExpectedReciprocalRank cfg -> "expected_reciprocal_rank" .= cfg
 
--- | @mean_reciprocal_rank@ metric. See
--- <https://en.wikipedia.org/wiki/Mean_reciprocal_rank>.
-data RankEvalMeanReciprocalRankOptions = RankEvalMeanReciprocalRankOptions
-  { mrrcK :: Maybe Natural,
-    mrrcRelevantRatingThreshold :: Maybe Double,
-    mrrcIgnoreUnlabeled :: Maybe Bool
+instance FromJSON RankEvalMetric where
+  parseJSON = withObject "RankEvalMetric" $ \o -> do
+    -- Exactly one metric key is expected per the ES spec. Pick the
+    -- first recognised one; unknown keys are ignored so a server-side
+    -- extension does not cause a hard failure (it falls through to an
+    -- 'empty' which the caller surfaces as a parse error).
+    let tryKey :: Key -> Parser (Maybe RankEvalMetric)
+        tryKey k
+          | k == "mean_reciprocal_rank" = fmap (fmap RankEvalMeanReciprocalRank) (o .:? k)
+          | k == "precision" = fmap (fmap RankEvalPrecision) (o .:? k)
+          | k == "recall" = fmap (fmap RankEvalRecall) (o .:? k)
+          | k == "dcg" = presentAs RankEvalDCG
+          | k == "ndcg" = presentAs RankEvalNDCG
+          | k == "expected_reciprocal_rank" = fmap (fmap RankEvalExpectedReciprocalRank) (o .:? k)
+          | otherwise = pure Nothing
+          where
+            -- @dcg@ and @ndcg@ carry no configuration; only key
+            -- presence matters. Parse as 'Value' to disambiguate the
+            -- 'FromJSON a0' constraint.
+            presentAs metric = do
+              mv <- (o .:? k) :: Parser (Maybe Value)
+              pure $ case mv of
+                Just _ -> Just metric
+                Nothing -> Nothing
+    ms <-
+      traverse
+        tryKey
+        [ "mean_reciprocal_rank",
+          "precision",
+          "recall",
+          "dcg",
+          "ndcg",
+          "expected_reciprocal_rank"
+        ]
+    case catMaybes ms of
+      (x : _) -> pure x
+      [] -> fail "RankEvalMetric: no recognised metric key found"
+
+-- | Configuration for 'RankEvalMeanReciprocalRank'. The server
+-- default for a missing 'mrrcK' is @20@.
+data MeanReciprocalRankConfig = MeanReciprocalRankConfig
+  { mrrcK :: Maybe Int
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalMeanReciprocalRankOptions where
-  toJSON RankEvalMeanReciprocalRankOptions {..} =
-    omitNulls
-      [ "k" .= mrrcK,
-        "relevant_rating_threshold" .= mrrcRelevantRatingThreshold,
-        "ignore_unlabeled" .= mrrcIgnoreUnlabeled
-      ]
+instance ToJSON MeanReciprocalRankConfig where
+  toJSON MeanReciprocalRankConfig {..} =
+    omitNulls $ catMaybes [("k" .=) <$> mrrcK]
 
--- | @dcg@ (Discounted Cumulative Gain) metric.
-data RankEvalDiscountedCumulativeGainOptions = RankEvalDiscountedCumulativeGainOptions
-  { dcgcNormalize :: Maybe Bool,
-    dcgcIgnoreUnlabeled :: Maybe Bool
+instance FromJSON MeanReciprocalRankConfig where
+  parseJSON = withObject "MeanReciprocalRankConfig" $ \o ->
+    MeanReciprocalRankConfig <$> o .:? "k"
+
+defaultMeanReciprocalRankConfig :: MeanReciprocalRankConfig
+defaultMeanReciprocalRankConfig = MeanReciprocalRankConfig {mrrcK = Nothing}
+
+mrrcKLens :: Lens' MeanReciprocalRankConfig (Maybe Int)
+mrrcKLens = lens mrrcK (\x y -> x {mrrcK = y})
+
+-- | Configuration for 'RankEvalPrecision'.
+data PrecisionConfig = PrecisionConfig
+  { -- | Number of top hits to score. Required server-side; we model
+    -- it as 'Maybe' to allow 'defaultPrecisionConfig' to omit it,
+    -- but callers should set it before sending.
+    pcK :: Maybe Int,
+    -- | Rating threshold above which a document is considered
+    -- relevant. Defaults to @1@ server-side.
+    pcRelevantRatingThreshold :: Maybe Int,
+    -- | When @True@, documents without a rating are treated as
+    -- irrelevant rather than skipped. Defaults to @false@.
+    pcIgnoreUnlabeled :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalDiscountedCumulativeGainOptions where
-  toJSON RankEvalDiscountedCumulativeGainOptions {..} =
-    omitNulls
-      [ "normalize" .= dcgcNormalize,
-        "ignore_unlabeled" .= dcgcIgnoreUnlabeled
-      ]
+instance ToJSON PrecisionConfig where
+  toJSON PrecisionConfig {..} =
+    omitNulls $
+      catMaybes
+        [ ("k" .=) <$> pcK,
+          ("relevant_rating_threshold" .=) <$> pcRelevantRatingThreshold,
+          ("ignore_unlabeled" .=) <$> pcIgnoreUnlabeled
+        ]
 
--- | @expected_reciprocal_rank@ (ERR) metric. The
--- 'errcMaximumRelevance' field is required by the ES\/OS API and is
--- therefore not 'Maybe'-typed.
-data RankEvalExpectedReciprocalRankOptions = RankEvalExpectedReciprocalRankOptions
-  { errcMaximumRelevance :: Double,
-    errcK :: Maybe Natural,
-    errcIgnoreUnlabeled :: Maybe Bool
+instance FromJSON PrecisionConfig where
+  parseJSON = withObject "PrecisionConfig" $ \o ->
+    PrecisionConfig
+      <$> o
+        .:? "k"
+      <*> o
+        .:? "relevant_rating_threshold"
+      <*> o
+        .:? "ignore_unlabeled"
+
+defaultPrecisionConfig :: PrecisionConfig
+defaultPrecisionConfig =
+  PrecisionConfig
+    { pcK = Nothing,
+      pcRelevantRatingThreshold = Nothing,
+      pcIgnoreUnlabeled = Nothing
+    }
+
+pcKLens :: Lens' PrecisionConfig (Maybe Int)
+pcKLens = lens pcK (\x y -> x {pcK = y})
+
+pcRelevantRatingThresholdLens :: Lens' PrecisionConfig (Maybe Int)
+pcRelevantRatingThresholdLens =
+  lens pcRelevantRatingThreshold (\x y -> x {pcRelevantRatingThreshold = y})
+
+pcIgnoreUnlabeledLens :: Lens' PrecisionConfig (Maybe Bool)
+pcIgnoreUnlabeledLens = lens pcIgnoreUnlabeled (\x y -> x {pcIgnoreUnlabeled = y})
+
+-- | Configuration for 'RankEvalRecall'. Like 'PrecisionConfig' but
+-- without @ignore_unlabeled@.
+data RecallConfig = RecallConfig
+  { rcK :: Maybe Int,
+    rcRelevantRatingThreshold :: Maybe Int
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalExpectedReciprocalRankOptions where
-  toJSON RankEvalExpectedReciprocalRankOptions {..} =
-    omitNulls
-      [ "maximum_relevance" .= errcMaximumRelevance,
-        "k" .= errcK,
-        "ignore_unlabeled" .= errcIgnoreUnlabeled
-      ]
+instance ToJSON RecallConfig where
+  toJSON RecallConfig {..} =
+    omitNulls $
+      catMaybes
+        [ ("k" .=) <$> rcK,
+          ("relevant_rating_threshold" .=) <$> rcRelevantRatingThreshold
+        ]
 
--- | @precision_at_k@ metric.
-data RankEvalPrecisionAtKOptions = RankEvalPrecisionAtKOptions
-  { pakcRelevantRatingThreshold :: Maybe Double,
-    pakcIgnoreUnlabeled :: Maybe Bool
+instance FromJSON RecallConfig where
+  parseJSON = withObject "RecallConfig" $ \o ->
+    RecallConfig
+      <$> o
+        .:? "k"
+      <*> o
+        .:? "relevant_rating_threshold"
+
+defaultRecallConfig :: RecallConfig
+defaultRecallConfig =
+  RecallConfig {rcK = Nothing, rcRelevantRatingThreshold = Nothing}
+
+rcKLens :: Lens' RecallConfig (Maybe Int)
+rcKLens = lens rcK (\x y -> x {rcK = y})
+
+rcRelevantRatingThresholdLens :: Lens' RecallConfig (Maybe Int)
+rcRelevantRatingThresholdLens =
+  lens rcRelevantRatingThreshold (\x y -> x {rcRelevantRatingThreshold = y})
+
+-- | Configuration for 'RankEvalExpectedReciprocalRank'. Both fields
+-- are required server-side; modelled as 'Maybe' so the default record
+-- can omit them, callers should set them before sending.
+data ExpectedReciprocalRankConfig = ExpectedReciprocalRankConfig
+  { -- | Number of top hits to score.
+    errecK :: Maybe Int,
+    -- | Highest possible relevance rating. Used to interpolate
+    -- gain for ranks beyond the rated set.
+    errecMaximumRelevance :: Maybe Int
   }
   deriving stock (Eq, Show)
 
-instance ToJSON RankEvalPrecisionAtKOptions where
-  toJSON RankEvalPrecisionAtKOptions {..} =
-    omitNulls
-      [ "relevant_rating_threshold" .= pakcRelevantRatingThreshold,
-        "ignore_unlabeled" .= pakcIgnoreUnlabeled
-      ]
+instance ToJSON ExpectedReciprocalRankConfig where
+  toJSON ExpectedReciprocalRankConfig {..} =
+    omitNulls $
+      catMaybes
+        [ ("k" .=) <$> errecK,
+          ("maximum_relevance" .=) <$> errecMaximumRelevance
+        ]
 
--- | Top-level response of @_rank_eval@. The overall score is in
--- 'rersMetricScore', and 'rersDetails' maps each spec id back to its
--- per-spec 'RankEvalSpecResult'. 'rersFailures' carries any shard
--- failures the server reports (typically empty on a successful
--- call).
+instance FromJSON ExpectedReciprocalRankConfig where
+  parseJSON = withObject "ExpectedReciprocalRankConfig" $ \o ->
+    ExpectedReciprocalRankConfig
+      <$> o
+        .:? "k"
+      <*> o
+        .:? "maximum_relevance"
+
+defaultExpectedReciprocalRankConfig :: ExpectedReciprocalRankConfig
+defaultExpectedReciprocalRankConfig =
+  ExpectedReciprocalRankConfig
+    { errecK = Nothing,
+      errecMaximumRelevance = Nothing
+    }
+
+errecKLens :: Lens' ExpectedReciprocalRankConfig (Maybe Int)
+errecKLens = lens errecK (\x y -> x {errecK = y})
+
+errecMaximumRelevanceLens :: Lens' ExpectedReciprocalRankConfig (Maybe Int)
+errecMaximumRelevanceLens =
+  lens errecMaximumRelevance (\x y -> x {errecMaximumRelevance = y})
+
+-- | Top-level response wrapper. The overall score aggregates the
+-- per-request metric scores; 'rerResponseDetails' breaks it down per
+-- 'reiId' and 'rerResponseFailures' carries per-item errors.
+--
+-- /Backend note/: Elasticsearch and OpenSearch disagree on two
+-- fields. ES returns the overall score as @rank_eval_score@ and a
+-- @_shards@ block; OpenSearch returns @metric_score@ and no
+-- @_shards@. The 'FromJSON' instance tolerates both: it tries the ES
+-- key first and falls back to the OS key, and treats a missing
+-- @_shards@ as @ShardResult 0 0 0 0@ so callers that don't care
+-- about shard counts can ignore the backend difference. Per-item
+-- 'RankEvalHit' is similarly tolerant — ES sends @_index\/_id\/_score@
+-- at the top level of each hit, OS nests them under a @hit@ key, and
+-- the parser accepts either.
 data RankEvalResponse = RankEvalResponse
-  { rersMetricScore :: Double,
-    rersDetails :: Map Text RankEvalSpecResult,
-    rersFailures :: [Value]
+  { rerResponseScore :: Double,
+    rerResponseShards :: ShardResult,
+    rerResponseDetails :: Map Text RankEvalDetail,
+    -- | Per-item errors keyed by 'reiId'. Empty on a fully successful
+    -- request. Each value is opaque (the server shape is
+    -- version-specific); decode it downstream if needed.
+    rerResponseFailures :: Map Text Value
   }
   deriving stock (Eq, Show)
 
 instance FromJSON RankEvalResponse where
   parseJSON = withObject "RankEvalResponse" $ \o -> do
-    score <- o .: "metric_score"
-    details <- o .:? "details" .!= mempty
-    mFailures <- o .:? "failures"
-    failures <- parseFailures mFailures
-    pure $ RankEvalResponse score details failures
+    -- ES calls the top-level score @rank_eval_score@; OpenSearch
+    -- calls it @metric_score@. Try both before failing. OS may
+    -- also encode the score as the JSON string @"NaN"@ when the
+    -- metric cannot be computed (e.g. when the only rated request
+    -- failed); the @parseScore@ fallback below accepts the literal
+    -- and surfaces Haskell's @NaN@ so the caller can inspect
+    -- 'rerResponseFailures' for the cause. (The ES branch
+    -- type-inferences as @Maybe Double@ from @.:?@, so the
+    -- @"NaN"@-tolerance only kicks in on the OS fallback — which
+    -- is the only backend observed to emit it.)
+    let parseScore v =
+          case v of
+            Number n -> pure (realToFrac n)
+            String "NaN" -> pure (0 / 0)
+            other -> typeMismatch "score (Number or \"NaN\")" other
+    score <-
+      (o .:? "rank_eval_score")
+        >>= maybe (o .: "metric_score" >>= parseScore) pure
+    -- ES returns a @_shards@ block; OpenSearch does not. Default to
+    -- an empty 'ShardResult' when absent so callers that don't need
+    -- shard counts can ignore the backend difference.
+    shards <- o .:? "_shards" .!= emptyShardResult
+    RankEvalResponse score shards
+      <$> o
+        .:? "details"
+        .!= M.empty
+      <*> o
+        .:? "failures"
+        .!= M.empty
     where
-      -- Some ES\/OS versions return an empty JSON object (@{}@)
-      -- for @failures@ when there are none; others return an empty
-      -- array. Accept both and normalise to a list of raw aeson
-      -- values; a non-empty response is always an array.
-      parseFailures :: Maybe Value -> Parser [Value]
-      parseFailures Nothing = pure []
-      parseFailures (Just (Object km))
-        | X.null km = pure []
-        | otherwise =
-            typeMismatch "failures (Array or empty Object)" (Object km)
-      parseFailures (Just (Array xs)) = pure (F.toList xs)
-      parseFailures (Just other) =
-        typeMismatch "failures (Array or empty Object)" other
+      emptyShardResult = ShardResult 0 0 0 0
 
--- | Per-spec result. 'rerMetricDetails' carries the
--- metric-specific breakdown (shape varies per metric; the ES docs
--- describe it as "free-form"), so it is left as an aeson 'Object'
--- for the caller to inspect.
-data RankEvalSpecResult = RankEvalSpecResult
-  { rerMetricScore :: Double,
-    rerUnratedDocs :: [RankEvalUnratedDoc],
-    rerHits :: [RankEvalHit],
-    rerMetricDetails :: Maybe Object
+rerResponseScoreLens :: Lens' RankEvalResponse Double
+rerResponseScoreLens = lens rerResponseScore (\x y -> x {rerResponseScore = y})
+
+rerResponseShardsLens :: Lens' RankEvalResponse ShardResult
+rerResponseShardsLens =
+  lens rerResponseShards (\x y -> x {rerResponseShards = y})
+
+rerResponseDetailsLens :: Lens' RankEvalResponse (Map Text RankEvalDetail)
+rerResponseDetailsLens =
+  lens rerResponseDetails (\x y -> x {rerResponseDetails = y})
+
+rerResponseFailuresLens :: Lens' RankEvalResponse (Map Text Value)
+rerResponseFailuresLens =
+  lens rerResponseFailures (\x y -> x {rerResponseFailures = y})
+
+-- | Per-item evaluation breakdown, keyed by 'reiId' in
+-- 'rerResponseDetails'.
+data RankEvalDetail = RankEvalDetail
+  { redMetricScore :: Double,
+    -- | Documents the search returned that have no rating. Useful
+    -- for finding candidates to label.
+    redUnratedDocs :: [UnratedDoc],
+    -- | The hits the search returned, each annotated with the
+    -- rating used for scoring (or 'Nothing' for an unrated doc).
+    redHits :: [RankEvalHit],
+    -- | Metric-specific breakdown (e.g. for precision:
+    -- @relevant_docs_retrieved@ and @docs_retrieved@). Returned
+    -- verbatim — the shape is metric-dependent.
+    redMetricDetails :: KeyMap Value
   }
   deriving stock (Eq, Show)
 
-instance FromJSON RankEvalSpecResult where
-  parseJSON = withObject "RankEvalSpecResult" $ \o ->
-    RankEvalSpecResult
+instance FromJSON RankEvalDetail where
+  parseJSON = withObject "RankEvalDetail" $ \o ->
+    RankEvalDetail
       <$> o
         .: "metric_score"
       <*> o
@@ -331,229 +640,102 @@ instance FromJSON RankEvalSpecResult where
         .!= []
       <*> o
         .:? "metric_details"
+        .!= mempty
 
--- | A document that the search returned but the spec's 'resRatings'
--- did not label.
-data RankEvalUnratedDoc = RankEvalUnratedDoc
-  { rudIndex :: IndexName,
-    rudDocId :: DocId
-  }
-  deriving stock (Eq, Show)
+redMetricScoreLens :: Lens' RankEvalDetail Double
+redMetricScoreLens = lens redMetricScore (\x y -> x {redMetricScore = y})
 
-instance FromJSON RankEvalUnratedDoc where
-  parseJSON = withObject "RankEvalUnratedDoc" $ \o ->
-    RankEvalUnratedDoc
-      <$> o
-        .: "_index"
-      <*> o
-        .: "_id"
+redUnratedDocsLens :: Lens' RankEvalDetail [UnratedDoc]
+redUnratedDocsLens = lens redUnratedDocs (\x y -> x {redUnratedDocs = y})
 
--- | A hit returned by a spec's search, paired with the rating the
--- spec assigned to that document (or 'Nothing' if the document was
--- unrated). The 'rhhHit' is a polymorphic 'Hit' over an aeson
--- 'Value' so callers can decode the @_source@ lazily into whatever
--- shape they indexed.
+redHitsLens :: Lens' RankEvalDetail [RankEvalHit]
+redHitsLens = lens redHits (\x y -> x {redHits = y})
+
+redMetricDetailsLens :: Lens' RankEvalDetail (KeyMap Value)
+redMetricDetailsLens = lens redMetricDetails (\x y -> x {redMetricDetails = y})
+
+-- | A single hit within a 'RankEvalDetail'. Carries the document
+-- coordinates, the score the search assigned it, and the rating
+-- applied during evaluation (or 'Nothing' for an unrated doc —
+-- matches 'redUnratedDocs').
 data RankEvalHit = RankEvalHit
-  { rhhHit :: Hit Value,
-    rhhRating :: Maybe Double
+  { rehIndex :: IndexName,
+    rehId :: DocId,
+    -- | Search-time score. Mirrors 'SearchResult' scoring semantics
+    -- — null\/0 does not imply a lack of match.
+    rehScore :: Maybe Double,
+    -- | Rating applied during evaluation. 'Nothing' when the hit was
+    -- not in the 'reiRatings' list (also surfaces in
+    -- 'redUnratedDocs').
+    rehRating :: Maybe Int
   }
   deriving stock (Eq, Show)
 
 instance FromJSON RankEvalHit where
-  parseJSON = withObject "RankEvalHit" $ \o ->
+  parseJSON = withObject "RankEvalHit" $ \o -> do
+    -- Elasticsearch flattens @_index\/_id\/_score@ to the top level
+    -- of each hit object. OpenSearch nests them under a @hit@ key.
+    -- Resolve the inner object once, then read fields off it.
+    inner <- maybe (pure o) (withObject "RankEvalHit.hit" pure) =<< o .:? "hit"
+    -- @rating@ always lives at the outer level on both backends.
+    rating <- o .:? "rating"
     RankEvalHit
-      <$> o
-        .: "hit"
-      <*> o
-        .:? "rating"
+      <$> inner
+        .: "_index"
+      <*> inner
+        .: "_id"
+      <*> inner
+        .:? "_score"
+      <*> pure rating
 
--- | URI parameters accepted by @/<index>/_rank_eval@. Each field
--- maps 1:1 to a query-string parameter of the rank_eval endpoint
--- (see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html>).
--- The server also accepts @allow_no_indices@,
--- @expand_wildcards@, @ignore_unavailable@ and @search_type@ in the
--- request body; the URI form is the conventional one.
+rehIndexLens :: Lens' RankEvalHit IndexName
+rehIndexLens = lens rehIndex (\x y -> x {rehIndex = y})
+
+rehIdLens :: Lens' RankEvalHit DocId
+rehIdLens = lens rehId (\x y -> x {rehId = y})
+
+rehScoreLens :: Lens' RankEvalHit (Maybe Double)
+rehScoreLens = lens rehScore (\x y -> x {rehScore = y})
+
+rehRatingLens :: Lens' RankEvalHit (Maybe Int)
+rehRatingLens = lens rehRating (\x y -> x {rehRating = y})
+
+-- | URI parameters accepted by @_rank_eval@ and @/{index}\\/_rank_eval@.
+-- Each field maps 1:1 to a query-string parameter of the endpoint
+-- (see the
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES docs>
+-- and the
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch docs>).
 data RankEvalOptions = RankEvalOptions
-  { reoAllowNoIndices :: Maybe Bool,
+  { -- | Override the server-default 'SearchType'. The parameter is
+    -- omitted when set to 'SearchTypeQueryThenFetch' (the server
+    -- default), mirroring 'searchOptionsParams'.
+    reoSearchType :: SearchType,
+    reoAllowNoIndices :: Maybe Bool,
     reoExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
-    reoIgnoreUnavailable :: Maybe Bool,
-    reoSearchType :: Maybe SearchType
+    reoIgnoreUnavailable :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
--- | 'RankEvalOptions' with every parameter set to 'Nothing'. Produces
--- no query string, so a call made with this value is byte-identical
--- to a parameterless call.
+-- | 'RankEvalOptions' with every parameter set to its
+-- server-default. Produces no query string, so a call made with this
+-- value is byte-identical to a parameterless call.
 defaultRankEvalOptions :: RankEvalOptions
 defaultRankEvalOptions =
   RankEvalOptions
-    { reoAllowNoIndices = Nothing,
+    { reoSearchType = SearchTypeQueryThenFetch,
+      reoAllowNoIndices = Nothing,
       reoExpandWildcards = Nothing,
-      reoIgnoreUnavailable = Nothing,
-      reoSearchType = Nothing
+      reoIgnoreUnavailable = Nothing
     }
 
--- | Render 'RankEvalOptions' as a list of @(key, value)@ pairs
--- suitable for 'withQueries'. 'Nothing' fields are omitted, so
--- 'defaultRankEvalOptions' produces an empty list. The order is
--- stable but unspecified; treat it as a set when comparing.
-rankEvalOptionsParams :: RankEvalOptions -> [(Text, Maybe Text)]
-rankEvalOptionsParams opts =
-  catMaybes
-    [ boolParam "allow_no_indices" <$> reoAllowNoIndices opts,
-      ("expand_wildcards",) . Just . renderExpandWildcards <$> reoExpandWildcards opts,
-      boolParam "ignore_unavailable" <$> reoIgnoreUnavailable opts,
-      ("search_type",) . Just . searchTypeText <$> reoSearchType opts
-    ]
-  where
-    boolParam k b = (k, Just (boolQP b))
-    boolQP True = "true"
-    boolQP False = "false"
-    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
-    searchTypeText SearchTypeQueryThenFetch = "query_then_fetch"
-    searchTypeText SearchTypeDfsQueryThenFetch = "dfs_query_then_fetch"
-
--- Lenses
-
-rankEvalRequestRequestsLens :: Lens' RankEvalRequest (NonEmpty RankEvalSpec)
-rankEvalRequestRequestsLens = lens rerRequests (\x y -> x {rerRequests = y})
-
-rankEvalRequestMetricLens :: Lens' RankEvalRequest RankEvalMetric
-rankEvalRequestMetricLens = lens rerMetric (\x y -> x {rerMetric = y})
-
-rankEvalRequestMaxConcurrentSearchesLens :: Lens' RankEvalRequest (Maybe Natural)
-rankEvalRequestMaxConcurrentSearchesLens =
-  lens rerMaxConcurrentSearches (\x y -> x {rerMaxConcurrentSearches = y})
-
-rankEvalSpecIdLens :: Lens' RankEvalSpec Text
-rankEvalSpecIdLens = lens resId (\x y -> x {resId = y})
-
-rankEvalSpecRequestLens :: Lens' RankEvalSpec Search
-rankEvalSpecRequestLens = lens resRequest (\x y -> x {resRequest = y})
-
-rankEvalSpecRatingsLens :: Lens' RankEvalSpec [RankEvalRating]
-rankEvalSpecRatingsLens = lens resRatings (\x y -> x {resRatings = y})
-
-rankEvalSpecSummaryFieldsLens :: Lens' RankEvalSpec (Maybe [FieldName])
-rankEvalSpecSummaryFieldsLens =
-  lens resSummaryFields (\x y -> x {resSummaryFields = y})
-
-rankEvalSpecIgnoreUnlabeledLens :: Lens' RankEvalSpec (Maybe Bool)
-rankEvalSpecIgnoreUnlabeledLens =
-  lens resIgnoreUnlabeled (\x y -> x {resIgnoreUnlabeled = y})
-
-rankEvalRatingIndexLens :: Lens' RankEvalRating IndexName
-rankEvalRatingIndexLens = lens rrrIndex (\x y -> x {rrrIndex = y})
-
-rankEvalRatingDocIdLens :: Lens' RankEvalRating DocId
-rankEvalRatingDocIdLens = lens rrrDocId (\x y -> x {rrrDocId = y})
-
-rankEvalRatingRatingLens :: Lens' RankEvalRating Double
-rankEvalRatingRatingLens = lens rrrRating (\x y -> x {rrrRating = y})
-
-rankEvalMetricMeanReciprocalRankKLens ::
-  Lens' RankEvalMeanReciprocalRankOptions (Maybe Natural)
-rankEvalMetricMeanReciprocalRankKLens =
-  lens mrrcK (\x y -> x {mrrcK = y})
-
-rankEvalMetricMeanReciprocalRankRelevantRatingThresholdLens ::
-  Lens' RankEvalMeanReciprocalRankOptions (Maybe Double)
-rankEvalMetricMeanReciprocalRankRelevantRatingThresholdLens =
-  lens mrrcRelevantRatingThreshold (\x y -> x {mrrcRelevantRatingThreshold = y})
-
-rankEvalMetricMeanReciprocalRankIgnoreUnlabeledLens ::
-  Lens' RankEvalMeanReciprocalRankOptions (Maybe Bool)
-rankEvalMetricMeanReciprocalRankIgnoreUnlabeledLens =
-  lens mrrcIgnoreUnlabeled (\x y -> x {mrrcIgnoreUnlabeled = y})
-
-rankEvalMetricDiscountedCumulativeGainNormalizeLens ::
-  Lens' RankEvalDiscountedCumulativeGainOptions (Maybe Bool)
-rankEvalMetricDiscountedCumulativeGainNormalizeLens =
-  lens dcgcNormalize (\x y -> x {dcgcNormalize = y})
-
-rankEvalMetricDiscountedCumulativeGainIgnoreUnlabeledLens ::
-  Lens' RankEvalDiscountedCumulativeGainOptions (Maybe Bool)
-rankEvalMetricDiscountedCumulativeGainIgnoreUnlabeledLens =
-  lens dcgcIgnoreUnlabeled (\x y -> x {dcgcIgnoreUnlabeled = y})
-
-rankEvalMetricExpectedReciprocalRankMaximumRelevanceLens ::
-  Lens' RankEvalExpectedReciprocalRankOptions Double
-rankEvalMetricExpectedReciprocalRankMaximumRelevanceLens =
-  lens errcMaximumRelevance (\x y -> x {errcMaximumRelevance = y})
-
-rankEvalMetricExpectedReciprocalRankKLens ::
-  Lens' RankEvalExpectedReciprocalRankOptions (Maybe Natural)
-rankEvalMetricExpectedReciprocalRankKLens =
-  lens errcK (\x y -> x {errcK = y})
-
-rankEvalMetricExpectedReciprocalRankIgnoreUnlabeledLens ::
-  Lens' RankEvalExpectedReciprocalRankOptions (Maybe Bool)
-rankEvalMetricExpectedReciprocalRankIgnoreUnlabeledLens =
-  lens errcIgnoreUnlabeled (\x y -> x {errcIgnoreUnlabeled = y})
-
-rankEvalMetricPrecisionAtKRelevantRatingThresholdLens ::
-  Lens' RankEvalPrecisionAtKOptions (Maybe Double)
-rankEvalMetricPrecisionAtKRelevantRatingThresholdLens =
-  lens pakcRelevantRatingThreshold (\x y -> x {pakcRelevantRatingThreshold = y})
-
-rankEvalMetricPrecisionAtKIgnoreUnlabeledLens ::
-  Lens' RankEvalPrecisionAtKOptions (Maybe Bool)
-rankEvalMetricPrecisionAtKIgnoreUnlabeledLens =
-  lens pakcIgnoreUnlabeled (\x y -> x {pakcIgnoreUnlabeled = y})
-
-rankEvalResponseMetricScoreLens :: Lens' RankEvalResponse Double
-rankEvalResponseMetricScoreLens =
-  lens rersMetricScore (\x y -> x {rersMetricScore = y})
-
-rankEvalResponseDetailsLens ::
-  Lens' RankEvalResponse (Map Text RankEvalSpecResult)
-rankEvalResponseDetailsLens =
-  lens rersDetails (\x y -> x {rersDetails = y})
-
-rankEvalResponseFailuresLens :: Lens' RankEvalResponse [Value]
-rankEvalResponseFailuresLens =
-  lens rersFailures (\x y -> x {rersFailures = y})
-
-rankEvalSpecResultMetricScoreLens :: Lens' RankEvalSpecResult Double
-rankEvalSpecResultMetricScoreLens =
-  lens rerMetricScore (\x y -> x {rerMetricScore = y})
-
-rankEvalSpecResultUnratedDocsLens ::
-  Lens' RankEvalSpecResult [RankEvalUnratedDoc]
-rankEvalSpecResultUnratedDocsLens =
-  lens rerUnratedDocs (\x y -> x {rerUnratedDocs = y})
-
-rankEvalSpecResultHitsLens ::
-  Lens' RankEvalSpecResult [RankEvalHit]
-rankEvalSpecResultHitsLens =
-  lens rerHits (\x y -> x {rerHits = y})
-
-rankEvalSpecResultMetricDetailsLens ::
-  Lens' RankEvalSpecResult (Maybe Object)
-rankEvalSpecResultMetricDetailsLens =
-  lens rerMetricDetails (\x y -> x {rerMetricDetails = y})
-
-rankEvalUnratedDocIndexLens :: Lens' RankEvalUnratedDoc IndexName
-rankEvalUnratedDocIndexLens =
-  lens rudIndex (\x y -> x {rudIndex = y})
-
-rankEvalUnratedDocDocIdLens :: Lens' RankEvalUnratedDoc DocId
-rankEvalUnratedDocDocIdLens =
-  lens rudDocId (\x y -> x {rudDocId = y})
-
-rankEvalHitHitLens :: Lens' RankEvalHit (Hit Value)
-rankEvalHitHitLens = lens rhhHit (\x y -> x {rhhHit = y})
-
-rankEvalHitRatingLens :: Lens' RankEvalHit (Maybe Double)
-rankEvalHitRatingLens = lens rhhRating (\x y -> x {rhhRating = y})
+reoSearchTypeLens :: Lens' RankEvalOptions SearchType
+reoSearchTypeLens = lens reoSearchType (\x y -> x {reoSearchType = y})
 
 reoAllowNoIndicesLens :: Lens' RankEvalOptions (Maybe Bool)
-reoAllowNoIndicesLens =
-  lens reoAllowNoIndices (\x y -> x {reoAllowNoIndices = y})
+reoAllowNoIndicesLens = lens reoAllowNoIndices (\x y -> x {reoAllowNoIndices = y})
 
-reoExpandWildcardsLens ::
-  Lens' RankEvalOptions (Maybe (NonEmpty ExpandWildcards))
+reoExpandWildcardsLens :: Lens' RankEvalOptions (Maybe (NonEmpty ExpandWildcards))
 reoExpandWildcardsLens =
   lens reoExpandWildcards (\x y -> x {reoExpandWildcards = y})
 
@@ -561,6 +743,27 @@ reoIgnoreUnavailableLens :: Lens' RankEvalOptions (Maybe Bool)
 reoIgnoreUnavailableLens =
   lens reoIgnoreUnavailable (\x y -> x {reoIgnoreUnavailable = y})
 
-reoSearchTypeLens :: Lens' RankEvalOptions (Maybe SearchType)
-reoSearchTypeLens =
-  lens reoSearchType (\x y -> x {reoSearchType = y})
+-- | Render 'RankEvalOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultRankEvalOptions' produces an empty list. The @search_type@
+-- parameter is only emitted when it differs from
+-- 'SearchTypeQueryThenFetch' (the server default). Order of the
+-- returned list is stable but /unspecified/ — callers should treat
+-- it as a set; the underlying 'withQueries' is order-insensitive.
+rankEvalOptionsParams :: RankEvalOptions -> [(Text, Maybe Text)]
+rankEvalOptionsParams RankEvalOptions {..} =
+  stParam
+    <> catMaybes
+      [ boolParam "allow_no_indices" <$> reoAllowNoIndices,
+        ("expand_wildcards",) . Just . renderExpandWildcards <$> reoExpandWildcards,
+        boolParam "ignore_unavailable" <$> reoIgnoreUnavailable
+      ]
+  where
+    stParam
+      | reoSearchType == SearchTypeDfsQueryThenFetch =
+          [("search_type", Just "dfs_query_then_fetch")]
+      | otherwise = []
+    boolParam k b = (k, Just (boolQP b))
+    boolQP True = "true"
+    boolQP False = "false"
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList

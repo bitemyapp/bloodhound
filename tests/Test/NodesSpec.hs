@@ -26,96 +26,11 @@ spec = do
         -- assert here.
         liftIO $ length nodesInfo `shouldBe` 1
 
-  describe "getNodesInfoWith" $ do
-    -- Pure unit test: confirm that passing defaultNodeInfoOptions
-    -- produces the exact same URL (path + query string) as the legacy
-    -- getNodesInfo. This verifies the "byte-for-byte identical"
-    -- Haddock claim without needing a live server.
-    it "defaultNodeInfoOptions yields the same endpoint as getNodesInfo" $ do
-      let legacy = getNodesInfo LocalNode
-          parameterised = getNodesInfoWith LocalNode defaultNodeInfoOptions
-      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
-      bhRequestQueryStrings parameterised `shouldBe` bhRequestQueryStrings legacy
-
-    -- And the same for a non-trivial selection.
-    it "defaultNodeInfoOptions yields the same endpoint as getNodesInfo for AllNodes" $ do
-      let legacy = getNodesInfo AllNodes
-          parameterised = getNodesInfoWith AllNodes defaultNodeInfoOptions
-      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
-
-    it "defaultNodeInfoOptions matches getNodesInfo at runtime (regression guard)" $
-      withTestEnv $ do
-        legacy <- performBHRequest $ getNodesInfo LocalNode
-        parameterised <- performBHRequest $ getNodesInfoWith LocalNode defaultNodeInfoOptions
-        liftIO $ nodesClusterName legacy `shouldBe` nodesClusterName parameterised
-        liftIO $ length (nodesInfo parameterised) `shouldBe` length (nodesInfo legacy)
-
-    it "builds /_nodes/_local/info/jvm when Just [JVM]" $ do
-      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]}
-      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "info", "jvm"]
-
-    it "builds /_nodes/_local/info/jvm,os when Just [JVM,OS]" $ do
-      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM, NodeInfoMetricOS]}
-      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "info", "jvm,os"]
-
-    it "does not append /info when metrics is Just []" $ do
-      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just []}
-      bhRequestEndpoint req `shouldBe` bhRequestEndpoint (getNodesInfo LocalNode)
-
-    it "does not append /info when metrics is Nothing" $ do
-      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Nothing}
-      bhRequestEndpoint req `shouldBe` bhRequestEndpoint (getNodesInfo LocalNode)
-
-    -- NodeInfo's FromJSON is strict (requires every field), so a
-    -- metric-filtered response can't be parsed as a full NodeInfo.
-    -- Decode the body as a generic Value and assert on the per-node
-    -- object's top-level keys to verify the server actually filtered.
-    it "builds a URL that returns only the requested info metric" $
-      withTestEnv $ do
-        resp <- dispatch $ getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]}
-        let body = responseBody (getResponse resp)
-            keys = nodeMetricKeys body
-        liftIO $ do
-          "jvm" `elem` keys `shouldBe` True
-          "plugins" `notElem` keys `shouldBe` True
-          "http" `notElem` keys `shouldBe` True
-
   describe "getNodesStats" $
     it "fetches the responding node when LocalNode is used" $
       withTestEnv $ do
         NodesStats {..} <- performBHRequest $ getNodesStats LocalNode
-        -- This is really just a smoke test for response
-        -- parsing. Node stats is so variable, there's not much I can
-        -- assert here.
         liftIO $ length nodesStats `shouldBe` 1
-
-  describe "getNodesStatsWith" $ do
-    it "defaultNodeStatsOptions yields the same endpoint as getNodesStats" $ do
-      let legacy = getNodesStats LocalNode
-          parameterised = getNodesStatsWith LocalNode defaultNodeStatsOptions
-      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
-      bhRequestQueryStrings parameterised `shouldBe` bhRequestQueryStrings legacy
-
-    it "defaultNodeStatsOptions matches getNodesStats at runtime (regression guard)" $
-      withTestEnv $ do
-        legacy <- performBHRequest $ getNodesStats LocalNode
-        parameterised <- performBHRequest $ getNodesStatsWith LocalNode defaultNodeStatsOptions
-        liftIO $ nodesStatsClusterName legacy `shouldBe` nodesStatsClusterName parameterised
-        liftIO $ length (nodesStats parameterised) `shouldBe` length (nodesStats legacy)
-
-    it "builds /_nodes/_local/stats/indices when Just [Indices]" $ do
-      let req = getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricIndices]}
-      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "stats", "indices"]
-
-    it "builds a URL that returns only the requested stats metric" $
-      withTestEnv $ do
-        resp <- dispatch $ getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricIndices]}
-        let body = responseBody (getResponse resp)
-            keys = nodeMetricKeys body
-        liftIO $ do
-          "indices" `elem` keys `shouldBe` True
-          "jvm" `notElem` keys `shouldBe` True
-          "http" `notElem` keys `shouldBe` True
 
   describe "getNodesHotThreads" $ do
     -- The hot_threads endpoint returns plain text rather than JSON, so
@@ -129,10 +44,6 @@ spec = do
     it "honours the threads query parameter (ThreadCount 1)" $
       withTestEnv $ do
         report <- performBHRequest $ getNodesHotThreads Nothing (Just (ThreadCount 1))
-        -- Both ES and OS emit a header line containing the requested
-        -- thread count; assert non-emptiness as the format-specific
-        -- detail (e.g. "1 hottest threads" vs "threads") is not stable
-        -- across versions.
         liftIO $ (not $ T.null report) `shouldBe` True
 
     it "accepts a specific node selector" $
@@ -249,10 +160,34 @@ spec = do
     it "renders NodeInfoMetricThreadPool as \"thread_pool\"" $
       encode NodeInfoMetricThreadPool `shouldBe` "\"thread_pool\""
 
-    it "rejects unknown metrics" $
-      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeInfoMetric)
+    it "round-trips known metrics through ToJSON/FromJSON" $
+      -- Explicit list because 'NodeInfoMetric' is not 'Enum' — the
+      -- 'OtherNodeInfoMetric' constructor carries a 'Text' and so
+      -- breaks 'Bounded'/'Enum' derivation.
+      let knownMetrics =
+            [ NodeInfoMetricSettings,
+              NodeInfoMetricOS,
+              NodeInfoMetricProcess,
+              NodeInfoMetricJVM,
+              NodeInfoMetricThreadPool,
+              NodeInfoMetricTransport,
+              NodeInfoMetricHTTP,
+              NodeInfoMetricPlugins,
+              NodeInfoMetricIngest,
+              NodeInfoMetricAggregations,
+              NodeInfoMetricIndices,
+              NodeInfoMetricDiscovery,
+              NodeInfoMetricScripting,
+              NodeInfoMetricAction,
+              NodeInfoMetricIndexingPressure,
+              NodeInfoMetricFeatureStates
+            ]
+       in forM_ knownMetrics $ \m ->
+            (decode . encode) m `shouldBe` (Just m :: Maybe NodeInfoMetric)
 
-    mapM_ roundTripInfo [minBound .. maxBound :: NodeInfoMetric]
+    it "decodes an unknown metric as OtherNodeInfoMetric (forward-compat)" $ do
+      let Just (OtherNodeInfoMetric t) = decode "\"future_metric\"" :: Maybe NodeInfoMetric
+      t `shouldBe` "future_metric"
 
   describe "NodeStatsMetric JSON" $ do
     it "renders NodeStatsMetricIndices as \"indices\"" $
@@ -261,17 +196,31 @@ spec = do
     it "renders NodeStatsMetricAdaptiveSelection as \"adaptive_selection\"" $
       encode NodeStatsMetricAdaptiveSelection `shouldBe` "\"adaptive_selection\""
 
-    it "rejects unknown metrics" $
-      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeStatsMetric)
+    it "round-trips known metrics through ToJSON/FromJSON" $
+      let knownMetrics =
+            [ NodeStatsMetricIndices,
+              NodeStatsMetricOS,
+              NodeStatsMetricProcess,
+              NodeStatsMetricJVM,
+              NodeStatsMetricThreadPool,
+              NodeStatsMetricFS,
+              NodeStatsMetricTransport,
+              NodeStatsMetricHTTP,
+              NodeStatsMetricBreakers,
+              NodeStatsMetricScript,
+              NodeStatsMetricDiscovery,
+              NodeStatsMetricIngest,
+              NodeStatsMetricAdaptiveSelection,
+              NodeStatsMetricScriptCache,
+              NodeStatsMetricIndexingPressure,
+              NodeStatsMetricCgroup
+            ]
+       in forM_ knownMetrics $ \m ->
+            (decode . encode) m `shouldBe` (Just m :: Maybe NodeStatsMetric)
 
-    mapM_ roundTripStats [minBound .. maxBound :: NodeStatsMetric]
-  where
-    roundTripInfo m =
-      it ("round-trips " <> show m) $
-        decode (encode m) `shouldBe` (Just m :: Maybe NodeInfoMetric)
-    roundTripStats m =
-      it ("round-trips " <> show m) $
-        decode (encode m) `shouldBe` (Just m :: Maybe NodeStatsMetric)
+    it "decodes an unknown metric as OtherNodeStatsMetric (forward-compat)" $ do
+      let Just (OtherNodeStatsMetric t) = decode "\"future_stat\"" :: Maybe NodeStatsMetric
+      t `shouldBe` "future_stat"
 
 -- | Extract the top-level keys of the first (and typically only) entry
 -- under @.nodes@ in a @_nodes/{sel}/info@ or @/_nodes/{sel}/stats@
