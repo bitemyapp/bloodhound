@@ -7,6 +7,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
     pointInTimeIdLens,
     pointInTimeKeepAliveLens,
 
+    -- * Cross-backend summary
+    PITSummary (..),
+    pitSummaryIdLens,
+    pitSummaryKeepAliveLens,
+
     -- * URI parameters
     PITOptions (..),
     defaultPITOptions,
