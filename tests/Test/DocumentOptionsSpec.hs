@@ -124,6 +124,91 @@ spec = do
             ("version_type", Just "external")
           ]
 
+  describe "GetDocumentSourceOptions URI param rendering" $ do
+    it "defaultGetDocumentSourceOptions emits no params" $
+      getDocumentSourceOptionsParams defaultGetDocumentSourceOptions
+        `shouldBe` []
+
+    it "_source_includes renders verbatim" $ do
+      let opts = defaultGetDocumentSourceOptions {gdsoSourceIncludes = Just "metadata.*,name"}
+      getDocumentSourceOptionsParams opts
+        `shouldBe` [("_source_includes", Just "metadata.*,name")]
+
+    it "_source_excludes renders verbatim" $ do
+      let opts = defaultGetDocumentSourceOptions {gdsoSourceExcludes = Just "internal.*"}
+      getDocumentSourceOptionsParams opts
+        `shouldBe` [("_source_excludes", Just "internal.*")]
+
+    it "preference renders verbatim" $ do
+      let opts = defaultGetDocumentSourceOptions {gdsoPreference = Just "_local"}
+      getDocumentSourceOptionsParams opts
+        `shouldBe` [("preference", Just "_local")]
+
+    describe "realtime" $ do
+      it "Just True renders as realtime=true" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoRealtime = Just True}
+        getDocumentSourceOptionsParams opts `shouldBe` [("realtime", boolTrue)]
+      it "Just False renders as realtime=false" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoRealtime = Just False}
+        getDocumentSourceOptionsParams opts `shouldBe` [("realtime", boolFalse)]
+
+    describe "refresh" $ do
+      it "Just True renders as refresh=true" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoRefresh = Just True}
+        getDocumentSourceOptionsParams opts `shouldBe` [("refresh", boolTrue)]
+      it "Just False renders as refresh=false" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoRefresh = Just False}
+        getDocumentSourceOptionsParams opts `shouldBe` [("refresh", boolFalse)]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultGetDocumentSourceOptions {gdsoRouting = Just "user-42"}
+      getDocumentSourceOptionsParams opts `shouldBe` [("routing", Just "user-42")]
+
+    it "version renders the Word64 as a decimal string" $ do
+      let opts = defaultGetDocumentSourceOptions {gdsoVersion = Just 7}
+      getDocumentSourceOptionsParams opts `shouldBe` [("version", Just "7")]
+
+    describe "version_type" $ do
+      it "renders internal" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeInternal}
+        getDocumentSourceOptionsParams opts
+          `shouldBe` [("version_type", Just "internal")]
+      it "renders external_gt" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeExternalGT}
+        getDocumentSourceOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gt")]
+      it "renders external_gte" $ do
+        let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeExternalGTE}
+        getDocumentSourceOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gte")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultGetDocumentSourceOptions
+              { gdsoSourceIncludes = Just "a,b",
+                gdsoSourceExcludes = Just "c",
+                gdsoPreference = Just "_local",
+                gdsoRealtime = Just True,
+                gdsoRefresh = Just False,
+                gdsoRouting = Just "r",
+                gdsoVersion = Just 9,
+                gdsoVersionType = Just VersionTypeExternal
+              }
+      let rendered = getDocumentSourceOptionsParams opts
+      length rendered `shouldBe` 8
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("_source_excludes", Just "c"),
+            ("_source_includes", Just "a,b"),
+            ("preference", Just "_local"),
+            ("realtime", Just "true"),
+            ("refresh", Just "false"),
+            ("routing", Just "r"),
+            ("version", Just "9"),
+            ("version_type", Just "external")
+          ]
+
   describe "ByQueryOptions URI param rendering" $ do
     it "defaultByQueryOptions emits no params" $
       byQueryOptionsParams defaultByQueryOptions

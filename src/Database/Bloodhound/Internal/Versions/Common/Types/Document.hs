@@ -35,6 +35,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     defaultGetDocumentOptions,
     getDocumentOptionsParams,
 
+    -- * GetDocumentSource options
+    GetDocumentSourceOptions (..),
+    defaultGetDocumentSourceOptions,
+    getDocumentSourceOptionsParams,
+
     -- * ByQuery options
     ByQueryOptions (..),
     ConflictsPolicy (..),
@@ -60,6 +65,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     gdoRoutingLens,
     gdoVersionLens,
     gdoVersionTypeLens,
+    gdsoSourceIncludesLens,
+    gdsoSourceExcludesLens,
+    gdsoPreferenceLens,
+    gdsoRealtimeLens,
+    gdsoRefreshLens,
+    gdsoRoutingLens,
+    gdsoVersionLens,
+    gdsoVersionTypeLens,
     bqoConflictsLens,
     bqoWaitForCompletionLens,
     bqoRefreshLens,
@@ -173,6 +186,73 @@ getDocumentOptionsParams GetDocumentOptions {..} =
       ("routing",) . Just <$> gdoRouting,
       ("version",) . Just . showText <$> gdoVersion,
       ("version_type",) . Just . renderVersionType <$> gdoVersionType
+    ]
+
+-- | URI parameters of the
+-- @GET \/{index}\/_doc\/{id}\/_source@ endpoint. This is a subset of
+-- 'GetDocumentOptions': the @_source=true@\/@_source=false@ toggle is
+-- meaningless for a source-only endpoint (the whole response is the
+-- @_source@ object), and @stored_fields@ is not honoured by the
+-- source API (it belongs to the full GET envelope). See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>.
+data GetDocumentSourceOptions = GetDocumentSourceOptions
+  { -- | @_source_includes@ — comma-separated field globs to include.
+    gdsoSourceIncludes :: Maybe Text,
+    -- | @_source_excludes@ — comma-separated field globs to exclude.
+    gdsoSourceExcludes :: Maybe Text,
+    -- | @preference@ — shard/route preference, e.g. @"_local"@.
+    gdsoPreference :: Maybe Text,
+    -- | @realtime@ — when @Just False@, fetch the document from the
+    -- index rather than the translog (realtime). Defaults to @true@.
+    gdsoRealtime :: Maybe Bool,
+    -- | @refresh@ — when @Just True@, refresh the relevant shard
+    -- before fetching so the source GET sees the effect of the most
+    -- recent indexed document.
+    gdsoRefresh :: Maybe Bool,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    gdsoRouting :: Maybe Text,
+    -- | @version@ — return the document only if its current version
+    -- matches. Typically combined with 'gdsoVersionType' = external.
+    gdsoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'gdsoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    gdsoVersionType :: Maybe VersionType
+  }
+  deriving stock (Eq, Show)
+
+-- | 'GetDocumentSourceOptions' with every field @Nothing@. Emits an
+-- empty query string, preserving the wire behaviour of the
+-- parameterless
+-- 'Database.Bloodhound.Common.Requests.getDocumentSource'.
+defaultGetDocumentSourceOptions :: GetDocumentSourceOptions
+defaultGetDocumentSourceOptions =
+  GetDocumentSourceOptions
+    { gdsoSourceIncludes = Nothing,
+      gdsoSourceExcludes = Nothing,
+      gdsoPreference = Nothing,
+      gdsoRealtime = Nothing,
+      gdsoRefresh = Nothing,
+      gdsoRouting = Nothing,
+      gdsoVersion = Nothing,
+      gdsoVersionType = Nothing
+    }
+
+-- | Render a 'GetDocumentSourceOptions' record as a @key=value@ list
+-- for 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'.
+-- @Nothing@ fields are omitted; the order of the list is stable but
+-- unspecified.
+getDocumentSourceOptionsParams :: GetDocumentSourceOptions -> [(Text, Maybe Text)]
+getDocumentSourceOptionsParams GetDocumentSourceOptions {..} =
+  catMaybes
+    [ ("_source_includes",) . Just <$> gdsoSourceIncludes,
+      ("_source_excludes",) . Just <$> gdsoSourceExcludes,
+      ("preference",) . Just <$> gdsoPreference,
+      ("realtime",) . Just . boolText <$> gdsoRealtime,
+      ("refresh",) . Just . boolText <$> gdsoRefresh,
+      ("routing",) . Just <$> gdsoRouting,
+      ("version",) . Just . showText <$> gdsoVersion,
+      ("version_type",) . Just . renderVersionType <$> gdsoVersionType
     ]
 
 -- | How the @update_by_query@ \/ @delete_by_query@ @conflicts@ URI
@@ -380,6 +460,32 @@ gdoVersionLens = lens gdoVersion (\x y -> x {gdoVersion = y})
 
 gdoVersionTypeLens :: Lens' GetDocumentOptions (Maybe VersionType)
 gdoVersionTypeLens = lens gdoVersionType (\x y -> x {gdoVersionType = y})
+
+-- Lenses for GetDocumentSourceOptions
+
+gdsoSourceIncludesLens :: Lens' GetDocumentSourceOptions (Maybe Text)
+gdsoSourceIncludesLens = lens gdsoSourceIncludes (\x y -> x {gdsoSourceIncludes = y})
+
+gdsoSourceExcludesLens :: Lens' GetDocumentSourceOptions (Maybe Text)
+gdsoSourceExcludesLens = lens gdsoSourceExcludes (\x y -> x {gdsoSourceExcludes = y})
+
+gdsoPreferenceLens :: Lens' GetDocumentSourceOptions (Maybe Text)
+gdsoPreferenceLens = lens gdsoPreference (\x y -> x {gdsoPreference = y})
+
+gdsoRealtimeLens :: Lens' GetDocumentSourceOptions (Maybe Bool)
+gdsoRealtimeLens = lens gdsoRealtime (\x y -> x {gdsoRealtime = y})
+
+gdsoRefreshLens :: Lens' GetDocumentSourceOptions (Maybe Bool)
+gdsoRefreshLens = lens gdsoRefresh (\x y -> x {gdsoRefresh = y})
+
+gdsoRoutingLens :: Lens' GetDocumentSourceOptions (Maybe Text)
+gdsoRoutingLens = lens gdsoRouting (\x y -> x {gdsoRouting = y})
+
+gdsoVersionLens :: Lens' GetDocumentSourceOptions (Maybe Word64)
+gdsoVersionLens = lens gdsoVersion (\x y -> x {gdsoVersion = y})
+
+gdsoVersionTypeLens :: Lens' GetDocumentSourceOptions (Maybe VersionType)
+gdsoVersionTypeLens = lens gdsoVersionType (\x y -> x {gdsoVersionType = y})
 
 -- Lenses for ByQueryOptions
 

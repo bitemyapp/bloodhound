@@ -109,6 +109,8 @@ module Database.Bloodhound.Common.Requests
     updateByQueryWith,
     getDocument,
     getDocumentWith,
+    getDocumentSource,
+    getDocumentSourceWith,
     getDocuments,
     getDocumentsWith,
     getDocumentsMulti,
@@ -121,6 +123,7 @@ module Database.Bloodhound.Common.Requests
     deleteByQuery,
     deleteByQueryWith,
     getDocumentOptionsParams,
+    getDocumentSourceOptionsParams,
     byQueryOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
@@ -331,6 +334,7 @@ import Data.Aeson.Key
 import qualified Data.Aeson.KeyMap as X
 import Data.ByteString.Builder
 import qualified Data.ByteString.Lazy.Char8 as L
+import Data.Coerce (coerce)
 import Data.Foldable (toList)
 import qualified Data.List as LS (foldl')
 import Data.List.NonEmpty (NonEmpty (..))
@@ -344,6 +348,7 @@ import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Types
 import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Database.Bloodhound.Internal.Utils.Requests
+import qualified Network.HTTP.Types.Method as NHTM
 import Prelude hiding (filter, head)
 
 -- | 'mkShardCount' is a straight-forward smart constructor for 'ShardCount'
@@ -2425,6 +2430,78 @@ getDocumentWith ::
   BHRequest StatusIndependant (EsResult a)
 getDocumentWith opts indexName (DocId docId) =
   get ([unIndexName indexName, "_doc", docId] `withQueries` getDocumentOptionsParams opts)
+
+-- | 'getDocumentSource' fetches only the @_source@ of a document (no
+-- metadata envelope). Maps to
+-- @GET \/{index}\/_doc\/{id}\/_source@. The response body is the raw
+-- @_source@ JSON the server stores for the document, decoded into
+-- whichever 'FromJSON' type the caller picks.
+--
+-- A missing document (HTTP 404) surfaces as @'Right' 'Nothing'@ when
+-- run via 'Database.Bloodhound.Client.Cluster.tryPerformBHRequest',
+-- and as 'Nothing' from
+-- 'Database.Bloodhound.Common.Client.getDocumentSource'. Other
+-- non-2xx responses are decoded as an 'EsError' as usual. The
+-- source-only endpoint returns no @{\"found\": false}@ envelope
+-- (unlike the full GET API), so 404 is the only signal for a missing
+-- document; we therefore treat it as the expected \"no document\"
+-- outcome rather than an error.
+--
+-- >>> yourSource <- runBH' $ getDocumentSource testIndex (DocId "1")
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/document-apis/get-documents/>.
+getDocumentSource ::
+  (FromJSON a) =>
+  IndexName ->
+  DocId ->
+  BHRequest StatusDependant (Maybe a)
+getDocumentSource = getDocumentSourceWith defaultGetDocumentSourceOptions
+
+-- | Like 'getDocumentSource' but accepts 'GetDocumentSourceOptions'
+-- carrying the source-filtering and routing parameters that apply to
+-- the source-only endpoint
+-- (@"_source_includes"@, @"_source_excludes"@, @preference@,
+-- @realtime@, @refresh@, @routing@, @version@, @version_type@).
+getDocumentSourceWith ::
+  (FromJSON a) =>
+  GetDocumentSourceOptions ->
+  IndexName ->
+  DocId ->
+  BHRequest StatusDependant (Maybe a)
+getDocumentSourceWith opts indexName (DocId docId) =
+  BHRequest
+    { bhRequestMethod = NHTM.methodGet,
+      bhRequestEndpoint =
+        [unIndexName indexName, "_doc", docId, "_source"]
+          `withQueries` getDocumentSourceOptionsParams opts,
+      bhRequestBody = Nothing,
+      bhRequestQueryStrings = [],
+      bhRequestParser = getDocumentSourceParser
+    }
+
+-- | Parser used by 'getDocumentSourceWith'. The ES\/OS source-only
+-- endpoint returns the raw @_source@ JSON on 2xx and 404 on missing
+-- documents (there is no @{\"found\": false}@ envelope as the full
+-- GET API produces). We therefore branch on the HTTP status code:
+--
+--   * 404 → @'Right' 'Nothing'@ — the expected \"no document\" case.
+--   * 2xx → body decoded as /a/ and wrapped in 'Just'.
+--   * Other non-2xx → routed through 'parseEsResponse', surfacing as
+--     'Left' 'EsError'.
+getDocumentSourceParser ::
+  forall a parsingContext.
+  (FromJSON a) =>
+  BHResponse parsingContext (Maybe a) ->
+  Either EsProtocolException (ParsedEsResponse (Maybe a))
+getDocumentSourceParser resp
+  | statusCodeIs (404, 404) resp = return (Right Nothing)
+  -- Lift 'Just' into 'ParsedEsResponse' (= @Either EsError@): a
+  -- decoded source becomes @Right (Just a)@, a server-reported
+  -- 'EsError' is preserved as @Left e@.
+  | otherwise = fmap (fmap Just) (parseEsResponse (coerce @(BHResponse parsingContext (Maybe a)) @(BHResponse parsingContext a) resp))
 
 getDocuments ::
   (FromJSON a) =>

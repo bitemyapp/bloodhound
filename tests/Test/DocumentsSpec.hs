@@ -2,6 +2,7 @@
 
 module Test.DocumentsSpec where
 
+import Data.List (isInfixOf)
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -227,6 +228,70 @@ spec =
           let opts = defaultGetDocumentOptions {gdoRouting = Just "rt-1"}
           result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "rt-1")
           liftIO $ foundResult result `shouldSatisfy` isJust
+
+    describe "getDocumentSource (GET /{index}/_doc/{id}/_source)" $ do
+      it "returns the source of an existing document as Just" $
+        withTestEnv $ do
+          _ <- insertData
+          source <- performBHRequest $ getDocumentSource @Tweet testIndex (DocId "1")
+          liftIO $ source `shouldBe` Just exampleTweet
+
+      it "returns Nothing for a missing document" $
+        withTestEnv $ do
+          _ <- insertData
+          -- The source-only endpoint responds with HTTP 404 (no
+          -- {\"found\": false} envelope) when the document does not
+          -- exist. The custom parser must therefore surface
+          -- 'Nothing' rather than throw an EsError.
+          source <- performBHRequest $ getDocumentSource @Tweet testIndex (DocId "bogus")
+          liftIO $ source `shouldBe` Nothing
+
+      it "404 surfaces as Right Nothing through tryPerformBHRequest" $
+        withTestEnv $ do
+          _ <- insertData
+          parsed <- tryPerformBHRequest $ getDocumentSource @Tweet testIndex (DocId "bogus")
+          liftIO $ parsed `shouldBe` Right (Nothing :: Maybe Tweet)
+
+      it "defaultGetDocumentSourceOptions matches the parameterless getDocumentSource" $
+        withTestEnv $ do
+          _ <- insertData
+          withOpts <- performBHRequest $ getDocumentSourceWith @Tweet defaultGetDocumentSourceOptions testIndex (DocId "1")
+          withoutOpts <- performBHRequest $ getDocumentSource @Tweet testIndex (DocId "1")
+          liftIO $ withOpts `shouldBe` withoutOpts
+
+      it "_source_includes filters the returned source fields" $
+        withTestEnv $ do
+          _ <- insertData
+          -- Parse as Value so we can inspect the partial source
+          -- without requiring every Tweet field to be present
+          -- (deriveJSON defaultOptions would otherwise reject a
+          -- source missing the @age@, @message@, etc. fields).
+          let opts = defaultGetDocumentSourceOptions {gdsoSourceIncludes = Just "user"}
+          source <- performBHRequest $ getDocumentSourceWith @Value opts testIndex (DocId "1")
+          liftIO $ source `shouldSatisfy` isJust
+          case source of
+            Just v ->
+              liftIO $ do
+                show v `shouldSatisfy` isInfixOf "\"user\""
+                -- With _source_includes=user, the server returns a
+                -- source object containing only the "user" field.
+                show v `shouldSatisfy` not . isInfixOf "\"age\""
+                show v `shouldSatisfy` not . isInfixOf "\"message\""
+            Nothing ->
+              liftIO $ expectationFailure "expected a source"
+
+      it "routing param targets a routed document" $
+        withTestEnv $ do
+          resetIndex
+          let routed = defaultIndexDocumentSettings {idsJoinRelation = Just (ParentDocument (FieldName "reply_join") (RelationName "message"))}
+          _ <- performBHRequest $ putMapping @Value testIndex ConversationMapping
+          _ <- performBHRequest $ indexDocument testIndex routed exampleTweet (DocId "rt-src-1")
+          -- Without routing, the source GET would miss the shard
+          -- (HTTP 404 → Nothing); with the matching routing it must
+          -- find the document.
+          let opts = defaultGetDocumentSourceOptions {gdsoRouting = Just "rt-src-1"}
+          source <- performBHRequest $ getDocumentSourceWith @Tweet opts testIndex (DocId "rt-src-1")
+          liftIO $ source `shouldBe` Just exampleTweet
 
     describe "ByQueryOptions URI params" $ do
       it "updateByQueryWith accepts conflicts=proceed + slices=auto" $

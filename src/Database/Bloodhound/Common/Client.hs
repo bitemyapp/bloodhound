@@ -155,6 +155,8 @@ module Database.Bloodhound.Common.Client
     updateByQueryWith,
     getDocument,
     getDocumentWith,
+    getDocumentSource,
+    getDocumentSourceWith,
     getDocuments,
     getDocumentsWith,
     getDocumentsMulti,
@@ -177,6 +179,8 @@ module Database.Bloodhound.Common.Client
     getMultiTermVectorsByIndex,
     GetDocumentOptions (..),
     defaultGetDocumentOptions,
+    GetDocumentSourceOptions (..),
+    defaultGetDocumentSourceOptions,
     ByQueryOptions (..),
     ConflictsPolicy (..),
     Slices (..),
@@ -1517,6 +1521,33 @@ getDocumentWith ::
   DocId ->
   m (EsResult a)
 getDocumentWith opts indexName docId = performBHRequest $ Requests.getDocumentWith opts indexName docId
+
+-- | 'getDocumentSource' fetches only the @_source@ of a document (no
+-- metadata envelope). Maps to
+-- @GET \/{index}\/_doc\/{id}\/_source@. Returns 'Nothing' when the
+-- document does not exist (HTTP 404); other non-2xx responses throw
+-- 'EsError' (use
+-- 'Database.Bloodhound.Client.Cluster.tryPerformBHRequest' to
+-- surface them as @'Either' 'EsError' ('Maybe' a)@ instead).
+getDocumentSource ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  DocId ->
+  m (Maybe a)
+getDocumentSource indexName docId = performBHRequest $ Requests.getDocumentSource indexName docId
+
+-- | Like 'getDocumentSource' but accepts 'GetDocumentSourceOptions'
+-- carrying the source-filtering and routing parameters that apply to
+-- the source-only endpoint.
+getDocumentSourceWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  GetDocumentSourceOptions ->
+  IndexName ->
+  DocId ->
+  m (Maybe a)
+getDocumentSourceWith opts indexName docId = performBHRequest $ Requests.getDocumentSourceWith opts indexName docId
 
 getDocuments ::
   (MonadBH m, FromJSON a) =>
