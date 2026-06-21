@@ -83,6 +83,8 @@ module Database.Bloodhound.Common.Requests
     putIndexTemplateWith,
     getIndexTemplate,
     deleteIndexTemplate,
+    simulateIndexTemplate,
+    simulateIndexTemplateWith,
     putComponentTemplate,
     deleteComponentTemplate,
     IndexTemplateInfo (..),
@@ -95,6 +97,8 @@ module Database.Bloodhound.Common.Requests
     ComponentTemplateInfo (..),
     GetComponentTemplatesResponse (..),
     TemplateNamePattern (..),
+    SimulatedTemplate (..),
+    SimulatedTemplateOverlap (..),
 
     -- ** Mapping
     putMapping,
@@ -1947,6 +1951,56 @@ deleteIndexTemplate ::
   BHRequest StatusDependant Acknowledged
 deleteIndexTemplate (TemplateName templateName) =
   delete ["_index_template", templateName]
+
+-- | 'simulateIndexTemplate' resolves a hypothetical 'ComposableTemplate'
+-- against the templates already registered on the cluster (the
+-- @POST /_index_template/_simulate@ endpoint, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). The server merges the
+-- supplied template with any component templates it references and
+-- returns the resulting @settings@\/@mappings@\/@aliases@ that would
+-- be applied to a new matching index, alongside the list of /existing/
+-- composable templates whose @index_patterns@ overlap the supplied
+-- template's patterns.
+--
+-- The request body is the bare 'ComposableTemplate' (the same shape
+-- used by 'putIndexTemplate' for @PUT /_index_template/{name}@); no
+-- @index_template@ wrapper is required. To simulate the template that
+-- /would be applied/ to a hypothetical new index name, use the
+-- @POST /_index_template/_simulate_index/{name}@ variant instead —
+-- tracked as sibling bead @bloodhound-04f.2.17.4@.
+--
+-- This builder is 'StatusDependant', matching 'putIndexTemplate': a
+-- 4xx (e.g. an invalid body) is surfaced as an 'EsError' rather than
+-- swallowed.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+simulateIndexTemplate ::
+  ComposableTemplate ->
+  BHRequest StatusDependant SimulatedTemplate
+simulateIndexTemplate template =
+  post ["_index_template", "_simulate"] (encode template)
+
+-- | Like 'simulateIndexTemplate' but additionally accepts
+-- 'ComposableTemplateOptions' rendered as URI parameters. Use
+-- 'defaultComposableTemplateOptions' to send no parameters at all, in
+-- which case the emitted request is byte-for-byte identical to
+-- 'simulateIndexTemplate'.
+--
+-- The simulate endpoint documents only @master_timeout@ (and the
+-- pre-7.16 alias @cluster_manager_timeout@ on OpenSearch); the
+-- remaining 'ComposableTemplateOptions' fields (@create@, @cause@) are
+-- accepted by this builder for symmetry with 'putIndexTemplateWith'
+-- but have no effect on the server.
+simulateIndexTemplateWith ::
+  ComposableTemplate ->
+  ComposableTemplateOptions ->
+  BHRequest StatusDependant SimulatedTemplate
+simulateIndexTemplateWith template opts =
+  post endpoint (encode template)
+  where
+    endpoint =
+      ["_index_template", "_simulate"]
+        `withQueries` composableTemplateOptionsParams opts
 
 -- | 'putComponentTemplate' creates or updates a reusable /component/
 -- template (the @PUT /_component_template/{name}@ endpoint, available

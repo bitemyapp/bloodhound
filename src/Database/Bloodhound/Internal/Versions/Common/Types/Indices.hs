@@ -59,6 +59,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     Status (..),
     TemplateName (..),
     TemplateNamePattern (..),
+    SimulatedTemplate (..),
+    SimulatedTemplateOverlap (..),
     UpdatableIndexSetting (..),
     UpdateAliasesOptions (..),
     defaultCreateIndexOptions,
@@ -125,6 +127,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     itiNameLens,
     itiIndexTemplateLens,
     getIndexTemplatesResponseTemplatesLens,
+    stTemplateLens,
+    stOverlappingLens,
+    stOtherLens,
+    stoNameLens,
+    stoIndexPatternsLens,
+    stoOtherLens,
     tiNameLens,
     tiOrderLens,
     tiIndexPatternsLens,
@@ -1574,6 +1582,139 @@ getIndexTemplatesResponseTemplatesLens =
   lens
     getIndexTemplatesResponseTemplates
     (\x y -> x {getIndexTemplatesResponseTemplates = y})
+
+-- $simulatedTemplate
+--
+-- The @POST /_index_template/_simulate@ endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+-- resolves a hypothetical 'ComposableTemplate' against the templates
+-- already registered on the cluster and returns the merged
+-- @settings@\/@mappings@\/@aliases@ that would be applied to a new
+-- matching index, plus the list of /existing/ composable templates
+-- whose @index_patterns@ overlap the simulated template's patterns
+-- (and would therefore also match). The endpoint is available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x.
+--
+-- The request body is the bare 'ComposableTemplate' (the same shape
+-- used by 'putIndexTemplate' for @PUT /_index_template/{name}@); no
+-- @index_template@ wrapper is required. The response's @template@
+-- object has the same @settings@\/@mappings@\/@aliases@ shape as
+-- 'ComposableTemplateContent', so the typed view reuses that type
+-- verbatim — no separate "resolved template" record is needed.
+--
+-- Note that the response's @settings@ blob is /server-normalised/:
+-- flat keys supplied on the request (e.g. @number_of_shards@) come
+-- back wrapped under @index@ with numeric values stringified (e.g.
+-- @{"index":{"number_of_shards":"1"}}@). It is therefore not
+-- directly reusable as a request body for 'putIndexTemplate' — the
+-- same surprise as the @GET /_index_template@ response (see
+-- 'IndexTemplateInfo'). Callers that need to re-PUT the resolved
+-- body must re-flatten the settings themselves.
+
+-- | Merge typed @(key, value)@ pairs into an 'X.KeyMap', dropping
+-- @Null@ values (matching 'omitNulls' semantics). Typed pairs take
+-- precedence over stale duplicates in the @*Other@ blob so round-trips
+-- overwrite the verbatim entries with the typed projections. Mirrors
+-- the helper in
+-- "Database.Bloodhound.Internal.Versions.Common.Types.PendingTask".
+mergeIgnoringNulls :: [(Key, Value)] -> X.KeyMap Value -> X.KeyMap Value
+mergeIgnoringNulls kvs o = X.union (X.fromList (filter notNull kvs)) o
+  where
+    notNull (_, Null) = False
+    notNull _ = True
+
+-- | One entry in the @overlapping@ array of a 'SimulatedTemplate'
+-- response: the @name@ of an existing composable template whose
+-- @index_patterns@ overlap the simulated template's patterns. Forward-
+-- compat keys survive in 'stoOther'.
+data SimulatedTemplateOverlap = SimulatedTemplateOverlap
+  { -- | @name@ of the overlapping composable template.
+    stoName :: Maybe TemplateName,
+    -- | @index_patterns@ of the overlapping template. Decoded leniently
+    -- (defaults to @[]@ when the server omits the key).
+    stoIndexPatterns :: [IndexPattern],
+    -- | Unmodified source object, so callers can inspect any
+    -- server-added field without losing it on round-trip.
+    stoOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SimulatedTemplateOverlap where
+  parseJSON = withObject "SimulatedTemplateOverlap" $ \o ->
+    SimulatedTemplateOverlap
+      <$> o .:? "name"
+      <*> (o .:? "index_patterns" .!= [])
+      <*> pure (Object o)
+
+instance ToJSON SimulatedTemplateOverlap where
+  toJSON ov =
+    case stoOther ov of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "name" .= stoName ov,
+          "index_patterns" .= stoIndexPatterns ov
+        ]
+
+stoNameLens :: Lens' SimulatedTemplateOverlap (Maybe TemplateName)
+stoNameLens = lens stoName (\x y -> x {stoName = y})
+
+stoIndexPatternsLens :: Lens' SimulatedTemplateOverlap [IndexPattern]
+stoIndexPatternsLens = lens stoIndexPatterns (\x y -> x {stoIndexPatterns = y})
+
+stoOtherLens :: Lens' SimulatedTemplateOverlap Value
+stoOtherLens = lens stoOther (\x y -> x {stoOther = y})
+
+-- | Response body of @POST /_index_template/_simulate@. The @template@
+-- field reuses 'ComposableTemplateContent' because the resolved
+-- settings\/mappings\/aliases shape is identical to the per-template
+-- content type. Forward-compat keys survive in 'stOther'.
+data SimulatedTemplate = SimulatedTemplate
+  { -- | @template@. The merged @settings@\/@mappings@\/@aliases@ that
+    -- would be applied to a new index matching the simulated template.
+    -- Decoded leniently into an empty 'ComposableTemplateContent' when
+    -- the server omits the key (which is unusual but well-defined).
+    stTemplate :: ComposableTemplateContent,
+    -- | @overlapping@. Existing composable templates whose
+    -- @index_patterns@ overlap the simulated template's patterns.
+    -- Defaults to @[]@ when the server omits the key (i.e. no overlap).
+    stOverlapping :: [SimulatedTemplateOverlap],
+    -- | Unmodified source object, so callers can inspect any
+    -- server-added field (e.g. future Elasticsearch additions) without
+    -- losing it on round-trip.
+    stOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SimulatedTemplate where
+  parseJSON = withObject "SimulatedTemplate" $ \o ->
+    SimulatedTemplate
+      <$> (o .:? "template" .!= emptyContent)
+      <*> (o .:? "overlapping" .!= [])
+      <*> pure (Object o)
+    where
+      emptyContent = ComposableTemplateContent Nothing Nothing Nothing
+
+instance ToJSON SimulatedTemplate where
+  toJSON st =
+    case stOther st of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "template" .= stTemplate st,
+          "overlapping" .= stOverlapping st
+        ]
+
+stTemplateLens :: Lens' SimulatedTemplate ComposableTemplateContent
+stTemplateLens = lens stTemplate (\x y -> x {stTemplate = y})
+
+stOverlappingLens :: Lens' SimulatedTemplate [SimulatedTemplateOverlap]
+stOverlappingLens = lens stOverlapping (\x y -> x {stOverlapping = y})
+
+stOtherLens :: Lens' SimulatedTemplate Value
+stOtherLens = lens stOther (\x y -> x {stOther = y})
 
 -- $templateInfo
 --

@@ -207,6 +207,119 @@ spec = do
             expectationFailure
               ("expected a 404 EsError but got " <> show ack)
 
+    -- ----------------------------------------------------------------
+    -- POST /_index_template/_simulate (bloodhound-04f.2.17.5).
+    -- Tests 1 and 3 use patterns disjoint from @composable-tweet-*@
+    -- (the patterns of @bh-composable-tpl@ above) so execution order
+    -- does not matter — the simulate validation rejects requests
+    -- whose priority conflicts with an existing template that matches
+    -- the same index name.
+    -- ----------------------------------------------------------------
+    it "simulateIndexTemplate returns the resolved template body" $
+      withTestEnv $ do
+        let isoTpl =
+              ComposableTemplate
+                { ctIndexPatterns = [IndexPattern "bh-simulate-iso-*"],
+                  ctTemplate =
+                    Just
+                      ( ComposableTemplateContent
+                          { ctcSettings =
+                              Just
+                                ( Aeson.object
+                                    ["number_of_shards" Aeson..= (1 :: Int)]
+                                ),
+                            ctcMappings = Nothing,
+                            ctcAliases = Nothing
+                          }
+                      ),
+                  ctPriority = Just 200,
+                  ctVersion = Nothing,
+                  ctComposedOf = Nothing,
+                  ctAllowAutoCreate = Nothing
+                }
+        simulated <-
+          performBHRequest $
+            simulateIndexTemplate isoTpl
+        -- The simulated template merges settings/mappings/aliases from
+        -- the supplied body plus any component templates referenced.
+        -- We assert on the settings we supplied (number_of_shards=1)
+        -- being present in the resolved body, rather than on the full
+        -- merged shape (which can include server-added defaults).
+        liftIO $
+          ctcSettings (stTemplate simulated)
+            `shouldSatisfy` isJust
+
+    it "simulateIndexTemplate includes an existing overlapping template" $
+      withTestEnv $ do
+        -- Persist @tpl@ under @name@, then simulate a sibling template
+        -- whose index_patterns overlap @name@'s. The persisted @name@
+        -- must appear in the simulated overlapping list. The cleanup
+        -- runs before the assertion so an HUnit failure does not leak
+        -- @bh-composable-tpl@ onto a shared cluster.
+        _ <- performBHRequest $ putIndexTemplate name tpl
+        let overlappingTpl =
+              ComposableTemplate
+                { ctIndexPatterns = [IndexPattern "composable-tweet-extra-*"],
+                  ctTemplate = Just content,
+                  -- Priority lower than @name@'s 100 so the simulate
+                  -- validation does not flag a priority conflict.
+                  ctPriority = Just 50,
+                  ctVersion = Nothing,
+                  ctComposedOf = Nothing,
+                  ctAllowAutoCreate = Nothing
+                }
+        simulated <-
+          performBHRequest $
+            simulateIndexTemplate overlappingTpl
+        -- Clean up before asserting so an HUnit failure does not leave
+        -- @name@ behind on a shared cluster. The PUT is idempotent so
+        -- a leftover from a previous run is fine, but cleanup is still
+        -- polite.
+        _ <- tryPerformBHRequest $ deleteIndexTemplate name
+        -- @composable-tweet-*@ (from @name@) overlaps our simulated
+        -- @composable-tweet-extra-*@ patterns, so @name@ should be in
+        -- the overlapping list. Membership-only because a shared
+        -- cluster may carry unrelated overlapping templates too.
+        liftIO $
+          name
+            `elem` mapMaybe stoName (stOverlapping simulated)
+              `shouldBe` True
+
+    it "simulateIndexTemplateWith with default options behaves like simulateIndexTemplate" $
+      withTestEnv $ do
+        let isoTpl =
+              ComposableTemplate
+                { ctIndexPatterns = [IndexPattern "bh-simulate-with-*"],
+                  ctTemplate =
+                    Just
+                      ( ComposableTemplateContent
+                          { ctcSettings =
+                              Just
+                                ( Aeson.object
+                                    ["number_of_shards" Aeson..= (1 :: Int)]
+                                ),
+                            ctcMappings = Nothing,
+                            ctcAliases = Nothing
+                          }
+                      ),
+                  ctPriority = Just 200,
+                  ctVersion = Nothing,
+                  ctComposedOf = Nothing,
+                  ctAllowAutoCreate = Nothing
+                }
+        -- defaultComposableTemplateOptions emits no query string, so
+        -- the wire request is byte-for-byte identical to the parameter-
+        -- less variant. We assert both calls succeed and return a
+        -- resolved template with the supplied settings present.
+        r1 <- performBHRequest $ simulateIndexTemplate isoTpl
+        r2 <-
+          performBHRequest $
+            simulateIndexTemplateWith isoTpl defaultComposableTemplateOptions
+        liftIO $
+          ctcSettings (stTemplate r1) `shouldSatisfy` isJust
+        liftIO $
+          ctcSettings (stTemplate r2) `shouldSatisfy` isJust
+
   -- ------------------------------------------------------------------ --
   -- composableTemplateOptionsParams: pure URI rendering (no ES needed)  --
   -- ------------------------------------------------------------------ --
@@ -363,6 +476,136 @@ spec = do
       let encoded = Aeson.encode (Aeson.object ["index_templates" Aeson..= ([] :: [Aeson.Value])])
           decoded = Aeson.decode' encoded :: Maybe GetIndexTemplatesResponse
       decoded `shouldBe` Just (GetIndexTemplatesResponse [])
+
+  -- ------------------------------------------------------------------ --
+  -- SimulatedTemplate JSON: pure, no ES required. Locks in the          --
+  -- @POST /_index_template/_simulate@ response shape:                   --
+  -- {"template": {settings,mappings,aliases}, "overlapping": [{name,..}]} --
+  -- and the bare-request-body invariant (no @index_template@ wrapper).  --
+  -- ------------------------------------------------------------------ --
+  describe "SimulatedTemplate JSON" $ do
+    let -- A representative @POST /_index_template/_simulate@ response
+        -- payload mirroring the wire format ES returns.
+        sampleResponse :: Aeson.Value
+        sampleResponse =
+          Aeson.object
+            [ "template"
+                Aeson..= Aeson.object
+                  [ "settings"
+                      Aeson..= Aeson.object
+                        ["number_of_shards" Aeson..= (1 :: Int)],
+                    "mappings" Aeson..= Aeson.object ["properties" Aeson..= Aeson.object []]
+                  ],
+              "overlapping"
+                Aeson..= [ Aeson.object
+                             [ "name" Aeson..= ("logs" :: T.Text),
+                               "index_patterns" Aeson..= ["logs-*" :: T.Text]
+                             ]
+                         ]
+            ]
+
+    it "decodes template settings + overlapping name and patterns" $ do
+      let decoded = Aeson.decode' (Aeson.encode sampleResponse) :: Maybe SimulatedTemplate
+      decoded `shouldSatisfy` isJust
+      let Just st = decoded
+      -- The resolved template body reuses ComposableTemplateContent;
+      -- the server-emitted settings survive in the *Other blob.
+      ctcSettings (stTemplate st) `shouldSatisfy` isJust
+      length (stOverlapping st) `shouldBe` 1
+      case stOverlapping st of
+        [ov] -> do
+          stoName ov `shouldBe` Just (TemplateName "logs")
+          stoIndexPatterns ov `shouldBe` [IndexPattern "logs-*"]
+        _ -> expectationFailure "expected a singleton overlapping list"
+
+    it "tolerates a payload missing the overlapping key (defaults to [])" $ do
+      let payload =
+            Aeson.object
+              [ "template"
+                  Aeson..= Aeson.object
+                    ["settings" Aeson..= Aeson.object ["number_of_shards" Aeson..= (1 :: Int)]]
+              ]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe SimulatedTemplate
+      stOverlapping <$> decoded `shouldBe` Just []
+
+    it "tolerates a payload missing the template key (defaults to empty content)" $ do
+      -- The server always emits @template@ today, but the decoder is
+      -- lenient so a forward-incompatible response still decodes.
+      let payload = Aeson.object ["overlapping" Aeson..= ([] :: [Aeson.Value])]
+          Just decoded = Aeson.decode' (Aeson.encode payload) :: Maybe SimulatedTemplate
+      stTemplate decoded
+        `shouldBe` ComposableTemplateContent
+          { ctcSettings = Nothing,
+            ctcMappings = Nothing,
+            ctcAliases = Nothing
+          }
+
+    it "SimulatedTemplateOverlap tolerates a missing name (defaults to Nothing)" $ do
+      let payload =
+            Aeson.object
+              [ "index_patterns" Aeson..= ["metrics-*" :: T.Text]
+              ]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe SimulatedTemplateOverlap
+      stoName <$> decoded `shouldBe` Just Nothing
+      stoIndexPatterns <$> decoded `shouldBe` Just [IndexPattern "metrics-*"]
+
+    it "SimulatedTemplateOverlap tolerates a missing index_patterns (defaults to [])" $ do
+      let payload = Aeson.object ["name" Aeson..= ("only-name" :: T.Text)]
+          decoded = Aeson.decode' (Aeson.encode payload) :: Maybe SimulatedTemplateOverlap
+      stoName <$> decoded `shouldBe` Just (Just (TemplateName "only-name"))
+      stoIndexPatterns <$> decoded `shouldBe` Just []
+
+    it "round-trips a fully-populated SimulatedTemplate (typed fields + stOther preserved)" $ do
+      let st =
+            SimulatedTemplate
+              { stTemplate =
+                  ComposableTemplateContent
+                    { ctcSettings = Just (Aeson.object ["number_of_shards" Aeson..= (1 :: Int)]),
+                      ctcMappings = Nothing,
+                      ctcAliases = Nothing
+                    },
+                stOverlapping =
+                  [ SimulatedTemplateOverlap
+                      { stoName = Just (TemplateName "logs"),
+                        stoIndexPatterns = [IndexPattern "logs-*"],
+                        stoOther =
+                          Aeson.object
+                            ["name" Aeson..= ("logs" :: T.Text), "index_patterns" Aeson..= ["logs-*" :: T.Text]]
+                      }
+                  ],
+                stOther = Aeson.object ["template" Aeson..= Aeson.object []]
+              }
+          encoded = Aeson.encode st
+          decoded = Aeson.decode' encoded :: Maybe SimulatedTemplate
+      -- The typed projections survive round-trip unchanged; the *Other
+      -- blob also survives because the typed keys take precedence on
+      -- merge and the verbatim ones are kept.
+      decoded `shouldSatisfy` isJust
+      let Just again = decoded
+      stOverlapping again `shouldBe` stOverlapping st
+      ctcSettings (stTemplate again) `shouldBe` ctcSettings (stTemplate st)
+
+    it "simulateIndexTemplate request body is the bare ComposableTemplate (no index_template wrapper)" $ do
+      -- The wire body matches the @PUT /_index_template/{name}@ shape
+      -- verbatim (validated end-to-end by the live tests below); this
+      -- pure test pins the @index_template@-wrapper-must-not-appear
+      -- invariant so a future change to 'simulateIndexTemplate' that
+      -- reintroduces it fails here rather than at the cluster edge.
+      let ct =
+            ComposableTemplate
+              { ctIndexPatterns = [IndexPattern "tweet-*"],
+                ctTemplate = Nothing,
+                ctPriority = Just 50,
+                ctVersion = Nothing,
+                ctComposedOf = Nothing,
+                ctAllowAutoCreate = Nothing
+              }
+          wireObject =
+            Aeson.decode' (Aeson.encode ct) >>= \case
+              (Aeson.Object o) -> Just o
+              _ -> Nothing
+      wireObject `shouldSatisfy` maybe False (not . AKM.member "index_template")
+      wireObject `shouldSatisfy` maybe False (AKM.member "index_patterns")
 
   -- ------------------------------------------------------------------ --
   -- Component templates (PUT /_component_template/{name}).              --

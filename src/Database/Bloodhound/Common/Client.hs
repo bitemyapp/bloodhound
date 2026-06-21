@@ -135,6 +135,10 @@ module Database.Bloodhound.Common.Client
     ComponentTemplateInfo (..),
     GetComponentTemplatesResponse (..),
     TemplateNamePattern (..),
+    SimulatedTemplate (..),
+    SimulatedTemplateOverlap (..),
+    simulateIndexTemplate,
+    simulateIndexTemplateWith,
 
     -- ** Mapping
     putMapping,
@@ -1325,6 +1329,26 @@ getIndexTemplate = performBHRequest . Requests.getIndexTemplate
 -- 'tryPerformBHRequest' for miss-tolerant deletion.
 deleteIndexTemplate :: (MonadBH m) => TemplateName -> m Acknowledged
 deleteIndexTemplate templateName = performBHRequest $ Requests.deleteIndexTemplate templateName
+
+-- | 'simulateIndexTemplate' resolves a hypothetical 'ComposableTemplate'
+-- against the templates already registered on the cluster (the
+-- @POST /_index_template/_simulate@ endpoint, available since
+-- Elasticsearch 7.8 and in OpenSearch 2.x). The server returns the
+-- merged @settings@\/@mappings@\/@aliases@ that would be applied to a
+-- new matching index, plus the list of /existing/ composable templates
+-- whose @index_patterns@ overlap the supplied template's patterns.
+--
+-- Like 'putIndexTemplate', this surfaces 4xx responses as 'EsError's.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+simulateIndexTemplate :: (MonadBH m) => ComposableTemplate -> m SimulatedTemplate
+simulateIndexTemplate = performBHRequest . Requests.simulateIndexTemplate
+
+-- | Like 'simulateIndexTemplate' but additionally accepts
+-- 'ComposableTemplateOptions' rendered as URI parameters. Use
+-- 'defaultComposableTemplateOptions' to send no parameters at all.
+simulateIndexTemplateWith :: (MonadBH m) => ComposableTemplate -> ComposableTemplateOptions -> m SimulatedTemplate
+simulateIndexTemplateWith template opts = performBHRequest $ Requests.simulateIndexTemplateWith template opts
 
 -- | 'putComponentTemplate' creates or updates a reusable /component/
 -- template (@PUT /_component_template/{name}@, available since
