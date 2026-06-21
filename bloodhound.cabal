@@ -97,6 +97,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Regexp
       Database.Bloodhound.Internal.Versions.Common.Types.Query.SimpleQueryString
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Wildcard
+      Database.Bloodhound.Internal.Versions.Common.Types.RankEval
       Database.Bloodhound.Internal.Versions.Common.Types.Knn
       Database.Bloodhound.Internal.Versions.Common.Types.OpType
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
@@ -222,6 +223,7 @@ test-suite bloodhound-tests
       Test.PointInTimeSpec
       Test.PendingTasksSpec
       Test.QuerySpec
+      Test.RankEvalSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec
       Test.ResizeSpec

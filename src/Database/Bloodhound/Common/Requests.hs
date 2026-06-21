@@ -286,6 +286,10 @@ module Database.Bloodhound.Common.Requests
     countByIndexWith,
     countAll,
 
+    -- * Rank evaluation
+    evaluateRank,
+    evaluateRankWith,
+
     -- * Analyze
     analyzeText,
 
@@ -3002,6 +3006,50 @@ countByIndexWith mIndices opts q =
 -- 'countByIndexWith' directly.
 countAll :: CountQuery -> BHRequest StatusDependant CountResponse
 countAll q = countByIndexWith Nothing defaultCountOptions q
+
+-- | 'evaluateRankWith' is the fully-parameterised form of
+-- 'evaluateRank'. Every URI parameter accepted by
+-- @\/{index}\\/_rank_eval@ is exposed via 'RankEvalOptions'. The
+-- index argument selects the request path:
+--
+--   * 'Nothing' or @'Just' []@ — @POST \/_all\\/_rank_eval@ (the
+--     server expands @_all@ against every index on the cluster).
+--   * @'Just' [i]@ — @POST \/{i}\\/_rank_eval@, equivalent to
+--     'evaluateRank'.
+--   * @'Just' (i : is)@ — @POST \/{i,is...}\\/_rank_eval@, with the
+--     index names joined by commas; the server expands wildcard
+--     patterns and honours 'reoExpandWildcards'.
+--
+-- Doc: <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html>
+-- and <https://docs.opensearch.org/latest/api-reference/rank-eval/>.
+evaluateRankWith ::
+  Maybe [IndexName] ->
+  RankEvalOptions ->
+  RankEvalRequest ->
+  BHRequest StatusDependant RankEvalResponse
+evaluateRankWith mIndices opts req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint = path `withQueries` rankEvalOptionsParams opts
+    path =
+      case mIndices of
+        Nothing -> ["_all", "_rank_eval"]
+        Just [] -> ["_all", "_rank_eval"]
+        Just (first : rest) ->
+          [T.intercalate "," (map unIndexName (first : rest)), "_rank_eval"]
+
+-- | 'evaluateRank' evaluates the quality of ranked search results
+-- against the rated 'RankEvalSpec's carried in the
+-- 'RankEvalRequest'. Maps to @POST \/{index}\\/_rank_eval@. It is
+-- 'evaluateRankWith' with the index pinned to a single 'IndexName'
+-- and 'defaultRankEvalOptions'; pass URI parameters by calling
+-- 'evaluateRankWith' directly.
+evaluateRank ::
+  IndexName ->
+  RankEvalRequest ->
+  BHRequest StatusDependant RankEvalResponse
+evaluateRank indexName req =
+  evaluateRankWith (Just [indexName]) defaultRankEvalOptions req
 
 -- | 'getFieldCaps' returns the capabilities of fields (searchable,
 -- aggregatable, type, contributing indices) across the given indices

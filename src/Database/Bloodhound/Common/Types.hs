@@ -135,6 +135,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.OpType as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.PendingTask as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Query as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.RankEval as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reindex as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
