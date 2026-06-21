@@ -33,6 +33,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexAliasSummary (..),
     IndexAliasesSummary (..),
     IndexAliasesInfo (..),
+    IndexBlock (..),
     IndexDocumentSettings (..),
     IndexMappingsLimits (..),
     IndexPattern (..),
@@ -75,6 +76,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultSplitSettings,
     defaultCloneSettings,
     defaultUpdateAliasesOptions,
+    indexBlockText,
     renderActiveShardCount,
     renderEsDuration,
     updateAliasesOptionsParams,
@@ -1300,6 +1302,39 @@ iiUpdateableSettingsLens = lens iiUpdateableSettings (\x y -> x {iiUpdateableSet
 --
 --  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
 data OpenCloseIndex = OpenIndex | CloseIndex deriving stock (Eq, Show)
+
+-- | The block kind passed as the last path segment of
+-- @PUT /\<index\>/_block/\<block\>@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>,
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>).
+--
+-- Each constructor maps to a documented wire string rendered by
+-- 'indexBlockText'. This is the canonical way to apply an index block;
+-- the alternative — setting the matching 'UpdatableIndexSetting'
+-- ('BlocksWrite', 'BlocksRead', 'BlocksReadOnly', 'BlocksMetaData')
+-- via 'updateIndexSettings' — is buggy for 'BlocksReadOnly' and
+-- 'BlocksMetaData' because their 'ToJSON' renderers omit the
+-- @index.@ prefix ES requires.
+data IndexBlock
+  = -- | @write@ — disable data write operations (matches 'BlocksWrite').
+    IndexBlockWrite
+  | -- | @read@ — disable data read operations (matches 'BlocksRead').
+    IndexBlockRead
+  | -- | @read_only@ — disable both data read and write operations
+    -- (matches 'BlocksReadOnly').
+    IndexBlockReadOnly
+  | -- | @metadata@ — disable metadata operations (matches 'BlocksMetaData').
+    IndexBlockMetadata
+  deriving stock (Eq, Show)
+
+-- | Wire string for an 'IndexBlock'. Single source of truth used by
+-- 'Database.Bloodhound.Common.Requests.addIndexBlock' to render the
+-- trailing path segment of @PUT /\<index\>/_block/\<block\>@.
+indexBlockText :: IndexBlock -> Text
+indexBlockText IndexBlockWrite = "write"
+indexBlockText IndexBlockRead = "read"
+indexBlockText IndexBlockReadOnly = "read_only"
+indexBlockText IndexBlockMetadata = "metadata"
 
 data FieldType
   = GeoPointType

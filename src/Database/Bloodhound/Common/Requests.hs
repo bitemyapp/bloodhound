@@ -50,6 +50,8 @@ module Database.Bloodhound.Common.Requests
     listIndices,
     catIndices,
     catIndicesWith,
+    addIndexBlock,
+    removeIndexBlock,
     waitForYellowIndex,
     rolloverIndex,
     resolveIndex,
@@ -1831,6 +1833,42 @@ instance FromJSON ListedIndexNameWithCount where
 catIndicesWith :: CatIndicesOptions -> BHRequest StatusDependant [CatIndicesRow]
 catIndicesWith opts =
   get $ ["_cat", "indices"] `withQueries` catIndicesOptionsParams opts
+
+-- | 'addIndexBlock' applies an 'IndexBlock' to an index via
+-- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
+-- success. Useful for cluster maintenance: temporarily disabling
+-- writes, reads, or metadata operations without closing the index.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
+--
+-- @since 0.26.0.0
+addIndexBlock ::
+  IndexName ->
+  IndexBlock ->
+  BHRequest StatusDependant Acknowledged
+addIndexBlock indexName block =
+  put [unIndexName indexName, "_block", indexBlockText block] emptyBody
+
+-- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
+-- @DELETE /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
+-- success. Counterpart to 'addIndexBlock'. Useful because the
+-- workaround via 'updateIndexSettings' cannot reset a 'BlocksReadOnly'
+-- or 'BlocksMetaData' block once applied — ES rejects settings updates
+-- that lack the @index.@ prefix while those blocks are in effect, and
+-- the 'UpdatableIndexSetting' renderers produce the prefix-less form.
+-- The dedicated 'removeIndexBlock' endpoint sidesteps the issue.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
+--
+-- @since 0.26.0.0
+removeIndexBlock ::
+  IndexName ->
+  IndexBlock ->
+  BHRequest StatusDependant Acknowledged
+removeIndexBlock indexName block =
+  delete [unIndexName indexName, "_block", indexBlockText block]
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at

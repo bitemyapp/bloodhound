@@ -80,6 +80,10 @@ module Database.Bloodhound.Common.Client
     listIndices,
     catIndices,
     catIndicesWith,
+    addIndexBlock,
+    removeIndexBlock,
+    IndexBlock (..),
+    indexBlockText,
     waitForYellowIndex,
     rolloverIndex,
     RolloverConditions (..),
@@ -1285,6 +1289,30 @@ catIndices = performBHRequest $ Requests.catIndices
 -- for the available parameters.
 catIndicesWith :: (MonadBH m) => CatIndicesOptions -> m [CatIndicesRow]
 catIndicesWith = performBHRequest . Requests.catIndicesWith
+
+-- | 'addIndexBlock' applies an 'IndexBlock' to an index via
+-- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
+-- success. Useful for cluster maintenance: temporarily disabling
+-- writes, reads, or metadata operations without closing the index.
+--
+-- See 'Database.Bloodhound.Common.Requests.addIndexBlock' for the
+-- underlying request builder, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+addIndexBlock :: (MonadBH m) => IndexName -> IndexBlock -> m Acknowledged
+addIndexBlock indexName block = performBHRequest $ Requests.addIndexBlock indexName block
+
+-- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
+-- @DELETE /\<index\>/_block/\<block\>@. Counterpart to 'addIndexBlock';
+-- see 'Database.Bloodhound.Common.Requests.removeIndexBlock' for why
+-- the dedicated endpoint is the only way to clear a 'BlocksReadOnly' or
+-- 'BlocksMetaData' block once applied.
+--
+-- @since 0.26.0.0
+removeIndexBlock :: (MonadBH m) => IndexName -> IndexBlock -> m Acknowledged
+removeIndexBlock indexName block = performBHRequest $ Requests.removeIndexBlock indexName block
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at

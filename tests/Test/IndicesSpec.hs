@@ -5,6 +5,7 @@
 module Test.IndicesSpec where
 
 import Control.Exception (finally)
+import Control.Monad.Catch (bracket_)
 import Data.Aeson.Key (fromText, toText)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as BL8
@@ -1923,3 +1924,117 @@ spec = do
 -- builder is exercised end-to-end by the URI-rendering unit tests
 -- above; the path and accept_data_loss query parameter are
 -- verified there.
+  -- ------------------------------------------------------------------ --
+  -- indexBlockText: pure wire-string rendering (no ES required)         --
+  -- ------------------------------------------------------------------ --
+  describe "indexBlockText rendering" $
+    it "covers every documented block wire string" $
+      map
+        indexBlockText
+        [IndexBlockWrite, IndexBlockRead, IndexBlockReadOnly, IndexBlockMetadata]
+        `shouldBe` ["write", "read", "read_only", "metadata"]
+
+  -- ------------------------------------------------------------------ --
+  -- addIndexBlock integration (mirrors openIndexWith/closeIndexWith)    --
+  -- ------------------------------------------------------------------ --
+  describe "addIndexBlock integration" $ do
+    -- 'addIndexBlock' is the dedicated-function shortcut for the
+    -- @'updateIndexSettings' ('BlocksWrite' 'True' :| [])@ workaround, so
+    -- each case verifies both the 'Acknowledged' response and that the
+    -- matching 'UpdatableIndexSetting' surfaces via 'getIndexSettings'.
+    --
+    -- Each test uses a unique index name (passed to 'withBlockedIndex') so
+    -- a stuck block on one index cannot cascade into the next test.
+    -- Without this, a left-on @read_only@ or @metadata@ block would make
+    -- the next test's 'createIndex' fail with HTTP 403 (not the expected
+    -- @resource_already_exists_exception@) — 'createExampleIndex' would
+    -- re-throw that, 'bracket_' wouldn't run teardown, and the stuck
+    -- index would leak into the cluster, breaking unrelated tests
+    -- (cluster-wide operations like @_cat\/indices@ fail while any
+    -- blocked index exists). Unique names break the chain.
+    --
+    -- Teardown uses the dedicated 'removeIndexBlock' (the
+    -- @DELETE /<index>/_block/<block>@ endpoint) rather than
+    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. The
+    -- @BlocksX False@ 'ToJSON' renderers omit the @index.@ prefix that
+    -- ES requires to modify settings while a @read_only@ or @metadata@
+    -- block is in effect — the only ways to clear those blocks are this
+    -- dedicated endpoint or the @index.blocks.X@ flat-key form. The
+    -- dedicated endpoint is the cleaner of the two.
+    let setupBlockedIndex idx =
+          -- 'tryPerformBHRequest': tolerate "resource_already_exists_exception"
+          -- from a leaked previous run; teardown will clean it up.
+          void $
+            tryPerformBHRequest $
+              createIndex
+                (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
+                idx
+        teardownBlockedIndex idx block = do
+          void $ tryPerformBHRequest $ removeIndexBlock idx block
+          void $ tryPerformBHRequest (deleteIndex idx)
+        withBlockedIndex idx block action =
+          withTestEnv $ bracket_ (setupBlockedIndex idx) (teardownBlockedIndex idx block) action
+        -- Pairs of ('IndexBlock', matching 'UpdatableIndexSetting') for
+        -- the cases where 'getIndexSettings' can read the block back.
+        -- @metadata@ is excluded from the "surfaces" check: the metadata
+        -- block rejects @GET /<index>/_settings@ itself (verified
+        -- manually against a live ES9 cluster), so the only check is the
+        -- 'Acknowledged' response.
+        surfaceCases =
+          [ (IndexBlockWrite, BlocksWrite True),
+            (IndexBlockRead, BlocksRead True),
+            (IndexBlockReadOnly, BlocksReadOnly True)
+          ]
+
+    forM_
+      surfaceCases
+      ( \(block, expectedSetting) -> do
+          let label = "addIndexBlock " <> T.unpack (indexBlockText block)
+              idx = either (error . T.unpack) id $ mkIndexName ("bloodhound-tests-block-" <> indexBlockText block)
+          it (label <> " returns Acknowledged and surfaces in getIndexSettings") $
+            withBlockedIndex idx block $ do
+              resp <- performBHRequest $ addIndexBlock idx block
+              liftIO $ isAcknowledged resp `shouldBe` True
+              IndexSettingsSummary _ _ settings <-
+                performBHRequest $ getIndexSettings idx
+              liftIO $ settings `shouldContain` [expectedSetting]
+      )
+
+    -- @metadata@ blocks @GET /<index>/_settings@ itself, so only the
+    -- 'Acknowledged' response is checked.
+    it "addIndexBlock metadata returns Acknowledged" $ do
+      let idx = either (error . T.unpack) id $ mkIndexName "bloodhound-tests-block-metadata"
+      withBlockedIndex idx IndexBlockMetadata $ do
+        resp <- performBHRequest $ addIndexBlock idx IndexBlockMetadata
+        liftIO $ isAcknowledged resp `shouldBe` True
+
+    -- 'removeIndexBlock' is the public DELETE endpoint and the load-
+    -- bearing cleanup helper for every test above. Test it directly so
+    -- a regression that swapped its 'delete' for a 'get' (cf. the
+    -- clearKnnCache/warmupKnnIndex distinctness guard in
+    -- bloodhound-04f.6.2.6) would surface here rather than silently
+    -- letting teardown leak blocked indices.
+    it "removeIndexBlock clears an IndexBlockWrite applied by addIndexBlock" $ do
+      let idx = either (error . T.unpack) id $ mkIndexName "bloodhound-tests-block-remove"
+      withBlockedIndex idx IndexBlockWrite $ do
+        _ <- performBHRequest $ addIndexBlock idx IndexBlockWrite
+        IndexSettingsSummary _ _ before <-
+          performBHRequest $ getIndexSettings idx
+        liftIO $ before `shouldContain` [BlocksWrite True]
+        resp <- performBHRequest $ removeIndexBlock idx IndexBlockWrite
+        liftIO $ isAcknowledged resp `shouldBe` True
+        IndexSettingsSummary _ _ after <-
+          performBHRequest $ getIndexSettings idx
+        liftIO $ after `shouldNotContain` [BlocksWrite True]
+
+    -- Pins the 'StatusDependant' choice: a 404 for a missing index
+    -- surfaces as a structured 'EsError' (per 'parseEsResponse'),
+    -- matching the deleteIndexTemplate precedent in Test.TemplatesSpec.
+    it "addIndexBlock surfaces a missing index as EsError 404" $ do
+      let idx = either (error . T.unpack) id $ mkIndexName "bloodhound-no-such-index-block-04f-2-15"
+      result <-
+        withTestEnv $
+          tryPerformBHRequest (addIndexBlock idx IndexBlockWrite)
+      case result of
+        Left e -> errorStatus e `shouldBe` Just 404
+        Right _ -> expectationFailure "expected 404 EsError, got Acknowledged"
