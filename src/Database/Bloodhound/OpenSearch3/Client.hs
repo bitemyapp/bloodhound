@@ -17,6 +17,7 @@ module Database.Bloodhound.OpenSearch3.Client
     clearNeuralCache,
     getKnnStats,
     warmupKnnIndex,
+    clearKnnCache,
     getKnnModel,
     trainKnnModel,
     getMLStats,
@@ -267,6 +268,20 @@ warmupKnnIndex ::
   IndexName ->
   m Acknowledged
 warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
+
+-- | 'clearKnnCache' drops the k-NN cache entries that the plugin maintains
+-- for the given index, freeing the associated native-memory reservations.
+-- Maps to @POST /_plugins/_knn/clear_cache/{index}@ (available since
+-- OpenSearch 2.4) and returns 'Acknowledged' on success. The resulting
+-- cache-size drop is visible immediately in 'getKnnStats'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+clearKnnCache ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexName ->
+  m Acknowledged
+clearKnnCache indexName = performBHRequest $ Requests.clearKnnCache indexName
 
 -- | 'getKnnModel' fetches metadata for a trained k-NN model by its
 -- 'ModelId'. Maps to @GET /_plugins/_knn/models/{model_id}@. The response is

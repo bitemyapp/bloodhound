@@ -259,6 +259,7 @@ test-suite bloodhound-tests
       Test.KnnOs3Spec
       Test.KnnStatsSpec
       Test.KnnWarmupSpec
+      Test.KnnClearCacheSpec
       Test.KnnModelSpec
       Test.KnnTrainSpec
       Test.MLTaskSpec

@@ -32,6 +32,7 @@ module Database.Bloodhound.OpenSearch2.Client
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
+    clearKnnCache,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -408,6 +409,19 @@ warmupKnnIndex ::
   IndexName ->
   m Acknowledged
 warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
+
+-- | 'clearKnnCache' drops the k-NN cache entries that the plugin maintains
+-- for the given index, freeing the associated native-memory reservations.
+-- Maps to @POST /_plugins/_knn/clear_cache/{index}@ (available since
+-- OpenSearch 2.4) and returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+clearKnnCache ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  IndexName ->
+  m Acknowledged
+clearKnnCache indexName = performBHRequest $ Requests.clearKnnCache indexName
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
 -- the OpenSearch async search plugin (@POST /_plugins/_async_search@),

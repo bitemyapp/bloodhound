@@ -30,6 +30,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
+    clearKnnCache,
     submitOSAsyncSearch,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
@@ -485,6 +486,23 @@ warmupKnnIndex indexName =
   post endpoint (encode (object []))
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName]
+
+-- | 'clearKnnCache' calls the k-NN plugin Clear Cache API
+-- (@POST /_plugins/_knn/clear_cache/{index}@), available since OpenSearch 2.4.
+-- Drops the k-NN cache entries that the plugin maintains for the supplied
+-- index, freeing the associated native-memory reservations. The request body
+-- is an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
+-- success.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+clearKnnCache ::
+  IndexName ->
+  BHRequest StatusIndependant Acknowledged
+clearKnnCache indexName =
+  post endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "clear_cache", unIndexName indexName]
 
 -- =========================================================================
 -- Async Search plugin
