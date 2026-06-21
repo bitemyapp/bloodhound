@@ -172,6 +172,35 @@ module Database.Bloodhound.ElasticSearch9.Types
     queryRulesetInfoRulesLens,
     queryRulesetPutResponseResultLens,
 
+    -- * Search Applications
+    SearchApplicationName (..),
+    unSearchApplicationName,
+    SearchApplicationScriptBody (..),
+    SearchApplicationTemplateScript (..),
+    SearchApplicationTemplate (..),
+    mkSearchApplicationTemplate,
+    SearchApplication (..),
+    SearchApplicationInfo (..),
+    SearchApplicationPutResponse (..),
+    SearchApplicationSearchParams (..),
+    searchApplicationNameLens,
+    searchApplicationTemplateScriptBodyLens,
+    searchApplicationTemplateScriptParamsLens,
+    searchApplicationTemplateScriptLangLens,
+    searchApplicationTemplateScriptOptionsLens,
+    searchApplicationTemplateScriptLens,
+    searchApplicationTemplateDictionaryLens,
+    searchApplicationIndicesLens,
+    searchApplicationAnalyticsCollectionNameLens,
+    searchApplicationTemplateLens,
+    searchApplicationInfoNameLens,
+    searchApplicationInfoIndicesLens,
+    searchApplicationInfoAnalyticsCollectionNameLens,
+    searchApplicationInfoTemplateLens,
+    searchApplicationInfoUpdatedAtMillisLens,
+    searchApplicationSearchParamsParamsLens,
+    searchApplicationPutResponseResultLens,
+
     -- * Point in time (PIT) - list-all
     ListPITsResponse (..),
     PITInfo,
@@ -190,4 +219,5 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

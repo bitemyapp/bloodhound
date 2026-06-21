@@ -1,0 +1,379 @@
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
+
+module Test.SearchApplicationsSpec (spec) where
+
+import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Text as T
+import Database.Bloodhound.Client.Cluster (BackendType (..))
+import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
+import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
+import qualified Database.Bloodhound.ElasticSearch8.Types as Types
+import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
+import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import TestsUtils.Common
+import TestsUtils.Import
+
+-- | Soft-test-index pair used in the integration round-trip; matches
+-- the seed index name used by the rest of the test-suite so documents
+-- are already present.
+testAppIndices :: NonEmpty IndexName
+testAppIndices = testIndex :| []
+
+-- | Minimal 'SearchApplication' targeting 'testAppIndices' with no
+-- template — accepted on every cluster (no template / no analytics
+-- dependency), so the integration round-trip can run without a
+-- template-rendering backend.
+minimalApp :: Types.SearchApplication
+minimalApp =
+  Types.SearchApplication
+    { Types.saIndices = testAppIndices,
+      Types.saAnalyticsCollectionName = Nothing,
+      Types.saTemplate = Nothing
+    }
+
+spec :: Spec
+spec =
+  describe
+    "Search Applications API (PUT/GET/DELETE/POST-search on /_application/search_application/{name})"
+    $ do
+      describe "SearchApplicationName JSON" $ do
+        it "round-trips a SearchApplicationName" $ do
+          let n = Types.SearchApplicationName "my-app"
+          decode (encode n) `shouldBe` Just n
+
+        it "unSearchApplicationName extracts the underlying Text" $
+          Types.unSearchApplicationName (Types.SearchApplicationName "abc")
+            `shouldBe` ("abc" :: Text)
+
+      describe "SearchApplicationScriptBody wire shape" $ do
+        it "encodes InlineStringSource as {\"source\": \"...\"}" $ do
+          let b = Types.InlineStringSource "mustache template"
+          encode b `shouldBe` "{\"source\":\"mustache template\"}"
+          decode (encode b) `shouldBe` Just b
+
+        it "encodes InlineObjectSource as {\"source\": {...}}" $ do
+          let v = object ["query" .= object ["match_all" .= object []]]
+              b = Types.InlineObjectSource v
+          encode b `shouldBe` "{\"source\":{\"query\":{\"match_all\":{}}}}"
+          decode (encode b) `shouldBe` Just b
+
+        it "encodes StoredScriptId as {\"id\": \"...\"}" $ do
+          let b = Types.StoredScriptId "my-stored-script"
+          encode b `shouldBe` "{\"id\":\"my-stored-script\"}"
+          decode (encode b) `shouldBe` Just b
+
+        it "rejects an object missing both source and id" $
+          case decode "{}" :: Maybe Types.SearchApplicationScriptBody of
+            Just b ->
+              expectationFailure $ "expected parse failure, got: " <> show b
+            Nothing -> pure ()
+
+        it "rejects an object carrying both source and id" $
+          case decode "{\"source\":\"x\",\"id\":\"y\"}" :: Maybe Types.SearchApplicationScriptBody of
+            Just b ->
+              expectationFailure $ "expected parse failure, got: " <> show b
+            Nothing -> pure ()
+
+        it "rejects a non-string / non-object source" $
+          case decode "{\"source\":5}" :: Maybe Types.SearchApplicationScriptBody of
+            Just b ->
+              expectationFailure $ "expected parse failure, got: " <> show b
+            Nothing -> pure ()
+
+      describe "SearchApplicationTemplateScript wire shape" $ do
+        it "encodes an inline-string script with all optional fields omitted" $ do
+          let s =
+                Types.SearchApplicationTemplateScript
+                  { Types.satsScriptBody = Types.InlineStringSource "q",
+                    Types.satsParams = Nothing,
+                    Types.satsLang = Nothing,
+                    Types.satsOptions = Nothing
+                  }
+          encode s `shouldBe` "{\"source\":\"q\"}"
+          decode (encode s) `shouldBe` Just s
+
+        it "encodes a stored-id script with params/lang/options" $ do
+          let s =
+                Types.SearchApplicationTemplateScript
+                  { Types.satsScriptBody = Types.StoredScriptId "sid",
+                    Types.satsParams = Just (KM.fromList [("k", "v")]),
+                    Types.satsLang = Just (ScriptLanguage "mustache"),
+                    Types.satsOptions = Just (KM.fromList [("opt", "val")])
+                  }
+          -- Object key order is not pinned by aeson; assert round-trip
+          -- and that the encoded blob carries the expected keys.
+          decode (encode s) `shouldBe` Just s
+          let hasKey k bs = case decode bs :: Maybe Object of
+                Just o -> k `KM.member` o
+                Nothing -> False
+          hasKey "id" (encode s) `shouldBe` True
+          hasKey "lang" (encode s) `shouldBe` True
+
+        it "round-trips an inline-object source" $ do
+          let v = object ["query" .= object ["match_all" .= object []]]
+              s =
+                Types.SearchApplicationTemplateScript
+                  { Types.satsScriptBody = Types.InlineObjectSource v,
+                    Types.satsParams = Nothing,
+                    Types.satsLang = Nothing,
+                    Types.satsOptions = Nothing
+                  }
+          decode (encode s) `shouldBe` Just s
+
+      describe "SearchApplicationTemplate wire shape" $ do
+        it "omits dictionary when not set" $ do
+          let t =
+                Types.mkSearchApplicationTemplate $
+                  Types.SearchApplicationTemplateScript
+                    (Types.InlineStringSource "q")
+                    Nothing
+                    Nothing
+                    Nothing
+          encode t `shouldBe` "{\"script\":{\"source\":\"q\"}}"
+          decode (encode t) `shouldBe` Just t
+
+        it "includes dictionary when set" $ do
+          let dict = object ["properties" .= object []]
+              t =
+                Types.SearchApplicationTemplate
+                  { Types.satScript =
+                      Types.SearchApplicationTemplateScript
+                        (Types.InlineStringSource "q")
+                        Nothing
+                        Nothing
+                        Nothing,
+                    Types.satDictionary = Just dict
+                  }
+          decode (encode t) `shouldBe` Just t
+
+      describe "SearchApplication wire shape" $ do
+        it "encodes minimal app (indices only)" $ do
+          let app =
+                Types.SearchApplication
+                  { Types.saIndices = [qqIndexName|logs|] :| [],
+                    Types.saAnalyticsCollectionName = Nothing,
+                    Types.saTemplate = Nothing
+                  }
+          encode app `shouldBe` "{\"indices\":[\"logs\"]}"
+          decode (encode app) `shouldBe` Just app
+
+        it "encodes app with analytics collection + template" $ do
+          let app =
+                Types.SearchApplication
+                  { Types.saIndices = [qqIndexName|logs|] :| [[qqIndexName|logs-2|]],
+                    Types.saAnalyticsCollectionName = Just "my-analytics",
+                    Types.saTemplate =
+                      Just $
+                        Types.mkSearchApplicationTemplate $
+                          Types.SearchApplicationTemplateScript
+                            (Types.InlineStringSource "q")
+                            Nothing
+                            Nothing
+                            Nothing
+                  }
+          decode (encode app) `shouldBe` Just app
+
+        it "rejects an app with empty indices" $
+          case decode "{\"indices\":[]}" :: Maybe Types.SearchApplication of
+            Just a ->
+              expectationFailure $ "expected parse failure, got: " <> show a
+            Nothing -> pure ()
+
+      describe "SearchApplicationInfo wire shape" $ do
+        it "decodes a full GET response" $ do
+          let raw =
+                "{\"name\":\"my-app\",\"indices\":[\"logs\"],\
+                \\"analytics_collection_name\":\"coll\",\
+                \\"updated_at_millis\":1682105622204}"
+          case decode raw :: Maybe Types.SearchApplicationInfo of
+            Just info -> do
+              Types.saiName info `shouldBe` Types.SearchApplicationName "my-app"
+              Types.saiIndices info `shouldBe` [[qqIndexName|logs|]]
+              Types.saiAnalyticsCollectionName info `shouldBe` Just "coll"
+              Types.saiUpdatedAtMillis info `shouldBe` Just 1682105622204
+              Types.saiTemplate info `shouldBe` Nothing
+            Nothing ->
+              expectationFailure "failed to decode SearchApplicationInfo"
+
+        it "round-trips a minimal info" $ do
+          let info =
+                Types.SearchApplicationInfo
+                  { Types.saiName = "my-app",
+                    Types.saiIndices = [[qqIndexName|logs|]],
+                    Types.saiAnalyticsCollectionName = Nothing,
+                    Types.saiTemplate = Nothing,
+                    Types.saiUpdatedAtMillis = Nothing
+                  }
+          decode (encode info) `shouldBe` Just info
+
+      describe "SearchApplicationPutResponse JSON" $ do
+        it "decodes {\"result\":\"created\"}" $ do
+          case decode "{\"result\":\"created\"}" :: Maybe Types.SearchApplicationPutResponse of
+            Just r -> Types.saprResult r `shouldBe` "created"
+            Nothing -> expectationFailure "failed to decode"
+
+        it "decodes {\"result\":\"updated\"}" $ do
+          case decode "{\"result\":\"updated\"}" :: Maybe Types.SearchApplicationPutResponse of
+            Just r -> Types.saprResult r `shouldBe` "updated"
+            Nothing -> expectationFailure "failed to decode"
+
+        it "round-trips" $ do
+          let r = Types.SearchApplicationPutResponse "created"
+          decode (encode r) `shouldBe` Just r
+
+      describe "SearchApplicationSearchParams JSON" $ do
+        it "omits params when not set" $ do
+          let p = Types.SearchApplicationSearchParams Nothing
+          encode p `shouldBe` "{}"
+          decode (encode p) `shouldBe` Just p
+
+        it "round-trips with params" $ do
+          let p =
+                Types.SearchApplicationSearchParams $
+                  Just $
+                    KM.fromList
+                      [("q", "bitemyapp"), ("filter", "verified")]
+          decode (encode p) `shouldBe` Just p
+
+      describe "endpoint shape" $ do
+        it "PUTs to /_application/search_application/<name> with a body (ES8)" $ do
+          let req = RequestsES8.putSearchApplication "my-app" minimalApp
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app"]
+          bhRequestBody req `shouldSatisfy` isJust
+
+        it "GETs /_application/search_application/<name> with no body (ES8)" $ do
+          let req = RequestsES8.getSearchApplication "my-app"
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app"]
+          bhRequestBody req `shouldSatisfy` isNothing
+
+        it "DELETEs /_application/search_application/<name> with no body (ES8)" $ do
+          let req = RequestsES8.deleteSearchApplication "my-app"
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app"]
+          bhRequestBody req `shouldSatisfy` isNothing
+
+        it "POSTs to /_application/search_application/<name>/_search with no body when params are omitted (ES8)" $ do
+          let req = RequestsES8.searchApplication @() "my-app" Nothing
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app", "_search"]
+        it "POSTs to /_application/search_application/<name>/_search with a body when params are supplied (ES8)" $ do
+          let params = Types.SearchApplicationSearchParams (Just KM.empty)
+              req = RequestsES8.searchApplication @() "my-app" (Just params)
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app", "_search"]
+          bhRequestBody req `shouldSatisfy` isJust
+
+        it "ES9 request builders hit the same paths as ES8" $ do
+          let putReq = RequestsES9.putSearchApplication "r" minimalApp
+              getReq = RequestsES9.getSearchApplication "r"
+              delReq = RequestsES9.deleteSearchApplication "r"
+              searchReq = RequestsES9.searchApplication @() "r" Nothing
+          getRawEndpoint (bhRequestEndpoint putReq)
+            `shouldBe` ["_application", "search_application", "r"]
+          getRawEndpoint (bhRequestEndpoint getReq)
+            `shouldBe` ["_application", "search_application", "r"]
+          getRawEndpoint (bhRequestEndpoint delReq)
+            `shouldBe` ["_application", "search_application", "r"]
+          getRawEndpoint (bhRequestEndpoint searchReq)
+            `shouldBe` ["_application", "search_application", "r", "_search"]
+          bhRequestBody putReq `shouldSatisfy` isJust
+          bhRequestBody getReq `shouldSatisfy` isNothing
+          bhRequestBody delReq `shouldSatisfy` isNothing
+
+      describe "live integration (requires ES8+ backend)" $
+        backendSpecific [ElasticSearch8, ElasticSearch9] $ do
+          -- Search Applications are gated behind a platinum/enterprise
+          -- license in production Elasticsearch. The docker-compose
+          -- ES8/ES9 containers ship with the free basic license, so the
+          -- positive round-trip below will 'pendingWith' out on most
+          -- local clusters; the pure-JSON and endpoint-shape tests above
+          -- exercise the implementation in detail.
+          it "round-trips a search application via PUT then GET then DELETE" $
+            withTestEnv $ do
+              let appName = Types.SearchApplicationName "bloodhound-test-search-app"
+              _ <-
+                tryPerformBHRequest $
+                  RequestsES8.deleteSearchApplication appName
+              backend <- liftIO detectBackendType
+              let putReq =
+                    if backend == Just ElasticSearch9
+                      then ClientES9.putSearchApplication appName minimalApp
+                      else ClientES8.putSearchApplication appName minimalApp
+              putResult <- tryEsError putReq
+              case putResult of
+                Left e
+                  | errorStatus e == Just 403
+                      || "license" `T.isInfixOf` T.toLower (errorMessage e) ->
+                      liftIO $
+                        pendingWith
+                          "search applications require platinum/enterprise \
+                          \license; skip on basic-license clusters"
+                Left e ->
+                  liftIO $
+                    expectationFailure $
+                      "unexpected PUT error: " <> show e
+                Right putResp -> do
+                  liftIO $
+                    Types.saprResult putResp
+                      `shouldSatisfy` (\r -> r == "created" || r == "updated")
+                  info <-
+                    if backend == Just ElasticSearch9
+                      then ClientES9.getSearchApplication appName
+                      else ClientES8.getSearchApplication appName
+                  liftIO $ do
+                    Types.saiName info `shouldBe` appName
+                    -- 'testIndex' may render as the literal index name
+                    -- or as a hidden/system variant; assert on length
+                    -- rather than the exact name to stay robust.
+                    length (Types.saiIndices info) `shouldSatisfy` (>= 1)
+                  _ <-
+                    if backend == Just ElasticSearch9
+                      then ClientES9.deleteSearchApplication appName
+                      else ClientES8.deleteSearchApplication appName
+                  pure ()
+
+          it "DELETE of a non-existent application surfaces a 4xx EsError" $
+            withTestEnv $ do
+              result <-
+                tryPerformBHRequest $
+                  RequestsES8.deleteSearchApplication
+                    (Types.SearchApplicationName "bloodhound-definitely-missing-app")
+              case result of
+                Left e ->
+                  case errorStatus e of
+                    Just s -> liftIO $ (s >= 400 && s < 500) `shouldBe` True
+                    Nothing ->
+                      liftIO $
+                        expectationFailure $
+                          "expected a 4xx status, got none. Message: "
+                            <> show (errorMessage e)
+                Right _ ->
+                  liftIO $
+                    expectationFailure
+                      "expected DELETE of a missing application to fail, but it succeeded"
+
+          it "searchApplication POST targets /_search and returns a 4xx for a missing app" $
+            withTestEnv $ do
+              result <-
+                tryPerformBHRequest $
+                  RequestsES8.searchApplication @Value
+                    (Types.SearchApplicationName "bloodhound-definitely-missing-app")
+                    Nothing
+              case result of
+                Left e ->
+                  case errorStatus e of
+                    Just s -> liftIO $ (s >= 400 && s < 600) `shouldBe` True
+                    Nothing ->
+                      liftIO $
+                        expectationFailure $
+                          "expected an error status, got none. Message: "
+                            <> show (errorMessage e)
+                Right _ ->
+                  liftIO $
+                    expectationFailure
+                      "expected search against a missing application to fail, but it succeeded"

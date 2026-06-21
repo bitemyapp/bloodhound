@@ -1,0 +1,351 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
+
+module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
+  ( -- * Identity
+    SearchApplicationName (..),
+    unSearchApplicationName,
+
+    -- * Template script
+    SearchApplicationScriptBody (..),
+    SearchApplicationTemplateScript (..),
+
+    -- * Template
+    SearchApplicationTemplate (..),
+    mkSearchApplicationTemplate,
+
+    -- * Request body
+    SearchApplication (..),
+
+    -- * GET response
+    SearchApplicationInfo (..),
+
+    -- * PUT response
+    SearchApplicationPutResponse (..),
+    searchApplicationPutResponseResultLens,
+
+    -- * POST /_search request body
+    SearchApplicationSearchParams (..),
+
+    -- * Lenses
+    searchApplicationNameLens,
+    searchApplicationTemplateScriptBodyLens,
+    searchApplicationTemplateScriptParamsLens,
+    searchApplicationTemplateScriptLangLens,
+    searchApplicationTemplateScriptOptionsLens,
+    searchApplicationTemplateScriptLens,
+    searchApplicationTemplateDictionaryLens,
+    searchApplicationIndicesLens,
+    searchApplicationAnalyticsCollectionNameLens,
+    searchApplicationTemplateLens,
+    searchApplicationInfoNameLens,
+    searchApplicationInfoIndicesLens,
+    searchApplicationInfoAnalyticsCollectionNameLens,
+    searchApplicationInfoTemplateLens,
+    searchApplicationInfoUpdatedAtMillisLens,
+    searchApplicationSearchParamsParamsLens,
+  )
+where
+
+import Data.Aeson
+import Data.String (IsString)
+import Data.Word (Word64)
+import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)
+
+-- | The @{name}@ path segment of @\/_application\/{name}@. Plain opaque
+-- identifier with no validation rules.
+newtype SearchApplicationName = SearchApplicationName Text
+  deriving stock (Eq, Show, Ord)
+  deriving newtype (Hashable, IsString, ToJSON, FromJSON)
+
+unSearchApplicationName :: SearchApplicationName -> Text
+unSearchApplicationName (SearchApplicationName x) = x
+
+searchApplicationNameLens :: Lens' SearchApplicationName Text
+searchApplicationNameLens =
+  lens unSearchApplicationName (\_ y -> SearchApplicationName y)
+
+-- | The polymorphic @source@ \/ @id@ field of a
+-- 'SearchApplicationTemplateScript'. Elasticsearch accepts one of three
+-- shapes for the body of a search-application template script:
+--
+-- [@InlineStringSource@] @\{"source": "<mustache string>"\}@ — a
+--   mustache template rendered with the per-request params.
+-- [@InlineObjectSource@] @\{"source": \{...\}\}@ — an inline
+--   'SearchRequestBody' object. Kept as raw 'Value' so this binding
+--   does not have to model every field the search body accepts.
+-- [@StoredScriptId@] @\{"id": "<stored script id>"\}@ — a reference to
+--   a stored script (created via @POST \/_scripts\/{id}@).
+--
+-- The three arms are mutually exclusive on the wire.
+data SearchApplicationScriptBody
+  = InlineStringSource Text
+  | InlineObjectSource Value
+  | StoredScriptId Text
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationScriptBody where
+  toJSON = \case
+    InlineStringSource src -> object ["source" .= src]
+    InlineObjectSource src -> object ["source" .= src]
+    StoredScriptId sid -> object ["id" .= sid]
+
+instance FromJSON SearchApplicationScriptBody where
+  parseJSON = withObject "SearchApplicationScriptBody" $ \o -> do
+    mSource <- o .:? "source"
+    mId <- o .:? "id"
+    case (mSource, mId) of
+      (Just (String s), Nothing) -> pure (InlineStringSource s)
+      (Just v@(Object _), Nothing) -> pure (InlineObjectSource v)
+      (Just other, Nothing) ->
+        fail $
+          "SearchApplicationScriptBody: \"source\" must be a String or Object, got: "
+            <> show other
+      (Nothing, Just sid) -> pure (StoredScriptId sid)
+      (Just _, Just _) ->
+        fail "SearchApplicationScriptBody: both \"source\" and \"id\" present"
+      (Nothing, Nothing) ->
+        fail "SearchApplicationScriptBody: missing both \"source\" and \"id\""
+
+-- | The @script@ object of a 'SearchApplicationTemplate'. The body of a
+-- search application template is an Elasticsearch "script" in the sense
+-- of the stored / inline script APIs: it carries a 'SearchApplicationScriptBody'
+-- (inline source, inline object, or stored id) alongside optional
+-- default @params@, @lang@ and @options@.
+--
+-- 'ScriptLanguage' is reused from
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Script" to keep
+-- the script-language type unified across the binding.
+data SearchApplicationTemplateScript = SearchApplicationTemplateScript
+  { satsScriptBody :: SearchApplicationScriptBody,
+    satsParams :: Maybe Object,
+    satsLang :: Maybe ScriptLanguage,
+    satsOptions :: Maybe Object
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationTemplateScript where
+  toJSON SearchApplicationTemplateScript {..} =
+    case satsScriptBody of
+      InlineStringSource src ->
+        omitNulls
+          [ "source" .= src,
+            "params" .= satsParams,
+            "lang" .= satsLang,
+            "options" .= satsOptions
+          ]
+      InlineObjectSource src ->
+        omitNulls
+          [ "source" .= src,
+            "params" .= satsParams,
+            "lang" .= satsLang,
+            "options" .= satsOptions
+          ]
+      StoredScriptId sid ->
+        omitNulls
+          [ "id" .= sid,
+            "params" .= satsParams,
+            "lang" .= satsLang,
+            "options" .= satsOptions
+          ]
+
+instance FromJSON SearchApplicationTemplateScript where
+  parseJSON = withObject "SearchApplicationTemplateScript" $ \o -> do
+    body <- parseJSON (Object o)
+    SearchApplicationTemplateScript body
+      <$> o .:? "params"
+      <*> o .:? "lang"
+      <*> o .:? "options"
+
+searchApplicationTemplateScriptBodyLens :: Lens' SearchApplicationTemplateScript SearchApplicationScriptBody
+searchApplicationTemplateScriptBodyLens =
+  lens satsScriptBody (\x y -> x {satsScriptBody = y})
+
+searchApplicationTemplateScriptParamsLens :: Lens' SearchApplicationTemplateScript (Maybe Object)
+searchApplicationTemplateScriptParamsLens =
+  lens satsParams (\x y -> x {satsParams = y})
+
+searchApplicationTemplateScriptLangLens :: Lens' SearchApplicationTemplateScript (Maybe ScriptLanguage)
+searchApplicationTemplateScriptLangLens =
+  lens satsLang (\x y -> x {satsLang = y})
+
+searchApplicationTemplateScriptOptionsLens :: Lens' SearchApplicationTemplateScript (Maybe Object)
+searchApplicationTemplateScriptOptionsLens =
+  lens satsOptions (\x y -> x {satsOptions = y})
+
+-- | The @template@ object of a 'SearchApplication'. Wraps a required
+-- 'SearchApplicationTemplateScript' and an optional @dictionary@ (a
+-- JSON-schema-like param validator). The dictionary is kept as a raw
+-- 'Value' so this binding does not have to model JSON Schema; pass
+-- 'Null' or use the type-smart constructor 'mkSearchApplicationTemplate'
+-- to omit it.
+data SearchApplicationTemplate = SearchApplicationTemplate
+  { satScript :: SearchApplicationTemplateScript,
+    satDictionary :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | Construct a 'SearchApplicationTemplate' without a @dictionary@.
+mkSearchApplicationTemplate :: SearchApplicationTemplateScript -> SearchApplicationTemplate
+mkSearchApplicationTemplate script = SearchApplicationTemplate script Nothing
+
+instance ToJSON SearchApplicationTemplate where
+  toJSON SearchApplicationTemplate {..} =
+    omitNulls
+      [ "script" .= satScript,
+        "dictionary" .= satDictionary
+      ]
+
+instance FromJSON SearchApplicationTemplate where
+  parseJSON = withObject "SearchApplicationTemplate" $ \o ->
+    SearchApplicationTemplate
+      <$> o .: "script"
+      <*> o .:? "dictionary"
+
+searchApplicationTemplateScriptLens :: Lens' SearchApplicationTemplate SearchApplicationTemplateScript
+searchApplicationTemplateScriptLens =
+  lens satScript (\x y -> x {satScript = y})
+
+searchApplicationTemplateDictionaryLens :: Lens' SearchApplicationTemplate (Maybe Value)
+searchApplicationTemplateDictionaryLens =
+  lens satDictionary (\x y -> x {satDictionary = y})
+
+-- | The request body of @PUT \/_application\/{name}@. @indices@ is
+-- required by Elasticsearch (the search application targets one or more
+-- indices); the analytics collection name and template are optional.
+data SearchApplication = SearchApplication
+  { saIndices :: NonEmpty IndexName,
+    saAnalyticsCollectionName :: Maybe Text,
+    saTemplate :: Maybe SearchApplicationTemplate
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplication where
+  toJSON SearchApplication {..} =
+    omitNulls
+      [ "indices" .= toList saIndices,
+        "analytics_collection_name" .= saAnalyticsCollectionName,
+        "template" .= saTemplate
+      ]
+
+instance FromJSON SearchApplication where
+  parseJSON = withObject "SearchApplication" $ \o -> do
+    indices <- o .: "indices"
+    case indices of
+      [] -> fail "SearchApplication: \"indices\" array is empty"
+      (x : xs) ->
+        SearchApplication (x :| xs)
+          <$> o .:? "analytics_collection_name"
+          <*> o .:? "template"
+
+searchApplicationIndicesLens :: Lens' SearchApplication (NonEmpty IndexName)
+searchApplicationIndicesLens =
+  lens saIndices (\x y -> x {saIndices = y})
+
+searchApplicationAnalyticsCollectionNameLens :: Lens' SearchApplication (Maybe Text)
+searchApplicationAnalyticsCollectionNameLens =
+  lens saAnalyticsCollectionName (\x y -> x {saAnalyticsCollectionName = y})
+
+searchApplicationTemplateLens :: Lens' SearchApplication (Maybe SearchApplicationTemplate)
+searchApplicationTemplateLens =
+  lens saTemplate (\x y -> x {saTemplate = y})
+
+-- | Wrapper returned by @GET \/_application\/{name}@. The shape mirrors
+-- 'SearchApplication' plus the path-echoed @name@ and an optional
+-- @updated_at_millis@ timestamp.
+data SearchApplicationInfo = SearchApplicationInfo
+  { saiName :: SearchApplicationName,
+    saiIndices :: [IndexName],
+    saiAnalyticsCollectionName :: Maybe Text,
+    saiTemplate :: Maybe SearchApplicationTemplate,
+    saiUpdatedAtMillis :: Maybe Word64
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationInfo where
+  toJSON SearchApplicationInfo {..} =
+    omitNulls
+      [ "name" .= saiName,
+        "indices" .= saiIndices,
+        "analytics_collection_name" .= saiAnalyticsCollectionName,
+        "template" .= saiTemplate,
+        "updated_at_millis" .= saiUpdatedAtMillis
+      ]
+
+instance FromJSON SearchApplicationInfo where
+  parseJSON = withObject "SearchApplicationInfo" $ \o ->
+    SearchApplicationInfo
+      <$> o .: "name"
+      <*> o .:? "indices" .!= []
+      <*> o .:? "analytics_collection_name"
+      <*> o .:? "template"
+      <*> o .:? "updated_at_millis"
+
+searchApplicationInfoNameLens :: Lens' SearchApplicationInfo SearchApplicationName
+searchApplicationInfoNameLens =
+  lens saiName (\x y -> x {saiName = y})
+
+searchApplicationInfoIndicesLens :: Lens' SearchApplicationInfo [IndexName]
+searchApplicationInfoIndicesLens =
+  lens saiIndices (\x y -> x {saiIndices = y})
+
+searchApplicationInfoAnalyticsCollectionNameLens :: Lens' SearchApplicationInfo (Maybe Text)
+searchApplicationInfoAnalyticsCollectionNameLens =
+  lens saiAnalyticsCollectionName (\x y -> x {saiAnalyticsCollectionName = y})
+
+searchApplicationInfoTemplateLens :: Lens' SearchApplicationInfo (Maybe SearchApplicationTemplate)
+searchApplicationInfoTemplateLens =
+  lens saiTemplate (\x y -> x {saiTemplate = y})
+
+searchApplicationInfoUpdatedAtMillisLens :: Lens' SearchApplicationInfo (Maybe Word64)
+searchApplicationInfoUpdatedAtMillisLens =
+  lens saiUpdatedAtMillis (\x y -> x {saiUpdatedAtMillis = y})
+
+-- | Response body of @PUT \/_application\/{name}@. Mirrors the
+-- 'Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules.QueryRulesetPutResponse'
+-- shape: the server echoes @{\"result\": \"created\"}@ or
+-- @{\"result\": \"updated\"}@ depending on whether the search
+-- application was newly created or overwrote an existing one. The
+-- Elasticsearch enum also lists @deleted@, @not_found@ and @noop@ for
+-- other endpoints in the family, so we keep the field as an opaque
+-- 'Text'.
+newtype SearchApplicationPutResponse = SearchApplicationPutResponse
+  { saprResult :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationPutResponse where
+  toJSON SearchApplicationPutResponse {..} =
+    object ["result" .= saprResult]
+
+instance FromJSON SearchApplicationPutResponse where
+  parseJSON = withObject "SearchApplicationPutResponse" $ \o ->
+    SearchApplicationPutResponse <$> o .: "result"
+
+searchApplicationPutResponseResultLens :: Lens' SearchApplicationPutResponse Text
+searchApplicationPutResponseResultLens =
+  lens saprResult (\x y -> x {saprResult = y})
+
+-- | Request body of @POST \/_application\/{name}\/_search@. The body is
+-- optional (an empty POST runs the search application's template with
+-- its default params); when present, it carries a single @params@
+-- object whose keys override the template's defaults for this request.
+newtype SearchApplicationSearchParams = SearchApplicationSearchParams
+  { saspParams :: Maybe Object
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationSearchParams where
+  toJSON SearchApplicationSearchParams {..} =
+    omitNulls ["params" .= saspParams]
+
+instance FromJSON SearchApplicationSearchParams where
+  parseJSON = withObject "SearchApplicationSearchParams" $ \o ->
+    SearchApplicationSearchParams <$> o .:? "params"
+
+searchApplicationSearchParamsParamsLens :: Lens' SearchApplicationSearchParams (Maybe Object)
+searchApplicationSearchParamsParamsLens =
+  lens saspParams (\x y -> x {saspParams = y})

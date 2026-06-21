@@ -122,6 +122,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
+      Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
@@ -232,6 +233,7 @@ test-suite bloodhound-tests
       Test.QuerySpec
       Test.QueryRulesSpec
       Test.RankEvalSpec
+      Test.SearchApplicationsSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec
       Test.ResizeSpec

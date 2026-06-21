@@ -38,6 +38,10 @@ module Database.Bloodhound.ElasticSearch9.Client
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    putSearchApplication,
+    getSearchApplication,
+    deleteSearchApplication,
+    searchApplication,
   )
 where
 
@@ -330,6 +334,62 @@ deleteQueryRuleset ::
   RulesetId ->
   m Acknowledged
 deleteQueryRuleset = performBHRequest . Requests9.deleteQueryRuleset
+
+-- | 'putSearchApplication' creates or updates a search application via
+-- @PUT \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+putSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  SearchApplication ->
+  m SearchApplicationPutResponse
+putSearchApplication appName app =
+  performBHRequest $ Requests9.putSearchApplication appName app
+
+-- | 'getSearchApplication' fetches a search application by name via
+-- @GET \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8. A @404@ surfaces as an
+-- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+getSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  m SearchApplicationInfo
+getSearchApplication = performBHRequest . Requests9.getSearchApplication
+
+-- | 'deleteSearchApplication' deletes a search application by name via
+-- @DELETE \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8. Deleting a non-existent
+-- application surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+deleteSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  m Acknowledged
+deleteSearchApplication = performBHRequest . Requests9.deleteSearchApplication
+
+-- | 'searchApplication' runs a search application's stored template
+-- against its indices via
+-- @POST \/_application\/search_application\/{name}\/_search@ on
+-- Elasticsearch 9. The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplication ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  m (ParsedEsResponse (SearchResult a))
+searchApplication appName mParams =
+  performBHRequest $ Requests9.searchApplication appName mParams
 
 -- | Elasticsearch 9 client module.
 -- Currently re-exports all Common functionality.

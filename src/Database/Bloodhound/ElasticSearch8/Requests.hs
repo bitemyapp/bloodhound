@@ -15,11 +15,16 @@ module Database.Bloodhound.ElasticSearch8.Requests
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    putSearchApplication,
+    getSearchApplication,
+    deleteSearchApplication,
+    searchApplication,
     eqlSearch,
   )
 where
 
 import Data.Aeson (FromJSON, encode)
+import qualified Data.ByteString.Lazy as L
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
@@ -265,3 +270,76 @@ deleteQueryRuleset ::
   BHRequest StatusDependant Acknowledged
 deleteQueryRuleset rulesetId =
   delete (mkEndpoint ["_query_rules", unRulesetId rulesetId])
+
+-- | 'putSearchApplication' builds the 'BHRequest' for
+-- @PUT \/_application\/search_application\/{name}@ (Elasticsearch 8.6+),
+-- which creates or replaces a search application. The body declares the
+-- target 'SearchApplicationIndices' (required) and optionally an
+-- analytics collection name and\/or a template. The server returns a
+-- 'SearchApplicationPutResponse' whose @result@ field is @"created"@
+-- or @"updated"@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+putSearchApplication ::
+  SearchApplicationName ->
+  SearchApplication ->
+  BHRequest StatusDependant SearchApplicationPutResponse
+putSearchApplication appName app =
+  put @StatusDependant endpoint (encode app)
+  where
+    endpoint = mkEndpoint ["_application", "search_application", unSearchApplicationName appName]
+
+-- | 'getSearchApplication' builds the 'BHRequest' for
+-- @GET \/_application\/search_application\/{name}@ (Elasticsearch 8.6+),
+-- which returns the stored search application and its metadata. A @404@
+-- for a missing application surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+getSearchApplication ::
+  SearchApplicationName ->
+  BHRequest StatusDependant SearchApplicationInfo
+getSearchApplication appName =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_application", "search_application", unSearchApplicationName appName]
+
+-- | 'deleteSearchApplication' builds the 'BHRequest' for
+-- @DELETE \/_application\/search_application\/{name}@ (Elasticsearch
+-- 8.6+), which removes a search application. Returns 'Acknowledged' on
+-- success. Deleting a non-existent application surfaces as an
+-- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant
+-- deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+deleteSearchApplication ::
+  SearchApplicationName ->
+  BHRequest StatusDependant Acknowledged
+deleteSearchApplication appName =
+  delete (mkEndpoint ["_application", "search_application", unSearchApplicationName appName])
+
+-- | 'searchApplication' builds the 'BHRequest' for
+-- @POST \/_application\/search_application\/{name}\/_search@
+-- (Elasticsearch 8.6+), which runs the search application's stored
+-- template against its indices. The optional
+-- 'SearchApplicationSearchParams' carries per-request template
+-- parameter overrides; 'Nothing' runs the template with its defaults.
+-- The response is a regular 'SearchResult' parameterized by the
+-- document-source type @a@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplication ::
+  (FromJSON a) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchApplication appName mParams =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_search"]
+    body = maybe L.empty encode mParams

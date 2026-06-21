@@ -19,6 +19,10 @@ module Database.Bloodhound.ElasticSearch9.Requests
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    putSearchApplication,
+    getSearchApplication,
+    deleteSearchApplication,
+    searchApplication,
     eqlSearch,
   )
 where
@@ -259,3 +263,54 @@ deleteQueryRuleset ::
   RulesetId ->
   BHRequest StatusDependant Acknowledged
 deleteQueryRuleset = Requests8.deleteQueryRuleset
+
+-- | 'putSearchApplication' builds the 'BHRequest' for
+-- @PUT \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+putSearchApplication ::
+  SearchApplicationName ->
+  SearchApplication ->
+  BHRequest StatusDependant SearchApplicationPutResponse
+putSearchApplication = Requests8.putSearchApplication
+
+-- | 'getSearchApplication' builds the 'BHRequest' for
+-- @GET \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+getSearchApplication ::
+  SearchApplicationName ->
+  BHRequest StatusDependant SearchApplicationInfo
+getSearchApplication = Requests8.getSearchApplication
+
+-- | 'deleteSearchApplication' builds the 'BHRequest' for
+-- @DELETE \/_application\/search_application\/{name}@ on Elasticsearch 9.
+-- The wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+deleteSearchApplication ::
+  SearchApplicationName ->
+  BHRequest StatusDependant Acknowledged
+deleteSearchApplication = Requests8.deleteSearchApplication
+
+-- | 'searchApplication' builds the 'BHRequest' for
+-- @POST \/_application\/search_application\/{name}\/_search@ on
+-- Elasticsearch 9. The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplication ::
+  (FromJSON a) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchApplication = Requests8.searchApplication

@@ -37,6 +37,10 @@ module Database.Bloodhound.ElasticSearch8.Client
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    putSearchApplication,
+    getSearchApplication,
+    deleteSearchApplication,
+    searchApplication,
   )
 where
 
@@ -351,6 +355,69 @@ deleteQueryRuleset ::
   RulesetId ->
   m Acknowledged
 deleteQueryRuleset = performBHRequest . Requests8.deleteQueryRuleset
+
+-- | 'putSearchApplication' creates or updates a search application via
+-- @PUT \/_application\/search_application\/{name}@ (Elasticsearch 8.6+).
+-- The body declares the target indices and optionally an analytics
+-- collection name and\/or a template. The server returns
+-- 'SearchApplicationPutResponse', whose @result@ field is @"created"@
+-- or @"updated"@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+putSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  SearchApplication ->
+  m SearchApplicationPutResponse
+putSearchApplication appName app =
+  performBHRequest $ Requests8.putSearchApplication appName app
+
+-- | 'getSearchApplication' fetches a search application by name via
+-- @GET \/_application\/search_application\/{name}@ (Elasticsearch 8.6+).
+-- The response includes the stored body plus the path-echoed @name@ and
+-- an optional @updated_at_millis@ timestamp. A @404@ for a missing
+-- application surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+getSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  m SearchApplicationInfo
+getSearchApplication = performBHRequest . Requests8.getSearchApplication
+
+-- | 'deleteSearchApplication' deletes a search application by name via
+-- @DELETE \/_application\/search_application\/{name}@ (Elasticsearch
+-- 8.6+). Deleting a non-existent application surfaces as an 'EsError';
+-- wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+deleteSearchApplication ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  m Acknowledged
+deleteSearchApplication = performBHRequest . Requests8.deleteSearchApplication
+
+-- | 'searchApplication' runs a search application's stored template
+-- against its indices via
+-- @POST \/_application\/search_application\/{name}\/_search@
+-- (Elasticsearch 8.6+). The optional 'SearchApplicationSearchParams'
+-- carries per-request template parameter overrides; 'Nothing' runs the
+-- template with its defaults. The response is a regular 'SearchResult'
+-- parameterized by the document-source type @a@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplication ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  m (ParsedEsResponse (SearchResult a))
+searchApplication appName mParams =
+  performBHRequest $ Requests8.searchApplication appName mParams
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is
