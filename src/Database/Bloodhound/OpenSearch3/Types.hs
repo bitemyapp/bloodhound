@@ -80,6 +80,7 @@ module Database.Bloodhound.OpenSearch3.Types
     SQLColumn (..),
     SQLResult (..),
     SQLCloseResult (..),
+    SQLPluginStats (..),
   )
 where
 
@@ -95,3 +96,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask as Reexpor
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats as Reexport

@@ -33,6 +33,7 @@ module Database.Bloodhound.OpenSearch1.Client
     explainSQL,
     pplQuery,
     explainPPL,
+    getSQLStats,
   )
 where
 
@@ -404,3 +405,18 @@ explainPPL ::
   PPLRequest ->
   m (ParsedEsResponse Value)
 explainPPL = performBHRequest . Requests.explainPPL
+
+-- | 'getSQLStats' fetches SQL plugin statistics
+-- (@GET /_plugins/_sql/stats@). The endpoint is node-level only (the
+-- plugin documents that cluster-level stats are not implemented), so the
+-- response describes only the node you hit; there is no @nodes@ sub-key
+-- to navigate. The body is decoded as a flat 'SQLPluginStats' map keyed
+-- by metric name because the metric-name set grows across OpenSearch
+-- releases.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+getSQLStats ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse SQLPluginStats)
+getSQLStats = performBHRequest Requests.getSQLStats

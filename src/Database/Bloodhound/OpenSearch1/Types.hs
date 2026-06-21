@@ -55,6 +55,7 @@ module Database.Bloodhound.OpenSearch1.Types
     SQLColumn (..),
     SQLResult (..),
     SQLCloseResult (..),
+    SQLPluginStats (..),
   )
 where
 

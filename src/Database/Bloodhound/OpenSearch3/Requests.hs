@@ -49,6 +49,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     explainSQL,
     pplQuery,
     explainPPL,
+    getSQLStats,
   )
 where
 
@@ -887,3 +888,25 @@ explainPPL req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_ppl", "_explain"]
+
+-- | 'getSQLStats' calls the SQL plugin Stats API
+-- (@GET /_plugins/_sql/stats@). Returns node-level plugin metrics as a flat
+-- 'SQLPluginStats' map (cluster-level stats are not implemented by the
+-- plugin; the response describes only the node you hit). The metric-name
+-- set is large and grows across OpenSearch releases (eight keys on 1.x;
+-- @ppl_*@, @datasource_*@, @async_query_*@, @emr_*@ and @streaming_*@
+-- keys land later), so the body is decoded as 'Data.Aeson.Value' entries
+-- keyed by metric name.
+--
+-- Surfaced as 'StatusDependant' so a 404 (SQL plugin not installed)
+-- decodes as 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+getSQLStats ::
+  BHRequest StatusDependant (ParsedEsResponse SQLPluginStats)
+getSQLStats =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_sql", "stats"]

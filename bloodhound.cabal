@@ -131,12 +131,14 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
@@ -149,6 +151,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats
       Paths_bloodhound
   autogen-modules:
       Paths_bloodhound
@@ -267,6 +270,7 @@ test-suite bloodhound-tests
       Test.KnnTrainSpec
       Test.MLTaskSpec
       Test.SQLPPLSpec
+      Test.SQLStatsSpec
       Test.TypesSpec
       TestsUtils.ApproxEq
       TestsUtils.Common

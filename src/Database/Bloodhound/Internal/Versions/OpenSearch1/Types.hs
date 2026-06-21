@@ -17,6 +17,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types
     SQLColumn (..),
     SQLResult (..),
     SQLCloseResult (..),
+    SQLPluginStats (..),
   )
 where
 
@@ -26,3 +27,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats as Reexport

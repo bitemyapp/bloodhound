@@ -65,6 +65,7 @@ module Database.Bloodhound.OpenSearch2.Types
     SQLColumn (..),
     SQLResult (..),
     SQLCloseResult (..),
+    SQLPluginStats (..),
   )
 where
 
@@ -76,3 +77,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats as Reexport
