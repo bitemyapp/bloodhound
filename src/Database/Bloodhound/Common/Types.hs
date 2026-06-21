@@ -129,6 +129,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearchTemplate as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.OpType as Reexport

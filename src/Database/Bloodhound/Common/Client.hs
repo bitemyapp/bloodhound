@@ -196,6 +196,11 @@ module Database.Bloodhound.Common.Client
     multiSearchWith,
     multiSearchByIndex,
     multiSearchByIndexWith,
+    Requests.MultiSearchTemplateItem (..),
+    multiSearchTemplate,
+    multiSearchTemplateWith,
+    multiSearchTemplateByIndex,
+    multiSearchTemplateByIndexWith,
     searchByIndex,
     searchByIndexWith,
     searchByIndices,
@@ -1675,6 +1680,51 @@ multiSearchByIndexWith ::
   m (MultiSearchResponse a)
 multiSearchByIndexWith opts indexName searches =
   performBHRequest $ Requests.multiSearchByIndexWith opts indexName searches
+
+-- | 'multiSearchTemplate' performs a multi-search template request
+-- against @_msearch/template@. Each 'MultiSearchTemplateItem' pairs a
+-- per-sub-request header with a 'SearchTemplate' body. See
+-- 'Database.Bloodhound.Common.Requests.multiSearchTemplate'.
+multiSearchTemplate ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  NonEmpty MultiSearchTemplateItem ->
+  m (MultiSearchResponse a)
+multiSearchTemplate items = performBHRequest $ Requests.multiSearchTemplate items
+
+-- | 'multiSearchTemplateWith' is a variant of 'multiSearchTemplate' that
+-- accepts a 'SearchOptions' record.
+multiSearchTemplateWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  SearchOptions ->
+  NonEmpty MultiSearchTemplateItem ->
+  m (MultiSearchResponse a)
+multiSearchTemplateWith opts items =
+  performBHRequest $ Requests.multiSearchTemplateWith opts items
+
+-- | 'multiSearchTemplateByIndex' runs an @_msearch/template@ scoped to a
+-- single index.
+multiSearchTemplateByIndex ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  NonEmpty SearchTemplate ->
+  m (MultiSearchResponse a)
+multiSearchTemplateByIndex indexName templates =
+  performBHRequest $ Requests.multiSearchTemplateByIndex indexName templates
+
+-- | 'multiSearchTemplateByIndexWith' is a variant of
+-- 'multiSearchTemplateByIndex' that accepts a 'SearchOptions' record.
+multiSearchTemplateByIndexWith ::
+  forall a m.
+  (MonadBH m, FromJSON a) =>
+  SearchOptions ->
+  IndexName ->
+  NonEmpty SearchTemplate ->
+  m (MultiSearchResponse a)
+multiSearchTemplateByIndexWith opts indexName templates =
+  performBHRequest $ Requests.multiSearchTemplateByIndexWith opts indexName templates
 
 searchByIndexTemplate ::
   forall a m.

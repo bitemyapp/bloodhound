@@ -133,6 +133,11 @@ module Database.Bloodhound.Common.Requests
     multiSearchWith,
     multiSearchByIndex,
     multiSearchByIndexWith,
+    MultiSearchTemplateItem (..),
+    multiSearchTemplate,
+    multiSearchTemplateWith,
+    multiSearchTemplateByIndex,
+    multiSearchTemplateByIndexWith,
     searchByIndex,
     searchByIndexWith,
     searchByIndices,
@@ -2674,6 +2679,90 @@ multiSearchByIndexWith opts indexName searches =
           multiSearchItemPreference = Nothing,
           multiSearchItemAllowPartialSearchResults = Nothing,
           multiSearchItemSearch = s
+        }
+
+dispatchMultiSearchTemplate ::
+  (FromJSON a) =>
+  Endpoint ->
+  SearchOptions ->
+  NonEmpty MultiSearchTemplateItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+dispatchMultiSearchTemplate endpoint opts items =
+  post endpoint' (encodeMultiSearchTemplateItems items)
+  where
+    -- Same URI plumbing as 'dispatchMultiSearch': the URI-level
+    -- @search_type@ is omitted under 'SearchTypeQueryThenFetch' (the
+    -- server default). Per-item @search_type@ in
+    -- 'multiSearchTemplateItemSearchType' overrides the URI level for
+    -- that sub-request.
+    endpoint' = endpoint `withQueries` searchOptionsParams opts SearchTypeQueryThenFetch
+
+-- | 'multiSearchTemplate' performs a multi-search template request
+-- against @_msearch/template@ with 'defaultSearchOptions'. Each
+-- 'MultiSearchTemplateItem' pairs a per-sub-request header (index,
+-- routing, ...) with a 'SearchTemplate' body. The response shape is the
+-- same as @_msearch@ — a 'MultiSearchResponse' of 'SearchResult's.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search-template.html>
+-- and <https://docs.opensearch.org/latest/api-reference/multi-search-template/>.
+multiSearchTemplate ::
+  (FromJSON a) =>
+  NonEmpty MultiSearchTemplateItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchTemplate = multiSearchTemplateWith defaultSearchOptions
+
+-- | 'multiSearchTemplateWith' is a variant of 'multiSearchTemplate' that
+-- accepts a 'SearchOptions' record carrying URI-level parameters
+-- (@max_concurrent_searches@, @typed_keys@, ...). Per-header fields live
+-- on each 'MultiSearchTemplateItem'; the URI-level @search_type@ is
+-- intentionally omitted by 'dispatchMultiSearchTemplate' (it conflicts
+-- with the per-item semantics) so set
+-- 'multiSearchTemplateItemSearchType' to choose @query_then_fetch@ vs
+-- @dfs_query_then_fetch@ per sub-request.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search-template.html>
+-- and <https://docs.opensearch.org/latest/api-reference/multi-search-template/>.
+multiSearchTemplateWith ::
+  (FromJSON a) =>
+  SearchOptions ->
+  NonEmpty MultiSearchTemplateItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchTemplateWith = dispatchMultiSearchTemplate ["_msearch", "template"]
+
+-- | 'multiSearchTemplateByIndex' runs an @_msearch/template@ scoped to a
+-- single index, with each 'SearchTemplate' wrapped in a
+-- 'MultiSearchTemplateItem' that has no per-item header fields set.
+-- Uses 'defaultSearchOptions'.
+multiSearchTemplateByIndex ::
+  (FromJSON a) =>
+  IndexName ->
+  NonEmpty SearchTemplate ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchTemplateByIndex = multiSearchTemplateByIndexWith defaultSearchOptions
+
+-- | 'multiSearchTemplateByIndexWith' is a variant of
+-- 'multiSearchTemplateByIndex' that accepts a 'SearchOptions' record.
+-- The per-item header fields are cleared because the index is already
+-- pinned by the URL (@\/{index}\/_msearch\/template@); callers who need
+-- per-item header values should switch to 'multiSearchTemplateWith'.
+multiSearchTemplateByIndexWith ::
+  (FromJSON a) =>
+  SearchOptions ->
+  IndexName ->
+  NonEmpty SearchTemplate ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+multiSearchTemplateByIndexWith opts indexName templates =
+  dispatchMultiSearchTemplate [unIndexName indexName, "_msearch", "template"] opts items
+  where
+    items = fmap emptyHeader templates
+    emptyHeader t =
+      MultiSearchTemplateItem
+        { multiSearchTemplateItemIndex = Nothing,
+          multiSearchTemplateItemRouting = Nothing,
+          multiSearchTemplateItemSearchType = Nothing,
+          multiSearchTemplateItemPreference = Nothing,
+          multiSearchTemplateItemAllowPartialSearchResults = Nothing,
+          multiSearchTemplateItemSearchTemplate = t
         }
 
 dispatchSearchTemplate ::
