@@ -59,6 +59,23 @@ module Database.Bloodhound.Common.Requests
     cloneIndex,
     HealthStatus (..),
 
+    -- *** Dangling indices
+    listDanglingIndices,
+    importDanglingIndex,
+    importDanglingIndexWith,
+    deleteDanglingIndex,
+    deleteDanglingIndexWith,
+    DanglingIndexUuid (..),
+    unDanglingIndexUuid,
+    DanglingIndex (..),
+    DanglingIndicesResponse (..),
+    ImportDanglingIndexOptions (..),
+    defaultImportDanglingIndexOptions,
+    importDanglingIndexOptionsParams,
+    DeleteDanglingIndexOptions (..),
+    defaultDeleteDanglingIndexOptions,
+    deleteDanglingIndexOptionsParams,
+
     -- *** Index Aliases
     updateIndexAliases,
     updateIndexAliasesWith,
@@ -1399,6 +1416,75 @@ resolveIndexWith opts patterns =
       if null patterns
         then "*"
         else T.intercalate "," (map unIndexPattern patterns)
+
+-- ----------------------------------------------------------------------
+-- Dangling indices (bloodhound-04f.2.16)
+-- GET /_dangling, POST /_dangling/{uuid}, DELETE /_dangling/{uuid}
+-- Available since Elasticsearch 7.16. OpenSearch does not implement
+-- these endpoints; a request against OS surfaces as an EsError.
+-- ----------------------------------------------------------------------
+
+-- | 'listDanglingIndices' returns every dangling index currently known
+-- to the cluster — indices whose shard data exists on disk but that
+-- have no cluster-state metadata, e.g. after a partial master-node
+-- loss. Wraps @GET /_dangling@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/dangling-index-apis.html>).
+--
+-- A healthy cluster returns an empty list. /Not/ implemented by
+-- OpenSearch — a request against an OS backend surfaces as an
+-- 'EsError' (typically 404).
+listDanglingIndices :: BHRequest StatusDependant [DanglingIndex]
+listDanglingIndices =
+  danglingIndicesResponseList <$> get ["_dangling"]
+
+-- | 'importDanglingIndex' re-attaches a dangling index to the cluster
+-- metadata, restoring it to normal use. Wraps
+-- @POST /_dangling/{uuid}@. The server requires the
+-- @accept_data_loss=true@ flag — 'defaultImportDanglingIndexOptions'
+-- sets it; pass it explicitly via 'importDanglingIndexWith' if you
+-- need to also set @master_timeout@ or @timeout@.
+importDanglingIndex ::
+  DanglingIndexUuid ->
+  BHRequest StatusDependant Acknowledged
+importDanglingIndex uuid =
+  importDanglingIndexWith uuid defaultImportDanglingIndexOptions
+
+-- | Fully-parameterised form of 'importDanglingIndex'. Every URI
+-- parameter accepted by @POST /_dangling/{uuid}@ is exposed via
+-- 'ImportDanglingIndexOptions'; pass
+-- 'defaultImportDanglingIndexOptions' to reproduce the bare behaviour
+-- (only the required @accept_data_loss=true@).
+importDanglingIndexWith ::
+  DanglingIndexUuid ->
+  ImportDanglingIndexOptions ->
+  BHRequest StatusDependant Acknowledged
+importDanglingIndexWith uuid opts =
+  post endpoint emptyBody
+  where
+    endpoint =
+      ["_dangling", unDanglingIndexUuid uuid]
+        `withQueries` importDanglingIndexOptionsParams opts
+
+-- | 'deleteDanglingIndex' permanently deletes the on-disk data of a
+-- dangling index that the cluster will /not/ be re-importing. Wraps
+-- @DELETE /_dangling/{uuid}@. Use 'deleteDanglingIndexWith' to pass
+-- @master_timeout@ or @timeout@.
+deleteDanglingIndex ::
+  DanglingIndexUuid ->
+  BHRequest StatusDependant Acknowledged
+deleteDanglingIndex uuid =
+  deleteDanglingIndexWith uuid defaultDeleteDanglingIndexOptions
+
+-- | Fully-parameterised form of 'deleteDanglingIndex'. Every URI
+-- parameter accepted by @DELETE /_dangling/{uuid}@ is exposed via
+-- 'DeleteDanglingIndexOptions'; pass
+-- 'defaultDeleteDanglingIndexOptions' to send no parameters at all.
+deleteDanglingIndexWith ::
+  DanglingIndexUuid ->
+  DeleteDanglingIndexOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteDanglingIndexWith uuid opts =
+  delete (["_dangling", unDanglingIndexUuid uuid] `withQueries` deleteDanglingIndexOptionsParams opts)
 
 -- | 'forceMergeIndex'
 --

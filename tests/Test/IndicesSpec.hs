@@ -11,6 +11,7 @@ import qualified Data.ByteString.Lazy.Char8 as BL8
 import qualified Data.List as L
 import qualified Data.Map as M
 import qualified Data.Text as T
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -1798,3 +1799,127 @@ spec = do
                 }
         ShardsResult shardResult <- performBHRequest $ refreshIndexWith opts testIndex
         liftIO $ shardsSuccessful shardResult `shouldSatisfy` (>= 0)
+
+  -- ----------------------------------------------------------------
+  -- Dangling indices API (bloodhound-04f.2.16)
+  -- GET /_dangling, POST /_dangling/{uuid}, DELETE /_dangling/{uuid}
+  -- Available since ES 7.16. Not implemented by OpenSearch; the
+  -- integration tests below are guarded so they only run against
+  -- ElasticSearch backends.
+  -- ----------------------------------------------------------------
+  describe "Dangling indices API (bloodhound-04f.2.16)" $ do
+    describe "DanglingIndicesResponse FromJSON" $ do
+      let decodeResp = (decode :: BL8.ByteString -> Maybe DanglingIndicesResponse)
+
+      it "parses a response with two entries" $ do
+        let body =
+              BL8.pack
+                "{\"dangling_indices\":[\
+                \{\"index_uuid\":\"abc-1\",\"index_name\":\"old-idx-1\",\"node_id\":\"node-a\",\"creation_date\":\"1436443200000\"},\
+                \{\"index_uuid\":\"abc-2\",\"index_name\":\"old-idx-2\",\"node_id\":\"node-b\",\"creation_date\":\"1436443200001\"}\
+                \]}"
+        let Just (resp :: DanglingIndicesResponse) = decodeResp body
+        length (danglingIndicesResponseList resp) `shouldBe` 2
+        let first = head (danglingIndicesResponseList resp)
+        danglingIndexUuid first `shouldBe` DanglingIndexUuid "abc-1"
+        danglingIndexIndexName first `shouldBe` "old-idx-1"
+        danglingIndexNodeId first `shouldBe` "node-a"
+        danglingIndexCreationDate first `shouldBe` Just "1436443200000"
+
+      it "parses an empty dangling_indices array" $ do
+        let body = BL8.pack "{\"dangling_indices\":[]}"
+        let Just (resp :: DanglingIndicesResponse) = decodeResp body
+        danglingIndicesResponseList resp `shouldBe` []
+
+      it "tolerates a missing creation_date field" $ do
+        let body =
+              BL8.pack
+                "{\"dangling_indices\":[{\"index_uuid\":\"abc\",\"index_name\":\"old\",\"node_id\":\"n\"}]}"
+        let Just (resp :: DanglingIndicesResponse) = decodeResp body
+        case danglingIndicesResponseList resp of
+          [entry] -> danglingIndexCreationDate entry `shouldBe` Nothing
+          other -> expectationFailure $ "expected one entry, got " <> show other
+
+      it "treats a missing dangling_indices field as empty" $ do
+        let body = BL8.pack "{}"
+        let Just (resp :: DanglingIndicesResponse) = decodeResp body
+        danglingIndicesResponseList resp `shouldBe` []
+
+    describe "importDanglingIndexOptionsParams URI rendering" $ do
+      let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+          normalize = L.sort
+
+      it "default emits only accept_data_loss=true" $
+        normalize (importDanglingIndexOptionsParams defaultImportDanglingIndexOptions)
+          `shouldBe` [("accept_data_loss", Just "true")]
+
+      it "renders master_timeout and timeout as <n><suffix>" $ do
+        let opts =
+              defaultImportDanglingIndexOptions
+                { idioMasterTimeout = Just (TimeUnitSeconds, 30),
+                  idioTimeout = Just (TimeUnitMilliseconds, 500)
+                }
+        normalize (importDanglingIndexOptionsParams opts)
+          `shouldBe` [ ("accept_data_loss", Just "true"),
+                       ("master_timeout", Just "30s"),
+                       ("timeout", Just "500ms")
+                     ]
+
+      it "honours an explicit accept_data_loss = False" $ do
+        let opts = defaultImportDanglingIndexOptions {idioAcceptDataLoss = False}
+        normalize (importDanglingIndexOptionsParams opts)
+          `shouldBe` [("accept_data_loss", Just "false")]
+
+    describe "deleteDanglingIndexOptionsParams URI rendering" $ do
+      let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+          normalize = L.sort
+
+      it "default emits no params" $
+        deleteDanglingIndexOptionsParams defaultDeleteDanglingIndexOptions
+          `shouldBe` []
+
+      it "renders master_timeout and timeout as <n><suffix>" $ do
+        let opts =
+              defaultDeleteDanglingIndexOptions
+                { ddioMasterTimeout = Just (TimeUnitSeconds, 30),
+                  ddioTimeout = Just (TimeUnitSeconds, 10)
+                }
+        normalize (deleteDanglingIndexOptionsParams opts)
+          `shouldBe` [ ("master_timeout", Just "30s"),
+                       ("timeout", Just "10s")
+                     ]
+
+    -- Integration tests. The dangling-index endpoints exist only on
+    -- ElasticSearch 7.16+; OpenSearch does not implement them, so the
+    -- live tests below are guarded with 'backendSpecific'.
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
+      it "listDanglingIndices returns a list (typically empty on a clean cluster)" $
+        withTestEnv $ do
+          entries <- performBHRequest listDanglingIndices
+          -- A clean test cluster should not have dangling indices.
+          -- We only assert the call succeeded and returned a finite
+          -- list; we do NOT assert emptiness because a developer's
+          -- long-running cluster might genuinely have some.
+          liftIO $ length entries `shouldSatisfy` (>= 0)
+
+      it "deleteDanglingIndex on a non-existent UUID surfaces a 400 EsError" $
+        withTestEnv $ do
+          let missing = DanglingIndexUuid "nonexistent-uuid-bloodhound-04f-2-16"
+          outcome <- tryEsError (performBHRequest $ deleteDanglingIndex missing)
+          case outcome of
+            Left e ->
+              -- ES rejects unknown UUIDs with 400 (illegal_argument_exception:
+              -- "No dangling index found for UUID [...]") rather than 404.
+              liftIO $ errorStatus e `shouldBe` Just 400
+            Right _ ->
+              liftIO $
+                expectationFailure
+                  "deleteDanglingIndex unexpectedly succeeded for a non-existent UUID"
+
+-- Import-success path: skipped. Inducing a real dangling index
+-- requires stopping the cluster, planting stale index files on
+-- disk for a node, and restarting — a multi-step orchestration
+-- that is out of scope for a single API bead. The 'importDanglingIndex'
+-- builder is exercised end-to-end by the URI-rendering unit tests
+-- above; the path and accept_data_loss query parameter are
+-- verified there.

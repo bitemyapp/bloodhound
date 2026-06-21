@@ -104,6 +104,21 @@ module Database.Bloodhound.Common.Client
     ResolvedAlias (..),
     ResolvedDataStream (..),
 
+    -- *** Dangling indices
+    listDanglingIndices,
+    importDanglingIndex,
+    importDanglingIndexWith,
+    deleteDanglingIndex,
+    deleteDanglingIndexWith,
+    DanglingIndexUuid (..),
+    unDanglingIndexUuid,
+    DanglingIndex (..),
+    DanglingIndicesResponse (..),
+    ImportDanglingIndexOptions (..),
+    defaultImportDanglingIndexOptions,
+    DeleteDanglingIndexOptions (..),
+    defaultDeleteDanglingIndexOptions,
+
     -- *** Index Aliases
     updateIndexAliases,
     updateIndexAliasesWith,
@@ -1039,6 +1054,67 @@ resolveIndexWith ::
   m ResolvedIndices
 resolveIndexWith opts patterns =
   performBHRequest $ Requests.resolveIndexWith opts patterns
+
+-- | 'listDanglingIndices' returns every dangling index currently
+-- known to the cluster. See 'Requests.listDanglingIndices' for the
+-- underlying builder and wire-shape details. Not implemented by
+-- OpenSearch — a request against an OS backend surfaces as an
+-- 'EsError'.
+--
+-- @since 0.26.0.0
+listDanglingIndices :: (MonadBH m) => m [DanglingIndex]
+listDanglingIndices = performBHRequest Requests.listDanglingIndices
+
+-- | 'importDanglingIndex' re-attaches a dangling index to the cluster
+-- metadata via @POST /_dangling/{uuid}@. The
+-- @accept_data_loss=true@ flag is set by
+-- 'defaultImportDanglingIndexOptions'. See 'Requests.importDanglingIndex'.
+--
+-- @since 0.26.0.0
+importDanglingIndex ::
+  (MonadBH m) =>
+  DanglingIndexUuid ->
+  m Acknowledged
+importDanglingIndex uuid =
+  performBHRequest $ Requests.importDanglingIndex uuid
+
+-- | Fully-parameterised form of 'importDanglingIndex'. Pass
+-- 'defaultImportDanglingIndexOptions' to reproduce the bare behaviour.
+-- See 'Requests.importDanglingIndexWith'.
+--
+-- @since 0.26.0.0
+importDanglingIndexWith ::
+  (MonadBH m) =>
+  DanglingIndexUuid ->
+  ImportDanglingIndexOptions ->
+  m Acknowledged
+importDanglingIndexWith uuid opts =
+  performBHRequest $ Requests.importDanglingIndexWith uuid opts
+
+-- | 'deleteDanglingIndex' permanently removes a dangling index's
+-- on-disk data via @DELETE /_dangling/{uuid}@. See
+-- 'Requests.deleteDanglingIndex'.
+--
+-- @since 0.26.0.0
+deleteDanglingIndex ::
+  (MonadBH m) =>
+  DanglingIndexUuid ->
+  m Acknowledged
+deleteDanglingIndex uuid =
+  performBHRequest $ Requests.deleteDanglingIndex uuid
+
+-- | Fully-parameterised form of 'deleteDanglingIndex'. Pass
+-- 'defaultDeleteDanglingIndexOptions' to send no parameters at all.
+-- See 'Requests.deleteDanglingIndexWith'.
+--
+-- @since 0.26.0.0
+deleteDanglingIndexWith ::
+  (MonadBH m) =>
+  DanglingIndexUuid ->
+  DeleteDanglingIndexOptions ->
+  m Acknowledged
+deleteDanglingIndexWith uuid opts =
+  performBHRequest $ Requests.deleteDanglingIndexWith uuid opts
 
 -- | 'forceMergeIndex'
 --
