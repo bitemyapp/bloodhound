@@ -52,6 +52,8 @@ module Database.Bloodhound.OpenSearch3.Client
     pplQuery,
     explainPPL,
     getSQLStats,
+    createNotificationConfig,
+    createNotificationConfigWith,
   )
 where
 
@@ -698,3 +700,35 @@ getSQLStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m (ParsedEsResponse SQLPluginStats)
 getSQLStats = performBHRequest Requests.getSQLStats
+
+-- =========================================================================
+-- Notifications plugin
+-- =========================================================================
+
+-- | 'createNotificationConfig' creates a notification channel
+-- configuration via the Notifications plugin
+-- (@POST /_plugins/_notifications/configs@). The server assigns the
+-- @config_id@ and echoes it in the 'CreateNotificationConfigResponse'.
+-- Equivalent to 'createNotificationConfigWith' with 'Nothing'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+createNotificationConfig ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  NotificationConfig ->
+  m (ParsedEsResponse CreateNotificationConfigResponse)
+createNotificationConfig = performBHRequest . Requests.createNotificationConfig
+
+-- | 'createNotificationConfigWith' is the parameterized variant of
+-- 'createNotificationConfig': the optional 'Text' is forwarded as the
+-- request's @config_id@. Pass 'Nothing' for a server-assigned id; pass
+-- @'Just' id@ for a stable identifier (a duplicate surfaces as HTTP
+-- 409, decoded as an 'EsError' via 'StatusDependant').
+-- See <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+createNotificationConfigWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe Text ->
+  NotificationConfig ->
+  m (ParsedEsResponse CreateNotificationConfigResponse)
+createNotificationConfigWith mConfigId config =
+  performBHRequest $ Requests.createNotificationConfigWith mConfigId config

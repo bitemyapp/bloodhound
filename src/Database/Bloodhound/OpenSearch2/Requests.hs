@@ -42,6 +42,8 @@ module Database.Bloodhound.OpenSearch2.Requests
     pplQuery,
     explainPPL,
     getSQLStats,
+    createNotificationConfig,
+    createNotificationConfigWith,
   )
 where
 
@@ -740,3 +742,44 @@ getSQLStats =
     get @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_sql", "stats"]
+
+-- =========================================================================
+-- Notifications plugin
+-- =========================================================================
+
+-- | 'createNotificationConfig' calls the Notifications plugin Create Config
+-- API (@POST /_plugins/_notifications/configs@). Persists a new
+-- notification channel configuration (a Slack webhook, an email account,
+-- an SNS topic, ...) to the @.opendistro-notifications-config@ system
+-- index and returns the resulting 'CreateNotificationConfigResponse',
+-- which echoes the server-assigned @config_id@.
+--
+-- Equivalent to 'createNotificationConfigWith' with 'Nothing' — the
+-- server generates the @config_id@. Supply a custom id via
+-- 'createNotificationConfigWith' if you need a stable, predictable
+-- identifier (a pre-existing id yields HTTP 409, surfacing as an
+-- 'EsError' under 'StatusDependant').
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+createNotificationConfig ::
+  NotificationConfig ->
+  BHRequest StatusDependant (ParsedEsResponse CreateNotificationConfigResponse)
+createNotificationConfig = createNotificationConfigWith Nothing
+
+-- | 'createNotificationConfigWith' is the parameterized variant of
+-- 'createNotificationConfig': the optional 'Text' is forwarded as the
+-- @config_id@ of the request body. Pass 'Nothing' to let OpenSearch
+-- generate one; pass @'Just' id@ for a stable identifier, bearing in
+-- mind that a duplicate surfaces as HTTP 409 ('EsError').
+-- See <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+createNotificationConfigWith ::
+  Maybe Text ->
+  NotificationConfig ->
+  BHRequest StatusDependant (ParsedEsResponse CreateNotificationConfigResponse)
+createNotificationConfigWith mConfigId config =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "configs"]
+    req = CreateNotificationConfigRequest mConfigId config

@@ -1,0 +1,677 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.NotificationsSpec (spec) where
+
+import qualified Data.ByteString.Char8 as BS
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import qualified Data.List as L
+import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types
+import TestsUtils.Import
+import Prelude
+
+-- ---------------------------------------------------------------------------
+-- Sample bodies, drawn verbatim from the OS Notifications plugin docs
+-- (<https://docs.opensearch.org/latest/observing-your-data/notifications/api/>).
+-- ---------------------------------------------------------------------------
+
+-- | The canonical POST body for a Slack channel — exactly the shape
+-- documented under "Create notification configuration".
+sampleSlackConfigJson :: LBS.ByteString
+sampleSlackConfigJson =
+  "{\
+  \  \"name\": \"Sample Slack Channel\",\
+  \  \"description\": \"This is a Slack channel\",\
+  \  \"config_type\": \"slack\",\
+  \  \"is_enabled\": true,\
+  \  \"slack\": {\"url\": \"https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX\"}\
+  \}"
+
+-- | An SNS config with the optional @role_arn@ omitted — exercises the
+-- 'Maybe' field on 'SnsTransport'.
+sampleSnsConfigNoRoleJson :: LBS.ByteString
+sampleSnsConfigNoRoleJson =
+  "{\
+  \  \"name\": \"SNS no role\",\
+  \  \"config_type\": \"sns\",\
+  \  \"sns\": {\"topic_arn\": \"arn:aws:sns:us-east-1:123:topic\"}\
+  \}"
+
+-- | The POST request body wrapping a Slack config with a caller-supplied
+-- @config_id@.
+sampleCreateRequestJson :: LBS.ByteString
+sampleCreateRequestJson =
+  "{\
+  \  \"config_id\": \"sample-id\",\
+  \  \"config\": {\
+  \    \"name\": \"Sample Slack Channel\",\
+  \    \"description\": \"This is a Slack channel\",\
+  \    \"config_type\": \"slack\",\
+  \    \"is_enabled\": true,\
+  \    \"slack\": {\"url\": \"https://sample-slack-webhook\"}\
+  \  }\
+  \}"
+
+-- | The create response body — a single-field object echoing @config_id@.
+sampleCreateResponseJson :: LBS.ByteString
+sampleCreateResponseJson = "{\"config_id\":\"abc-123\"}"
+
+spec :: Spec
+spec = describe "Notifications plugin" $ do
+  -- =======================================================================
+  -- NotificationConfigType
+  -- =======================================================================
+  describe "NotificationConfigType JSON" $ do
+    let cases =
+          [ (NotificationConfigTypeSlack, "slack"),
+            (NotificationConfigTypeChime, "chime"),
+            (NotificationConfigTypeWebhook, "webhook"),
+            (NotificationConfigTypeMicrosoftTeams, "microsoft_teams"),
+            (NotificationConfigTypeSns, "sns"),
+            (NotificationConfigTypeSesAccount, "ses_account"),
+            (NotificationConfigTypeSmtpAccount, "smtp_account"),
+            (NotificationConfigTypeEmailGroup, "email_group"),
+            (NotificationConfigTypeEmail, "email")
+          ]
+    forM_ cases $ \(t, wire) -> do
+      it ("encodes " <> show wire <> " to the documented wire string") $ do
+        encode t `shouldBe` "\"" <> LBS.fromStrict wire <> "\""
+      it ("decodes the documented wire string " <> show wire) $ do
+        decode ("\"" <> LBS.fromStrict wire <> "\"" :: LBS.ByteString)
+          `shouldBe` Just t
+
+    it "rejects an unknown config_type" $ do
+      decode "\"slack_v2\"" `shouldBe` (Nothing :: Maybe NotificationConfigType)
+
+    it "rejects a non-string config_type" $ do
+      decode "42" `shouldBe` (Nothing :: Maybe NotificationConfigType)
+
+    it "round-trips through ToJSON/FromJSON" $
+      property $ \(t :: NotificationConfigType) ->
+        (decode . encode) t === Just t
+
+  -- =======================================================================
+  -- SlackTransport / ChimeTransport / WebhookTransport / MicrosoftTeams
+  -- =======================================================================
+  describe "SlackTransport JSON" $ do
+    it "round-trips a url" $ do
+      let t = SlackTransport "https://hooks.slack.com/abc"
+      (decode . encode) t `shouldBe` Just t
+
+    it "encodes to a single-field url object" $
+      encode (SlackTransport "https://x")
+        `shouldBe` "{\"url\":\"https://x\"}"
+
+    it "requires the url field" $
+      decode "{}" `shouldBe` (Nothing :: Maybe SlackTransport)
+
+  describe "ChimeTransport JSON" $ do
+    it "round-trips a url" $ do
+      let t = ChimeTransport "https://chime.webhook"
+      (decode . encode) t `shouldBe` Just t
+    it "encodes to a single-field url object" $
+      encode (ChimeTransport "https://y")
+        `shouldBe` "{\"url\":\"https://y\"}"
+
+  describe "WebhookTransport JSON" $ do
+    it "round-trips a url" $ do
+      let t = WebhookTransport "https://custom.example/hook"
+      (decode . encode) t `shouldBe` Just t
+
+  describe "MicrosoftTeamsTransport JSON" $ do
+    it "round-trips a url" $ do
+      let t = MicrosoftTeamsTransport "https://teams.webhook"
+      (decode . encode) t `shouldBe` Just t
+    it "encodes under the microsoft_teams wire key when wrapped" $ do
+      let wrapped = NotificationTransportMicrosoftTeams (MicrosoftTeamsTransport "https://teams.webhook")
+      encode wrapped `shouldBe` "{\"microsoft_teams\":{\"url\":\"https://teams.webhook\"}}"
+
+  -- =======================================================================
+  -- SnsTransport (exercises Maybe field)
+  -- =======================================================================
+  describe "SnsTransport JSON" $ do
+    it "round-trips with role_arn populated" $ do
+      let t = SnsTransport "arn:aws:sns:..." (Just "arn:aws:iam::role")
+      (decode . encode) t `shouldBe` Just t
+
+    it "round-trips with role_arn omitted" $ do
+      let t = SnsTransport "arn:aws:sns:..." Nothing
+      (decode . encode) t `shouldBe` Just t
+
+    it "omits role_arn when Nothing (wire shape)" $
+      encode (SnsTransport "arn:aws:sns:..." Nothing)
+        `shouldBe` "{\"topic_arn\":\"arn:aws:sns:...\"}"
+
+    it "requires topic_arn" $
+      decode "{\"role_arn\":\"x\"}" `shouldBe` (Nothing :: Maybe SnsTransport)
+
+  -- =======================================================================
+  -- SesAccountTransport / SmtpAccountTransport
+  -- =======================================================================
+  describe "SesAccountTransport JSON" $ do
+    it "round-trips the documented shape" $ do
+      let t =
+            SesAccountTransport
+              { sesAccountTransportRegion = "us-east-1",
+                sesAccountTransportRoleArn = "arn:aws:iam::012345678912:role/x",
+                sesAccountTransportFromAddress = "test@email.com"
+              }
+      (decode . encode) t `shouldBe` Just t
+    it "requires region, role_arn, from_address" $
+      decode "{\"region\":\"us-east-1\"}" `shouldBe` (Nothing :: Maybe SesAccountTransport)
+
+  describe "SmtpAccountTransport JSON" $ do
+    it "round-trips the documented shape" $ do
+      let t =
+            SmtpAccountTransport
+              { smtpAccountTransportHost = "smtp.example.com",
+                smtpAccountTransportPort = 587,
+                smtpAccountTransportMethod = "start_tls",
+                smtpAccountTransportFromAddress = "test@email.com"
+              }
+      (decode . encode) t `shouldBe` Just t
+
+  -- =======================================================================
+  -- EmailRecipient / EmailGroupTransport / EmailTransport
+  -- =======================================================================
+  describe "EmailRecipient JSON" $ do
+    it "round-trips an object {recipient: ...}" $ do
+      let r = EmailRecipient "alice@example.com"
+      (decode . encode) r `shouldBe` Just r
+    it "encodes to {\"recipient\":\"...\"}" $
+      encode (EmailRecipient "x@y.com") `shouldBe` "{\"recipient\":\"x@y.com\"}"
+    it "deliberately rejects a bare-string variant (docs inconsistency)" $
+      decode "\"alice@example.com\"" `shouldBe` (Nothing :: Maybe EmailRecipient)
+
+  describe "EmailGroupTransport JSON" $ do
+    it "round-trips a non-empty recipient list" $ do
+      let t =
+            EmailGroupTransport
+              { emailGroupTransportRecipientList =
+                  EmailRecipient "a@b.com" :| [EmailRecipient "c@d.com"]
+              }
+      (decode . encode) t `shouldBe` Just t
+    it "requires a non-empty recipient_list" $
+      decode "{\"recipient_list\":[]}" `shouldBe` (Nothing :: Maybe EmailGroupTransport)
+
+  describe "EmailTransport JSON" $ do
+    it "round-trips with email_group_id_list populated" $ do
+      let t =
+            EmailTransport
+              { emailTransportEmailAccountId = "smtp-1",
+                emailTransportRecipientList = EmailRecipient "x@y.com" :| [],
+                emailTransportEmailGroupIdList = Just ["g1", "g2"]
+              }
+      (decode . encode) t `shouldBe` Just t
+    it "round-trips with email_group_id_list omitted" $ do
+      let t =
+            EmailTransport
+              { emailTransportEmailAccountId = "smtp-1",
+                emailTransportRecipientList = EmailRecipient "x@y.com" :| [],
+                emailTransportEmailGroupIdList = Nothing
+              }
+      (decode . encode) t `shouldBe` Just t
+    it "omits email_group_id_list when Nothing (wire shape)" $ do
+      let bs =
+            LBS.toStrict . encode $
+              EmailTransport
+                { emailTransportEmailAccountId = "smtp-1",
+                  emailTransportRecipientList = EmailRecipient "x@y.com" :| [],
+                  emailTransportEmailGroupIdList = Nothing
+                }
+      bs `shouldSatisfy` BS.isInfixOf "\"email_account_id\""
+      -- Assert absence: a buggy encoder that emitted `email_group_id_list`
+      -- for `Nothing` would silently pass without this negative check.
+      bs `shouldSatisfy` not . BS.isInfixOf "email_group_id_list"
+
+  -- =======================================================================
+  -- NotificationTransport sum
+  -- =======================================================================
+  describe "NotificationTransport JSON" $ do
+    it "encodes Slack variant under the slack wire key" $ do
+      let t = NotificationTransportSlack (SlackTransport "https://x")
+      encode t `shouldBe` "{\"slack\":{\"url\":\"https://x\"}}"
+
+    it "encodes Sns variant under the sns wire key" $ do
+      let t = NotificationTransportSns (SnsTransport "arn:sns" Nothing)
+      encode t `shouldBe` "{\"sns\":{\"topic_arn\":\"arn:sns\"}}"
+
+    it "encodes SmtpAccount variant under the smtp_account wire key" $ do
+      let t =
+            NotificationTransportSmtpAccount
+              ( SmtpAccountTransport
+                  { smtpAccountTransportHost = "h",
+                    smtpAccountTransportPort = 25,
+                    smtpAccountTransportMethod = "start_tls",
+                    smtpAccountTransportFromAddress = "f@e.com"
+                  }
+              )
+          bs = LBS.toStrict (encode t)
+      -- Aeson 2.x sorts object keys alphabetically on encode; assert each
+      -- substring is present rather than the exact byte ordering.
+      bs `shouldSatisfy` BS.isInfixOf "\"smtp_account\":"
+      bs `shouldSatisfy` BS.isInfixOf "\"host\":\"h\""
+      bs `shouldSatisfy` BS.isInfixOf "\"port\":25"
+      bs `shouldSatisfy` BS.isInfixOf "\"method\":\"start_tls\""
+      bs `shouldSatisfy` BS.isInfixOf "\"from_address\":\"f@e.com\""
+
+    it "encodes EmailGroup variant under the email_group wire key" $ do
+      let t =
+            NotificationTransportEmailGroup
+              ( EmailGroupTransport
+                  { emailGroupTransportRecipientList = EmailRecipient "a@b" :| []
+                  }
+              )
+      encode t
+        `shouldBe` "{\"email_group\":{\"recipient_list\":[{\"recipient\":\"a@b\"}]}}"
+
+    it "decodes a single-variant transport body" $
+      decode "{\"chime\":{\"url\":\"https://c\"}}"
+        `shouldBe` Just (NotificationTransportChime (ChimeTransport "https://c"))
+
+    it "rejects an empty transport object" $
+      decode "{}" `shouldBe` (Nothing :: Maybe NotificationTransport)
+
+    it "rejects an unknown transport object" $
+      decode "{\"unknown_transport\":{\"x\":1}}"
+        `shouldBe` (Nothing :: Maybe NotificationTransport)
+
+    it "rejects a multi-transport object (server would reject anyway)" $
+      -- Both 'slack' and 'chime' keys are present. The decoder detects
+      -- multiple known transport keys and parse-fails rather than
+      -- silently picking the first.
+      decode "{\"slack\":{\"url\":\"a\"},\"chime\":{\"url\":\"b\"}}"
+        `shouldBe` (Nothing :: Maybe NotificationTransport)
+
+  -- =======================================================================
+  -- transportConfigType invariant
+  -- =======================================================================
+  describe "transportConfigType" $ do
+    it "recovers NotificationConfigTypeSlack from a Slack transport" $
+      transportConfigType (NotificationTransportSlack (SlackTransport "x"))
+        `shouldBe` NotificationConfigTypeSlack
+    it "recovers NotificationConfigTypeMicrosoftTeams from a Teams transport" $
+      transportConfigType
+        (NotificationTransportMicrosoftTeams (MicrosoftTeamsTransport "x"))
+        `shouldBe` NotificationConfigTypeMicrosoftTeams
+    it "recovers NotificationConfigTypeEmailGroup from an EmailGroup transport" $
+      transportConfigType
+        ( NotificationTransportEmailGroup
+            (EmailGroupTransport (EmailRecipient "x" :| []))
+        )
+        `shouldBe` NotificationConfigTypeEmailGroup
+
+    -- Parametric coverage across all 9 variants: prevents a future
+    -- copy-paste error in transportConfigType from going undetected.
+    let allTransports :: [(NotificationConfigType, NotificationTransport)]
+        allTransports =
+          [ (NotificationConfigTypeSlack, NotificationTransportSlack (SlackTransport "u")),
+            (NotificationConfigTypeChime, NotificationTransportChime (ChimeTransport "u")),
+            ( NotificationConfigTypeWebhook,
+              NotificationTransportWebhook (WebhookTransport "u")
+            ),
+            ( NotificationConfigTypeMicrosoftTeams,
+              NotificationTransportMicrosoftTeams (MicrosoftTeamsTransport "u")
+            ),
+            ( NotificationConfigTypeSns,
+              NotificationTransportSns (SnsTransport "arn" Nothing)
+            ),
+            ( NotificationConfigTypeSesAccount,
+              NotificationTransportSesAccount
+                (SesAccountTransport "us-east-1" "arn:role" "from@x.com")
+            ),
+            ( NotificationConfigTypeSmtpAccount,
+              NotificationTransportSmtpAccount
+                (SmtpAccountTransport "smtp.x" 587 "start_tls" "from@x.com")
+            ),
+            ( NotificationConfigTypeEmailGroup,
+              NotificationTransportEmailGroup
+                (EmailGroupTransport (EmailRecipient "a@b" :| []))
+            ),
+            ( NotificationConfigTypeEmail,
+              NotificationTransportEmail
+                ( EmailTransport
+                    { emailTransportEmailAccountId = "smtp-1",
+                      emailTransportRecipientList = EmailRecipient "x@y" :| [],
+                      emailTransportEmailGroupIdList = Nothing
+                    }
+                )
+            )
+          ]
+
+    forM_ allTransports $ \(expectedType, transport) ->
+      it ("transportConfigType returns " <> show expectedType <> " for its variant") $
+        transportConfigType transport `shouldBe` expectedType
+
+  -- =======================================================================
+  -- NotificationConfig
+  -- =======================================================================
+  describe "NotificationConfig JSON" $ do
+    let slackConfig =
+          NotificationConfig
+            { notificationConfigName = "Sample Slack Channel",
+              notificationConfigDescription = Just "This is a Slack channel",
+              notificationConfigIsEnabled = Just True,
+              notificationConfigTransport =
+                NotificationTransportSlack (SlackTransport "https://sample-slack-webhook")
+            }
+
+    it "decodes the documented Slack sample body" $ do
+      let Just decoded = decode sampleSlackConfigJson :: Maybe NotificationConfig
+      notificationConfigName decoded `shouldBe` "Sample Slack Channel"
+      notificationConfigDescription decoded `shouldBe` Just "This is a Slack channel"
+      notificationConfigIsEnabled decoded `shouldBe` Just True
+
+    it "round-trips the documented Slack sample body" $ do
+      let Just decoded = decode sampleSlackConfigJson :: Maybe NotificationConfig
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "encodes config_type derived from the transport variant" $ do
+      let bs = encode slackConfig
+      LBS.toStrict bs `shouldSatisfy` BS.isInfixOf "\"config_type\":\"slack\""
+
+    it "encodes exactly one transport key matching config_type" $ do
+      let bs = LBS.toStrict (encode slackConfig)
+      BS.isInfixOf "\"slack\":" bs `shouldBe` True
+      BS.isInfixOf "\"sns\":" bs `shouldBe` False
+      BS.isInfixOf "\"email\":" bs `shouldBe` False
+
+    it "decodes an SNS body without role_arn (optional field)" $ do
+      let Just (decoded :: NotificationConfig) = decode sampleSnsConfigNoRoleJson
+      case notificationConfigTransport decoded of
+        NotificationTransportSns sns -> snsTransportRoleArn sns `shouldBe` Nothing
+        _ -> expectationFailure "expected SNS transport"
+
+    it "round-trips with all optional fields as Nothing" $ do
+      let cfg =
+            NotificationConfig
+              { notificationConfigName = "n",
+                notificationConfigDescription = Nothing,
+                notificationConfigIsEnabled = Nothing,
+                notificationConfigTransport =
+                  NotificationTransportSlack (SlackTransport "u")
+              }
+      (decode . encode) cfg `shouldBe` Just cfg
+
+    it "fails when config_type disagrees with the transport key" $ do
+      -- Body claims slack but only provides a chime block. The decoder
+      -- looks up the slack key on a slack config_type; finding nothing
+      -- parse-fails.
+      let bad =
+            "{\
+            \  \"name\": \"x\",\
+            \  \"config_type\": \"slack\",\
+            \  \"chime\": {\"url\": \"https://c\"}\
+            \}"
+      decode bad `shouldBe` (Nothing :: Maybe NotificationConfig)
+
+    it "fails when the transport key is absent entirely" $ do
+      let bad =
+            "{\
+            \  \"name\": \"x\",\
+            \  \"config_type\": \"slack\"\
+            \}"
+      decode bad `shouldBe` (Nothing :: Maybe NotificationConfig)
+
+    -- Parametric coverage: round-trip a NotificationConfig built from
+    -- each of the 9 transport variants. This exercises both ToJSON
+    -- (transport key + derived config_type) and FromJSON (config_type
+    -- dispatch + transport-key lookup) for every variant — catches
+    -- typos in either direction.
+    let mkConfig t =
+          NotificationConfig
+            { notificationConfigName = "n",
+              notificationConfigDescription = Nothing,
+              notificationConfigIsEnabled = Nothing,
+              notificationConfigTransport = t
+            }
+        variants =
+          [ ( "slack",
+              NotificationTransportSlack (SlackTransport "u"),
+              "\"config_type\":\"slack\"",
+              "\"slack\":{\"url\":\"u\"}"
+            ),
+            ( "chime",
+              NotificationTransportChime (ChimeTransport "u"),
+              "\"config_type\":\"chime\"",
+              "\"chime\":{\"url\":\"u\"}"
+            ),
+            ( "webhook",
+              NotificationTransportWebhook (WebhookTransport "u"),
+              "\"config_type\":\"webhook\"",
+              "\"webhook\":{\"url\":\"u\"}"
+            ),
+            ( "microsoft_teams",
+              NotificationTransportMicrosoftTeams (MicrosoftTeamsTransport "u"),
+              "\"config_type\":\"microsoft_teams\"",
+              "\"microsoft_teams\":{\"url\":\"u\"}"
+            ),
+            ( "sns",
+              NotificationTransportSns (SnsTransport "arn" Nothing),
+              "\"config_type\":\"sns\"",
+              "\"sns\":{\"topic_arn\":\"arn\"}"
+            ),
+            ( "ses_account",
+              NotificationTransportSesAccount
+                (SesAccountTransport "us-east-1" "arn:role" "from@x.com"),
+              "\"config_type\":\"ses_account\"",
+              "\"ses_account\":"
+            ),
+            ( "smtp_account",
+              NotificationTransportSmtpAccount
+                (SmtpAccountTransport "smtp.x" 587 "start_tls" "from@x.com"),
+              "\"config_type\":\"smtp_account\"",
+              "\"smtp_account\":"
+            ),
+            ( "email_group",
+              NotificationTransportEmailGroup
+                (EmailGroupTransport (EmailRecipient "a@b" :| [])),
+              "\"config_type\":\"email_group\"",
+              "\"email_group\":"
+            ),
+            ( "email",
+              NotificationTransportEmail
+                ( EmailTransport
+                    { emailTransportEmailAccountId = "smtp-1",
+                      emailTransportRecipientList = EmailRecipient "x@y" :| [],
+                      emailTransportEmailGroupIdList = Nothing
+                    }
+                ),
+              "\"config_type\":\"email\"",
+              "\"email\":"
+            )
+          ]
+
+    forM_ variants $ \(label, transport, expectedTypeSubstr, expectedTransportSubstr) -> do
+      it ("round-trips a NotificationConfig with " <> label <> " transport") $ do
+        let cfg = mkConfig transport
+        (decode . encode) cfg `shouldBe` Just cfg
+      it ("encodes " <> label <> " config_type derived from the transport") $ do
+        let bs = LBS.toStrict (encode (mkConfig transport))
+        bs `shouldSatisfy` BS.isInfixOf expectedTypeSubstr
+      it ("encodes " <> label <> " under the matching transport key") $ do
+        let bs = LBS.toStrict (encode (mkConfig transport))
+        bs `shouldSatisfy` BS.isInfixOf expectedTransportSubstr
+
+  -- =======================================================================
+  -- CreateNotificationConfigRequest
+  -- =======================================================================
+  describe "CreateNotificationConfigRequest JSON" $ do
+    let slackConfig =
+          NotificationConfig
+            { notificationConfigName = "Sample Slack Channel",
+              notificationConfigDescription = Just "desc",
+              notificationConfigIsEnabled = Just True,
+              notificationConfigTransport =
+                NotificationTransportSlack (SlackTransport "https://x")
+            }
+
+    it "round-trips with a caller-supplied config_id" $ do
+      let req = CreateNotificationConfigRequest (Just "sample-id") slackConfig
+      (decode . encode) req `shouldBe` Just req
+
+    it "round-trips without a config_id (server will assign)" $ do
+      let req = CreateNotificationConfigRequest Nothing slackConfig
+      (decode . encode) req `shouldBe` Just req
+
+    it "encodes both config_id and config when both are present" $ do
+      let req = CreateNotificationConfigRequest (Just "abc") slackConfig
+          bs = LBS.toStrict (encode req)
+      BS.isInfixOf "\"config_id\":\"abc\"" bs `shouldBe` True
+      BS.isInfixOf "\"config\":" bs `shouldBe` True
+
+    it "omits config_id when Nothing" $ do
+      let req = CreateNotificationConfigRequest Nothing slackConfig
+          bs = LBS.toStrict (encode req)
+      BS.isInfixOf "config_id" bs `shouldBe` False
+
+    it "decodes the documented sample body" $ do
+      let Just (decoded :: CreateNotificationConfigRequest) = decode sampleCreateRequestJson
+      createNotificationConfigRequestId decoded `shouldBe` Just "sample-id"
+
+    it "ignores the docs' alternative 'id' field name (config_id is the documented one)" $ do
+      -- The plugin docs inconsistently show "id" in one example instead of
+      -- the documented "config_id". We read only "config_id" and ignore
+      -- the alternative, so the body parses to a request with
+      -- config_id=Nothing rather than a wire-shape error. This is the
+      -- silent-ignore path; an explicit parse-fail would require extra
+      -- work for no real safety gain since the server is the ultimate
+      -- authority on what it accepts.
+      let body =
+            "{\
+            \  \"id\": \"sample-id\",\
+            \  \"config\": {\
+            \    \"name\": \"x\",\
+            \    \"config_type\": \"slack\",\
+            \    \"slack\": {\"url\": \"https://x\"}\
+            \  }\
+            \}"
+          Just (decoded :: CreateNotificationConfigRequest) = decode body
+      createNotificationConfigRequestId decoded `shouldBe` Nothing
+
+  -- =======================================================================
+  -- CreateNotificationConfigResponse
+  -- =======================================================================
+  describe "CreateNotificationConfigResponse JSON" $ do
+    it "decodes the documented {config_id:...} body" $ do
+      let Just (decoded :: CreateNotificationConfigResponse) = decode sampleCreateResponseJson
+      createNotificationConfigResponseConfigId decoded `shouldBe` "abc-123"
+
+    it "round-trips" $ do
+      let r = CreateNotificationConfigResponse "xyz"
+      (decode . encode) r `shouldBe` Just r
+
+    it "fails when config_id is missing" $
+      decode "{}" `shouldBe` (Nothing :: Maybe CreateNotificationConfigResponse)
+
+  -- =======================================================================
+  -- Endpoint shape
+  -- =======================================================================
+  describe "createNotificationConfig endpoint shape (OpenSearch 3)" $ do
+    let cfg =
+          NotificationConfig
+            { notificationConfigName = "n",
+              notificationConfigDescription = Nothing,
+              notificationConfigIsEnabled = Nothing,
+              notificationConfigTransport = NotificationTransportSlack (SlackTransport "u")
+            }
+
+    it "POSTs to /_plugins/_notifications/configs" $ do
+      let req = OS3Requests.createNotificationConfig cfg
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = OS3Requests.createNotificationConfig cfg
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "attaches a non-empty body" $ do
+      let req = OS3Requests.createNotificationConfig cfg
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "forwards the config_id when supplied via With" $ do
+      let req = OS3Requests.createNotificationConfigWith (Just "my-id") cfg
+          Just body = bhRequestBody req
+      LBS.toStrict body `shouldSatisfy` BS.isInfixOf "\"config_id\":\"my-id\""
+
+    it "omits config_id from the body when the plain variant is used" $ do
+      let req = OS3Requests.createNotificationConfig cfg
+          Just body = bhRequestBody req
+      LBS.toStrict body `shouldSatisfy` not . BS.isInfixOf "config_id"
+
+  -- =======================================================================
+  -- Cross-backend parity: OS2 and OS3 must agree on path/method/body.
+  -- (Notifications plugin does not exist on OS1.)
+  -- =======================================================================
+  describe "cross-backend parity (OS2 vs OS3)" $ do
+    let mkOS2 :: OS2Types.NotificationConfig
+        mkOS2 =
+          OS2Types.NotificationConfig
+            { OS2Types.notificationConfigName = "n",
+              OS2Types.notificationConfigDescription = Nothing,
+              OS2Types.notificationConfigIsEnabled = Nothing,
+              OS2Types.notificationConfigTransport =
+                OS2Types.NotificationTransportSlack (OS2Types.SlackTransport "u")
+            }
+        mkOS3 :: NotificationConfig
+        mkOS3 =
+          NotificationConfig
+            { notificationConfigName = "n",
+              notificationConfigDescription = Nothing,
+              notificationConfigIsEnabled = Nothing,
+              notificationConfigTransport =
+                NotificationTransportSlack (SlackTransport "u")
+            }
+
+    it "createNotificationConfig emits identical paths across OS2/OS3" $ do
+      let p2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.createNotificationConfig mkOS2))
+          p3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.createNotificationConfig mkOS3))
+      p2 `shouldBe` ["_plugins", "_notifications", "configs"]
+      p3 `shouldBe` p2
+
+    it "createNotificationConfig emits identical methods across OS2/OS3" $ do
+      let methods =
+            [ bhRequestMethod (OS2Requests.createNotificationConfig mkOS2),
+              bhRequestMethod (OS3Requests.createNotificationConfig mkOS3)
+            ]
+      length (L.nub methods) `shouldBe` 1
+      head methods `shouldBe` "POST"
+
+    it "createNotificationConfig emits identical bodies across OS2/OS3" $ do
+      let bodies =
+            catMaybes
+              [ bhRequestBody (OS2Requests.createNotificationConfig mkOS2),
+                bhRequestBody (OS3Requests.createNotificationConfig mkOS3)
+              ]
+      length bodies `shouldBe` 2
+      length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
+
+    it "createNotificationConfigWith emits identical bodies across OS2/OS3" $ do
+      let bodies =
+            catMaybes
+              [ bhRequestBody (OS2Requests.createNotificationConfigWith (Just "id") mkOS2),
+                bhRequestBody (OS3Requests.createNotificationConfigWith (Just "id") mkOS3)
+              ]
+      length bodies `shouldBe` 2
+      length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
+
+-- QuickCheck instances for NotificationConfigType roundtrip property.
+-- We don't derive Arbitrary generically because the enum is closed; we
+-- pick from the explicit list.
+instance Arbitrary NotificationConfigType where
+  arbitrary =
+    elements
+      [ NotificationConfigTypeSlack,
+        NotificationConfigTypeChime,
+        NotificationConfigTypeWebhook,
+        NotificationConfigTypeMicrosoftTeams,
+        NotificationConfigTypeSns,
+        NotificationConfigTypeSesAccount,
+        NotificationConfigTypeSmtpAccount,
+        NotificationConfigTypeEmailGroup,
+        NotificationConfigTypeEmail
+      ]
+  shrink _ = []
