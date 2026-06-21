@@ -1859,7 +1859,12 @@ addIndexBlock indexName block =
 -- works as well since bloodhound-442 (which prefixed the 'ToJSON'
 -- renderers with @index.@), so the choice is now stylistic rather
 -- than load-bearing.
---
+-- the recommended teardown path because it is a single atomic DELETE
+-- — no body, no settings-merge semantics — and it succeeds even when
+-- a @metadata@ block rejects @GET /<index>/_settings@. The alternative
+-- @'updateIndexSettings' ('BlocksX' 'False' :| [])@ path also works:
+-- the 'BlocksX' 'ToJSON' renderers emit the @index.blocks.X@ shape ES
+-- requires (see bloodhound-442).
 -- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
 --

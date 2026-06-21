@@ -117,6 +117,21 @@ spec = do
     it "index.blocks.read_only_allow_delete" $
       roundTrips (BlocksReadOnlyAllowDelete True) (object ["index" .= object ["blocks" .= object ["read_only_allow_delete" .= True]]])
 
+    it "blocks.read_only_allow_delete" $
+      roundTrips (BlocksReadOnlyAllowDelete True) (object ["index" .= object ["blocks" .= object ["read_only_allow_delete" .= True]]])
+
+    it "index.blocks.read_only" $
+      roundTrips (BlocksReadOnly True) (object ["index" .= object ["blocks" .= object ["read_only" .= True]]])
+
+    it "index.blocks.read" $
+      roundTrips (BlocksRead True) (object ["index" .= object ["blocks" .= object ["read" .= True]]])
+
+    it "index.blocks.write" $
+      roundTrips (BlocksWrite True) (object ["index" .= object ["blocks" .= object ["write" .= True]]])
+
+    it "index.blocks.metadata" $
+      roundTrips (BlocksMetaData True) (object ["index" .= object ["blocks" .= object ["metadata" .= True]]])
+
     it "index.requests.cache.enable" $
       roundTrips (RequestsCacheEnable False) (object ["index" .= object ["requests" .= object ["cache" .= object ["enable" .= False]]]])
 

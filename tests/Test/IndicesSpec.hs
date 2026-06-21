@@ -1975,13 +1975,11 @@ spec = do
     --
     -- Teardown uses the dedicated 'removeIndexBlock' (the
     -- @DELETE /<index>/_block/<block>@ endpoint) rather than
-    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. Before
-    -- bloodhound-442 the @BlocksX@ 'ToJSON' renderers omitted the
-    -- @index.@ prefix that ES requires to modify settings while a
-    -- @read_only@ or @metadata@ block is in effect; that is now fixed
-    -- (see the regression test below), but teardown keeps the
-    -- dedicated endpoint because it is one round-trip shorter than
-    -- updateIndexSettings and works uniformly across block types.
+    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. The
+    -- dedicated endpoint is preferred over the @BlocksX False@
+    -- 'updateIndexSettings' path because it is a single, atomic
+    -- DELETE — no body, no settings-merge semantics — and works even
+    -- when a @metadata@ block rejects @GET /<index>/_settings@.
     let setupBlockedIndex idx =
           -- 'tryPerformBHRequest': tolerate "resource_already_exists_exception"
           -- from a leaked previous run; teardown will clean it up.
