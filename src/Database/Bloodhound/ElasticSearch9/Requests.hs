@@ -6,6 +6,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
   ( module Reexport,
     knnSearch,
     openPointInTime,
+    openPointInTimeWith,
     closePointInTime,
     esql,
     esqlAsync,
@@ -57,6 +58,10 @@ knnSearch indexName knnQuery search =
 -- that the point in time should be closed with 'closePointInTime' as soon
 -- as it is no longer needed.
 --
+-- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
+-- optional URI parameters). See 'openPointInTimeWith' for the
+-- parameterized variant (routing, preference, expand_wildcards).
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 openPointInTime ::
@@ -64,12 +69,35 @@ openPointInTime ::
   KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive =
+  openPointInTimeWith indexName keepAlive defaultPITOptions
+
+-- | 'openPointInTimeWith' is the parameterized variant of
+-- 'openPointInTime' on Elasticsearch 9: it forwards the supplied
+-- 'PITOptions' as query-string parameters in addition to the mandatory
+-- @keep_alive@. Only the parameters accepted by the Elasticsearch PIT
+-- endpoint are emitted (@routing@, @preference@, @expand_wildcards@);
+-- the OpenSearch-only
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoTarget'
+-- and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoAllowPartialPITCreation'
+-- fields are silently dropped by this builder. Pass
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
+-- to reproduce the wire shape of 'openPointInTime'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+openPointInTimeWith ::
+  IndexName ->
+  KeepAlive ->
+  PITOptions ->
+  BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWith indexName keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
   where
     endpoint =
       [unIndexName indexName, "_pit"]
-        `withQueries` [("keep_alive", Just (keepAliveToText keepAlive))]
+        `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : pitOptionsParams opts)
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

@@ -8,6 +8,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     deleteISMPolicy,
     addISMPolicy,
     openPointInTime,
+    openPointInTimeWith,
     closePointInTime,
     listAllPITs,
     neuralSearch,
@@ -54,6 +55,11 @@ import Prelude hiding (filter, head)
 -- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
 -- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@).
 --
+-- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
+-- optional URI parameters). See 'openPointInTimeWith' for the
+-- parameterized variant (target, routing, preference, expand_wildcards,
+-- allow_partial_pit_creation).
+--
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
 openPointInTime ::
@@ -61,12 +67,32 @@ openPointInTime ::
   KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive =
+  openPointInTimeWith indexName keepAlive defaultPITOptions
+
+-- | 'openPointInTimeWith' is the parameterized variant of
+-- 'openPointInTime' on OpenSearch 3: it forwards the supplied
+-- 'PITOptions' as query-string parameters in addition to the mandatory
+-- @keep_alive@. All five documented parameters are emitted (@routing@,
+-- @preference@, @expand_wildcards@, @target@,
+-- @allow_partial_pit_creation@); the last two are OpenSearch-only and
+-- are silently dropped by the Elasticsearch request builders. Pass
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
+-- to reproduce the wire shape of 'openPointInTime'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+openPointInTimeWith ::
+  IndexName ->
+  KeepAlive ->
+  PITOptions ->
+  BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWith indexName keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
   where
     endpoint =
       [unIndexName indexName, "_search", "point_in_time"]
-        `withQueries` [("keep_alive", Just (keepAliveToText keepAlive))]
+        `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : osPITOptionsParams opts)
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

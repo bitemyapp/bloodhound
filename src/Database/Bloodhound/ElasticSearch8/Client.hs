@@ -28,6 +28,8 @@ module Database.Bloodhound.ElasticSearch8.Client
     knnSearch,
     pitSearch,
     listAllPITs,
+    openPointInTime,
+    openPointInTimeWith,
     putInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
@@ -107,6 +109,10 @@ pitSearch indexName keepAlive search = do
 -- in time should be closed with 'closePointInTime' as soon as it is no longer
 -- needed.
 --
+-- Equivalent to 'openPointInTimeWith' with
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
+-- (no optional URI parameters).
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 openPointInTime ::
@@ -115,6 +121,25 @@ openPointInTime ::
   KeepAlive ->
   m (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive = performBHRequest $ Requests7.openPointInTime indexName keepAlive
+
+-- | 'openPointInTimeWith' is the parameterized variant of
+-- 'openPointInTime': it forwards the supplied 'PITOptions' as
+-- query-string parameters in addition to the mandatory @keep_alive@.
+-- Delegates to the ES7 request builder because the wire format is
+-- identical across ES 7.x, 8.x and 9.x. See
+-- 'Database.Bloodhound.ElasticSearch7.Requests.openPointInTimeWith'
+-- for which parameters are emitted.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+openPointInTimeWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexName ->
+  KeepAlive ->
+  PITOptions ->
+  m (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWith indexName keepAlive opts =
+  performBHRequest $ Requests7.openPointInTimeWith indexName keepAlive opts
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

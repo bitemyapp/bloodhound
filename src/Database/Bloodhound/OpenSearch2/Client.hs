@@ -7,6 +7,7 @@ module Database.Bloodhound.OpenSearch2.Client
   ( module Reexport,
     pitSearch,
     openPointInTime,
+    openPointInTimeWith,
     closePointInTime,
     listAllPITs,
     getMLTask,
@@ -106,6 +107,10 @@ pitSearch indexName keepAlive search = do
 -- in time should be closed with 'closePointInTime' as soon as it is no longer
 -- needed.
 --
+-- Equivalent to 'openPointInTimeWith' with
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
+-- (no optional URI parameters).
+--
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
 openPointInTime ::
@@ -114,6 +119,23 @@ openPointInTime ::
   KeepAlive ->
   m (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTime indexName keepAlive
+
+-- | 'openPointInTimeWith' is the parameterized variant of
+-- 'openPointInTime': it forwards the supplied 'PITOptions' as
+-- query-string parameters in addition to the mandatory @keep_alive@.
+-- See 'Database.Bloodhound.OpenSearch2.Requests.openPointInTimeWith'
+-- for which parameters are emitted.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+openPointInTimeWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  IndexName ->
+  KeepAlive ->
+  PITOptions ->
+  m (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWith indexName keepAlive opts =
+  performBHRequest $ Requests.openPointInTimeWith indexName keepAlive opts
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

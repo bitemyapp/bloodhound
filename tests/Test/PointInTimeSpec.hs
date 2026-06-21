@@ -1,11 +1,14 @@
 module Test.PointInTimeSpec (spec) where
 
+import Data.List (sortOn)
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7Requests
 import qualified Database.Bloodhound.ElasticSearch7.Types as ES7Types
 import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
+import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9Requests
 import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
 import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
@@ -249,6 +252,209 @@ spec = do
       decode "{\"pits\":[{\"pit_id\":\"pit-1\",\"_shards\":\"not-an-object\",\"creation_time\":1700000000123}]}"
         `shouldBe` (Nothing :: Maybe OS3Types.ListPITsResponse)
 
+  describe "PITOptions renderer" $ do
+    it "defaultPITOptions emits no pairs (no overhead beyond keep_alive)" $
+      pitOptionsParams defaultPITOptions `shouldBe` []
+
+    it "osPITOptionsParams with defaultPITOptions emits no pairs" $
+      osPITOptionsParams defaultPITOptions `shouldBe` []
+
+    it "pitOptionsParams renders routing, preference, expand_wildcards" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-1",
+                pitoPreference = Just "_local",
+                pitoExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsHidden])
+              }
+      -- The order is stable but unspecified; compare as a set via sorting.
+      -- The renderer emits exactly these three pairs.
+      sortPairs (pitOptionsParams opts)
+        `shouldBe` sortPairs
+          [ ("expand_wildcards", Just "open,hidden"),
+            ("preference", Just "_local"),
+            ("routing", Just "user-1")
+          ]
+
+    it "pitOptionsParams drops OS-only target and allow_partial_pit_creation" $ do
+      let opts =
+            defaultPITOptions
+              { pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just True
+              }
+      pitOptionsParams opts `shouldBe` []
+
+    it "osPITOptionsParams renders all five fields when set" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-1",
+                pitoPreference = Just "_local",
+                pitoExpandWildcards = Just (ExpandWildcardsClosed :| []),
+                pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just True
+              }
+      sortPairs (osPITOptionsParams opts)
+        `shouldBe` sortPairs
+          [ ("routing", Just "user-1"),
+            ("preference", Just "_local"),
+            ("expand_wildcards", Just "closed"),
+            ("target", Just "logs-target"),
+            ("allow_partial_pit_creation", Just "true")
+          ]
+
+    it "osPITOptionsParams renders allow_partial_pit_creation=false when set to False" $ do
+      let opts = defaultPITOptions {pitoAllowPartialPITCreation = Just False}
+      osPITOptionsParams opts
+        `shouldBe` [("allow_partial_pit_creation", Just "false")]
+
+    it "pitoRoutingLens round-trips" $ do
+      let opts = set pitoRoutingLens (Just "abc") defaultPITOptions
+      view pitoRoutingLens opts `shouldBe` Just "abc"
+
+    it "pitoPreferenceLens round-trips" $ do
+      let opts = set pitoPreferenceLens (Just "_local") defaultPITOptions
+      view pitoPreferenceLens opts `shouldBe` Just "_local"
+
+    it "pitoExpandWildcardsLens round-trips" $ do
+      let opts = set pitoExpandWildcardsLens (Just (ExpandWildcardsOpen :| [])) defaultPITOptions
+      view pitoExpandWildcardsLens opts `shouldBe` Just (ExpandWildcardsOpen :| [])
+
+    it "pitoTargetLens round-trips" $ do
+      let opts = set pitoTargetLens (Just "target-idx") defaultPITOptions
+      view pitoTargetLens opts `shouldBe` Just "target-idx"
+
+    it "pitoAllowPartialPITCreationLens round-trips" $ do
+      let opts = set pitoAllowPartialPITCreationLens (Just True) defaultPITOptions
+      view pitoAllowPartialPITCreationLens opts `shouldBe` Just True
+
+  describe "openPointInTimeWith endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "ES7 with defaultPITOptions is byte-identical to openPointInTime" $ do
+      let simpleReq = ES7Requests.openPointInTime testIndex (keepAliveSeconds 30)
+          withReq = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
+      getRawEndpointQueries (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint withReq)
+
+    it "ES7 forwards routing/preference/expand_wildcards (3 params)" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-1",
+                pitoPreference = Just "_local",
+                pitoExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsHidden])
+              }
+          req = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName testIndex, "_pit"]
+      -- The endpoint's queries carry keep_alive first (always), then the
+      -- three ES-recognized params. OS-only fields are NOT emitted.
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "30s"),
+            ("routing", Just "user-1"),
+            ("preference", Just "_local"),
+            ("expand_wildcards", Just "open,hidden")
+          ]
+
+    it "ES7 does NOT emit OpenSearch-only target / allow_partial_pit_creation" $ do
+      let opts =
+            defaultPITOptions
+              { pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just True
+              }
+          req = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
+      -- Only keep_alive is present; the OS-only fields are silently dropped.
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("keep_alive", Just "30s")]
+
+    it "ES9 forwards routing/preference/expand_wildcards (3 params, uses local ES9 builder)" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-9",
+                pitoPreference = Just "_only_local",
+                pitoExpandWildcards = Just (ExpandWildcardsClosed :| [])
+              }
+          req = ES9Requests.openPointInTimeWith testIndex (keepAliveMinutes 2) opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName testIndex, "_pit"]
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "2m"),
+            ("routing", Just "user-9"),
+            ("preference", Just "_only_local"),
+            ("expand_wildcards", Just "closed")
+          ]
+
+    it "ES9 does NOT emit OpenSearch-only target / allow_partial_pit_creation" $ do
+      let opts =
+            defaultPITOptions
+              { pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just True
+              }
+          req = ES9Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("keep_alive", Just "30s")]
+
+    it "OS2 forwards all five params (including target, allow_partial_pit_creation)" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-2",
+                pitoPreference = Just "_local",
+                pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
+                pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just True
+              }
+          req = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName testIndex, "_search", "point_in_time"]
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "1m"),
+            ("routing", Just "user-2"),
+            ("preference", Just "_local"),
+            ("expand_wildcards", Just "open"),
+            ("target", Just "logs-target"),
+            ("allow_partial_pit_creation", Just "true")
+          ]
+
+    it "OS3 forwards all five params (including target, allow_partial_pit_creation)" $ do
+      let opts =
+            defaultPITOptions
+              { pitoRouting = Just "user-3",
+                pitoPreference = Just "_local",
+                pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
+                pitoTarget = Just "logs-target",
+                pitoAllowPartialPITCreation = Just False
+              }
+          req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName testIndex, "_search", "point_in_time"]
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "1m"),
+            ("routing", Just "user-3"),
+            ("preference", Just "_local"),
+            ("expand_wildcards", Just "open"),
+            ("target", Just "logs-target"),
+            ("allow_partial_pit_creation", Just "false")
+          ]
+
+    it "OS2 with defaultPITOptions is byte-identical to openPointInTime" $ do
+      let simpleReq = OS2Requests.openPointInTime testIndex (keepAliveMinutes 5)
+          withReq = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 5) defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
+      getRawEndpointQueries (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint withReq)
+
+    it "OS3 with defaultPITOptions is byte-identical to openPointInTime" $ do
+      let simpleReq = OS3Requests.openPointInTime testIndex (keepAliveMinutes 5)
+          withReq = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 5) defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
+      getRawEndpointQueries (bhRequestEndpoint simpleReq)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint withReq)
+
   describe "Point in time (PIT) API (ElasticSearch 7)" $ do
     it' <- runIO esOnlyIT
     it' "returns a single document using the point in time (PIT) API" $
@@ -398,3 +604,10 @@ spec = do
 -- the OS3 decode test matches what the parser actually yields.
 posixMSFromMillis :: Integer -> POSIXMS
 posixMSFromMillis n = POSIXMS (posixSecondsToUTCTime (fromInteger (n `div` 1000)))
+
+-- | Order-insensitive comparison for @(key, value)@ query-param pairs.
+-- 'withQueries' is order-insensitive, but the test-suite's @shouldBe@
+-- is not; this helper sorts both sides so a stable but unspecified
+-- ordering does not cause spurious failures.
+sortPairs :: [(Text.Text, Maybe Text.Text)] -> [(Text.Text, Maybe Text.Text)]
+sortPairs = sortOn fst
