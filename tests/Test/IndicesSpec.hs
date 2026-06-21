@@ -559,9 +559,29 @@ spec = do
       encEq (RequestsCacheEnable True) "{\"index\":{\"requests\":{\"cache\":{\"enable\":true}}}}"
     it "round-trips RequestsCacheEnable" $ decRoundTrip (RequestsCacheEnable True)
 
-    it "encodes BlocksReadOnlyAllowDelete at blocks.read_only_allow_delete" $
-      encEq (BlocksReadOnlyAllowDelete True) "{\"blocks\":{\"read_only_allow_delete\":true}}"
+    it "encodes BlocksReadOnlyAllowDelete at index.blocks.read_only_allow_delete" $
+      encEq (BlocksReadOnlyAllowDelete True) "{\"index\":{\"blocks\":{\"read_only_allow_delete\":true}}}"
     it "round-trips BlocksReadOnlyAllowDelete" $ decRoundTrip (BlocksReadOnlyAllowDelete True)
+
+    -- Pins the bloodhound-442 fix: the four sibling Blocks* renderers
+    -- emit the same index.blocks.X form. Without these goldens a path
+    -- rename would surface only as a QuickCheck shrink-sequence, not
+    -- a readable failure (cf. the comment opening this describe block).
+    it "encodes BlocksReadOnly at index.blocks.read_only" $
+      encEq (BlocksReadOnly True) "{\"index\":{\"blocks\":{\"read_only\":true}}}"
+    it "round-trips BlocksReadOnly" $ decRoundTrip (BlocksReadOnly True)
+
+    it "encodes BlocksRead at index.blocks.read" $
+      encEq (BlocksRead True) "{\"index\":{\"blocks\":{\"read\":true}}}"
+    it "round-trips BlocksRead" $ decRoundTrip (BlocksRead True)
+
+    it "encodes BlocksWrite at index.blocks.write" $
+      encEq (BlocksWrite True) "{\"index\":{\"blocks\":{\"write\":true}}}"
+    it "round-trips BlocksWrite" $ decRoundTrip (BlocksWrite True)
+
+    it "encodes BlocksMetaData at index.blocks.metadata" $
+      encEq (BlocksMetaData True) "{\"index\":{\"blocks\":{\"metadata\":true}}}"
+    it "round-trips BlocksMetaData" $ decRoundTrip (BlocksMetaData True)
 
     it "encodes IndexSearchIdleAfter with a string duration at index.search.idle.after" $
       encEq
@@ -1917,13 +1937,13 @@ spec = do
                 expectationFailure
                   "deleteDanglingIndex unexpectedly succeeded for a non-existent UUID"
 
--- Import-success path: skipped. Inducing a real dangling index
--- requires stopping the cluster, planting stale index files on
--- disk for a node, and restarting — a multi-step orchestration
--- that is out of scope for a single API bead. The 'importDanglingIndex'
--- builder is exercised end-to-end by the URI-rendering unit tests
--- above; the path and accept_data_loss query parameter are
--- verified there.
+  -- Import-success path: skipped. Inducing a real dangling index
+  -- requires stopping the cluster, planting stale index files on
+  -- disk for a node, and restarting — a multi-step orchestration
+  -- that is out of scope for a single API bead. The 'importDanglingIndex'
+  -- builder is exercised end-to-end by the URI-rendering unit tests
+  -- above; the path and accept_data_loss query parameter are
+  -- verified there.
   -- ------------------------------------------------------------------ --
   -- indexBlockText: pure wire-string rendering (no ES required)         --
   -- ------------------------------------------------------------------ --
@@ -1955,12 +1975,13 @@ spec = do
     --
     -- Teardown uses the dedicated 'removeIndexBlock' (the
     -- @DELETE /<index>/_block/<block>@ endpoint) rather than
-    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. The
-    -- @BlocksX False@ 'ToJSON' renderers omit the @index.@ prefix that
-    -- ES requires to modify settings while a @read_only@ or @metadata@
-    -- block is in effect — the only ways to clear those blocks are this
-    -- dedicated endpoint or the @index.blocks.X@ flat-key form. The
-    -- dedicated endpoint is the cleaner of the two.
+    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. Before
+    -- bloodhound-442 the @BlocksX@ 'ToJSON' renderers omitted the
+    -- @index.@ prefix that ES requires to modify settings while a
+    -- @read_only@ or @metadata@ block is in effect; that is now fixed
+    -- (see the regression test below), but teardown keeps the
+    -- dedicated endpoint because it is one round-trip shorter than
+    -- updateIndexSettings and works uniformly across block types.
     let setupBlockedIndex idx =
           -- 'tryPerformBHRequest': tolerate "resource_already_exists_exception"
           -- from a leaked previous run; teardown will clean it up.
@@ -2038,3 +2059,46 @@ spec = do
       case result of
         Left e -> errorStatus e `shouldBe` Just 404
         Right _ -> expectationFailure "expected 404 EsError, got Acknowledged"
+
+  -- ----------------------------------------------------------------
+  -- Regression test for bloodhound-442:
+  -- BlocksX ToJSON must emit the index. prefix so that
+  -- updateIndexSettings can clear a read_only block while it is in
+  -- effect. Before the fix, the encoder produced {"blocks":{"read_only":false}}
+  -- (no index wrapper), which ES rejects with HTTP 400 once the
+  -- read_only block is applied — so the only way to clear the block was
+  -- the dedicated removeIndexBlock endpoint.
+  -- ----------------------------------------------------------------
+  describe "updateIndexSettings clears a read_only block (bloodhound-442 regression)" $ do
+    it "BlocksReadOnly False via updateIndexSettings lifts an existing read_only block" $ do
+      let idx = either (error . T.unpack) id $ mkIndexName "bloodhound-tests-blocks-442-regression"
+      withTestEnv
+        $ bracket_
+          ( void $
+              tryPerformBHRequest $
+                createIndex
+                  (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
+                  idx
+          )
+          ( do
+              -- Clear the block first (in case the test body failed mid-flight)
+              void $ tryPerformBHRequest $ removeIndexBlock idx IndexBlockReadOnly
+              void $ tryPerformBHRequest $ deleteIndex idx
+          )
+        $ do
+          -- Apply the read_only block via the dedicated endpoint (works
+          -- regardless of encoder state).
+          _ <- performBHRequest $ addIndexBlock idx IndexBlockReadOnly
+          -- Now clear it via updateIndexSettings. Before the fix this
+          -- returned 400 ("blocked by: [FORBIDDEN/10/index read-only
+          -- (api)];" plus the unprefixed body would have been rejected
+          -- anyway). After the fix the body is {"index":{"blocks":{"read_only":false}}}
+          -- which ES accepts.
+          (resp, _) <-
+            performBHRequest $
+              keepBHResponse $
+                updateIndexSettings (BlocksReadOnly False :| []) idx
+          liftIO $ validateStatus resp 200
+          IndexSettingsSummary _ _ settings <-
+            performBHRequest $ getIndexSettings idx
+          liftIO $ settings `shouldNotContain` [BlocksReadOnly True]

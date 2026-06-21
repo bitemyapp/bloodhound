@@ -892,17 +892,17 @@ instance ToJSON UpdatableIndexSetting where
   toJSON (IndexCompoundFormat x) = oPath ("index" :| ["compound_format"]) x
   toJSON (IndexCompoundOnFlush x) = oPath ("index" :| ["compound_on_flush"]) x
   toJSON (WarmerEnabled x) = oPath ("index" :| ["warmer", "enabled"]) x
-  toJSON (BlocksReadOnly x) = oPath ("blocks" :| ["read_only"]) x
-  toJSON (BlocksRead x) = oPath ("blocks" :| ["read"]) x
-  toJSON (BlocksWrite x) = oPath ("blocks" :| ["write"]) x
-  toJSON (BlocksMetaData x) = oPath ("blocks" :| ["metadata"]) x
+  toJSON (BlocksReadOnly x) = oPath ("index" :| ["blocks", "read_only"]) x
+  toJSON (BlocksRead x) = oPath ("index" :| ["blocks", "read"]) x
+  toJSON (BlocksWrite x) = oPath ("index" :| ["blocks", "write"]) x
+  toJSON (BlocksMetaData x) = oPath ("index" :| ["blocks", "metadata"]) x
   toJSON (MappingTotalFieldsLimit x) = oPath ("index" :| ["mapping", "total_fields", "limit"]) x
   toJSON (AnalysisSetting x) = oPath ("index" :| ["analysis"]) x
   toJSON (UnassignedNodeLeftDelayedTimeout x) = oPath ("index" :| ["unassigned", "node_left", "delayed_timeout"]) (NominalDiffTimeJSON x)
   toJSON (IndexSearchIdleAfter x) = oPath ("index" :| ["search", "idle", "after"]) x
   toJSON (RequestsCacheEnable x) = oPath ("index" :| ["requests", "cache", "enable"]) x
   toJSON (IndexHidden x) = oPath ("index" :| ["hidden"]) x
-  toJSON (BlocksReadOnlyAllowDelete x) = oPath ("blocks" :| ["read_only_allow_delete"]) x
+  toJSON (BlocksReadOnlyAllowDelete x) = oPath ("index" :| ["blocks", "read_only_allow_delete"]) x
   toJSON (IndexPriority x) = oPath ("index" :| ["priority"]) x
   toJSON (RoutingAllocationDiskWatermarkLow x) = oPath ("index" :| ["routing", "allocation", "disk", "watermark", "low"]) x
   toJSON (RoutingAllocationDiskWatermarkHigh x) = oPath ("index" :| ["routing", "allocation", "disk", "watermark", "high"]) x
@@ -975,13 +975,13 @@ instance FromJSON UpdatableIndexSetting where
           <|> warmerEnabled
           `taggedAt` ["index", "warmer", "enabled"]
           <|> blocksReadOnly
-          `taggedAt` ["blocks", "read_only"]
+          `taggedAt` ["index", "blocks", "read_only"]
           <|> blocksRead
-          `taggedAt` ["blocks", "read"]
+          `taggedAt` ["index", "blocks", "read"]
           <|> blocksWrite
-          `taggedAt` ["blocks", "write"]
+          `taggedAt` ["index", "blocks", "write"]
           <|> blocksMetaData
-          `taggedAt` ["blocks", "metadata"]
+          `taggedAt` ["index", "blocks", "metadata"]
           <|> mappingTotalFieldsLimit
           `taggedAt` ["index", "mapping", "total_fields", "limit"]
           <|> analysisSetting
@@ -995,7 +995,7 @@ instance FromJSON UpdatableIndexSetting where
           <|> indexHidden
           `taggedAt` ["index", "hidden"]
           <|> blocksReadOnlyAllowDelete
-          `taggedAt` ["blocks", "read_only_allow_delete"]
+          `taggedAt` ["index", "blocks", "read_only_allow_delete"]
           <|> indexPriority
           `taggedAt` ["index", "priority"]
           <|> routingAllocationDiskWatermarkLow
@@ -1213,7 +1213,12 @@ parseSettings o = do
   o' <- o .: "index"
   -- slice the index object into singleton hashmaps and try to parse each
   parses <- forM (HM.toList o') $ \(k, v) -> do
-    -- blocks are now nested into the "index" key, which is not how they're serialized
+    -- Each (k,v) is presented to the parser in two shapes: the
+    -- singleton at the root ({k:v}) and the singleton nested under
+    -- "index" ({"index":{k:v}}). The latter is the form our ToJSON
+    -- produces and ES round-trips; the former is retained for
+    -- backward compatibility with older callers that may have
+    -- built settings JSON by hand without the index wrapper.
     let atRoot = Object (X.singleton k v)
     let atIndex = Object (X.singleton "index" atRoot)
     optional (parseJSON atRoot <|> parseJSON atIndex)
@@ -1309,12 +1314,14 @@ data OpenCloseIndex = OpenIndex | CloseIndex deriving stock (Eq, Show)
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>).
 --
 -- Each constructor maps to a documented wire string rendered by
--- 'indexBlockText'. This is the canonical way to apply an index block;
--- the alternative — setting the matching 'UpdatableIndexSetting'
--- ('BlocksWrite', 'BlocksRead', 'BlocksReadOnly', 'BlocksMetaData')
--- via 'updateIndexSettings' — is buggy for 'BlocksReadOnly' and
--- 'BlocksMetaData' because their 'ToJSON' renderers omit the
--- @index.@ prefix ES requires.
+-- 'indexBlockText'. This is the canonical way to apply or release an
+-- index block. The matching 'UpdatableIndexSetting' constructors
+-- ('BlocksWrite', 'BlocksRead', 'BlocksReadOnly', 'BlocksMetaData',
+-- 'BlocksReadOnlyAllowDelete') can also be used via 'updateIndexSettings'
+-- — their 'ToJSON' renderers emit the @index.blocks.X@ form ES expects
+-- (fixed in bloodhound-442; previously omitted the @index.@ prefix,
+-- which ES rejected while a @read_only@ or @metadata@ block was in
+-- effect).
 data IndexBlock
   = -- | @write@ — disable data write operations (matches 'BlocksWrite').
     IndexBlockWrite

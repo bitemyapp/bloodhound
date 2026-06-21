@@ -1306,10 +1306,11 @@ addIndexBlock :: (MonadBH m) => IndexName -> IndexBlock -> m Acknowledged
 addIndexBlock indexName block = performBHRequest $ Requests.addIndexBlock indexName block
 
 -- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
--- @DELETE /\<index\>/_block/\<block\>@. Counterpart to 'addIndexBlock';
--- see 'Database.Bloodhound.Common.Requests.removeIndexBlock' for why
--- the dedicated endpoint is the only way to clear a 'BlocksReadOnly' or
--- 'BlocksMetaData' block once applied.
+-- @DELETE /\<index\>/_block/\<block\>@. Counterpart to 'addIndexBlock'.
+-- Since bloodhound-442 the matching @BlocksX False@ 'UpdatableIndexSetting'
+-- can also clear any block via 'updateIndexSettings'; 'removeIndexBlock'
+-- remains the shorter, one-round-trip option. See
+-- 'Database.Bloodhound.Common.Requests.removeIndexBlock' for details.
 --
 -- @since 0.26.0.0
 removeIndexBlock :: (MonadBH m) => IndexName -> IndexBlock -> m Acknowledged

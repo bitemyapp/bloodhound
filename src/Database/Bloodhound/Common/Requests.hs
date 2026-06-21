@@ -1853,12 +1853,12 @@ addIndexBlock indexName block =
 
 -- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
 -- @DELETE /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
--- success. Counterpart to 'addIndexBlock'. Useful because the
--- workaround via 'updateIndexSettings' cannot reset a 'BlocksReadOnly'
--- or 'BlocksMetaData' block once applied — ES rejects settings updates
--- that lack the @index.@ prefix while those blocks are in effect, and
--- the 'UpdatableIndexSetting' renderers produce the prefix-less form.
--- The dedicated 'removeIndexBlock' endpoint sidesteps the issue.
+-- success. Counterpart to 'addIndexBlock'. The dedicated endpoint is
+-- the shorter, one-round-trip way to clear any block; the matching
+-- @BlocksX False@ 'UpdatableIndexSetting' via 'updateIndexSettings'
+-- works as well since bloodhound-442 (which prefixed the 'ToJSON'
+-- renderers with @index.@), so the choice is now stylistic rather
+-- than load-bearing.
 --
 -- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.

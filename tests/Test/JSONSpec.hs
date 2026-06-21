@@ -114,8 +114,8 @@ spec = do
     it "index.hidden" $
       roundTrips (IndexHidden True) (object ["index" .= object ["hidden" .= True]])
 
-    it "blocks.read_only_allow_delete" $
-      roundTrips (BlocksReadOnlyAllowDelete True) (object ["blocks" .= object ["read_only_allow_delete" .= True]])
+    it "index.blocks.read_only_allow_delete" $
+      roundTrips (BlocksReadOnlyAllowDelete True) (object ["index" .= object ["blocks" .= object ["read_only_allow_delete" .= True]]])
 
     it "index.requests.cache.enable" $
       roundTrips (RequestsCacheEnable False) (object ["index" .= object ["requests" .= object ["cache" .= object ["enable" .= False]]]])
@@ -158,7 +158,6 @@ spec = do
 
     it "index.indexing.slowlog.threshold.index.trace" $
       roundTrips (IndexingSlowlogThresholdIndexTrace (EsDuration 10 TimeUnitSeconds)) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["trace" .= String "10s"]]]]]])
-
 
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
