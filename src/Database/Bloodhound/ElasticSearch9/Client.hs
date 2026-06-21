@@ -13,6 +13,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     listAllPITs,
     esql,
     eqlSearch,
+    getEQLSearch,
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
@@ -197,6 +198,24 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests9.eqlSearch indexName req
+
+-- | 'getEQLSearch' fetches the deferred results of an async EQL search
+-- via @GET /_eql/search\/{id}@ (Elasticsearch 9.x). The result is
+-- parameterized by the document-source type @a@. The optional 'Text'
+-- sets @wait_for_completion_timeout@ as a query parameter; 'Nothing'
+-- returns immediately with the current state.
+--
+-- The wire format is identical to ES 7.10+\/8.x, so the ES9 request
+-- builder delegates to the ES8 implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
+getEQLSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch9 m) =>
+  EQLSearchId ->
+  Maybe Text ->
+  m (ParsedEsResponse (EQLResult a))
+getEQLSearch sid = performBHRequest . Requests9.getEQLSearch sid
 
 -- | 'esqlAsync' submits a long-running ES|QL query via @POST /_query/async@
 -- on Elasticsearch 9. The wire format is identical to ES8. See

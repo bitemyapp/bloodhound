@@ -7,6 +7,7 @@ module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
     eqlSearch,
+    getEQLSearch,
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
@@ -434,6 +435,24 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests8.eqlSearch indexName req
+
+-- | 'getEQLSearch' fetches the deferred results of an async EQL search
+-- via @GET /_eql/search\/{id}@ (Elasticsearch 8.x). The result is
+-- parameterized by the document-source type @a@. The optional 'Text'
+-- sets @wait_for_completion_timeout@ as a query parameter; 'Nothing'
+-- returns immediately with the current state.
+--
+-- The wire format is identical to ES 7.10+, so the ES8 request builder
+-- delegates to the ES7 implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
+getEQLSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
+  EQLSearchId ->
+  Maybe Text ->
+  m (ParsedEsResponse (EQLResult a))
+getEQLSearch sid = performBHRequest . Requests8.getEQLSearch sid
 
 -- | 'getDataStreams' lists data streams. The wire format is identical
 -- across ES 7.x, 8.x and 9.x, so the ES7 request builder is reused

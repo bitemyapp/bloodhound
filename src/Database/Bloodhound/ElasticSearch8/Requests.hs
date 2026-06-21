@@ -20,6 +20,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteSearchApplication,
     searchApplication,
     eqlSearch,
+    getEQLSearch,
   )
 where
 
@@ -223,6 +224,20 @@ eqlSearch ::
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 eqlSearch = Requests7.eqlSearch
+
+-- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
+-- @GET /_eql/search\/{id}@ endpoint (Elasticsearch 8.x). The wire format
+-- is identical to ES 7.10+, so the ES7 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
+getEQLSearch ::
+  (FromJSON a) =>
+  EQLSearchId ->
+  Maybe Text ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+getEQLSearch = Requests7.getEQLSearch
 
 -- | 'putQueryRuleset' builds the 'BHRequest' for
 -- @PUT \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which

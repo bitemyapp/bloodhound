@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
@@ -24,6 +25,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     updateDataStreamOptions,
     deleteDataStreamOptions,
     eqlSearch,
+    getEQLSearch,
   )
 where
 
@@ -530,3 +532,47 @@ eqlSearch indexName req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint [unIndexName indexName, "_eql", "search"]
+
+-- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
+-- @GET /_eql/search\/{id}@ endpoint (Elasticsearch >= 7.10), which
+-- fetches the deferred results of an EQL search whose
+-- 'eqlWaitForCompletionTimeout' elapsed before completion.
+--
+-- The @id@ is the 'EQLSearchId' returned in the initial 'eqlSearch'
+-- response; the result is the same 'EQLResult' shape, parameterized by
+-- the document-source type @a@ (pass the concrete type with
+-- @getEQLSearch \@MyEvent ...@).
+--
+-- The optional 'Text' sets @wait_for_completion_timeout@ as a query
+-- parameter (duration string such as @"5s"@); 'Nothing' uses the
+-- server default (return immediately with the current state). This
+-- matches the 'getAsyncESQL' polling primitive so callers can long-poll
+-- a still-running search instead of tight-looping.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the
+-- request builder lives here and is re-exported by the ES8 and ES9
+-- client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
+getEQLSearch ::
+  (FromJSON a) =>
+  EQLSearchId ->
+  Maybe T.Text ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+getEQLSearch (EQLSearchId searchId) mTimeout =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_eql", "search", searchId]
+        `withQueries` eqlWaitForCompletionTimeoutQuery mTimeout
+
+-- | Render the @wait_for_completion_timeout@ query parameter used by
+-- @GET /_eql/search\/{id}@. 'Nothing' omits the parameter entirely,
+-- letting Elasticsearch apply its own default. Mirrors the
+-- 'waitForCompletionTimeoutQuery' helper used by 'getAsyncESQL'.
+eqlWaitForCompletionTimeoutQuery :: Maybe T.Text -> [(T.Text, Maybe T.Text)]
+eqlWaitForCompletionTimeoutQuery = \case
+  Nothing -> []
+  Just t -> [("wait_for_completion_timeout", Just t)]

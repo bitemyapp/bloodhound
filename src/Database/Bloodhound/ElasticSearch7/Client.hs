@@ -26,12 +26,14 @@ module Database.Bloodhound.ElasticSearch7.Client
     updateDataStreamOptions,
     deleteDataStreamOptions,
     eqlSearch,
+    getEQLSearch,
   )
 where
 
 import Control.Monad
 import Data.Aeson
 import Data.Monoid
+import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests
@@ -409,3 +411,22 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req
+
+-- | 'getEQLSearch' fetches the deferred results of an async EQL search
+-- via @GET /_eql/search\/{id}@ (Elasticsearch >= 7.10). The result is
+-- parameterized by the document-source type @a@. The optional 'Text'
+-- sets @wait_for_completion_timeout@ as a query parameter; 'Nothing'
+-- returns immediately with the current state (useful for status-only
+-- polling), a duration string such as @"5s"@ long-polls for completion.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
+getEQLSearch ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
+  EQLSearchId ->
+  Maybe Text ->
+  m (ParsedEsResponse (EQLResult a))
+getEQLSearch sid = performBHRequest . Requests.getEQLSearch sid

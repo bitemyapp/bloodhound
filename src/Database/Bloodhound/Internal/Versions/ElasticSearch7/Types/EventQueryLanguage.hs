@@ -6,10 +6,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     EQLResult (..),
     EQLHits (..),
     EQLHit (..),
+    EQLSequence (..),
     EQLTotal (..),
     EQLTotalRelation (..),
     EQLResultPosition (..),
     EQLPit (..),
+    EQLSearchId (..),
     eqlQueryLens,
     eqlQueryIdLens,
     eqlWaitForCompletionTimeoutLens,
@@ -24,7 +26,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlEventCategoryFieldLens,
     eqlTimestampFieldLens,
     eqlParamsLens,
+    eqlIdLens,
     eqlIsRunningLens,
+    eqlIsPartialLens,
     eqlDidTimeoutLens,
     eqlTimedOutLens,
     eqlTookLens,
@@ -33,6 +37,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlPitsLens,
     eqlHitsTotalLens,
     eqlHitsEventsLens,
+    eqlHitsSequencesLens,
+    eqlSequenceEventsLens,
+    eqlSequenceJoinKeysLens,
     eqlHitIndexLens,
     eqlHitDocIdLens,
     eqlHitScoreLens,
@@ -288,10 +295,13 @@ eqlHitFieldsLens = lens eqlHitFields (\x y -> x {eqlHitFields = y})
 
 -- | EQL @hits@ container. Unlike 'SearchHits', EQL nests matched events
 -- under the @events@ key (rather than @hits.hits@) and makes both
--- @total@ and @max_score@ optional.
+-- @total@ and @max_score@ optional. Sequence queries (@sequence ...@)
+-- populate 'eqlHitsSequences' instead of 'eqlHitsEvents'; event queries
+-- populate 'eqlHitsEvents' and leave 'eqlHitsSequences' as @Nothing@.
 data EQLHits a = EQLHits
   { eqlHitsTotal :: Maybe EQLTotal,
-    eqlHitsEvents :: [EQLHit a]
+    eqlHitsEvents :: [EQLHit a],
+    eqlHitsSequences :: Maybe [EQLSequence a]
   }
   deriving stock (Eq, Show)
 
@@ -300,6 +310,7 @@ instance (FromJSON a) => FromJSON (EQLHits a) where
     EQLHits
       <$> v .:? "total"
       <*> (v .:? "events" .!= [])
+      <*> v .:? "sequences"
   parseJSON _ = empty
 
 eqlHitsTotalLens :: Lens' (EQLHits a) (Maybe EQLTotal)
@@ -307,6 +318,35 @@ eqlHitsTotalLens = lens eqlHitsTotal (\x y -> x {eqlHitsTotal = y})
 
 eqlHitsEventsLens :: Lens' (EQLHits a) [EQLHit a]
 eqlHitsEventsLens = lens eqlHitsEvents (\x y -> x {eqlHitsEvents = y})
+
+eqlHitsSequencesLens :: Lens' (EQLHits a) (Maybe [EQLSequence a])
+eqlHitsSequencesLens = lens eqlHitsSequences (\x y -> x {eqlHitsSequences = y})
+
+-- | One matched sequence returned by an EQL @sequence@ query. The
+-- @events@ array is the ordered list of events that matched the
+-- sequence clauses (carrying the same shape as 'EQLHit' elsewhere in
+-- the result set); @join_keys@ carries the values that joined the
+-- events into a sequence (typically the @by@ fields of the query).
+-- @join_keys@ is modelled as @[Value]@ because the elements are
+-- heterogeneous (one entry per @by@ field, type depends on the field).
+data EQLSequence a = EQLSequence
+  { eqlSequenceEvents :: [EQLHit a],
+    eqlSequenceJoinKeys :: Maybe [Value]
+  }
+  deriving stock (Eq, Show)
+
+instance (FromJSON a) => FromJSON (EQLSequence a) where
+  parseJSON (Object v) =
+    EQLSequence
+      <$> (v .:? "events" .!= [])
+      <*> v .:? "join_keys"
+  parseJSON _ = empty
+
+eqlSequenceEventsLens :: Lens' (EQLSequence a) [EQLHit a]
+eqlSequenceEventsLens = lens eqlSequenceEvents (\x y -> x {eqlSequenceEvents = y})
+
+eqlSequenceJoinKeysLens :: Lens' (EQLSequence a) (Maybe [Value])
+eqlSequenceJoinKeysLens = lens eqlSequenceJoinKeys (\x y -> x {eqlSequenceJoinKeys = y})
 
 -- | Point-in-time handle attached to an async EQL response when
 -- @keep_on_completion@ is @true@.
@@ -337,14 +377,32 @@ eqlPitKeepAliveLens :: Lens' EQLPit (Maybe Text)
 eqlPitKeepAliveLens =
   lens eqlPitKeepAlive (\x y -> x {eqlPitKeepAlive = y})
 
--- | Response body for the EQL @POST /{index}/_eql/search@ API.
+-- | Server-assigned identifier for an async EQL search. Returned in the
+-- initial 'EQLResult' when 'eqlWaitForCompletionTimeout' elapses before
+-- the search finishes; pass it to 'getEQLSearch' (and the status/delete
+-- endpoints) to retrieve or manage the deferred results.
+--
+-- Modelled as a 'Text' newtype (rather than a record) so it round-trips
+-- as a bare JSON string on the wire, matching @ScrollId@ and the other
+-- search-handle newtypes.
+newtype EQLSearchId = EQLSearchId {unEQLSearchId :: Text}
+  deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
+
+-- | Response body for the EQL @POST /{index}/_eql/search@ API and the
+-- async follow-up @GET /_eql/search\/{id}@.
 --
 -- Synchronous responses omit 'eqlIsRunning' and 'eqlPits'; async
--- responses (when @wait_for_completion_timeout@ elapses) carry them and
--- leave 'eqlHits' empty until the search is fetched with
--- @GET /_eql/search/{id}@.
+-- responses (when @wait_for_completion_timeout@ elapses) carry them,
+-- populate 'eqlId' so the deferred results can be fetched with
+-- @GET /_eql/search\/{id}@, and leave 'eqlHits' empty until that
+-- follow-up call. 'eqlIsPartial' is set by the GET endpoint when a
+-- search returned partial results (e.g. after a shard failure or a
+-- timeout); callers polling for completion should treat @Just True@ as
+-- terminal rather than retrying.
 data EQLResult a = EQLResult
-  { eqlIsRunning :: Maybe Bool,
+  { eqlId :: Maybe EQLSearchId,
+    eqlIsRunning :: Maybe Bool,
+    eqlIsPartial :: Maybe Bool,
     eqlDidTimeout :: Maybe Bool,
     eqlTimedOut :: Maybe Bool,
     eqlTook :: Maybe Int,
@@ -357,7 +415,9 @@ data EQLResult a = EQLResult
 instance (FromJSON a) => FromJSON (EQLResult a) where
   parseJSON (Object v) =
     EQLResult
-      <$> v .:? "is_running"
+      <$> v .:? "id"
+      <*> v .:? "is_running"
+      <*> v .:? "is_partial"
       <*> v .:? "did_timeout"
       <*> v .:? "timed_out"
       <*> v .:? "took"
@@ -366,8 +426,15 @@ instance (FromJSON a) => FromJSON (EQLResult a) where
       <*> v .:? "pits"
   parseJSON x = typeMismatch "EQLResult" x
 
+eqlIdLens :: Lens' (EQLResult a) (Maybe EQLSearchId)
+eqlIdLens = lens eqlId (\x y -> x {eqlId = y})
+
 eqlIsRunningLens :: Lens' (EQLResult a) (Maybe Bool)
 eqlIsRunningLens = lens eqlIsRunning (\x y -> x {eqlIsRunning = y})
+
+-- | See 'eqlIsPartial'.
+eqlIsPartialLens :: Lens' (EQLResult a) (Maybe Bool)
+eqlIsPartialLens = lens eqlIsPartial (\x y -> x {eqlIsPartial = y})
 
 eqlDidTimeoutLens :: Lens' (EQLResult a) (Maybe Bool)
 eqlDidTimeoutLens = lens eqlDidTimeout (\x y -> x {eqlDidTimeout = y})

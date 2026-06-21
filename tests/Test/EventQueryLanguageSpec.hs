@@ -145,6 +145,25 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       ES7Types.eqlIsRunning result `shouldBe` Just True
       ES7Types.eqlHits result `shouldSatisfy` isNothing
       ES7Types.eqlPits result `shouldSatisfy` isNothing
+      -- When the search completes synchronously the server omits the
+      -- @id@ key entirely; the new 'eqlId' field must decode as Nothing
+      -- so existing eqlSearch callers keep their pre-async semantics.
+      ES7Types.eqlId result `shouldBe` Nothing
+
+    it "decodes an async-initiation response carrying the search id" $ do
+      -- When @wait_for_completion_timeout@ elapses, the server returns
+      -- @{"id": ..., "is_running": true}@ so the caller can poll the
+      -- deferred results via 'Requests.getEQLSearch'. The id is the
+      -- only piece of state that needs to round-trip to the follow-up
+      -- GET, so pin its decoder shape here.
+      let raw =
+            LBS.pack
+              "{\"id\":\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\",\"is_running\":true,\"did_timeout\":false,\"timed_out\":false,\"took\":1}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlId result
+        `shouldBe` Just (ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==")
+      ES7Types.eqlIsRunning result `shouldBe` Just True
+      ES7Types.eqlHits result `shouldSatisfy` isNothing
 
     it "decodes a response with pits array (async with keep_on_completion)" $ do
       let raw =
@@ -170,6 +189,15 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
     it "round-trips EQLPit through ToJSON/FromJSON" $ do
       let pit = ES7Types.EQLPit "abc" (Just "30s")
       decode (encode pit) `shouldBe` Just pit
+
+    it "round-trips EQLSearchId through ToJSON/FromJSON as a bare string" $ do
+      let sid = ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA=="
+      encode sid `shouldBe` "\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\""
+      decode "\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\"" `shouldBe` Just sid
+
+    it "rejects a non-string EQLSearchId payload" $ do
+      decode "{}" `shouldBe` (Nothing :: Maybe ES7Types.EQLSearchId)
+      decode "42" `shouldBe` (Nothing :: Maybe ES7Types.EQLSearchId)
 
     it "rejects unknown result_position strings" $ do
       let raw = LBS.pack "\"sideways\""
@@ -208,6 +236,89 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       getRawEndpoint (bhRequestEndpoint req9)
         `shouldBe` [unIndexName index, "_eql", "search"]
       getRawEndpointQueries (bhRequestEndpoint req9) `shouldBe` []
+
+  describe "GET /_eql/search/{id} endpoint shape" $ do
+    -- Async follow-up: once an EQL search returns an 'EQLSearchId',
+    -- callers fetch the deferred results via @GET /_eql/search\/{id}@.
+    -- The wire path is index-less (the id encodes the originating
+    -- indices server-side), which is why the bead title's
+    -- @/{index}/_eql/search/{id}@ form would be a 404 -- pin the
+    -- index-less shape here.
+    let sid = ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA=="
+
+    it "ES7 GETs /_eql/search/{id} with no body; Nothing omits wait_for_completion_timeout" $ do
+      let req = RequestsES7.getEQLSearch @Value sid Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_eql", "search", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "ES7 renders wait_for_completion_timeout as a query parameter when given" $ do
+      let req = RequestsES7.getEQLSearch @Value sid (Just "5s")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_eql", "search", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+    it "ES8 reuses the ES7 request builder (identical endpoint and query)" $ do
+      let req8 = RequestsES8.getEQLSearch @Value sid (Just "5s")
+      getRawEndpoint (bhRequestEndpoint req8)
+        `shouldBe` ["_eql", "search", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req8)
+        `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+    it "ES9 reuses the ES8 request builder (identical endpoint and query)" $ do
+      let req9 = RequestsES9.getEQLSearch @Value sid (Just "5s")
+      getRawEndpoint (bhRequestEndpoint req9)
+        `shouldBe` ["_eql", "search", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req9)
+        `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+  describe "EQL sequence-query results" $ do
+    -- EQL @sequence ... with ...@ queries return matches under the
+    -- @hits.sequences@ array rather than @hits.events@. Without this
+    -- field modelled, a successful sequence query polled via
+    -- 'Requests.getEQLSearch' would silently look empty.
+    it "decodes a sequence query response (events + join_keys)" $ do
+      let raw =
+            LBS.pack
+              "{\"is_running\":false,\"took\":4,\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"sequences\":[{\"events\":[{\"_index\":\"logs-1\",\"_id\":\"a\",\"_source\":{\"event\":{\"category\":\"process\"}}},{\"_index\":\"logs-1\",\"_id\":\"b\",\"_source\":{\"event\":{\"category\":\"process\"}}}],\"join_keys\":[\"cmd.exe\"]}]}}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlIsPartial result `shouldBe` Nothing
+      let Just hits = ES7Types.eqlHits result
+      -- Event queries populate 'eqlHitsEvents' (defaults to []), but a
+      -- pure-sequence response leaves it empty; the matched events are
+      -- nested under each 'EQLSequence'.
+      ES7Types.eqlHitsEvents hits `shouldBe` []
+      let Just seqs = ES7Types.eqlHitsSequences hits
+      length seqs `shouldBe` 1
+      let s = head seqs
+      length (ES7Types.eqlSequenceEvents s) `shouldBe` 2
+      ES7Types.eqlSequenceJoinKeys s `shouldBe` Just [toJSON ("cmd.exe" :: Text)]
+
+    it "eqlHitsSequences is Nothing for a pure-event response" $ do
+      let raw =
+            LBS.pack
+              "{\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"events\":[{\"_index\":\"logs-1\",\"_id\":\"a\",\"_source\":{\"event\":{\"category\":\"process\"}}}]}}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      let Just hits = ES7Types.eqlHits result
+      ES7Types.eqlHitsSequences hits `shouldBe` Nothing
+      length (ES7Types.eqlHitsEvents hits) `shouldBe` 1
+
+    it "decodes is_partial=true on a partial-result response" $ do
+      let raw =
+            LBS.pack
+              "{\"id\":\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\",\"is_running\":false,\"is_partial\":true,\"took\":1}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlIsPartial result `shouldBe` Just True
+      -- A partial response leaves hits absent; callers should treat
+      -- is_partial=true as terminal rather than retry.
+      ES7Types.eqlHits result `shouldSatisfy` isNothing
+
+    it "eqlIsPartial is Nothing when the server omits the key" $ do
+      let raw = LBS.pack "{\"is_running\":false,\"took\":3}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlIsPartial result `shouldBe` Nothing
 
   describe "live integration (requires ES7.10+ backend)" $
     backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
