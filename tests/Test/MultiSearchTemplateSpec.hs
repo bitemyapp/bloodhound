@@ -7,6 +7,7 @@ import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LC
+import Data.Either (rights)
 import Data.List (sort)
 import Database.Bloodhound.Common.Types
 import TestsUtils.Common
@@ -160,8 +161,9 @@ spec = do
           Left _ -> liftIO $ expectationFailure "multi-search template by index failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 1
-            let firstResult = head responses
+            let firstResult = head (rights responses)
             let myTweet = grabFirst firstResult
             liftIO $ myTweet `shouldBe` Right exampleTweet
 
@@ -179,8 +181,9 @@ spec = do
           Left _ -> liftIO $ expectationFailure "multi-search template failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
-            let myTweet = grabFirst (head responses)
+            let myTweet = grabFirst (head (rights responses))
             liftIO $ myTweet `shouldBe` Right exampleTweet
 
     it "resolves a stored template id alongside an inline source" $
@@ -197,8 +200,9 @@ spec = do
           Left _ -> liftIO $ expectationFailure "multi-search template with stored id failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
-            let myTweet = grabFirst (head responses)
+            let myTweet = grabFirst (head (rights responses))
             liftIO $ myTweet `shouldBe` Right exampleTweet
 
     it "multiSearchTemplateWith forwards URI params (max_concurrent_searches, typed_keys)" $
@@ -225,6 +229,7 @@ spec = do
           Left _ -> liftIO $ expectationFailure "multi-search template with options failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
 
     it "per-header fields land on the header line and are accepted by ES" $
@@ -241,4 +246,5 @@ spec = do
           Left _ -> liftIO $ expectationFailure "multi-search template with header fields failed"
           Right resp -> do
             let responses = multiSearchResponses resp
+            liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 1
