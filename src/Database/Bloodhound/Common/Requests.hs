@@ -239,6 +239,7 @@ module Database.Bloodhound.Common.Requests
     getClusterState,
     getClusterStats,
     getPendingTasks,
+    explainAllocation,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -880,6 +881,32 @@ newtype PendingTasksResponse = PendingTasksResponse {unPendingTasksResponse :: [
 instance FromJSON PendingTasksResponse where
   parseJSON = withObject "PendingTasksResponse" $ \o ->
     PendingTasksResponse <$> o .:? "tasks" .!= []
+
+-- | 'explainAllocation' explains why a shard is (or is not) allocated —
+-- the @/_cluster/allocation/explain@ endpoint. Pass 'Nothing' to ask
+-- the server to explain the first unassigned shard it finds (sent as a
+-- bodyless @GET@ — the server treats the absence of body as @{}@);
+-- pass @'Just' req@ to target a specific shard (a body containing
+-- @index@\/@shard@\/@primary@, sent as @POST@).
+--
+-- Per the ES contract, when any of 'aerIndex', 'aerShard' or
+-- 'aerPrimary' is supplied all three must be supplied together — use
+-- 'mkAllocationExplainRequest' to construct a valid body for the common
+-- case.
+--
+-- The structured top-level fields of the response are typed
+-- ('aeIndex', 'aeShard', 'aePrimary', 'aeCurrentState', ...); the
+-- larger nested blobs ('aeDecisions', 'aeClusterInfo', 'aeNodes',
+-- 'aeUnassignedInfo', 'aeCurrentNode') are kept as 'Data.Aeson.Value'
+-- for inspection with aeson combinators.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>)
+explainAllocation ::
+  Maybe AllocationExplainRequest ->
+  BHRequest StatusDependant AllocationExplanation
+explainAllocation Nothing = get ["_cluster", "allocation", "explain"]
+explainAllocation (Just body) =
+  post ["_cluster", "allocation", "explain"] (encode body)
 
 -- | 'getClusterSettings' fetches cluster-wide settings — the
 -- @GET /_cluster/settings@ endpoint. Returns the persistent and

@@ -204,6 +204,13 @@ endpoints:
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html
 
+    cluster-allocation-explain:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:explainAllocation
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html
+      note: "Typed top-level fields; nested decisions/cluster_info/nodes kept as Value. Request body is a record (AllocationExplainRequest) to faithfully model the primary flag ES requires."
+
   snapshots:
     get-snapshot-repos:
       status: implemented

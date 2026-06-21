@@ -13,6 +13,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     defaultClusterHealthOptions,
     renderClusterHealthLevel,
 
+    -- * Cluster allocation explain
+    AllocationExplainRequest (..),
+    defaultAllocationExplainRequest,
+    mkAllocationExplainRequest,
+    AllocationExplanation (..),
+
     -- * Optics
     clusterHealthClusterNameLens,
     clusterHealthStatusLens,
@@ -37,6 +43,22 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     choWaitForNoRelocatingShardsLens,
     choWaitForNoInitializingShardsLens,
     choTimeoutLens,
+    aerIndexLens,
+    aerShardLens,
+    aerPrimaryLens,
+    aerCurrentNodeLens,
+    aeIndexLens,
+    aeShardLens,
+    aePrimaryLens,
+    aeCurrentStateLens,
+    aeCurrentNodeLens,
+    aeRelocatingNodeLens,
+    aeShardStateLens,
+    aeUnassignedInfoLens,
+    aeAllocateDroningLens,
+    aeClusterInfoLens,
+    aeNodesLens,
+    aeDecisionsLens,
   )
 where
 
@@ -44,6 +66,11 @@ import Data.Aeson
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices (ActiveShardCount)
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
+  ( IndexName,
+    ShardId (..),
+    unIndexName,
+  )
 import Database.Bloodhound.Internal.Versions.Common.Types.Units (TimeUnits)
 
 data ClusterHealthStatus
@@ -265,3 +292,159 @@ choWaitForNoInitializingShardsLens = lens choWaitForNoInitializingShards (\x y -
 
 choTimeoutLens :: Lens' ClusterHealthOptions (Maybe (TimeUnits, Word32))
 choTimeoutLens = lens choTimeout (\x y -> x {choTimeout = y})
+
+-- --------------------------------------------------------------------------
+-- Cluster allocation explain
+-- --------------------------------------------------------------------------
+
+-- | Request body for the @/_cluster/allocation/explain@ endpoint. ES
+-- requires that if any of 'aerIndex', 'aerShard' or 'aerPrimary' is
+-- supplied then all three must be supplied together; see
+-- 'mkAllocationExplainRequest' for the canonical constructor.
+-- 'aerCurrentNode' may be added to any of these forms to request an
+-- explanation for a shard currently on the named node (e.g. during a
+-- relocation).
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>
+data AllocationExplainRequest = AllocationExplainRequest
+  { aerIndex :: Maybe IndexName,
+    aerShard :: Maybe ShardId,
+    aerPrimary :: Maybe Bool,
+    aerCurrentNode :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'AllocationExplainRequest' with every field set to 'Nothing'. A body
+-- of @{}@ asks the server to explain the first unassigned shard it finds
+-- (or return an empty explanation if the cluster is fully allocated).
+defaultAllocationExplainRequest :: AllocationExplainRequest
+defaultAllocationExplainRequest =
+  AllocationExplainRequest
+    { aerIndex = Nothing,
+      aerShard = Nothing,
+      aerPrimary = Nothing,
+      aerCurrentNode = Nothing
+    }
+
+-- | Construct an 'AllocationExplainRequest' targeting a specific shard.
+-- Per the ES contract the @index@, @shard@ and @primary@ fields must
+-- appear together when any of them is present, so this constructor takes
+-- all three at once. Pass 'Nothing' for 'aerCurrentNode' afterwards to
+-- inspect a non-relocating shard.
+mkAllocationExplainRequest ::
+  IndexName ->
+  ShardId ->
+  Bool ->
+  AllocationExplainRequest
+mkAllocationExplainRequest indexName shardId primary =
+  AllocationExplainRequest
+    { aerIndex = Just indexName,
+      aerShard = Just shardId,
+      aerPrimary = Just primary,
+      aerCurrentNode = Nothing
+    }
+
+instance ToJSON AllocationExplainRequest where
+  toJSON AllocationExplainRequest {..} =
+    omitNulls
+      [ "index" .= (unIndexName <$> aerIndex),
+        "shard" .= (shardId <$> aerShard),
+        "primary" .= aerPrimary,
+        "current_node" .= aerCurrentNode
+      ]
+
+aerIndexLens :: Lens' AllocationExplainRequest (Maybe IndexName)
+aerIndexLens = lens aerIndex (\x y -> x {aerIndex = y})
+
+aerShardLens :: Lens' AllocationExplainRequest (Maybe ShardId)
+aerShardLens = lens aerShard (\x y -> x {aerShard = y})
+
+aerPrimaryLens :: Lens' AllocationExplainRequest (Maybe Bool)
+aerPrimaryLens = lens aerPrimary (\x y -> x {aerPrimary = y})
+
+aerCurrentNodeLens :: Lens' AllocationExplainRequest (Maybe Text)
+aerCurrentNodeLens = lens aerCurrentNode (\x y -> x {aerCurrentNode = y})
+
+-- | Structured subset of the response from
+-- @/_cluster/allocation/explain@. The identifying fields
+-- ('aeIndex', 'aeShard', 'aePrimary', 'aeCurrentState') are typed;
+-- larger nested blobs ('aeCurrentNode', 'aeUnassignedInfo',
+-- 'aeClusterInfo', 'aeNodes', 'aeDecisions') are kept as 'Value' for
+-- consumption with the aeson 'Data.Aeson.Lens' combinators or direct
+-- decoding, since their schema varies across ES\/OS versions and is
+-- primarily consumed for diagnostics rather than program logic.
+--
+-- Every field except 'aeCurrentState' is 'Maybe' because the server
+-- omits them when they do not apply (e.g. an explanation for the
+-- \"first unassigned shard\" carries no @index@\/@shard@\/@primary@
+-- until one is selected, and @current_node@ is absent for unassigned
+-- shards).
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>
+data AllocationExplanation = AllocationExplanation
+  { aeIndex :: Maybe IndexName,
+    aeShard :: Maybe ShardId,
+    aePrimary :: Maybe Bool,
+    aeCurrentState :: Text,
+    aeCurrentNode :: Maybe Value,
+    aeRelocatingNode :: Maybe Value,
+    aeShardState :: Maybe Text,
+    aeUnassignedInfo :: Maybe Value,
+    aeAllocateDroning :: Maybe Bool,
+    aeClusterInfo :: Maybe Value,
+    aeNodes :: Maybe Value,
+    aeDecisions :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AllocationExplanation where
+  parseJSON = withObject "AllocationExplanation" $ \o ->
+    AllocationExplanation
+      <$> o .:? "index"
+      <*> o .:? "shard"
+      <*> o .:? "primary"
+      <*> o .: "current_state"
+      <*> o .:? "current_node"
+      <*> o .:? "relocating_node"
+      <*> o .:? "shard_state"
+      <*> o .:? "unassigned_info"
+      <*> o .:? "allocate_droning"
+      <*> o .:? "cluster_info"
+      <*> o .:? "nodes"
+      <*> o .:? "decisions"
+
+aeIndexLens :: Lens' AllocationExplanation (Maybe IndexName)
+aeIndexLens = lens aeIndex (\x y -> x {aeIndex = y})
+
+aeShardLens :: Lens' AllocationExplanation (Maybe ShardId)
+aeShardLens = lens aeShard (\x y -> x {aeShard = y})
+
+aePrimaryLens :: Lens' AllocationExplanation (Maybe Bool)
+aePrimaryLens = lens aePrimary (\x y -> x {aePrimary = y})
+
+aeCurrentStateLens :: Lens' AllocationExplanation Text
+aeCurrentStateLens = lens aeCurrentState (\x y -> x {aeCurrentState = y})
+
+aeCurrentNodeLens :: Lens' AllocationExplanation (Maybe Value)
+aeCurrentNodeLens = lens aeCurrentNode (\x y -> x {aeCurrentNode = y})
+
+aeRelocatingNodeLens :: Lens' AllocationExplanation (Maybe Value)
+aeRelocatingNodeLens = lens aeRelocatingNode (\x y -> x {aeRelocatingNode = y})
+
+aeShardStateLens :: Lens' AllocationExplanation (Maybe Text)
+aeShardStateLens = lens aeShardState (\x y -> x {aeShardState = y})
+
+aeUnassignedInfoLens :: Lens' AllocationExplanation (Maybe Value)
+aeUnassignedInfoLens = lens aeUnassignedInfo (\x y -> x {aeUnassignedInfo = y})
+
+aeAllocateDroningLens :: Lens' AllocationExplanation (Maybe Bool)
+aeAllocateDroningLens = lens aeAllocateDroning (\x y -> x {aeAllocateDroning = y})
+
+aeClusterInfoLens :: Lens' AllocationExplanation (Maybe Value)
+aeClusterInfoLens = lens aeClusterInfo (\x y -> x {aeClusterInfo = y})
+
+aeNodesLens :: Lens' AllocationExplanation (Maybe Value)
+aeNodesLens = lens aeNodes (\x y -> x {aeNodes = y})
+
+aeDecisionsLens :: Lens' AllocationExplanation (Maybe Value)
+aeDecisionsLens = lens aeDecisions (\x y -> x {aeDecisions = y})

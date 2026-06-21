@@ -330,6 +330,11 @@ module Database.Bloodhound.Common.Client
     getPendingTasks,
     PendingTask (..),
     PendingTaskPriority (..),
+    explainAllocation,
+    AllocationExplainRequest (..),
+    AllocationExplanation (..),
+    defaultAllocationExplainRequest,
+    mkAllocationExplainRequest,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -709,6 +714,14 @@ getClusterHealthForIndexWith opts indexName =
 
 getClusterState :: (MonadBH m) => m ClusterState
 getClusterState = performBHRequest Requests.getClusterState
+
+-- | Explain why a shard is (or is not) allocated —
+-- @/_cluster/allocation/explain@. See 'Requests.explainAllocation'.
+explainAllocation ::
+  (MonadBH m) =>
+  Maybe AllocationExplainRequest ->
+  m AllocationExplanation
+explainAllocation = performBHRequest . Requests.explainAllocation
 
 -- | Fetch cluster-level statistics (@GET /_cluster/stats@): indices
 -- counts, shards, docs, store size, versions and per-node aggregates

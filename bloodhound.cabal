@@ -206,6 +206,7 @@ test-suite bloodhound-tests
       Test.InferenceSpec
       Test.ISMSpec
       Test.JSONSpec
+      Test.ClusterAllocationExplainSpec
       Test.ClusterHealthSpec
       Test.ClusterSettingsSpec
       Test.ClusterStateSpec
