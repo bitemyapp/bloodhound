@@ -204,6 +204,7 @@ module Database.Bloodhound.Common.Requests
     storeSearchTemplate,
     getSearchTemplate,
     deleteSearchTemplate,
+    renderTemplate,
 
     -- ** Snapshot/Restore
 
@@ -3320,6 +3321,46 @@ getSearchTemplate (SearchTemplateId tid) =
 deleteSearchTemplate :: SearchTemplateId -> BHRequest StatusIndependant Acknowledged
 deleteSearchTemplate (SearchTemplateId tid) =
   delete ["_scripts", tid]
+
+-- | 'renderTemplate' renders a 'SearchTemplate' as a search request
+-- body /without/ executing the search. The endpoint is
+-- @GET /_render/template@ for an inline template (a 'SearchTemplate'
+-- whose 'searchTemplate' is @'Right' source@) or
+-- @GET /_render/template\/{id}@ for a stored template (whose
+-- 'searchTemplate' is @'Left' ('SearchTemplateId' id)@); the path
+-- segment is therefore derived from 'searchTemplate'.
+--
+-- Unlike almost every other GET in the ES API, @_render/template@
+-- sends its input in a request body (the encoded 'SearchTemplate':
+-- @source@ \/ @id@, @params@, @explain@, @profile@), so the request
+-- is built with 'getWithBody' rather than 'get'. The body is accepted
+-- verbatim by both path variants; when the @id@ path variant is used,
+-- a redundant @\"id\"@ key in the body is harmless — the server takes
+-- the id from the path and ignores the body copy.
+--
+-- The rendered output is returned as a raw aeson 'Value'. The server
+-- wraps it in a @{\"template_output\": ...}@ envelope; callers wanting
+-- the rendered body itself extract the @\"template_output\"@ key.
+-- Returning the whole body as 'Value' mirrors the @explainSQL@ /
+-- @predict@ precedent (the only other free-form-'Value' endpoints in
+-- the surface) and avoids baking in an envelope wrapper that future
+-- server-side shape drift could invalidate. The request is
+-- 'StatusDependant' and wrapped in 'ParsedEsResponse', so a 4xx (a
+-- parse error in the template source, a missing stored id, ...) is
+-- surfaced as @'Left' 'EsError'@ rather than thrown.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-render-template.html>)
+renderTemplate ::
+  SearchTemplate ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+renderTemplate search =
+  withBHResponseParsedEsResponse $
+    getWithBody @StatusDependant endpoint (encode search)
+  where
+    endpoint =
+      case searchTemplate search of
+        Left (SearchTemplateId tid) -> ["_render", "template", tid]
+        Right _ -> ["_render", "template"]
 
 -- | For a given search, request a scroll for efficient streaming of
 -- search results. Note that the search is put into 'SearchTypeScan'

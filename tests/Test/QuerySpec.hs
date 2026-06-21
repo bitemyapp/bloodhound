@@ -164,6 +164,64 @@ spec =
           t2 `shouldBe` GetTemplateScript {getTemplateScriptLang = Nothing, getTemplateScriptSource = Nothing, getTemplateScriptOptions = Nothing, getTemplateScriptId = "myTemplate", getTemplateScriptFound = False}
           myTweet `shouldBe` Right exampleTweet
 
+    it "renderTemplate renders an inline template's mustache substitutions without executing it" $
+      withTestEnv $ do
+        -- renderTemplate renders the body server-side without executing
+        -- a search, so no document needs to be indexed for this test.
+        let query = SearchTemplateSource "{\"query\": { \"match\" : { \"{{my_field}}\" : \"{{my_value}}\" } } }"
+            templateParams =
+              TemplateQueryKeyValuePairs $
+                X.fromList
+                  [ ("my_field", "user"),
+                    ("my_value", "bitemyapp")
+                  ]
+            search = mkSearchTemplate (Right query) templateParams
+        rendered <- performBHRequest $ renderTemplate search
+        liftIO $ case rendered of
+          Left err ->
+            expectationFailure ("renderTemplate failed: " <> show err)
+          Right body -> do
+            -- The response wraps the resolved query under
+            -- @template_output@. Both the key (@{{my_field}}@) and the
+            -- value (@{{my_value}}@) must be substituted by mustache.
+            let expectedOutput =
+                  object
+                    [ "query"
+                        .= object ["match" .= object ["user" .= String "bitemyapp"]]
+                    ]
+            case body of
+              Object top -> X.lookup "template_output" top `shouldBe` Just expectedOutput
+              _ -> expectationFailure "expected a JSON object body"
+
+    it "renderTemplate renders a stored template by id without executing it" $
+      withTestEnv $ do
+        -- renderTemplate renders the body server-side without executing
+        -- a search, so no document needs to be indexed for this test.
+        let query = SearchTemplateSource "{\"query\": { \"match\" : { \"{{my_field}}\" : \"{{my_value}}\" } } }"
+            tid = SearchTemplateId "bh-render-template-spec"
+            templateParams =
+              TemplateQueryKeyValuePairs $
+                X.fromList
+                  [ ("my_field", "user"),
+                    ("my_value", "bitemyapp")
+                  ]
+            search = mkSearchTemplate (Left tid) templateParams
+        _ <- performBHRequest $ storeSearchTemplate tid query
+        rendered <- performBHRequest $ renderTemplate search
+        _ <- performBHRequest $ deleteSearchTemplate tid
+        liftIO $ case rendered of
+          Left err ->
+            expectationFailure ("renderTemplate by id failed: " <> show err)
+          Right body -> do
+            let expectedOutput =
+                  object
+                    [ "query"
+                        .= object ["match" .= object ["user" .= String "bitemyapp"]]
+                    ]
+            case body of
+              Object top -> X.lookup "template_output" top `shouldBe` Just expectedOutput
+              _ -> expectationFailure "expected a JSON object body"
+
     it "returns document for wildcard query" $
       withTestEnv $ do
         _ <- insertData

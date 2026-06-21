@@ -278,6 +278,7 @@ module Database.Bloodhound.Common.Client
     storeSearchTemplate,
     getSearchTemplate,
     deleteSearchTemplate,
+    renderTemplate,
 
     -- ** Snapshot/Restore
 
@@ -2053,6 +2054,14 @@ getSearchTemplate tid = performBHRequest $ Requests.getSearchTemplate tid
 -- | 'storeSearchTemplate',
 deleteSearchTemplate :: (MonadBH m) => SearchTemplateId -> m Acknowledged
 deleteSearchTemplate tid = performBHRequest $ Requests.deleteSearchTemplate tid
+
+-- | 'renderTemplate' renders a 'SearchTemplate' as a search request
+-- body without executing the search. See
+-- 'Database.Bloodhound.Common.Requests.renderTemplate' for the
+-- endpoint shape (GET-with-body, path derived from the
+-- 'searchTemplate' field) and the raw-'Value' return contract.
+renderTemplate :: (MonadBH m) => SearchTemplate -> m (ParsedEsResponse Value)
+renderTemplate = performBHRequest . Requests.renderTemplate
 
 -- | For a given search, request a scroll for efficient streaming of
 -- search results. Note that the search is put into 'SearchTypeScan'

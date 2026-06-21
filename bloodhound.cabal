@@ -240,6 +240,7 @@ test-suite bloodhound-tests
       Test.QuerySpec
       Test.QueryRulesSpec
       Test.RankEvalSpec
+      Test.RenderTemplateSpec
       Test.SearchApplicationsSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec

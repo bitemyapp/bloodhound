@@ -34,6 +34,21 @@ get ::
   BHRequest contextualized body
 get = mkSimpleRequest NHTM.methodGet
 
+-- | 'getWithBody' is a GET request that carries a request body. Most
+-- Elasticsearch endpoints use GET without a body (and 'get' for
+-- those), but a handful — notably @GET /_render/template@ and
+-- @GET /_render/template\/{id}@ — require the request parameters to
+-- be sent in a body even though the method is GET. Use 'get' for
+-- body-less GETs and 'getWithBody' for these body-bearing GETs; for
+-- symmetry with the other verb helpers it is a thin specialisation of
+-- 'mkFullRequest'.
+getWithBody ::
+  (ParseBHResponse contextualized, FromJSON body) =>
+  Endpoint ->
+  L.ByteString ->
+  BHRequest contextualized body
+getWithBody = mkFullRequest NHTM.methodGet
+
 head' ::
   (ParseBHResponse contextualized, FromJSON body) =>
   Endpoint ->
