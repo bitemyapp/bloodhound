@@ -230,6 +230,29 @@ module Database.Bloodhound.ElasticSearch9.Types
     ListPITsResponse (..),
     PITInfo,
     listPITsLens,
+
+    -- * Terms Enum
+    TermValue (..),
+    TermsEnumRequest (..),
+    defaultTermsEnumRequest,
+    TermsEnumOptions (..),
+    defaultTermsEnumOptions,
+    termsEnumOptionsParams,
+    TermsEnumResponse (..),
+    termsEnumRequestFieldLens,
+    termsEnumRequestStringLens,
+    termsEnumRequestSizeLens,
+    termsEnumRequestTimeoutLens,
+    termsEnumRequestCaseInsensitiveLens,
+    termsEnumRequestIndexFilterLens,
+    termsEnumRequestSearchableLens,
+    termsEnumRequestAggregatableLens,
+    teoAllowNoIndicesLens,
+    teoExpandWildcardsLens,
+    teoIgnoreUnavailableLens,
+    termsEnumResponseShardsLens,
+    termsEnumResponseTermsLens,
+    termsEnumResponseCompleteLens,
   )
 where
 
@@ -241,6 +264,7 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
     PITInfo,
     listPITsLens,
   )
+import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference

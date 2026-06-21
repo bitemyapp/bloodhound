@@ -57,6 +57,29 @@ module Database.Bloodhound.ElasticSearch7.Types
 
     -- * Data Streams
     -- $dataStreams
+
+    -- * Terms Enum
+    TermValue (..),
+    TermsEnumRequest (..),
+    defaultTermsEnumRequest,
+    TermsEnumOptions (..),
+    defaultTermsEnumOptions,
+    termsEnumOptionsParams,
+    TermsEnumResponse (..),
+    termsEnumRequestFieldLens,
+    termsEnumRequestStringLens,
+    termsEnumRequestSizeLens,
+    termsEnumRequestTimeoutLens,
+    termsEnumRequestCaseInsensitiveLens,
+    termsEnumRequestIndexFilterLens,
+    termsEnumRequestSearchableLens,
+    termsEnumRequestAggregatableLens,
+    teoAllowNoIndicesLens,
+    teoExpandWildcardsLens,
+    teoIgnoreUnavailableLens,
+    termsEnumResponseShardsLens,
+    termsEnumResponseTermsLens,
+    termsEnumResponseCompleteLens,
   )
 where
 
@@ -64,6 +87,7 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime as Reexport
+import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 
 -- $dataStreams
 --

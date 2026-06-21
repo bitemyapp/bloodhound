@@ -48,6 +48,15 @@ module Database.Bloodhound.ElasticSearch8.Client
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
+    getTermsEnum,
+    getTermsEnumWith,
+    TermValue (..),
+    TermsEnumRequest (..),
+    defaultTermsEnumRequest,
+    TermsEnumOptions (..),
+    defaultTermsEnumOptions,
+    termsEnumOptionsParams,
+    TermsEnumResponse (..),
   )
 where
 
@@ -767,3 +776,31 @@ getESQLQuery ::
   AsyncESQLId ->
   m ESQLQueryInfo
 getESQLQuery = performBHRequest . Requests8.getESQLQuery
+
+-- | 'getTermsEnum' returns a list of terms in a field for auto-complete
+-- use cases via @GET \/{index}\\/_terms_enum@ (Elasticsearch >= 7.10).
+-- The wire format is identical to ES 7.10+, so the ES7 request builder
+-- is reused via the ES8 requests module.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+getTermsEnum ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe [IndexName] ->
+  FieldName ->
+  Maybe Text ->
+  m TermsEnumResponse
+getTermsEnum mIndices field mString =
+  performBHRequest $ Requests8.getTermsEnum mIndices field mString
+
+-- | 'getTermsEnumWith' is the fully-parameterised form of
+-- 'getTermsEnum' (ES >= 7.10). Forwards 'TermsEnumOptions' (URI
+-- parameters) and a full 'TermsEnumRequest' body.
+getTermsEnumWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe [IndexName] ->
+  TermsEnumOptions ->
+  TermsEnumRequest ->
+  m TermsEnumResponse
+getTermsEnumWith mIndices opts req =
+  performBHRequest $ Requests8.getTermsEnumWith mIndices opts req

@@ -27,6 +27,8 @@ module Database.Bloodhound.ElasticSearch7.Requests
     eqlSearch,
     getEQLSearch,
     deleteEQLSearch,
+    getTermsEnum,
+    getTermsEnumWith,
   )
 where
 
@@ -589,3 +591,67 @@ deleteEQLSearch ::
   BHRequest StatusIndependant Acknowledged
 deleteEQLSearch (EQLSearchId i) =
   delete (mkEndpoint ["_eql", "search", i])
+
+-- $termsEnum
+--
+-- /Terms Enum/ (Elasticsearch >= 7.10) returns the terms of a field
+-- for auto-complete use cases. The endpoint is @GET \/{index}\\/_terms_enum@
+-- and carries its parameters (the @field@ to inspect, an optional
+-- @string@ prefix, @size@, @timeout@, @case_insensitive@, @index_filter@,
+-- @searchable@, @aggregatable@) in the request body despite the GET
+-- method — see 'getWithBody'. The wire format is identical across
+-- ES 7.x, 8.x and 9.x, so the request builders live here and are
+-- re-exported by the ES8 and ES9 client modules.
+
+-- | 'getTermsEnum' returns a list of terms in @field@ for
+-- auto-complete use cases. Pass a non-empty index list (or a single
+-- index) to target; @'Nothing'@ or @'Just' []@ produces the bare
+-- @GET /_terms_enum@ path, which Elasticsearch rejects because a
+-- @<target>@ path segment is mandatory — callers should therefore
+-- always pass a non-empty list. The optional 'Text' is the @string@
+-- prefix to match (auto-complete seed); 'Nothing' asks for any term
+-- the server is willing to return.
+--
+-- Equivalent to @'getTermsEnumWith' mIndices 'defaultTermsEnumOptions' req@
+-- with @req@ carrying only the @field@ and the optional @string@. For
+-- @size@, @timeout@, @case_insensitive@, @index_filter@, @searchable@
+-- or @aggregatable@, use 'getTermsEnumWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+getTermsEnum ::
+  Maybe [IndexName] ->
+  FieldName ->
+  Maybe T.Text ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnum mIndices field mString =
+  getTermsEnumWith mIndices defaultTermsEnumOptions req
+  where
+    req =
+      (defaultTermsEnumRequest field)
+        { termsEnumRequestString = mString
+        }
+
+-- | 'getTermsEnumWith' is the fully-parameterised form of
+-- 'getTermsEnum'. Every URI parameter accepted by
+-- @/{index}/_terms_enum@ is exposed via 'TermsEnumOptions'
+-- (@allow_no_indices@, @expand_wildcards@, @ignore_unavailable@); the
+-- 'TermsEnumRequest' body carries the @field@, the optional @string@
+-- prefix and every other body parameter. 'defaultTermsEnumOptions'
+-- makes this byte-for-byte identical to the simple form (modulo the
+-- extra body fields you set).
+getTermsEnumWith ::
+  Maybe [IndexName] ->
+  TermsEnumOptions ->
+  TermsEnumRequest ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnumWith mIndices opts req =
+  getWithBody @StatusDependant endpoint (encode req)
+  where
+    endpoint = path `withQueries` termsEnumOptionsParams opts
+    path =
+      case mIndices of
+        Nothing -> ["_terms_enum"]
+        Just [] -> ["_terms_enum"]
+        Just (first : rest) ->
+          [T.intercalate "," (map unIndexName (first : rest)), "_terms_enum"]

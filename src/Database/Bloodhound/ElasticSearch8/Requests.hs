@@ -27,6 +27,8 @@ module Database.Bloodhound.ElasticSearch8.Requests
     eqlSearch,
     getEQLSearch,
     deleteEQLSearch,
+    getTermsEnum,
+    getTermsEnumWith,
   )
 where
 
@@ -347,6 +349,30 @@ deleteEQLSearch ::
   EQLSearchId ->
   BHRequest StatusIndependant Acknowledged
 deleteEQLSearch = Requests7.deleteEQLSearch
+
+-- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
+-- @GET \/{index}\\/_terms_enum@ endpoint (Elasticsearch >= 7.10). The
+-- wire format is identical to ES 7.10+, so the ES7 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+getTermsEnum ::
+  Maybe [IndexName] ->
+  FieldName ->
+  Maybe Text ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnum = Requests7.getTermsEnum
+
+-- | 'getTermsEnumWith' is the fully-parameterised variant of
+-- 'getTermsEnum' (ES >= 7.10). The wire format is identical to
+-- ES 7.10+, so the ES7 request builder is reused verbatim.
+getTermsEnumWith ::
+  Maybe [IndexName] ->
+  TermsEnumOptions ->
+  TermsEnumRequest ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnumWith = Requests7.getTermsEnumWith
 
 -- | 'putQueryRuleset' builds the 'BHRequest' for
 -- @PUT \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which

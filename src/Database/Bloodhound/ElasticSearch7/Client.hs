@@ -28,6 +28,15 @@ module Database.Bloodhound.ElasticSearch7.Client
     eqlSearch,
     getEQLSearch,
     deleteEQLSearch,
+    getTermsEnum,
+    getTermsEnumWith,
+    TermValue (..),
+    TermsEnumRequest (..),
+    defaultTermsEnumRequest,
+    TermsEnumOptions (..),
+    defaultTermsEnumOptions,
+    termsEnumOptionsParams,
+    TermsEnumResponse (..),
   )
 where
 
@@ -442,3 +451,38 @@ deleteEQLSearch ::
   EQLSearchId ->
   m Acknowledged
 deleteEQLSearch = performBHRequest . Requests.deleteEQLSearch
+
+-- | 'getTermsEnum' returns a list of terms in a field for auto-complete
+-- use cases via @GET \/{index}\\/_terms_enum@ (Elasticsearch >= 7.10).
+-- Pass a non-empty index list to target; the optional 'Text' is the
+-- @string@ prefix to match (auto-complete seed).
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+getTermsEnum ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [IndexName] ->
+  FieldName ->
+  Maybe Text ->
+  m TermsEnumResponse
+getTermsEnum mIndices field mString =
+  performBHRequest $ Requests.getTermsEnum mIndices field mString
+
+-- | 'getTermsEnumWith' is the fully-parameterised form of
+-- 'getTermsEnum'. Every URI parameter accepted by
+-- @/{index}/_terms_enum@ is exposed via 'TermsEnumOptions'; the
+-- 'TermsEnumRequest' body carries the @field@, the optional @string@
+-- prefix and every other body parameter. 'defaultTermsEnumOptions'
+-- makes this byte-for-byte identical to the simple form (modulo the
+-- extra body fields you set).
+getTermsEnumWith ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  Maybe [IndexName] ->
+  TermsEnumOptions ->
+  TermsEnumRequest ->
+  m TermsEnumResponse
+getTermsEnumWith mIndices opts req =
+  performBHRequest $ Requests.getTermsEnumWith mIndices opts req

@@ -31,6 +31,8 @@ module Database.Bloodhound.ElasticSearch9.Requests
     eqlSearch,
     getEQLSearch,
     deleteEQLSearch,
+    getTermsEnum,
+    getTermsEnumWith,
   )
 where
 
@@ -403,3 +405,27 @@ searchApplication ::
   Maybe SearchApplicationSearchParams ->
   BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
 searchApplication = Requests8.searchApplication
+
+-- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
+-- @GET \/{index}\\/_terms_enum@ endpoint on Elasticsearch 9. The wire
+-- format is identical to ES 7.10+\/8.x, so the ES8 request builder is
+-- reused verbatim (which itself delegates to ES7).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+getTermsEnum ::
+  Maybe [IndexName] ->
+  FieldName ->
+  Maybe Text ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnum = Requests8.getTermsEnum
+
+-- | 'getTermsEnumWith' is the fully-parameterised variant of
+-- 'getTermsEnum' on Elasticsearch 9. The wire format is identical to
+-- ES 7.10+\/8.x, so the ES8 request builder is reused verbatim.
+getTermsEnumWith ::
+  Maybe [IndexName] ->
+  TermsEnumOptions ->
+  TermsEnumRequest ->
+  BHRequest StatusDependant TermsEnumResponse
+getTermsEnumWith = Requests8.getTermsEnumWith

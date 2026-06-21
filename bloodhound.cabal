@@ -121,6 +121,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
@@ -266,6 +267,7 @@ test-suite bloodhound-tests
       Test.TasksSpec
       Test.TemplatesSpec
       Test.TermVectorsSpec
+      Test.TermsEnumSpec
       Test.KnnEs8Spec
       Test.KnnEs9Spec
       Test.KnnOs3Spec
