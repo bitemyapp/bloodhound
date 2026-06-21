@@ -350,6 +350,13 @@ module Database.Bloodhound.Common.Requests
     getFieldCaps,
     getFieldCapsWith,
 
+    -- * Search Shards
+    getSearchShards,
+    getSearchShardsWith,
+    SearchShardsOptions (..),
+    defaultSearchShardsOptions,
+    searchShardsOptionsParams,
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -3778,6 +3785,43 @@ getFieldCapsWith mIndices opts req =
         Just [] -> ["_field_caps"]
         Just (first : rest) ->
           [T.intercalate "," (map unIndexName (first : rest)), "_field_caps"]
+
+-- | 'getSearchShards' returns the shards and nodes that a search
+-- request would be executed against, without running the search
+-- itself. Pass 'Nothing' or @'Just' []@ to target every index the
+-- caller can see; pass a non-empty list to restrict the routing
+-- computation to a comma-joined subset. Issues
+-- @GET \/{indices}\\/_search_shards@ (the server also accepts @POST@
+-- but takes no body, so @GET@ is used).
+--
+-- Equivalent to @'getSearchShardsWith' 'defaultSearchShardsOptions'@.
+-- Use the @With@ variant to pass @allow_no_indices@,
+-- @expand_wildcards@, @ignore_unavailable@, @local@, @preference@ or
+-- @routing@.
+getSearchShards ::
+  Maybe [IndexName] ->
+  BHRequest StatusDependant SearchShardsResponse
+getSearchShards mIndices =
+  getSearchShardsWith mIndices defaultSearchShardsOptions
+
+-- | 'getSearchShardsWith' is the fully-parameterised form of
+-- 'getSearchShards'. Every URI parameter accepted by
+-- @/{indices}/_search_shards@ is exposed via 'SearchShardsOptions'.
+-- 'defaultSearchShardsOptions' makes this byte-for-byte identical to
+-- 'getSearchShards'.
+getSearchShardsWith ::
+  Maybe [IndexName] ->
+  SearchShardsOptions ->
+  BHRequest StatusDependant SearchShardsResponse
+getSearchShardsWith mIndices opts =
+  get @StatusDependant (path `withQueries` searchShardsOptionsParams opts)
+  where
+    path =
+      case mIndices of
+        Nothing -> ["_search_shards"]
+        Just [] -> ["_search_shards"]
+        Just (first : rest) ->
+          [T.intercalate "," (map unIndexName (first : rest)), "_search_shards"]
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Maps to @POST /_analyze@ when the index is

@@ -49,6 +49,19 @@ endpoints:
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-highlighting.html
 
+    _search_shards:
+      status: implemented
+      location: Database.Bloodhound.Common.Client:getSearchShards,getSearchShardsWith
+      tested: true
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-shards.html
+      note: |
+        POST /{indices}/_search_shards (also reachable via GET,
+        endpoint accepts no body). SearchShardsResponse carries nodes
+        (id-keyed), indices (name-keyed, value kept as Value for
+        forward-compat) and a nested shards list (outer = shard #,
+        inner = copies). Unknown sibling fields on both nodes and
+        shard copies are preserved via *Other fields.
+
   indices:
     create-index:
       status: implemented

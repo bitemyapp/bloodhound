@@ -494,6 +494,17 @@ module Database.Bloodhound.Common.Client
     FieldCapsResponse (..),
     FieldCapability (..),
 
+    -- * Search Shards
+    getSearchShards,
+    getSearchShardsWith,
+    SearchShardsResponse (..),
+    SearchShardsNode (..),
+    SearchShardsShard (..),
+    SearchShardsState (..),
+    SearchShardsOptions (..),
+    defaultSearchShardsOptions,
+    searchShardsOptionsParams,
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -2236,6 +2247,37 @@ getFieldCapsWith ::
   m FieldCapsResponse
 getFieldCapsWith mIndices opts req =
   performBHRequest $ Requests.getFieldCapsWith mIndices opts req
+
+-- | 'getSearchShards' returns the shards and nodes that a search
+-- request would be executed against, without running the search
+-- itself. Wraps @GET \/{indices}\\/_search_shards@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-shards.html>;
+-- also implemented by OpenSearch — see
+-- <https://docs.opensearch.org/latest/api-reference/search/>). Pass
+-- 'Nothing' or @'Just' []@ to target every index; pass a non-empty
+-- list to restrict to a comma-joined subset.
+--
+-- Surfaced as 'StatusDependant' so genuine server-side errors (auth,
+-- missing index, 5xx, ...) decode as an 'EsError'.
+getSearchShards ::
+  (MonadBH m) =>
+  Maybe [IndexName] ->
+  m SearchShardsResponse
+getSearchShards mIndices =
+  performBHRequest $ Requests.getSearchShards mIndices
+
+-- | Like 'getSearchShards' but additionally accepts 'SearchShardsOptions'
+-- rendered as URI parameters (@allow_no_indices@, @expand_wildcards@,
+-- @ignore_unavailable@, @local@, @preference@, @routing@).
+-- 'defaultSearchShardsOptions' makes this byte-for-byte identical to
+-- 'getSearchShards'.
+getSearchShardsWith ::
+  (MonadBH m) =>
+  Maybe [IndexName] ->
+  SearchShardsOptions ->
+  m SearchShardsResponse
+getSearchShardsWith mIndices opts =
+  performBHRequest $ Requests.getSearchShardsWith mIndices opts
 
 reindex :: (MonadBH m) => ReindexRequest -> m ReindexResponse
 reindex = performBHRequest . Requests.reindex
