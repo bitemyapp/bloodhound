@@ -20,6 +20,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     clearKnnCache,
     getKnnModel,
     trainKnnModel,
+    deleteKnnModel,
     getMLStats,
     getModel,
     registerModel,
@@ -326,6 +327,27 @@ trainKnnModel modelId req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId, "_train"]
+
+-- | 'deleteKnnModel' calls the k-NN plugin Delete Model API
+-- (@DELETE /_plugins/_knn/models/{model_id}@). Removes a trained model
+-- from the cluster's @.opensearch-knn-models@ system index. The response
+-- is a 'KnnDeleteModelResponse' echoing the @model_id@ and reporting
+-- @result = "deleted"@ — note this is NOT the standard 'Acknowledged'
+-- envelope (the k-NN plugin returns a richer response than the typical
+-- cluster-level ack). A 404 for a missing model id surfaces as an
+-- 'EsError' under 'StatusDependant', matching 'getKnnModel' and the ML
+-- Commons 'deleteModel' precedent.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#delete-model>.
+deleteKnnModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse KnnDeleteModelResponse)
+deleteKnnModel modelId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
 
 -- | 'getMLStats' calls the ML Commons plugin Stats API
 -- (@GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]@). Both arguments are

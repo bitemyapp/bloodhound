@@ -20,6 +20,7 @@ module Database.Bloodhound.OpenSearch3.Client
     clearKnnCache,
     getKnnModel,
     trainKnnModel,
+    deleteKnnModel,
     getMLStats,
     getModel,
     registerModel,
@@ -316,6 +317,23 @@ trainKnnModel ::
   KnnTrainingRequest ->
   m (ParsedEsResponse KnnTrainResponse)
 trainKnnModel modelId req = performBHRequest $ Requests.trainKnnModel modelId req
+
+-- | 'deleteKnnModel' removes a trained k-NN model by its 'ModelId'.
+-- Maps to @DELETE /_plugins/_knn/models/{model_id}@ and returns a
+-- 'KnnDeleteModelResponse' echoing the @model_id@ and reporting
+-- @result = "deleted"@. Note this is NOT the standard 'Acknowledged'
+-- envelope (the k-NN plugin returns a richer response than the typical
+-- cluster-level ack). A missing model id surfaces as an 'EsError' via
+-- 'StatusDependant', matching 'getKnnModel' and the ML Commons
+-- 'deleteModel' precedent.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/knn/api/#delete-model>.
+deleteKnnModel ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  ModelId ->
+  m (ParsedEsResponse KnnDeleteModelResponse)
+deleteKnnModel modelId = performBHRequest $ Requests.deleteKnnModel modelId
 
 -- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the

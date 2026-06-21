@@ -179,3 +179,77 @@ spec = describe "k-NN Get Model API" $ do
     it "does not attach a body (GET semantics)" $ do
       let req = OS3Requests.getKnnModel (ModelId "test-model")
       bhRequestBody req `shouldBe` Nothing
+
+  describe "KnnDeleteModelResponse JSON" $ do
+    it "decodes the documented {model_id, result} response" $ do
+      let Just decoded = decode "{\"model_id\":\"m\",\"result\":\"deleted\"}" :: Maybe KnnDeleteModelResponse
+      knnDeleteModelResponseModelId decoded `shouldBe` "m"
+      knnDeleteModelResponseResult decoded `shouldBe` "deleted"
+
+    it "echoes the model_id passed in the path" $ do
+      let Just decoded = decode "{\"model_id\":\"faiss-ivf_42\",\"result\":\"deleted\"}" :: Maybe KnnDeleteModelResponse
+      knnDeleteModelResponseModelId decoded `shouldBe` "faiss-ivf_42"
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let original = KnnDeleteModelResponse "test-model" "deleted"
+      (decode . encode) original `shouldBe` Just original
+
+    it "tolerates unknown fields (forward compatibility)" $ do
+      let Just decoded = decode "{\"model_id\":\"x\",\"result\":\"deleted\",\"future_field\":42}" :: Maybe KnnDeleteModelResponse
+      knnDeleteModelResponseModelId decoded `shouldBe` "x"
+
+    it "requires the model_id field" $ do
+      let decoded = decode "{\"result\":\"deleted\"}" :: Maybe KnnDeleteModelResponse
+      decoded `shouldBe` Nothing
+
+    it "requires the result field" $ do
+      let decoded = decode "{\"model_id\":\"x\"}" :: Maybe KnnDeleteModelResponse
+      decoded `shouldBe` Nothing
+
+    it "rejects a top-level array" $ do
+      let decoded = decode "[]" :: Maybe KnnDeleteModelResponse
+      decoded `shouldBe` Nothing
+
+    it "rejects malformed JSON" $ do
+      let decoded = decode "{ not json" :: Maybe KnnDeleteModelResponse
+      decoded `shouldBe` Nothing
+
+  describe "deleteKnnModel endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    it "DELETEs /_plugins/_knn/models/{model_id} for the given ModelId" $ do
+      let req = OS3Requests.deleteKnnModel (ModelId "test-model")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "test-model"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the model id as a single opaque path segment" $ do
+      let req = OS3Requests.deleteKnnModel (ModelId "faiss-ivf-pq_42")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "faiss-ivf-pq_42"]
+
+    it "uses a distinct id in the path when given a different ModelId" $ do
+      let req = OS3Requests.deleteKnnModel (ModelId "other-model")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "other-model"]
+
+    it "uses the DELETE method" $ do
+      let req = OS3Requests.deleteKnnModel (ModelId "test-model")
+      bhRequestMethod req `shouldBe` "DELETE"
+
+    it "does not attach a body (DELETE semantics)" $ do
+      let req = OS3Requests.deleteKnnModel (ModelId "test-model")
+      bhRequestBody req `shouldBe` Nothing
+
+    -- The DELETE and GET endpoints share an identical path and differ only in
+    -- HTTP method, so a copy-paste regression that pointed deleteKnnModel at
+    -- the GET builder would be invisible without this guard. Mirrors the
+    -- clearKnnCache/warmupKnnIndex distinctness precedent in Test.KnnClearCacheSpec.
+    it "is distinct from getKnnModel (same path, different method)" $ do
+      let modelId = ModelId "test-model"
+          delReq = OS3Requests.deleteKnnModel modelId
+          getReq = OS3Requests.getKnnModel modelId
+      getRawEndpoint (bhRequestEndpoint delReq)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint getReq)
+      bhRequestMethod delReq `shouldBe` "DELETE"
+      bhRequestMethod getReq `shouldBe` "GET"
+      bhRequestMethod delReq `shouldNotBe` bhRequestMethod getReq

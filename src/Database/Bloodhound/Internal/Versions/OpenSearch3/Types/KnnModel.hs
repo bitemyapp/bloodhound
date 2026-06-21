@@ -6,6 +6,7 @@
 module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
   ( KnnModelState (..),
     KnnModel (..),
+    KnnDeleteModelResponse (..),
   )
 where
 
@@ -104,4 +105,35 @@ instance ToJSON KnnModel where
         "space_type" .= knnModelSpaceType,
         "dimension" .= knnModelDimension,
         "engine" .= knnModelEngine
+      ]
+
+-- | Response of @DELETE /_plugins/_knn/models/{model_id}@. Per the k-NN
+-- plugin's @DeleteModelResponse@, the body is a bare object with two
+-- fields: @model_id@ (echoing the id passed in the path) and @result@
+-- (always @"deleted"@ for a successful delete). Note that this is NOT the
+-- standard 'Acknowledged' envelope — the k-NN plugin returns a richer
+-- response than the typical cluster-level ack, mirroring the shape of
+-- 'KnnTrainResponse' rather than 'Acknowledged'.
+--
+-- The @result@ field is kept as 'Text' rather than a closed enum: the
+-- plugin only emits @"deleted"@ today, but a future version could add
+-- @"not_found"@ or similar, and an enum would force a parse failure in
+-- that case.
+data KnnDeleteModelResponse = KnnDeleteModelResponse
+  { knnDeleteModelResponseModelId :: Text,
+    knnDeleteModelResponseResult :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON KnnDeleteModelResponse where
+  parseJSON = withObject "KnnDeleteModelResponse" $ \v -> do
+    knnDeleteModelResponseModelId <- v .: "model_id"
+    knnDeleteModelResponseResult <- v .: "result"
+    pure KnnDeleteModelResponse {..}
+
+instance ToJSON KnnDeleteModelResponse where
+  toJSON KnnDeleteModelResponse {..} =
+    object
+      [ "model_id" .= knnDeleteModelResponseModelId,
+        "result" .= knnDeleteModelResponseResult
       ]

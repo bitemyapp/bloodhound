@@ -44,6 +44,7 @@ module Database.Bloodhound.OpenSearch3.Types
     KnnStats (..),
     KnnModelState (..),
     KnnModel (..),
+    KnnDeleteModelResponse (..),
     KnnTrainingMethod (..),
     KnnTrainingRequest (..),
     KnnTrainResponse (..),
