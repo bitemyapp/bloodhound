@@ -121,3 +121,57 @@ parseTextBody resp
     strictBody = L.toStrict body
     statusCode = NHTS.statusCode (responseStatus (getResponse resp))
     maxErrorBodyPrefix = 512
+
+-- | Like 'getWithBody', but for endpoints whose success response body
+-- is /binary/ rather than JSON — notably
+-- @GET \/{index}\\/_mvt\/{field}\/{zoom}\/{x}\/{y}@, which returns a
+-- Mapbox Vector Tile encoded as a Google Protobuf (PBF). The success
+-- body is returned verbatim as a lazy 'L.ByteString'; non-2xx
+-- responses are routed through the standard 'EsError' path (the server
+-- returns JSON errors), falling back to a status-only error carrying a
+-- bounded prefix of the raw body when the body is not JSON. Pinned to
+-- 'StatusDependant' for the same reason as 'getText'.
+getByteStringWithBody ::
+  Endpoint ->
+  L.ByteString ->
+  BHRequest StatusDependant L.ByteString
+getByteStringWithBody endpoint body =
+  BHRequest
+    { bhRequestMethod = NHTM.methodGet,
+      bhRequestEndpoint = endpoint,
+      bhRequestBody = Just body,
+      bhRequestQueryStrings = [],
+      bhRequestParser = parseByteStringBody
+    }
+
+-- | Parser used by 'getByteStringWithBody'. Returns the raw response
+-- body on 2xx; on non-2xx, attempts to decode the body as a JSON
+-- 'EsError' (the server's standard error shape), falling back to a
+-- synthetic 'EsError' carrying the HTTP status and a bounded prefix of
+-- the raw body when the body is not JSON.
+parseByteStringBody ::
+  BHResponse parsingContext L.ByteString ->
+  Either EsProtocolException (ParsedEsResponse L.ByteString)
+parseByteStringBody resp
+  | isSuccess resp = Right (Right body)
+  | otherwise =
+      case eitherDecode body of
+        Right e -> Right (Left e)
+        Left aesonErr ->
+          Right $
+            Left $
+              EsError
+                { errorStatus = Just statusCode,
+                  errorMessage =
+                    "Non-2xx ("
+                      <> showText statusCode
+                      <> ") with non-JSON body (aeson: "
+                      <> T.pack aesonErr
+                      <> "): "
+                      <> T.take maxErrorBodyPrefix (TE.decodeUtf8With lenientDecode strictBody)
+                }
+  where
+    body = responseBody (getResponse resp)
+    strictBody = L.toStrict body
+    statusCode = NHTS.statusCode (responseStatus (getResponse resp))
+    maxErrorBodyPrefix = 512

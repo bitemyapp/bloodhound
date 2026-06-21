@@ -357,6 +357,19 @@ module Database.Bloodhound.Common.Requests
     defaultSearchShardsOptions,
     searchShardsOptionsParams,
 
+    -- * Vector Tile (Mapbox Vector Tile search)
+    searchVectorTile,
+    searchVectorTileWith,
+    VectorTileOptions (..),
+    defaultVectorTileOptions,
+    vectorTileOptionsParams,
+    TileZoom (..),
+    TileX (..),
+    TileY (..),
+    VectorTileGridAgg (..),
+    VectorTileGridType (..),
+    VectorTileTrackTotalHits (..),
+
     -- * Generic
     Acknowledged (..),
     Accepted (..),
@@ -3824,6 +3837,93 @@ getSearchShardsWith mIndices opts =
         Just [] -> ["_search_shards"]
         Just (first : rest) ->
           [T.intercalate "," (map unIndexName (first : rest)), "_search_shards"]
+
+-- $vectorTile
+--
+-- /Vector tile search/ renders the results of a geospatial search as a
+-- binary Mapbox Vector Tile (MVT, encoded as a Google Protobuf). The
+-- endpoint was added in Elasticsearch 7.15.0 and is also available in
+-- OpenSearch; the wire format is identical, so the request builder
+-- lives in the Common layer.
+
+-- | 'searchVectorTile' issues a
+-- @GET \/{index}\\/_mvt\/{field}\/{zoom}\/{x}\/{y}@ request and returns
+-- the response body verbatim as a lazy 'L.ByteString'. The body is a
+-- Mapbox Vector Tile encoded as a Google Protobuf (PBF); callers are
+-- responsible for decoding it with a library such as @vector-tile@.
+--
+-- The 'Search' argument supplies the @query@, @aggs@, @sort@, @fields@,
+-- @runtime_mappings@, @size@ and @track_total_hits@ body fields. MVT
+-- does not accept the full 'Search' surface — server-side validation
+-- rejects unknown fields such as @from@, @collapse@, @highlight@ and
+-- @suggest@. The Haddock on 'searchVectorTileWith' lists the body
+-- fields the endpoint accepts.
+--
+-- Equivalent to @'searchVectorTileWith' 'defaultVectorTileOptions'@:
+-- the URI parameter list is empty, so every server-side body default
+-- (@extent = 4096@, @grid_precision = 8@, @size = 10000@,
+-- @exact_bounds = false@, @buffer = 5@) applies. Use the @With@
+-- variant to override any of these via the corresponding URI parameter
+-- (which takes precedence over the body value per the ES docs).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-vector-tile-api.html>
+-- and
+-- <https://docs.opensearch.org/latest/search-plugins/search-vector-tile-api/>.
+searchVectorTile ::
+  IndexName ->
+  FieldName ->
+  TileZoom ->
+  TileX ->
+  TileY ->
+  Search ->
+  BHRequest StatusDependant L.ByteString
+searchVectorTile indexName field zoom x y =
+  searchVectorTileWith indexName field zoom x y defaultVectorTileOptions
+
+-- | 'searchVectorTileWith' is the fully-parameterised form of
+-- 'searchVectorTile'. The MVT-specific URI parameters
+-- ('VectorTileOptions') override the JSON body values when both are
+-- set. The body fields the endpoint accepts are:
+--
+--   [@query@]         standard query DSL (filter the @hits@ layer).
+--   [@aggs@]          sub-aggregations on each @geotile_grid@ /
+--                     @geohex_grid@ cell (names cannot start with
+--                     @_mvt_@).
+--   [@sort@]          hit ordering (@_score@, @_doc@,
+--                     @_geo_distance@, @_script@).
+--   [@fields@]        fields to return in the @hits@ layer.
+--   [@runtime_mappings@] runtime field definitions.
+--   [@size@]          max @hits@ features (0–10000; @0@ omits the
+--                     layer).
+--   [@track_total_hits@] accurate hit counting.
+--
+-- The MVT-specific extras (@buffer@, @extent@, @grid_agg@,
+-- @grid_precision@, @grid_type@, @exact_bounds@, @with_labels@) have
+-- no home on the 'Search' record; configure them via 'VectorTileOptions'
+-- so they ride as URI parameters.
+searchVectorTileWith ::
+  IndexName ->
+  FieldName ->
+  TileZoom ->
+  TileX ->
+  TileY ->
+  VectorTileOptions ->
+  Search ->
+  BHRequest StatusDependant L.ByteString
+searchVectorTileWith indexName (FieldName field) (TileZoom zoom) (TileX x) (TileY y) opts search =
+  getByteStringWithBody
+    (endpoint `withQueries` vectorTileOptionsParams opts)
+    (encode search)
+  where
+    endpoint =
+      [ unIndexName indexName,
+        "_mvt",
+        field,
+        showText zoom,
+        showText x,
+        showText y
+      ]
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Maps to @POST /_analyze@ when the index is

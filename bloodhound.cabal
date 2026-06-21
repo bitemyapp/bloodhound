@@ -117,6 +117,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
       Database.Bloodhound.Internal.Versions.Common.Types.Units
+      Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
       Database.Bloodhound.Internal.Versions.Common.Types.VersionType
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
@@ -281,6 +282,7 @@ test-suite bloodhound-tests
       Test.SQLStatsSpec
       Test.NotificationsSpec
       Test.TypesSpec
+      Test.VectorTileSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
       TestsUtils.Generators
