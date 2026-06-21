@@ -38,6 +38,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodeInfo (..),
     NodeInfoMetric (..),
     renderNodeInfoMetric,
+    NodeInfoOptions (..),
     NodeJVMInfo (..),
     NodeJVMStats (..),
     NodeName (..),
@@ -54,12 +55,17 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodeStats (..),
     NodeStatsMetric (..),
     renderNodeStatsMetric,
+    NodeStatsOptions (..),
     NodeThreadPoolInfo (..),
     NodeThreadPoolStats (..),
     NodeTransportInfo (..),
     NodeTransportStats (..),
     NodesInfo (..),
     NodesStats (..),
+    defaultNodeInfoOptions,
+    defaultNodeStatsOptions,
+    renderNodeInfoMetric,
+    renderNodeStatsMetric,
     PID (..),
     PluginName (..),
     ShardResult (..),
@@ -83,6 +89,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     nodesClusterNameLens,
     nodesStatsListLens,
     nodesStatsClusterNameLens,
+    nioMetricsLens,
+    nioMasterTimeoutLens,
+    nsoMetricsLens,
+    nsoMasterTimeoutLens,
     nodeStatsNameLens,
     nodeStatsFullIdLens,
     nodeStatsBreakersStatsLens,
@@ -398,6 +408,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Text as T
 import qualified Data.Vector as V
 import qualified Data.Versions as Versions
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
@@ -482,7 +493,10 @@ data NodeInfoMetric
   | NodeInfoMetricScripting
   | NodeInfoMetricAction
   | OtherNodeInfoMetric Text
-  deriving stock (Eq, Show)
+  | NodeInfoMetricPlugin
+  | NodeInfoMetricIndexingPressure
+  | NodeInfoMetricFeatureStates
+  deriving stock (Eq, Show, Enum, Bounded)
 
 -- | Wire string for a 'NodeInfoMetric'. Used by
 -- 'Database.Bloodhound.Common.Requests.getNodesInfoWith' to render the
@@ -531,8 +545,9 @@ data NodeStatsMetric
   | NodeStatsMetricScriptCache
   | NodeStatsMetricIndexingPressure
   | NodeStatsMetricCgroup
+  | NodeStatsMetricBreaker
   | OtherNodeStatsMetric Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Enum, Bounded)
 
 -- | Wire string for a 'NodeStatsMetric'. Used by
 -- 'Database.Bloodhound.Common.Requests.getNodesStatsWith' to render the
@@ -630,6 +645,62 @@ nodesStatsListLens = lens nodesStats (\x y -> x {nodesStats = y})
 
 nodesStatsClusterNameLens :: Lens' NodesStats ClusterName
 nodesStatsClusterNameLens = lens nodesStatsClusterName (\x y -> x {nodesStatsClusterName = y})
+
+-- | Optional parameters for @GET /_nodes/{nodes}/info@. All fields
+-- are 'Maybe' so that 'defaultNodeInfoOptions' renders a request
+-- byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.getNodesInfo'.
+--
+-- @nioMetrics@ becomes the @/{metrics}@ path segment (comma-joined,
+-- e.g. @"jvm,os"@); 'Nothing' or @'Just' []@ omits the segment.
+-- @nioMasterTimeout@ becomes the @master_timeout@ query parameter
+-- (the ES-accepted alias of @cluster_manager_timeout@; OS-specific
+-- naming is tracked separately under param-completion).
+data NodeInfoOptions = NodeInfoOptions
+  { nioMetrics :: Maybe [NodeInfoMetric],
+    nioMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'NodeInfoOptions' with every field set to 'Nothing'. Renders no
+-- path or query additions, so @'getNodesInfoWith' sel 'defaultNodeInfoOptions'@
+-- emits the same URL as 'getNodesInfo'.
+defaultNodeInfoOptions :: NodeInfoOptions
+defaultNodeInfoOptions =
+  NodeInfoOptions
+    { nioMetrics = Nothing,
+      nioMasterTimeout = Nothing
+    }
+
+nioMetricsLens :: Lens' NodeInfoOptions (Maybe [NodeInfoMetric])
+nioMetricsLens = lens nioMetrics (\x y -> x {nioMetrics = y})
+
+nioMasterTimeoutLens :: Lens' NodeInfoOptions (Maybe (TimeUnits, Word32))
+nioMasterTimeoutLens = lens nioMasterTimeout (\x y -> x {nioMasterTimeout = y})
+
+-- | Optional parameters for @GET /_nodes/{nodes}/stats@. Same
+-- conventions as 'NodeInfoOptions'.
+data NodeStatsOptions = NodeStatsOptions
+  { nsoMetrics :: Maybe [NodeStatsMetric],
+    nsoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'NodeStatsOptions' with every field set to 'Nothing'. Renders no
+-- path or query additions, so @'getNodesStatsWith' sel 'defaultNodeStatsOptions'@
+-- emits the same URL as 'getNodesStats'.
+defaultNodeStatsOptions :: NodeStatsOptions
+defaultNodeStatsOptions =
+  NodeStatsOptions
+    { nsoMetrics = Nothing,
+      nsoMasterTimeout = Nothing
+    }
+
+nsoMetricsLens :: Lens' NodeStatsOptions (Maybe [NodeStatsMetric])
+nsoMetricsLens = lens nsoMetrics (\x y -> x {nsoMetrics = y})
+
+nsoMasterTimeoutLens :: Lens' NodeStatsOptions (Maybe (TimeUnits, Word32))
+nsoMasterTimeoutLens = lens nsoMasterTimeout (\x y -> x {nsoMasterTimeout = y})
 
 data NodeStats = NodeStats
   { nodeStatsName :: NodeName,
@@ -2557,6 +2628,62 @@ instance FromJSON ThreadPoolType where
       parse "fixed_auto_queue_size" = return ThreadPoolFixedAutoQueueSize
       parse "resizable" = return ThreadPoolResizable
       parse e = fail ("Unexpected thread pool type" <> T.unpack e)
+
+instance ToJSON NodeInfoMetric where
+  toJSON = toJSON . renderNodeInfoMetric
+
+instance FromJSON NodeInfoMetric where
+  parseJSON = withText "NodeInfoMetric" parse
+    where
+      parse t = case lookup t pairs of
+        Just m -> return m
+        Nothing -> fail ("Unexpected node info metric " <> T.unpack t)
+        where
+          pairs = [(renderNodeInfoMetric m, m) | m <- [minBound .. maxBound]]
+
+renderNodeInfoMetric :: NodeInfoMetric -> Text
+renderNodeInfoMetric m = case m of
+  NodeInfoMetricSettings -> "settings"
+  NodeInfoMetricOS -> "os"
+  NodeInfoMetricProcess -> "process"
+  NodeInfoMetricJVM -> "jvm"
+  NodeInfoMetricThreadPool -> "thread_pool"
+  NodeInfoMetricTransport -> "transport"
+  NodeInfoMetricHTTP -> "http"
+  NodeInfoMetricPlugin -> "plugins"
+  NodeInfoMetricIngest -> "ingest"
+  NodeInfoMetricAggregations -> "aggregations"
+  NodeInfoMetricIndexingPressure -> "indexing_pressure"
+  NodeInfoMetricFeatureStates -> "feature_states"
+
+instance ToJSON NodeStatsMetric where
+  toJSON = toJSON . renderNodeStatsMetric
+
+instance FromJSON NodeStatsMetric where
+  parseJSON = withText "NodeStatsMetric" parse
+    where
+      parse t = case lookup t pairs of
+        Just m -> return m
+        Nothing -> fail ("Unexpected node stats metric " <> T.unpack t)
+        where
+          pairs = [(renderNodeStatsMetric m, m) | m <- [minBound .. maxBound]]
+
+renderNodeStatsMetric :: NodeStatsMetric -> Text
+renderNodeStatsMetric m = case m of
+  NodeStatsMetricIndices -> "indices"
+  NodeStatsMetricOS -> "os"
+  NodeStatsMetricProcess -> "process"
+  NodeStatsMetricJVM -> "jvm"
+  NodeStatsMetricThreadPool -> "thread_pool"
+  NodeStatsMetricFS -> "fs"
+  NodeStatsMetricTransport -> "transport"
+  NodeStatsMetricHTTP -> "http"
+  NodeStatsMetricScript -> "script"
+  NodeStatsMetricDiscovery -> "discovery"
+  NodeStatsMetricIndexingPressure -> "indexing_pressure"
+  NodeStatsMetricAdaptiveSelection -> "adaptive_selection"
+  NodeStatsMetricIngest -> "ingest"
+  NodeStatsMetricBreaker -> "breaker"
 
 instance FromJSON NodeTransportInfo where
   parseJSON = withObject "NodeTransportInfo" parse

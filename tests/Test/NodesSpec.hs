@@ -3,7 +3,11 @@
 
 module Test.NodesSpec (spec) where
 
-import Data.Aeson (decode)
+import Data.Aeson (Value (..), decode, encode)
+import Data.Aeson.Key (toText)
+import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Types (parseMaybe, withObject, (.:))
+import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as T
 import Test.Hspec (Spec, describe, it, shouldBe)
@@ -22,6 +26,60 @@ spec = do
         -- assert here.
         liftIO $ length nodesInfo `shouldBe` 1
 
+  describe "getNodesInfoWith" $ do
+    -- Pure unit test: confirm that passing defaultNodeInfoOptions
+    -- produces the exact same URL (path + query string) as the legacy
+    -- getNodesInfo. This verifies the "byte-for-byte identical"
+    -- Haddock claim without needing a live server.
+    it "defaultNodeInfoOptions yields the same endpoint as getNodesInfo" $ do
+      let legacy = getNodesInfo LocalNode
+          parameterised = getNodesInfoWith LocalNode defaultNodeInfoOptions
+      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
+      bhRequestQueryStrings parameterised `shouldBe` bhRequestQueryStrings legacy
+
+    -- And the same for a non-trivial selection.
+    it "defaultNodeInfoOptions yields the same endpoint as getNodesInfo for AllNodes" $ do
+      let legacy = getNodesInfo AllNodes
+          parameterised = getNodesInfoWith AllNodes defaultNodeInfoOptions
+      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
+
+    it "defaultNodeInfoOptions matches getNodesInfo at runtime (regression guard)" $
+      withTestEnv $ do
+        legacy <- performBHRequest $ getNodesInfo LocalNode
+        parameterised <- performBHRequest $ getNodesInfoWith LocalNode defaultNodeInfoOptions
+        liftIO $ nodesClusterName legacy `shouldBe` nodesClusterName parameterised
+        liftIO $ length (nodesInfo parameterised) `shouldBe` length (nodesInfo legacy)
+
+    it "builds /_nodes/_local/info/jvm when Just [JVM]" $ do
+      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]}
+      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "info", "jvm"]
+
+    it "builds /_nodes/_local/info/jvm,os when Just [JVM,OS]" $ do
+      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM, NodeInfoMetricOS]}
+      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "info", "jvm,os"]
+
+    it "does not append /info when metrics is Just []" $ do
+      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just []}
+      bhRequestEndpoint req `shouldBe` bhRequestEndpoint (getNodesInfo LocalNode)
+
+    it "does not append /info when metrics is Nothing" $ do
+      let req = getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Nothing}
+      bhRequestEndpoint req `shouldBe` bhRequestEndpoint (getNodesInfo LocalNode)
+
+    -- NodeInfo's FromJSON is strict (requires every field), so a
+    -- metric-filtered response can't be parsed as a full NodeInfo.
+    -- Decode the body as a generic Value and assert on the per-node
+    -- object's top-level keys to verify the server actually filtered.
+    it "builds a URL that returns only the requested info metric" $
+      withTestEnv $ do
+        resp <- dispatch $ getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMetrics = Just [NodeInfoMetricJVM]}
+        let body = responseBody (getResponse resp)
+            keys = nodeMetricKeys body
+        liftIO $ do
+          "jvm" `elem` keys `shouldBe` True
+          "plugins" `notElem` keys `shouldBe` True
+          "http" `notElem` keys `shouldBe` True
+
   describe "getNodesStats" $
     it "fetches the responding node when LocalNode is used" $
       withTestEnv $ do
@@ -30,6 +88,34 @@ spec = do
         -- parsing. Node stats is so variable, there's not much I can
         -- assert here.
         liftIO $ length nodesStats `shouldBe` 1
+
+  describe "getNodesStatsWith" $ do
+    it "defaultNodeStatsOptions yields the same endpoint as getNodesStats" $ do
+      let legacy = getNodesStats LocalNode
+          parameterised = getNodesStatsWith LocalNode defaultNodeStatsOptions
+      bhRequestEndpoint parameterised `shouldBe` bhRequestEndpoint legacy
+      bhRequestQueryStrings parameterised `shouldBe` bhRequestQueryStrings legacy
+
+    it "defaultNodeStatsOptions matches getNodesStats at runtime (regression guard)" $
+      withTestEnv $ do
+        legacy <- performBHRequest $ getNodesStats LocalNode
+        parameterised <- performBHRequest $ getNodesStatsWith LocalNode defaultNodeStatsOptions
+        liftIO $ nodesStatsClusterName legacy `shouldBe` nodesStatsClusterName parameterised
+        liftIO $ length (nodesStats parameterised) `shouldBe` length (nodesStats legacy)
+
+    it "builds /_nodes/_local/stats/indices when Just [Indices]" $ do
+      let req = getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricIndices]}
+      bhRequestEndpoint req `shouldBe` mkEndpoint ["_nodes", "_local", "stats", "indices"]
+
+    it "builds a URL that returns only the requested stats metric" $
+      withTestEnv $ do
+        resp <- dispatch $ getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [NodeStatsMetricIndices]}
+        let body = responseBody (getResponse resp)
+            keys = nodeMetricKeys body
+        liftIO $ do
+          "indices" `elem` keys `shouldBe` True
+          "jvm" `notElem` keys `shouldBe` True
+          "http" `notElem` keys `shouldBe` True
 
   describe "getNodesHotThreads" $ do
     -- The hot_threads endpoint returns plain text rather than JSON, so
@@ -155,3 +241,52 @@ spec = do
     it "OtherNodeStatsMetric renders verbatim" $
       path (getNodesStatsWith LocalNode [OtherNodeStatsMetric "indexing_pressure"])
         `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]
+
+  describe "NodeInfoMetric JSON" $ do
+    it "renders NodeInfoMetricJVM as \"jvm\"" $
+      encode NodeInfoMetricJVM `shouldBe` "\"jvm\""
+
+    it "renders NodeInfoMetricThreadPool as \"thread_pool\"" $
+      encode NodeInfoMetricThreadPool `shouldBe` "\"thread_pool\""
+
+    it "rejects unknown metrics" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeInfoMetric)
+
+    mapM_ roundTripInfo [minBound .. maxBound :: NodeInfoMetric]
+
+  describe "NodeStatsMetric JSON" $ do
+    it "renders NodeStatsMetricIndices as \"indices\"" $
+      encode NodeStatsMetricIndices `shouldBe` "\"indices\""
+
+    it "renders NodeStatsMetricAdaptiveSelection as \"adaptive_selection\"" $
+      encode NodeStatsMetricAdaptiveSelection `shouldBe` "\"adaptive_selection\""
+
+    it "rejects unknown metrics" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeStatsMetric)
+
+    mapM_ roundTripStats [minBound .. maxBound :: NodeStatsMetric]
+  where
+    roundTripInfo m =
+      it ("round-trips " <> show m) $
+        decode (encode m) `shouldBe` (Just m :: Maybe NodeInfoMetric)
+    roundTripStats m =
+      it ("round-trips " <> show m) $
+        decode (encode m) `shouldBe` (Just m :: Maybe NodeStatsMetric)
+
+-- | Extract the top-level keys of the first (and typically only) entry
+-- under @.nodes@ in a @_nodes/{sel}/info@ or @/_nodes/{sel}/stats@
+-- response body. Returns the empty list if the body doesn't match the
+-- expected shape.
+nodeMetricKeys :: BL.ByteString -> [T.Text]
+nodeMetricKeys body =
+  case decode body :: Maybe Value of
+    Just topVal
+      | Just nodeData <- firstNodeObject topVal ->
+          toText <$> KM.keys nodeData
+    _ -> []
+  where
+    firstNodeObject val = do
+      nodesObj <- parseMaybe (withObject "top" (.: "nodes")) val
+      case KM.toList nodesObj of
+        (_, Object fields) : _ -> Just fields
+        _ -> Nothing
