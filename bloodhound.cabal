@@ -70,6 +70,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Document
+      Database.Bloodhound.Internal.Versions.Common.Types.Explain
       Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
@@ -189,6 +190,7 @@ test-suite bloodhound-tests
       Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
       Test.EventQueryLanguageSpec
+      Test.ExplainSpec
       Test.FieldCapsSpec
       Test.HighlightsSpec
       Test.HybridQuerySpec

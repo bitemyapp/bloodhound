@@ -119,6 +119,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.ClusterState as Reexpo
 import Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Document as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Explain as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ILM as Reexport

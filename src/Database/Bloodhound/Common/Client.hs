@@ -200,6 +200,7 @@ module Database.Bloodhound.Common.Client
     searchByIndexWith,
     searchByIndices,
     searchByIndicesWith,
+    explainDocument,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     scanSearch,
@@ -1563,6 +1564,28 @@ searchByIndicesWith ::
   Search ->
   m (SearchResult a)
 searchByIndicesWith ixs opts search = performBHRequest $ Requests.searchByIndicesWith ixs opts search
+
+-- | 'explainDocument' computes a score explanation for a single
+-- document under a given 'Query' (see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES docs>,
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch docs>).
+--
+-- See 'Requests.explainDocument' for the full semantics, in
+-- particular the three distinguishable outcomes: matched; doc exists
+-- but query does not match (explanation is @Just (Explanation 0.0
+-- ...)@); and missing document (explanation is 'Nothing'). A missing
+-- document /does not/ surface as an 'EsError' — its HTTP-404 body is
+-- shaped like an 'ExplainResponse' and decodes cleanly as
+-- @ExplainResponse { explainResponseMatched = False, explainResponseExplanation = Nothing }@.
+explainDocument ::
+  forall m.
+  (MonadBH m) =>
+  IndexName ->
+  DocId ->
+  Query ->
+  m ExplainResponse
+explainDocument indexName docId query =
+  performBHRequest $ Requests.explainDocument indexName docId query
 
 multiSearch ::
   forall a m.

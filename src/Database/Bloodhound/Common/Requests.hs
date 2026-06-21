@@ -137,6 +137,7 @@ module Database.Bloodhound.Common.Requests
     searchByIndexWith,
     searchByIndices,
     searchByIndicesWith,
+    explainDocument,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     getInitialScroll,
@@ -2465,6 +2466,52 @@ searchByIndicesWith ixs opts =
   dispatchSearchWith [renderedIxs, "_search"] opts
   where
     renderedIxs = T.intercalate (T.singleton ',') (map unIndexName (toList ixs))
+
+-- | 'explainDocument' computes a score explanation for a single
+-- document under a given 'Query', mirroring the
+-- @POST \/{index}\/_explain\/{id}@ endpoint. The 'Query' is wrapped
+-- on the wire as @{"query": ...}@ (via 'ExplainQuery'), which is the
+-- shape @_explain@ actually accepts. A full 'Search' cannot be sent:
+-- the server rejects the @from@\/@size@\/@track_scores@ (etc.) fields
+-- that 'Search' always serialises.
+--
+-- The response is parsed into an 'ExplainResponse'. Three outcomes
+-- are distinguishable:
+--
+--   * 'explainResponseMatched' is @True@ — the document matched;
+--     'explainResponseExplanation' is @Just@ an 'Explanation' tree.
+--   * 'explainResponseMatched' is @False@ /and/
+--     'explainResponseExplanation' is @Just (Explanation 0.0 ...)@ —
+--     the document exists but the query did not match; the server
+--     returns a synthetic explanation showing why (typically with
+--     @value@ 0.0 and a description like @"no matching term"@).
+--   * 'explainResponseMatched' is @False@ /and/
+--     'explainResponseExplanation' is 'Nothing' — the document does
+--     not exist. The server returns HTTP 404 with a body of the form
+--     @{"_index":...,"_id":...,"matched":false}@, which decodes as a
+--     minimal 'ExplainResponse'. ('StatusIndependant' is used so this
+--     body is decoded directly rather than being routed through the
+--     error-parser; a future revision could surface it as a
+--     'Left'-'EsError' if callers prefer.)
+--
+-- Malformed requests (e.g. an unparseable 'Query') surface as
+-- @'Left' 'EsError'@ carrying the server's HTTP status (the body
+-- cannot be decoded as an 'ExplainResponse' so the wrapper falls
+-- back to a synthetic parse-error message).
+--
+-- URI parameters accepted by @_explain@ (@routing@, @preference@,
+-- @stored_fields@, ...) are not yet modelled; track as a follow-up
+-- alongside a future @ExplainOptions@ record.
+--
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES docs>,
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch docs>.
+explainDocument ::
+  IndexName ->
+  DocId ->
+  Query ->
+  BHRequest StatusIndependant ExplainResponse
+explainDocument indexName (DocId docId) query =
+  post [unIndexName indexName, "_explain", docId] (encode (ExplainQuery query))
 
 dispatchMultiSearch ::
   (FromJSON a) =>
