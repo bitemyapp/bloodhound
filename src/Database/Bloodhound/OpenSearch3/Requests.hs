@@ -46,7 +46,9 @@ module Database.Bloodhound.OpenSearch3.Requests
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
+    explainSQL,
     pplQuery,
+    explainPPL,
   )
 where
 
@@ -824,6 +826,27 @@ closeSqlCursor cursor =
   where
     endpoint = mkEndpoint ["_plugins", "_sql", "close"]
 
+-- | 'explainSQL' calls the SQL plugin Explain API
+-- (@POST /_plugins/_sql/_explain@). Translates a SQL query into the underlying
+-- Elasticsearch query DSL without executing it. The request body is the same
+-- 'SQLRequest' shape accepted by 'sqlQuery'. The response is a free-form JSON
+-- object whose structure tracks the translated DSL (and varies by query and
+-- plugin version), so it is returned as an opaque aeson 'Value'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx error (bad SQL, missing index)
+-- decodes as 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+explainSQL ::
+  SQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+explainSQL req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_sql", "_explain"]
+
 -- | 'pplQuery' calls the PPL plugin Query API
 -- (@POST /_plugins/_ppl@). Executes a PPL (Piped Processing Language) query
 -- against the cluster and returns the same JDBC-style rowset shape as
@@ -844,3 +867,23 @@ pplQuery req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_ppl"]
+
+-- | 'explainPPL' calls the PPL plugin Explain API
+-- (@POST /_plugins/_ppl/_explain@). Translates a PPL query into the underlying
+-- Elasticsearch query DSL without executing it. The request body is the same
+-- 'PPLRequest' shape accepted by 'pplQuery'. The response is a free-form JSON
+-- object whose structure tracks the translated DSL (and varies by query and
+-- plugin version), so it is returned as an opaque aeson 'Value'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx error decodes as 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+explainPPL ::
+  PPLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+explainPPL req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ppl", "_explain"]

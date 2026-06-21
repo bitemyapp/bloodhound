@@ -30,7 +30,9 @@ module Database.Bloodhound.OpenSearch1.Client
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
+    explainSQL,
     pplQuery,
+    explainPPL,
   )
 where
 
@@ -366,6 +368,18 @@ closeSqlCursor ::
   m (ParsedEsResponse SQLCloseResult)
 closeSqlCursor = performBHRequest . Requests.closeSqlCursor
 
+-- | 'explainSQL' translates a SQL query into the underlying query DSL without
+-- executing it (@POST /_plugins/_sql/_explain@). The response shape varies by
+-- query and plugin version, so it is returned as an opaque 'Value'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+explainSQL ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  SQLRequest ->
+  m (ParsedEsResponse Value)
+explainSQL = performBHRequest . Requests.explainSQL
+
 -- | 'pplQuery' executes a PPL (Piped Processing Language) query via the
 -- OpenSearch SQL plugin's PPL endpoint (@POST /_plugins/_ppl@). Returns the
 -- same JDBC-style rowset shape as 'sqlQuery' (typed as 'PPLResult'). PPL
@@ -378,3 +392,15 @@ pplQuery ::
   PPLRequest ->
   m (ParsedEsResponse PPLResult)
 pplQuery = performBHRequest . Requests.pplQuery
+
+-- | 'explainPPL' translates a PPL query into the underlying query DSL without
+-- executing it (@POST /_plugins/_ppl/_explain@). The response shape varies by
+-- query and plugin version, so it is returned as an opaque 'Value'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+explainPPL ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  PPLRequest ->
+  m (ParsedEsResponse Value)
+explainPPL = performBHRequest . Requests.explainPPL

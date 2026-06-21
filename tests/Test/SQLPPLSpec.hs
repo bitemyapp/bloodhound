@@ -309,6 +309,25 @@ spec = describe "SQL & PPL plugin" $ do
       let Just body = bhRequestBody req
       LBS.toStrict body `shouldBe` "{\"cursor\":\"d:abc\"}"
 
+  describe "explainSQL endpoint shape (OpenSearch 3)" $ do
+    it "POSTs to /_plugins/_sql/_explain" $ do
+      let req = OS3Requests.explainSQL (SQLRequest "SELECT 1" Nothing Nothing Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_sql", "_explain"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = OS3Requests.explainSQL (SQLRequest "SELECT 1" Nothing Nothing Nothing)
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "attaches the encoded SQLRequest as body" $ do
+      let req = OS3Requests.explainSQL (SQLRequest "SELECT 1" Nothing Nothing Nothing)
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "carries the query string verbatim in the body" $ do
+      let req = OS3Requests.explainSQL (SQLRequest "SELECT * FROM t" Nothing Nothing Nothing)
+          Just body = bhRequestBody req
+      LBS.toStrict body `shouldSatisfy` BS.isInfixOf "SELECT * FROM t"
+
   describe "pplQuery endpoint shape (OpenSearch 3)" $ do
     it "POSTs to /_plugins/_ppl" $ do
       let req = OS3Requests.pplQuery (PPLRequest "source=accounts" Nothing)
@@ -322,6 +341,25 @@ spec = describe "SQL & PPL plugin" $ do
     it "attaches the encoded PPLRequest as body" $ do
       let req = OS3Requests.pplQuery (PPLRequest "source=accounts" Nothing)
       bhRequestBody req `shouldSatisfy` isJust
+
+  describe "explainPPL endpoint shape (OpenSearch 3)" $ do
+    it "POSTs to /_plugins/_ppl/_explain" $ do
+      let req = OS3Requests.explainPPL (PPLRequest "source=accounts" Nothing)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_ppl", "_explain"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the POST method" $ do
+      let req = OS3Requests.explainPPL (PPLRequest "source=accounts" Nothing)
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "attaches the encoded PPLRequest as body" $ do
+      let req = OS3Requests.explainPPL (PPLRequest "source=accounts" Nothing)
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "carries the query string verbatim in the body" $ do
+      let req = OS3Requests.explainPPL (PPLRequest "source=accounts | fields firstname" Nothing)
+          Just body = bhRequestBody req
+      LBS.toStrict body `shouldSatisfy` BS.isInfixOf "source=accounts | fields firstname"
 
   -- =========================================================================
   -- Cross-backend parity: OS1, OS2, OS3 must agree on path/method/body.
@@ -387,3 +425,57 @@ spec = describe "SQL & PPL plugin" $ do
       p1 `shouldBe` ["_plugins", "_sql"]
       p2 `shouldBe` p1
       p3 `shouldBe` p1
+
+    it "explainSQL emits identical paths across OS1/OS2/OS3" $ do
+      let p1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.explainSQL (OS1Types.SQLRequest q Nothing Nothing Nothing)))
+          p2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.explainSQL (OS2Types.SQLRequest q Nothing Nothing Nothing)))
+          p3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.explainSQL (SQLRequest q Nothing Nothing Nothing)))
+      p1 `shouldBe` ["_plugins", "_sql", "_explain"]
+      p2 `shouldBe` p1
+      p3 `shouldBe` p1
+
+    it "explainSQL emits identical methods across OS1/OS2/OS3" $ do
+      let methods =
+            [ bhRequestMethod (OS1Requests.explainSQL (OS1Types.SQLRequest q Nothing Nothing Nothing)),
+              bhRequestMethod (OS2Requests.explainSQL (OS2Types.SQLRequest q Nothing Nothing Nothing)),
+              bhRequestMethod (OS3Requests.explainSQL (SQLRequest q Nothing Nothing Nothing))
+            ]
+      length (L.nub methods) `shouldBe` 1
+      head methods `shouldBe` "POST"
+
+    it "explainSQL emits identical bodies across OS1/OS2/OS3" $ do
+      let bodies =
+            catMaybes
+              [ bhRequestBody (OS1Requests.explainSQL (OS1Types.SQLRequest q Nothing Nothing Nothing)),
+                bhRequestBody (OS2Requests.explainSQL (OS2Types.SQLRequest q Nothing Nothing Nothing)),
+                bhRequestBody (OS3Requests.explainSQL (SQLRequest q Nothing Nothing Nothing))
+              ]
+      length bodies `shouldBe` 3
+      length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
+
+    it "explainPPL emits identical paths across OS1/OS2/OS3" $ do
+      let p1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.explainPPL (OS1Types.PPLRequest ppl Nothing)))
+          p2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.explainPPL (OS2Types.PPLRequest ppl Nothing)))
+          p3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.explainPPL (PPLRequest ppl Nothing)))
+      p1 `shouldBe` ["_plugins", "_ppl", "_explain"]
+      p2 `shouldBe` p1
+      p3 `shouldBe` p1
+
+    it "explainPPL emits identical methods across OS1/OS2/OS3" $ do
+      let methods =
+            [ bhRequestMethod (OS1Requests.explainPPL (OS1Types.PPLRequest ppl Nothing)),
+              bhRequestMethod (OS2Requests.explainPPL (OS2Types.PPLRequest ppl Nothing)),
+              bhRequestMethod (OS3Requests.explainPPL (PPLRequest ppl Nothing))
+            ]
+      length (L.nub methods) `shouldBe` 1
+      head methods `shouldBe` "POST"
+
+    it "explainPPL emits identical bodies across OS1/OS2/OS3" $ do
+      let bodies =
+            catMaybes
+              [ bhRequestBody (OS1Requests.explainPPL (OS1Types.PPLRequest ppl Nothing)),
+                bhRequestBody (OS2Requests.explainPPL (OS2Types.PPLRequest ppl Nothing)),
+                bhRequestBody (OS3Requests.explainPPL (PPLRequest ppl Nothing))
+              ]
+      length bodies `shouldBe` 3
+      length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
