@@ -14,6 +14,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     RestoreIndexSettings (..),
     RestoreRenamePattern (..),
     RestoreRenameToken (..),
+    SnapshotCleanupResult (..),
     SnapshotCreateSettings (..),
     SnapshotFileCounts (..),
     SnapshotInfo (..),
@@ -101,6 +102,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotShardFailureNodeIdLens,
     snapshotShardFailureReasonLens,
     snapshotShardFailureShardIdLens,
+    snapshotCleanupDeletedBytesLens,
+    snapshotCleanupDeletedBlobsLens,
     snapshotFileCountsFileCountLens,
     snapshotFileCountsSizeInBytesLens,
     snapshotShardStatsInitializingLens,
@@ -890,6 +893,40 @@ instance ToJSON RestoreIndexSettings where
 
 restoreIndexSettingsOverrideReplicasLens :: Lens' RestoreIndexSettings (Maybe ReplicaCount)
 restoreIndexSettingsOverrideReplicasLens = lens restoreOverrideReplicas (\x y -> x {restoreOverrideReplicas = y})
+
+-- ----------------------------------------------------------------------------
+-- Snapshot repository cleanup (POST /_snapshot/{repository}/_cleanup)
+-- ----------------------------------------------------------------------------
+
+-- | Result of running 'Requests.cleanupSnapshotRepo'. Wraps the
+-- @results@ object returned by @POST /_snapshot/{repository}/_cleanup@,
+-- which reports the volume of stale data removed from the repository
+-- (bytes freed and blobs deleted). Field types mirror 'SnapshotFileCounts'
+-- (plain 'Int') for consistency with the rest of this module.
+data SnapshotCleanupResult = SnapshotCleanupResult
+  { snapshotCleanupDeletedBytes :: Int,
+    snapshotCleanupDeletedBlobs :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotCleanupResult where
+  parseJSON = withObject "SnapshotCleanupResult" parse
+    where
+      parse o = do
+        results <- o .: "results"
+        SnapshotCleanupResult
+          <$> results
+            .: "deleted_bytes"
+          <*> results
+            .: "deleted_blobs"
+
+snapshotCleanupDeletedBytesLens :: Lens' SnapshotCleanupResult Int
+snapshotCleanupDeletedBytesLens =
+  lens snapshotCleanupDeletedBytes (\x y -> x {snapshotCleanupDeletedBytes = y})
+
+snapshotCleanupDeletedBlobsLens :: Lens' SnapshotCleanupResult Int
+snapshotCleanupDeletedBlobsLens =
+  lens snapshotCleanupDeletedBlobs (\x y -> x {snapshotCleanupDeletedBlobs = y})
 
 -- ----------------------------------------------------------------------------
 -- Snapshot status (GET /_snapshot/{repository}/{snapshot}/_status)

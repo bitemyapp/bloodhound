@@ -173,6 +173,8 @@ module Database.Bloodhound.Common.Requests
     updateSnapshotRepo,
     verifySnapshotRepo,
     verifySnapshotRepoWith,
+    cleanupSnapshotRepo,
+    cleanupSnapshotRepoWith,
     deleteSnapshotRepo,
     deleteSnapshotRepoWith,
     snapshotMasterTimeoutOptionsParams,
@@ -434,6 +436,31 @@ verifySnapshotRepoWith ::
   BHRequest StatusDependant SnapshotVerification
 verifySnapshotRepoWith (SnapshotRepoName n) opts =
   post (["_snapshot", n, "_verify"] `withQueries` snapshotMasterTimeoutOptionsParams opts) emptyBody
+
+-- | Removes stale data from a snapshot repository (indices' stale
+-- segments not referenced by any snapshot). Pinned to
+-- 'StatusDependant' so a 404 (missing repository) surfaces as an
+-- 'EsError'. The wire format is identical across Elasticsearch and
+-- OpenSearch, so this builder is shared by every versioned client
+-- via "Database.Bloodhound.Common.Client".
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/clean-up-snapshot-repo-api.html>,
+-- <https://docs.opensearch.org/latest/api-reference/snapshots/clean-up-snapshot-repository/>)
+cleanupSnapshotRepo ::
+  SnapshotRepoName ->
+  BHRequest StatusDependant SnapshotCleanupResult
+cleanupSnapshotRepo repoName = cleanupSnapshotRepoWith repoName defaultSnapshotMasterTimeoutOptions
+
+-- | Variant of 'cleanupSnapshotRepo' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter. Calling with 'defaultSnapshotMasterTimeoutOptions' is
+-- byte-for-byte identical to 'cleanupSnapshotRepo'.
+cleanupSnapshotRepoWith ::
+  SnapshotRepoName ->
+  SnapshotMasterTimeoutOptions ->
+  BHRequest StatusDependant SnapshotCleanupResult
+cleanupSnapshotRepoWith (SnapshotRepoName n) opts =
+  post (["_snapshot", n, "_cleanup"] `withQueries` snapshotMasterTimeoutOptionsParams opts) emptyBody
 
 deleteSnapshotRepo :: SnapshotRepoName -> BHRequest StatusIndependant Acknowledged
 deleteSnapshotRepo repoName = deleteSnapshotRepoWith repoName defaultSnapshotMasterTimeoutOptions

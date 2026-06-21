@@ -238,6 +238,8 @@ module Database.Bloodhound.Common.Client
     updateSnapshotRepo,
     verifySnapshotRepo,
     verifySnapshotRepoWith,
+    cleanupSnapshotRepo,
+    cleanupSnapshotRepoWith,
     deleteSnapshotRepo,
     deleteSnapshotRepoWith,
     SnapshotMasterTimeoutOptions (..),
@@ -533,6 +535,26 @@ verifySnapshotRepoWith ::
   SnapshotMasterTimeoutOptions ->
   m SnapshotVerification
 verifySnapshotRepoWith repoName opts = performBHRequest $ Requests.verifySnapshotRepoWith repoName opts
+
+-- | Removes stale data from a snapshot repository (segments not
+-- referenced by any snapshot). Returns a 'SnapshotCleanupResult'
+-- reporting the bytes and blobs deleted. A missing repository
+-- surfaces as an 'EsError'.
+cleanupSnapshotRepo ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  m SnapshotCleanupResult
+cleanupSnapshotRepo repoName = performBHRequest $ Requests.cleanupSnapshotRepo repoName
+
+-- | Variant of 'cleanupSnapshotRepo' that accepts
+-- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
+-- parameter.
+cleanupSnapshotRepoWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotMasterTimeoutOptions ->
+  m SnapshotCleanupResult
+cleanupSnapshotRepoWith repoName opts = performBHRequest $ Requests.cleanupSnapshotRepoWith repoName opts
 
 deleteSnapshotRepo :: (MonadBH m) => SnapshotRepoName -> m Acknowledged
 deleteSnapshotRepo repoName = performBHRequest $ Requests.deleteSnapshotRepo repoName

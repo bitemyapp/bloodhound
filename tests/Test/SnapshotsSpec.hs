@@ -296,6 +296,64 @@ spec = do
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "r", "s", "_status"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
 
+  describe "cleanupSnapshotRepo endpoint shape" $ do
+    let repo = SnapshotRepoName "repo-1"
+
+    it "POSTs /_snapshot/{repo}/_cleanup with empty body by default" $ do
+      let req = cleanupSnapshotRepo repo
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "_cleanup"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Just ""
+
+    it "omits master_timeout by default" $
+      ( lookup "master_timeout" . getRawEndpointQueries . bhRequestEndpoint $
+          cleanupSnapshotRepo repo
+      )
+        `shouldBe` Nothing
+
+  describe "cleanupSnapshotRepoWith endpoint shape" $ do
+    let repo = SnapshotRepoName "r"
+        opts = defaultSnapshotMasterTimeoutOptions {smtoMasterTimeout = Just (TimeUnitSeconds, 30)}
+
+    it "attaches master_timeout when set" $ do
+      let req = cleanupSnapshotRepoWith repo opts
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "r", "_cleanup"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "default mirrors cleanupSnapshotRepo byte-for-byte" $ do
+      let viaPlain = cleanupSnapshotRepo repo
+          viaWith = cleanupSnapshotRepoWith repo defaultSnapshotMasterTimeoutOptions
+      getRawEndpoint (bhRequestEndpoint viaPlain) `shouldBe` getRawEndpoint (bhRequestEndpoint viaWith)
+      getRawEndpointQueries (bhRequestEndpoint viaPlain) `shouldBe` getRawEndpointQueries (bhRequestEndpoint viaWith)
+      bhRequestMethod viaPlain `shouldBe` bhRequestMethod viaWith
+      bhRequestBody viaPlain `shouldBe` bhRequestBody viaWith
+
+  describe "SnapshotCleanupResult JSON parsing" $ do
+    let typicalBody = "{\"results\":{\"deleted_bytes\":20,\"deleted_blobs\":5}}"
+        zeroBody = "{\"results\":{\"deleted_bytes\":0,\"deleted_blobs\":0}}"
+
+    it "parses a typical cleanup response" $
+      case parseEither parseJSON =<< eitherDecode typicalBody :: Either String SnapshotCleanupResult of
+        Right result -> do
+          snapshotCleanupDeletedBytes result `shouldBe` 20
+          snapshotCleanupDeletedBlobs result `shouldBe` 5
+        other -> expectationFailure ("expected SnapshotCleanupResult, got " <> show other)
+
+    it "parses a nothing-to-cleanup response (zero counts)" $
+      case parseEither parseJSON =<< eitherDecode zeroBody :: Either String SnapshotCleanupResult of
+        Right result -> do
+          snapshotCleanupDeletedBytes result `shouldBe` 0
+          snapshotCleanupDeletedBlobs result `shouldBe` 0
+        other -> expectationFailure ("expected zero SnapshotCleanupResult, got " <> show other)
+
+    it "rejects a payload missing the results wrapper" $ do
+      let bad = "{\"deleted_bytes\":20,\"deleted_blobs\":5}"
+      case parseEither parseJSON =<< eitherDecode bad :: Either String SnapshotCleanupResult of
+        Left _ -> return ()
+        Right v -> expectationFailure ("expected parse failure, got " <> show v)
+
   describe "Snapshot repos" $ do
     it "always parses all snapshot repos API" $
       when' canSnapshot $
