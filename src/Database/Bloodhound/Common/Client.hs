@@ -190,6 +190,7 @@ module Database.Bloodhound.Common.Client
     mkUpdateScript,
     updateByQuery,
     updateByQueryWith,
+    rethrottleUpdateByQuery,
     getDocument,
     getDocumentWith,
     getDocumentSource,
@@ -227,6 +228,7 @@ module Database.Bloodhound.Common.Client
     deleteDocument,
     deleteByQuery,
     deleteByQueryWith,
+    rethrottleDeleteByQuery,
     Requests.IndexedDocument (..),
     Requests.DeletedDocuments (..),
     Requests.DeletedDocumentsRetries (..),
@@ -1753,6 +1755,22 @@ updateByQueryWith ::
   m a
 updateByQueryWith opts indexName q mScript = performBHRequest $ Requests.updateByQueryWith opts indexName q mScript
 
+-- | 'rethrottleUpdateByQuery' changes the maximum documents-per-second
+-- rate of an in-progress asynchronous @update_by_query@ task. Maps to
+-- @POST /_update_by_query/{task_id}/_rethrottle?requests_per_second=<n>@.
+-- Returns a 'TaskListResponse' (same shape as 'cancelTask') listing
+-- the task(s) whose rate was changed — an empty node list means the
+-- task had already finished. Pass the 'TaskNodeId' returned by an
+-- asynchronous 'updateByQueryWith' (called with
+-- @bqoWaitForCompletion = Just False@). Use 'RethrottleUnlimited' to
+-- disable throttling, or @'RethrottlePerSecond' n@ for any non-negative
+-- decimal rate.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-rethrottle-api>.
+rethrottleUpdateByQuery :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
+rethrottleUpdateByQuery tid = performBHRequest . Requests.rethrottleUpdateByQuery tid
+
 -- | 'deleteDocument' is the primary way to delete a single document.
 --
 -- >>> _ <- runBH' $ deleteDocument testIndex (DocId "1")
@@ -1762,20 +1780,38 @@ deleteDocument indexName docId = performBHRequest $ Requests.deleteDocument inde
 -- | 'deleteByQuery' performs a deletion on every document that matches a query.
 --
 -- >>> let query = TermQuery (Term "user" "bitemyapp") Nothing
--- >>> _ <- runBH' $ deleteDocument testIndex query
-deleteByQuery :: (MonadBH m) => IndexName -> Query -> m Requests.DeletedDocuments
+-- >>> _ <- runBH' $ deleteByQuery testIndex query
+deleteByQuery :: (MonadBH m, FromJSON a) => IndexName -> Query -> m a
 deleteByQuery indexName query = performBHRequest $ Requests.deleteByQuery indexName query
 
 -- | Like 'deleteByQuery' but accepts 'ByQueryOptions' for URI-level
--- parameters (same set as 'updateByQueryWith').
+-- parameters (same set as 'updateByQueryWith'). The response type is
+-- polymorphic: instantiate at 'TaskNodeId' when called with
+-- @bqoWaitForCompletion = Just False@ to get the async task id.
 deleteByQueryWith ::
-  forall m.
-  (MonadBH m) =>
+  forall a m.
+  (MonadBH m, FromJSON a) =>
   ByQueryOptions ->
   IndexName ->
   Query ->
-  m Requests.DeletedDocuments
+  m a
 deleteByQueryWith opts indexName query = performBHRequest $ Requests.deleteByQueryWith opts indexName query
+
+-- | 'rethrottleDeleteByQuery' changes the maximum documents-per-second
+-- rate of an in-progress asynchronous @delete_by_query@ task. Maps to
+-- @POST /_delete_by_query/{task_id}/_rethrottle?requests_per_second=<n>@.
+-- Returns a 'TaskListResponse' (same shape as 'cancelTask') listing
+-- the task(s) whose rate was changed — an empty node list means the
+-- task had already finished. Pass the 'TaskNodeId' returned by an
+-- asynchronous 'deleteByQueryWith' (called with
+-- @bqoWaitForCompletion = Just False@). Use 'RethrottleUnlimited' to
+-- disable throttling, or @'RethrottlePerSecond' n@ for any non-negative
+-- decimal rate.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api>.
+rethrottleDeleteByQuery :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
+rethrottleDeleteByQuery tid = performBHRequest . Requests.rethrottleDeleteByQuery tid
 
 -- | 'bulk' uses
 --   <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html Elasticsearch's bulk API>

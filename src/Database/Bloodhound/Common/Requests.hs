@@ -139,6 +139,7 @@ module Database.Bloodhound.Common.Requests
     updateDocumentWith,
     updateByQuery,
     updateByQueryWith,
+    rethrottleUpdateByQuery,
     getDocument,
     getDocumentWith,
     getDocumentSource,
@@ -155,6 +156,7 @@ module Database.Bloodhound.Common.Requests
     deleteDocument,
     deleteByQuery,
     deleteByQueryWith,
+    rethrottleDeleteByQuery,
     getDocumentOptionsParams,
     getDocumentSourceOptionsParams,
     byQueryOptionsParams,
@@ -2668,6 +2670,38 @@ updateByQueryWith opts indexName q mScript =
       Object o -> o
       x -> "script" .= x
 
+-- | 'rethrottleUpdateByQuery' changes the maximum documents-per-second
+-- rate of an in-progress asynchronous @update_by_query@ task. Maps to
+-- @POST /_update_by_query/{task_id}/_rethrottle?requests_per_second=<n>@.
+-- The 'TaskNodeId' is the composite @nodeId:localId@ identifier returned
+-- by an asynchronous 'updateByQueryWith' (call it with
+-- @bqoWaitForCompletion = Just False@) or observed via 'listTasks' \/
+-- 'getTask'.
+--
+-- The response uses the same nodes-grouped shape as 'cancelTask'
+-- (a 'TaskListResponse' listing the task(s) whose rate was changed),
+-- /not/ an 'Acknowledged' — the ES wire format is a task list even
+-- though the operation is conceptually an acknowledgement. An empty
+-- node list typically means the task had already finished by the time
+-- the request reached the server.
+--
+-- Rethrottling that speeds the task up takes effect immediately;
+-- rethrottling that slows it down takes effect after the current
+-- batch completes (to prevent scroll timeouts).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-rethrottle-api docs-update-by-query-rethrottle-api>.
+rethrottleUpdateByQuery ::
+  TaskNodeId ->
+  RethrottleRate ->
+  BHRequest StatusDependant TaskListResponse
+rethrottleUpdateByQuery (TaskNodeId task) rate =
+  post endpoint emptyBody
+  where
+    endpoint =
+      ["_update_by_query", task, "_rethrottle"]
+        `withQueries` [("requests_per_second", Just (renderRethrottleRate rate))]
+
 {-  From ES docs:
       Parent and child documents must be indexed on the same shard.
       This means that the same routing value needs to be provided when getting, deleting, or updating a child document.
@@ -2756,25 +2790,65 @@ deleteDocument indexName (DocId docId) =
 -- | 'deleteByQuery' performs a deletion on every document that matches a query.
 --
 -- >>> let query = TermQuery (Term "user" "bitemyapp") Nothing
--- >>> _ <- runBH' $ deleteDocument testIndex query
-deleteByQuery :: IndexName -> Query -> BHRequest StatusDependant DeletedDocuments
+-- >>> _ <- runBH' $ deleteByQuery testIndex query
+deleteByQuery ::
+  (FromJSON a) =>
+  IndexName ->
+  Query ->
+  BHRequest StatusDependant a
 deleteByQuery = deleteByQueryWith defaultByQueryOptions
 
 -- | Like 'deleteByQuery' but accepts 'ByQueryOptions' carrying the
 -- URI-level parameters documented at
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-api-query-params docs-delete-by-query>.
 -- 'defaultByQueryOptions' makes this byte-for-byte equivalent to
--- 'deleteByQuery'.
+-- 'deleteByQuery'. Like 'updateByQueryWith' the response type is
+-- polymorphic: callers that pass @bqoWaitForCompletion = Just False@
+-- should instantiate it at 'TaskNodeId' to receive the background
+-- task's identifier (e.g. for 'rethrottleDeleteByQuery').
 deleteByQueryWith ::
+  (FromJSON a) =>
   ByQueryOptions ->
   IndexName ->
   Query ->
-  BHRequest StatusDependant DeletedDocuments
+  BHRequest StatusDependant a
 deleteByQueryWith opts indexName query =
   post endpoint (encode body)
   where
     endpoint = [unIndexName indexName, "_delete_by_query"] `withQueries` byQueryOptionsParams opts
     body = object ["query" .= query]
+
+-- | 'rethrottleDeleteByQuery' changes the maximum documents-per-second
+-- rate of an in-progress asynchronous @delete_by_query@ task. Maps to
+-- @POST /_delete_by_query/{task_id}/_rethrottle?requests_per_second=<n>@.
+-- The 'TaskNodeId' is the composite @nodeId:localId@ identifier returned
+-- by an asynchronous 'deleteByQueryWith' (call it with
+-- @bqoWaitForCompletion = Just False@) or observed via 'listTasks' \/
+-- 'getTask'.
+--
+-- The response uses the same nodes-grouped shape as 'cancelTask'
+-- (a 'TaskListResponse' listing the task(s) whose rate was changed),
+-- /not/ an 'Acknowledged' — the ES wire format is a task list even
+-- though the operation is conceptually an acknowledgement. An empty
+-- node list typically means the task had already finished by the time
+-- the request reached the server.
+--
+-- Rethrottling that speeds the task up takes effect immediately;
+-- rethrottling that slows it down takes effect after the current
+-- batch completes (to prevent scroll timeouts).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api docs-delete-by-query-rethrottle-api>.
+rethrottleDeleteByQuery ::
+  TaskNodeId ->
+  RethrottleRate ->
+  BHRequest StatusDependant TaskListResponse
+rethrottleDeleteByQuery (TaskNodeId task) rate =
+  post endpoint emptyBody
+  where
+    endpoint =
+      ["_delete_by_query", task, "_rethrottle"]
+        `withQueries` [("requests_per_second", Just (renderRethrottleRate rate))]
 
 -- | 'bulk' uses
 --   <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html Elasticsearch's bulk API>

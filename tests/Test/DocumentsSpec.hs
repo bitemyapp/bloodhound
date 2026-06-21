@@ -1,8 +1,11 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.DocumentsSpec where
 
+import Control.Concurrent (threadDelay)
 import Data.List (isInfixOf)
+import Numeric.Natural
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -347,7 +350,7 @@ spec =
           _ <- insertOther
           let query = MatchAllQuery Nothing
               opts = defaultByQueryOptions {bqoMaxDocs = Just 1, bqoRefresh = Just RefreshTrue}
-          _ <- tryPerformBHRequest $ deleteByQueryWith opts testIndex query
+          _ <- tryPerformBHRequest $ deleteByQueryWith @DeletedDocuments opts testIndex query
           -- max_docs=1 should delete only one of the two documents.
           let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
           parsed <- searchTweets search
@@ -368,6 +371,68 @@ spec =
                   Nothing
           res <- tryPerformBHRequest $ updateByQueryWith @Value defaultByQueryOptions testIndex query (Just script)
           liftIO $ res `shouldSatisfy` isRight
+
+      it "rethrottleUpdateByQuery unthrottles an in-progress async update_by_query" $
+        withTestEnv $ do
+          -- Use a dedicated index so that an in-flight by-query task
+          -- cannot race with the next test's @insertData -> resetIndex@
+          -- on the shared @testIndex@. Mirrors the @rethrottleReindex@
+          -- test's @newIndex@ pattern.
+          let idx = [qqIndexName|bloodhound-tests-twitter-rethrottle-ubq|]
+          _ <- tryPerformBHRequest $ deleteIndex idx
+          _ <-
+            performBHRequest $
+              createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) idx
+          _ <- performBHRequest $ indexDocument idx defaultIndexDocumentSettings exampleTweet (DocId "1")
+          _ <- performBHRequest $ refreshIndex idx
+          let query = TermQuery (Term "user" "bitemyapp") Nothing
+              script =
+                Script
+                  (Just (ScriptLanguage "painless"))
+                  (ScriptInline "ctx._source.age = 99")
+                  Nothing
+              -- wait_for_completion=false so the request returns
+              -- immediately with a TaskNodeId instead of blocking.
+              opts = defaultByQueryOptions {bqoWaitForCompletion = Just False}
+          taskNodeId <-
+            assertRight =<< tryPerformBHRequest (updateByQueryWith @TaskNodeId opts idx query (Just script))
+          -- Race window: the single-doc update_by_query may finish
+          -- before the rethrottle reaches the server, in which case
+          -- the response carries an empty node list (the docstring on
+          -- 'rethrottleUpdateByQuery' spells this out). When the task
+          -- is still running the rethrottle response lists it
+          -- (>= 1 node). Either outcome is acceptable here — the
+          -- test exercises the wire path and decoder regardless.
+          _ <- performBHRequest $ rethrottleUpdateByQuery taskNodeId RethrottleUnlimited
+          _ <- waitForByQueryTaskToComplete 10 taskNodeId
+          _ <- performBHRequest $ refreshIndex idx
+          let search = mkSearch (Just query) Nothing
+          searchResult <- assertRight =<< tryPerformBHRequest (searchByIndex @Tweet idx search)
+          liftIO $
+            map (fmap age . hitSource) (hits (searchHits searchResult)) `shouldBe` [Just (99 :: Int)]
+
+      it "rethrottleDeleteByQuery unthrottles an in-progress async delete_by_query" $
+        withTestEnv $ do
+          let idx = [qqIndexName|bloodhound-tests-twitter-rethrottle-dbq|]
+          _ <- tryPerformBHRequest $ deleteIndex idx
+          _ <-
+            performBHRequest $
+              createIndex (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits) idx
+          _ <- performBHRequest $ indexDocument idx defaultIndexDocumentSettings exampleTweet (DocId "1")
+          _ <- performBHRequest $ refreshIndex idx
+          let query = TermQuery (Term "user" "bitemyapp") Nothing
+              opts = defaultByQueryOptions {bqoWaitForCompletion = Just False}
+          taskNodeId <-
+            assertRight =<< tryPerformBHRequest (deleteByQueryWith @TaskNodeId opts idx query)
+          -- Same race window as 'rethrottleUpdateByQuery' above: an
+          -- empty node list in the response means the delete had
+          -- already finished. Either outcome exercises the wire path.
+          _ <- performBHRequest $ rethrottleDeleteByQuery taskNodeId RethrottleUnlimited
+          _ <- waitForByQueryTaskToComplete 10 taskNodeId
+          _ <- performBHRequest $ refreshIndex idx
+          let search = mkSearch (Just query) Nothing
+          searchResult <- assertRight =<< tryPerformBHRequest (searchByIndex @Tweet idx search)
+          liftIO $ hitsTotal (searchHits searchResult) `shouldBe` HitsTotal 0 HTR_EQ
 
     describe "UpdateBody (updateDocumentWith)" $ do
       it "UpdateDoc with doc_as_upsert=true creates a missing document" $
@@ -435,3 +500,24 @@ spec =
           _ <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings (mkUpdateDoc (toJSON patch)) (DocId "1")
           withFetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
           liftIO $ getSource legacyFetched `shouldBe` getSource withFetched
+
+assertRight :: (Show a, MonadFail m) => Either a b -> m b
+assertRight (Left x) = fail $ "Expected Right, got Left: " <> show x
+assertRight (Right x) = pure x
+
+-- | Poll 'getTask' until 'taskResponseCompleted' is true, bounded by a
+-- number of 100ms ticks. Mirrors the helper in "Test.ReindexSpec". Used
+-- to wait out an asynchronous @*_by_query@ task started with
+-- @bqoWaitForCompletion = Just False@.
+waitForByQueryTaskToComplete ::
+  (MonadBH m, MonadFail m) =>
+  Natural ->
+  TaskNodeId ->
+  m (TaskResponse Value)
+waitForByQueryTaskToComplete 0 taskNodeId =
+  fail $ "Timed out waiting for by-query task to complete, taskNodeId = " <> show taskNodeId
+waitForByQueryTaskToComplete n taskNodeId = do
+  task <- assertRight =<< tryPerformBHRequest (getTask taskNodeId)
+  if taskResponseCompleted task
+    then pure task
+    else liftIO (threadDelay 100000) >> waitForByQueryTaskToComplete (n - 1) taskNodeId
