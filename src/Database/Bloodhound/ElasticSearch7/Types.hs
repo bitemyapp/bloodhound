@@ -50,6 +50,8 @@ module Database.Bloodhound.ElasticSearch7.Types
     eqlTotalRelationLens,
     eqlPitIdLens,
     eqlPitKeepAliveLens,
+    eqlIdLens,
+    eqlSearchIdLens,
     resultPositionToText,
     resultPositionFromText,
 

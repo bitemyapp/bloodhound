@@ -35,6 +35,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlTotalLens,
     eqlHitsLens,
     eqlPitsLens,
+    eqlIdLens,
     eqlHitsTotalLens,
     eqlHitsEventsLens,
     eqlHitsSequencesLens,
@@ -52,6 +53,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlTotalRelationLens,
     eqlPitIdLens,
     eqlPitKeepAliveLens,
+    eqlSearchIdLens,
     resultPositionToText,
     resultPositionFromText,
   )
@@ -390,6 +392,10 @@ newtype EQLSearchId = EQLSearchId {unEQLSearchId :: Text}
 
 -- | Response body for the EQL @POST /{index}/_eql/search@ API and the
 -- async follow-up @GET /_eql/search\/{id}@.
+eqlSearchIdLens :: Lens' EQLSearchId Text
+eqlSearchIdLens = lens unEQLSearchId (\x y -> x {unEQLSearchId = y})
+
+-- | Response body for the EQL @POST /{index}/_eql/search@ API.
 --
 -- Synchronous responses omit 'eqlIsRunning' and 'eqlPits'; async
 -- responses (when @wait_for_completion_timeout@ elapses) carry them,

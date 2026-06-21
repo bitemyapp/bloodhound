@@ -21,6 +21,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     searchApplication,
     eqlSearch,
     getEQLSearch,
+    deleteEQLSearch,
   )
 where
 
@@ -238,6 +239,18 @@ getEQLSearch ::
   Maybe Text ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 getEQLSearch = Requests7.getEQLSearch
+
+-- | 'deleteEQLSearch' builds the 'BHRequest' for the EQL
+-- @DELETE /_eql/search/{id}@ endpoint on Elasticsearch 8. The wire
+-- format is identical to ES 7.10+, so the ES7 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+deleteEQLSearch ::
+  EQLSearchId ->
+  BHRequest StatusIndependant Acknowledged
+deleteEQLSearch = Requests7.deleteEQLSearch
 
 -- | 'putQueryRuleset' builds the 'BHRequest' for
 -- @PUT \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), which

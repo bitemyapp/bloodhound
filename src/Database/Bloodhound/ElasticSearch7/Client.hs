@@ -27,6 +27,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteDataStreamOptions,
     eqlSearch,
     getEQLSearch,
+    deleteEQLSearch,
   )
 where
 
@@ -418,6 +419,10 @@ eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req
 -- sets @wait_for_completion_timeout@ as a query parameter; 'Nothing'
 -- returns immediately with the current state (useful for status-only
 -- polling), a duration string such as @"5s"@ long-polls for completion.
+
+-- | 'deleteEQLSearch' deletes an async EQL search result and its
+-- context by id via @DELETE /_eql/search/{id}@ (Elasticsearch >= 7.10)
+-- and returns 'Acknowledged' on success.
 --
 -- The wire format is identical across ES 7.x, 8.x and 9.x, so this
 -- implementation is shared via the ES8 and ES9 client modules.
@@ -430,3 +435,10 @@ getEQLSearch ::
   Maybe Text ->
   m (ParsedEsResponse (EQLResult a))
 getEQLSearch sid = performBHRequest . Requests.getEQLSearch sid
+
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+deleteEQLSearch ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  EQLSearchId ->
+  m Acknowledged
+deleteEQLSearch = performBHRequest . Requests.deleteEQLSearch

@@ -64,6 +64,13 @@ fullRequest =
       ES7Types.eqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
     }
 
+-- | EQL async response body carrying an @id@: the search is still
+-- running, so no @hits@/@total@/@pits@ are present.
+sampleAsyncResponseWithId :: LBS.ByteString
+sampleAsyncResponseWithId =
+  LBS.pack
+    "{\"id\":\"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\"is_running\":true,\"did_timeout\":false,\"timed_out\":false,\"took\":1}"
+
 spec :: Spec
 spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
   describe "EQLRequest JSON" $ do
@@ -343,6 +350,86 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
               total `shouldSatisfy` isJust
               let Just (ES7Types.EQLTotal v _) = total
               v `shouldSatisfy` (>= 1)
+
+  describe "EQLResult id field" $ do
+    it "decodes the top-level id when present" $ do
+      let Just (result :: ES7Types.EQLResult Value) = decode sampleAsyncResponseWithId
+      ES7Types.eqlId result `shouldBe` Just (ES7Types.EQLSearchId "FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==")
+
+    it "leaves eqlId at Nothing when the response has no id (synchronous)" $ do
+      let raw = LBS.pack "{\"is_running\":false,\"took\":3}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlId result `shouldBe` Nothing
+
+    it "tolerates unknown extra fields alongside id" $ do
+      let raw = LBS.pack "{\"id\":\"abc\",\"is_running\":true,\"future_field\":\"x\"}"
+      let Just (result :: ES7Types.EQLResult Value) = decode raw
+      ES7Types.eqlId result `shouldBe` Just (ES7Types.EQLSearchId "abc")
+
+  describe "EQLSearchId JSON" $ do
+    it "decodes a bare string" $ do
+      decode "\"FmRleEct==\"" `shouldBe` Just (ES7Types.EQLSearchId "FmRleEct==")
+
+    it "encodes back to a bare string" $ do
+      encode (ES7Types.EQLSearchId "FmRleEct==") `shouldBe` "\"FmRleEct==\""
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let original = ES7Types.EQLSearchId "Fm_==_RxD_123"
+      (decode . encode) original `shouldBe` Just original
+
+  describe "deleteEQLSearch endpoint shape" $ do
+    it "ES7 DELETEs /_eql/search/{id} when given an EQLSearchId" $ do
+      let req = RequestsES7.deleteEQLSearch (ES7Types.EQLSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_eql", "search", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "ES7 uses DELETE and attaches no body" $ do
+      let req = RequestsES7.deleteEQLSearch (ES7Types.EQLSearchId "FmRleEct")
+      bhRequestMethod req `shouldBe` "DELETE"
+      bhRequestBody req `shouldBe` Nothing
+
+    it "ES7 uses a distinct id in the path when given a different EQLSearchId" $ do
+      let req = RequestsES7.deleteEQLSearch (ES7Types.EQLSearchId "other-id")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_eql", "search", "other-id"]
+
+    it "ES7 keeps the id as a single opaque path segment" $ do
+      let req = RequestsES7.deleteEQLSearch (ES7Types.EQLSearchId "Fm_==_RxD_123")
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_eql", "search", "Fm_==_RxD_123"]
+
+    it "ES8 reuses the ES7 request builder (identical endpoint)" $ do
+      let req8 = RequestsES8.deleteEQLSearch (ES7Types.EQLSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req8) `shouldBe` ["_eql", "search", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req8) `shouldBe` []
+      bhRequestBody req8 `shouldBe` Nothing
+
+    it "ES9 reuses the ES8 request builder (identical endpoint)" $ do
+      let req9 = RequestsES9.deleteEQLSearch (ES7Types.EQLSearchId "FmRleEct")
+      getRawEndpoint (bhRequestEndpoint req9) `shouldBe` ["_eql", "search", "FmRleEct"]
+      getRawEndpointQueries (bhRequestEndpoint req9) `shouldBe` []
+      bhRequestBody req9 `shouldBe` Nothing
+
+  describe "deleteEQLSearch response decode" $ do
+    it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
+      decode "{\"acknowledged\":true}" `shouldBe` Just (Acknowledged True)
+
+  describe "deleteEQLSearch (live)" $
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
+      it "surfaces a server error for a non-existent EQL search id" $
+        withTestEnv $ do
+          -- ES rejects unknown ids with 404 and an error body that does
+          -- not parse as Acknowledged, which surfaces as an EsError.
+          result <-
+            tryEsError
+              ( performBHRequest $
+                  RequestsES7.deleteEQLSearch
+                    (ES7Types.EQLSearchId "bloodhound-no-such-eql-search-04f-5-6-4")
+              )
+          case result of
+            Left _err -> pure ()
+            Right r ->
+              liftIO $
+                expectationFailure $
+                  "expected EsError for missing EQL search, got: " <> show r
 
 -- ---------------------------------------------------------------------------
 -- - EQL test fixtures

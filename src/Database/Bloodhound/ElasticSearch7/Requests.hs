@@ -26,6 +26,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     deleteDataStreamOptions,
     eqlSearch,
     getEQLSearch,
+    deleteEQLSearch,
   )
 where
 
@@ -548,6 +549,11 @@ eqlSearch indexName req =
 -- server default (return immediately with the current state). This
 -- matches the 'getAsyncESQL' polling primitive so callers can long-poll
 -- a still-running search instead of tight-looping.
+
+-- | 'deleteEQLSearch' builds the 'BHRequest' for the EQL
+-- @DELETE /_eql/search/{id}@ endpoint (Elasticsearch >= 7.10), which
+-- deletes an async EQL search result and its context by id. Returns
+-- 'Acknowledged' on success.
 --
 -- The wire format is identical across ES 7.x, 8.x and 9.x, so the
 -- request builder lives here and is re-exported by the ES8 and ES9
@@ -576,3 +582,10 @@ eqlWaitForCompletionTimeoutQuery :: Maybe T.Text -> [(T.Text, Maybe T.Text)]
 eqlWaitForCompletionTimeoutQuery = \case
   Nothing -> []
   Just t -> [("wait_for_completion_timeout", Just t)]
+
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+deleteEQLSearch ::
+  EQLSearchId ->
+  BHRequest StatusIndependant Acknowledged
+deleteEQLSearch (EQLSearchId i) =
+  delete (mkEndpoint ["_eql", "search", i])

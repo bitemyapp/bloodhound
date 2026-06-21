@@ -14,6 +14,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     esql,
     eqlSearch,
     getEQLSearch,
+    deleteEQLSearch,
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
@@ -663,3 +664,15 @@ deleteDataStreamOptions ::
   Maybe [DataStreamName] ->
   m Acknowledged
 deleteDataStreamOptions = performBHRequest . Requests7.deleteDataStreamOptions
+
+-- | 'deleteEQLSearch' deletes an async EQL search result and its
+-- context by id via @DELETE /_eql/search/{id}@ (Elasticsearch 7.10+)
+-- and returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+deleteEQLSearch ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  EQLSearchId ->
+  m Acknowledged
+deleteEQLSearch = performBHRequest . Requests9.deleteEQLSearch

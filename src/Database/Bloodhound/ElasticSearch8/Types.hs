@@ -70,6 +70,8 @@ module Database.Bloodhound.ElasticSearch8.Types
     eqlTotalRelationLens,
     eqlPitIdLens,
     eqlPitKeepAliveLens,
+    eqlIdLens,
+    eqlSearchIdLens,
     resultPositionToText,
     resultPositionFromText,
     asyncESQLRequestBaseLens,
