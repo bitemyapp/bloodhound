@@ -1954,6 +1954,20 @@ spec = do
         [IndexBlockWrite, IndexBlockRead, IndexBlockReadOnly, IndexBlockMetadata]
         `shouldBe` ["write", "read", "read_only", "metadata"]
 
+  -- Pins the 'IndexBlock' -> 'UpdatableIndexSetting' correspondence used
+  -- by 'removeIndexBlock' to build the @PUT /_settings@ body. A swap of
+  -- two constructors here would silently clear the wrong block at
+  -- teardown, so lock in the mapping at the unit level (cf. the
+  -- bloodhound-5gs review: the integration test only exercises
+  -- 'IndexBlockWrite' end-to-end).
+  describe "indexBlockToSetting mapping" $
+    it "maps every IndexBlock to its matching BlocksX" $ do
+      indexBlockToSetting False IndexBlockWrite `shouldBe` BlocksWrite False
+      indexBlockToSetting False IndexBlockRead `shouldBe` BlocksRead False
+      indexBlockToSetting False IndexBlockReadOnly `shouldBe` BlocksReadOnly False
+      indexBlockToSetting False IndexBlockMetadata `shouldBe` BlocksMetaData False
+      indexBlockToSetting True IndexBlockWrite `shouldBe` BlocksWrite True
+
   -- ------------------------------------------------------------------ --
   -- addIndexBlock integration (mirrors openIndexWith/closeIndexWith)    --
   -- ------------------------------------------------------------------ --
@@ -1973,13 +1987,13 @@ spec = do
     -- (cluster-wide operations like @_cat\/indices@ fail while any
     -- blocked index exists). Unique names break the chain.
     --
-    -- Teardown uses the dedicated 'removeIndexBlock' (the
-    -- @DELETE /<index>/_block/<block>@ endpoint) rather than
-    -- 'updateIndexSettings' with @'BlocksReadOnly' 'False'@. The
-    -- dedicated endpoint is preferred over the @BlocksX False@
-    -- 'updateIndexSettings' path because it is a single, atomic
-    -- DELETE — no body, no settings-merge semantics — and works even
-    -- when a @metadata@ block rejects @GET /<index>/_settings@.
+    -- Teardown uses 'removeIndexBlock', which routes through
+    -- @PUT /<index>/_settings@ with the matching @BlocksX False@
+    -- 'UpdatableIndexSetting' (the dedicated @/_block/<block>@
+    -- endpoint is add-only on every supported backend — see
+    -- bloodhound-5gs). The @PUT /_settings@ path is honoured by
+    -- ES\/OS even while a @metadata@ block rejects
+    -- @GET /<index>/_settings@.
     let setupBlockedIndex idx =
           -- 'tryPerformBHRequest': tolerate "resource_already_exists_exception"
           -- from a leaked previous run; teardown will clean it up.
@@ -2027,9 +2041,12 @@ spec = do
         resp <- performBHRequest $ addIndexBlock idx IndexBlockMetadata
         liftIO $ isAcknowledged resp `shouldBe` True
 
-    -- 'removeIndexBlock' is the public DELETE endpoint and the load-
-    -- bearing cleanup helper for every test above. Test it directly so
-    -- a regression that swapped its 'delete' for a 'get' (cf. the
+    -- 'removeIndexBlock' is the load-bearing cleanup helper for every
+    -- test above. Test it directly so a regression that left it
+    -- unable to clear the block (cf. the original bloodhound-04f.2.15
+    -- implementation that used @DELETE /<index>/_block/<block>@,
+    -- which ES rejects with HTTP 405 — tracked in bloodhound-5gs —
+    -- or a hypothetical swap of its underlying verb; cf. the
     -- clearKnnCache/warmupKnnIndex distinctness guard in
     -- bloodhound-04f.6.2.6) would surface here rather than silently
     -- letting teardown leak blocked indices.
@@ -2054,6 +2071,21 @@ spec = do
       result <-
         withTestEnv $
           tryPerformBHRequest (addIndexBlock idx IndexBlockWrite)
+      case result of
+        Left e -> errorStatus e `shouldBe` Just 404
+        Right _ -> expectationFailure "expected 404 EsError, got Acknowledged"
+
+    -- Mirrors the 'addIndexBlock' 404 test above. 'removeIndexBlock'
+    -- uses @PUT /<index>/_settings@ (not the add-only @/_block@ endpoint),
+    -- which also returns 404 for a missing index; the 'StatusDependant'
+    -- parser surfaces it as a structured 'EsError' rather than the
+    -- generic "Unable to parse body" that 'StatusIndependant' would
+    -- produce (cf. bloodhound-5gs review).
+    it "removeIndexBlock surfaces a missing index as EsError 404" $ do
+      let idx = either (error . T.unpack) id $ mkIndexName "bloodhound-no-such-index-block-5gs"
+      result <-
+        withTestEnv $
+          tryPerformBHRequest (removeIndexBlock idx IndexBlockWrite)
       case result of
         Left e -> errorStatus e `shouldBe` Just 404
         Right _ -> expectationFailure "expected 404 EsError, got Acknowledged"

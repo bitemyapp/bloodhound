@@ -1316,11 +1316,14 @@ catIndicesWith = performBHRequest . Requests.catIndicesWith
 addIndexBlock :: (MonadBH m) => IndexName -> IndexBlock -> m Acknowledged
 addIndexBlock indexName block = performBHRequest $ Requests.addIndexBlock indexName block
 
--- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
--- @DELETE /\<index\>/_block/\<block\>@. Counterpart to 'addIndexBlock'.
--- Since bloodhound-442 the matching @BlocksX False@ 'UpdatableIndexSetting'
--- can also clear any block via 'updateIndexSettings'; 'removeIndexBlock'
--- remains the shorter, one-round-trip option. See
+-- | 'removeIndexBlock' releases an 'IndexBlock' from an index.
+-- Counterpart to 'addIndexBlock'. Because the dedicated
+-- @PUT /\<index\>/_block/\<block\>@ endpoint is add-only on every
+-- supported backend (ES7+ and OS1+), the removal uses
+-- @PUT /\<index\>/_settings@ with the matching @BlocksX False@
+-- 'UpdatableIndexSetting'. Surfaced as 'StatusDependant' so a 404
+-- for a missing index decodes as a structured 'EsError' (unlike
+-- 'updateIndexSettings', which is 'StatusIndependant'). See
 -- 'Database.Bloodhound.Common.Requests.removeIndexBlock' for details.
 --
 -- @since 0.26.0.0

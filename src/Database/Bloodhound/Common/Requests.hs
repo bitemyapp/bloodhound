@@ -1858,20 +1858,20 @@ addIndexBlock ::
 addIndexBlock indexName block =
   put [unIndexName indexName, "_block", indexBlockText block] emptyBody
 
--- | 'removeIndexBlock' releases an 'IndexBlock' from an index via
--- @DELETE /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
--- success. Counterpart to 'addIndexBlock'. The dedicated endpoint is
--- the shorter, one-round-trip way to clear any block; the matching
--- @BlocksX False@ 'UpdatableIndexSetting' via 'updateIndexSettings'
--- works as well since bloodhound-442 (which prefixed the 'ToJSON'
--- renderers with @index.@), so the choice is now stylistic rather
--- than load-bearing.
--- the recommended teardown path because it is a single atomic DELETE
--- — no body, no settings-merge semantics — and it succeeds even when
--- a @metadata@ block rejects @GET /<index>/_settings@. The alternative
--- @'updateIndexSettings' ('BlocksX' 'False' :| [])@ path also works:
--- the 'BlocksX' 'ToJSON' renderers emit the @index.blocks.X@ shape ES
--- requires (see bloodhound-442).
+-- | 'removeIndexBlock' releases an 'IndexBlock' from an index, returning
+-- 'Acknowledged' on success. Counterpart to 'addIndexBlock'.
+--
+-- Although the dedicated @PUT /\<index\>/_block/\<block\>@ endpoint is
+-- documented for applying a block, it is add-only on every supported
+-- backend (ES7+ and OS1+ all reject @DELETE /\<index\>/_block/\<block\>@
+-- with HTTP 405, and none recognise a @?remove=true@ parameter). The
+-- canonical removal path is therefore @PUT /\<index\>/_settings@ with
+-- the matching @BlocksX False@ 'UpdatableIndexSetting', which ES\/OS
+-- honour even while a @metadata@ block is in effect (that block rejects
+-- @GET /\<index\>/_settings@ but permits the @PUT@). This function
+-- encapsulates that routing so callers see a single,
+-- 'IndexBlock'-parameterised teardown.
+--
 -- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
 --
@@ -1881,7 +1881,9 @@ removeIndexBlock ::
   IndexBlock ->
   BHRequest StatusDependant Acknowledged
 removeIndexBlock indexName block =
-  delete [unIndexName indexName, "_block", indexBlockText block]
+  put [unIndexName indexName, "_settings"] (encode body)
+  where
+    body = Object (deepMerge [u | Object u <- toJSON <$> toList (indexBlockToSetting False block :| [])])
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at

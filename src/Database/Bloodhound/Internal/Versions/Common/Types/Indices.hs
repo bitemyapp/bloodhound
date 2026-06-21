@@ -77,6 +77,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultCloneSettings,
     defaultUpdateAliasesOptions,
     indexBlockText,
+    indexBlockToSetting,
     renderActiveShardCount,
     renderEsDuration,
     updateAliasesOptionsParams,
@@ -1314,14 +1315,15 @@ data OpenCloseIndex = OpenIndex | CloseIndex deriving stock (Eq, Show)
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>).
 --
 -- Each constructor maps to a documented wire string rendered by
--- 'indexBlockText'. This is the canonical way to apply or release an
--- index block. The matching 'UpdatableIndexSetting' constructors
--- ('BlocksWrite', 'BlocksRead', 'BlocksReadOnly', 'BlocksMetaData',
--- 'BlocksReadOnlyAllowDelete') can also be used via 'updateIndexSettings'
--- — their 'ToJSON' renderers emit the @index.blocks.X@ form ES expects
--- (fixed in bloodhound-442; previously omitted the @index.@ prefix,
--- which ES rejected while a @read_only@ or @metadata@ block was in
--- effect).
+-- 'indexBlockText'. This is the canonical way to apply an index block.
+-- The dedicated @_block@ endpoint is add-only on every supported
+-- backend (ES7+\/OS1+), so removal routes through
+-- @PUT /\<index\>/_settings@ with the matching 'UpdatableIndexSetting'
+-- via 'indexBlockToSetting' — see
+-- 'Database.Bloodhound.Common.Requests.removeIndexBlock'. The
+-- 'BlocksWrite', 'BlocksRead', 'BlocksReadOnly', 'BlocksMetaData',
+-- 'BlocksReadOnlyAllowDelete' 'ToJSON' renderers emit the
+-- @index.blocks.X@ form ES requires (fixed in bloodhound-442).
 data IndexBlock
   = -- | @write@ — disable data write operations (matches 'BlocksWrite').
     IndexBlockWrite
@@ -1342,6 +1344,19 @@ indexBlockText IndexBlockWrite = "write"
 indexBlockText IndexBlockRead = "read"
 indexBlockText IndexBlockReadOnly = "read_only"
 indexBlockText IndexBlockMetadata = "metadata"
+
+-- | Maps an 'IndexBlock' to the matching 'UpdatableIndexSetting' with
+-- the supplied 'Bool' flag. Used by
+-- 'Database.Bloodhound.Common.Requests.removeIndexBlock' to clear a
+-- block via @PUT /\<index\>/_settings@: the dedicated
+-- @PUT /\<index\>/_block/\<block\>@ endpoint is add-only on every
+-- supported backend (ES7+\/OS1+), so removal routes through
+-- @_settings@ with the corresponding @BlocksX False@.
+indexBlockToSetting :: Bool -> IndexBlock -> UpdatableIndexSetting
+indexBlockToSetting b IndexBlockWrite = BlocksWrite b
+indexBlockToSetting b IndexBlockRead = BlocksRead b
+indexBlockToSetting b IndexBlockReadOnly = BlocksReadOnly b
+indexBlockToSetting b IndexBlockMetadata = BlocksMetaData b
 
 data FieldType
   = GeoPointType
