@@ -140,6 +140,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.RankEval as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reindex as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SLM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport
@@ -152,3 +153,4 @@ import Database.Bloodhound.Internal.Versions.Common.Types.TermVectors as Reexpor
 import Database.Bloodhound.Internal.Versions.Common.Types.Units as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VectorTile as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VersionType as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.VotingConfigExclusion as Reexport

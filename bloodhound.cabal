@@ -103,6 +103,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.RankEval
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
       Database.Bloodhound.Internal.Versions.Common.Types.Refresh
+      Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever
       Database.Bloodhound.Internal.Versions.Common.Types.Script
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
@@ -119,6 +120,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Units
       Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
       Database.Bloodhound.Internal.Versions.Common.Types.VersionType
+      Database.Bloodhound.Internal.Versions.Common.Types.VotingConfigExclusion
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
@@ -229,6 +231,7 @@ test-suite bloodhound-tests
       Test.ClusterSettingsSpec
       Test.ClusterStateSpec
       Test.ClusterStatsSpec
+      Test.ClusterRemoteInfoSpec
       Test.MLStatsSpec
       Test.MLModelSpec
       Test.MultiGetSpec
@@ -283,6 +286,7 @@ test-suite bloodhound-tests
       Test.NotificationsSpec
       Test.TypesSpec
       Test.VectorTileSpec
+      Test.VotingConfigExclusionsSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
       TestsUtils.Generators

@@ -393,6 +393,15 @@ module Database.Bloodhound.Common.Client
     AllocationExplanation (..),
     defaultAllocationExplainRequest,
     mkAllocationExplainRequest,
+    getRemoteClusterInfo,
+    RemoteClustersInfo (..),
+    RemoteClusterInfo (..),
+    RemoteClusterMode (..),
+    updateVotingConfigExclusions,
+    clearVotingConfigExclusions,
+    VotingConfigExclusionOptions (..),
+    defaultVotingConfigExclusionOptions,
+    votingConfigExclusionOptionsParams,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -830,6 +839,34 @@ explainAllocation ::
   Maybe AllocationExplainRequest ->
   m AllocationExplanation
 explainAllocation = performBHRequest . Requests.explainAllocation
+
+-- | Fetch connection state for every configured remote cluster
+-- (@GET /_cluster/remote/info@). Returns an alias-keyed
+-- 'RemoteClustersInfo'; an empty object on a cluster with no remotes
+-- configured. Elasticsearch-only — OpenSearch does not expose this
+-- endpoint. See 'Requests.getRemoteClusterInfo'.
+getRemoteClusterInfo :: (MonadBH m) => m RemoteClustersInfo
+getRemoteClusterInfo = performBHRequest Requests.getRemoteClusterInfo
+
+-- | Manually add voting config exclusions for departed nodes
+-- (@POST /_cluster/voting_config_exclusions@). The server requires at
+-- least one node id or name across the two option lists.
+-- Elasticsearch-only — OpenSearch does not expose this endpoint. See
+-- 'Requests.updateVotingConfigExclusions'.
+updateVotingConfigExclusions ::
+  (MonadBH m) =>
+  VotingConfigExclusionOptions ->
+  m Acknowledged
+updateVotingConfigExclusions opts =
+  performBHRequest $ Requests.updateVotingConfigExclusions opts
+
+-- | Clear all voting config exclusions the cluster is currently
+-- holding (@DELETE /_cluster/voting_config_exclusions@).
+-- Elasticsearch-only — OpenSearch does not expose this endpoint. See
+-- 'Requests.clearVotingConfigExclusions'.
+clearVotingConfigExclusions :: (MonadBH m) => m Acknowledged
+clearVotingConfigExclusions =
+  performBHRequest Requests.clearVotingConfigExclusions
 
 -- | Fully-parameterised cluster state query
 -- (@GET /_cluster/state/{metric}/{index}@). See
