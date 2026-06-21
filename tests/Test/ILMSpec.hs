@@ -564,6 +564,120 @@ spec = describe "Index Lifecycle Management (ILM) API" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldBe` Just ""
 
+  describe "MigrateDataTiersRequest JSON" $ do
+    it "encodes both fields when present" $ do
+      let req =
+            MigrateDataTiersRequest
+              { migrateDataTiersRequestLegacyTemplateToDelete = Just "old-template",
+                migrateDataTiersRequestNodeAttribute = Just "data_hot"
+              }
+      encode req `shouldBe` "{\"legacy_template_to_delete\":\"old-template\",\"node_attribute\":\"data_hot\"}"
+
+    it "omits absent fields (defaultMigrateDataTiersRequest renders as empty object)" $ do
+      encode defaultMigrateDataTiersRequest `shouldBe` "{}"
+
+    it "decodes both fields" $ do
+      let Just decoded = decode "{\"legacy_template_to_delete\":\"t\",\"node_attribute\":\"a\"}" :: Maybe MigrateDataTiersRequest
+      migrateDataTiersRequestLegacyTemplateToDelete decoded `shouldBe` Just "t"
+      migrateDataTiersRequestNodeAttribute decoded `shouldBe` Just "a"
+
+    it "decodes an empty body as the empty request" $ do
+      let Just decoded = decode "{}" :: Maybe MigrateDataTiersRequest
+      decoded `shouldBe` defaultMigrateDataTiersRequest
+
+  describe "MigrateDataTiersResponse JSON" $ do
+    let fullBytes =
+          "{\
+          \  \"dry_run\": true,\
+          \  \"removed_legacy_template\": \"legacy-logs-template\",\
+          \  \"migrated_ilm_policies\": [\"logs\", \"metrics\"],\
+          \  \"migrated_indices\": [\"logs-2024\", \"logs-2023\"],\
+          \  \"migrated_legacy_templates\": [\"old-tpl\"],\
+          \  \"migrated_composable_templates\": [\"logs-template\"],\
+          \  \"migrated_component_templates\": [\"logs-component\"]\
+          \}"
+
+    it "decodes a full dry-run response" $ do
+      let Just decoded = decode fullBytes :: Maybe MigrateDataTiersResponse
+      migrateDataTiersResponseDryRun decoded `shouldBe` True
+      migrateDataTiersResponseRemovedLegacyTemplate decoded `shouldBe` Just "legacy-logs-template"
+      migrateDataTiersResponseMigratedIlmPolicies decoded `shouldBe` ["logs", "metrics"]
+      migrateDataTiersResponseMigratedIndices decoded `shouldBe` ["logs-2024", "logs-2023"]
+      migrateDataTiersResponseMigratedLegacyTemplates decoded `shouldBe` ["old-tpl"]
+      migrateDataTiersResponseMigratedComposableTemplates decoded `shouldBe` ["logs-template"]
+      migrateDataTiersResponseMigratedComponentTemplates decoded `shouldBe` ["logs-component"]
+
+    it "decodes migrated_indices when it is a bare string (union wire shape)" $ do
+      let bytes =
+            "{\
+            \  \"dry_run\": false,\
+            \  \"migrated_ilm_policies\": [],\
+            \  \"migrated_indices\": \"only-index\",\
+            \  \"migrated_legacy_templates\": [],\
+            \  \"migrated_composable_templates\": [],\
+            \  \"migrated_component_templates\": []\
+            \}"
+          Just decoded = decode bytes :: Maybe MigrateDataTiersResponse
+      migrateDataTiersResponseMigratedIndices decoded `shouldBe` ["only-index"]
+      migrateDataTiersResponseDryRun decoded `shouldBe` False
+
+    it "tolerates a missing removed_legacy_template (documented as required but often absent)" $ do
+      let bytes =
+            "{\
+            \  \"dry_run\": false,\
+            \  \"migrated_ilm_policies\": [],\
+            \  \"migrated_indices\": [],\
+            \  \"migrated_legacy_templates\": [],\
+            \  \"migrated_composable_templates\": [],\
+            \  \"migrated_component_templates\": []\
+            \}"
+          Just decoded = decode bytes :: Maybe MigrateDataTiersResponse
+      migrateDataTiersResponseRemovedLegacyTemplate decoded `shouldBe` Nothing
+
+    it "round-trips through ToJSON/FromJSON (re-emitting migrated_indices as an array)" $ do
+      let Just decoded = decode fullBytes :: Maybe MigrateDataTiersResponse
+          Just reDecoded = decode (encode decoded) :: Maybe MigrateDataTiersResponse
+      reDecoded `shouldBe` decoded
+
+  describe "migrateDataTiers endpoint shape" $ do
+    let req = Common.migrateDataTiers
+
+    it "POSTs /_ilm/migrate_to_data_tiers" $ do
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "migrate_to_data_tiers"]
+
+    it "uses the POST method" $ do
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "sends an empty body (defaultMigrateDataTiersRequest encodes to {})" $ do
+      bhRequestBody req `shouldBe` Just "{}"
+
+    it "carries no query string by default" $ do
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+  describe "migrateDataTiersWith endpoint shape" $ do
+    it "emits dry_run=true when the option is set" $ do
+      let opts = defaultMigrateDataTiersOptions {migrateDataTiersOptionsDryRun = Just True}
+          req = Common.migrateDataTiersWith opts defaultMigrateDataTiersRequest
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ilm", "migrate_to_data_tiers"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("dry_run", Just "true")]
+
+    it "emits dry_run=false when the option is unset explicitly" $ do
+      let opts = defaultMigrateDataTiersOptions {migrateDataTiersOptionsDryRun = Just False}
+          req = Common.migrateDataTiersWith opts defaultMigrateDataTiersRequest
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("dry_run", Just "false")]
+
+    it "omits dry_run entirely when the option is Nothing" $ do
+      let req = Common.migrateDataTiersWith defaultMigrateDataTiersOptions defaultMigrateDataTiersRequest
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "encodes the request body fields" $ do
+      let body =
+            defaultMigrateDataTiersRequest
+              { migrateDataTiersRequestNodeAttribute = Just "data_hot"
+              }
+          req = Common.migrateDataTiersWith defaultMigrateDataTiersOptions body
+      bhRequestBody req `shouldBe` Just "{\"node_attribute\":\"data_hot\"}"
+
   backendSpecific
     [ElasticSearch7, ElasticSearch8, ElasticSearch9]
     $ describe "getILMPolicy (live integration)"

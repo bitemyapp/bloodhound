@@ -261,6 +261,8 @@ module Database.Bloodhound.Common.Requests
     moveILMStep,
     retryILMStep,
     removeILM,
+    migrateDataTiers,
+    migrateDataTiersWith,
 
     -- ** Snapshot Lifecycle Management (SLM)
     putSLMPolicy,
@@ -268,12 +270,14 @@ module Database.Bloodhound.Common.Requests
     deleteSLMPolicy,
     executeSLMPolicy,
     getSLMStatus,
+    stopSLM,
 
     -- ** Ingest Pipelines
     putIngestPipeline,
     getIngestPipeline,
     deleteIngestPipeline,
     simulateIngestPipeline,
+    getGrokPatterns,
 
     -- ** Async Search
     deleteAsyncSearch,
@@ -3789,6 +3793,62 @@ removeILM ::
 removeILM indexName =
   post ["_ilm", "remove", unIndexName indexName] emptyBody
 
+-- | 'migrateDataTiers' migrates the cluster's allocation routing from the
+-- legacy @node.attr.*@ style to the modern data-tier style
+-- (@data_hot@ \/ @data_warm@ \/ ...). Maps to
+-- @POST /_ilm/migrate_to_data_tiers@ and returns a
+-- 'MigrateDataTiersResponse' describing what was migrated.
+--
+-- Equivalent to
+-- @'migrateDataTiersWith' 'defaultMigrateDataTiersOptions' 'defaultMigrateDataTiersRequest'@:
+-- an empty body (auto-detected node attribute and legacy template) with
+-- @dry_run@ unset. Use the @With@ variant to preview the migration
+-- ('migrateDataTiersOptionsDryRun' = 'Just' 'True') or to override the
+-- auto-detected values.
+--
+-- Available on Elasticsearch 7.14 and later. The wire format is
+-- identical across ES 7.14+, 8.x and 9.x, so the request builder lives
+-- in the Common layer and is re-exported by every ES client module.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-ilm-migrate-to-data-tiers>.
+migrateDataTiers ::
+  BHRequest StatusDependant MigrateDataTiersResponse
+migrateDataTiers =
+  migrateDataTiersWith
+    defaultMigrateDataTiersOptions
+    defaultMigrateDataTiersRequest
+
+-- | 'migrateDataTiersWith' is the fully-parameterised form of
+-- 'migrateDataTiers'. The 'MigrateDataTiersOptions' argument exposes the
+-- @dry_run@ URI parameter; the 'MigrateDataTiersRequest' argument exposes
+-- the optional @legacy_template_to_delete@ and @node_attribute@ body
+-- fields. 'defaultMigrateDataTiersOptions' and
+-- 'defaultMigrateDataTiersRequest' together reproduce 'migrateDataTiers'.
+migrateDataTiersWith ::
+  MigrateDataTiersOptions ->
+  MigrateDataTiersRequest ->
+  BHRequest StatusDependant MigrateDataTiersResponse
+migrateDataTiersWith opts body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      ["_ilm", "migrate_to_data_tiers"]
+        `withQueries` migrateDataTiersOptionsParams opts
+
+-- | Render the 'MigrateDataTiersOptions' URI parameters (@dry_run@) as a
+-- list of @(key, value)@ pairs suitable for 'withQueries'. 'Nothing'
+-- fields are omitted, so 'defaultMigrateDataTiersOptions' produces an
+-- empty list (and therefore no query string).
+migrateDataTiersOptionsParams :: MigrateDataTiersOptions -> [(Text, Maybe Text)]
+migrateDataTiersOptionsParams opts =
+  catMaybes
+    [ ("dry_run",) . Just . renderBool <$> migrateDataTiersOptionsDryRun opts
+    ]
+  where
+    renderBool True = "true"
+    renderBool False = "false"
+
 -- --------------------------------------------------------------------------
 -- Snapshot Lifecycle Management (SLM)
 ------------------------------------------------------------------------------
@@ -3809,6 +3869,7 @@ removeILM indexName =
 --   ('executeSLMPolicy').
 -- * @GET /_slm/status@ — read the operation mode and snapshot counters
 --   ('getSLMStatus').
+-- * @POST /_slm/stop@ — stop SLM scheduling ('stopSLM').
 
 -- | 'putSLMPolicy' creates or updates a single snapshot lifecycle policy by
 -- id. Maps to @PUT /_slm/policy/{id}@ and returns 'Acknowledged' on
@@ -3889,6 +3950,17 @@ getSLMStatus ::
   BHRequest StatusDependant SLMStatus
 getSLMStatus = get ["_slm", "status"]
 
+-- | 'stopSLM' stops all SLM scheduling. Maps to @POST /_slm/stop@ and
+-- returns 'Acknowledged' on success. In-flight snapshot executions are
+-- allowed to finish; no new snapshots will be scheduled until SLM is
+-- restarted (via the corresponding @POST /_slm/start@, not yet wrapped
+-- here, or the next cluster restart).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
+stopSLM :: BHRequest StatusDependant Acknowledged
+stopSLM = post ["_slm", "stop"] emptyBody
+
 -- --------------------------------------------------------------------------
 -- Ingest Pipelines
 ------------------------------------------------------------------------------
@@ -3900,6 +3972,16 @@ getSLMStatus = get ["_slm", "status"]
 -- @script@, ...). Available on Elasticsearch 5.0 and later, and on every
 -- OpenSearch version, so the request builders live in the Common layer
 -- and are re-exported by every client module.
+--
+-- The surface covered:
+--
+-- * @PUT /_ingest/pipeline/{id}@ — create/update a pipeline ('putIngestPipeline').
+-- * @GET /_ingest/pipeline[/{id}]@ — list one or all pipelines ('getIngestPipeline').
+-- * @DELETE /_ingest/pipeline/{id}@ — delete a pipeline ('deleteIngestPipeline').
+-- * @POST /_ingest/pipeline[/{id}]/_simulate@ — simulate a pipeline
+--   ('simulateIngestPipeline').
+-- * @GET /_ingest/processor/grok@ — list built-in grok patterns
+--   ('getGrokPatterns').
 
 -- | 'putIngestPipeline' creates or updates a single ingest pipeline by id.
 -- Maps to @PUT /_ingest/pipeline/{id}@ and returns 'Acknowledged' on
@@ -3999,6 +4081,23 @@ simulateIngestPipeline mPipelineId pipeline docs =
       Nothing -> ["_ingest", "pipeline", "_simulate"]
       Just (PipelineId pid) -> ["_ingest", "pipeline", pid, "_simulate"]
     body = SimulateIngestPipelineRequest (Just pipeline) docs
+
+-- | 'getGrokPatterns' lists the built-in grok patterns shipped with the
+-- grok ingest processor. Maps to @GET /_ingest/processor/grok@ and
+-- returns a 'GrokPatterns' (a flat map from pattern name to its grok
+-- definition). Useful for inspecting the patterns your
+-- @grok@-processor pipelines may reference.
+--
+-- The endpoint also accepts the optional @ecs_compatibility@ and @s@
+-- (sort) query parameters; selecting ECS-compatible patterns and
+-- sorting the response by key respectively. They are not yet exposed
+-- here — tracked as a follow-up.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/grok-processor.html#grok-processor-get>.
+getGrokPatterns ::
+  BHRequest StatusDependant GrokPatterns
+getGrokPatterns = get ["_ingest", "processor", "grok"]
 
 -- --------------------------------------------------------------------------
 -- Async Search

@@ -358,6 +358,8 @@ module Database.Bloodhound.Common.Client
     moveILMStep,
     retryILMStep,
     removeILM,
+    migrateDataTiers,
+    migrateDataTiersWith,
     ILMPolicyId (..),
     ILMPolicy (..),
     ILMPolicyInfo (..),
@@ -370,6 +372,11 @@ module Database.Bloodhound.Common.Client
     MoveStepRequest (..),
     ILMOperationMode (..),
     ILMStatus (..),
+    MigrateDataTiersRequest (..),
+    defaultMigrateDataTiersRequest,
+    MigrateDataTiersOptions (..),
+    defaultMigrateDataTiersOptions,
+    MigrateDataTiersResponse (..),
 
     -- ** Snapshot Lifecycle Management (SLM)
     putSLMPolicy,
@@ -377,6 +384,7 @@ module Database.Bloodhound.Common.Client
     deleteSLMPolicy,
     executeSLMPolicy,
     getSLMStatus,
+    stopSLM,
     SLMPolicyId (..),
     SLMPolicy (..),
     SLMPolicyInfo (..),
@@ -389,6 +397,8 @@ module Database.Bloodhound.Common.Client
     getIngestPipeline,
     deleteIngestPipeline,
     simulateIngestPipeline,
+    getGrokPatterns,
+    GrokPatterns (..),
     PipelineId (..),
     IngestPipeline (..),
     IngestPipelineInfo (..),
@@ -2173,6 +2183,31 @@ removeILM :: (MonadBH m) => IndexName -> m Acknowledged
 removeILM indexName =
   performBHRequest $ Requests.removeILM indexName
 
+-- | 'migrateDataTiers' migrates the cluster's allocation routing from the
+-- legacy @node.attr.*@ style to the modern data-tier style. Maps to
+-- @POST /_ilm/migrate_to_data_tiers@ and returns a
+-- 'MigrateDataTiersResponse'.
+--
+-- Equivalent to
+-- @'migrateDataTiersWith' 'defaultMigrateDataTiersOptions' 'defaultMigrateDataTiersRequest'@.
+-- Use 'migrateDataTiersWith' to preview (with 'migrateDataTiersOptionsDryRun')
+-- or to override the auto-detected legacy template and node attribute.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-ilm-migrate-to-data-tiers>.
+migrateDataTiers :: (MonadBH m) => m MigrateDataTiersResponse
+migrateDataTiers = performBHRequest Requests.migrateDataTiers
+
+-- | 'migrateDataTiersWith' is the fully-parameterised form of
+-- 'migrateDataTiers'.
+migrateDataTiersWith ::
+  (MonadBH m) =>
+  MigrateDataTiersOptions ->
+  MigrateDataTiersRequest ->
+  m MigrateDataTiersResponse
+migrateDataTiersWith opts body =
+  performBHRequest $ Requests.migrateDataTiersWith opts body
+
 -- | 'putSLMPolicy' creates or updates a single snapshot lifecycle policy
 -- by id. Maps to @PUT /_slm/policy/{id}@ and returns 'Acknowledged' on
 -- success. The 'SLMPolicy' body is sent as-is at the top level of the
@@ -2244,6 +2279,15 @@ simulateIngestPipeline mPipelineId pipeline docs =
   performBHRequest $
     Requests.simulateIngestPipeline mPipelineId pipeline docs
 
+-- | 'getGrokPatterns' lists the built-in grok patterns shipped with the
+-- grok ingest processor. Maps to @GET /_ingest/processor/grok@ and
+-- returns a 'GrokPatterns'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/grok-processor.html#grok-processor-get>.
+getGrokPatterns :: (MonadBH m) => m GrokPatterns
+getGrokPatterns = performBHRequest Requests.getGrokPatterns
+
 -- | 'getSLMPolicy' lists SLM policies.
 --
 -- * @'Nothing'@  → @GET /_slm/policy@ returns every policy on the cluster.
@@ -2280,6 +2324,14 @@ executeSLMPolicy = performBHRequest . Requests.executeSLMPolicy
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/slm-get-status.html>.
 getSLMStatus :: (MonadBH m) => m SLMStatus
 getSLMStatus = performBHRequest Requests.getSLMStatus
+
+-- | 'stopSLM' stops all SLM scheduling. Maps to @POST /_slm/stop@ and
+-- returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
+stopSLM :: (MonadBH m) => m Acknowledged
+stopSLM = performBHRequest Requests.stopSLM
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

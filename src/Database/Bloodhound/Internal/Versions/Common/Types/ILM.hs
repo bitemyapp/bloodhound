@@ -42,6 +42,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
     MoveStepRequest (..),
     ILMOperationMode (..),
     ILMStatus (..),
+    MigrateDataTiersRequest (..),
+    defaultMigrateDataTiersRequest,
+    MigrateDataTiersOptions (..),
+    defaultMigrateDataTiersOptions,
+    MigrateDataTiersResponse (..),
 
     -- * Optics
     ilmPolicyBodyLens,
@@ -83,6 +88,16 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
     moveStepRequestCurrentStepLens,
     moveStepRequestNextStepLens,
     ilmStatusOperationModeLens,
+    migrateDataTiersRequestLegacyTemplateToDeleteLens,
+    migrateDataTiersRequestNodeAttributeLens,
+    migrateDataTiersOptionsDryRunLens,
+    migrateDataTiersResponseDryRunLens,
+    migrateDataTiersResponseRemovedLegacyTemplateLens,
+    migrateDataTiersResponseMigratedIlmPoliciesLens,
+    migrateDataTiersResponseMigratedIndicesLens,
+    migrateDataTiersResponseMigratedLegacyTemplatesLens,
+    migrateDataTiersResponseMigratedComposableTemplatesLens,
+    migrateDataTiersResponseMigratedComponentTemplatesLens,
   )
 where
 
@@ -487,6 +502,9 @@ ilmeoMasterTimeoutLens = lens ilmeoMasterTimeout (\x y -> x {ilmeoMasterTimeout 
 --   ('moveILMStep', 'MoveStepRequest' \/ 'ILMStepKey').
 -- * @POST /_ilm/retry/{index}@ — retry an errored step ('retryILMStep').
 -- * @POST /_ilm/remove/{index}@ — detach an index from ILM ('removeILM').
+-- * @POST /_ilm/migrate_to_data_tiers@ — migrate node-attribute allocation
+--   to data-tier routing ('migrateDataTiers', 'MigrateDataTiersRequest',
+--   'MigrateDataTiersResponse').
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>,
@@ -594,6 +612,114 @@ instance FromJSON ILMStatus where
   parseJSON = withObject "ILMStatus" $ \o ->
     ILMStatus <$> o .: "operation_mode"
 
+-- | Optional body of @POST /_ilm/migrate_to_data_tiers@. Both fields are
+-- optional: when omitted, Elasticsearch auto-detects the node attribute
+-- from the cluster's existing index routing allocations and only deletes
+-- a legacy template if it is unambiguously tied to the detected
+-- attribute. Pass them explicitly to disambiguate multi-attribute
+-- clusters or to name a specific legacy template to remove.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-ilm-migrate-to-data-tiers>.
+data MigrateDataTiersRequest = MigrateDataTiersRequest
+  { migrateDataTiersRequestLegacyTemplateToDelete :: Maybe Text,
+    migrateDataTiersRequestNodeAttribute :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'migrateDataTiers' sends an empty body, letting ES auto-detect both
+-- fields. Use the 'migrateDataTiersWith' builder to override them.
+defaultMigrateDataTiersRequest :: MigrateDataTiersRequest
+defaultMigrateDataTiersRequest =
+  MigrateDataTiersRequest
+    { migrateDataTiersRequestLegacyTemplateToDelete = Nothing,
+      migrateDataTiersRequestNodeAttribute = Nothing
+    }
+
+instance ToJSON MigrateDataTiersRequest where
+  toJSON MigrateDataTiersRequest {..} =
+    omitNulls $
+      catMaybes
+        [ ("legacy_template_to_delete" .=)
+            <$> migrateDataTiersRequestLegacyTemplateToDelete,
+          ("node_attribute" .=) <$> migrateDataTiersRequestNodeAttribute
+        ]
+
+instance FromJSON MigrateDataTiersRequest where
+  parseJSON = withObject "MigrateDataTiersRequest" $ \o -> do
+    migrateDataTiersRequestLegacyTemplateToDelete <- o .:? "legacy_template_to_delete"
+    migrateDataTiersRequestNodeAttribute <- o .:? "node_attribute"
+    return MigrateDataTiersRequest {..}
+
+-- | Optional URI parameters of @POST /_ilm/migrate_to_data_tiers@.
+-- Currently only @dry_run@ is exposed; @master_timeout@ is tracked as a
+-- follow-up (the same param is already modelled on 'ILMExplainOptions').
+data MigrateDataTiersOptions = MigrateDataTiersOptions
+  { migrateDataTiersOptionsDryRun :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | No options: ES performs the migration for real. Set
+-- 'migrateDataTiersOptionsDryRun' = 'Just' 'True' to preview the
+-- affected indices and templates without applying any change.
+defaultMigrateDataTiersOptions :: MigrateDataTiersOptions
+defaultMigrateDataTiersOptions = MigrateDataTiersOptions {migrateDataTiersOptionsDryRun = Nothing}
+
+-- | Response body of @POST /_ilm/migrate_to_data_tiers@. ES returns a
+-- flat object describing what was (or, with @dry_run=true@, what /would/
+-- be) migrated. The @removed_legacy_template@ field is documented as
+-- required but is absent when no legacy template was removed, so it is
+-- decoded as 'Maybe' 'Text'. The @migrated_indices@ field has an unusual
+-- union wire shape (@string | array[string]@): a single migrated index
+-- comes back as a bare string rather than a one-element array. The
+-- 'FromJSON' instance normalises both forms into a single
+-- @['Text']@ list so callers never see the asymmetry; 'ToJSON' always
+-- emits the array form.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-ilm-migrate-to-data-tiers>.
+data MigrateDataTiersResponse = MigrateDataTiersResponse
+  { migrateDataTiersResponseDryRun :: Bool,
+    migrateDataTiersResponseRemovedLegacyTemplate :: Maybe Text,
+    migrateDataTiersResponseMigratedIlmPolicies :: [Text],
+    migrateDataTiersResponseMigratedIndices :: [Text],
+    migrateDataTiersResponseMigratedLegacyTemplates :: [Text],
+    migrateDataTiersResponseMigratedComposableTemplates :: [Text],
+    migrateDataTiersResponseMigratedComponentTemplates :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON MigrateDataTiersResponse where
+  toJSON MigrateDataTiersResponse {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("dry_run" .= migrateDataTiersResponseDryRun),
+          ("removed_legacy_template" .=)
+            <$> migrateDataTiersResponseRemovedLegacyTemplate,
+          Just ("migrated_ilm_policies" .= migrateDataTiersResponseMigratedIlmPolicies),
+          Just ("migrated_indices" .= migrateDataTiersResponseMigratedIndices),
+          Just ("migrated_legacy_templates" .= migrateDataTiersResponseMigratedLegacyTemplates),
+          Just ("migrated_composable_templates" .= migrateDataTiersResponseMigratedComposableTemplates),
+          Just ("migrated_component_templates" .= migrateDataTiersResponseMigratedComponentTemplates)
+        ]
+
+instance FromJSON MigrateDataTiersResponse where
+  parseJSON = withObject "MigrateDataTiersResponse" $ \o -> do
+    migrateDataTiersResponseDryRun <- o .: "dry_run"
+    migrateDataTiersResponseRemovedLegacyTemplate <- o .:? "removed_legacy_template"
+    migrateDataTiersResponseMigratedIlmPolicies <- o .:? "migrated_ilm_policies" .!= []
+    migrateDataTiersResponseMigratedIndices <- parseIndicesField =<< o .:? "migrated_indices"
+    migrateDataTiersResponseMigratedLegacyTemplates <- o .:? "migrated_legacy_templates" .!= []
+    migrateDataTiersResponseMigratedComposableTemplates <- o .:? "migrated_composable_templates" .!= []
+    migrateDataTiersResponseMigratedComponentTemplates <- o .:? "migrated_component_templates" .!= []
+    return MigrateDataTiersResponse {..}
+    where
+      -- @migrated_indices@ has a union wire shape: @string | array[string]@.
+      -- Normalise both forms (and an absent field) to @['Text']@.
+      parseIndicesField Nothing = pure []
+      parseIndicesField (Just (String s)) = pure [s]
+      parseIndicesField (Just xs) = parseJSON xs
+
 -- ILMStepKey lenses
 
 ilmStepKeyPhaseLens :: Lens' ILMStepKey Text
@@ -620,3 +746,73 @@ moveStepRequestNextStepLens =
 ilmStatusOperationModeLens :: Lens' ILMStatus ILMOperationMode
 ilmStatusOperationModeLens =
   lens ilmStatusOperationMode (\x y -> x {ilmStatusOperationMode = y})
+
+-- MigrateDataTiers lenses
+
+migrateDataTiersRequestLegacyTemplateToDeleteLens ::
+  Lens' MigrateDataTiersRequest (Maybe Text)
+migrateDataTiersRequestLegacyTemplateToDeleteLens =
+  lens
+    migrateDataTiersRequestLegacyTemplateToDelete
+    (\x y -> x {migrateDataTiersRequestLegacyTemplateToDelete = y})
+
+migrateDataTiersRequestNodeAttributeLens ::
+  Lens' MigrateDataTiersRequest (Maybe Text)
+migrateDataTiersRequestNodeAttributeLens =
+  lens
+    migrateDataTiersRequestNodeAttribute
+    (\x y -> x {migrateDataTiersRequestNodeAttribute = y})
+
+migrateDataTiersOptionsDryRunLens :: Lens' MigrateDataTiersOptions (Maybe Bool)
+migrateDataTiersOptionsDryRunLens =
+  lens
+    migrateDataTiersOptionsDryRun
+    (\x y -> x {migrateDataTiersOptionsDryRun = y})
+
+migrateDataTiersResponseDryRunLens :: Lens' MigrateDataTiersResponse Bool
+migrateDataTiersResponseDryRunLens =
+  lens
+    migrateDataTiersResponseDryRun
+    (\x y -> x {migrateDataTiersResponseDryRun = y})
+
+migrateDataTiersResponseRemovedLegacyTemplateLens ::
+  Lens' MigrateDataTiersResponse (Maybe Text)
+migrateDataTiersResponseRemovedLegacyTemplateLens =
+  lens
+    migrateDataTiersResponseRemovedLegacyTemplate
+    (\x y -> x {migrateDataTiersResponseRemovedLegacyTemplate = y})
+
+migrateDataTiersResponseMigratedIlmPoliciesLens ::
+  Lens' MigrateDataTiersResponse [Text]
+migrateDataTiersResponseMigratedIlmPoliciesLens =
+  lens
+    migrateDataTiersResponseMigratedIlmPolicies
+    (\x y -> x {migrateDataTiersResponseMigratedIlmPolicies = y})
+
+migrateDataTiersResponseMigratedIndicesLens ::
+  Lens' MigrateDataTiersResponse [Text]
+migrateDataTiersResponseMigratedIndicesLens =
+  lens
+    migrateDataTiersResponseMigratedIndices
+    (\x y -> x {migrateDataTiersResponseMigratedIndices = y})
+
+migrateDataTiersResponseMigratedLegacyTemplatesLens ::
+  Lens' MigrateDataTiersResponse [Text]
+migrateDataTiersResponseMigratedLegacyTemplatesLens =
+  lens
+    migrateDataTiersResponseMigratedLegacyTemplates
+    (\x y -> x {migrateDataTiersResponseMigratedLegacyTemplates = y})
+
+migrateDataTiersResponseMigratedComposableTemplatesLens ::
+  Lens' MigrateDataTiersResponse [Text]
+migrateDataTiersResponseMigratedComposableTemplatesLens =
+  lens
+    migrateDataTiersResponseMigratedComposableTemplates
+    (\x y -> x {migrateDataTiersResponseMigratedComposableTemplates = y})
+
+migrateDataTiersResponseMigratedComponentTemplatesLens ::
+  Lens' MigrateDataTiersResponse [Text]
+migrateDataTiersResponseMigratedComponentTemplatesLens =
+  lens
+    migrateDataTiersResponseMigratedComponentTemplates
+    (\x y -> x {migrateDataTiersResponseMigratedComponentTemplates = y})

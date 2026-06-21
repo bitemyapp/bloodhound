@@ -35,6 +35,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Ingest
     IngestPipelines (..),
     SimulateIngestPipelineRequest (..),
     SimulateResult (..),
+    GrokPatterns (..),
 
     -- * Optics
     ingestPipelineBodyLens,
@@ -47,11 +48,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Ingest
     simulateIngestPipelineRequestPipelineLens,
     simulateIngestPipelineRequestDocsLens,
     simulateResultBodyLens,
+    grokPatternsMapLens,
   )
 where
 
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
+import qualified Data.Map.Strict as M
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | Identifies an ingest pipeline in the @\/_ingest\/pipeline\/{id}@ URL
@@ -193,6 +196,28 @@ instance ToJSON SimulateResult where
 instance FromJSON SimulateResult where
   parseJSON = withObject "SimulateResult" (pure . SimulateResult . Object)
 
+-- | Response body of @GET /_ingest/processor/grok@. ES wraps the built-in
+-- grok patterns under a top-level @patterns@ key; the values are a flat
+-- map from pattern name (e.g. @PATH@, @IP@, @BACULA_CAPACITY@) to its
+-- grok definition (e.g. @"(?:%{UNIXPATH}|%{WINPATH})"@). The wrapper
+-- newtype therefore carries a 'M.Map' keyed by pattern name.
+--
+-- The endpoint also accepts the optional @ecs_compatibility@ and @s@
+-- (sort) query parameters that select ECS-compatible patterns and sort
+-- the response by key respectively; those are not yet exposed by the
+-- 'Database.Bloodhound.Common.Requests.getGrokPatterns' builder and are
+-- tracked as a follow-up.
+newtype GrokPatterns = GrokPatterns {unGrokPatterns :: M.Map Text Text}
+  deriving stock (Eq, Show)
+
+instance FromJSON GrokPatterns where
+  parseJSON = withObject "GrokPatterns" $ \o -> do
+    pats <- o .: "patterns"
+    fmap GrokPatterns . parseJSON $ pats
+
+instance ToJSON GrokPatterns where
+  toJSON (GrokPatterns m) = object ["patterns" .= m]
+
 -- Lenses
 
 ingestPipelineBodyLens :: Lens' IngestPipeline Value
@@ -236,3 +261,7 @@ simulateIngestPipelineRequestDocsLens =
 
 simulateResultBodyLens :: Lens' SimulateResult Value
 simulateResultBodyLens = lens unSimulateResult (\x y -> x {unSimulateResult = y})
+
+grokPatternsMapLens :: Lens' GrokPatterns (M.Map Text Text)
+grokPatternsMapLens =
+  lens unGrokPatterns (\x y -> x {unGrokPatterns = y})

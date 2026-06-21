@@ -8,6 +8,7 @@ import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (parseMaybe)
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import qualified Data.Text as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
@@ -306,6 +307,51 @@ spec = describe "Ingest Pipelines API" $ do
       let req = Common.simulateIngestPipeline Nothing sampleUppercasePipeline docs
           expectedBody = encode (SimulateIngestPipelineRequest (Just sampleUppercasePipeline) docs)
       bhRequestBody req `shouldBe` Just expectedBody
+
+  describe "GrokPatterns JSON" $ do
+    it "decodes a patterns response (unwrapping the 'patterns' key)" $ do
+      let bytes =
+            "{\
+            \  \"patterns\": {\
+            \    \"PATH\": \"(?:%{UNIXPATH}|%{WINPATH})\",\
+            \    \"BACULA_CAPACITY\": \"%{INT}{1,3}(,%{INT}{3})*\"\
+            \  }\
+            \}"
+          Just decoded = decode bytes :: Maybe GrokPatterns
+          m = unGrokPatterns decoded
+      Map.size m `shouldBe` 2
+      Map.lookup "PATH" m `shouldBe` Just "(?:%{UNIXPATH}|%{WINPATH})"
+
+    it "decodes an empty patterns map" $ do
+      let Just decoded = decode "{\"patterns\":{}}" :: Maybe GrokPatterns
+      unGrokPatterns decoded `shouldBe` Map.empty
+
+    it "rejects a response missing the patterns key" $ do
+      let decoded = decode "{\"foo\":{}}" :: Maybe GrokPatterns
+      decoded `shouldBe` Nothing
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let gp = GrokPatterns (Map.fromList [("IP", "%{IPV4}|%{IPV6}"), ("WORD", "\\b\\w+\\b")])
+      (decode . encode) gp `shouldBe` Just gp
+
+    it "encodes back under the 'patterns' key" $ do
+      let gp = GrokPatterns (Map.singleton "IP" "%{IPV4}|%{IPV6}")
+      encode gp `shouldBe` "{\"patterns\":{\"IP\":\"%{IPV4}|%{IPV6}\"}}"
+
+  describe "getGrokPatterns endpoint shape" $ do
+    let req = Common.getGrokPatterns
+
+    it "GETs /_ingest/processor/grok" $ do
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_ingest", "processor", "grok"]
+
+    it "uses the GET method" $ do
+      bhRequestMethod req `shouldBe` "GET"
+
+    it "carries no request body" $ do
+      bhRequestBody req `shouldBe` Nothing
+
+    it "carries no query string" $ do
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
   -- ------------------------------------------------------------------------
   -- Live integration: round-trip through a real ES / OpenSearch cluster.
