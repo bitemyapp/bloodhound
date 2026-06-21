@@ -293,6 +293,26 @@ spec =
           source <- performBHRequest $ getDocumentSourceWith @Tweet opts testIndex (DocId "rt-src-1")
           liftIO $ source `shouldBe` Just exampleTweet
 
+    describe "documentSourceExists (HEAD /{index}/_doc/{id}/_source)" $ do
+      it "returns True when the document has a _source" $
+        withTestEnv $ do
+          _ <- insertData
+          present <- performBHRequest $ documentSourceExists testIndex (DocId "1")
+          liftIO $ present `shouldBe` True
+
+      it "returns False for a document that never existed" $
+        withTestEnv $ do
+          _ <- insertData
+          present <- performBHRequest $ documentSourceExists testIndex (DocId "bogus")
+          liftIO $ present `shouldBe` False
+
+      it "returns False after the document is deleted" $
+        withTestEnv $ do
+          _ <- insertData
+          _ <- performBHRequest $ deleteDocument testIndex (DocId "1")
+          present <- performBHRequest $ documentSourceExists testIndex (DocId "1")
+          liftIO $ present `shouldBe` False
+
     describe "ByQueryOptions URI params" $ do
       it "updateByQueryWith accepts conflicts=proceed + slices=auto" $
         withTestEnv $ do

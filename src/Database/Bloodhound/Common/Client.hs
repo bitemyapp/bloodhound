@@ -190,6 +190,7 @@ module Database.Bloodhound.Common.Client
     Slices (..),
     defaultByQueryOptions,
     documentExists,
+    documentSourceExists,
     deleteDocument,
     deleteByQuery,
     deleteByQueryWith,
@@ -1667,6 +1668,14 @@ getMultiTermVectorsByIndex indexName docIds =
 
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId
+
+-- | 'documentSourceExists' checks whether @_source@ is present for the
+-- given document, hitting @HEAD \/{index}\\/_doc\\/{id}\\/_source@.
+-- Returns 'False' on any non-2xx status (including 404); see
+-- 'Requests.documentSourceExists' for the wire-level details.
+documentSourceExists :: (MonadBH m) => IndexName -> DocId -> m Bool
+documentSourceExists indexName docId =
+  performBHRequest $ Requests.documentSourceExists indexName docId
 
 -- | 'searchAll', given a 'Search', will perform that search against all indexes
 --  on an Elasticsearch server. Try to avoid doing this if it can be helped.

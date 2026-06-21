@@ -123,6 +123,7 @@ module Database.Bloodhound.Common.Requests
     getMultiTermVectors,
     getMultiTermVectorsByIndex,
     documentExists,
+    documentSourceExists,
     deleteDocument,
     deleteByQuery,
     deleteByQueryWith,
@@ -2665,6 +2666,24 @@ getMultiTermVectorsByIndex indexName docIds =
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentExists indexName (DocId docId) =
   doesExist [unIndexName indexName, "_doc", docId]
+
+-- | 'documentSourceExists' checks whether the @_source@ field is
+-- present for a document, hitting
+-- @HEAD \/{index}\\/_doc\\/{id}\\/_source@. Returns 'True' on any 2xx
+-- response and 'False' otherwise (including 404 when the document or
+-- its source are absent). This is the source-only counterpart of
+-- 'documentExists' (which HEADs the document itself) and the
+-- existence-check counterpart of 'getDocumentSource' (which GETs the
+-- source body).
+--
+-- Like the other @*Exists@ helpers built on 'doesExist', this never
+-- throws on absence: any non-2xx status decodes to 'False'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api>,
+-- <https://docs.opensearch.org/latest/api-reference/document-apis/get-documents/>)
+documentSourceExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
+documentSourceExists indexName (DocId docId) =
+  doesExist [unIndexName indexName, "_doc", docId, "_source"]
 
 -- | Backward-compatible alias for @'dispatchSearchWith' 'defaultSearchOptions'@.
 -- Kept around so pre-existing callers (and the scroll helpers below) don't
