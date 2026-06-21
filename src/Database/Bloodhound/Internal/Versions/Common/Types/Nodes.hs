@@ -64,6 +64,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodesStats (..),
     defaultNodeInfoOptions,
     defaultNodeStatsOptions,
+    NodesUsage (..),
+    NodeUsage (..),
+    NodeUsageMetric (..),
+    renderNodeUsageMetric,
+    NodeUsageOptions (..),
+    defaultNodeUsageOptions,
     PID (..),
     PluginName (..),
     ShardResult (..),
@@ -87,6 +93,15 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     nodesClusterNameLens,
     nodesStatsListLens,
     nodesStatsClusterNameLens,
+    nodesUsageListLens,
+    nodesUsageClusterNameLens,
+    nuoMetricsLens,
+    nuoMasterTimeoutLens,
+    nodeUsageFullIdLens,
+    nodeUsageTimestampLens,
+    nodeUsageSinceLens,
+    nodeUsageRestActionsLens,
+    nodeUsageAggregationsLens,
     nioMetricsLens,
     nioMasterTimeoutLens,
     nsoMetricsLens,
@@ -406,7 +421,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Text as T
 import qualified Data.Vector as V
 import qualified Data.Versions as Versions
-import Data.Word (Word32)
+import Data.Word (Word32, Word64)
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
@@ -695,6 +710,98 @@ nsoMetricsLens = lens nsoMetrics (\x y -> x {nsoMetrics = y})
 
 nsoMasterTimeoutLens :: Lens' NodeStatsOptions (Maybe (TimeUnits, Word32))
 nsoMasterTimeoutLens = lens nsoMasterTimeout (\x y -> x {nsoMasterTimeout = y})
+
+-- | Top-level container returned by @GET /_nodes/usage@. Mirrors the
+-- shape of 'NodesInfo' \/ 'NodesStats': a list of per-node records and
+-- the cluster name. The @_nodes@ summary sub-object
+-- (total\/successful\/failed) is intentionally not modelled, matching
+-- 'NodesInfo'.
+data NodesUsage = NodesUsage
+  { nodesUsage :: [NodeUsage],
+    nodesUsageClusterName :: ClusterName
+  }
+  deriving stock (Eq, Show)
+
+nodesUsageListLens :: Lens' NodesUsage [NodeUsage]
+nodesUsageListLens = lens nodesUsage (\x y -> x {nodesUsage = y})
+
+nodesUsageClusterNameLens :: Lens' NodesUsage ClusterName
+nodesUsageClusterNameLens = lens nodesUsageClusterName (\x y -> x {nodesUsageClusterName = y})
+
+-- | Per-node usage record returned under @.nodes@ by
+-- @GET /_nodes\/{nodeIds}\/usage@. @timestamp@ and @since@ are both
+-- epoch millis; 'Maybe' because the server may omit them.
+-- @rest_actions@ maps REST action names to invocation counts.
+-- @aggregations@ maps aggregation types to a per-field-type count map.
+data NodeUsage = NodeUsage
+  { nodeUsageFullId :: FullNodeId,
+    nodeUsageTimestamp :: Maybe Word64,
+    nodeUsageSince :: Maybe Word64,
+    nodeUsageRestActions :: Map Text Int,
+    nodeUsageAggregations :: Map Text (Map Text Int)
+  }
+  deriving stock (Eq, Show)
+
+nodeUsageFullIdLens :: Lens' NodeUsage FullNodeId
+nodeUsageFullIdLens = lens nodeUsageFullId (\x y -> x {nodeUsageFullId = y})
+
+nodeUsageTimestampLens :: Lens' NodeUsage (Maybe Word64)
+nodeUsageTimestampLens = lens nodeUsageTimestamp (\x y -> x {nodeUsageTimestamp = y})
+
+nodeUsageSinceLens :: Lens' NodeUsage (Maybe Word64)
+nodeUsageSinceLens = lens nodeUsageSince (\x y -> x {nodeUsageSince = y})
+
+nodeUsageRestActionsLens :: Lens' NodeUsage (Map Text Int)
+nodeUsageRestActionsLens = lens nodeUsageRestActions (\x y -> x {nodeUsageRestActions = y})
+
+nodeUsageAggregationsLens :: Lens' NodeUsage (Map Text (Map Text Int))
+nodeUsageAggregationsLens = lens nodeUsageAggregations (\x y -> x {nodeUsageAggregations = y})
+
+-- | Metric filters accepted by @GET /_nodes\/{nodeIds}\/usage\/{metrics}@.
+-- Documented metrics are @rest_actions@ and @aggregations@; anything
+-- else (e.g. version-specific or plugin-emitted metric names) is
+-- preserved verbatim via 'OtherNodeUsageMetric'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-usage.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-info/>.
+data NodeUsageMetric
+  = NodeUsageMetricRestActions
+  | NodeUsageMetricAggregations
+  | OtherNodeUsageMetric Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'NodeUsageMetric'. Used by
+-- 'Database.Bloodhound.Common.Requests.getNodesUsageWith' to render the
+-- path segment of @GET /_nodes\/{nodeIds}\/usage\/{metrics}@.
+renderNodeUsageMetric :: NodeUsageMetric -> Text
+renderNodeUsageMetric NodeUsageMetricRestActions = "rest_actions"
+renderNodeUsageMetric NodeUsageMetricAggregations = "aggregations"
+renderNodeUsageMetric (OtherNodeUsageMetric t) = t
+
+-- | Optional parameters for @GET /_nodes/{nodes}/usage@. Same
+-- conventions as 'NodeStatsOptions'.
+data NodeUsageOptions = NodeUsageOptions
+  { nuoMetrics :: Maybe [NodeUsageMetric],
+    nuoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'NodeUsageOptions' with every field set to 'Nothing'. Renders no
+-- path or query additions, so @'getNodesUsageWith' sel 'defaultNodeUsageOptions'@
+-- emits the same URL as 'getNodesUsage'.
+defaultNodeUsageOptions :: NodeUsageOptions
+defaultNodeUsageOptions =
+  NodeUsageOptions
+    { nuoMetrics = Nothing,
+      nuoMasterTimeout = Nothing
+    }
+
+nuoMetricsLens :: Lens' NodeUsageOptions (Maybe [NodeUsageMetric])
+nuoMetricsLens = lens nuoMetrics (\x y -> x {nuoMetrics = y})
+
+nuoMasterTimeoutLens :: Lens' NodeUsageOptions (Maybe (TimeUnits, Word32))
+nuoMasterTimeoutLens = lens nuoMasterTimeout (\x y -> x {nuoMasterTimeout = y})
 
 data NodeStats = NodeStats
   { nodeStatsName :: NodeName,
@@ -1943,6 +2050,34 @@ instance FromJSON NodesStats where
         cn <- o .: "cluster_name"
         return (NodesStats stats cn)
 
+instance FromJSON NodesUsage where
+  parseJSON = withObject "NodesUsage" $ \o -> do
+    nodes <- o .: "nodes"
+    usages <-
+      forM (HM.toList nodes) $
+        \(fullNID, v) ->
+          withObject "NodeUsage" (parseNodeUsage (FullNodeId fullNID)) v
+    cn <- o .: "cluster_name"
+    return (NodesUsage usages cn)
+
+-- | Parse a single per-node object from the @.nodes@ map of a
+-- @GET /_nodes/usage@ response. @timestamp@ and @since@ are epoch
+-- millis, @rest_actions@ is a @Map Text Int@, @aggregations@ is a
+-- @Map Text (Map Text Int)@ (aggregation type → field type → count).
+parseNodeUsage :: FullNodeId -> Object -> Parser NodeUsage
+parseNodeUsage fid o =
+  NodeUsage fid
+    <$> o
+      .:? "timestamp"
+    <*> o
+      .:? "since"
+    <*> o
+      .:? "rest_actions"
+      .!= mempty
+    <*> o
+      .:? "aggregations"
+      .!= mempty
+
 instance FromJSON NodeBreakerStats where
   parseJSON = withObject "NodeBreakerStats" parse
     where
@@ -2646,6 +2781,25 @@ instance FromJSON NodeStatsMetric where
         Nothing -> fail ("Unexpected node stats metric " <> T.unpack t)
         where
           pairs = [(renderNodeStatsMetric m, m) | m <- allNodeStatsMetrics]
+
+instance ToJSON NodeUsageMetric where
+  toJSON = toJSON . renderNodeUsageMetric
+
+instance FromJSON NodeUsageMetric where
+  parseJSON = withText "NodeUsageMetric" parse
+    where
+      parse t = case lookup t pairs of
+        Just m -> return m
+        Nothing -> fail ("Unexpected node usage metric " <> T.unpack t)
+        where
+          pairs = [(renderNodeUsageMetric m, m) | m <- allNodeUsageMetrics]
+
+-- | Exhaustive list of the named 'NodeUsageMetric' constructors
+-- (excluding 'OtherNodeUsageMetric', which is open-ended). Used by
+-- 'FromJSON' to look up known wire strings; unknown strings are rejected
+-- (preserving the pre-existing semantics shared with 'NodeInfoMetric').
+allNodeUsageMetrics :: [NodeUsageMetric]
+allNodeUsageMetrics = [NodeUsageMetricRestActions, NodeUsageMetricAggregations]
 
 -- | Exhaustive list of the named 'NodeInfoMetric' constructors (excluding
 -- 'OtherNodeInfoMetric', which is open-ended). Used by 'FromJSON' to look

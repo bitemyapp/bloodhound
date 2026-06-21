@@ -324,12 +324,16 @@ module Database.Bloodhound.Common.Client
     getNodesInfoWith,
     getNodesStats,
     getNodesStatsWith,
+    getNodesUsage,
+    getNodesUsageWith,
     getNodesHotThreads,
     reloadSecureSettings,
     NodeInfoMetric (..),
     renderNodeInfoMetric,
     NodeStatsMetric (..),
     renderNodeStatsMetric,
+    NodeUsageMetric (..),
+    renderNodeUsageMetric,
 
     -- ** Cluster
     getClusterHealth,
@@ -721,6 +725,15 @@ getNodesStats sel = performBHRequest $ Requests.getNodesStats sel
 -- 'NodeStatsOptions' for the available parameters.
 getNodesStatsWith :: (MonadBH m) => NodeSelection -> NodeStatsOptions -> m NodesStats
 getNodesStatsWith sel opts = performBHRequest $ Requests.getNodesStatsWith sel opts
+
+getNodesUsage :: (MonadBH m) => NodeSelection -> m NodesUsage
+getNodesUsage sel = performBHRequest $ Requests.getNodesUsage sel
+
+-- | 'getNodesUsageWith' is the fully-parameterised form of
+-- 'getNodesUsage'. See 'Requests.getNodesUsageWith' and
+-- 'NodeUsageOptions' for the available parameters.
+getNodesUsageWith :: (MonadBH m) => NodeSelection -> NodeUsageOptions -> m NodesUsage
+getNodesUsageWith sel opts = performBHRequest $ Requests.getNodesUsageWith sel opts
 
 -- | 'getNodesHotThreads' fetches the @GET /_nodes/hot_threads@ report
 -- (high-CPU diagnostic). See 'Requests.getNodesHotThreads' for the

@@ -32,6 +32,12 @@ spec = do
         NodesStats {..} <- performBHRequest $ getNodesStats LocalNode
         liftIO $ length nodesStats `shouldBe` 1
 
+  describe "getNodesUsage" $
+    it "fetches the responding node when LocalNode is used" $
+      withTestEnv $ do
+        NodesUsage {..} <- performBHRequest $ getNodesUsage LocalNode
+        liftIO $ length nodesUsage `shouldBe` 1
+
   describe "getNodesHotThreads" $ do
     -- The hot_threads endpoint returns plain text rather than JSON, so
     -- this is a smoke test for the UTF-8 body decoder in
@@ -153,6 +159,34 @@ spec = do
       path (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [OtherNodeStatsMetric "indexing_pressure"]})
         `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]
 
+  describe "getNodesUsageWith endpoint shape" $ do
+    let path req = getRawEndpoint (bhRequestEndpoint req)
+
+    it "no metrics -> identical to getNodesUsage (LocalNode)" $
+      path (getNodesUsageWith LocalNode defaultNodeUsageOptions)
+        `shouldBe` path (getNodesUsage LocalNode)
+
+    it "no metrics -> identical to getNodesUsage (AllNodes)" $
+      path (getNodesUsageWith AllNodes defaultNodeUsageOptions)
+        `shouldBe` path (getNodesUsage AllNodes)
+
+    it "LocalNode + [RestActions] -> /_nodes/_local/usage/rest_actions" $
+      path (getNodesUsageWith LocalNode defaultNodeUsageOptions {nuoMetrics = Just [NodeUsageMetricRestActions]})
+        `shouldBe` ["_nodes", "_local", "usage", "rest_actions"]
+
+    it "AllNodes no metrics -> /_nodes/_all/usage" $
+      path (getNodesUsageWith AllNodes defaultNodeUsageOptions)
+        `shouldBe` ["_nodes", "_all", "usage"]
+
+    it "NodeList + [RestActions] -> /_nodes/{sel}/usage/rest_actions" $
+      let sel = NodeList (NodeByName (NodeName "n1") :| [NodeByFullNodeId (FullNodeId "abc")])
+       in path (getNodesUsageWith sel defaultNodeUsageOptions {nuoMetrics = Just [NodeUsageMetricRestActions]})
+            `shouldBe` ["_nodes", "n1,abc", "usage", "rest_actions"]
+
+    it "OtherNodeUsageMetric renders verbatim" $
+      path (getNodesUsageWith LocalNode defaultNodeUsageOptions {nuoMetrics = Just [OtherNodeUsageMetric "custom_metric"]})
+        `shouldBe` ["_nodes", "_local", "usage", "custom_metric"]
+
   -- Endpoint-shape tests for 'reloadSecureSettings'. Pure (no live ES)
   -- — they pin the HTTP method, URL path, query string and body so the
   -- wire format cannot drift silently. Mirrors the precedent set by
@@ -210,6 +244,15 @@ spec = do
       decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeStatsMetric)
 
     mapM_ roundTripStats allNodeStatsMetricsForRoundTrip
+
+  describe "NodeUsageMetric JSON" $ do
+    it "renders NodeUsageMetricRestActions as \"rest_actions\"" $
+      encode NodeUsageMetricRestActions `shouldBe` "\"rest_actions\""
+
+    it "rejects unknown metrics" $
+      decode "\"bogus\"" `shouldBe` (Nothing :: Maybe NodeUsageMetric)
+
+    mapM_ roundTripUsage allNodeUsageMetricsForRoundTrip
   where
     roundTripInfo m =
       it ("round-trips " <> show m) $
@@ -217,6 +260,9 @@ spec = do
     roundTripStats m =
       it ("round-trips " <> show m) $
         decode (encode m) `shouldBe` (Just m :: Maybe NodeStatsMetric)
+    roundTripUsage m =
+      it ("round-trips " <> show m) $
+        decode (encode m) `shouldBe` (Just m :: Maybe NodeUsageMetric)
     -- Exhaustive lists of the named constructors (excluding the open-ended
     -- 'Other*Metric Text' escape hatches). Replaces the previous
     -- @[minBound .. maxBound]@ enumeration, which stopped being derivable
@@ -255,6 +301,10 @@ spec = do
         NodeStatsMetricScriptCache,
         NodeStatsMetricIndexingPressure,
         NodeStatsMetricCgroup
+      ]
+    allNodeUsageMetricsForRoundTrip =
+      [ NodeUsageMetricRestActions,
+        NodeUsageMetricAggregations
       ]
 
 -- | Extract the top-level keys of the first (and typically only) entry

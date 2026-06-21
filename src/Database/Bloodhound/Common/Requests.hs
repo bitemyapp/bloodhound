@@ -238,6 +238,8 @@ module Database.Bloodhound.Common.Requests
     getNodesInfoWith,
     getNodesStats,
     getNodesStatsWith,
+    getNodesUsage,
+    getNodesUsageWith,
     getNodesHotThreads,
     reloadSecureSettings,
 
@@ -761,6 +763,38 @@ getNodesStatsWith sel opts =
     queries =
       catMaybes
         [ ("master_timeout",) . Just . renderDuration <$> nsoMasterTimeout opts
+        ]
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+getNodesUsage :: NodeSelection -> BHRequest StatusDependant NodesUsage
+getNodesUsage sel = getNodesUsageWith sel defaultNodeUsageOptions
+
+-- | 'getNodesUsageWith' is the fully-parameterised form of
+-- 'getNodesUsage'. 'NodeUsageOptions' carries the @/{metrics}@ path
+-- segment and the @master_timeout@ query parameter.
+--
+-- Passing 'defaultNodeUsageOptions' yields a request byte-for-byte
+-- identical to 'getNodesUsage'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-usage.html>)
+getNodesUsageWith ::
+  NodeSelection ->
+  NodeUsageOptions ->
+  BHRequest StatusDependant NodesUsage
+getNodesUsageWith sel opts =
+  get $ mkEndpoint endpointParts `withQueries` queries
+  where
+    endpointParts =
+      ["_nodes", selectionSeg, "usage"]
+        <> case nuoMetrics opts of
+          Just ms
+            | not (null ms) ->
+                [T.intercalate "," (renderNodeUsageMetric <$> ms)]
+          _ -> []
+    selectionSeg = nodeSelectionSeg sel
+    queries =
+      catMaybes
+        [ ("master_timeout",) . Just . renderDuration <$> nuoMasterTimeout opts
         ]
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
