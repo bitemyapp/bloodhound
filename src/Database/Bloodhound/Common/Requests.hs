@@ -223,6 +223,7 @@ module Database.Bloodhound.Common.Requests
     getNodesStats,
     getNodesStatsWith,
     getNodesHotThreads,
+    reloadSecureSettings,
 
     -- ** Cluster
     getClusterHealth,
@@ -780,6 +781,34 @@ getNodesHotThreads mSel mThreadCount =
       catMaybes
         [ ("threads",) . Just . showText . threadCount <$> mThreadCount
         ]
+
+-- | 'reloadSecureSettings' reloads keystore-backed secure settings on
+-- the selected nodes without a restart. Maps to
+-- @POST /_nodes/reload_secure_settings@ (cluster-wide when @Nothing@)
+-- or @POST /_nodes/{seg}/reload_secure_settings@ scoped to a
+-- 'NodeSelection' when @Just@. Returns 'Acknowledged' on success.
+--
+-- * @Nothing@              → @POST /_nodes/reload_secure_settings@
+-- * @Just 'LocalNode'@     → @POST /_nodes/_local/reload_secure_settings@
+-- * @Just 'AllNodes'@      → @POST /_nodes/_all/reload_secure_settings@
+-- * @Just ('NodeList' ...)@ → @POST /_nodes/{csv}/reload_secure_settings@
+--
+-- The request always carries an empty body. ES optionally accepts a
+-- @secure_settings@ object for keystore re-encryption; that variant is
+-- not exposed here. Callers who need it should file a follow-up.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-reload-secure.html>
+-- (or the OpenSearch equivalent).
+reloadSecureSettings ::
+  Maybe NodeSelection ->
+  BHRequest StatusDependant Acknowledged
+reloadSecureSettings mSel =
+  post endpoint emptyBody
+  where
+    endpoint = case mSel of
+      Nothing -> ["_nodes", "reload_secure_settings"]
+      Just sel -> ["_nodes", nodeSelectionSeg sel, "reload_secure_settings"]
 
 getClusterHealth :: BHRequest StatusDependant ClusterHealth
 getClusterHealth = getClusterHealthWith defaultClusterHealthOptions

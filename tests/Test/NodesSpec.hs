@@ -153,6 +153,40 @@ spec = do
       path (getNodesStatsWith LocalNode [OtherNodeStatsMetric "indexing_pressure"])
         `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]
 
+  -- Endpoint-shape tests for 'reloadSecureSettings'. Pure (no live ES)
+  -- — they pin the HTTP method, URL path, query string and body so the
+  -- wire format cannot drift silently. Mirrors the precedent set by
+  -- @startILM@\/@stopILM@ in @Test/ILMSpec.hs@ and @cleanupSnapshotRepo@
+  -- in @Test/SnapshotsSpec.hs@.
+  describe "reloadSecureSettings endpoint shape" $ do
+    let mkReq = reloadSecureSettings
+        assertShape req expectedPath = do
+          bhRequestMethod req `shouldBe` "POST"
+          getRawEndpoint (bhRequestEndpoint req) `shouldBe` expectedPath
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+          bhRequestBody req `shouldBe` Just ""
+
+    it "Nothing -> POST /_nodes/reload_secure_settings, empty body, no queries" $
+      assertShape (mkReq Nothing) ["_nodes", "reload_secure_settings"]
+
+    it "Just LocalNode -> POST /_nodes/_local/reload_secure_settings" $
+      assertShape (mkReq (Just LocalNode)) ["_nodes", "_local", "reload_secure_settings"]
+
+    it "Just AllNodes -> POST /_nodes/_all/reload_secure_settings" $
+      assertShape (mkReq (Just AllNodes)) ["_nodes", "_all", "reload_secure_settings"]
+
+    it "Just (NodeList ...) renders selectors comma-joined" $ do
+      let sel = NodeList (NodeByName (NodeName "n1") :| [NodeByFullNodeId (FullNodeId "abc")])
+      assertShape (mkReq (Just sel)) ["_nodes", "n1,abc", "reload_secure_settings"]
+
+    it "Just (NodeList NodeByAttribute ...) renders key:value" $ do
+      let sel = NodeList (NodeByAttribute (NodeAttrName "rack") "r1" :| [])
+      assertShape (mkReq (Just sel)) ["_nodes", "rack:r1", "reload_secure_settings"]
+
+    it "Just (NodeList NodeByHost ...) renders host verbatim" $ do
+      let sel = NodeList (NodeByHost (Server "10.0.0.1") :| [])
+      assertShape (mkReq (Just sel)) ["_nodes", "10.0.0.1", "reload_secure_settings"]
+
   describe "NodeInfoMetric JSON" $ do
     it "renders NodeInfoMetricJVM as \"jvm\"" $
       encode NodeInfoMetricJVM `shouldBe` "\"jvm\""

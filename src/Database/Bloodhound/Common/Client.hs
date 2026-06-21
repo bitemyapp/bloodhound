@@ -300,6 +300,7 @@ module Database.Bloodhound.Common.Client
     getNodesStats,
     getNodesStatsWith,
     getNodesHotThreads,
+    reloadSecureSettings,
     NodeInfoMetric (..),
     renderNodeInfoMetric,
     NodeStatsMetric (..),
@@ -694,6 +695,14 @@ getNodesStatsWith sel metrics = performBHRequest $ Requests.getNodesStatsWith se
 -- parameters.
 getNodesHotThreads :: (MonadBH m) => Maybe NodeSelector -> Maybe ThreadCount -> m Text
 getNodesHotThreads mSel mThreadCount = performBHRequest $ Requests.getNodesHotThreads mSel mThreadCount
+
+-- | 'reloadSecureSettings' reloads keystore-backed secure settings on
+-- the selected nodes without a restart. Pass @Nothing@ for cluster-wide
+-- reload, or @Just sel@ to scope to a 'NodeSelection'. See
+-- 'Requests.reloadSecureSettings' for the URL rendering of each
+-- selection form.
+reloadSecureSettings :: (MonadBH m) => Maybe NodeSelection -> m Acknowledged
+reloadSecureSettings mSel = performBHRequest $ Requests.reloadSecureSettings mSel
 
 getClusterHealth :: (MonadBH m) => m ClusterHealth
 getClusterHealth = performBHRequest Requests.getClusterHealth
