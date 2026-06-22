@@ -79,6 +79,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
       Database.Bloodhound.Internal.Versions.Common.Types.Ingest
       Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
+      Database.Bloodhound.Internal.Versions.Common.Types.Migration
       Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
       Database.Bloodhound.Internal.Versions.Common.Types.Nodes
       Database.Bloodhound.Internal.Versions.Common.Types.PendingTask
@@ -239,6 +240,7 @@ test-suite bloodhound-tests
       Test.ClusterRemoteInfoSpec
       Test.MLStatsSpec
       Test.MLModelSpec
+      Test.MigrationSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.MultiSearchTemplateSpec

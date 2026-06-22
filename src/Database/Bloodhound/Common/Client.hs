@@ -473,6 +473,18 @@ module Database.Bloodhound.Common.Client
     SLMOperationMode (..),
     SLMStatus (..),
 
+    -- ** Migration
+    getMigrationDeprecations,
+    getSystemFeatures,
+    upgradeSystemFeatures,
+    DeprecationLevel (..),
+    Deprecation (..),
+    MigrationDeprecations (..),
+    FeatureMigrationStatus (..),
+    FeatureUpgradeIndex (..),
+    FeatureUpgradeInfo (..),
+    FeatureUpgradeStatus (..),
+
     -- ** Ingest Pipelines
     putIngestPipeline,
     getIngestPipeline,
@@ -2950,6 +2962,41 @@ getSLMStatus = performBHRequest Requests.getSLMStatus
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
 stopSLM :: (MonadBH m) => m Acknowledged
 stopSLM = performBHRequest Requests.stopSLM
+
+-- | 'getMigrationDeprecations' lists the deprecation warnings that would
+-- affect a major-version upgrade.
+--
+-- * @'Nothing'@  → @GET /_migration/deprecations@ scans every index,
+--   data stream, template, ILM policy and cluster\/node\/ML setting.
+-- * @'Just' ix@ → @GET /{ix}/_migration/deprecations@ restricts the
+--   @index_settings@ section to the supplied index.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-deprecation.html>.
+getMigrationDeprecations ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  m MigrationDeprecations
+getMigrationDeprecations = performBHRequest . Requests.getMigrationDeprecations
+
+-- | 'getSystemFeatures' reports the migration status of every ES
+-- feature that stores versioned configuration. Maps to
+-- @GET /_migration/system_features@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+getSystemFeatures :: (MonadBH m) => m FeatureUpgradeStatus
+getSystemFeatures = performBHRequest Requests.getSystemFeatures
+
+-- | 'upgradeSystemFeatures' kicks off the feature upgrade. Maps to
+-- @POST /_migration/system_features@ and returns 'Acknowledged' on
+-- success. The upgrade runs in the background; poll 'getSystemFeatures'
+-- to observe progress. Mutates cluster state — call deliberately.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+upgradeSystemFeatures :: (MonadBH m) => m Acknowledged
+upgradeSystemFeatures = performBHRequest Requests.upgradeSystemFeatures
 
 -- | 'deleteAsyncSearch' deletes an async search result and its context by id.
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.

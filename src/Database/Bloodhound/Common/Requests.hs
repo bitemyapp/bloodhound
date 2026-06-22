@@ -338,6 +338,11 @@ module Database.Bloodhound.Common.Requests
     getSLMStatus,
     stopSLM,
 
+    -- ** Migration
+    getMigrationDeprecations,
+    getSystemFeatures,
+    upgradeSystemFeatures,
+
     -- ** Ingest Pipelines
     putIngestPipeline,
     getIngestPipeline,
@@ -5156,6 +5161,71 @@ getSLMStatus = get ["_slm", "status"]
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
 stopSLM :: BHRequest StatusDependant Acknowledged
 stopSLM = post ["_slm", "stop"] emptyBody
+
+-- --------------------------------------------------------------------------
+-- Migration
+------------------------------------------------------------------------------
+
+-- $migration
+--
+-- /Migration Assistance/ is the Elasticsearch-native tooling for planning
+-- and executing major-version upgrades. Available on Elasticsearch 6.1
+-- and later (deprecations) / 7.16 and later (system_features), so every
+-- request lives in the Common layer and is re-exported by every ES
+-- client module. The full surface is covered:
+--
+-- * @GET /_migration/deprecations@ (and @GET /{index}/_migration/deprecations@)
+--   — list deprecations affecting the next upgrade ('getMigrationDeprecations').
+-- * @GET /_migration/system_features@ — check feature upgrade status
+--   ('getSystemFeatures').
+-- * @POST /_migration/system_features@ — trigger the feature upgrade
+--   ('upgradeSystemFeatures').
+
+-- | 'getMigrationDeprecations' lists the deprecation warnings that would
+-- affect a major-version upgrade.
+--
+-- * @'Nothing'@  → @GET /_migration/deprecations@ scans every index,
+--   data stream, template, ILM policy and cluster\/node\/ML setting.
+-- * @'Just' ix@ → @GET /{ix}/_migration/deprecations@ restricts the
+--   @index_settings@ section to the supplied index (or index pattern).
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the
+-- request builder lives in the Common layer and is re-exported by every
+-- ES client module.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-deprecation.html>.
+getMigrationDeprecations ::
+  Maybe IndexName ->
+  BHRequest StatusDependant MigrationDeprecations
+getMigrationDeprecations mIndex =
+  get endpoint
+  where
+    endpoint = case mIndex of
+      Nothing -> ["_migration", "deprecations"]
+      Just ix -> [unIndexName ix, "_migration", "deprecations"]
+
+-- | 'getSystemFeatures' reports the migration status of every ES
+-- feature that stores versioned configuration (async_search, enrich,
+-- fleet, machine_learning, security, ...). Maps to
+-- @GET /_migration/system_features@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+getSystemFeatures ::
+  BHRequest StatusDependant FeatureUpgradeStatus
+getSystemFeatures = get ["_migration", "system_features"]
+
+-- | 'upgradeSystemFeatures' kicks off the feature upgrade. Maps to
+-- @POST /_migration/system_features@ and returns 'Acknowledged' on
+-- success. The upgrade runs in the background; poll
+-- 'getSystemFeatures' to observe progress. Mutates cluster state —
+-- call deliberately.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+upgradeSystemFeatures :: BHRequest StatusDependant Acknowledged
+upgradeSystemFeatures = post ["_migration", "system_features"] emptyBody
 
 -- --------------------------------------------------------------------------
 -- Ingest Pipelines
