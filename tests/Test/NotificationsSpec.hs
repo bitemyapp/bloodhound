@@ -1047,8 +1047,22 @@ spec = describe "Notifications plugin" $ do
               \  ]\
               \}" ::
               Maybe GetNotificationChannelsResponse
-      length (getNotificationChannelsResponseChannelList decoded) `shouldBe` 2
+      let channels = getNotificationChannelsResponseChannelList decoded
+      length channels `shouldBe` 2
       getNotificationChannelsResponseTotalHits decoded `shouldBe` 2
+      -- Per-field assertions on each channel so a regression in
+      -- individual field parsing surfaces here, not just a count
+      -- mismatch.
+      let [c1, c2] = channels
+      channelConfigId c1 `shouldBe` "sample-id"
+      channelName c1 `shouldBe` "Sample Slack Channel"
+      channelDescription c1 `shouldBe` Just "This is a Slack channel"
+      channelConfigType c1 `shouldBe` NotificationConfigTypeSlack
+      channelIsEnabled c1 `shouldBe` True
+      channelConfigId c2 `shouldBe` "sample-id2"
+      channelName c2 `shouldBe` "Test chime channel"
+      channelConfigType c2 `shouldBe` NotificationConfigTypeChime
+      channelIsEnabled c2 `shouldBe` True
 
   describe "getNotificationChannels endpoint shape (OpenSearch 3)" $ do
     it "GETs /_plugins/_notifications/channels with no query by default" $ do
@@ -1156,28 +1170,36 @@ spec = describe "Notifications plugin" $ do
           )
           (void $ OS3Client.deleteNotificationConfig configId)
           $ do
-            configsFound <-
+            configsResult <-
               waitFor $
                 do
                   configsResp <- OS3Client.getNotificationConfigs
                   pure $ case configsResp of
                     Right configs ->
-                      configId `elem` map notificationConfigEntryConfigId configs
-                    Left _ -> False
+                      Right (configId `elem` map notificationConfigEntryConfigId configs)
+                    Left e -> Left e
             liftIO $
-              unless configsFound $
-                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
-            channelsFound <-
+              case configsResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
+                Left e ->
+                  expectationFailure ("getNotificationConfigs failed during polling: " <> show e)
+            channelsResult <-
               waitFor $
                 do
                   channelsResp <- OS3Client.getNotificationChannels
                   pure $ case channelsResp of
                     Right channels ->
-                      configId `elem` map channelConfigId channels
-                    Left _ -> False
+                      Right (configId `elem` map channelConfigId channels)
+                    Left e -> Left e
             liftIO $
-              unless channelsFound $
-                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+              case channelsResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+                Left e ->
+                  expectationFailure ("getNotificationChannels failed during polling: " <> show e)
 
     os2It <- runIO os2OnlyIT
     os2It "create -> list configs -> list channels -> delete (OpenSearch 2)" $
@@ -1194,43 +1216,54 @@ spec = describe "Notifications plugin" $ do
           )
           (void $ OS2Client.deleteNotificationConfig configId)
           $ do
-            configsFound <-
+            configsResult <-
               waitFor $
                 do
                   configsResp <- OS2Client.getNotificationConfigs
                   pure $ case configsResp of
                     Right configs ->
-                      configId `elem` map OS2Types.notificationConfigEntryConfigId configs
-                    Left _ -> False
+                      Right (configId `elem` map OS2Types.notificationConfigEntryConfigId configs)
+                    Left e -> Left e
             liftIO $
-              unless configsFound $
-                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
-            channelsFound <-
+              case configsResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
+                Left e ->
+                  expectationFailure ("getNotificationConfigs failed during polling: " <> show e)
+            channelsResult <-
               waitFor $
                 do
                   channelsResp <- OS2Client.getNotificationChannels
                   pure $ case channelsResp of
                     Right channels ->
-                      configId `elem` map OS2Types.channelConfigId channels
-                    Left _ -> False
+                      Right (configId `elem` map OS2Types.channelConfigId channels)
+                    Left e -> Left e
             liftIO $
-              unless channelsFound $
-                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+              case channelsResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+                Left e ->
+                  expectationFailure ("getNotificationChannels failed during polling: " <> show e)
 
--- | Poll a monadic boolean check at 0.5s intervals until it returns
--- 'True' or 10 attempts (5s total) have elapsed. Used to absorb the
--- Notifications plugin's ~1-2s system-index refresh delay on OS2.
--- Returns the final boolean so the caller can fail with a diagnostic.
-waitFor :: (MonadIO m) => m Bool -> m Bool
+-- | Poll a query at 0.5s intervals until it returns @'Right' 'True'@ or
+-- 10 attempts (5s total) elapse. Returns the last result so the caller
+-- can fail with the actual server error rather than a misleading
+-- \"not found\": a @'Left' e@ surfaces the 'EsError', a @'Right'
+-- 'False'@ means the polling exhausted without the predicate ever
+-- holding. Used to absorb the Notifications plugin's ~1-2s system-index
+-- refresh delay on OS2.
+waitFor :: (MonadIO m) => m (Either EsError Bool) -> m (Either EsError Bool)
 waitFor check = go (0 :: Int)
   where
-    go n
-      | n >= 10 = pure False
-      | otherwise = do
-          ok <- check
-          if ok
-            then pure True
-            else do
+    go n = do
+      result <- check
+      case result of
+        Right True -> pure result
+        _
+          | n >= 9 -> pure result
+          | otherwise -> do
               liftIO $ threadDelay 500000
               go (n + 1)
 
