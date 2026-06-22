@@ -59,6 +59,124 @@ spec = do
         report <- performBHRequest $ getNodesHotThreads (Just (NodeByName targetNodeName)) Nothing
         liftIO $ (not $ T.null report) `shouldBe` True
 
+    -- Backend-agnostic live smoke test for the new URI parameters.
+    -- 'snapshots' and 'ignore_idle_threads' are accepted by both ES and
+    -- OpenSearch, so they are safe to exercise against whatever backend
+    -- is up. (The 'type' parameter is also universal, but is covered by
+    -- the pure endpoint-shape tests below.)
+    it "getNodesHotThreadsWith honours snapshots and ignore_idle_threads" $
+      withTestEnv $ do
+        let opts = defaultHotThreadsOptions {htoSnapshots = Just 1, htoIgnoreIdleThreads = Just False}
+        report <- performBHRequest $ getNodesHotThreadsWith Nothing opts
+        liftIO $ (not $ T.null report) `shouldBe` True
+
+    -- The hot-threads kind is named @type@ on every backend (the
+    -- historical @doc_type@ is rejected with HTTP 400). This live test
+    -- pins that the emitted @type=cpu@ request is accepted by the server.
+    it "getNodesHotThreadsWith honours type (the universally accepted kind param)" $
+      withTestEnv $ do
+        let opts = defaultHotThreadsOptions {htoDocType = Just HotThreadsDocTypeCPU}
+        report <- performBHRequest $ getNodesHotThreadsWith Nothing opts
+        liftIO $ (not $ T.null report) `shouldBe` True
+
+  -- Endpoint-shape tests for the fully-parameterised variant. Pure (no
+  -- live ES) — they pin the URL path and query string so the wire format
+  -- cannot drift silently. Mirrors the precedent set by
+  -- @getNodesInfoWith endpoint shape@ above.
+  describe "getNodesHotThreadsWith endpoint shape" $ do
+    let path req = getRawEndpoint (bhRequestEndpoint req)
+        queries req = getRawEndpointQueries (bhRequestEndpoint req)
+
+    it "default options -> identical to legacy getNodesHotThreads Nothing Nothing" $
+      path (getNodesHotThreadsWith Nothing defaultHotThreadsOptions)
+        `shouldBe` path (getNodesHotThreads Nothing Nothing)
+
+    it "default options -> no query string" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions) `shouldBe` []
+
+    it "threads preserved via legacy delegation (Just 1)" $
+      path (getNodesHotThreads Nothing (Just (ThreadCount 1)))
+        `shouldBe` path (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoThreads = Just (ThreadCount 1)})
+
+    it "Just selector renders /_nodes/{seg}/hot_threads" $
+      path (getNodesHotThreadsWith (Just (NodeByName (NodeName "n1"))) defaultHotThreadsOptions)
+        `shouldBe` ["_nodes", "n1", "hot_threads"]
+
+    it "interval renders as {n}{unit}" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoInterval = Just (TimeUnitMilliseconds, 500)})
+        `shouldBe` [("interval", Just "500ms")]
+
+    it "snapshots renders the bare integer" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoSnapshots = Just 5})
+        `shouldBe` [("snapshots", Just "5")]
+
+    it "type emitted under the type key only (no doc_type)" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoDocType = Just HotThreadsDocTypeCPU})
+        `shouldBe` [("type", Just "cpu")]
+
+    it "ignore_idle_threads renders as lowercase bool" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoIgnoreIdleThreads = Just False})
+        `shouldBe` [("ignore_idle_threads", Just "false")]
+
+    it "master_timeout renders as {n}{unit}" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoMasterTimeout = Just (TimeUnitSeconds, 5)})
+        `shouldBe` [("master_timeout", Just "5s")]
+
+    it "timeout renders as {n}{unit}" $
+      queries (getNodesHotThreadsWith Nothing defaultHotThreadsOptions {htoTimeout = Just (TimeUnitSeconds, 10)})
+        `shouldBe` [("timeout", Just "10s")]
+
+    it "all params together render in field order" $
+      let opts =
+            defaultHotThreadsOptions
+              { htoThreads = Just (ThreadCount 1),
+                htoInterval = Just (TimeUnitMilliseconds, 500),
+                htoSnapshots = Just 5,
+                htoDocType = Just HotThreadsDocTypeWait,
+                htoIgnoreIdleThreads = Just True,
+                htoMasterTimeout = Just (TimeUnitSeconds, 5),
+                htoTimeout = Just (TimeUnitSeconds, 10)
+              }
+       in queries (getNodesHotThreadsWith Nothing opts)
+            `shouldBe` [ ("threads", Just "1"),
+                         ("interval", Just "500ms"),
+                         ("snapshots", Just "5"),
+                         ("type", Just "wait"),
+                         ("ignore_idle_threads", Just "true"),
+                         ("master_timeout", Just "5s"),
+                         ("timeout", Just "10s")
+                       ]
+
+  describe "HotThreadsDocType JSON" $ do
+    it "renders HotThreadsDocTypeCPU as \"cpu\"" $
+      encode HotThreadsDocTypeCPU `shouldBe` "\"cpu\""
+
+    it "renders HotThreadsDocTypeWait as \"wait\"" $
+      encode HotThreadsDocTypeWait `shouldBe` "\"wait\""
+
+    it "renders HotThreadsDocTypeBlock as \"block\"" $
+      encode HotThreadsDocTypeBlock `shouldBe` "\"block\""
+
+    it "parses \"cpu\" as HotThreadsDocTypeCPU" $
+      decode "\"cpu\"" `shouldBe` Just HotThreadsDocTypeCPU
+
+    it "parses \"wait\" as HotThreadsDocTypeWait" $
+      decode "\"wait\"" `shouldBe` Just HotThreadsDocTypeWait
+
+    it "parses \"block\" as HotThreadsDocTypeBlock" $
+      decode "\"block\"" `shouldBe` Just HotThreadsDocTypeBlock
+
+    it "round-trips every named constructor" $ do
+      decode (encode HotThreadsDocTypeCPU) `shouldBe` Just HotThreadsDocTypeCPU
+      decode (encode HotThreadsDocTypeWait) `shouldBe` Just HotThreadsDocTypeWait
+      decode (encode HotThreadsDocTypeBlock) `shouldBe` Just HotThreadsDocTypeBlock
+
+    it "rejects unknown strings (reject-unknown convention, matches NodeInfoMetric)" $
+      decode "\"future_kind\"" `shouldBe` (Nothing :: Maybe HotThreadsDocType)
+
+    it "encodes the Other escape hatch verbatim (Haskell-only, not decodable)" $
+      encode (OtherHotThreadsDocType "future_kind") `shouldBe` "\"future_kind\""
+
   describe "ThreadPoolType FromJSON" $ do
     it "parses \"resizable\" as ThreadPoolResizable" $
       decode "\"resizable\"" `shouldBe` Just ThreadPoolResizable

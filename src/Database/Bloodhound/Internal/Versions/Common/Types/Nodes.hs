@@ -13,6 +13,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     EsUsername (..),
     FullNodeId (..),
     HealthStatus (..),
+    HotThreadsDocType (..),
+    renderHotThreadsDocType,
+    HotThreadsOptions (..),
     IndexedDocument (..),
     InitialShardCount (..),
     JVMBufferPoolStats (..),
@@ -64,6 +67,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodesStats (..),
     defaultNodeInfoOptions,
     defaultNodeStatsOptions,
+    defaultHotThreadsOptions,
     NodesUsage (..),
     NodeUsage (..),
     NodeUsageMetric (..),
@@ -106,6 +110,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     nioMasterTimeoutLens,
     nsoMetricsLens,
     nsoMasterTimeoutLens,
+    htoThreadsLens,
+    htoIntervalLens,
+    htoSnapshotsLens,
+    htoDocTypeLens,
+    htoIgnoreIdleThreadsLens,
+    htoMasterTimeoutLens,
+    htoTimeoutLens,
     nodeStatsNameLens,
     nodeStatsFullIdLens,
     nodeStatsBreakersStatsLens,
@@ -480,6 +491,128 @@ data NodeSelector
 -- validation should add a smart constructor at the call site.
 newtype ThreadCount = ThreadCount {threadCount :: Int}
   deriving newtype (Eq, Ord, Show, ToJSON, FromJSON)
+
+-- | Kind of hot threads to report for the @GET /_nodes/hot_threads@
+-- endpoint. Maps to the @type@ URI parameter, accepted by both ES and
+-- OpenSearch (the historical name @doc_type@ is not recognised by the
+-- server). Documented values are @cpu@ (default), @wait@ and @block@;
+-- anything else is preserved verbatim via 'OtherHotThreadsDocType'
+-- (which only flows through 'ToJSON' / 'renderHotThreadsDocType' —
+-- 'FromJSON' rejects unknown strings, matching 'NodeInfoMetric').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-hot-threads/>.
+data HotThreadsDocType
+  = HotThreadsDocTypeCPU
+  | HotThreadsDocTypeWait
+  | HotThreadsDocTypeBlock
+  | OtherHotThreadsDocType Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'HotThreadsDocType'. @cpu@ / @wait@ / @block@
+-- render to their lowercase names; 'OtherHotThreadsDocType' renders the
+-- wrapped 'Text' verbatim.
+renderHotThreadsDocType :: HotThreadsDocType -> Text
+renderHotThreadsDocType HotThreadsDocTypeCPU = "cpu"
+renderHotThreadsDocType HotThreadsDocTypeWait = "wait"
+renderHotThreadsDocType HotThreadsDocTypeBlock = "block"
+renderHotThreadsDocType (OtherHotThreadsDocType t) = t
+
+instance ToJSON HotThreadsDocType where
+  toJSON = String . renderHotThreadsDocType
+
+instance FromJSON HotThreadsDocType where
+  parseJSON = withText "HotThreadsDocType" parse
+    where
+      parse t = case lookup t pairs of
+        Just d -> return d
+        Nothing -> fail ("Unexpected hot threads doc type " <> T.unpack t)
+        where
+          pairs = [(renderHotThreadsDocType d, d) | d <- allHotThreadsDocTypes]
+
+-- | Exhaustive list of the named 'HotThreadsDocType' constructors
+-- (excluding 'OtherHotThreadsDocType', which is open-ended). Used by
+-- 'FromJSON' to look up known wire strings; unknown strings are rejected
+-- (preserving the semantics shared with 'NodeInfoMetric').
+allHotThreadsDocTypes :: [HotThreadsDocType]
+allHotThreadsDocTypes =
+  [ HotThreadsDocTypeCPU,
+    HotThreadsDocTypeWait,
+    HotThreadsDocTypeBlock
+  ]
+
+-- | Optional URI parameters for the @GET /_nodes/hot_threads@ endpoint,
+-- consumed by
+-- 'Database.Bloodhound.Common.Requests.getNodesHotThreadsWith'. Every
+-- field is optional so that 'defaultHotThreadsOptions' renders to no
+-- parameters at all — byte-for-byte identical to the legacy
+-- 'Database.Bloodhound.Common.Requests.getNodesHotThreads' called with
+-- @Nothing@ thread count.
+--
+-- Durations are modelled as a @(unit, magnitude)@ pair, matching the
+-- @time-units@ grammar shared with 'NodeInfoOptions' (e.g.
+-- @('TimeUnitMilliseconds', 500)@ renders as @500ms@).
+--
+-- Fields:
+--
+-- * @htoThreads@ -> @threads@ (see 'ThreadCount', default 3 server-side).
+-- * @htoInterval@ -> @interval@ (sampling interval, default @500ms@).
+-- * @htoSnapshots@ -> @snapshots@ (number of stack trace samples, default 10).
+-- * @htoDocType@ -> @type@ (accepted by both ES and OpenSearch; the
+--   historical @doc_type@ name is not recognised by the server).
+-- * @htoIgnoreIdleThreads@ -> @ignore_idle_threads@ (default @true@).
+-- * @htoMasterTimeout@ -> @master_timeout@ (deprecated ES alias of
+--   @cluster_manager_timeout@; OS-specific naming is tracked separately
+--   under param-completion).
+-- * @htoTimeout@ -> @timeout@ (operation timeout).
+data HotThreadsOptions = HotThreadsOptions
+  { htoThreads :: Maybe ThreadCount,
+    htoInterval :: Maybe (TimeUnits, Word32),
+    htoSnapshots :: Maybe Word32,
+    htoDocType :: Maybe HotThreadsDocType,
+    htoIgnoreIdleThreads :: Maybe Bool,
+    htoMasterTimeout :: Maybe (TimeUnits, Word32),
+    htoTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'HotThreadsOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'getNodesHotThreadsWith' sel 'defaultHotThreadsOptions'@
+-- emits a request identical to 'getNodesHotThreads' called with
+-- @Nothing@ thread count.
+defaultHotThreadsOptions :: HotThreadsOptions
+defaultHotThreadsOptions =
+  HotThreadsOptions
+    { htoThreads = Nothing,
+      htoInterval = Nothing,
+      htoSnapshots = Nothing,
+      htoDocType = Nothing,
+      htoIgnoreIdleThreads = Nothing,
+      htoMasterTimeout = Nothing,
+      htoTimeout = Nothing
+    }
+
+htoThreadsLens :: Lens' HotThreadsOptions (Maybe ThreadCount)
+htoThreadsLens = lens htoThreads (\x y -> x {htoThreads = y})
+
+htoIntervalLens :: Lens' HotThreadsOptions (Maybe (TimeUnits, Word32))
+htoIntervalLens = lens htoInterval (\x y -> x {htoInterval = y})
+
+htoSnapshotsLens :: Lens' HotThreadsOptions (Maybe Word32)
+htoSnapshotsLens = lens htoSnapshots (\x y -> x {htoSnapshots = y})
+
+htoDocTypeLens :: Lens' HotThreadsOptions (Maybe HotThreadsDocType)
+htoDocTypeLens = lens htoDocType (\x y -> x {htoDocType = y})
+
+htoIgnoreIdleThreadsLens :: Lens' HotThreadsOptions (Maybe Bool)
+htoIgnoreIdleThreadsLens = lens htoIgnoreIdleThreads (\x y -> x {htoIgnoreIdleThreads = y})
+
+htoMasterTimeoutLens :: Lens' HotThreadsOptions (Maybe (TimeUnits, Word32))
+htoMasterTimeoutLens = lens htoMasterTimeout (\x y -> x {htoMasterTimeout = y})
+
+htoTimeoutLens :: Lens' HotThreadsOptions (Maybe (TimeUnits, Word32))
+htoTimeoutLens = lens htoTimeout (\x y -> x {htoTimeout = y})
 
 -- | Metric filters accepted by @GET /_nodes\/{nodeIds}\/{metrics}@ —
 -- the @/_nodes@ /info/ endpoint, distinct from 'NodeStatsMetric' which

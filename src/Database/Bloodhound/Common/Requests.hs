@@ -302,6 +302,8 @@ module Database.Bloodhound.Common.Requests
     getNodesUsage,
     getNodesUsageWith,
     getNodesHotThreads,
+    getNodesHotThreadsWith,
+    hotThreadsOptionsParams,
     reloadSecureSettings,
 
     -- ** Cluster
@@ -954,9 +956,18 @@ nodeSelectorSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 -- (the first diagnostic tool for high CPU). The response is plain text,
 -- not JSON, so the body is returned verbatim as 'Text'.
 --
+-- This is the legacy two-parameter form: it exposes only the 'NodeSelector'
+-- and the @threads@ URI parameter. It delegates to
+-- 'getNodesHotThreadsWith' with 'defaultHotThreadsOptions', so the wire
+-- format is unchanged.
+--
 -- * @Nothing@ selector → @GET /_nodes/hot_threads@ (server picks a node).
 -- * @Just sel@ → @GET /_nodes/{seg}/hot_threads@ restricted to that node.
 -- * @Just n@ thread count → @?threads=n@ query parameter.
+--
+-- To set the other documented URI parameters (@interval@, @snapshots@,
+-- @type@, @ignore_idle_threads@, @master_timeout@, @timeout@), use
+-- 'getNodesHotThreadsWith'.
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>)
 getNodesHotThreads ::
@@ -964,15 +975,56 @@ getNodesHotThreads ::
   Maybe ThreadCount ->
   BHRequest StatusDependant Text
 getNodesHotThreads mSel mThreadCount =
-  getText $ endpoint `withQueries` queries
+  getNodesHotThreadsWith mSel defaultHotThreadsOptions {htoThreads = mThreadCount}
+
+-- | 'getNodesHotThreadsWith' is the fully-parameterised form of
+-- 'getNodesHotThreads'. Every URI parameter accepted by
+-- @GET /_nodes/hot_threads@ is exposed via 'HotThreadsOptions'; pass
+-- 'defaultHotThreadsOptions' to reproduce the legacy behaviour (only the
+-- selector, no query string). See 'hotThreadsOptionsParams' for the
+-- rendering of each field.
+--
+-- * @Nothing@ selector → @GET /_nodes/hot_threads@ (server picks a node).
+-- * @Just sel@ → @GET /_nodes/{seg}/hot_threads@ restricted to that node.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>)
+getNodesHotThreadsWith ::
+  Maybe NodeSelector ->
+  HotThreadsOptions ->
+  BHRequest StatusDependant Text
+getNodesHotThreadsWith mSel opts =
+  getText $ endpoint `withQueries` hotThreadsOptionsParams opts
   where
     endpoint = case mSel of
       Nothing -> ["_nodes", "hot_threads"]
       Just sel -> ["_nodes", nodeSelectorSeg sel, "hot_threads"]
-    queries =
-      catMaybes
-        [ ("threads",) . Just . showText . threadCount <$> mThreadCount
-        ]
+
+-- | Render the 'HotThreadsOptions' URI parameters
+-- (@threads@, @interval@, @snapshots@, @type@,
+-- @ignore_idle_threads@, @master_timeout@, @timeout@) as a list of
+-- @(key, value)@ pairs suitable for 'withQueries'. 'Nothing' fields are
+-- omitted, so 'defaultHotThreadsOptions' produces an empty list (and
+-- therefore no query string).
+--
+-- The hot-threads kind ('htoDocType') is emitted under the @type@ key,
+-- which is the name accepted by every supported backend (ES and
+-- OpenSearch). The historical name @doc_type@ is not recognised by the
+-- server and is deliberately not emitted.
+hotThreadsOptionsParams :: HotThreadsOptions -> [(Text, Maybe Text)]
+hotThreadsOptionsParams opts =
+  catMaybes
+    [ ("threads",) . Just . showText . threadCount <$> htoThreads opts,
+      ("interval",) . Just . renderDuration <$> htoInterval opts,
+      ("snapshots",) . Just . showText <$> htoSnapshots opts,
+      ("type",) . Just . renderHotThreadsDocType <$> htoDocType opts,
+      ("ignore_idle_threads",) . Just . renderBool <$> htoIgnoreIdleThreads opts,
+      ("master_timeout",) . Just . renderDuration <$> htoMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> htoTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 -- | 'reloadSecureSettings' reloads keystore-backed secure settings on
 -- the selected nodes without a restart. Maps to
