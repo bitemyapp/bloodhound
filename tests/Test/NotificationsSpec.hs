@@ -5,6 +5,8 @@ module Test.NotificationsSpec (spec) where
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.List as L
+import qualified Data.Map.Strict as Map
+import qualified Data.Text as T
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
@@ -658,6 +660,117 @@ spec = describe "Notifications plugin" $ do
       length bodies `shouldBe` 2
       length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
 
+  -- =======================================================================
+  -- DeleteNotificationConfigResponse (DELETE /_plugins/_notifications/configs/{id})
+  -- =======================================================================
+  describe "DeleteNotificationConfigResponse JSON" $ do
+    it "decodes the documented single-id OK response" $ do
+      let decoded =
+            decode
+              "{\"delete_response_list\":{\"sample-id\":\"OK\"}}" ::
+              Maybe DeleteNotificationConfigResponse
+      deleteResponseList <$> decoded `shouldBe` Just (Map.singleton "sample-id" "OK")
+
+    it "encodes back to the documented wire shape" $ do
+      let resp =
+            DeleteNotificationConfigResponse
+              { deleteResponseList = Map.singleton "sample-id" "OK"
+              }
+      encode resp
+        `shouldBe` "{\"delete_response_list\":{\"sample-id\":\"OK\"}}"
+
+    it "round-trips through ToJSON/FromJSON" $
+      property $ \(resp :: DeleteNotificationConfigResponse) ->
+        (decode . encode) resp === Just resp
+
+    it "decodes an empty delete_response_list" $ do
+      let decoded = decode "{\"delete_response_list\":{}}" :: Maybe DeleteNotificationConfigResponse
+      deleteResponseList <$> decoded `shouldBe` Just Map.empty
+
+  describe "deleteResponseStatus" $ do
+    it "returns the status for a present config_id" $ do
+      let resp =
+            DeleteNotificationConfigResponse
+              { deleteResponseList = Map.fromList [("a", "OK"), ("b", "FAIL")]
+              }
+      deleteResponseStatus "a" resp `shouldBe` Just "OK"
+      deleteResponseStatus "b" resp `shouldBe` Just "FAIL"
+
+    it "returns Nothing for an absent config_id" $ do
+      let resp = DeleteNotificationConfigResponse {deleteResponseList = Map.singleton "a" "OK"}
+      deleteResponseStatus "nope" resp `shouldBe` Nothing
+
+  describe "deleteResponseAllOK" $ do
+    it "is True when every entry is OK" $ do
+      let resp =
+            DeleteNotificationConfigResponse
+              { deleteResponseList = Map.fromList [("a", "OK"), ("b", "OK")]
+              }
+      deleteResponseAllOK resp `shouldBe` True
+
+    it "is False when any entry is not OK" $ do
+      let resp =
+            DeleteNotificationConfigResponse
+              { deleteResponseList = Map.fromList [("a", "OK"), ("b", "FAIL")]
+              }
+      deleteResponseAllOK resp `shouldBe` False
+
+    it "is True for the empty response" $
+      deleteResponseAllOK (DeleteNotificationConfigResponse Map.empty) `shouldBe` True
+
+  -- =======================================================================
+  -- deleteNotificationConfig endpoint shape (pure, no live backend).
+  -- Mirrors the create-endpoint shape tests above; asserts the DELETE
+  -- method, the config_id-bearing path, no body, and OS2/OS3 parity.
+  -- =======================================================================
+  describe "deleteNotificationConfig endpoint shape (OpenSearch 3)" $ do
+    it "DELETEs /_plugins/_notifications/configs/{config_id}" $ do
+      let req = OS3Requests.deleteNotificationConfig "abc-123"
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the config_id verbatim as the final path segment" $ do
+      let req = OS3Requests.deleteNotificationConfig "weird/id with spaces"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "weird/id with spaces"]
+
+    it "carries no body" $
+      bhRequestBody (OS3Requests.deleteNotificationConfig "x") `shouldBe` Nothing
+
+  describe "deleteNotificationConfig endpoint shape (OpenSearch 2)" $ do
+    it "DELETEs /_plugins/_notifications/configs/{config_id}" $ do
+      let req = OS2Requests.deleteNotificationConfig "abc-123"
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "carries no body" $
+      bhRequestBody (OS2Requests.deleteNotificationConfig "x") `shouldBe` Nothing
+
+  describe "deleteNotificationConfig cross-backend parity (OS2 vs OS3)" $ do
+    let cfgId = "shared-id"
+
+    it "emits identical paths across OS2/OS3" $ do
+      let p2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteNotificationConfig cfgId))
+          p3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteNotificationConfig cfgId))
+      p2 `shouldBe` ["_plugins", "_notifications", "configs", cfgId]
+      p3 `shouldBe` p2
+
+    it "emits identical methods across OS2/OS3" $ do
+      let m2 = bhRequestMethod (OS2Requests.deleteNotificationConfig cfgId)
+          m3 = bhRequestMethod (OS3Requests.deleteNotificationConfig cfgId)
+      m2 `shouldBe` "DELETE"
+      m3 `shouldBe` m2
+
+    it "emits identical (absent) bodies across OS2/OS3" $ do
+      let b2 = bhRequestBody (OS2Requests.deleteNotificationConfig cfgId)
+          b3 = bhRequestBody (OS3Requests.deleteNotificationConfig cfgId)
+      b2 `shouldBe` Nothing
+      b3 `shouldBe` b2
+
 -- QuickCheck instances for NotificationConfigType roundtrip property.
 -- We don't derive Arbitrary generically because the enum is closed; we
 -- pick from the explicit list.
@@ -675,3 +788,22 @@ instance Arbitrary NotificationConfigType where
         NotificationConfigTypeEmail
       ]
   shrink _ = []
+
+-- Drives the DeleteNotificationConfigResponse round-trip property above.
+-- Keys are short ASCII strings to keep the JSON readable on failure; the
+-- plugin only documents @"OK"@ as a status value but the wire shape
+-- permits any string, so the generator emits arbitrary status text to
+-- exercise the parser's openness.
+instance Arbitrary DeleteNotificationConfigResponse where
+  arbitrary =
+    DeleteNotificationConfigResponse . Map.fromList
+      <$> listOf
+        ( (,)
+            <$> (T.pack <$> listOf1 (elements ['a' .. 'z']))
+            <*> (T.pack <$> listOf1 (elements ("OKFAILabc" :: String)))
+        )
+  shrink (DeleteNotificationConfigResponse m) =
+    [ DeleteNotificationConfigResponse (Map.fromList smaller)
+      | smaller <- shrinkList (const []) (Map.toList m),
+        not (null smaller)
+    ]

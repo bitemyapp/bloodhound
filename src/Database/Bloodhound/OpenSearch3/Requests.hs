@@ -52,6 +52,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     getSQLStats,
     createNotificationConfig,
     createNotificationConfigWith,
+    deleteNotificationConfig,
   )
 where
 
@@ -953,3 +954,28 @@ createNotificationConfigWith mConfigId config =
   where
     endpoint = mkEndpoint ["_plugins", "_notifications", "configs"]
     req = CreateNotificationConfigRequest mConfigId config
+
+-- | 'deleteNotificationConfig' calls the Notifications plugin Delete Config
+-- API (@DELETE /_plugins/_notifications/configs/{config_id}@). Removes the
+-- named channel configuration from the @.opendistro-notifications-config@
+-- system index and returns a 'DeleteNotificationConfigResponse' mapping
+-- the requested @config_id@ to its per-id deletion status (@"OK"@ on
+-- success). Use 'deleteResponseStatus' \/ 'deleteResponseAllOK' to
+-- inspect the result.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @config_id@, or the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- Note: this is the single-id variant. The sibling
+-- @config_id_list=id1,id2,...@ batch delete is not yet implemented.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+deleteNotificationConfig ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse DeleteNotificationConfigResponse)
+deleteNotificationConfig configId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "configs", configId]

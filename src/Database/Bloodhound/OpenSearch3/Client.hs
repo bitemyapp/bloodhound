@@ -54,6 +54,7 @@ module Database.Bloodhound.OpenSearch3.Client
     getSQLStats,
     createNotificationConfig,
     createNotificationConfigWith,
+    deleteNotificationConfig,
   )
 where
 
@@ -732,3 +733,20 @@ createNotificationConfigWith ::
   m (ParsedEsResponse CreateNotificationConfigResponse)
 createNotificationConfigWith mConfigId config =
   performBHRequest $ Requests.createNotificationConfigWith mConfigId config
+
+-- | 'deleteNotificationConfig' removes a notification channel
+-- configuration by @config_id@ via the Notifications plugin
+-- (@DELETE /_plugins/_notifications/configs/{config_id}@). The result
+-- is a 'DeleteNotificationConfigResponse' mapping the id to its
+-- per-id deletion status; use 'deleteResponseAllOK' for a quick
+-- success check or 'deleteResponseStatus' for the raw status string.
+-- A 404 (unknown @config_id@) surfaces as 'Left' 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+deleteNotificationConfig ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Text ->
+  m (ParsedEsResponse DeleteNotificationConfigResponse)
+deleteNotificationConfig =
+  performBHRequest . Requests.deleteNotificationConfig

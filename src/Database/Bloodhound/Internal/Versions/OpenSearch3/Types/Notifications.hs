@@ -9,6 +9,9 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications
     NotificationConfig (..),
     CreateNotificationConfigRequest (..),
     CreateNotificationConfigResponse (..),
+    DeleteNotificationConfigResponse (..),
+    deleteResponseStatus,
+    deleteResponseAllOK,
     SlackTransport (..),
     ChimeTransport (..),
     WebhookTransport (..),
@@ -26,6 +29,8 @@ where
 import qualified Data.Aeson.Key as K (fromText)
 import qualified Data.Aeson.KeyMap as KM
 import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
@@ -497,3 +502,40 @@ instance FromJSON CreateNotificationConfigResponse where
 instance ToJSON CreateNotificationConfigResponse where
   toJSON CreateNotificationConfigResponse {..} =
     object ["config_id" .= createNotificationConfigResponseConfigId]
+
+-- | Response of @DELETE /_plugins/_notifications/configs/{config_id}@.
+-- The plugin returns a map from each requested @config_id@ to its
+-- per-id deletion status. The documented success value is @"OK"@; the
+-- sibling multi-id @config_id_list@ variant (not implemented in this
+-- library) can carry per-id failures, so the status values are typed
+-- as 'Text' rather than a closed enum — see the module docs for the
+-- precedent on not prematurely closing under-documented enums.
+newtype DeleteNotificationConfigResponse = DeleteNotificationConfigResponse
+  { deleteResponseList :: Map Text Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteNotificationConfigResponse where
+  parseJSON = withObject "DeleteNotificationConfigResponse" $ \v ->
+    DeleteNotificationConfigResponse <$> v .: "delete_response_list"
+
+instance ToJSON DeleteNotificationConfigResponse where
+  toJSON DeleteNotificationConfigResponse {..} =
+    object ["delete_response_list" .= deleteResponseList]
+
+-- | Look up the deletion status of a specific @config_id@ within a
+-- 'DeleteNotificationConfigResponse'. Returns 'Nothing' if the id was
+-- not part of the request (e.g. a mismatched id argument).
+deleteResponseStatus ::
+  Text -> DeleteNotificationConfigResponse -> Maybe Text
+deleteResponseStatus configId DeleteNotificationConfigResponse {..} =
+  Map.lookup configId deleteResponseList
+
+-- | True iff every per-id status in the response is @"OK"@ (the
+-- documented success value). Convenience for the single-id case, where
+-- it reduces to "did this delete succeed?", and for the (not-yet
+-- implemented) multi-id @config_id_list@ variant, where it summarises
+-- the whole batch.
+deleteResponseAllOK :: DeleteNotificationConfigResponse -> Bool
+deleteResponseAllOK DeleteNotificationConfigResponse {..} =
+  all (== "OK") deleteResponseList
