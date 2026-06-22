@@ -106,6 +106,8 @@ module Database.Bloodhound.Common.Client
     catRepositoriesWith,
     catShards,
     catShardsWith,
+    catTasks,
+    catTasksWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1623,6 +1625,23 @@ catShardsWith ::
   m [CatShardsRow]
 catShardsWith mIndex opts =
   performBHRequest $ Requests.catShardsWith mIndex opts
+
+-- | 'catTasks' lists the tasks currently executing on the cluster via
+-- @GET /_cat\/tasks?format=json@. Equivalent to
+-- @'catTasksWith' 'defaultCatTasksOptions'@.
+catTasks :: (MonadBH m) => m [CatTasksRow]
+catTasks = performBHRequest $ Requests.catTasks
+
+-- | 'catTasksWith' is the fully-parameterised form of 'catTasks'. See
+-- "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatTasksOptions'
+-- for the available parameters.
+catTasksWith ::
+  (MonadBH m) =>
+  CatTasksOptions ->
+  m [CatTasksRow]
+catTasksWith opts =
+  performBHRequest $ Requests.catTasksWith opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

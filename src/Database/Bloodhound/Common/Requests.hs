@@ -76,6 +76,8 @@ module Database.Bloodhound.Common.Requests
     catRepositoriesWith,
     catShards,
     catShardsWith,
+    catTasks,
+    catTasksWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2481,6 +2483,37 @@ catShardsWith mIndex opts =
     path = case mIndex of
       Nothing -> ["_cat", "shards"]
       Just idx -> ["_cat", "shards", unIndexName idx]
+
+-- | 'catTasks' lists the tasks currently executing on the cluster via
+-- @GET /_cat\/tasks?format=json@. Equivalent to
+-- @'catTasksWith' 'defaultCatTasksOptions'@. The result list is empty
+-- when the cluster is idle.
+--
+-- See 'catTasksWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTasks :: BHRequest StatusDependant [CatTasksRow]
+catTasks = catTasksWith defaultCatTasksOptions
+
+-- | 'catTasksWith' is the fully-parameterised form of 'catTasks'.
+-- Every URI parameter accepted by @GET /_cat\/tasks@ is exposed via
+-- 'CatTasksOptions'; pass 'defaultCatTasksOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatTasksRow' per task, with every default column
+-- typed and any future columns preserved verbatim in 'ctrrOther'.
+--
+-- See 'catTasksOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTasksWith ::
+  CatTasksOptions ->
+  BHRequest StatusDependant [CatTasksRow]
+catTasksWith opts =
+  get $ ["_cat", "tasks"] `withQueries` catTasksOptionsParams opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

@@ -2280,6 +2280,162 @@ spec = do
           liftIO $ do
             rows `shouldSatisfy` (not . null)
             rows `shouldSatisfy` all ((== Just (unIndexName idx)) . csrIndex)
+
+  -- ------------------------------------------------------------------ --
+  -- catTasksOptionsParams: pure URI rendering (no ES required)          --
+  -- ------------------------------------------------------------------ --
+  describe "catTasksOptionsParams URI rendering" $ do
+    it "defaultCatTasksOptions emits only format=json" $
+      catTasksOptionsParams defaultCatTasksOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatTasksOptions
+              { cttoColumns = Just (CatTasksColAction :| [CatTasksColTaskId])
+              }
+      catTasksOptionsParams opts
+        `shouldContain` [("h", Just "action,task_id")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatTasksOptions
+              { cttoDetailed = Just True,
+                cttoHelp = Just True,
+                cttoLocal = Just True
+              }
+      let ps = catTasksOptionsParams opts
+      ps `shouldContain` [("detailed", Just "true")]
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatTasksOptions {cttoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catTasksOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders actions and nodes as comma-joined lists" $ do
+      let opts =
+            defaultCatTasksOptions
+              { cttoActions = Just ("cluster:monitor/tasks/lists" :| []),
+                cttoNodes = Just ("node-1" :| ["node-2"])
+              }
+      let ps = catTasksOptionsParams opts
+      ps `shouldContain` [("actions", Just "cluster:monitor/tasks/lists")]
+      ps `shouldContain` [("nodes", Just "node-1,node-2")]
+
+    it "renders parent_task_id verbatim" $ do
+      let opts = defaultCatTasksOptions {cttoParentTaskId = Just "oTUltX4IQMOUUVeiohTt8A:123"}
+      catTasksOptionsParams opts
+        `shouldContain` [("parent_task_id", Just "oTUltX4IQMOUUVeiohTt8A:123")]
+
+    it "renders sort specifiers (s) as column[:direction]" $ do
+      let opts =
+            defaultCatTasksOptions
+              { cttoSort =
+                  Just
+                    ( CatTasksSortSpec CatTasksColAction Nothing
+                        :| [CatTasksSortSpec CatTasksColStartTime (Just CatSortDesc)]
+                    )
+              }
+      catTasksOptionsParams opts
+        `shouldContain` [("s", Just "action,start_time:desc")]
+
+  describe "catTasksColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catTasksColumnText
+        [ CatTasksColId,
+          CatTasksColAction,
+          CatTasksColTaskId,
+          CatTasksColParentTaskId,
+          CatTasksColType,
+          CatTasksColStartTime,
+          CatTasksColTimestamp,
+          CatTasksColRunningTime,
+          CatTasksColRunningTimeNs,
+          CatTasksColNodeId,
+          CatTasksColIp,
+          CatTasksColPort,
+          CatTasksColNode,
+          CatTasksColVersion,
+          CatTasksColXOpaqueId,
+          CatTasksColDescription
+        ]
+        `shouldBe` [ "id",
+                     "action",
+                     "task_id",
+                     "parent_task_id",
+                     "type",
+                     "start_time",
+                     "timestamp",
+                     "running_time",
+                     "running_time_ns",
+                     "node_id",
+                     "ip",
+                     "port",
+                     "node",
+                     "version",
+                     "x_opaque_id",
+                     "description"
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- CatTasksRow JSON decoding                                           --
+  -- ------------------------------------------------------------------ --
+  describe "CatTasksRow FromJSON" $ do
+    let fullRow =
+          "[{\"action\":\"cluster:monitor/tasks/lists[n]\",\"task_id\":\"oTUltX4IQMOUUVeiohTt8A:124\",\"parent_task_id\":\"oTUltX4IQMOUUVeiohTt8A:123\",\"type\":\"direct\",\"start_time\":\"1458585884904\",\"timestamp\":\"01:48:24\",\"running_time\":\"44.1micros\",\"ip\":\"127.0.0.1:9300\",\"node\":\"oTUltX4IQMOUUVeiohTt8A\"}]"
+        minimalRow = "[{\"action\":\"x\"}]"
+        extraColumnRow = "[{\"action\":\"x\",\"future.column\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatTasksRow] of
+        Right (row : _) -> do
+          ctrrAction row `shouldBe` Just "cluster:monitor/tasks/lists[n]"
+          ctrrTaskId row `shouldBe` Just "oTUltX4IQMOUUVeiohTt8A:124"
+          ctrrParentTaskId row `shouldBe` Just "oTUltX4IQMOUUVeiohTt8A:123"
+          ctrrType row `shouldBe` Just "direct"
+          ctrrStartTime row `shouldBe` Just "1458585884904"
+          ctrrTimestamp row `shouldBe` Just "01:48:24"
+          ctrrRunningTime row `shouldBe` Just "44.1micros"
+          ctrrIp row `shouldBe` Just "127.0.0.1:9300"
+          ctrrNode row `shouldBe` Just "oTUltX4IQMOUUVeiohTt8A"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only action" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatTasksRow] of
+        Right (row : _) -> do
+          ctrrAction row `shouldBe` Just "x"
+          ctrrTaskId row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in ctrrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatTasksRow] of
+        Right (row : _) ->
+          case ctrrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["action"]
+              KM.keys o `shouldContain` ["future.column"]
+            _ -> expectationFailure "expected ctrrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty tasks list" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatTasksRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catTasksWith integration (live ES)                                  --
+  -- ------------------------------------------------------------------ --
+  describe "catTasksWith integration" $
+    it "parses the tasks list without error" $
+      withTestEnv $ do
+        _rows <- Client.catTasks
+        return ()
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

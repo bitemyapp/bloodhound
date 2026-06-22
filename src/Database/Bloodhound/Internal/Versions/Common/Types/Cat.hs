@@ -293,6 +293,53 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     csrStateLens,
     csrStoreLens,
 
+    -- * @_cat\/tasks@ URI parameters
+    CatTasksOptions (..),
+    defaultCatTasksOptions,
+    catTasksOptionsParams,
+
+    -- ** Parameter renderers
+    catTasksColumnText,
+    catTasksSortSpecText,
+
+    -- ** Optics
+    cttoActionsLens,
+    cttoColumnsLens,
+    cttoDetailedLens,
+    cttoHelpLens,
+    cttoLocalLens,
+    cttoMasterTimeoutLens,
+    cttoNodesLens,
+    cttoParentTaskIdLens,
+    cttoSortLens,
+    cttoVerboseLens,
+
+    -- ** @_cat\/tasks@ URI parameter types
+    CatTasksColumn (..),
+    CatTasksSortSpec (..),
+
+    -- * @_cat\/tasks@ response row
+    CatTasksRow (..),
+
+    -- ** Optics
+    ctrrActionLens,
+    ctrrDescriptionLens,
+    ctrrIdLens,
+    ctrrIpLens,
+    ctrrNodeLens,
+    ctrrNodeIdLens,
+    ctrrOtherLens,
+    ctrrParentTaskIdLens,
+    ctrrPortLens,
+    ctrrRunningTimeLens,
+    ctrrRunningTimeNsLens,
+    ctrrStartTimeLens,
+    ctrrTaskIdLens,
+    ctrrTimestampLens,
+    ctrrTypeLens,
+    ctrrVersionLens,
+    ctrrXOpaqueIdLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -3934,3 +3981,340 @@ instance FromJSON CatShardsRow where
         pure $ case mT of
           Just "-" -> Nothing
           other -> other
+
+-- =========================================================================
+-- @_cat\/tasks@
+-- =========================================================================
+--
+-- The @_cat\/tasks@ endpoint lists the tasks currently executing on the
+-- cluster. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-tasks/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set. The result list is empty when
+-- the cluster is idle.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/tasks@. Every documented column is enumerated; anything else
+-- is captured verbatim by 'CatTasksColOther'. The ES default column
+-- set is wider than the OS default; @id@, @node_id@, @port@,
+-- @version@, @x_opaque_id@, @description@ and @running_time_ns@ are
+-- ES-only on newer versions and absent on OS.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+data CatTasksColumn
+  = CatTasksColId
+  | CatTasksColAction
+  | CatTasksColTaskId
+  | CatTasksColParentTaskId
+  | CatTasksColType
+  | CatTasksColStartTime
+  | CatTasksColTimestamp
+  | CatTasksColRunningTime
+  | CatTasksColRunningTimeNs
+  | CatTasksColNodeId
+  | CatTasksColIp
+  | CatTasksColPort
+  | CatTasksColNode
+  | CatTasksColVersion
+  | CatTasksColXOpaqueId
+  | CatTasksColDescription
+  | CatTasksColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatTasksColumn'. Used by 'catTasksOptionsParams'
+-- (for the @h@ parameter) and by 'catTasksSortSpecText' (for the @s@
+-- parameter). Only the canonical column names are enumerated here; cat
+-- also accepts short aliases which callers can pass verbatim via
+-- 'CatTasksColOther'.
+catTasksColumnText :: CatTasksColumn -> Text
+catTasksColumnText CatTasksColId = "id"
+catTasksColumnText CatTasksColAction = "action"
+catTasksColumnText CatTasksColTaskId = "task_id"
+catTasksColumnText CatTasksColParentTaskId = "parent_task_id"
+catTasksColumnText CatTasksColType = "type"
+catTasksColumnText CatTasksColStartTime = "start_time"
+catTasksColumnText CatTasksColTimestamp = "timestamp"
+catTasksColumnText CatTasksColRunningTime = "running_time"
+catTasksColumnText CatTasksColRunningTimeNs = "running_time_ns"
+catTasksColumnText CatTasksColNodeId = "node_id"
+catTasksColumnText CatTasksColIp = "ip"
+catTasksColumnText CatTasksColPort = "port"
+catTasksColumnText CatTasksColNode = "node"
+catTasksColumnText CatTasksColVersion = "version"
+catTasksColumnText CatTasksColXOpaqueId = "x_opaque_id"
+catTasksColumnText CatTasksColDescription = "description"
+catTasksColumnText (CatTasksColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/tasks@. Structurally identical to 'CatSortSpec' but tied to
+-- 'CatTasksColumn' so the column spaces can evolve independently.
+data CatTasksSortSpec = CatTasksSortSpec
+  { catTasksSortSpecColumn :: CatTasksColumn,
+    catTasksSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatTasksSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catTasksSortSpecText :: CatTasksSortSpec -> Text
+catTasksSortSpecText (CatTasksSortSpec col mDir) =
+  case mDir of
+    Nothing -> catTasksColumnText col
+    Just dir -> catTasksColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/tasks@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-tasks/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatTasksOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatAliasesOptions', the renderer below emits
+-- @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias). A future bead may grow a per-backend override if
+-- OS ever drops the alias.
+data CatTasksOptions = CatTasksOptions
+  { -- | Comma-separated list of task actions (the @actions@ parameter)
+    -- used to filter the result, e.g. @cluster:monitor\/tasks\/lists*@.
+    cttoActions :: Maybe (NonEmpty Text),
+    -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cttoColumns :: Maybe (NonEmpty CatTasksColumn),
+    -- | Whether to return detailed task descriptions (the @detailed@
+    -- parameter). When @true@ the @description@ column is populated
+    -- for user-defined tasks.
+    cttoDetailed :: Maybe Bool,
+    -- | Return the help table instead of data. Informational only.
+    cttoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cttoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cttoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated list of node IDs or names (the @nodes@
+    -- parameter) used to filter the result.
+    cttoNodes :: Maybe (NonEmpty Text),
+    -- | The task identifier of the parent task (the @parent_task_id@
+    -- parameter). Format is @\<node_id\>:\<seq\>@.
+    cttoParentTaskId :: Maybe Text,
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cttoSort :: Maybe (NonEmpty CatTasksSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cttoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatTasksOptions' with every parameter set to 'Nothing'. Combined
+-- with @format=json@ always being added by 'catTasksOptionsParams', the
+-- resulting request is byte-identical (modulo the cleaner
+-- @/_cat\/tasks?format=json@ URL) to a no-parameter call.
+defaultCatTasksOptions :: CatTasksOptions
+defaultCatTasksOptions =
+  CatTasksOptions
+    { cttoActions = Nothing,
+      cttoColumns = Nothing,
+      cttoDetailed = Nothing,
+      cttoHelp = Nothing,
+      cttoLocal = Nothing,
+      cttoMasterTimeout = Nothing,
+      cttoNodes = Nothing,
+      cttoParentTaskId = Nothing,
+      cttoSort = Nothing,
+      cttoVerbose = Nothing
+    }
+
+cttoActionsLens :: Lens' CatTasksOptions (Maybe (NonEmpty Text))
+cttoActionsLens = lens cttoActions (\x y -> x {cttoActions = y})
+
+cttoColumnsLens :: Lens' CatTasksOptions (Maybe (NonEmpty CatTasksColumn))
+cttoColumnsLens = lens cttoColumns (\x y -> x {cttoColumns = y})
+
+cttoDetailedLens :: Lens' CatTasksOptions (Maybe Bool)
+cttoDetailedLens = lens cttoDetailed (\x y -> x {cttoDetailed = y})
+
+cttoHelpLens :: Lens' CatTasksOptions (Maybe Bool)
+cttoHelpLens = lens cttoHelp (\x y -> x {cttoHelp = y})
+
+cttoLocalLens :: Lens' CatTasksOptions (Maybe Bool)
+cttoLocalLens = lens cttoLocal (\x y -> x {cttoLocal = y})
+
+cttoMasterTimeoutLens :: Lens' CatTasksOptions (Maybe (TimeUnits, Word32))
+cttoMasterTimeoutLens = lens cttoMasterTimeout (\x y -> x {cttoMasterTimeout = y})
+
+cttoNodesLens :: Lens' CatTasksOptions (Maybe (NonEmpty Text))
+cttoNodesLens = lens cttoNodes (\x y -> x {cttoNodes = y})
+
+cttoParentTaskIdLens :: Lens' CatTasksOptions (Maybe Text)
+cttoParentTaskIdLens = lens cttoParentTaskId (\x y -> x {cttoParentTaskId = y})
+
+cttoSortLens :: Lens' CatTasksOptions (Maybe (NonEmpty CatTasksSortSpec))
+cttoSortLens = lens cttoSort (\x y -> x {cttoSort = y})
+
+cttoVerboseLens :: Lens' CatTasksOptions (Maybe Bool)
+cttoVerboseLens = lens cttoVerbose (\x y -> x {cttoVerbose = y})
+
+-- | Render 'CatTasksOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatTasksOptions' emits only the always-required @format=json@
+-- entry. The order is stable but /unspecified/; callers should treat
+-- the result as a set.
+catTasksOptionsParams :: CatTasksOptions -> [(Text, Maybe Text)]
+catTasksOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("actions",) . Just . renderList <$> cttoActions opts,
+        ("h",) . Just . renderColumns <$> cttoColumns opts,
+        ("detailed",) . Just . boolQP <$> cttoDetailed opts,
+        ("help",) . Just . boolQP <$> cttoHelp opts,
+        ("local",) . Just . boolQP <$> cttoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cttoMasterTimeout opts,
+        ("nodes",) . Just . renderList <$> cttoNodes opts,
+        ("parent_task_id",) . Just <$> cttoParentTaskId opts,
+        ("s",) . Just . renderSort <$> cttoSort opts,
+        ("v",) . Just . boolQP <$> cttoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderList = T.intercalate "," . toList
+    renderColumns = T.intercalate "," . map catTasksColumnText . toList
+    renderSort = T.intercalate "," . map catTasksSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/tasks?format=json@. Every default
+-- column documented by ES is typed; anything the server adds in future
+-- (or that surfaces under non-default options) is preserved verbatim in
+-- 'ctrrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns. Every cell is rendered as a JSON
+-- string by the server, including the numerically-valued @start_time@
+-- (epoch millis) and @running_time_ns@ (nanos) columns; both are kept
+-- as 'Text' here so the parser does not impose a precision. Callers
+-- may parse further with e.g. @'Data.Read.readMaybe' . 'Data.Text.unpack'@.
+data CatTasksRow = CatTasksRow
+  { -- | @id@ — the node-local task sequence number. ES only.
+    ctrrId :: Maybe Text,
+    -- | @action@ — the task action name (e.g.
+    -- @cluster:monitor\/tasks\/lists[n]@).
+    ctrrAction :: Maybe Text,
+    -- | @task_id@ — the cluster-unique task identifier in
+    -- @\<node_id\>:\<seq\>@ form.
+    ctrrTaskId :: Maybe Text,
+    -- | @parent_task_id@ — the parent task identifier, or @"-"@ when the
+    -- task has no parent.
+    ctrrParentTaskId :: Maybe Text,
+    -- | @type@ — the task transport type (e.g. @transport@, @direct@).
+    ctrrType :: Maybe Text,
+    -- | @start_time@ — the task start time as epoch millis (string).
+    ctrrStartTime :: Maybe Text,
+    -- | @timestamp@ — the task start time as @HH:MM:SS@.
+    ctrrTimestamp :: Maybe Text,
+    -- | @running_time@ — the task wall-clock duration with unit suffix
+    -- (e.g. @"44.1micros"@, @"489.5ms"@).
+    ctrrRunningTime :: Maybe Text,
+    -- | @running_time_ns@ — the task duration in nanoseconds (string of
+    -- digits). ES only.
+    ctrrRunningTimeNs :: Maybe Text,
+    -- | @node_id@ — the unique node identifier. ES only.
+    ctrrNodeId :: Maybe Text,
+    -- | @ip@ — the node's address as @IP:port@.
+    ctrrIp :: Maybe Text,
+    -- | @port@ — the node's publish port. ES only.
+    ctrrPort :: Maybe Text,
+    -- | @node@ — the node name.
+    ctrrNode :: Maybe Text,
+    -- | @version@ — the node's ES version. ES only.
+    ctrrVersion :: Maybe Text,
+    -- | @x_opaque_id@ — the X-Opaque-ID header of the request, if any.
+    -- ES only.
+    ctrrXOpaqueId :: Maybe Text,
+    -- | @description@ — the detailed task description (only populated
+    -- when the @detailed@ parameter is set). ES only.
+    ctrrDescription :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther' / 'crrOther'.
+    ctrrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ctrrIdLens :: Lens' CatTasksRow (Maybe Text)
+ctrrIdLens = lens ctrrId (\x y -> x {ctrrId = y})
+
+ctrrActionLens :: Lens' CatTasksRow (Maybe Text)
+ctrrActionLens = lens ctrrAction (\x y -> x {ctrrAction = y})
+
+ctrrTaskIdLens :: Lens' CatTasksRow (Maybe Text)
+ctrrTaskIdLens = lens ctrrTaskId (\x y -> x {ctrrTaskId = y})
+
+ctrrParentTaskIdLens :: Lens' CatTasksRow (Maybe Text)
+ctrrParentTaskIdLens = lens ctrrParentTaskId (\x y -> x {ctrrParentTaskId = y})
+
+ctrrTypeLens :: Lens' CatTasksRow (Maybe Text)
+ctrrTypeLens = lens ctrrType (\x y -> x {ctrrType = y})
+
+ctrrStartTimeLens :: Lens' CatTasksRow (Maybe Text)
+ctrrStartTimeLens = lens ctrrStartTime (\x y -> x {ctrrStartTime = y})
+
+ctrrTimestampLens :: Lens' CatTasksRow (Maybe Text)
+ctrrTimestampLens = lens ctrrTimestamp (\x y -> x {ctrrTimestamp = y})
+
+ctrrRunningTimeLens :: Lens' CatTasksRow (Maybe Text)
+ctrrRunningTimeLens = lens ctrrRunningTime (\x y -> x {ctrrRunningTime = y})
+
+ctrrRunningTimeNsLens :: Lens' CatTasksRow (Maybe Text)
+ctrrRunningTimeNsLens = lens ctrrRunningTimeNs (\x y -> x {ctrrRunningTimeNs = y})
+
+ctrrNodeIdLens :: Lens' CatTasksRow (Maybe Text)
+ctrrNodeIdLens = lens ctrrNodeId (\x y -> x {ctrrNodeId = y})
+
+ctrrIpLens :: Lens' CatTasksRow (Maybe Text)
+ctrrIpLens = lens ctrrIp (\x y -> x {ctrrIp = y})
+
+ctrrPortLens :: Lens' CatTasksRow (Maybe Text)
+ctrrPortLens = lens ctrrPort (\x y -> x {ctrrPort = y})
+
+ctrrNodeLens :: Lens' CatTasksRow (Maybe Text)
+ctrrNodeLens = lens ctrrNode (\x y -> x {ctrrNode = y})
+
+ctrrVersionLens :: Lens' CatTasksRow (Maybe Text)
+ctrrVersionLens = lens ctrrVersion (\x y -> x {ctrrVersion = y})
+
+ctrrXOpaqueIdLens :: Lens' CatTasksRow (Maybe Text)
+ctrrXOpaqueIdLens = lens ctrrXOpaqueId (\x y -> x {ctrrXOpaqueId = y})
+
+ctrrDescriptionLens :: Lens' CatTasksRow (Maybe Text)
+ctrrDescriptionLens = lens ctrrDescription (\x y -> x {ctrrDescription = y})
+
+ctrrOtherLens :: Lens' CatTasksRow Value
+ctrrOtherLens = lens ctrrOther (\x y -> x {ctrrOther = y})
+
+instance FromJSON CatTasksRow where
+  parseJSON = withObject "CatTasksRow" $ \o ->
+    CatTasksRow
+      <$> o .:? "id"
+      <*> o .:? "action"
+      <*> o .:? "task_id"
+      <*> o .:? "parent_task_id"
+      <*> o .:? "type"
+      <*> o .:? "start_time"
+      <*> o .:? "timestamp"
+      <*> o .:? "running_time"
+      <*> o .:? "running_time_ns"
+      <*> o .:? "node_id"
+      <*> o .:? "ip"
+      <*> o .:? "port"
+      <*> o .:? "node"
+      <*> o .:? "version"
+      <*> o .:? "x_opaque_id"
+      <*> o .:? "description"
+      <*> pure (Object o)
