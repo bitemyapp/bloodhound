@@ -340,6 +340,47 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     ctrrVersionLens,
     ctrrXOpaqueIdLens,
 
+    -- * @_cat\/snapshots@ URI parameters
+    CatSnapshotsOptions (..),
+    defaultCatSnapshotsOptions,
+    catSnapshotsOptionsParams,
+
+    -- ** Parameter renderers
+    catSnapshotsColumnText,
+    catSnapshotsSortSpecText,
+
+    -- ** Optics
+    csnoColumnsLens,
+    csnoHelpLens,
+    csnoIgnoreUnavailableLens,
+    csnoLocalLens,
+    csnoMasterTimeoutLens,
+    csnoSortLens,
+    csnoVerboseLens,
+
+    -- ** @_cat\/snapshots@ URI parameter types
+    CatSnapshotsColumn (..),
+    CatSnapshotsSortSpec (..),
+
+    -- * @_cat\/snapshots@ response row
+    CatSnapshotsRow (..),
+
+    -- ** Optics
+    csnrDurationLens,
+    csnrEndEpochLens,
+    csnrEndTimeLens,
+    csnrFailedShardsLens,
+    csnrIdLens,
+    csnrIndicesLens,
+    csnrOtherLens,
+    csnrReasonLens,
+    csnrRepositoryLens,
+    csnrStartEpochLens,
+    csnrStartTimeLens,
+    csnrStatusLens,
+    csnrSuccessfulShardsLens,
+    csnrTotalShardsLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -4317,4 +4358,296 @@ instance FromJSON CatTasksRow where
       <*> o .:? "version"
       <*> o .:? "x_opaque_id"
       <*> o .:? "description"
+      <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/snapshots@
+-- =========================================================================
+--
+-- The @_cat\/snapshots@ endpoint lists the snapshots stored in one or
+-- more snapshot repositories. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-snapshots/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set, including the numerically
+-- concept-typed @start_epoch@\/@end_epoch@ (epoch seconds) and
+-- @successful_shards@\/@failed_shards@\/@total_shards@ counts. The
+-- result list is empty when the repository holds no snapshots.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/snapshots@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatSnapshotsColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+data CatSnapshotsColumn
+  = CatSnapshotsColId
+  | CatSnapshotsColRepository
+  | CatSnapshotsColStatus
+  | CatSnapshotsColStartEpoch
+  | CatSnapshotsColStartTime
+  | CatSnapshotsColEndEpoch
+  | CatSnapshotsColEndTime
+  | CatSnapshotsColDuration
+  | CatSnapshotsColIndices
+  | CatSnapshotsColSuccessfulShards
+  | CatSnapshotsColFailedShards
+  | CatSnapshotsColTotalShards
+  | CatSnapshotsColReason
+  | CatSnapshotsColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatSnapshotsColumn'. Used by
+-- 'catSnapshotsOptionsParams' (for the @h@ parameter) and by
+-- 'catSnapshotsSortSpecText' (for the @s@ parameter). Only the
+-- canonical column names are enumerated here; cat also accepts short
+-- aliases (e.g. @re@ for @repository@, @ste@ for @start_epoch@) which
+-- callers can pass verbatim via 'CatSnapshotsColOther'.
+catSnapshotsColumnText :: CatSnapshotsColumn -> Text
+catSnapshotsColumnText CatSnapshotsColId = "id"
+catSnapshotsColumnText CatSnapshotsColRepository = "repository"
+catSnapshotsColumnText CatSnapshotsColStatus = "status"
+catSnapshotsColumnText CatSnapshotsColStartEpoch = "start_epoch"
+catSnapshotsColumnText CatSnapshotsColStartTime = "start_time"
+catSnapshotsColumnText CatSnapshotsColEndEpoch = "end_epoch"
+catSnapshotsColumnText CatSnapshotsColEndTime = "end_time"
+catSnapshotsColumnText CatSnapshotsColDuration = "duration"
+catSnapshotsColumnText CatSnapshotsColIndices = "indices"
+catSnapshotsColumnText CatSnapshotsColSuccessfulShards = "successful_shards"
+catSnapshotsColumnText CatSnapshotsColFailedShards = "failed_shards"
+catSnapshotsColumnText CatSnapshotsColTotalShards = "total_shards"
+catSnapshotsColumnText CatSnapshotsColReason = "reason"
+catSnapshotsColumnText (CatSnapshotsColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/snapshots@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatSnapshotsColumn' so the column spaces can evolve
+-- independently.
+data CatSnapshotsSortSpec = CatSnapshotsSortSpec
+  { catSnapshotsSortSpecColumn :: CatSnapshotsColumn,
+    catSnapshotsSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatSnapshotsSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catSnapshotsSortSpecText :: CatSnapshotsSortSpec -> Text
+catSnapshotsSortSpecText (CatSnapshotsSortSpec col mDir) =
+  case mDir of
+    Nothing -> catSnapshotsColumnText col
+    Just dir -> catSnapshotsColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/snapshots@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-snapshots/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatSnapshotsOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatAliasesOptions', the renderer below emits
+-- @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias). A future bead may grow a per-backend override if
+-- OS ever drops the alias.
+data CatSnapshotsOptions = CatSnapshotsOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    csnoColumns :: Maybe (NonEmpty CatSnapshotsColumn),
+    -- | Return the help table instead of data. Informational only.
+    csnoHelp :: Maybe Bool,
+    -- | Whether to omit unavailable snapshots from the response (the
+    -- @ignore_unavailable@ parameter).
+    csnoIgnoreUnavailable :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    csnoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    csnoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    csnoSort :: Maybe (NonEmpty CatSnapshotsSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    csnoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatSnapshotsOptions' with every parameter set to 'Nothing'.
+-- Combined with @format=json@ always being added by
+-- 'catSnapshotsOptionsParams', the resulting request is byte-identical
+-- (modulo the cleaner @/_cat\/snapshots?format=json@ URL) to a
+-- no-parameter call.
+defaultCatSnapshotsOptions :: CatSnapshotsOptions
+defaultCatSnapshotsOptions =
+  CatSnapshotsOptions
+    { csnoColumns = Nothing,
+      csnoHelp = Nothing,
+      csnoIgnoreUnavailable = Nothing,
+      csnoLocal = Nothing,
+      csnoMasterTimeout = Nothing,
+      csnoSort = Nothing,
+      csnoVerbose = Nothing
+    }
+
+csnoColumnsLens :: Lens' CatSnapshotsOptions (Maybe (NonEmpty CatSnapshotsColumn))
+csnoColumnsLens = lens csnoColumns (\x y -> x {csnoColumns = y})
+
+csnoHelpLens :: Lens' CatSnapshotsOptions (Maybe Bool)
+csnoHelpLens = lens csnoHelp (\x y -> x {csnoHelp = y})
+
+csnoIgnoreUnavailableLens :: Lens' CatSnapshotsOptions (Maybe Bool)
+csnoIgnoreUnavailableLens = lens csnoIgnoreUnavailable (\x y -> x {csnoIgnoreUnavailable = y})
+
+csnoLocalLens :: Lens' CatSnapshotsOptions (Maybe Bool)
+csnoLocalLens = lens csnoLocal (\x y -> x {csnoLocal = y})
+
+csnoMasterTimeoutLens :: Lens' CatSnapshotsOptions (Maybe (TimeUnits, Word32))
+csnoMasterTimeoutLens = lens csnoMasterTimeout (\x y -> x {csnoMasterTimeout = y})
+
+csnoSortLens :: Lens' CatSnapshotsOptions (Maybe (NonEmpty CatSnapshotsSortSpec))
+csnoSortLens = lens csnoSort (\x y -> x {csnoSort = y})
+
+csnoVerboseLens :: Lens' CatSnapshotsOptions (Maybe Bool)
+csnoVerboseLens = lens csnoVerbose (\x y -> x {csnoVerbose = y})
+
+-- | Render 'CatSnapshotsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatSnapshotsOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catSnapshotsOptionsParams :: CatSnapshotsOptions -> [(Text, Maybe Text)]
+catSnapshotsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> csnoColumns opts,
+        ("help",) . Just . boolQP <$> csnoHelp opts,
+        ("ignore_unavailable",) . Just . boolQP <$> csnoIgnoreUnavailable opts,
+        ("local",) . Just . boolQP <$> csnoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> csnoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> csnoSort opts,
+        ("v",) . Just . boolQP <$> csnoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catSnapshotsColumnText . toList
+    renderSort = T.intercalate "," . map catSnapshotsSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/snapshots?format=json@. Every
+-- default column documented by ES is typed; anything the server adds
+-- in future (or that surfaces under non-default options) is preserved
+-- verbatim in 'csnrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns. Every cell is rendered as a JSON
+-- string by the server, including the numerically-valued
+-- @start_epoch@\/@end_epoch@ (epoch seconds) and shard-count columns;
+-- all are kept as 'Text' here so the parser does not impose a
+-- precision (mirroring 'CatRepositoriesRow' and 'CatTasksRow').
+-- Callers may parse further with e.g.
+-- @'Data.Read.readMaybe' . 'Data.Text.unpack'@.
+data CatSnapshotsRow = CatSnapshotsRow
+  { -- | @id@ — the snapshot identifier.
+    csnrId :: Maybe Text,
+    -- | @repository@ — the repository name.
+    csnrRepository :: Maybe Text,
+    -- | @status@ — the snapshot status (e.g. @SUCCESS@, @FAILED@,
+    -- @IN_PROGRESS@, @PARTIAL@, @INCOMPATIBLE@).
+    csnrStatus :: Maybe Text,
+    -- | @start_epoch@ — the snapshot start time as epoch seconds
+    -- (string of digits).
+    csnrStartEpoch :: Maybe Text,
+    -- | @start_time@ — the snapshot start time as @HH:MM:SS@.
+    csnrStartTime :: Maybe Text,
+    -- | @end_epoch@ — the snapshot end time as epoch seconds (string of
+    -- digits).
+    csnrEndEpoch :: Maybe Text,
+    -- | @end_time@ — the snapshot end time as @HH:MM:SS@.
+    csnrEndTime :: Maybe Text,
+    -- | @duration@ — the snapshot wall-clock duration with unit suffix
+    -- (e.g. @"4.6m"@, @"12.5s"@).
+    csnrDuration :: Maybe Text,
+    -- | @indices@ — the number of indices in the snapshot (string of
+    -- digits).
+    csnrIndices :: Maybe Text,
+    -- | @successful_shards@ — the number of shards snapshotted
+    -- successfully (string of digits).
+    csnrSuccessfulShards :: Maybe Text,
+    -- | @failed_shards@ — the number of shards that failed (string of
+    -- digits).
+    csnrFailedShards :: Maybe Text,
+    -- | @total_shards@ — the total number of shards in the snapshot
+    -- (string of digits).
+    csnrTotalShards :: Maybe Text,
+    -- | @reason@ — the failure reason for @FAILED@\/@PARTIAL@ snapshots.
+    csnrReason :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'crrOther' / 'ctrrOther'.
+    csnrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+csnrIdLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrIdLens = lens csnrId (\x y -> x {csnrId = y})
+
+csnrRepositoryLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrRepositoryLens = lens csnrRepository (\x y -> x {csnrRepository = y})
+
+csnrStatusLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrStatusLens = lens csnrStatus (\x y -> x {csnrStatus = y})
+
+csnrStartEpochLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrStartEpochLens = lens csnrStartEpoch (\x y -> x {csnrStartEpoch = y})
+
+csnrStartTimeLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrStartTimeLens = lens csnrStartTime (\x y -> x {csnrStartTime = y})
+
+csnrEndEpochLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrEndEpochLens = lens csnrEndEpoch (\x y -> x {csnrEndEpoch = y})
+
+csnrEndTimeLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrEndTimeLens = lens csnrEndTime (\x y -> x {csnrEndTime = y})
+
+csnrDurationLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrDurationLens = lens csnrDuration (\x y -> x {csnrDuration = y})
+
+csnrIndicesLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrIndicesLens = lens csnrIndices (\x y -> x {csnrIndices = y})
+
+csnrSuccessfulShardsLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrSuccessfulShardsLens = lens csnrSuccessfulShards (\x y -> x {csnrSuccessfulShards = y})
+
+csnrFailedShardsLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrFailedShardsLens = lens csnrFailedShards (\x y -> x {csnrFailedShards = y})
+
+csnrTotalShardsLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrTotalShardsLens = lens csnrTotalShards (\x y -> x {csnrTotalShards = y})
+
+csnrReasonLens :: Lens' CatSnapshotsRow (Maybe Text)
+csnrReasonLens = lens csnrReason (\x y -> x {csnrReason = y})
+
+csnrOtherLens :: Lens' CatSnapshotsRow Value
+csnrOtherLens = lens csnrOther (\x y -> x {csnrOther = y})
+
+instance FromJSON CatSnapshotsRow where
+  parseJSON = withObject "CatSnapshotsRow" $ \o ->
+    CatSnapshotsRow
+      <$> o .:? "id"
+      <*> o .:? "repository"
+      <*> o .:? "status"
+      <*> o .:? "start_epoch"
+      <*> o .:? "start_time"
+      <*> o .:? "end_epoch"
+      <*> o .:? "end_time"
+      <*> o .:? "duration"
+      <*> o .:? "indices"
+      <*> o .:? "successful_shards"
+      <*> o .:? "failed_shards"
+      <*> o .:? "total_shards"
+      <*> o .:? "reason"
       <*> pure (Object o)

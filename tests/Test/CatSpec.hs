@@ -2436,6 +2436,148 @@ spec = do
       withTestEnv $ do
         _rows <- Client.catTasks
         return ()
+
+  -- ------------------------------------------------------------------ --
+  -- catSnapshotsOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catSnapshotsOptionsParams URI rendering" $ do
+    it "defaultCatSnapshotsOptions emits only format=json" $
+      catSnapshotsOptionsParams defaultCatSnapshotsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatSnapshotsOptions
+              { csnoColumns = Just (CatSnapshotsColId :| [CatSnapshotsColStatus, CatSnapshotsColRepository])
+              }
+      catSnapshotsOptionsParams opts
+        `shouldContain` [("h", Just "id,status,repository")]
+
+    it "renders ignore_unavailable as true/false" $ do
+      let opts = defaultCatSnapshotsOptions {csnoIgnoreUnavailable = Just True}
+      catSnapshotsOptionsParams opts
+        `shouldContain` [("ignore_unavailable", Just "true")]
+
+    it "renders booleans (help, local) as true/false" $ do
+      let opts =
+            defaultCatSnapshotsOptions
+              { csnoHelp = Just True,
+                csnoLocal = Just True
+              }
+      let ps = catSnapshotsOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatSnapshotsOptions {csnoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catSnapshotsOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specifiers (s) as column[:direction]" $ do
+      let opts =
+            defaultCatSnapshotsOptions
+              { csnoSort =
+                  Just
+                    ( CatSnapshotsSortSpec CatSnapshotsColStartEpoch Nothing
+                        :| [CatSnapshotsSortSpec CatSnapshotsColDuration (Just CatSortDesc)]
+                    )
+              }
+      catSnapshotsOptionsParams opts
+        `shouldContain` [("s", Just "start_epoch,duration:desc")]
+
+  describe "catSnapshotsColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catSnapshotsColumnText
+        [ CatSnapshotsColId,
+          CatSnapshotsColRepository,
+          CatSnapshotsColStatus,
+          CatSnapshotsColStartEpoch,
+          CatSnapshotsColStartTime,
+          CatSnapshotsColEndEpoch,
+          CatSnapshotsColEndTime,
+          CatSnapshotsColDuration,
+          CatSnapshotsColIndices,
+          CatSnapshotsColSuccessfulShards,
+          CatSnapshotsColFailedShards,
+          CatSnapshotsColTotalShards,
+          CatSnapshotsColReason
+        ]
+        `shouldBe` [ "id",
+                     "repository",
+                     "status",
+                     "start_epoch",
+                     "start_time",
+                     "end_epoch",
+                     "end_time",
+                     "duration",
+                     "indices",
+                     "successful_shards",
+                     "failed_shards",
+                     "total_shards",
+                     "reason"
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- CatSnapshotsRow JSON decoding                                       --
+  -- ------------------------------------------------------------------ --
+  describe "CatSnapshotsRow FromJSON" $ do
+    let fullRow =
+          "[{\"id\":\"snap1\",\"repository\":\"repo1\",\"status\":\"FAILED\",\"start_epoch\":\"1445616705\",\"start_time\":\"18:11:45\",\"end_epoch\":\"1445616978\",\"end_time\":\"18:16:18\",\"duration\":\"4.6m\",\"indices\":\"1\",\"successful_shards\":\"4\",\"failed_shards\":\"1\",\"total_shards\":\"5\"}]"
+        minimalRow = "[{\"id\":\"snap1\"}]"
+        extraColumnRow = "[{\"id\":\"snap1\",\"future.column\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatSnapshotsRow] of
+        Right (row : _) -> do
+          csnrId row `shouldBe` Just "snap1"
+          csnrRepository row `shouldBe` Just "repo1"
+          csnrStatus row `shouldBe` Just "FAILED"
+          csnrStartEpoch row `shouldBe` Just "1445616705"
+          csnrStartTime row `shouldBe` Just "18:11:45"
+          csnrEndEpoch row `shouldBe` Just "1445616978"
+          csnrEndTime row `shouldBe` Just "18:16:18"
+          csnrDuration row `shouldBe` Just "4.6m"
+          csnrIndices row `shouldBe` Just "1"
+          csnrSuccessfulShards row `shouldBe` Just "4"
+          csnrFailedShards row `shouldBe` Just "1"
+          csnrTotalShards row `shouldBe` Just "5"
+          csnrReason row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only id" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatSnapshotsRow] of
+        Right (row : _) -> do
+          csnrId row `shouldBe` Just "snap1"
+          csnrStatus row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in csnrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatSnapshotsRow] of
+        Right (row : _) ->
+          case csnrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["id"]
+              KM.keys o `shouldContain` ["future.column"]
+            _ -> expectationFailure "expected csnrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty snapshots list" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatSnapshotsRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catSnapshots integration (live ES)                                  --
+  -- ------------------------------------------------------------------ --
+  describe "catSnapshots integration" $
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catSnapshots
+        pure ()
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

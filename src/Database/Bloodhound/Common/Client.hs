@@ -108,6 +108,8 @@ module Database.Bloodhound.Common.Client
     catShardsWith,
     catTasks,
     catTasksWith,
+    catSnapshots,
+    catSnapshotsWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1642,6 +1644,25 @@ catTasksWith ::
   m [CatTasksRow]
 catTasksWith opts =
   performBHRequest $ Requests.catTasksWith opts
+
+-- | 'catSnapshots' lists the snapshots stored in every snapshot
+-- repository registered on the cluster via
+-- @GET /_cat\/snapshots?format=json@. Equivalent to
+-- @'catSnapshotsWith' 'Nothing' 'defaultCatSnapshotsOptions'@.
+catSnapshots :: (MonadBH m) => m [CatSnapshotsRow]
+catSnapshots = performBHRequest $ Requests.catSnapshots
+
+-- | 'catSnapshotsWith' is the fully-parameterised form of
+-- 'catSnapshots'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatSnapshotsOptions'
+-- for the available parameters.
+catSnapshotsWith ::
+  (MonadBH m) =>
+  Maybe SnapshotRepoName ->
+  CatSnapshotsOptions ->
+  m [CatSnapshotsRow]
+catSnapshotsWith mRepo opts =
+  performBHRequest $ Requests.catSnapshotsWith mRepo opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

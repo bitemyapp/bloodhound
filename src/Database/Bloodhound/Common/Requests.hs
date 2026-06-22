@@ -78,6 +78,8 @@ module Database.Bloodhound.Common.Requests
     catShardsWith,
     catTasks,
     catTasksWith,
+    catSnapshots,
+    catSnapshotsWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2514,6 +2516,48 @@ catTasksWith ::
   BHRequest StatusDependant [CatTasksRow]
 catTasksWith opts =
   get $ ["_cat", "tasks"] `withQueries` catTasksOptionsParams opts
+
+-- | 'catSnapshots' lists the snapshots stored in every snapshot
+-- repository registered on the cluster via
+-- @GET /_cat\/snapshots?format=json@. Equivalent to
+-- @'catSnapshotsWith' 'Nothing' 'defaultCatSnapshotsOptions'@.
+--
+-- See 'catSnapshotsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catSnapshots :: BHRequest StatusDependant [CatSnapshotsRow]
+catSnapshots = catSnapshotsWith Nothing defaultCatSnapshotsOptions
+
+-- | 'catSnapshotsWith' is the fully-parameterised form of
+-- 'catSnapshots'. The optional 'SnapshotRepoName' narrows the result
+-- to one or more repositories; it is rendered as the @/<repository>@
+-- path segment. (The ES\/OS spec also permits comma-separated lists
+-- and wildcards in that segment, plus the @_all@ sentinel; pass them
+-- through by constructing a 'SnapshotRepoName' that already contains
+-- those characters.) Every URI parameter accepted by
+-- @GET /_cat\/snapshots@ is exposed via 'CatSnapshotsOptions'; pass
+-- 'defaultCatSnapshotsOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatSnapshotsRow' per snapshot, with every default column typed and
+-- any future columns preserved verbatim in 'csnrOther'.
+--
+-- See 'catSnapshotsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catSnapshotsWith ::
+  Maybe SnapshotRepoName ->
+  CatSnapshotsOptions ->
+  BHRequest StatusDependant [CatSnapshotsRow]
+catSnapshotsWith mRepo opts =
+  get $ path `withQueries` catSnapshotsOptionsParams opts
+  where
+    path = case mRepo of
+      Nothing -> ["_cat", "snapshots"]
+      Just repo -> ["_cat", "snapshots", snapshotRepoName repo]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
