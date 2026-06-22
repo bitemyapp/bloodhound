@@ -12,6 +12,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     EQLResultPosition (..),
     EQLPit (..),
     EQLSearchId (..),
+    EQLStatus (..),
     eqlQueryLens,
     eqlQueryIdLens,
     eqlWaitForCompletionTimeoutLens,
@@ -54,6 +55,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlPitIdLens,
     eqlPitKeepAliveLens,
     eqlSearchIdLens,
+    eqlStatusIdLens,
+    eqlStatusIsRunningLens,
+    eqlStatusIsPartialLens,
+    eqlStatusStartTimeInMillisLens,
+    eqlStatusCompletionStatusLens,
+    eqlStatusExpirationTimeInMillisLens,
     resultPositionToText,
     resultPositionFromText,
   )
@@ -459,3 +466,57 @@ eqlHitsLens = lens eqlHits (\x y -> x {eqlHits = y})
 
 eqlPitsLens :: Lens' (EQLResult a) (Maybe [EQLPit])
 eqlPitsLens = lens eqlPits (\x y -> x {eqlPits = y})
+
+-- | Response body for the EQL status API
+-- @GET /_eql/search/status\/{id}@ (Elasticsearch >= 7.10).
+--
+-- This lightweight endpoint returns only the status of an async EQL
+-- search without fetching the results. When 'eqlStatusIsRunning' is
+-- @'Just' 'False'@, 'eqlStatusCompletionStatus' holds the HTTP status
+-- code of the completed search (200 on success, 404 if the search
+-- found no matching index, etc.). 'eqlStatusStartTimeInMillis' is
+-- present for running searches; 'eqlStatusExpirationTimeInMillis' may
+-- be present on some server versions.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+data EQLStatus = EQLStatus
+  { eqlStatusId :: Maybe EQLSearchId,
+    eqlStatusIsRunning :: Maybe Bool,
+    eqlStatusIsPartial :: Maybe Bool,
+    eqlStatusStartTimeInMillis :: Maybe Int,
+    eqlStatusCompletionStatus :: Maybe Int,
+    eqlStatusExpirationTimeInMillis :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EQLStatus where
+  parseJSON (Object v) =
+    EQLStatus
+      <$> v .:? "id"
+      <*> v .:? "is_running"
+      <*> v .:? "is_partial"
+      <*> v .:? "start_time_in_millis"
+      <*> v .:? "completion_status"
+      <*> v .:? "expiration_time_in_millis"
+  parseJSON x = typeMismatch "EQLStatus" x
+
+eqlStatusIdLens :: Lens' EQLStatus (Maybe EQLSearchId)
+eqlStatusIdLens = lens eqlStatusId (\x y -> x {eqlStatusId = y})
+
+eqlStatusIsRunningLens :: Lens' EQLStatus (Maybe Bool)
+eqlStatusIsRunningLens = lens eqlStatusIsRunning (\x y -> x {eqlStatusIsRunning = y})
+
+eqlStatusIsPartialLens :: Lens' EQLStatus (Maybe Bool)
+eqlStatusIsPartialLens = lens eqlStatusIsPartial (\x y -> x {eqlStatusIsPartial = y})
+
+eqlStatusStartTimeInMillisLens :: Lens' EQLStatus (Maybe Int)
+eqlStatusStartTimeInMillisLens =
+  lens eqlStatusStartTimeInMillis (\x y -> x {eqlStatusStartTimeInMillis = y})
+
+eqlStatusCompletionStatusLens :: Lens' EQLStatus (Maybe Int)
+eqlStatusCompletionStatusLens = lens eqlStatusCompletionStatus (\x y -> x {eqlStatusCompletionStatus = y})
+
+eqlStatusExpirationTimeInMillisLens :: Lens' EQLStatus (Maybe Int)
+eqlStatusExpirationTimeInMillisLens =
+  lens eqlStatusExpirationTimeInMillis (\x y -> x {eqlStatusExpirationTimeInMillis = y})

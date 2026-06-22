@@ -27,6 +27,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteDataStreamOptions,
     eqlSearch,
     getEQLSearch,
+    getEQLStatus,
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
@@ -444,6 +445,23 @@ getEQLSearch ::
   Maybe Text ->
   m (ParsedEsResponse (EQLResult a))
 getEQLSearch sid = performBHRequest . Requests.getEQLSearch sid
+
+-- | 'getEQLStatus' returns only the status of an async EQL search via
+-- @GET /_eql/search/status\/{id}@ (Elasticsearch >= 7.10) without
+-- fetching the results. The result is an 'EQLStatus' carrying
+-- 'eqlStatusIsRunning', 'eqlStatusIsPartial', and (once complete)
+-- 'eqlStatusCompletionStatus'.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so this
+-- implementation is shared via the ES8 and ES9 client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+getEQLStatus ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  EQLSearchId ->
+  m EQLStatus
+getEQLStatus = performBHRequest . Requests.getEQLStatus
 
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
 deleteEQLSearch ::

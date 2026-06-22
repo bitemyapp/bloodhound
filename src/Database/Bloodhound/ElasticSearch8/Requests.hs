@@ -26,6 +26,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     searchApplication,
     eqlSearch,
     getEQLSearch,
+    getEQLStatus,
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
@@ -337,6 +338,18 @@ getEQLSearch ::
   Maybe Text ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 getEQLSearch = Requests7.getEQLSearch
+
+-- | 'getEQLStatus' builds the 'BHRequest' for the async EQL status
+-- @GET /_eql/search/status\/{id}@ endpoint (Elasticsearch 8.x). The wire
+-- format is identical to ES 7.10+, so the ES7 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+getEQLStatus ::
+  EQLSearchId ->
+  BHRequest StatusDependant EQLStatus
+getEQLStatus = Requests7.getEQLStatus
 
 -- | 'deleteEQLSearch' builds the 'BHRequest' for the EQL
 -- @DELETE /_eql/search/{id}@ endpoint on Elasticsearch 8. The wire

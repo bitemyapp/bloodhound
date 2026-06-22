@@ -26,6 +26,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     deleteDataStreamOptions,
     eqlSearch,
     getEQLSearch,
+    getEQLStatus,
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
@@ -584,6 +585,27 @@ eqlWaitForCompletionTimeoutQuery :: Maybe T.Text -> [(T.Text, Maybe T.Text)]
 eqlWaitForCompletionTimeoutQuery = \case
   Nothing -> []
   Just t -> [("wait_for_completion_timeout", Just t)]
+
+-- | 'getEQLStatus' builds the 'BHRequest' for the async EQL
+-- @GET /_eql/search/status\/{id}@ endpoint (Elasticsearch >= 7.10),
+-- which returns only the status of an async EQL search without fetching
+-- the results.
+--
+-- The @id@ is the 'EQLSearchId' returned in the initial 'eqlSearch'
+-- response. The response is an 'EQLStatus' carrying 'eqlStatusIsRunning',
+-- 'eqlStatusIsPartial', and (once complete) 'eqlStatusCompletionStatus'.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the
+-- request builder lives here and is re-exported by the ES8 and ES9
+-- client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+getEQLStatus ::
+  EQLSearchId ->
+  BHRequest StatusDependant EQLStatus
+getEQLStatus (EQLSearchId searchId) =
+  get @StatusDependant (mkEndpoint ["_eql", "search", "status", searchId])
 
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
 deleteEQLSearch ::

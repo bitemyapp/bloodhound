@@ -281,6 +281,88 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       getRawEndpointQueries (bhRequestEndpoint req9)
         `shouldBe` [("wait_for_completion_timeout", Just "5s")]
 
+  describe "GET /_eql/search/status/{id} endpoint shape" $ do
+    let sid = ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA=="
+
+    it "ES7 GETs /_eql/search/status/{id} with no body and no query string" $ do
+      let req = RequestsES7.getEQLStatus sid
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_eql", "search", "status", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "ES7 uses a distinct id in the path when given a different EQLSearchId" $ do
+      let req = RequestsES7.getEQLStatus (ES7Types.EQLSearchId "other-id")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_eql", "search", "status", "other-id"]
+
+    it "ES7 keeps the id as a single opaque path segment" $ do
+      let req = RequestsES7.getEQLStatus (ES7Types.EQLSearchId "Fm_==_RxD_123")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_eql", "search", "status", "Fm_==_RxD_123"]
+
+    it "ES8 reuses the ES7 request builder (identical endpoint)" $ do
+      let req8 = RequestsES8.getEQLStatus sid
+      getRawEndpoint (bhRequestEndpoint req8)
+        `shouldBe` ["_eql", "search", "status", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req8) `shouldBe` []
+      bhRequestBody req8 `shouldBe` Nothing
+
+    it "ES9 reuses the ES8 request builder (identical endpoint)" $ do
+      let req9 = RequestsES9.getEQLStatus sid
+      getRawEndpoint (bhRequestEndpoint req9)
+        `shouldBe` ["_eql", "search", "status", unEQLSearchId sid]
+      getRawEndpointQueries (bhRequestEndpoint req9) `shouldBe` []
+      bhRequestBody req9 `shouldBe` Nothing
+
+  describe "getEQLStatus response decode" $ do
+    let decodeSid = ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA=="
+
+    it "decodes a completed-search status response" $ do
+      let raw =
+            LBS.pack
+              "{\"id\":\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\",\"is_running\":false,\"is_partial\":false,\"expiration_time_in_millis\":1782109853290,\"completion_status\":200}"
+      let Just (status :: ES7Types.EQLStatus) = decode raw
+      ES7Types.eqlStatusId status `shouldBe` Just decodeSid
+      ES7Types.eqlStatusIsRunning status `shouldBe` Just False
+      ES7Types.eqlStatusIsPartial status `shouldBe` Just False
+      ES7Types.eqlStatusCompletionStatus status `shouldBe` Just 200
+      ES7Types.eqlStatusExpirationTimeInMillis status `shouldBe` Just 1782109853290
+
+    it "decodes a running-search status response (no completion_status)" $ do
+      let raw =
+            LBS.pack
+              "{\"id\":\"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\"is_running\":true,\"is_partial\":true}"
+      let Just (status :: ES7Types.EQLStatus) = decode raw
+      ES7Types.eqlStatusId status
+        `shouldBe` Just
+          ( ES7Types.EQLSearchId
+              "FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw=="
+          )
+      ES7Types.eqlStatusIsRunning status `shouldBe` Just True
+      ES7Types.eqlStatusIsPartial status `shouldBe` Just True
+      ES7Types.eqlStatusCompletionStatus status `shouldBe` Nothing
+
+    it "decodes a running-search status with start_time_in_millis" $ do
+      let raw =
+            LBS.pack
+              "{\"id\":\"abc\",\"is_running\":true,\"is_partial\":true,\"start_time_in_millis\":1782109853000}"
+      let Just (status :: ES7Types.EQLStatus) = decode raw
+      ES7Types.eqlStatusIsRunning status `shouldBe` Just True
+      ES7Types.eqlStatusStartTimeInMillis status `shouldBe` Just 1782109853000
+
+    it "tolerates unknown extra fields" $ do
+      let raw =
+            LBS.pack
+              "{\"id\":\"x\",\"is_running\":false,\"future_field\":\"value\"}"
+      let Just (status :: ES7Types.EQLStatus) = decode raw
+      ES7Types.eqlStatusId status `shouldBe` Just (ES7Types.EQLSearchId "x")
+
+    it "completion_status is Nothing when omitted" $ do
+      let raw = LBS.pack "{\"is_running\":true}"
+      let Just (status :: ES7Types.EQLStatus) = decode raw
+      ES7Types.eqlStatusCompletionStatus status `shouldBe` Nothing
+
   describe "EQL sequence-query results" $ do
     -- EQL @sequence ... with ...@ queries return matches under the
     -- @hits.sequences@ array rather than @hits.events@. Without this
@@ -431,6 +513,43 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
                 expectationFailure $
                   "expected EsError for missing EQL search, got: " <> show r
 
+  describe "getEQLStatus (live)" $
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
+      it "returns the status of an async EQL search" $
+        withTestEnv $ do
+          _ <- insertEqlData
+          -- Start an async EQL search: wait_for_completion_timeout="0ms"
+          -- forces an immediate return with an id; keep_on_completion=true
+          -- ensures the search context survives so status is available.
+          let asyncReq =
+                minimalRequest
+                  { ES7Types.eqlWaitForCompletionTimeout = Just "0ms",
+                    ES7Types.eqlKeepOnCompletion = Just True,
+                    ES7Types.eqlKeepAlive = Just "1m"
+                  }
+          searchResult <- eqlSearchAsyncForBackend asyncReq
+          case searchResult of
+            Left e ->
+              liftIO $
+                expectationFailure $
+                  "async eqlSearch failed: " <> show e
+            Right initialResult -> do
+              let mSid = ES7Types.eqlId initialResult
+              liftIO $ mSid `shouldSatisfy` isJust
+              let Just sid = mSid
+              statusResult <- getEQLStatusForBackend sid
+              case statusResult of
+                Left e ->
+                  liftIO $
+                    expectationFailure $
+                      "getEQLStatus failed: " <> show e
+                Right status -> liftIO $ do
+                  ES7Types.eqlStatusId status `shouldBe` Just sid
+                  ES7Types.eqlStatusIsRunning status `shouldSatisfy` isJust
+              -- Cleanup: delete the async search context.
+              _ <- tryEsError (performBHRequest $ RequestsES7.deleteEQLSearch sid)
+              pure ()
+
 -- ---------------------------------------------------------------------------
 -- - EQL test fixtures
 -- ---------------------------------------------------------------------------
@@ -544,3 +663,27 @@ eqlSearchForBackend queryText = do
     Just ElasticSearch8 -> ClientES8.eqlSearch eqlTestIndex req
     Just ElasticSearch9 -> ClientES9.eqlSearch eqlTestIndex req
     _ -> ClientES8.eqlSearch eqlTestIndex req
+
+-- | Dispatch 'eqlSearch' with a caller-supplied 'EQLRequest' (used for
+-- async-mode searches where @wait_for_completion_timeout@ and
+-- @keep_on_completion@ differ from the minimal defaults).
+eqlSearchAsyncForBackend :: ES7Types.EQLRequest -> BH IO (Either EsError (ES7Types.EQLResult EqlEvent))
+eqlSearchAsyncForBackend req = do
+  backend <- liftIO detectBackendType
+  case backend of
+    Just ElasticSearch7 -> ClientES7.eqlSearch eqlTestIndex req
+    Just ElasticSearch8 -> ClientES8.eqlSearch eqlTestIndex req
+    Just ElasticSearch9 -> ClientES9.eqlSearch eqlTestIndex req
+    _ -> ClientES8.eqlSearch eqlTestIndex req
+
+-- | Dispatch 'getEQLStatus' based on the detected backend. The wire
+-- format is identical across ES 7.10+, 8.x and 9.x; the dispatch exists
+-- only because each version has its own 'WithBackend' constraint.
+getEQLStatusForBackend :: ES7Types.EQLSearchId -> BH IO (Either EsError ES7Types.EQLStatus)
+getEQLStatusForBackend sid = do
+  backend <- liftIO detectBackendType
+  case backend of
+    Just ElasticSearch7 -> tryEsError (ClientES7.getEQLStatus sid)
+    Just ElasticSearch8 -> tryEsError (ClientES8.getEQLStatus sid)
+    Just ElasticSearch9 -> tryEsError (ClientES9.getEQLStatus sid)
+    _ -> tryEsError (ClientES8.getEQLStatus sid)

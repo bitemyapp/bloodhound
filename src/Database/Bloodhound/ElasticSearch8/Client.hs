@@ -8,6 +8,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     esql,
     eqlSearch,
     getEQLSearch,
+    getEQLStatus,
     deleteEQLSearch,
     esqlAsync,
     getAsyncESQL,
@@ -482,6 +483,21 @@ getEQLSearch ::
   Maybe Text ->
   m (ParsedEsResponse (EQLResult a))
 getEQLSearch sid = performBHRequest . Requests8.getEQLSearch sid
+
+-- | 'getEQLStatus' returns only the status of an async EQL search via
+-- @GET /_eql/search/status\/{id}@ (Elasticsearch 8.x) without fetching
+-- the results.
+--
+-- The wire format is identical to ES 7.10+, so the ES8 request builder
+-- delegates to the ES7 implementation.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+getEQLStatus ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  EQLSearchId ->
+  m EQLStatus
+getEQLStatus = performBHRequest . Requests8.getEQLStatus
 
 -- | 'getDataStreams' lists data streams. The wire format is identical
 -- across ES 7.x, 8.x and 9.x, so the ES7 request builder is reused

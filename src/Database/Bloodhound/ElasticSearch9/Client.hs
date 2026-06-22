@@ -14,6 +14,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     esql,
     eqlSearch,
     getEQLSearch,
+    getEQLStatus,
     deleteEQLSearch,
     esqlAsync,
     getAsyncESQL,
@@ -231,6 +232,21 @@ getEQLSearch ::
   Maybe Text ->
   m (ParsedEsResponse (EQLResult a))
 getEQLSearch sid = performBHRequest . Requests9.getEQLSearch sid
+
+-- | 'getEQLStatus' returns only the status of an async EQL search via
+-- @GET /_eql/search/status\/{id}@ (Elasticsearch 9.x) without fetching
+-- the results.
+--
+-- The wire format is identical to ES 7.10+\/8.x, so the ES9 request
+-- builder delegates to the ES8 implementation (which delegates to ES7).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status>.
+getEQLStatus ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  EQLSearchId ->
+  m EQLStatus
+getEQLStatus = performBHRequest . Requests9.getEQLStatus
 
 -- | 'esqlAsync' submits a long-running ES|QL query via @POST /_query/async@
 -- on Elasticsearch 9. The wire format is identical to ES8. See
