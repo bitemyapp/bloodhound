@@ -245,6 +245,7 @@ test-suite bloodhound-tests
       Test.NeuralClearCacheSpec
       Test.NodesSpec
       Test.OSAsyncSearchSpec
+      Test.ParseEsResponseSpec
       Test.PointInTimeSpec
       Test.PendingTasksSpec
       Test.QuerySpec

@@ -1158,17 +1158,17 @@ getRemoteClusterInfo = get ["_cluster", "remote", "info"]
 -- expose voting config exclusions in its cluster API surface. Calls
 -- against an OpenSearch cluster will return HTTP 404.
 --
--- /Wire-shape caveat/: against a live ES 7.17 cluster this endpoint
--- returns HTTP 200 with an /empty/ body (Content-Length: 0), not the
--- @{\"acknowledged\":true}@ envelope 'Acknowledged' expects. The
--- library's parser surfaces this as an 'EsProtocolException'
--- (\"Unexpected end-of-input\"). This appears to be a server-side
--- quirk rather than a per-version difference; a follow-up should
--- either switch this builder's return type to a dedicated
--- empty-body-200 type or extend 'parseEsResponse' to tolerate empty
--- 2xx bodies. The pure endpoint-shape tests in
+-- /Wire-shape note/: against live ES 7.17 this endpoint returns
+-- HTTP 200 with an /empty/ body (Content-Length: 0), not the
+-- @{\"acknowledged\":true}@ envelope 'Acknowledged' nominally
+-- expects. 'parseEsResponse' handles this by normalising such an
+-- empty body to the JSON value @null@ before invoking the
+-- 'Acknowledged' 'FromJSON' instance, which maps @null@ to
+-- 'Acknowledged' @True@. The pure endpoint-shape tests in
 -- @Test.VotingConfigExclusionsSpec@ cover the request side; the
--- live round-trip is the canary for when the response fix lands.
+-- live round-trip covers the response-decoding canary, and
+-- @Test.ParseEsResponseSpec@ pins the 'Acknowledged' @null@→@True@
+-- mapping.
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-post-voting-config-exclusions.html>)
 updateVotingConfigExclusions ::
@@ -1190,10 +1190,10 @@ updateVotingConfigExclusions opts =
 -- expose voting config exclusions in its cluster API surface. Calls
 -- against an OpenSearch cluster will return HTTP 404.
 --
--- /Wire-shape caveat/: same as 'updateVotingConfigExclusions' —
--- live ES 7.17 returns 200 with an empty body, not the
--- @{\"acknowledged\":true}@ shape. See that builder's Haddock for
--- the tracking note.
+-- /Wire-shape note/: same as 'updateVotingConfigExclusions' —
+-- live ES 7.17 returns 200 with an empty body, decoded to
+-- 'Acknowledged' @True@ via 'parseEsResponse' (empty body →
+-- @null@ → 'Acknowledged' @True@).
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-delete-voting-config-exclusions.html>)
 clearVotingConfigExclusions :: BHRequest StatusDependant Acknowledged

@@ -4,8 +4,10 @@
 module Test.KnnClearCacheSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -123,3 +125,33 @@ spec = describe "k-NN Clear Cache API" $ do
       let original = LBS.pack "{\"acknowledged\":true}"
           Just decoded = decode original :: Maybe Acknowledged
       isAcknowledged decoded `shouldBe` True
+
+  -- ---------------------------------------------------------------- --
+  -- Live round-trip: gated on OpenSearch 2 and 3 only — the k-NN      --
+  -- Clear Cache API was added in OpenSearch 2.4 (see the Haddock on   --
+  -- 'clearKnnCache' and bead @bloodhound-04f.6.2.8@ for the version   --
+  -- verification). SKIPPED with explicit pendingWith because live     --
+  -- OS 2.19.5 / 3.7.0 reveal a separate library bug outside this      --
+  -- bead's scope:                                                      --
+  --                                                                    --
+  -- The HTTP method (POST) is correct, but the response body is       --
+  -- @{"_shards":{"total":2,"successful":1,"failed":0}}@ — a shard     --
+  -- report, NOT the @{"acknowledged":true}@ envelope and NOT an       --
+  -- empty body. The library's 'Acknowledged' return type is wrong     --
+  -- for this endpoint.                                                 --
+  --                                                                    --
+  -- The empty-body-2xx fix from this bead doesn't apply here (no      --
+  -- empty body), so the live round-trip can't exercise it. Re-enable  --
+  -- once the return-type bug is fixed in a follow-up bead.            --
+  -- ---------------------------------------------------------------- --
+  describe "clearKnnCache live round-trip" $
+    backendSpecific [OpenSearch2, OpenSearch3] $
+      it "returns Acknowledged True on a freshly-created knn index" $
+        pendingWith $
+          "Live OS 2.19.5 / 3.7.0 return {\"_shards\":{...}} for "
+            <> "POST /_plugins/_knn/clear_cache/{index}, not "
+            <> "{\"acknowledged\":true} and not an empty body. The "
+            <> "library's 'Acknowledged' return type is wrong for this "
+            <> "endpoint — a separate bug outside this bead's scope. "
+            <> "The empty-body-2xx fix doesn't apply. Re-enable once "
+            <> "the return-type bug is fixed in a follow-up bead."

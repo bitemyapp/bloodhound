@@ -255,18 +255,50 @@ type ParsedEsResponse a = Either EsError a
 -- categories. If they don't, a 'EsProtocolException' will be
 -- thrown. If you encounter this, please report the full body it
 -- reports along with your Elasticsearch version.
+--
+-- /Empty-body 2xx handling/: some cluster endpoints (verified:
+-- @/_cluster/voting_config_exclusions@ POST and DELETE on ES 7.17)
+-- return HTTP 200 with a genuinely empty body (Content-Length: 0)
+-- rather than the @{\"acknowledged\":true}@ envelope their declared
+-- 'Acknowledged' return type implies. To tolerate that wire shape,
+-- an empty body on a 2xx response is normalised to the JSON value
+-- @null@ before the decoder is invoked. Only types whose 'FromJSON'
+-- instance accepts @null@ are affected — in practice just
+-- 'Acknowledged', whose instance maps @null@ to 'Acknowledged'
+-- @True@ (a 200 OK with no body IS the acknowledgement per the
+-- server's documented semantics). All other types keep the
+-- historical behaviour: their strict 'FromJSON' instances reject
+-- @null@, so the empty body surfaces as an 'EsProtocolException' as
+-- before.
+--
+-- Note: the OpenSearch k-NN\/Neural warmup and clear-cache endpoints
+-- were /suspected/ to need this handling but turn out to have
+-- separate response-shape bugs (wrong method, wrong response type)
+-- tracked by the pending live tests in @Test.KnnWarmupSpec@,
+-- @Test.KnnClearCacheSpec@, @Test.NeuralWarmupSpec@, and
+-- @Test.NeuralClearCacheSpec@. They do not return empty-body 200 and
+-- are not covered by this normalisation.
 parseEsResponse ::
   (FromJSON body) =>
   BHResponse parsingContext body ->
   Either EsProtocolException (ParsedEsResponse body)
 parseEsResponse response
-  | isSuccess response = case eitherDecode body of
+  | isSuccess response = case eitherDecode normalisedBody of
       Right a -> return (Right a)
       Left err ->
         tryParseError err
   | otherwise = tryParseError "Non-200 status code"
   where
     body = responseBody $ getResponse response
+    -- Normalise a genuinely empty body to the literal JSON @null@
+    -- before decoding. Only affects types whose 'FromJSON' accepts
+    -- @null@ (e.g. 'Acknowledged'); strict types still reject it and
+    -- surface the original parse failure below. Error envelopes always
+    -- carry content, so 'tryParseError' decodes the raw 'body' rather
+    -- than 'normalisedBody' — a hypothetical empty 4xx body would just
+    -- fail to decode as 'EsError' and fall through to the original
+    -- error in 'explode'.
+    normalisedBody = if BL.null body then "null" else body
     tryParseError originalError =
       case eitherDecode body of
         Right e -> return (Left e)
@@ -444,10 +476,19 @@ instance Exception EsProtocolException
 newtype Acknowledged = Acknowledged {isAcknowledged :: Bool}
   deriving stock (Eq, Show)
 
+-- | Decodes @{"acknowledged": <bool>}@ as usual. Also accepts the
+-- JSON value @null@, mapping it to 'Acknowledged' @True@: the ES
+-- @/_cluster/voting_config_exclusions@ POST and DELETE endpoints
+-- (at least on ES 7.17; see bead @bloodhound-vvj@) return HTTP 200
+-- with an empty body for their 'Acknowledged'-typed responses, and
+-- 'parseEsResponse' normalises such empty bodies to @null@ before
+-- invoking this instance. A 200 OK with no body IS the
+-- acknowledgement per the server's documented semantics; treating
+-- @null@ as @True@ matches that wire shape without affecting the
+-- well-formed @{"acknowledged": <bool>}@ path.
 instance FromJSON Acknowledged where
-  parseJSON =
-    withObject "Acknowledged" $
-      fmap Acknowledged . (.: "acknowledged")
+  parseJSON Null = return (Acknowledged True)
+  parseJSON v = withObject "Acknowledged" (fmap Acknowledged . (.: "acknowledged")) v
 
 newtype Accepted = Accepted {isAccepted :: Bool}
   deriving stock (Eq, Show)

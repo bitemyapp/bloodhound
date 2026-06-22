@@ -5,7 +5,9 @@ module Test.VotingConfigExclusionsSpec where
 import qualified Data.ByteString.Lazy.Char8 as BL
 import qualified Data.List as L
 import qualified Data.Text as T
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.Common.Requests as Common
+import TestsUtils.Common
 import TestsUtils.Import
 
 spec :: Spec
@@ -130,35 +132,36 @@ spec = do
       bhRequestMethod postReq `shouldNotBe` bhRequestMethod deleteReq
 
   -- ---------------------------------------------------------------- --
-  -- Live round-trip: SKIPPED with explicit pendingWith so the         --
-  -- deferral surfaces in the cabal test report.                       --
-  --                                                                    --
-  -- Discovered during implementation (ES 7.17.25 docker):             --
-  -- POST /_cluster/voting_config_exclusions?node_ids=... returns      --
-  -- HTTP 200 with an /empty/ body (Content-Length: 0), NOT the        --
-  -- @{"acknowledged":true}@ envelope the type signature implies.      --
-  -- DELETE behaves the same. The library's 'Acknowledged' parser      --
-  -- expects the @acknowledged@ key and surfaces the empty body as an  --
-  -- 'EsProtocolException' ("Unexpected end-of-input").                --
-  --                                                                    --
-  -- Fixing this properly requires either a dedicated empty-body       --
-  -- response type or a library-level tweak to 'parseEsResponse' to    --
-  -- tolerate empty 2xx bodies — out of scope for this bead. Pinned    --
-  -- here so the next caller knows the wire shape is mis-typed today   --
-  -- and the live round-trip is the canary for when the fix lands.     --
-  --                                                                    --
-  -- Verified manually:                                                 --
-  --   curl -X POST '.../_cluster/voting_config_exclusions?node_ids=x' --
-  --   -> HTTP/1.1 200 OK, content-length: 0                           --
+  -- Live round-trip: gated on Elasticsearch backends only (OpenSearch  --
+  -- does not expose voting_config_exclusions). Verifies the empty-body  --
+  -- 200 -> Acknowledged True mapping that 'parseEsResponse' now handles --
+  -- via null-substitution (see the Haddock on                          --
+  -- 'updateVotingConfigExclusions' and 'Test.ParseEsResponseSpec').     --
+  --                                                                     --
+  -- The endpoint is self-cleaning: calling 'clearVotingConfigExclusions' --
+  -- in the test body removes whatever the prior 'updateVotingConfig-    --
+  -- Exclusions' call added. We still wrap the round-trip in a           --
+  -- 'bracket_' that issues a defensive clear on teardown so a thrown    --
+  -- exception or unexpected 4xx from the POST can't leak test state.    --
   -- ---------------------------------------------------------------- --
   describe "voting_config_exclusions live round-trip" $
-    it "adds an exclusion for a fake node, then clears all" $
-      pendingWith $
-        "Live round-trip blocked by a wire-shape mismatch: ES 7.17 "
-          <> "returns HTTP 200 with an empty body for POST/DELETE "
-          <> "/_cluster/voting_config_exclusions, not the "
-          <> "{\"acknowledged\":true} envelope. The Acknowledged parser "
-          <> "therefore raises EsProtocolException \"Unexpected end-of-input\". "
-          <> "Fixing this requires either a dedicated empty-body response "
-          <> "type or a library-level tweak to parseEsResponse; tracked in "
-          <> "the Haddock on updateVotingConfigExclusions."
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
+      let clearAll =
+            withTestEnv $
+              void $
+                tryPerformBHRequest Common.clearVotingConfigExclusions
+
+      before_ clearAll . after_ clearAll $
+        it "adds an exclusion for a fake node id, then sees the clear land as Acknowledged" $ do
+          withTestEnv $ do
+            Acknowledged added <-
+              performBHRequest $
+                Common.updateVotingConfigExclusions
+                  defaultVotingConfigExclusionOptions
+                    { votingConfigExclusionOptionsNodeIds = [FullNodeId "fake-node-id"]
+                    }
+            liftIO $ added `shouldBe` True
+
+            Acknowledged cleared <-
+              performBHRequest Common.clearVotingConfigExclusions
+            liftIO $ cleared `shouldBe` True

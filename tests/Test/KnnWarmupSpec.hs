@@ -4,9 +4,11 @@
 module Test.KnnWarmupSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -124,3 +126,36 @@ spec = describe "k-NN Warmup API" $ do
       let original = LBS.pack "{\"acknowledged\":true}"
           Just decoded = decode original :: Maybe Acknowledged
       isAcknowledged decoded `shouldBe` True
+
+  -- ---------------------------------------------------------------- --
+  -- Live round-trip: gated on OpenSearch backends only (the k-NN      --
+  -- plugin is OS-specific). SKIPPED with explicit pendingWith          --
+  -- because live OS 2.19.5 / 3.7.0 reveal the request builder has    --
+  -- TWO separate bugs outside this bead's scope:                      --
+  --                                                                    --
+  --   1. Wrong HTTP method: OS k-NN warmup requires GET, but the      --
+  --      library's 'warmupKnnIndex' builder uses POST. Live OS        --
+  --      returns 405 Method Not Allowed for the POST.                 --
+  --                                                                    --
+  --   2. Wrong response type: even with the correct method, the      --
+  --      endpoint returns @{"_shards":{"total":2,"successful":1,      --
+  --      "failed":0}}@ — a shard report, NOT the @{"acknowledged":    --
+  --      true}@ envelope (nor an empty body). The library's           --
+  --      'Acknowledged' return type is wrong for this endpoint.       --
+  --                                                                    --
+  -- The empty-body-2xx fix from this bead doesn't apply here (no      --
+  -- empty body), so the live round-trip can't exercise it. Re-enable  --
+  -- once the request-builder bugs are fixed in a follow-up bead.      --
+  -- ---------------------------------------------------------------- --
+  describe "warmupKnnIndex live round-trip" $
+    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
+      it "returns Acknowledged True on a freshly-created knn index" $
+        pendingWith $
+          "Live OS 2.19.5 / 3.7.0 reveal two separate library bugs "
+            <> "outside this bead's scope: (1) 'warmupKnnIndex' uses "
+            <> "POST but the k-NN warmup API requires GET (server "
+            <> "returns 405 Method Not Allowed); (2) even with GET the "
+            <> "endpoint returns {\"_shards\":{...}} — a shard report, "
+            <> "not {\"acknowledged\":true}. The empty-body-2xx fix "
+            <> "doesn't apply (no empty body). Re-enable once the "
+            <> "method + return-type bugs are fixed in a follow-up bead."

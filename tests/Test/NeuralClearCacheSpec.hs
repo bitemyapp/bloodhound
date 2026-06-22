@@ -4,9 +4,11 @@
 module Test.NeuralClearCacheSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -147,3 +149,40 @@ spec = describe "Neural Clear Cache API" $ do
       let original = LBS.pack "{\"acknowledged\":true}"
           Just decoded = decode original :: Maybe Acknowledged
       isAcknowledged decoded `shouldBe` True
+
+  -- ---------------------------------------------------------------- --
+  -- Live round-trip: gated on OpenSearch backends only (the Neural    --
+  -- Search plugin is OS-specific). SKIPPED with explicit pendingWith  --
+  -- because live OS 2.19.5 / 3.7.0 reveal a separate library bug      --
+  -- outside this bead's scope:                                        --
+  --                                                                    --
+  -- The endpoint exists, but live OS rejects POST against a knn-      --
+  -- vector index with @Request rejected. Indices [...] don't          --
+  -- support neural_sparse_clear_cache_action operation@ (HTTP 400).   --
+  -- The clear-cache API targets the neural-/sparse-search caches,     --
+  -- which require an index with the right field type / search         --
+  -- pipeline — 'osKnnTestIndex' is the wrong shape. The library's     --
+  -- test fixtures don't model a neural-sparse index, so the live      --
+  -- round-trip can't be exercised without new fixtures.               --
+  --                                                                    --
+  -- Note also: the response shape is likely @{\"_shards\":{...}}@     --
+  -- (matching the sibling k-NN clear-cache API), not                  --
+  -- @{\"acknowledged\":true}@ — so 'Acknowledged' is the wrong        --
+  -- return type here too. Both issues are out of scope for this       --
+  -- bead's empty-body-2xx fix.                                        --
+  -- ---------------------------------------------------------------- --
+  describe "clearNeuralCache live round-trip" $
+    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
+      it "returns Acknowledged True on a freshly-created index" $
+        pendingWith $
+          "Live OS 2.19.5 / 3.7.0 reject POST /_plugins/_neural/"
+            <> "clear_cache/{index} with HTTP 400 'Request rejected. "
+            <> "Indices [...] don't support neural_sparse_clear_cache_"
+            <> "action operation.' The endpoint requires a neural-"
+            <> "sparse index, not the knn_vector index the test "
+            <> "fixtures create. The response shape is also likely "
+            <> "{\"_shards\":{...}} rather than {\"acknowledged\":"
+            <> "true}. Both issues are separate library bugs outside "
+            <> "this bead's scope; the empty-body-2xx fix doesn't "
+            <> "apply. Re-enable once test fixtures + return type are "
+            <> "fixed in a follow-up bead."
