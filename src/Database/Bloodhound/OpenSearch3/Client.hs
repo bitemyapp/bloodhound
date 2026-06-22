@@ -55,6 +55,8 @@ module Database.Bloodhound.OpenSearch3.Client
     createNotificationConfig,
     createNotificationConfigWith,
     deleteNotificationConfig,
+    getNotificationConfigs,
+    getNotificationConfigsWith,
   )
 where
 
@@ -750,3 +752,29 @@ deleteNotificationConfig ::
   m (ParsedEsResponse DeleteNotificationConfigResponse)
 deleteNotificationConfig =
   performBHRequest . Requests.deleteNotificationConfig
+
+-- | 'getNotificationConfigs' lists every notification channel
+-- configuration (@GET /_plugins/_notifications/configs@), returning
+-- each as a 'NotificationConfigEntry'. Equivalent to
+-- 'getNotificationConfigsWith' with 'defaultNotificationListOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+getNotificationConfigs ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  m (ParsedEsResponse [NotificationConfigEntry])
+getNotificationConfigs = performBHRequest Requests.getNotificationConfigs
+
+-- | 'getNotificationConfigsWith' is the parameterized variant of
+-- 'getNotificationConfigs': the supplied 'NotificationListOptions' are
+-- forwarded as query-string parameters. Pass
+-- 'defaultNotificationListOptions' for the plain no-arg GET.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+getNotificationConfigsWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  NotificationListOptions ->
+  m (ParsedEsResponse [NotificationConfigEntry])
+getNotificationConfigsWith opts =
+  performBHRequest $ Requests.getNotificationConfigsWith opts

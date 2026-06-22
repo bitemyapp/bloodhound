@@ -2,11 +2,20 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications
   ( NotificationConfigType (..),
+    notificationConfigTypeText,
     NotificationTransport (..),
     NotificationConfig (..),
+    NotificationConfigEntry (..),
+    GetNotificationConfigsResponse (..),
+    NotificationSortOrder (..),
+    notificationSortOrderText,
+    NotificationListOptions (..),
+    defaultNotificationListOptions,
+    notificationListOptionsParams,
     CreateNotificationConfigRequest (..),
     CreateNotificationConfigResponse (..),
     DeleteNotificationConfigResponse (..),
@@ -33,6 +42,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
+import Numeric.Natural (Natural)
 
 -- $schema
 --
@@ -122,6 +132,22 @@ instance FromJSON NotificationConfigType where
     "email_group" -> pure NotificationConfigTypeEmailGroup
     "email" -> pure NotificationConfigTypeEmail
     other -> fail ("Unknown NotificationConfigType: " <> T.unpack other)
+
+-- | The wire string for a 'NotificationConfigType' — the same mapping
+-- the 'ToJSON' \/ 'FromJSON' instances use, exposed as a plain 'Text'
+-- accessor for callers (e.g. 'notificationListOptionsParams') that
+-- need the wire string without going through a 'Data.Aeson.Value'.
+notificationConfigTypeText :: NotificationConfigType -> Text
+notificationConfigTypeText = \case
+  NotificationConfigTypeSlack -> "slack"
+  NotificationConfigTypeChime -> "chime"
+  NotificationConfigTypeWebhook -> "webhook"
+  NotificationConfigTypeMicrosoftTeams -> "microsoft_teams"
+  NotificationConfigTypeSns -> "sns"
+  NotificationConfigTypeSesAccount -> "ses_account"
+  NotificationConfigTypeSmtpAccount -> "smtp_account"
+  NotificationConfigTypeEmailGroup -> "email_group"
+  NotificationConfigTypeEmail -> "email"
 
 -- | The transport sum type. Each variant corresponds to exactly one
 -- 'NotificationConfigType' (see 'transportConfigType') and serializes to
@@ -539,3 +565,141 @@ deleteResponseStatus configId DeleteNotificationConfigResponse {..} =
 deleteResponseAllOK :: DeleteNotificationConfigResponse -> Bool
 deleteResponseAllOK DeleteNotificationConfigResponse {..} =
   all (== "OK") deleteResponseList
+
+-- =========================================================================
+-- List responses: GET /_plugins/_notifications/configs
+-- =========================================================================
+
+-- | A single entry in the @config_list@ returned by
+-- @GET /_plugins/_notifications/configs@. Wraps a 'NotificationConfig'
+-- with its server-assigned identity and the bookkeeping timestamps the
+-- plugin maintains. The @config_id@ is the handle passed to
+-- 'deleteNotificationConfig' and to the per-id GET.
+data NotificationConfigEntry = NotificationConfigEntry
+  { notificationConfigEntryConfigId :: Text,
+    notificationConfigEntryCreatedTimeMs :: Integer,
+    notificationConfigEntryLastUpdatedTimeMs :: Integer,
+    notificationConfigEntryConfig :: NotificationConfig
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON NotificationConfigEntry where
+  parseJSON = withObject "NotificationConfigEntry" $ \v -> do
+    notificationConfigEntryConfigId <- v .: "config_id"
+    notificationConfigEntryCreatedTimeMs <- v .: "created_time_ms"
+    notificationConfigEntryLastUpdatedTimeMs <- v .: "last_updated_time_ms"
+    notificationConfigEntryConfig <- v .: "config"
+    pure NotificationConfigEntry {..}
+
+instance ToJSON NotificationConfigEntry where
+  toJSON NotificationConfigEntry {..} =
+    object
+      [ "config_id" .= notificationConfigEntryConfigId,
+        "created_time_ms" .= notificationConfigEntryCreatedTimeMs,
+        "last_updated_time_ms" .= notificationConfigEntryLastUpdatedTimeMs,
+        "config" .= notificationConfigEntryConfig
+      ]
+
+-- | Envelope returned by @GET /_plugins/_notifications/configs@. The
+-- paging fields (@start_index@, @total_hits@, @total_hit_relation@) are
+-- decoded for completeness but discarded by the public
+-- 'getNotificationConfigs' wrapper, which returns only the
+-- @config_list@. @total_hit_relation@ is @"eq"@ when @total_hits@ is
+-- exact and @"gte"@ when it is a lower bound (e.g. when @max_items@
+-- truncated the result); the values are typed as 'Text' because the
+-- plugin docs do not fully enumerate the relation tags.
+data GetNotificationConfigsResponse = GetNotificationConfigsResponse
+  { getNotificationConfigsResponseStartIndex :: Integer,
+    getNotificationConfigsResponseTotalHits :: Integer,
+    getNotificationConfigsResponseTotalHitRelation :: Text,
+    getNotificationConfigsResponseConfigList :: [NotificationConfigEntry]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetNotificationConfigsResponse where
+  parseJSON = withObject "GetNotificationConfigsResponse" $ \v -> do
+    getNotificationConfigsResponseStartIndex <- v .: "start_index"
+    getNotificationConfigsResponseTotalHits <- v .: "total_hits"
+    getNotificationConfigsResponseTotalHitRelation <- v .: "total_hit_relation"
+    getNotificationConfigsResponseConfigList <- v .: "config_list"
+    pure GetNotificationConfigsResponse {..}
+
+instance ToJSON GetNotificationConfigsResponse where
+  toJSON GetNotificationConfigsResponse {..} =
+    object
+      [ "start_index" .= getNotificationConfigsResponseStartIndex,
+        "total_hits" .= getNotificationConfigsResponseTotalHits,
+        "total_hit_relation" .= getNotificationConfigsResponseTotalHitRelation,
+        "config_list" .= getNotificationConfigsResponseConfigList
+      ]
+
+-- =========================================================================
+-- List query options (shared by GET configs and GET channels)
+-- =========================================================================
+
+-- | Sort direction for the GET @configs@ \/ @channels@ endpoints. The
+-- plugin docs only document @"asc"@ and @"desc"@.
+data NotificationSortOrder
+  = NotificationSortOrderAsc
+  | NotificationSortOrderDesc
+  deriving stock (Eq, Show)
+
+-- | The wire string for a 'NotificationSortOrder'.
+notificationSortOrderText :: NotificationSortOrder -> Text
+notificationSortOrderText = \case
+  NotificationSortOrderAsc -> "asc"
+  NotificationSortOrderDesc -> "desc"
+
+-- | Query-string parameters accepted by both
+-- @GET /_plugins/_notifications/configs@ and
+-- @GET /_plugins/_notifications/channels@. Every field is optional;
+-- 'defaultNotificationListOptions' produces an empty parameter list,
+-- reproducing the plain no-arg GET. Per-transport filter fields
+-- (e.g. @slack.url@, @email.recipient_list@) are deliberately omitted
+-- — they are advanced and rarely used; callers who need them can issue
+-- the request via the lower-level builder with a hand-rolled query
+-- list.
+data NotificationListOptions = NotificationListOptions
+  { notificationListOptionsFromIndex :: Maybe Natural,
+    notificationListOptionsMaxItems :: Maybe Natural,
+    notificationListOptionsSortOrder :: Maybe NotificationSortOrder,
+    notificationListOptionsSortField :: Maybe Text,
+    notificationListOptionsConfigType :: Maybe NotificationConfigType,
+    notificationListOptionsConfigId :: Maybe Text,
+    notificationListOptionsConfigIdList :: Maybe [Text],
+    notificationListOptionsIsEnabled :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the
+-- plain @GET /_plugins/_notifications/configs@ (or @channels@) when
+-- passed to 'getNotificationConfigsWith' \/ 'getNotificationChannelsWith'.
+defaultNotificationListOptions :: NotificationListOptions
+defaultNotificationListOptions =
+  NotificationListOptions
+    { notificationListOptionsFromIndex = Nothing,
+      notificationListOptionsMaxItems = Nothing,
+      notificationListOptionsSortOrder = Nothing,
+      notificationListOptionsSortField = Nothing,
+      notificationListOptionsConfigType = Nothing,
+      notificationListOptionsConfigId = Nothing,
+      notificationListOptionsConfigIdList = Nothing,
+      notificationListOptionsIsEnabled = Nothing
+    }
+
+-- | Render a 'NotificationListOptions' to the query-string pairs
+-- accepted by the GET endpoints. Fields set to 'Nothing' are omitted
+-- (not rendered with an empty value); @config_id_list@ is rendered as
+-- a comma-separated list per the plugin docs.
+notificationListOptionsParams :: NotificationListOptions -> [(Text, Maybe Text)]
+notificationListOptionsParams NotificationListOptions {..} =
+  catMaybes
+    [ (("from_index",) . Just . tshow) <$> notificationListOptionsFromIndex,
+      (("max_items",) . Just . tshow) <$> notificationListOptionsMaxItems,
+      (("sort_order",) . Just . notificationSortOrderText) <$> notificationListOptionsSortOrder,
+      (("sort_field",) . Just) <$> notificationListOptionsSortField,
+      (("config_type",) . Just . notificationConfigTypeText) <$> notificationListOptionsConfigType,
+      (("config_id",) . Just) <$> notificationListOptionsConfigId,
+      (("config_id_list",) . Just . T.intercalate ",") <$> notificationListOptionsConfigIdList,
+      (("is_enabled",) . Just . \case True -> "true"; False -> "false") <$> notificationListOptionsIsEnabled
+    ]

@@ -771,6 +771,181 @@ spec = describe "Notifications plugin" $ do
       b2 `shouldBe` Nothing
       b3 `shouldBe` b2
 
+  -- =======================================================================
+  -- getNotificationConfigs / NotificationConfigEntry / GetNotificationConfigsResponse
+  -- (GET /_plugins/_notifications/configs)
+  -- =======================================================================
+  describe "NotificationConfigEntry JSON" $ do
+    it "decodes the documented sample entry verbatim" $ do
+      let entryJson =
+            LBS.pack
+              "{\
+              \  \"config_id\": \"sample-id\",\
+              \  \"last_updated_time_ms\": 1652760532774,\
+              \  \"created_time_ms\": 1652760532774,\
+              \  \"config\": {\
+              \    \"name\": \"Sample Slack Channel\",\
+              \    \"description\": \"This is a Slack channel\",\
+              \    \"config_type\": \"slack\",\
+              \    \"is_enabled\": true,\
+              \    \"slack\": {\"url\": \"https://sample-slack-webhook\"}\
+              \  }\
+              \}"
+      let Just decoded = decode entryJson :: Maybe NotificationConfigEntry
+      notificationConfigEntryConfigId decoded `shouldBe` "sample-id"
+      notificationConfigEntryCreatedTimeMs decoded `shouldBe` 1652760532774
+      notificationConfigEntryLastUpdatedTimeMs decoded `shouldBe` 1652760532774
+      notificationConfigName (notificationConfigEntryConfig decoded)
+        `shouldBe` "Sample Slack Channel"
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let entry =
+            NotificationConfigEntry
+              { notificationConfigEntryConfigId = "abc",
+                notificationConfigEntryCreatedTimeMs = 1700000000000,
+                notificationConfigEntryLastUpdatedTimeMs = 1700000000001,
+                notificationConfigEntryConfig =
+                  NotificationConfig
+                    { notificationConfigName = "n",
+                      notificationConfigDescription = Nothing,
+                      notificationConfigIsEnabled = Nothing,
+                      notificationConfigTransport =
+                        NotificationTransportSlack (SlackTransport "u")
+                    }
+              }
+      (decode . encode) entry `shouldBe` Just (entry :: NotificationConfigEntry)
+
+  describe "GetNotificationConfigsResponse JSON" $ do
+    it "decodes the documented empty-list response" $ do
+      let Just decoded = decode "{\"start_index\":0,\"total_hits\":0,\"total_hit_relation\":\"eq\",\"config_list\":[]}" :: Maybe GetNotificationConfigsResponse
+      getNotificationConfigsResponseStartIndex decoded `shouldBe` 0
+      getNotificationConfigsResponseTotalHits decoded `shouldBe` 0
+      getNotificationConfigsResponseTotalHitRelation decoded `shouldBe` "eq"
+      getNotificationConfigsResponseConfigList decoded `shouldBe` []
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let resp =
+            GetNotificationConfigsResponse
+              { getNotificationConfigsResponseStartIndex = 0,
+                getNotificationConfigsResponseTotalHits = 1,
+                getNotificationConfigsResponseTotalHitRelation = "eq",
+                getNotificationConfigsResponseConfigList = []
+              }
+      (decode . encode) resp `shouldBe` Just (resp :: GetNotificationConfigsResponse)
+
+  describe "notificationListOptionsParams" $ do
+    it "defaultNotificationListOptions renders no params" $
+      notificationListOptionsParams defaultNotificationListOptions `shouldBe` []
+
+    it "renders from_index and max_items as decimal strings" $ do
+      let opts =
+            defaultNotificationListOptions
+              { notificationListOptionsFromIndex = Just 10,
+                notificationListOptionsMaxItems = Just 25
+              }
+      notificationListOptionsParams opts
+        `shouldBe` [("from_index", Just "10"), ("max_items", Just "25")]
+
+    it "renders sort_order via notificationSortOrderText" $ do
+      let opts =
+            defaultNotificationListOptions
+              { notificationListOptionsSortOrder = Just NotificationSortOrderDesc
+              }
+      notificationListOptionsParams opts
+        `shouldBe` [("sort_order", Just "desc")]
+
+    it "renders config_type via notificationConfigTypeText" $ do
+      let opts =
+            defaultNotificationListOptions
+              { notificationListOptionsConfigType = Just NotificationConfigTypeChime
+              }
+      notificationListOptionsParams opts
+        `shouldBe` [("config_type", Just "chime")]
+
+    it "renders config_id verbatim" $ do
+      let opts = defaultNotificationListOptions {notificationListOptionsConfigId = Just "abc"}
+      notificationListOptionsParams opts `shouldBe` [("config_id", Just "abc")]
+
+    it "renders config_id_list as a comma-separated string" $ do
+      let opts =
+            defaultNotificationListOptions
+              { notificationListOptionsConfigIdList = Just ["a", "b", "c"]
+              }
+      notificationListOptionsParams opts
+        `shouldBe` [("config_id_list", Just "a,b,c")]
+
+    it "renders is_enabled as lowercase true/false" $ do
+      let trueOpts = defaultNotificationListOptions {notificationListOptionsIsEnabled = Just True}
+          falseOpts = defaultNotificationListOptions {notificationListOptionsIsEnabled = Just False}
+      notificationListOptionsParams trueOpts `shouldBe` [("is_enabled", Just "true")]
+      notificationListOptionsParams falseOpts `shouldBe` [("is_enabled", Just "false")]
+
+    it "omits Nothing fields rather than rendering empty values" $
+      notificationListOptionsParams defaultNotificationListOptions {notificationListOptionsSortField = Just "name"}
+        `shouldBe` [("sort_field", Just "name")]
+
+  describe "getNotificationConfigs endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_notifications/configs with no query by default" $ do
+      let req = OS3Requests.getNotificationConfigs
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "forwards options as query parameters via the With variant" $ do
+      let opts = defaultNotificationListOptions {notificationListOptionsMaxItems = Just 5}
+          req = OS3Requests.getNotificationConfigsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("max_items", Just "5")]
+
+    it "carries no body" $
+      bhRequestBody OS3Requests.getNotificationConfigs `shouldBe` Nothing
+
+  describe "getNotificationConfigs endpoint shape (OpenSearch 2)" $ do
+    it "GETs /_plugins/_notifications/configs with no query by default" $ do
+      let req = OS2Requests.getNotificationConfigs
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "forwards options as query parameters via the With variant" $ do
+      let opts =
+            OS2Types.defaultNotificationListOptions
+              { OS2Types.notificationListOptionsConfigType = Just OS2Types.NotificationConfigTypeSns
+              }
+          req = OS2Requests.getNotificationConfigsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("config_type", Just "sns")]
+
+  describe "getNotificationConfigs cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths and queries for the default options" $ do
+      let r2 = OS2Requests.getNotificationConfigs
+          r3 = OS3Requests.getNotificationConfigs
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+
+    it "emits identical queries for a populated options record" $ do
+      let opts2 =
+            OS2Types.defaultNotificationListOptions
+              { OS2Types.notificationListOptionsFromIndex = Just 1,
+                OS2Types.notificationListOptionsMaxItems = Just 50,
+                OS2Types.notificationListOptionsSortOrder = Just OS2Types.NotificationSortOrderAsc,
+                OS2Types.notificationListOptionsConfigType = Just OS2Types.NotificationConfigTypeEmail
+              }
+          opts3 =
+            defaultNotificationListOptions
+              { notificationListOptionsFromIndex = Just 1,
+                notificationListOptionsMaxItems = Just 50,
+                notificationListOptionsSortOrder = Just NotificationSortOrderAsc,
+                notificationListOptionsConfigType = Just NotificationConfigTypeEmail
+              }
+          r2 = OS2Requests.getNotificationConfigsWith opts2
+          r3 = OS3Requests.getNotificationConfigsWith opts3
+      getRawEndpointQueries (bhRequestEndpoint r2)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
 -- QuickCheck instances for NotificationConfigType roundtrip property.
 -- We don't derive Arbitrary generically because the enum is closed; we
 -- pick from the explicit list.

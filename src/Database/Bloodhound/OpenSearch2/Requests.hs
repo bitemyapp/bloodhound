@@ -45,6 +45,8 @@ module Database.Bloodhound.OpenSearch2.Requests
     createNotificationConfig,
     createNotificationConfigWith,
     deleteNotificationConfig,
+    getNotificationConfigs,
+    getNotificationConfigsWith,
   )
 where
 
@@ -809,3 +811,45 @@ deleteNotificationConfig configId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_notifications", "configs", configId]
+
+-- | 'getNotificationConfigs' lists every notification channel
+-- configuration via the Notifications plugin
+-- (@GET /_plugins/_notifications/configs@). Returns each entry as a
+-- 'NotificationConfigEntry' (config_id + timestamps + the full
+-- 'NotificationConfig'). Equivalent to 'getNotificationConfigsWith'
+-- with 'defaultNotificationListOptions' (no filtering or pagination).
+--
+-- Surfaced as 'StatusDependant' so a 404 (plugin not installed)
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+getNotificationConfigs ::
+  BHRequest StatusDependant (ParsedEsResponse [NotificationConfigEntry])
+getNotificationConfigs = getNotificationConfigsWith defaultNotificationListOptions
+
+-- | 'getNotificationConfigsWith' is the parameterized variant of
+-- 'getNotificationConfigs': the supplied 'NotificationListOptions' are
+-- forwarded as query-string parameters (filtering by config_id \/ type
+-- \/ enabled state, pagination via from_index \/ max_items, and
+-- sort_order \/ sort_field). Pass 'defaultNotificationListOptions' for
+-- the plain no-arg GET.
+--
+-- The paging envelope (@start_index@, @total_hits@,
+-- @total_hit_relation@) is decoded and discarded; the public return
+-- type is the bare @config_list@. File a feature request if you need
+-- the paging metadata surfaced.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+getNotificationConfigsWith ::
+  NotificationListOptions ->
+  BHRequest StatusDependant (ParsedEsResponse [NotificationConfigEntry])
+getNotificationConfigsWith opts =
+  fmap (fmap getNotificationConfigsResponseConfigList)
+    . withBHResponseParsedEsResponse
+    $ get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_notifications", "configs"]
+        `withQueries` notificationListOptionsParams opts
