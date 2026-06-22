@@ -5,6 +5,7 @@ module Test.DocumentsSpec where
 
 import Control.Concurrent (threadDelay)
 import Data.List (isInfixOf)
+import Data.Word (Word64)
 import Numeric.Natural
 import TestsUtils.Common
 import TestsUtils.Import
@@ -315,6 +316,39 @@ spec =
           _ <- performBHRequest $ deleteDocument testIndex (DocId "1")
           present <- performBHRequest $ documentSourceExists testIndex (DocId "1")
           liftIO $ present `shouldBe` False
+
+    describe "deleteDocumentWith (DELETE /{index}/_doc/{id} URI params)" $ do
+      it "refresh=Just RefreshTrue makes the deletion immediately visible" $
+        withTestEnv $ do
+          _ <- insertData
+          -- No manual refreshIndex: the refresh=True URI param should
+          -- make the delete visible to the immediately-following HEAD.
+          let opts = defaultDeleteDocumentOptions {ddoRefresh = Just RefreshTrue}
+          _ <- performBHRequest $ deleteDocumentWith opts testIndex (DocId "1")
+          present <- performBHRequest $ documentSourceExists testIndex (DocId "1")
+          liftIO $ present `shouldBe` False
+
+      it "if_seq_no/if_primary_term: stale pair yields a 409 version conflict" $
+        withTestEnv $ do
+          resetIndex
+          -- First index: capture the document's initial seq_no and
+          -- primary_term straight from the 'IndexedDocument' body.
+          (_, doc) <- insertData' defaultIndexDocumentSettings
+          let initialSeqNo = fromIntegral (idxDocSeqNo doc) :: Word64
+              initialPrimaryTerm = fromIntegral (idxDocPrimaryTerm doc) :: Word64
+          -- Second index of the same id advances seq_no, so the
+          -- stale pair must no longer match the live document.
+          _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+          let staleOpts =
+                defaultDeleteDocumentOptions
+                  { ddoIfSeqNo = Just initialSeqNo,
+                    ddoIfPrimaryTerm = Just initialPrimaryTerm
+                  }
+          result <-
+            tryEsError $ dispatch $ deleteDocumentWith staleOpts testIndex (DocId "1")
+          case result of
+            Left e -> liftIO $ errorStatus e `shouldBe` Just 409
+            Right resp -> liftIO $ isVersionConflict resp `shouldBe` True
 
     describe "ByQueryOptions URI params" $ do
       it "updateByQueryWith accepts conflicts=proceed + slices=auto" $

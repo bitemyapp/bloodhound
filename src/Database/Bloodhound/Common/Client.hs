@@ -253,6 +253,8 @@ module Database.Bloodhound.Common.Client
     defaultGetDocumentOptions,
     GetDocumentSourceOptions (..),
     defaultGetDocumentSourceOptions,
+    DeleteDocumentOptions (..),
+    defaultDeleteDocumentOptions,
     ByQueryOptions (..),
     ConflictsPolicy (..),
     Slices (..),
@@ -260,6 +262,7 @@ module Database.Bloodhound.Common.Client
     documentExists,
     documentSourceExists,
     deleteDocument,
+    deleteDocumentWith,
     deleteByQuery,
     deleteByQueryWith,
     rethrottleDeleteByQuery,
@@ -2160,6 +2163,19 @@ rethrottleUpdateByQuery tid = performBHRequest . Requests.rethrottleUpdateByQuer
 -- >>> _ <- runBH' $ deleteDocument testIndex (DocId "1")
 deleteDocument :: (MonadBH m) => IndexName -> DocId -> m Requests.IndexedDocument
 deleteDocument indexName docId = performBHRequest $ Requests.deleteDocument indexName docId
+
+-- | Like 'deleteDocument' but accepts 'DeleteDocumentOptions' for
+-- URI-level parameters (@wait_for_active_shards@, @refresh@,
+-- @routing@, @timeout@, @version@, @version_type@, @if_seq_no@,
+-- @if_primary_term@).
+deleteDocumentWith ::
+  (MonadBH m) =>
+  DeleteDocumentOptions ->
+  IndexName ->
+  DocId ->
+  m Requests.IndexedDocument
+deleteDocumentWith opts indexName docId =
+  performBHRequest $ Requests.deleteDocumentWith opts indexName docId
 
 -- | 'deleteByQuery' performs a deletion on every document that matches a query.
 --

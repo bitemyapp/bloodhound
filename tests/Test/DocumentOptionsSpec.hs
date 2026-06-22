@@ -209,6 +209,112 @@ spec = do
             ("version_type", Just "external")
           ]
 
+  describe "DeleteDocumentOptions URI param rendering" $ do
+    it "defaultDeleteDocumentOptions emits no params" $
+      deleteDocumentOptionsParams defaultDeleteDocumentOptions
+        `shouldBe` []
+
+    describe "wait_for_active_shards" $ do
+      it "AllActiveShards renders as wait_for_active_shards=all" $ do
+        let opts = defaultDeleteDocumentOptions {ddoWaitForActiveShards = Just AllActiveShards}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("wait_for_active_shards", Just "all")]
+      it "ActiveShards n renders as wait_for_active_shards=<n>" $ do
+        let opts = defaultDeleteDocumentOptions {ddoWaitForActiveShards = Just (ActiveShards 3)}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("wait_for_active_shards", Just "3")]
+
+    describe "refresh" $ do
+      it "RefreshTrue renders as refresh=true" $ do
+        let opts = defaultDeleteDocumentOptions {ddoRefresh = Just RefreshTrue}
+        deleteDocumentOptionsParams opts `shouldBe` [("refresh", Just "true")]
+      it "RefreshFalse renders as refresh=false" $ do
+        let opts = defaultDeleteDocumentOptions {ddoRefresh = Just RefreshFalse}
+        deleteDocumentOptionsParams opts `shouldBe` [("refresh", Just "false")]
+      it "RefreshWaitFor renders as refresh=wait_for" $ do
+        let opts = defaultDeleteDocumentOptions {ddoRefresh = Just RefreshWaitFor}
+        deleteDocumentOptionsParams opts `shouldBe` [("refresh", Just "wait_for")]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultDeleteDocumentOptions {ddoRouting = Just "user-42"}
+      deleteDocumentOptionsParams opts `shouldBe` [("routing", Just "user-42")]
+
+    it "timeout renders verbatim" $ do
+      let opts = defaultDeleteDocumentOptions {ddoTimeout = Just "5s"}
+      deleteDocumentOptionsParams opts `shouldBe` [("timeout", Just "5s")]
+
+    it "version renders the Word64 as a decimal string" $ do
+      let opts = defaultDeleteDocumentOptions {ddoVersion = Just 7}
+      deleteDocumentOptionsParams opts `shouldBe` [("version", Just "7")]
+
+    describe "version_type" $ do
+      it "renders internal" $ do
+        let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeInternal}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "internal")]
+      it "renders external" $ do
+        let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternal}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "external")]
+      it "renders external_gt" $ do
+        let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternalGT}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gt")]
+      it "renders external_gte" $ do
+        let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternalGTE}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gte")]
+
+    describe "if_seq_no / if_primary_term" $ do
+      it "emits both when both are set" $ do
+        let opts =
+              defaultDeleteDocumentOptions
+                { ddoIfSeqNo = Just 7,
+                  ddoIfPrimaryTerm = Just 2
+                }
+        normalize (deleteDocumentOptionsParams opts)
+          `shouldBe` [ ("if_primary_term", Just "2"),
+                       ("if_seq_no", Just "7")
+                     ]
+      -- As with IndexDocumentSettings, each member of the OCC pair is
+      -- emitted independently: a half-set pair is passed through to
+      -- Elasticsearch's HTTP 400 rather than being silently dropped.
+      it "emits if_seq_no alone when only if_seq_no is set" $ do
+        let opts = defaultDeleteDocumentOptions {ddoIfSeqNo = Just 7}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("if_seq_no", Just "7")]
+      it "emits if_primary_term alone when only if_primary_term is set" $ do
+        let opts = defaultDeleteDocumentOptions {ddoIfPrimaryTerm = Just 2}
+        deleteDocumentOptionsParams opts
+          `shouldBe` [("if_primary_term", Just "2")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultDeleteDocumentOptions
+              { ddoWaitForActiveShards = Just AllActiveShards,
+                ddoRefresh = Just RefreshWaitFor,
+                ddoRouting = Just "r",
+                ddoTimeout = Just "5s",
+                ddoVersion = Just 9,
+                ddoVersionType = Just VersionTypeExternal,
+                ddoIfSeqNo = Just 10,
+                ddoIfPrimaryTerm = Just 1
+              }
+      let rendered = deleteDocumentOptionsParams opts
+      length rendered `shouldBe` 8
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("if_primary_term", Just "1"),
+            ("if_seq_no", Just "10"),
+            ("refresh", Just "wait_for"),
+            ("routing", Just "r"),
+            ("timeout", Just "5s"),
+            ("version", Just "9"),
+            ("version_type", Just "external"),
+            ("wait_for_active_shards", Just "all")
+          ]
+
   describe "ByQueryOptions URI param rendering" $ do
     it "defaultByQueryOptions emits no params" $
       byQueryOptionsParams defaultByQueryOptions

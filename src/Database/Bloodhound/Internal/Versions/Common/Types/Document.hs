@@ -11,6 +11,10 @@
 --     URI parameters (@_source@, @_source_includes@\/@_source_excludes@,
 --     @stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
 --     @version@, @version_type@).
+--   * 'DeleteDocumentOptions' — the @DELETE \/{index}\/_doc\/{id}@
+--     URI parameters (@wait_for_active_shards@, @refresh@, @routing@,
+--     @timeout@, @version@, @version_type@, @if_seq_no@,
+--     @if_primary_term@).
 --   * 'ByQueryOptions' — the shared URI parameters of
 --     @POST \/{index}\/_update_by_query@ and
 --     @POST \/{index}\/_delete_by_query@ (@conflicts@,
@@ -22,7 +26,7 @@
 --     (@{\"doc\": …}@) or a script-driven update
 --     (@{\"script\": …, \"upsert\": …, \"scripted_upsert\": …}@).
 --
--- All three records follow the same convention established by
+-- All four records follow the same convention established by
 -- "Database.Bloodhound.Internal.Versions.Common.Types.Bulk" and
 -- "Database.Bloodhound.Internal.Versions.Common.Types.Search": every
 -- field is 'Maybe', the @default…@ value leaves every field @Nothing@
@@ -39,6 +43,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     GetDocumentSourceOptions (..),
     defaultGetDocumentSourceOptions,
     getDocumentSourceOptionsParams,
+
+    -- * DeleteDocument options
+    DeleteDocumentOptions (..),
+    defaultDeleteDocumentOptions,
+    deleteDocumentOptionsParams,
 
     -- * ByQuery options
     ByQueryOptions (..),
@@ -73,6 +82,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     gdsoRoutingLens,
     gdsoVersionLens,
     gdsoVersionTypeLens,
+    ddoWaitForActiveShardsLens,
+    ddoRefreshLens,
+    ddoRoutingLens,
+    ddoTimeoutLens,
+    ddoVersionLens,
+    ddoVersionTypeLens,
+    ddoIfSeqNoLens,
+    ddoIfPrimaryTermLens,
     bqoConflictsLens,
     bqoWaitForCompletionLens,
     bqoRefreshLens,
@@ -96,6 +113,10 @@ import Database.Bloodhound.Internal.Utils.Imports
     lens,
     omitNulls,
     showText,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Indices
+  ( ActiveShardCount,
+    renderActiveShardCount,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh
   ( RefreshPolicy,
@@ -253,6 +274,95 @@ getDocumentSourceOptionsParams GetDocumentSourceOptions {..} =
       ("routing",) . Just <$> gdsoRouting,
       ("version",) . Just . showText <$> gdsoVersion,
       ("version_type",) . Just . renderVersionType <$> gdsoVersionType
+    ]
+
+-- | URI parameters of the @DELETE \/{index}\/_doc\/{id}@ endpoint. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete.html#docs-delete-api-query-params docs-delete>.
+--
+-- This is a hybrid of 'GetDocumentOptions' (for the read-side
+-- @version@\/@version_type@\/@routing@ parameters, which use the
+-- simple 'Word64' + 'VersionType' form rather than the write-side
+-- 'VersionControl' ADT — delete has no \"force\" or \"external_gte\"
+-- semantics) and 'IndexDocumentSettings' (for the write-side
+-- @refresh@, @wait_for_active_shards@, @if_seq_no@\/@if_primary_term@
+-- parameters, which share their types with the Index API).
+--
+-- @timeout@ has no dedicated newtype in this library yet and is
+-- passed through as 'Text' (e.g. @"5s"@), matching
+-- 'ByQueryOptions'\'s 'bqoTimeout'.
+data DeleteDocumentOptions = DeleteDocumentOptions
+  { -- | @wait_for_active_shards@ — number of active shard copies
+    -- required before the delete returns. Uses the shared
+    -- 'ActiveShardCount' type so @"all"@ and numeric counts are both
+    -- representable. Same semantics as
+    -- 'IndexDocumentSettings'\'s 'idsWaitForActiveShards'.
+    ddoWaitForActiveShards :: Maybe ActiveShardCount,
+    -- | @refresh@ — controls shard refresh behaviour after the delete.
+    -- Uses 'RefreshPolicy' (=@false@/=@true@/=@wait_for@) like
+    -- 'IndexDocumentSettings'\'s 'idsRefresh', not the bare 'Bool'
+    -- used by 'GetDocumentOptions' (which is pre-GET, not post-write).
+    ddoRefresh :: Maybe RefreshPolicy,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    ddoRouting :: Maybe Text,
+    -- | @timeout@ — per-request wall-clock timeout, e.g. @"5s"@.
+    ddoTimeout :: Maybe Text,
+    -- | @version@ — perform the delete only if the document's current
+    -- version matches. Typically combined with
+    -- 'ddoVersionType' = external.
+    ddoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'ddoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    ddoVersionType :: Maybe VersionType,
+    -- | @if_seq_no@ — perform the delete only if the document's
+    -- current sequence number matches. Should be set together with
+    -- 'ddoIfPrimaryTerm' for optimistic concurrency control. If only
+    -- one of the two is set, the partial pair is sent verbatim and
+    -- Elasticsearch responds with HTTP 400 — by design, so caller
+    -- mistakes are not silently swallowed (same behaviour as
+    -- 'IndexDocumentSettings'\'s 'idsIfSeqNo').
+    ddoIfSeqNo :: Maybe Word64,
+    -- | @if_primary_term@ — companion to 'ddoIfSeqNo'. See its
+    -- documentation for the half-set behaviour.
+    ddoIfPrimaryTerm :: Maybe Word64
+  }
+  deriving stock (Eq, Show)
+
+-- | 'DeleteDocumentOptions' with every field @Nothing@. Emits an
+-- empty query string, preserving the wire behaviour of the legacy
+-- parameterless
+-- 'Database.Bloodhound.Common.Requests.deleteDocument'.
+defaultDeleteDocumentOptions :: DeleteDocumentOptions
+defaultDeleteDocumentOptions =
+  DeleteDocumentOptions
+    { ddoWaitForActiveShards = Nothing,
+      ddoRefresh = Nothing,
+      ddoRouting = Nothing,
+      ddoTimeout = Nothing,
+      ddoVersion = Nothing,
+      ddoVersionType = Nothing,
+      ddoIfSeqNo = Nothing,
+      ddoIfPrimaryTerm = Nothing
+    }
+
+-- | Render a 'DeleteDocumentOptions' record as a @key=value@ list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'.
+-- @Nothing@ fields are omitted; the order of the list is stable but
+-- unspecified. The @if_seq_no@\/@if_primary_term@ pair is emitted
+-- independently — only the fields that are set appear in the query
+-- string (so a half-set pair is passed through to Elasticsearch's
+-- HTTP 400 rather than being silently dropped).
+deleteDocumentOptionsParams :: DeleteDocumentOptions -> [(Text, Maybe Text)]
+deleteDocumentOptionsParams DeleteDocumentOptions {..} =
+  catMaybes
+    [ ("wait_for_active_shards",) . Just . renderActiveShardCount <$> ddoWaitForActiveShards,
+      ("refresh",) . Just . renderRefreshPolicy <$> ddoRefresh,
+      ("routing",) . Just <$> ddoRouting,
+      ("timeout",) . Just <$> ddoTimeout,
+      ("version",) . Just . showText <$> ddoVersion,
+      ("version_type",) . Just . renderVersionType <$> ddoVersionType,
+      ("if_seq_no",) . Just . showText <$> ddoIfSeqNo,
+      ("if_primary_term",) . Just . showText <$> ddoIfPrimaryTerm
     ]
 
 -- | How the @update_by_query@ \/ @delete_by_query@ @conflicts@ URI
@@ -486,6 +596,33 @@ gdsoVersionLens = lens gdsoVersion (\x y -> x {gdsoVersion = y})
 
 gdsoVersionTypeLens :: Lens' GetDocumentSourceOptions (Maybe VersionType)
 gdsoVersionTypeLens = lens gdsoVersionType (\x y -> x {gdsoVersionType = y})
+
+-- Lenses for DeleteDocumentOptions
+
+ddoWaitForActiveShardsLens :: Lens' DeleteDocumentOptions (Maybe ActiveShardCount)
+ddoWaitForActiveShardsLens =
+  lens ddoWaitForActiveShards (\x y -> x {ddoWaitForActiveShards = y})
+
+ddoRefreshLens :: Lens' DeleteDocumentOptions (Maybe RefreshPolicy)
+ddoRefreshLens = lens ddoRefresh (\x y -> x {ddoRefresh = y})
+
+ddoRoutingLens :: Lens' DeleteDocumentOptions (Maybe Text)
+ddoRoutingLens = lens ddoRouting (\x y -> x {ddoRouting = y})
+
+ddoTimeoutLens :: Lens' DeleteDocumentOptions (Maybe Text)
+ddoTimeoutLens = lens ddoTimeout (\x y -> x {ddoTimeout = y})
+
+ddoVersionLens :: Lens' DeleteDocumentOptions (Maybe Word64)
+ddoVersionLens = lens ddoVersion (\x y -> x {ddoVersion = y})
+
+ddoVersionTypeLens :: Lens' DeleteDocumentOptions (Maybe VersionType)
+ddoVersionTypeLens = lens ddoVersionType (\x y -> x {ddoVersionType = y})
+
+ddoIfSeqNoLens :: Lens' DeleteDocumentOptions (Maybe Word64)
+ddoIfSeqNoLens = lens ddoIfSeqNo (\x y -> x {ddoIfSeqNo = y})
+
+ddoIfPrimaryTermLens :: Lens' DeleteDocumentOptions (Maybe Word64)
+ddoIfPrimaryTermLens = lens ddoIfPrimaryTerm (\x y -> x {ddoIfPrimaryTerm = y})
 
 -- Lenses for ByQueryOptions
 

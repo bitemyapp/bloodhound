@@ -188,11 +188,13 @@ module Database.Bloodhound.Common.Requests
     documentExists,
     documentSourceExists,
     deleteDocument,
+    deleteDocumentWith,
     deleteByQuery,
     deleteByQueryWith,
     rethrottleDeleteByQuery,
     getDocumentOptionsParams,
     getDocumentSourceOptionsParams,
+    deleteDocumentOptionsParams,
     byQueryOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
@@ -3492,8 +3494,22 @@ encodeDocument cfg document =
 --
 -- >>> _ <- runBH' $ deleteDocument testIndex (DocId "1")
 deleteDocument :: IndexName -> DocId -> BHRequest StatusDependant IndexedDocument
-deleteDocument indexName (DocId docId) =
-  delete [unIndexName indexName, "_doc", docId]
+deleteDocument = deleteDocumentWith defaultDeleteDocumentOptions
+
+-- | Like 'deleteDocument' but accepts 'DeleteDocumentOptions' carrying
+-- the URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete.html#docs-delete-api-query-params docs-delete>
+-- (@wait_for_active_shards@, @refresh@, @routing@, @timeout@,
+-- @version@, @version_type@, @if_seq_no@, @if_primary_term@).
+-- 'defaultDeleteDocumentOptions' makes this byte-for-byte equivalent
+-- to 'deleteDocument'.
+deleteDocumentWith ::
+  DeleteDocumentOptions ->
+  IndexName ->
+  DocId ->
+  BHRequest StatusDependant IndexedDocument
+deleteDocumentWith opts indexName (DocId docId) =
+  delete ([unIndexName indexName, "_doc", docId] `withQueries` deleteDocumentOptionsParams opts)
 
 -- | 'deleteByQuery' performs a deletion on every document that matches a query.
 --
