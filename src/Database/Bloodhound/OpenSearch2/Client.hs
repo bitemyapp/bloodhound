@@ -438,7 +438,7 @@ warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
 -- index handles), freeing the associated native-memory reservations. Has
 -- no effect on @lucene@ indexes. Maps to
 -- @POST /_plugins/_knn/clear_cache/{index}@ (available since
--- OpenSearch 2.4) and returns 'Acknowledged' on success.
+-- OpenSearch 2.14) and returns 'Acknowledged' on success.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.

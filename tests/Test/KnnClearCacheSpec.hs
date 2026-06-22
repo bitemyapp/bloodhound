@@ -11,7 +11,7 @@ import Prelude
 
 -- | Pure endpoint-shape tests for the k-NN plugin Clear Cache API
 -- (@POST /_plugins/_knn/clear_cache\/{index}@) across OpenSearch 2 and 3.
--- The endpoint was added in OpenSearch 2.4, so unlike 'Test.KnnWarmupSpec'
+-- The endpoint was added in OpenSearch 2.14, so unlike 'Test.KnnWarmupSpec'
 -- there is no OpenSearch 1 variant. These mirror 'Test.NeuralClearCacheSpec's
 -- shape tests but assert the @\/_plugins\/_knn\/clear_cache@ path, the POST
 -- method, the empty-object body, and OS2\/OS3 cross-backend parity. JSON
@@ -67,7 +67,7 @@ spec = describe "k-NN Clear Cache API" $ do
   describe "clearKnnCache cross-backend parity" $ do
     -- OS2 and OS3 must emit the same path, POST method, empty-object body,
     -- and empty query string for the same 'IndexName'. (OS1 is excluded:
-    -- the Clear Cache API was added in OpenSearch 2.4.)
+    -- the Clear Cache API was added in OpenSearch 2.14.)
     let idx = [qqIndexName|shared-index|]
 
     it "OS2, OS3 produce the same path segments" $ do

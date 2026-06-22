@@ -526,7 +526,7 @@ warmupKnnIndex indexName =
     endpoint = mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName]
 
 -- | 'clearKnnCache' calls the k-NN plugin Clear Cache API
--- (@POST /_plugins/_knn/clear_cache/{index}@), available since OpenSearch 2.4.
+-- (@POST /_plugins/_knn/clear_cache/{index}@), available since OpenSearch 2.14.
 -- Drops the native cache entries that @faiss@ and @nmslib@ (deprecated)
 -- maintain for the supplied index, freeing the associated native-memory
 -- reservations. This API has no effect on @lucene@ indexes — their graph
