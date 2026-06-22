@@ -7,6 +7,7 @@ import Data.Aeson.Key (Key)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust, isNothing)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
@@ -24,7 +25,7 @@ hasKey k bs = case decode bs of
   _ -> False
 
 spec :: Spec
-spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ do
+spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id})" $ do
   describe "RulesetId / RuleId JSON" $ do
     it "round-trips a RulesetId" $ do
       let rid = Types.RulesetId "my-ruleset"
@@ -330,6 +331,98 @@ spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ 
         Nothing ->
           expectationFailure "failed to decode QueryRulesetInfo"
 
+  describe "QueryRulesetTest JSON" $ do
+    it "round-trips a non-empty match_criteria map" $ do
+      let body =
+            Types.QueryRulesetTest
+              { Types.qrtMatchCriteria =
+                  Map.fromList
+                    [ ("user_query", String "pugs"),
+                      ("user_country", String "us")
+                    ]
+              }
+      let json = encode body
+      json `shouldSatisfy` hasKey "match_criteria"
+      decode json `shouldBe` Just body
+
+    it "decodes a realistic ES _test request body" $ do
+      let raw =
+            LBS.pack
+              "{\"match_criteria\":{\"user_query\":\"pugs\",\"user_country\":\"us\"}}"
+      case decode raw :: Maybe Types.QueryRulesetTest of
+        Just body ->
+          Map.lookup "user_query" (Types.qrtMatchCriteria body)
+            `shouldBe` Just (String "pugs")
+        Nothing ->
+          expectationFailure "failed to decode QueryRulesetTest"
+
+    it "round-trips an empty match_criteria map" $ do
+      let body = Types.QueryRulesetTest Map.empty
+      decode (encode body) `shouldBe` Just body
+
+  describe "QueryRulesetTestMatchedRule JSON" $ do
+    it "round-trips a matched-rule entry" $ do
+      let mr =
+            Types.QueryRulesetTestMatchedRule
+              { Types.qrtmrRulesetId = "my-ruleset",
+                Types.qrtmrRuleId = "my-rule1"
+              }
+      decode (encode mr) `shouldBe` Just mr
+
+    it "decodes a realistic ES matched-rule entry" $ do
+      let raw =
+            LBS.pack
+              "{\"ruleset_id\":\"my-ruleset\",\"rule_id\":\"my-rule1\"}"
+      case decode raw :: Maybe Types.QueryRulesetTestMatchedRule of
+        Just mr -> do
+          Types.unRulesetId (Types.qrtmrRulesetId mr) `shouldBe` "my-ruleset"
+          Types.unRuleId (Types.qrtmrRuleId mr) `shouldBe` "my-rule1"
+        Nothing ->
+          expectationFailure "failed to decode QueryRulesetTestMatchedRule"
+
+  describe "QueryRulesetTestResponse JSON" $ do
+    it "round-trips a complete response" $ do
+      let resp =
+            Types.QueryRulesetTestResponse
+              { Types.qrtTotal = 1,
+                Types.qrtMatched =
+                  [ Types.QueryRulesetTestMatchedRule
+                      { Types.qrtmrRulesetId = "my-ruleset",
+                        Types.qrtmrRuleId = "my-rule1"
+                      }
+                  ]
+              }
+      let json = encode resp
+      json `shouldSatisfy` hasKey "total_matched_rules"
+      json `shouldSatisfy` hasKey "matched_rules"
+      decode json `shouldBe` Just resp
+
+    it "decodes a realistic ES _test response body" $ do
+      let raw =
+            LBS.pack
+              "{\"total_matched_rules\":1,\"matched_rules\":[{\"ruleset_id\":\"my-ruleset\",\"rule_id\":\"my-rule1\"}]}"
+      case decode raw :: Maybe Types.QueryRulesetTestResponse of
+        Just resp -> do
+          Types.qrtTotal resp `shouldBe` 1
+          case Types.qrtMatched resp of
+            [mr] ->
+              Types.unRuleId (Types.qrtmrRuleId mr) `shouldBe` "my-rule1"
+            other ->
+              expectationFailure $ "expected one matched rule, got: " <> show other
+        Nothing ->
+          expectationFailure "failed to decode QueryRulesetTestResponse"
+
+    it "decodes a response with zero matched rules" $ do
+      let raw =
+            LBS.pack
+              "{\"total_matched_rules\":0,\"matched_rules\":[]}"
+      case decode raw :: Maybe Types.QueryRulesetTestResponse of
+        Just resp -> do
+          Types.qrtTotal resp `shouldBe` 0
+          Types.qrtMatched resp `shouldBe` []
+        Nothing ->
+          expectationFailure "failed to decode empty QueryRulesetTestResponse"
+
   describe "endpoint shape" $ do
     it "PUTs to /_query_rules/<id> with a body (ES8)" $ do
       let req =
@@ -352,6 +445,15 @@ spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ 
         `shouldBe` ["_query_rules", "my-ruleset"]
       bhRequestBody req `shouldSatisfy` isNothing
 
+    it "POSTs to /_query_rules/<id>/_test with a body (ES8)" $ do
+      let req =
+            RequestsES8.testQueryRuleset
+              "my-ruleset"
+              (Types.QueryRulesetTest (Map.fromList [("user_query", String "pugs")]))
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_query_rules", "my-ruleset", "_test"]
+      bhRequestBody req `shouldSatisfy` isJust
+
     it "ES9 request builders hit the same paths as ES8" $ do
       let putReq =
             RequestsES9.putQueryRuleset
@@ -359,12 +461,18 @@ spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ 
               (Types.QueryRuleset [])
       let getReq = RequestsES9.getQueryRuleset "r"
       let delReq = RequestsES9.deleteQueryRuleset "r"
+      let testReq =
+            RequestsES9.testQueryRuleset
+              "r"
+              (Types.QueryRulesetTest Map.empty)
       getRawEndpoint (bhRequestEndpoint putReq) `shouldBe` ["_query_rules", "r"]
       getRawEndpoint (bhRequestEndpoint getReq) `shouldBe` ["_query_rules", "r"]
       getRawEndpoint (bhRequestEndpoint delReq) `shouldBe` ["_query_rules", "r"]
+      getRawEndpoint (bhRequestEndpoint testReq) `shouldBe` ["_query_rules", "r", "_test"]
       bhRequestBody putReq `shouldSatisfy` isJust
       bhRequestBody getReq `shouldSatisfy` isNothing
       bhRequestBody delReq `shouldSatisfy` isNothing
+      bhRequestBody testReq `shouldSatisfy` isJust
 
   describe "live integration (requires ES8+ backend)" $
     backendSpecific [ElasticSearch8, ElasticSearch9] $ do
@@ -428,6 +536,25 @@ spec = describe "Query Rules API (PUT/GET/DELETE /_query_rules/{ruleset_id})" $ 
                   then ClientES9.getQueryRuleset rid
                   else ClientES8.getQueryRuleset rid
               liftIO $ length (Types.qriRules info) `shouldBe` 1
+              -- _test: matching criteria should surface the rule.
+              let matchBody =
+                    Types.QueryRulesetTest
+                      (Map.fromList [("user_country", String "FR")])
+                  missBody =
+                    Types.QueryRulesetTest
+                      (Map.fromList [("user_country", String "US")])
+                  runTest =
+                    if backend == Just ElasticSearch9
+                      then ClientES9.testQueryRuleset rid
+                      else ClientES8.testQueryRuleset rid
+              matchResp <- runTest matchBody
+              liftIO $ do
+                Types.qrtTotal matchResp `shouldBe` 1
+                length (Types.qrtMatched matchResp) `shouldBe` 1
+              missResp <- runTest missBody
+              liftIO $ do
+                Types.qrtTotal missResp `shouldBe` 0
+                Types.qrtMatched missResp `shouldBe` []
               _ <-
                 if backend == Just ElasticSearch9
                   then ClientES9.deleteQueryRuleset rid

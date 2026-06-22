@@ -46,6 +46,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    testQueryRuleset,
     putSearchApplication,
     getSearchApplication,
     deleteSearchApplication,
@@ -399,6 +400,20 @@ deleteQueryRuleset ::
   RulesetId ->
   m Acknowledged
 deleteQueryRuleset = performBHRequest . Requests9.deleteQueryRuleset
+
+-- | 'testQueryRuleset' evaluates match criteria against a stored
+-- ruleset via @POST \/_query_rules\/{ruleset_id}\/_test@ on
+-- Elasticsearch 9. The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+testQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  RulesetId ->
+  QueryRulesetTest ->
+  m QueryRulesetTestResponse
+testQueryRuleset rulesetId body =
+  performBHRequest $ Requests9.testQueryRuleset rulesetId body
 
 -- | 'putSearchApplication' creates or updates a search application via
 -- @PUT \/_application\/search_application\/{name}@ on Elasticsearch 9.

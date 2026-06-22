@@ -188,6 +188,9 @@ module Database.Bloodhound.ElasticSearch9.Types
     PinnedActions (..),
     QueryRulesetInfo (..),
     QueryRulesetPutResponse (..),
+    QueryRulesetTest (..),
+    QueryRulesetTestResponse (..),
+    QueryRulesetTestMatchedRule (..),
     rulesetIdLens,
     ruleIdLens,
     queryRulesetRulesLens,
@@ -203,6 +206,11 @@ module Database.Bloodhound.ElasticSearch9.Types
     queryRulesetInfoIdLens,
     queryRulesetInfoRulesLens,
     queryRulesetPutResponseResultLens,
+    queryRulesetTestMatchCriteriaLens,
+    queryRulesetTestResponseTotalLens,
+    queryRulesetTestResponseMatchedLens,
+    queryRulesetTestMatchedRuleRulesetIdLens,
+    queryRulesetTestMatchedRuleRuleIdLens,
 
     -- * Search Applications
     SearchApplicationName (..),

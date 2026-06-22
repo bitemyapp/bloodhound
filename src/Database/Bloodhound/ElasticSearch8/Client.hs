@@ -45,6 +45,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    testQueryRuleset,
     putSearchApplication,
     getSearchApplication,
     deleteSearchApplication,
@@ -386,6 +387,24 @@ deleteQueryRuleset ::
   RulesetId ->
   m Acknowledged
 deleteQueryRuleset = performBHRequest . Requests8.deleteQueryRuleset
+
+-- | 'testQueryRuleset' evaluates the supplied 'QueryRulesetTest' match
+-- criteria against every rule in the stored ruleset via
+-- @POST \/_query_rules\/{ruleset_id}\/_test@ (Elasticsearch 8.10+).
+-- The server returns a 'QueryRulesetTestResponse' whose
+-- 'qrtMatched' field lists the @ruleset_id@\/@rule_id@ pairs that
+-- fired. Useful for validating pinned\/exclude rules in development
+-- without issuing a real search.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+testQueryRuleset ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  RulesetId ->
+  QueryRulesetTest ->
+  m QueryRulesetTestResponse
+testQueryRuleset rulesetId body =
+  performBHRequest $ Requests8.testQueryRuleset rulesetId body
 
 -- | 'putSearchApplication' creates or updates a search application via
 -- @PUT \/_application\/search_application\/{name}@ (Elasticsearch 8.6+).

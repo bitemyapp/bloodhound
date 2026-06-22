@@ -26,6 +26,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
     QueryRulesetPutResponse (..),
     queryRulesetPutResponseResultLens,
 
+    -- * Test request body
+    QueryRulesetTest (..),
+
+    -- * Test response
+    QueryRulesetTestResponse (..),
+    QueryRulesetTestMatchedRule (..),
+
     -- * Lenses
     rulesetIdLens,
     ruleIdLens,
@@ -41,11 +48,18 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
     pinnedActionsOrganicLens,
     queryRulesetInfoIdLens,
     queryRulesetInfoRulesLens,
+    queryRulesetPutResponseResultLens,
+    queryRulesetTestMatchCriteriaLens,
+    queryRulesetTestResponseTotalLens,
+    queryRulesetTestResponseMatchedLens,
+    queryRulesetTestMatchedRuleRulesetIdLens,
+    queryRulesetTestMatchedRuleRuleIdLens,
   )
 where
 
 import Data.Aeson
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict (Map)
 import Data.String (IsString)
 import Database.Bloodhound.Internal.Utils.Imports
 
@@ -366,3 +380,95 @@ instance FromJSON QueryRulesetPutResponse where
 queryRulesetPutResponseResultLens :: Lens' QueryRulesetPutResponse Text
 queryRulesetPutResponseResultLens =
   lens qrprResult (\x y -> x {qrprResult = y})
+
+-- | Request body of @POST \/_query_rules\/{ruleset_id}\/_test@
+-- (Elasticsearch 8.10+). The @match_criteria@ map carries the
+-- hypothetical search-request metadata that the ruleset's
+-- @criteria.metadata@ keys are evaluated against. Keys are arbitrary
+-- metadata field names (e.g. @"user_query"@, @"user_country"@); values
+-- are any JSON the corresponding 'Criterion' variant expects (most
+-- often strings, but the wire schema is intentionally free-form).
+newtype QueryRulesetTest = QueryRulesetTest
+  { qrtMatchCriteria :: Map Text Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON QueryRulesetTest where
+  toJSON QueryRulesetTest {..} =
+    object ["match_criteria" .= qrtMatchCriteria]
+
+instance FromJSON QueryRulesetTest where
+  parseJSON = withObject "QueryRulesetTest" $ \o ->
+    QueryRulesetTest <$> o .: "match_criteria"
+
+queryRulesetTestMatchCriteriaLens :: Lens' QueryRulesetTest (Map Text Value)
+queryRulesetTestMatchCriteriaLens =
+  lens qrtMatchCriteria (\x y -> x {qrtMatchCriteria = y})
+
+-- | One entry in the @matched_rules@ array of a
+-- 'QueryRulesetTestResponse'. Elasticsearch echoes back the
+-- @ruleset_id@ (the path-echoed ruleset that owned the match) and the
+-- @rule_id@ of the individual rule that fired. The response does /not/
+-- include the rule's @actions@, @ids@, or @docs@ — only the
+-- identifiers.
+data QueryRulesetTestMatchedRule = QueryRulesetTestMatchedRule
+  { qrtmrRulesetId :: RulesetId,
+    qrtmrRuleId :: RuleId
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON QueryRulesetTestMatchedRule where
+  toJSON QueryRulesetTestMatchedRule {..} =
+    object
+      [ "ruleset_id" .= qrtmrRulesetId,
+        "rule_id" .= qrtmrRuleId
+      ]
+
+instance FromJSON QueryRulesetTestMatchedRule where
+  parseJSON = withObject "QueryRulesetTestMatchedRule" $ \o ->
+    QueryRulesetTestMatchedRule
+      <$> o .: "ruleset_id"
+      <*> o .: "rule_id"
+
+queryRulesetTestMatchedRuleRulesetIdLens ::
+  Lens' QueryRulesetTestMatchedRule RulesetId
+queryRulesetTestMatchedRuleRulesetIdLens =
+  lens qrtmrRulesetId (\x y -> x {qrtmrRulesetId = y})
+
+queryRulesetTestMatchedRuleRuleIdLens ::
+  Lens' QueryRulesetTestMatchedRule RuleId
+queryRulesetTestMatchedRuleRuleIdLens =
+  lens qrtmrRuleId (\x y -> x {qrtmrRuleId = y})
+
+-- | Response body of @POST \/_query_rules\/{ruleset_id}\/_test@
+-- (Elasticsearch 8.10+). The server evaluates the supplied
+-- 'QueryRulesetTest' match criteria against every rule in the stored
+-- ruleset and returns how many matched ('qrtTotal') plus the
+-- identifying pair of each match ('qrtMatched').
+data QueryRulesetTestResponse = QueryRulesetTestResponse
+  { qrtTotal :: Int,
+    qrtMatched :: [QueryRulesetTestMatchedRule]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON QueryRulesetTestResponse where
+  toJSON QueryRulesetTestResponse {..} =
+    object
+      [ "total_matched_rules" .= qrtTotal,
+        "matched_rules" .= qrtMatched
+      ]
+
+instance FromJSON QueryRulesetTestResponse where
+  parseJSON = withObject "QueryRulesetTestResponse" $ \o ->
+    QueryRulesetTestResponse
+      <$> o .: "total_matched_rules"
+      <*> o .: "matched_rules"
+
+queryRulesetTestResponseTotalLens :: Lens' QueryRulesetTestResponse Int
+queryRulesetTestResponseTotalLens =
+  lens qrtTotal (\x y -> x {qrtTotal = y})
+
+queryRulesetTestResponseMatchedLens ::
+  Lens' QueryRulesetTestResponse [QueryRulesetTestMatchedRule]
+queryRulesetTestResponseMatchedLens =
+  lens qrtMatched (\x y -> x {qrtMatched = y})

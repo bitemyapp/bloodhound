@@ -20,6 +20,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    testQueryRuleset,
     putSearchApplication,
     getSearchApplication,
     deleteSearchApplication,
@@ -433,6 +434,24 @@ deleteQueryRuleset ::
   BHRequest StatusDependant Acknowledged
 deleteQueryRuleset rulesetId =
   delete (mkEndpoint ["_query_rules", unRulesetId rulesetId])
+
+-- | 'testQueryRuleset' builds the 'BHRequest' for
+-- @POST \/_query_rules\/{ruleset_id}\/_test@ (Elasticsearch 8.10+),
+-- which evaluates the supplied 'QueryRulesetTest' match criteria
+-- against every rule in the stored ruleset and reports the matching
+-- rule identifiers. The body is the encoded 'QueryRulesetTest'; the
+-- server returns a 'QueryRulesetTestResponse'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+testQueryRuleset ::
+  RulesetId ->
+  QueryRulesetTest ->
+  BHRequest StatusDependant QueryRulesetTestResponse
+testQueryRuleset rulesetId body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_query_rules", unRulesetId rulesetId, "_test"]
 
 -- | 'putSearchApplication' builds the 'BHRequest' for
 -- @PUT \/_application\/search_application\/{name}@ (Elasticsearch 8.6+),

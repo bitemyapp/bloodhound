@@ -24,6 +24,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
+    testQueryRuleset,
     putSearchApplication,
     getSearchApplication,
     deleteSearchApplication,
@@ -367,6 +368,19 @@ deleteQueryRuleset ::
   RulesetId ->
   BHRequest StatusDependant Acknowledged
 deleteQueryRuleset = Requests8.deleteQueryRuleset
+
+-- | 'testQueryRuleset' builds the 'BHRequest' for
+-- @POST \/_query_rules\/{ruleset_id}\/_test@ on Elasticsearch 9. The
+-- wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+testQueryRuleset ::
+  RulesetId ->
+  QueryRulesetTest ->
+  BHRequest StatusDependant QueryRulesetTestResponse
+testQueryRuleset = Requests8.testQueryRuleset
 
 -- | 'putSearchApplication' builds the 'BHRequest' for
 -- @PUT \/_application\/search_application\/{name}@ on Elasticsearch 9.
