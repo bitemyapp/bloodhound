@@ -119,6 +119,15 @@ instance ToJSON KnnModel where
 -- plugin only emits @"deleted"@ today, but a future version could add
 -- @"not_found"@ or similar, and an enum would force a parse failure in
 -- that case.
+--
+-- /Note on the public docs:/ the k-NN API docs page
+-- (<https://docs.opensearch.org/docs/latest/vector-search/api/knn/#delete-a-model>)
+-- shows the response as @{"model_id": ..., "acknowledged": true}@, which is
+-- incorrect. The authoritative shape is the one emitted by the plugin's
+-- @DeleteModelResponse@ serializer
+-- (<https://github.com/opensearch-project/k-NN/blob/main/src/main/java/org/opensearch/knn/plugin/transport/DeleteModelResponse.java>),
+-- i.e. @model_id@ + @result@. The type below follows the serializer, not the
+-- docs.
 data KnnDeleteModelResponse = KnnDeleteModelResponse
   { knnDeleteModelResponseModelId :: Text,
     knnDeleteModelResponseResult :: Text
