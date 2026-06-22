@@ -49,6 +49,8 @@ module Database.Bloodhound.OpenSearch2.Client
     deleteNotificationConfig,
     getNotificationConfigs,
     getNotificationConfigsWith,
+    getNotificationChannels,
+    getNotificationChannelsWith,
   )
 where
 
@@ -651,3 +653,29 @@ getNotificationConfigsWith ::
   m (ParsedEsResponse [NotificationConfigEntry])
 getNotificationConfigsWith opts =
   performBHRequest $ Requests.getNotificationConfigsWith opts
+
+-- | 'getNotificationChannels' lists every notification channel
+-- (@GET /_plugins/_notifications/channels@) as a lightweight 'Channel'
+-- summary view (no transport details). Equivalent to
+-- 'getNotificationChannelsWith' with 'defaultNotificationListOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+getNotificationChannels ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m (ParsedEsResponse [Channel])
+getNotificationChannels = performBHRequest Requests.getNotificationChannels
+
+-- | 'getNotificationChannelsWith' is the parameterized variant of
+-- 'getNotificationChannels': the supplied 'NotificationListOptions' are
+-- forwarded as query-string parameters. Pass
+-- 'defaultNotificationListOptions' for the plain no-arg GET.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+getNotificationChannelsWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  NotificationListOptions ->
+  m (ParsedEsResponse [Channel])
+getNotificationChannelsWith opts =
+  performBHRequest $ Requests.getNotificationChannelsWith opts

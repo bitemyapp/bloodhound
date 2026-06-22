@@ -946,6 +946,161 @@ spec = describe "Notifications plugin" $ do
       getRawEndpointQueries (bhRequestEndpoint r2)
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
 
+  -- =======================================================================
+  -- getNotificationChannels / Channel / GetNotificationChannelsResponse
+  -- (GET /_plugins/_notifications/channels)
+  -- =======================================================================
+  describe "Channel JSON" $ do
+    it "decodes the documented sample channel verbatim" $ do
+      let Just decoded =
+            decode
+              "{\
+              \  \"config_id\": \"sample-id\",\
+              \  \"name\": \"Sample Slack Channel\",\
+              \  \"description\": \"This is a Slack channel\",\
+              \  \"config_type\": \"slack\",\
+              \  \"is_enabled\": true\
+              \}" ::
+              Maybe Channel
+      channelConfigId decoded `shouldBe` "sample-id"
+      channelName decoded `shouldBe` "Sample Slack Channel"
+      channelDescription decoded `shouldBe` Just "This is a Slack channel"
+      channelConfigType decoded `shouldBe` NotificationConfigTypeSlack
+      channelIsEnabled decoded `shouldBe` True
+
+    it "decodes a channel with an omitted description" $ do
+      let Just decoded =
+            decode
+              "{\
+              \  \"config_id\": \"x\",\
+              \  \"name\": \"n\",\
+              \  \"config_type\": \"chime\",\
+              \  \"is_enabled\": false\
+              \}" ::
+              Maybe Channel
+      channelDescription decoded `shouldBe` Nothing
+      channelConfigType decoded `shouldBe` NotificationConfigTypeChime
+      channelIsEnabled decoded `shouldBe` False
+
+    it "round-trips through ToJSON/FromJSON" $ do
+      let ch =
+            Channel
+              { channelConfigId = "abc",
+                channelName = "n",
+                channelDescription = Just "d",
+                channelConfigType = NotificationConfigTypeWebhook,
+                channelIsEnabled = True
+              }
+      (decode . encode) ch `shouldBe` Just (ch :: Channel)
+
+    it "omits the description field on encode when Nothing" $ do
+      let ch =
+            Channel
+              { channelConfigId = "abc",
+                channelName = "n",
+                channelDescription = Nothing,
+                channelConfigType = NotificationConfigTypeWebhook,
+                channelIsEnabled = True
+              }
+      encode ch `shouldSatisfy` not . BS.isInfixOf "\"description\"" . LBS.toStrict
+
+  describe "GetNotificationChannelsResponse JSON" $ do
+    it "decodes the documented empty-list response" $ do
+      let Just decoded =
+            decode
+              "{\"start_index\":0,\"total_hits\":0,\"total_hit_relation\":\"eq\",\"channel_list\":[]}" ::
+              Maybe GetNotificationChannelsResponse
+      getNotificationChannelsResponseStartIndex decoded `shouldBe` 0
+      getNotificationChannelsResponseTotalHits decoded `shouldBe` 0
+      getNotificationChannelsResponseTotalHitRelation decoded `shouldBe` "eq"
+      getNotificationChannelsResponseChannelList decoded `shouldBe` []
+
+    it "decodes the documented two-channel response" $ do
+      let Just decoded =
+            decode
+              "{\
+              \  \"start_index\": 0,\
+              \  \"total_hits\": 2,\
+              \  \"total_hit_relation\": \"eq\",\
+              \  \"channel_list\": [\
+              \    {\
+              \      \"config_id\": \"sample-id\",\
+              \      \"name\": \"Sample Slack Channel\",\
+              \      \"description\": \"This is a Slack channel\",\
+              \      \"config_type\": \"slack\",\
+              \      \"is_enabled\": true\
+              \    },\
+              \    {\
+              \      \"config_id\": \"sample-id2\",\
+              \      \"name\": \"Test chime channel\",\
+              \      \"description\": \"A test chime channel\",\
+              \      \"config_type\": \"chime\",\
+              \      \"is_enabled\": true\
+              \    }\
+              \  ]\
+              \}" ::
+              Maybe GetNotificationChannelsResponse
+      length (getNotificationChannelsResponseChannelList decoded) `shouldBe` 2
+      getNotificationChannelsResponseTotalHits decoded `shouldBe` 2
+
+  describe "getNotificationChannels endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_notifications/channels with no query by default" $ do
+      let req = OS3Requests.getNotificationChannels
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "channels"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "forwards options as query parameters via the With variant" $ do
+      let opts = defaultNotificationListOptions {notificationListOptionsMaxItems = Just 3}
+          req = OS3Requests.getNotificationChannelsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("max_items", Just "3")]
+
+    it "carries no body" $
+      bhRequestBody OS3Requests.getNotificationChannels `shouldBe` Nothing
+
+  describe "getNotificationChannels endpoint shape (OpenSearch 2)" $ do
+    it "GETs /_plugins/_notifications/channels with no query by default" $ do
+      let req = OS2Requests.getNotificationChannels
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "channels"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "forwards options as query parameters via the With variant" $ do
+      let opts =
+            OS2Types.defaultNotificationListOptions
+              { OS2Types.notificationListOptionsConfigType = Just OS2Types.NotificationConfigTypeSesAccount
+              }
+          req = OS2Requests.getNotificationChannelsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("config_type", Just "ses_account")]
+
+  describe "getNotificationChannels cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths and queries for the default options" $ do
+      let r2 = OS2Requests.getNotificationChannels
+          r3 = OS3Requests.getNotificationChannels
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+
+    it "emits identical queries for a populated options record" $ do
+      let opts2 =
+            OS2Types.defaultNotificationListOptions
+              { OS2Types.notificationListOptionsSortOrder = Just OS2Types.NotificationSortOrderDesc,
+                OS2Types.notificationListOptionsSortField = Just "name"
+              }
+          opts3 =
+            defaultNotificationListOptions
+              { notificationListOptionsSortOrder = Just NotificationSortOrderDesc,
+                notificationListOptionsSortField = Just "name"
+              }
+          r2 = OS2Requests.getNotificationChannelsWith opts2
+          r3 = OS3Requests.getNotificationChannelsWith opts3
+      getRawEndpointQueries (bhRequestEndpoint r2)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
 -- QuickCheck instances for NotificationConfigType roundtrip property.
 -- We don't derive Arbitrary generically because the enum is closed; we
 -- pick from the explicit list.

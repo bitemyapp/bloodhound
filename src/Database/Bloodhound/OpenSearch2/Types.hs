@@ -72,6 +72,8 @@ module Database.Bloodhound.OpenSearch2.Types
     NotificationConfig (..),
     NotificationConfigEntry (..),
     GetNotificationConfigsResponse (..),
+    Channel (..),
+    GetNotificationChannelsResponse (..),
     NotificationSortOrder (..),
     notificationSortOrderText,
     NotificationListOptions (..),

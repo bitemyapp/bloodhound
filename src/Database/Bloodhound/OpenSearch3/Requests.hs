@@ -55,6 +55,8 @@ module Database.Bloodhound.OpenSearch3.Requests
     deleteNotificationConfig,
     getNotificationConfigs,
     getNotificationConfigsWith,
+    getNotificationChannels,
+    getNotificationChannelsWith,
   )
 where
 
@@ -1022,4 +1024,44 @@ getNotificationConfigsWith opts =
   where
     endpoint =
       mkEndpoint ["_plugins", "_notifications", "configs"]
+        `withQueries` notificationListOptionsParams opts
+
+-- | 'getNotificationChannels' lists every notification channel via the
+-- Notifications plugin (@GET /_plugins/_notifications/channels@). The
+-- channels endpoint is the lightweight \"runtime\" view: each 'Channel'
+-- carries the identifying metadata (config_id, name, description,
+-- config_type, is_enabled) but omits the transport-specific details
+-- exposed by 'getNotificationConfigs'. Equivalent to
+-- 'getNotificationChannelsWith' with 'defaultNotificationListOptions'.
+--
+-- Surfaced as 'StatusDependant' so a 404 (plugin not installed)
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+getNotificationChannels ::
+  BHRequest StatusDependant (ParsedEsResponse [Channel])
+getNotificationChannels = getNotificationChannelsWith defaultNotificationListOptions
+
+-- | 'getNotificationChannelsWith' is the parameterized variant of
+-- 'getNotificationChannels': the supplied 'NotificationListOptions' are
+-- forwarded as query-string parameters (same filter \/ pagination
+-- surface as 'getNotificationConfigsWith'). Pass
+-- 'defaultNotificationListOptions' for the plain no-arg GET.
+--
+-- The paging envelope is decoded and discarded; the public return type
+-- is the bare @channel_list@.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+getNotificationChannelsWith ::
+  NotificationListOptions ->
+  BHRequest StatusDependant (ParsedEsResponse [Channel])
+getNotificationChannelsWith opts =
+  fmap (fmap getNotificationChannelsResponseChannelList)
+    . withBHResponseParsedEsResponse
+    $ get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_notifications", "channels"]
         `withQueries` notificationListOptionsParams opts

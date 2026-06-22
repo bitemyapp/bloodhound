@@ -11,6 +11,8 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
     NotificationConfig (..),
     NotificationConfigEntry (..),
     GetNotificationConfigsResponse (..),
+    Channel (..),
+    GetNotificationChannelsResponse (..),
     NotificationSortOrder (..),
     notificationSortOrderText,
     NotificationListOptions (..),
@@ -703,3 +705,74 @@ notificationListOptionsParams NotificationListOptions {..} =
       (("config_id_list",) . Just . T.intercalate ",") <$> notificationListOptionsConfigIdList,
       (("is_enabled",) . Just . \case True -> "true"; False -> "false") <$> notificationListOptionsIsEnabled
     ]
+
+-- =========================================================================
+-- List responses: GET /_plugins/_notifications/channels
+-- =========================================================================
+
+-- | A single entry in the @channel_list@ returned by
+-- @GET /_plugins/_notifications/channels@. The channels endpoint is the
+-- \"runtime\" view of the configured destinations: it carries the
+-- identifying metadata (@config_id@, @name@, @description@,
+-- @config_type@, @is_enabled@) but omits the transport-specific details
+-- (no @slack.url@, no @email.recipient_list@) that the full
+-- 'NotificationConfig' exposes. Use 'getNotificationConfigs' when you
+-- need the transport details; use 'getNotificationChannels' for a
+-- lightweight listing.
+data Channel = Channel
+  { channelConfigId :: Text,
+    channelName :: Text,
+    channelDescription :: Maybe Text,
+    channelConfigType :: NotificationConfigType,
+    channelIsEnabled :: Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON Channel where
+  parseJSON = withObject "Channel" $ \v -> do
+    channelConfigId <- v .: "config_id"
+    channelName <- v .: "name"
+    channelDescription <- v .:? "description"
+    channelConfigType <- v .: "config_type"
+    channelIsEnabled <- v .: "is_enabled"
+    pure Channel {..}
+
+instance ToJSON Channel where
+  toJSON Channel {..} =
+    omitNulls
+      [ "config_id" .= channelConfigId,
+        "name" .= channelName,
+        "description" .= channelDescription,
+        "config_type" .= channelConfigType,
+        "is_enabled" .= channelIsEnabled
+      ]
+
+-- | Envelope returned by @GET /_plugins/_notifications/channels@.
+-- Structurally identical to 'GetNotificationConfigsResponse' except for
+-- the @channel_list@ field. As with the configs envelope, the paging
+-- fields are decoded for completeness but discarded by the public
+-- 'getNotificationChannels' wrapper.
+data GetNotificationChannelsResponse = GetNotificationChannelsResponse
+  { getNotificationChannelsResponseStartIndex :: Integer,
+    getNotificationChannelsResponseTotalHits :: Integer,
+    getNotificationChannelsResponseTotalHitRelation :: Text,
+    getNotificationChannelsResponseChannelList :: [Channel]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetNotificationChannelsResponse where
+  parseJSON = withObject "GetNotificationChannelsResponse" $ \v -> do
+    getNotificationChannelsResponseStartIndex <- v .: "start_index"
+    getNotificationChannelsResponseTotalHits <- v .: "total_hits"
+    getNotificationChannelsResponseTotalHitRelation <- v .: "total_hit_relation"
+    getNotificationChannelsResponseChannelList <- v .: "channel_list"
+    pure GetNotificationChannelsResponse {..}
+
+instance ToJSON GetNotificationChannelsResponse where
+  toJSON GetNotificationChannelsResponse {..} =
+    object
+      [ "start_index" .= getNotificationChannelsResponseStartIndex,
+        "total_hits" .= getNotificationChannelsResponseTotalHits,
+        "total_hit_relation" .= getNotificationChannelsResponseTotalHitRelation,
+        "channel_list" .= getNotificationChannelsResponseChannelList
+      ]
