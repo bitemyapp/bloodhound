@@ -110,11 +110,41 @@ module Database.Bloodhound.OpenSearch3.Types
     EmailTransport (..),
     EmailRecipient (..),
     transportConfigType,
+    WorkflowId (..),
+    WorkflowTemplate (..),
+    WorkflowVersion (..),
+    WorkflowState (..),
+    workflowStateText,
+    WorkflowEntry (..),
+    WorkflowNode (..),
+    WorkflowEdge (..),
+    NodeInputs (..),
+    nodeInputsType,
+    CreateConnectorUserInputs (..),
+    ConnectorAction (..),
+    RegisterRemoteModelUserInputs (..),
+    DeployModelUserInputs (..),
+    CreateIndexUserInputs (..),
+    CreateIngestPipelineUserInputs (..),
+    ResourceCreated (..),
+    CreateWorkflowResponse (..),
+    CreateWorkflowOptions (..),
+    defaultCreateWorkflowOptions,
+    createWorkflowOptionsParams,
+    ValidationMode (..),
+    validationModeText,
+    ProvisionOptions (..),
+    defaultProvisionOptions,
+    provisionOptionsParams,
+    DeleteWorkflowOptions (..),
+    defaultDeleteWorkflowOptions,
+    deleteWorkflowOptionsParams,
   )
 where
 
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport

@@ -61,6 +61,13 @@ module Database.Bloodhound.OpenSearch3.Requests
     getMonitor,
     updateMonitor,
     deleteMonitor,
+    createWorkflow,
+    createWorkflowWith,
+    getWorkflow,
+    provisionWorkflow,
+    provisionWorkflowWith,
+    deleteWorkflow,
+    deleteWorkflowWith,
   )
 where
 
@@ -1156,6 +1163,167 @@ updateMonitor (MonitorId mid) monitor =
 -- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-monitor>.
 deleteMonitor ::
   MonitorId ->
-  BHRequest StatusDependant DeleteMonitorResponse
+   BHRequest StatusDependant DeleteMonitorResponse
 deleteMonitor (MonitorId mid) =
   delete (mkEndpoint ["_plugins", "_alerting", "monitors", mid])
+
+-- =========================================================================
+-- Flow Framework plugin
+-- =========================================================================
+
+-- | 'createWorkflow' calls the Flow Framework plugin Create Workflow API
+-- (@POST /_plugins/_flow_framework/workflow@) with no optional query
+-- parameters. Persists the supplied 'WorkflowTemplate' and returns the
+-- server-assigned 'WorkflowId' in 'createWorkflowResponseWorkflowId'.
+-- The template is /not/ provisioned — call 'provisionWorkflow' to
+-- materialize resources, or use 'createWorkflowWith' with
+-- @provision = Just True@ to chain the provision step.
+--
+-- Equivalent to 'createWorkflowWith' with 'defaultCreateWorkflowOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+createWorkflow ::
+  WorkflowTemplate ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+createWorkflow = createWorkflowWith defaultCreateWorkflowOptions
+
+-- | 'createWorkflowWith' is the parameterized variant of 'createWorkflow':
+-- the supplied 'CreateWorkflowOptions' are forwarded as query-string
+-- parameters. Pass @provision = Just True@ to chain a provision step
+-- (saving a separate 'provisionWorkflow' round trip); pass
+-- @validation = Just ValidationNone@ to store a work-in-progress
+-- template that would fail full validation; pass @use_case = Just name@
+-- to use a built-in
+-- <https://docs.opensearch.org/latest/automating-configurations/workflow-templates/ template>
+-- as the body (the request body is then ignored). Pass
+-- @waitForCompletionTimeout = Just "2s"@ with @provision = Just True@
+-- to block until the provision step settles or the timeout elapses
+-- (in which case the response carries the current 'WorkflowState' and
+-- any 'ResourceCreated' entries).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+createWorkflowWith ::
+  CreateWorkflowOptions ->
+  WorkflowTemplate ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+createWorkflowWith opts tmpl =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode tmpl)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow"]
+        `withQueries` createWorkflowOptionsParams opts
+
+-- | 'getWorkflow' calls the Flow Framework plugin Get Workflow API
+-- (@GET /_plugins/_flow_framework/workflow/{workflow_id}@). Returns the
+-- stored 'WorkflowTemplate' for the supplied id — the same shape that
+-- was supplied to 'createWorkflow'.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown workflow id, or the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/get-workflow/>.
+getWorkflow ::
+  WorkflowId ->
+  BHRequest StatusDependant (ParsedEsResponse WorkflowTemplate)
+getWorkflow workflowId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId]
+
+-- | 'provisionWorkflow' calls the Flow Framework plugin Provision
+-- Workflow API
+-- (@POST /_plugins/_flow_framework/workflow/{workflow_id}/_provision@)
+-- with no optional query parameters and an empty body. Walks the
+-- @provision@ entry of the stored template and creates resources in
+-- dependency order. Returns immediately with the 'WorkflowId' in
+-- 'createWorkflowResponseWorkflowId'; poll the separate Get Workflow
+-- State API to observe progress, or use 'provisionWorkflowWith' with
+-- a @wait_for_completion_timeout@ to block.
+--
+-- A workflow can only be provisioned once. To re-provision, the
+-- resources must first be deprovisioned via the separate Deprovision
+-- API (not yet implemented).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/provision-workflow/>.
+provisionWorkflow ::
+  WorkflowId ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+provisionWorkflow workflowId = provisionWorkflowWith workflowId defaultProvisionOptions
+
+-- | 'provisionWorkflowWith' is the parameterized variant of
+-- 'provisionWorkflow': the supplied 'ProvisionOptions' are forwarded
+-- both as query-string parameters (the
+-- @wait_for_completion_timeout@ and any substitution keys in
+-- 'provisionOptionsSubstitutions') and /or/ as the request body
+-- (the substitution map alone). Pass a timeout to block until the
+-- provision settles or the timeout elapses (in which case the
+-- response carries the current 'WorkflowState' and any
+-- 'ResourceCreated' entries).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/provision-workflow/>.
+provisionWorkflowWith ::
+  WorkflowId ->
+  ProvisionOptions ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+provisionWorkflowWith workflowId opts =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId, "_provision"]
+        `withQueries` provisionOptionsParams opts
+    body = maybe emptyBody encode (provisionOptionsSubstitutions opts)
+
+-- | 'deleteWorkflow' calls the Flow Framework plugin Delete Workflow
+-- API (@DELETE /_plugins/_flow_framework/workflow/{workflow_id}@)
+-- with no optional query parameters. Removes the stored template.
+-- Does /not/ deprovision resources — those must be removed via the
+-- separate Deprovision API (not yet implemented) first.
+--
+-- The response is the raw index-delete envelope ('IndexedDocument',
+-- the same shape returned by 'deleteISMPolicy' and 'deleteModel'),
+-- not 'Acknowledged'. Pass 'deleteWorkflowWith' with
+-- @clearStatus = Just True@ to also delete the workflow state when
+-- provisioning is not @IN_PROGRESS@.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown workflow id, or the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+-- Note: the plugin may return @result = "not_found"@ in the body for
+-- an unknown id rather than HTTP 404 — verify against a live cluster
+-- if you depend on the distinction.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/delete-workflow/>.
+deleteWorkflow ::
+  WorkflowId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteWorkflow workflowId = deleteWorkflowWith workflowId defaultDeleteWorkflowOptions
+
+-- | 'deleteWorkflowWith' is the parameterized variant of
+-- 'deleteWorkflow': the supplied 'DeleteWorkflowOptions' are
+-- forwarded as query-string parameters. Pass
+-- @clearStatus = Just True@ to also delete the workflow state
+-- document alongside the template (the plugin only honors the flag
+-- when the provisioning state is not @IN_PROGRESS@).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/delete-workflow/>.
+deleteWorkflowWith ::
+  WorkflowId ->
+  DeleteWorkflowOptions ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteWorkflowWith workflowId opts =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId]
+        `withQueries` deleteWorkflowOptionsParams opts
