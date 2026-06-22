@@ -13,26 +13,26 @@ import TestsUtils.Import
 import Prelude
 
 -- | Pure endpoint-shape tests for the k-NN plugin Warmup API
--- (@POST /_plugins/_knn/warmup\/{index}@) across OpenSearch 1, 2, and 3.
+-- (@GET /_plugins/_knn/warmup\/{index}@) across OpenSearch 1, 2, and 3.
 -- These mirror 'Test.NeuralWarmupSpec's shape tests but assert the
--- @\/_plugins\/_knn\/warmup@ path, the POST method, the empty-object
--- body, and cross-backend parity. JSON decoding of the shared
+-- @\/_plugins\/_knn\/warmup@ path, the GET method, the absent body,
+-- and cross-backend parity. JSON decoding of the shared
 -- 'Acknowledged' response is re-verified here on the warmup response
 -- shape (@{"acknowledged": true}@) so a regression in the pre-existing
 -- instance is caught in this spec too.
 spec :: Spec
 spec = describe "k-NN Warmup API" $ do
   describe "warmupKnnIndex endpoint shape (OpenSearch 3)" $ do
-    it "POSTs to /_plugins/_knn/warmup/{index} when given an IndexName" $ do
+    it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
       let req = OS3Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "attaches an empty JSON object as the body" $ do
+    it "carries no request body" $ do
       let req = OS3Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestBody req `shouldBe` Just (encode (object []))
+      bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
       let req = OS3Requests.warmupKnnIndex [qqIndexName|other-index|]
@@ -45,16 +45,16 @@ spec = describe "k-NN Warmup API" $ do
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index_42"]
 
   describe "warmupKnnIndex endpoint shape (OpenSearch 2)" $ do
-    it "POSTs to /_plugins/_knn/warmup/{index} when given an IndexName" $ do
+    it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
       let req = OS2Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "attaches an empty JSON object as the body" $ do
+    it "carries no request body" $ do
       let req = OS2Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestBody req `shouldBe` Just (encode (object []))
+      bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
       let req = OS2Requests.warmupKnnIndex [qqIndexName|other-index|]
@@ -62,16 +62,16 @@ spec = describe "k-NN Warmup API" $ do
         `shouldBe` ["_plugins", "_knn", "warmup", "other-index"]
 
   describe "warmupKnnIndex endpoint shape (OpenSearch 1)" $ do
-    it "POSTs to /_plugins/_knn/warmup/{index} when given an IndexName" $ do
+    it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
       let req = OS1Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "attaches an empty JSON object as the body" $ do
+    it "carries no request body" $ do
       let req = OS1Requests.warmupKnnIndex [qqIndexName|my-index|]
-      bhRequestBody req `shouldBe` Just (encode (object []))
+      bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
       let req = OS1Requests.warmupKnnIndex [qqIndexName|other-index|]
@@ -79,7 +79,7 @@ spec = describe "k-NN Warmup API" $ do
         `shouldBe` ["_plugins", "_knn", "warmup", "other-index"]
 
   describe "warmupKnnIndex cross-backend parity" $ do
-    -- All three backends must emit the same path, POST method, empty-object
+    -- All three backends must emit the same path, GET method, absent
     -- body, and empty query string for the same 'IndexName'.
     let idx = [qqIndexName|shared-index|]
 
@@ -90,13 +90,13 @@ spec = describe "k-NN Warmup API" $ do
       path1 `shouldBe` path2
       path2 `shouldBe` path3
 
-    it "OS1, OS2, OS3 all use POST" $ do
+    it "OS1, OS2, OS3 all use GET" $ do
       let m1 = bhRequestMethod (OS1Requests.warmupKnnIndex idx)
           m2 = bhRequestMethod (OS2Requests.warmupKnnIndex idx)
           m3 = bhRequestMethod (OS3Requests.warmupKnnIndex idx)
-      m1 `shouldBe` "POST"
-      m2 `shouldBe` "POST"
-      m3 `shouldBe` "POST"
+      m1 `shouldBe` "GET"
+      m2 `shouldBe` "GET"
+      m3 `shouldBe` "GET"
 
     it "OS1, OS2, OS3 all carry no query string" $ do
       let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.warmupKnnIndex idx))
@@ -106,12 +106,13 @@ spec = describe "k-NN Warmup API" $ do
       q2 `shouldBe` []
       q3 `shouldBe` []
 
-    it "OS1, OS2, OS3 attach identical body bytes" $ do
+    it "OS1, OS2, OS3 all carry no body" $ do
       let b1 = bhRequestBody (OS1Requests.warmupKnnIndex idx)
           b2 = bhRequestBody (OS2Requests.warmupKnnIndex idx)
           b3 = bhRequestBody (OS3Requests.warmupKnnIndex idx)
-      b1 `shouldBe` b2
-      b2 `shouldBe` b3
+      b1 `shouldBe` Nothing
+      b2 `shouldBe` Nothing
+      b3 `shouldBe` Nothing
 
   describe "Acknowledged response decoding" $ do
     it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
@@ -129,33 +130,30 @@ spec = describe "k-NN Warmup API" $ do
 
   -- ---------------------------------------------------------------- --
   -- Live round-trip: gated on OpenSearch backends only (the k-NN      --
-  -- plugin is OS-specific). SKIPPED with explicit pendingWith          --
-  -- because live OS 2.19.5 / 3.7.0 reveal the request builder has    --
-  -- TWO separate bugs outside this bead's scope:                      --
+  -- plugin is OS-specific). Still SKIPPED with explicit pendingWith   --
+  -- because live OS 2.19.5 / 3.7.0 reveal ONE remaining library       --
+  -- bug outside this bead's scope:                                   --
   --                                                                    --
-  --   1. Wrong HTTP method: OS k-NN warmup requires GET, but the      --
-  --      library's 'warmupKnnIndex' builder uses POST. Live OS        --
-  --      returns 405 Method Not Allowed for the POST.                 --
+  --   Wrong response type: the endpoint returns                       --
+  --   @{"_shards":{"total":2,"successful":1,"failed":0}}@ — a         --
+  --   shard report, NOT the @{"acknowledged":true}@ envelope          --
+  --   (nor an empty body). The library's 'Acknowledged' return        --
+  --   type is wrong for this endpoint.                                --
   --                                                                    --
-  --   2. Wrong response type: even with the correct method, the      --
-  --      endpoint returns @{"_shards":{"total":2,"successful":1,      --
-  --      "failed":0}}@ — a shard report, NOT the @{"acknowledged":    --
-  --      true}@ envelope (nor an empty body). The library's           --
-  --      'Acknowledged' return type is wrong for this endpoint.       --
-  --                                                                    --
-  -- The empty-body-2xx fix from this bead doesn't apply here (no      --
-  -- empty body), so the live round-trip can't exercise it. Re-enable  --
-  -- once the request-builder bugs are fixed in a follow-up bead.      --
+  -- The HTTP method was previously also wrong (POST instead of        --
+  -- GET, server returned 405); that is fixed by this bead             --
+  -- (bloodhound-04f.6.2.9). The return-type fix is tracked in         --
+  -- bloodhound-04f.6.2.7. Re-enable the live round-trip once the      --
+  -- return type is corrected.                                         --
   -- ---------------------------------------------------------------- --
   describe "warmupKnnIndex live round-trip" $
     backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
       it "returns Acknowledged True on a freshly-created knn index" $
         pendingWith $
-          "Live OS 2.19.5 / 3.7.0 reveal two separate library bugs "
-            <> "outside this bead's scope: (1) 'warmupKnnIndex' uses "
-            <> "POST but the k-NN warmup API requires GET (server "
-            <> "returns 405 Method Not Allowed); (2) even with GET the "
-            <> "endpoint returns {\"_shards\":{...}} — a shard report, "
-            <> "not {\"acknowledged\":true}. The empty-body-2xx fix "
-            <> "doesn't apply (no empty body). Re-enable once the "
-            <> "method + return-type bugs are fixed in a follow-up bead."
+          "Live OS 2.19.5 / 3.7.0 reveal a remaining library bug "
+            <> "outside this bead's scope: even with the now-fixed GET "
+            <> "method, the endpoint returns {\"_shards\":{...}} — a "
+            <> "shard report, not {\"acknowledged\":true}. The "
+            <> "library's 'Acknowledged' return type is wrong for "
+            <> "this endpoint. Re-enable once the return-type bug is "
+            <> "fixed (tracked in bloodhound-04f.6.2.7)."

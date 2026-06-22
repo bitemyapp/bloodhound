@@ -269,7 +269,7 @@ getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId 
 -- | 'warmupKnnIndex' loads the k-NN native library indices for the given
 -- index into memory on the data nodes, so the first k-NN search against
 -- the index does not pay the native-engine load latency. Maps to
--- @POST /_plugins/_knn/warmup/{index}@ and returns 'Acknowledged' on
+-- @GET /_plugins/_knn/warmup/{index}@ and returns 'Acknowledged' on
 -- success. The warmup is asynchronous — the ack is returned as soon as
 -- the load is scheduled; poll 'getKnnStats' to observe progress.
 --

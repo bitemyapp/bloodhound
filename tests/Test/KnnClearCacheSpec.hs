@@ -97,9 +97,13 @@ spec = describe "k-NN Clear Cache API" $ do
   describe "clearKnnCache is distinct from warmupKnnIndex" $ do
     -- Guards against an accidental copy-paste regression where
     -- clearKnnCache silently re-uses the warmup endpoint. The two APIs
-    -- share an identical wire shape (POST + empty body + Acknowledged
-    -- response), differing only in the @warmup@ vs @clear_cache@ path
-    -- segment, so the path is the single distinguishing feature.
+    -- share the @\/_plugins\/_knn@ prefix and an 'Acknowledged' return
+    -- type, but since bloodhound-04f.6.2.9 they differ in three ways:
+    -- method (@POST@ for clear_cache vs @GET@ for warmup), body
+    -- (empty-object for clear_cache vs absent for warmup), and the
+    -- @clear_cache@ vs @warmup@ path segment. The path is the most
+    -- stable distinguishing feature so it is the one pinned here; a
+    -- method-divergence assertion lives in 'Test.KnnWarmupSpec'.
     let idx = [qqIndexName|shared-index|]
 
     it "OS2 clear_cache path differs from warmup path" $ do

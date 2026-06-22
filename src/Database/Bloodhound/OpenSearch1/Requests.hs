@@ -384,11 +384,11 @@ clearNeuralCache indexName =
 -- =========================================================================
 
 -- | 'warmupKnnIndex' calls the k-NN plugin Warmup API
--- (@POST /_plugins/_knn/warmup/{index}@). Loads the k-NN native library
+-- (@GET /_plugins/_knn/warmup/{index}@). Loads the k-NN native library
 -- indices for the supplied index into memory on the data nodes so the
 -- first k-NN search against the index does not pay the native-engine
--- load latency. The request body is an empty JSON object (@{}@); the
--- response is a bare 'Acknowledged' on success.
+-- load latency. The request carries no body; the response is a bare
+-- 'Acknowledged' on success.
 --
 -- The warmup is asynchronous: the ack is returned as soon as the load
 -- is scheduled, not when it completes.
@@ -399,7 +399,7 @@ warmupKnnIndex ::
   IndexName ->
   BHRequest StatusIndependant Acknowledged
 warmupKnnIndex indexName =
-  post (mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName]) (encode (object []))
+  get (mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName])
 
 -- =========================================================================
 -- Async Search plugin
