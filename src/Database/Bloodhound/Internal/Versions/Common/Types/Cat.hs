@@ -381,6 +381,63 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     csnrSuccessfulShardsLens,
     csnrTotalShardsLens,
 
+    -- * @_cat\/nodes@ URI parameters
+    CatNodesOptions (..),
+    defaultCatNodesOptions,
+    catNodesOptionsParams,
+
+    -- ** Parameter renderers
+    catNodesColumnText,
+    catNodesSortSpecText,
+
+    -- ** Optics
+    cnoBytesLens,
+    cnoColumnsLens,
+    cnoHelpLens,
+    cnoLocalLens,
+    cnoMasterTimeoutLens,
+    cnoSortLens,
+    cnoTimeLens,
+    cnoVerboseLens,
+
+    -- ** @_cat\/nodes@ URI parameter types
+    CatNodesColumn (..),
+    CatNodesSortSpec (..),
+
+    -- * @_cat\/nodes@ response row
+    CatNodesRow (..),
+    CatNodesMaster (..),
+    catNodesMasterFromText,
+    catNodesMasterToText,
+
+    -- ** Optics
+    cnrCpuLens,
+    cnrDiskAvailLens,
+    cnrDiskTotalLens,
+    cnrDiskUsedLens,
+    cnrDiskUsedPercentLens,
+    cnrFileDescCurrentLens,
+    cnrFileDescMaxLens,
+    cnrFileDescPercentLens,
+    cnrHeapCurrentLens,
+    cnrHeapMaxLens,
+    cnrHeapPercentLens,
+    cnrHostLens,
+    cnrIdLens,
+    cnrIpLens,
+    cnrLoad15mLens,
+    cnrLoad1mLens,
+    cnrLoad5mLens,
+    cnrMasterLens,
+    cnrNameLens,
+    cnrNodeRoleLens,
+    cnrOtherLens,
+    cnrPidLens,
+    cnrPortLens,
+    cnrRamCurrentLens,
+    cnrRamMaxLens,
+    cnrRamPercentLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -4651,3 +4708,456 @@ instance FromJSON CatSnapshotsRow where
       <*> o .:? "total_shards"
       <*> o .:? "reason"
       <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/nodes@
+-- =========================================================================
+--
+-- The @_cat\/nodes@ endpoint lists the cluster's topology: one row per
+-- node with its identity, resource usage, and elected-master flag. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-nodes/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including
+-- numerics — is rendered as a JSON string when @format=json@ is set,
+-- with @"*"@\/@"-"@ used as the cat sentinel for the @master@ column
+-- (the elected master emits @"*"@, every other node emits @"-"@). The
+-- parsers below tolerate both the string form and a native JSON scalar,
+-- matching the defensive parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/nodes@. Every documented default column is enumerated;
+-- anything else is captured verbatim by 'CatNodesColOther'. The ES
+-- @help@ table lists many more columns (e.g. @thread_pool.*@,
+-- @indexing.*@, @search.*@, @merges.*@, @get.*@, @discovery.*@) — those
+-- are intentionally routed through 'CatNodesColOther' so the column
+-- space can grow without churning the sum type.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+data CatNodesColumn
+  = CatNodesColIp
+  | CatNodesColPort
+  | CatNodesColHost
+  | CatNodesColName
+  | CatNodesColId
+  | CatNodesColPid
+  | CatNodesColMaster
+  | CatNodesColNodeRole
+  | CatNodesColHeapPercent
+  | CatNodesColRamPercent
+  | CatNodesColCpu
+  | CatNodesColLoad1m
+  | CatNodesColLoad5m
+  | CatNodesColLoad15m
+  | CatNodesColHeapCurrent
+  | CatNodesColHeapMax
+  | CatNodesColRamCurrent
+  | CatNodesColRamMax
+  | CatNodesColDiskUsedPercent
+  | CatNodesColDiskUsed
+  | CatNodesColDiskAvail
+  | CatNodesColDiskTotal
+  | CatNodesColFileDescPercent
+  | CatNodesColFileDescCurrent
+  | CatNodesColFileDescMax
+  | CatNodesColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatNodesColumn'. Used by 'catNodesOptionsParams'
+-- (for the @h@ parameter) and by 'catNodesSortSpecText' (for the @s@
+-- parameter). Only the canonical column names are enumerated here; cat
+-- also accepts a long list of short aliases (e.g. @n@ for @name@, @r@
+-- for @node.role@, @mp@ for @master@, @h@ for @host@, @p@ for @pid@)
+-- which callers can pass verbatim via 'CatNodesColOther'.
+catNodesColumnText :: CatNodesColumn -> Text
+catNodesColumnText CatNodesColIp = "ip"
+catNodesColumnText CatNodesColPort = "port"
+catNodesColumnText CatNodesColHost = "host"
+catNodesColumnText CatNodesColName = "name"
+catNodesColumnText CatNodesColId = "id"
+catNodesColumnText CatNodesColPid = "pid"
+catNodesColumnText CatNodesColMaster = "master"
+catNodesColumnText CatNodesColNodeRole = "node.role"
+catNodesColumnText CatNodesColHeapPercent = "heap.percent"
+catNodesColumnText CatNodesColRamPercent = "ram.percent"
+catNodesColumnText CatNodesColCpu = "cpu"
+catNodesColumnText CatNodesColLoad1m = "load_1m"
+catNodesColumnText CatNodesColLoad5m = "load_5m"
+catNodesColumnText CatNodesColLoad15m = "load_15m"
+catNodesColumnText CatNodesColHeapCurrent = "heap.current"
+catNodesColumnText CatNodesColHeapMax = "heap.max"
+catNodesColumnText CatNodesColRamCurrent = "ram.current"
+catNodesColumnText CatNodesColRamMax = "ram.max"
+catNodesColumnText CatNodesColDiskUsedPercent = "disk.used_percent"
+catNodesColumnText CatNodesColDiskUsed = "disk.used"
+catNodesColumnText CatNodesColDiskAvail = "disk.avail"
+catNodesColumnText CatNodesColDiskTotal = "disk.total"
+catNodesColumnText CatNodesColFileDescPercent = "file_desc.percent"
+catNodesColumnText CatNodesColFileDescCurrent = "file_desc.current"
+catNodesColumnText CatNodesColFileDescMax = "file_desc.max"
+catNodesColumnText (CatNodesColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/nodes@. Structurally identical to 'CatSortSpec' but tied to
+-- 'CatNodesColumn' so the column spaces can evolve independently.
+data CatNodesSortSpec = CatNodesSortSpec
+  { catNodesSortSpecColumn :: CatNodesColumn,
+    catNodesSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatNodesSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catNodesSortSpecText :: CatNodesSortSpec -> Text
+catNodesSortSpecText (CatNodesSortSpec col mDir) =
+  case mDir of
+    Nothing -> catNodesColumnText col
+    Just dir -> catNodesColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/nodes@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-nodes/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatNodesOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatNodesOptions = CatNodesOptions
+  { -- | Display byte sizes in the requested unit. Affects the rendering
+    -- of @heap.current@\/@heap.max@\/@ram.current@\/@ram.max@ and the
+    -- @disk.*@ columns.
+    cnoBytes :: Maybe CatBytesSize,
+    -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cnoColumns :: Maybe (NonEmpty CatNodesColumn),
+    -- | Return the help table instead of data. Informational only.
+    cnoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cnoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cnoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cnoSort :: Maybe (NonEmpty CatNodesSortSpec),
+    -- | Unit used to render time-valued columns (the @time@ parameter),
+    -- e.g. @('TimeUnitSeconds', 5)@ renders as @5s@. Affects columns
+    -- such as @uptime@ that are not typed on 'CatNodesRow' but can be
+    -- requested via @h=@ and read from 'cnrOther'.
+    cnoTime :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cnoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatNodesOptions' with every parameter set to 'Nothing'. Combined
+-- with @format=json@ always being added by 'catNodesOptionsParams', the
+-- resulting request is byte-identical (modulo the cleaner
+-- @/_cat\/nodes?format=json@ URL) to a no-parameter call.
+defaultCatNodesOptions :: CatNodesOptions
+defaultCatNodesOptions =
+  CatNodesOptions
+    { cnoBytes = Nothing,
+      cnoColumns = Nothing,
+      cnoHelp = Nothing,
+      cnoLocal = Nothing,
+      cnoMasterTimeout = Nothing,
+      cnoSort = Nothing,
+      cnoTime = Nothing,
+      cnoVerbose = Nothing
+    }
+
+cnoBytesLens :: Lens' CatNodesOptions (Maybe CatBytesSize)
+cnoBytesLens = lens cnoBytes (\x y -> x {cnoBytes = y})
+
+cnoColumnsLens :: Lens' CatNodesOptions (Maybe (NonEmpty CatNodesColumn))
+cnoColumnsLens = lens cnoColumns (\x y -> x {cnoColumns = y})
+
+cnoHelpLens :: Lens' CatNodesOptions (Maybe Bool)
+cnoHelpLens = lens cnoHelp (\x y -> x {cnoHelp = y})
+
+cnoLocalLens :: Lens' CatNodesOptions (Maybe Bool)
+cnoLocalLens = lens cnoLocal (\x y -> x {cnoLocal = y})
+
+cnoMasterTimeoutLens :: Lens' CatNodesOptions (Maybe (TimeUnits, Word32))
+cnoMasterTimeoutLens = lens cnoMasterTimeout (\x y -> x {cnoMasterTimeout = y})
+
+cnoSortLens :: Lens' CatNodesOptions (Maybe (NonEmpty CatNodesSortSpec))
+cnoSortLens = lens cnoSort (\x y -> x {cnoSort = y})
+
+cnoTimeLens :: Lens' CatNodesOptions (Maybe (TimeUnits, Word32))
+cnoTimeLens = lens cnoTime (\x y -> x {cnoTime = y})
+
+cnoVerboseLens :: Lens' CatNodesOptions (Maybe Bool)
+cnoVerboseLens = lens cnoVerbose (\x y -> x {cnoVerbose = y})
+
+-- | Render 'CatNodesOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatNodesOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catNodesOptionsParams :: CatNodesOptions -> [(Text, Maybe Text)]
+catNodesOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("bytes",) . Just . catBytesSizeText <$> cnoBytes opts,
+        ("h",) . Just . renderColumns <$> cnoColumns opts,
+        ("help",) . Just . boolQP <$> cnoHelp opts,
+        ("local",) . Just . boolQP <$> cnoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cnoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> cnoSort opts,
+        ("time",) . Just . renderDuration <$> cnoTime opts,
+        ("v",) . Just . boolQP <$> cnoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catNodesColumnText . toList
+    renderSort = T.intercalate "," . map catNodesSortSpecText . toList
+
+-- | Value of the @master@ column of @_cat\/nodes@. The elected master
+-- emits @"*"@; every other node emits @"-"@. Distinct from a bare
+-- 'Bool' so the wire sentinel is explicit and so future cat-emitted
+-- values (e.g. a @"2"@ for a tie-breaking voter-only state) can be
+-- added without breaking callers.
+data CatNodesMaster
+  = CatNodesMasterTrue
+  | CatNodesMasterFalse
+  deriving stock (Eq, Show)
+
+-- | Parse the @master@ wire string. @"*"@ is the cat sentinel for the
+-- elected master; @"-"@ is the sentinel for every other node. Unknown
+-- strings fail the parser, matching the defensive-strict precedent of
+-- 'catIndexHealthFromText' (a future server-emitted value should
+-- surface as a parse failure rather than a silent drop).
+catNodesMasterFromText :: Text -> Maybe CatNodesMaster
+catNodesMasterFromText "*" = Just CatNodesMasterTrue
+catNodesMasterFromText "-" = Just CatNodesMasterFalse
+catNodesMasterFromText _ = Nothing
+
+-- | Inverse of 'catNodesMasterFromText', useful for golden tests and
+-- round-trip assertions.
+catNodesMasterToText :: CatNodesMaster -> Text
+catNodesMasterToText CatNodesMasterTrue = "*"
+catNodesMasterToText CatNodesMasterFalse = "-"
+
+-- | Structured row of @GET /_cat\/nodes?format=json@. Every default
+-- column documented by both ES and OS is typed; anything the server
+-- adds in future (or that surfaces under non-default options) is
+-- preserved verbatim in 'cnrOther'.
+--
+-- All fields except 'cnrName' are 'Maybe' because:
+--
+-- * the @h@ URI parameter lets the caller request a strict subset of
+--   columns;
+-- * some columns are omitted on backends or versions that don't track
+--   them (e.g. @load_*m@ is absent on Windows, @id@ only appears when
+--   @full_id=true@ is requested, @pid@ is hidden when the node cannot
+--   introspect its own process).
+data CatNodesRow = CatNodesRow
+  { -- | @ip@ — the published IP address the node advertises.
+    cnrIp :: Maybe Text,
+    -- | @port@ — the bound transport port, parsed via 'parseReadText'
+    -- (cat emits it as a JSON string).
+    cnrPort :: Maybe Word32,
+    -- | @host@ — the published host name.
+    cnrHost :: Maybe Text,
+    -- | @name@ — the node name. Always present in both ES and OS
+    -- default output, so it is the only strict field on the row.
+    cnrName :: Text,
+    -- | @id@ — the full node ID. Only populated when @full_id=true@ is
+    -- requested; absent from the default column set.
+    cnrId :: Maybe FullNodeId,
+    -- | @pid@ — the node's operating-system process ID.
+    cnrPid :: Maybe Word32,
+    -- | @master@ — the elected-master flag. @"*"@ for the elected
+    -- master, @"-"@ for every other node; decoded to 'CatNodesMaster'.
+    -- OpenSearch 2.x+ renamed the column to @cluster_manager@; the
+    -- parser falls back to @cluster_manager@ when @master@ is absent,
+    -- so callers see a uniform 'cnrMaster' regardless of backend.
+    cnrMaster :: Maybe CatNodesMaster,
+    -- | @node.role@ — the node's compact role string (e.g. @"dimr"@).
+    -- Kept as 'Text' — with the documented single-character convention —
+    -- so the role space can evolve without a typed wrapper.
+    -- Forward-compatible like 'csrPrirep'.
+    --
+    -- Note: OS 2.x+ additionally emits a verbose @node_roles@ plural
+    -- column (e.g. @"cluster_manager,data,ingest,..."@). It is
+    -- preserved verbatim in 'cnrOther' and not parsed, because every
+    -- backend still emits the compact singular form too. If OS ever
+    -- drops the alias, grow a @parseNodeRoleColumn@ fallback that
+    -- mirrors 'parseMasterColumn'.
+    cnrNodeRole :: Maybe Text,
+    -- | @heap.percent@ — JVM heap used ratio (0-100, integer).
+    cnrHeapPercent :: Maybe Word32,
+    -- | @ram.percent@ — total memory used ratio (0-100, integer).
+    cnrRamPercent :: Maybe Word32,
+    -- | @cpu@ — recent CPU usage (0-100, integer; absent on some
+    -- platforms — e.g. Windows).
+    cnrCpu :: Maybe Word32,
+    -- | @load_1m@, @load_5m@, @load_15m@ — system load averages. Cat
+    -- emits them as fractional strings (e.g. @"0.07"@); parsed as
+    -- 'Double'. Absent on platforms that don't expose load averages.
+    cnrLoad1m :: Maybe Double,
+    cnrLoad5m :: Maybe Double,
+    cnrLoad15m :: Maybe Double,
+    -- | @heap.current@, @heap.max@ — JVM heap in use / max, parsed via
+    -- 'parseCatSize'. The unit pairs the @bytes@ URI parameter with the
+    -- server-chosen humanised suffix; use 'catSizeInBytes' to normalise.
+    cnrHeapCurrent :: Maybe (Bytes, CatBytesSize),
+    cnrHeapMax :: Maybe (Bytes, CatBytesSize),
+    -- | @ram.current@, @ram.max@ — total memory in use / max.
+    cnrRamCurrent :: Maybe (Bytes, CatBytesSize),
+    cnrRamMax :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.used_percent@ — disk usage ratio (0-100, integer).
+    cnrDiskUsedPercent :: Maybe Word32,
+    -- | @disk.used@, @disk.avail@, @disk.total@ — disk usage / free /
+    -- total, parsed via 'parseCatSize'.
+    cnrDiskUsed :: Maybe (Bytes, CatBytesSize),
+    cnrDiskAvail :: Maybe (Bytes, CatBytesSize),
+    cnrDiskTotal :: Maybe (Bytes, CatBytesSize),
+    -- | @file_desc.percent@, @file_desc.current@, @file_desc.max@ —
+    -- file descriptor usage ratio / count / limit.
+    cnrFileDescPercent :: Maybe Word32,
+    cnrFileDescCurrent :: Maybe Word32,
+    cnrFileDescMax :: Maybe Word32,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther' / 'csrOther'.
+    cnrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cnrIpLens :: Lens' CatNodesRow (Maybe Text)
+cnrIpLens = lens cnrIp (\x y -> x {cnrIp = y})
+
+cnrPortLens :: Lens' CatNodesRow (Maybe Word32)
+cnrPortLens = lens cnrPort (\x y -> x {cnrPort = y})
+
+cnrHostLens :: Lens' CatNodesRow (Maybe Text)
+cnrHostLens = lens cnrHost (\x y -> x {cnrHost = y})
+
+cnrNameLens :: Lens' CatNodesRow Text
+cnrNameLens = lens cnrName (\x y -> x {cnrName = y})
+
+cnrIdLens :: Lens' CatNodesRow (Maybe FullNodeId)
+cnrIdLens = lens cnrId (\x y -> x {cnrId = y})
+
+cnrPidLens :: Lens' CatNodesRow (Maybe Word32)
+cnrPidLens = lens cnrPid (\x y -> x {cnrPid = y})
+
+cnrMasterLens :: Lens' CatNodesRow (Maybe CatNodesMaster)
+cnrMasterLens = lens cnrMaster (\x y -> x {cnrMaster = y})
+
+cnrNodeRoleLens :: Lens' CatNodesRow (Maybe Text)
+cnrNodeRoleLens = lens cnrNodeRole (\x y -> x {cnrNodeRole = y})
+
+cnrHeapPercentLens :: Lens' CatNodesRow (Maybe Word32)
+cnrHeapPercentLens = lens cnrHeapPercent (\x y -> x {cnrHeapPercent = y})
+
+cnrRamPercentLens :: Lens' CatNodesRow (Maybe Word32)
+cnrRamPercentLens = lens cnrRamPercent (\x y -> x {cnrRamPercent = y})
+
+cnrCpuLens :: Lens' CatNodesRow (Maybe Word32)
+cnrCpuLens = lens cnrCpu (\x y -> x {cnrCpu = y})
+
+cnrLoad1mLens :: Lens' CatNodesRow (Maybe Double)
+cnrLoad1mLens = lens cnrLoad1m (\x y -> x {cnrLoad1m = y})
+
+cnrLoad5mLens :: Lens' CatNodesRow (Maybe Double)
+cnrLoad5mLens = lens cnrLoad5m (\x y -> x {cnrLoad5m = y})
+
+cnrLoad15mLens :: Lens' CatNodesRow (Maybe Double)
+cnrLoad15mLens = lens cnrLoad15m (\x y -> x {cnrLoad15m = y})
+
+cnrHeapCurrentLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrHeapCurrentLens = lens cnrHeapCurrent (\x y -> x {cnrHeapCurrent = y})
+
+cnrHeapMaxLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrHeapMaxLens = lens cnrHeapMax (\x y -> x {cnrHeapMax = y})
+
+cnrRamCurrentLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrRamCurrentLens = lens cnrRamCurrent (\x y -> x {cnrRamCurrent = y})
+
+cnrRamMaxLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrRamMaxLens = lens cnrRamMax (\x y -> x {cnrRamMax = y})
+
+cnrDiskUsedPercentLens :: Lens' CatNodesRow (Maybe Word32)
+cnrDiskUsedPercentLens = lens cnrDiskUsedPercent (\x y -> x {cnrDiskUsedPercent = y})
+
+cnrDiskUsedLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrDiskUsedLens = lens cnrDiskUsed (\x y -> x {cnrDiskUsed = y})
+
+cnrDiskAvailLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrDiskAvailLens = lens cnrDiskAvail (\x y -> x {cnrDiskAvail = y})
+
+cnrDiskTotalLens :: Lens' CatNodesRow (Maybe (Bytes, CatBytesSize))
+cnrDiskTotalLens = lens cnrDiskTotal (\x y -> x {cnrDiskTotal = y})
+
+cnrFileDescPercentLens :: Lens' CatNodesRow (Maybe Word32)
+cnrFileDescPercentLens = lens cnrFileDescPercent (\x y -> x {cnrFileDescPercent = y})
+
+cnrFileDescCurrentLens :: Lens' CatNodesRow (Maybe Word32)
+cnrFileDescCurrentLens = lens cnrFileDescCurrent (\x y -> x {cnrFileDescCurrent = y})
+
+cnrFileDescMaxLens :: Lens' CatNodesRow (Maybe Word32)
+cnrFileDescMaxLens = lens cnrFileDescMax (\x y -> x {cnrFileDescMax = y})
+
+cnrOtherLens :: Lens' CatNodesRow Value
+cnrOtherLens = lens cnrOther (\x y -> x {cnrOther = y})
+
+instance FromJSON CatNodesRow where
+  parseJSON = withObject "CatNodesRow" $ \o ->
+    CatNodesRow
+      <$> o .:? "ip"
+      <*> (o .:? "port" >>= traverse parseWord32)
+      <*> o .:? "host"
+      <*> o .: "name"
+      <*> o .:? "id"
+      <*> (o .:? "pid" >>= traverse parseWord32)
+      <*> parseMasterColumn o
+      <*> o .:? "node.role"
+      <*> (o .:? "heap.percent" >>= traverse parseWord32)
+      <*> (o .:? "ram.percent" >>= traverse parseWord32)
+      <*> (o .:? "cpu" >>= traverse parseWord32)
+      <*> (o .:? "load_1m" >>= traverse parseDouble)
+      <*> (o .:? "load_5m" >>= traverse parseDouble)
+      <*> (o .:? "load_15m" >>= traverse parseDouble)
+      <*> (o .:? "heap.current" >>= traverse parseSize)
+      <*> (o .:? "heap.max" >>= traverse parseSize)
+      <*> (o .:? "ram.current" >>= traverse parseSize)
+      <*> (o .:? "ram.max" >>= traverse parseSize)
+      <*> (o .:? "disk.used_percent" >>= traverse parseWord32)
+      <*> (o .:? "disk.used" >>= traverse parseSize)
+      <*> (o .:? "disk.avail" >>= traverse parseSize)
+      <*> (o .:? "disk.total" >>= traverse parseSize)
+      <*> (o .:? "file_desc.percent" >>= traverse parseWord32)
+      <*> (o .:? "file_desc.current" >>= traverse parseWord32)
+      <*> (o .:? "file_desc.max" >>= traverse parseWord32)
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseDouble = parseAsString "Double" parseReadText
+      parseSize = parseAsString "byte-size" parseCatSize
+      parseMaster = parseAsString "master" go
+        where
+          go t = case catNodesMasterFromText t of
+            Just m -> pure m
+            Nothing -> fail ("invalid cat master sentinel: " <> T.unpack t)
+      -- ES emits the elected-master flag as @master@; OpenSearch 2.x+
+      -- renamed the column to @cluster_manager@. Try @master@ first
+      -- (the canonical ES name), then fall back to @cluster_manager@
+      -- so callers see a uniform 'cnrMaster' regardless of backend.
+      parseMasterColumn obj =
+        obj .:? "master" >>= \mMasterV ->
+          case mMasterV of
+            Just v -> Just <$> parseMaster v
+            Nothing -> obj .:? "cluster_manager" >>= traverse parseMaster

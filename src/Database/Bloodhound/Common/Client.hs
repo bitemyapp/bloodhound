@@ -110,6 +110,8 @@ module Database.Bloodhound.Common.Client
     catTasksWith,
     catSnapshots,
     catSnapshotsWith,
+    catNodes,
+    catNodesWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1663,6 +1665,24 @@ catSnapshotsWith ::
   m [CatSnapshotsRow]
 catSnapshotsWith mRepo opts =
   performBHRequest $ Requests.catSnapshotsWith mRepo opts
+
+-- | 'catNodes' lists the cluster topology — one row per node with its
+-- identity, resource usage, and elected-master flag — via
+-- @GET /_cat\/nodes?format=json@. Equivalent to
+-- @'catNodesWith' 'defaultCatNodesOptions'@.
+catNodes :: (MonadBH m) => m [CatNodesRow]
+catNodes = performBHRequest $ Requests.catNodes
+
+-- | 'catNodesWith' is the fully-parameterised form of 'catNodes'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatNodesOptions'
+-- for the available parameters.
+catNodesWith ::
+  (MonadBH m) =>
+  CatNodesOptions ->
+  m [CatNodesRow]
+catNodesWith opts =
+  performBHRequest $ Requests.catNodesWith opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

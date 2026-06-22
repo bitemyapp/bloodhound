@@ -80,6 +80,8 @@ module Database.Bloodhound.Common.Requests
     catTasksWith,
     catSnapshots,
     catSnapshotsWith,
+    catNodes,
+    catNodesWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2558,6 +2560,46 @@ catSnapshotsWith mRepo opts =
     path = case mRepo of
       Nothing -> ["_cat", "snapshots"]
       Just repo -> ["_cat", "snapshots", snapshotRepoName repo]
+
+-- | 'catNodes' lists the cluster topology — one row per node with its
+-- identity, resource usage, and elected-master flag — via
+-- @GET /_cat\/nodes?format=json@. Equivalent to
+-- @'catNodesWith' 'defaultCatNodesOptions'@.
+--
+-- See 'catNodesWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catNodes :: BHRequest StatusDependant [CatNodesRow]
+catNodes = catNodesWith defaultCatNodesOptions
+
+-- | 'catNodesWith' is the fully-parameterised form of 'catNodes'. Every
+-- URI parameter accepted by @GET /_cat\/nodes@ is exposed via
+-- 'CatNodesOptions'; pass 'defaultCatNodesOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatNodesRow' per node, with every default column
+-- typed (including 'Bytes'\/'CatBytesSize' for the @heap.*@, @ram.*@,
+-- and @disk.*@ columns, and the dedicated 'CatNodesMaster' sum for the
+-- @master@ @\"*\"@\/@\"-\"@ sentinel) and any future columns preserved
+-- verbatim in 'cnrOther'.
+--
+-- Unlike @_cat\/allocation@ and @_cat\/shards@, the @_cat\/nodes@
+-- endpoint does not accept a path-segment filter (no
+-- @GET /_cat\/nodes/\<node_id>@ form exists on either ES or OS). To
+-- narrow the result, use the @h@ parameter to select columns and filter
+-- the returned list client-side.
+--
+-- See 'catNodesOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catNodesWith ::
+  CatNodesOptions ->
+  BHRequest StatusDependant [CatNodesRow]
+catNodesWith opts =
+  get $ ["_cat", "nodes"] `withQueries` catNodesOptionsParams opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

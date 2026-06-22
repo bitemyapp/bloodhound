@@ -2578,6 +2578,396 @@ spec = do
       withTestEnv $ do
         _ <- Client.catSnapshots
         pure ()
+
+  -- ------------------------------------------------------------------ --
+  -- catNodesOptionsParams: pure URI rendering (no ES required)            --
+  -- ------------------------------------------------------------------ --
+  describe "catNodesOptionsParams URI rendering" $ do
+    it "defaultCatNodesOptions emits only format=json" $
+      catNodesOptionsParams defaultCatNodesOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatNodesOptions {cnoBytes = Just CatBytesKb}
+      catNodesOptionsParams opts
+        `shouldContain` [("bytes", Just "kb")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatNodesOptions
+              { cnoColumns = Just (CatNodesColName :| [CatNodesColHeapPercent, CatNodesColCpu])
+              }
+      catNodesOptionsParams opts
+        `shouldContain` [("h", Just "name,heap.percent,cpu")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatNodesOptions
+              { cnoColumns = Just (CatNodesColOther "uptime" :| [])
+              }
+      catNodesOptionsParams opts
+        `shouldContain` [("h", Just "uptime")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatNodesOptions
+              { cnoHelp = Just True,
+                cnoLocal = Just False,
+                cnoVerbose = Just True
+              }
+      let ps = catNodesOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatNodesOptions {cnoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catNodesOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders time via timeUnitsSuffix" $ do
+      let opts = defaultCatNodesOptions {cnoTime = Just (TimeUnitMinutes, 5)}
+      catNodesOptionsParams opts
+        `shouldContain` [("time", Just "5m")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatNodesOptions
+              { cnoSort =
+                  Just
+                    ( CatNodesSortSpec CatNodesColName (Just CatSortAsc)
+                        :| [CatNodesSortSpec CatNodesColCpu Nothing]
+                    )
+              }
+      catNodesOptionsParams opts
+        `shouldContain` [("s", Just "name:asc,cpu")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catNodesColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catNodesColumnText
+        [ CatNodesColIp,
+          CatNodesColPort,
+          CatNodesColHost,
+          CatNodesColName,
+          CatNodesColId,
+          CatNodesColPid,
+          CatNodesColMaster,
+          CatNodesColNodeRole,
+          CatNodesColHeapPercent,
+          CatNodesColRamPercent,
+          CatNodesColCpu,
+          CatNodesColLoad1m,
+          CatNodesColLoad5m,
+          CatNodesColLoad15m,
+          CatNodesColHeapCurrent,
+          CatNodesColHeapMax,
+          CatNodesColRamCurrent,
+          CatNodesColRamMax,
+          CatNodesColDiskUsedPercent,
+          CatNodesColDiskUsed,
+          CatNodesColDiskAvail,
+          CatNodesColDiskTotal,
+          CatNodesColFileDescPercent,
+          CatNodesColFileDescCurrent,
+          CatNodesColFileDescMax
+        ]
+        `shouldBe` [ "ip",
+                     "port",
+                     "host",
+                     "name",
+                     "id",
+                     "pid",
+                     "master",
+                     "node.role",
+                     "heap.percent",
+                     "ram.percent",
+                     "cpu",
+                     "load_1m",
+                     "load_5m",
+                     "load_15m",
+                     "heap.current",
+                     "heap.max",
+                     "ram.current",
+                     "ram.max",
+                     "disk.used_percent",
+                     "disk.used",
+                     "disk.avail",
+                     "disk.total",
+                     "file_desc.percent",
+                     "file_desc.current",
+                     "file_desc.max"
+                   ]
+
+  describe "catNodesMasterFromText / ToText round-trip" $ do
+    it "decodes \"*\" as the elected master" $
+      catNodesMasterFromText "*" `shouldBe` Just CatNodesMasterTrue
+    it "decodes \"-\" as a non-master node" $
+      catNodesMasterFromText "-" `shouldBe` Just CatNodesMasterFalse
+    it "rejects unknown sentinels" $
+      catNodesMasterFromText "maybe" `shouldBe` (Nothing :: Maybe CatNodesMaster)
+    it "round-trips every constructor through ToText" $ do
+      catNodesMasterToText CatNodesMasterTrue `shouldBe` "*"
+      catNodesMasterToText CatNodesMasterFalse `shouldBe` "-"
+
+  -- ------------------------------------------------------------------ --
+  -- CatNodesRow JSON decoding                                            --
+  -- ------------------------------------------------------------------ --
+  describe "CatNodesRow FromJSON" $ do
+    let fullRow =
+          "{\
+          \  \"ip\":\"127.0.0.1\",\
+          \  \"port\":\"9300\",\
+          \  \"host\":\"127.0.0.1\",\
+          \  \"name\":\"node-1\",\
+          \  \"id\":\"CSUXak2TQcK3CxFvPJyFtQ\",\
+          \  \"pid\":\"42\",\
+          \  \"master\":\"*\",\
+          \  \"node.role\":\"dimr\",\
+          \  \"heap.percent\":\"45\",\
+          \  \"ram.percent\":\"60\",\
+          \  \"cpu\":\"12\",\
+          \  \"load_1m\":\"0.07\",\
+          \  \"load_5m\":\"0.10\",\
+          \  \"load_15m\":\"0.15\",\
+          \  \"heap.current\":\"1.4gb\",\
+          \  \"heap.max\":\"4gb\",\
+          \  \"ram.current\":\"6.5gb\",\
+          \  \"ram.max\":\"16gb\",\
+          \  \"disk.used_percent\":\"46\",\
+          \  \"disk.used\":\"47.3gb\",\
+          \  \"disk.avail\":\"53.4gb\",\
+          \  \"disk.total\":\"100.7gb\",\
+          \  \"file_desc.percent\":\"3\",\
+          \  \"file_desc.current\":\"312\",\
+          \  \"file_desc.max\":\"65536\"\
+          \}"
+        minimalRow = "{\"name\":\"bloodhound-tests-cat-node\"}"
+        subsetRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"heap.percent\":\"50\",\
+          \  \"cpu\":\"99\"\
+          \}"
+        nonMasterRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"master\":\"-\"\
+          \}"
+        fractionalRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"heap.current\":\"5.2gb\",\
+          \  \"heap.max\":\"5.2gb\"\
+          \}"
+        bareRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"heap.current\":\"208\",\
+          \  \"heap.max\":\"208\"\
+          \}"
+        extraColumnRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"uptime\":\"5m\"\
+          \}"
+        badUnitRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"heap.current\":\"5qb\"\
+          \}"
+        openSearchMasterRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"cluster_manager\":\"*\"\
+          \}"
+        bothMasterColumnsRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"master\":\"-\",\
+          \  \"cluster_manager\":\"*\"\
+          \}"
+        invalidMasterRow =
+          "{\
+          \  \"name\":\"bloodhound-tests-cat-node\",\
+          \  \"master\":\"maybe\"\
+          \}"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String CatNodesRow of
+        Right row -> do
+          cnrIp row `shouldBe` Just "127.0.0.1"
+          cnrPort row `shouldBe` Just 9300
+          cnrHost row `shouldBe` Just "127.0.0.1"
+          cnrName row `shouldBe` "node-1"
+          cnrId row `shouldBe` Just (FullNodeId "CSUXak2TQcK3CxFvPJyFtQ")
+          cnrPid row `shouldBe` Just 42
+          cnrMaster row `shouldBe` Just CatNodesMasterTrue
+          cnrNodeRole row `shouldBe` Just "dimr"
+          cnrHeapPercent row `shouldBe` Just 45
+          cnrRamPercent row `shouldBe` Just 60
+          cnrCpu row `shouldBe` Just 12
+          cnrLoad1m row `shouldBe` Just 0.07
+          cnrLoad5m row `shouldBe` Just 0.10
+          cnrLoad15m row `shouldBe` Just 0.15
+          cnrHeapCurrent row `shouldBe` Just (Bytes 1, CatBytesGb)
+          cnrHeapMax row `shouldBe` Just (Bytes 4, CatBytesGb)
+          cnrRamCurrent row `shouldBe` Just (Bytes 6, CatBytesGb)
+          cnrRamMax row `shouldBe` Just (Bytes 16, CatBytesGb)
+          cnrDiskUsedPercent row `shouldBe` Just 46
+          cnrDiskUsed row `shouldBe` Just (Bytes 47, CatBytesGb)
+          cnrDiskAvail row `shouldBe` Just (Bytes 53, CatBytesGb)
+          cnrDiskTotal row `shouldBe` Just (Bytes 101, CatBytesGb)
+          cnrFileDescPercent row `shouldBe` Just 3
+          cnrFileDescCurrent row `shouldBe` Just 312
+          cnrFileDescMax row `shouldBe` Just 65536
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only `name`" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String CatNodesRow of
+        Right row -> do
+          cnrName row `shouldBe` "bloodhound-tests-cat-node"
+          cnrIp row `shouldBe` Nothing
+          cnrMaster row `shouldBe` Nothing
+          cnrHeapPercent row `shouldBe` Nothing
+          cnrCpu row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a column-subset row (as produced by h=name,heap.percent,cpu)" $
+      case parseEither parseJSON =<< eitherDecode subsetRow :: Either String CatNodesRow of
+        Right row -> do
+          cnrName row `shouldBe` "bloodhound-tests-cat-node"
+          cnrHeapPercent row `shouldBe` Just 50
+          cnrCpu row `shouldBe` Just 99
+          -- Columns we did not request should be absent:
+          cnrRamPercent row `shouldBe` Nothing
+          cnrLoad1m row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "decodes the \"-\" sentinel for master as CatNodesMasterFalse" $
+      case parseEither parseJSON =<< eitherDecode nonMasterRow :: Either String CatNodesRow of
+        Right row -> cnrMaster row `shouldBe` Just CatNodesMasterFalse
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "falls back to the cluster_manager column when master is absent (OpenSearch)" $
+      case parseEither parseJSON =<< eitherDecode openSearchMasterRow :: Either String CatNodesRow of
+        Right row -> cnrMaster row `shouldBe` Just CatNodesMasterTrue
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    -- OS3 emits both @master@ (when explicitly requested via @h=master@)
+    -- and @cluster_manager@ in default output. Locks in that the ES
+    -- column name wins when both are present, so the parser is
+    -- deterministic regardless of which alias the server happens to
+    -- emit.
+    it "prefers master over cluster_manager when both are present" $
+      case parseEither parseJSON =<< eitherDecode bothMasterColumnsRow :: Either String CatNodesRow of
+        Right row -> cnrMaster row `shouldBe` Just CatNodesMasterFalse
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised master sentinel" $
+      case parseEither parseJSON =<< eitherDecode invalidMasterRow :: Either String CatNodesRow of
+        Right row -> expectationFailure ("expected parse failure, got " <> show row)
+        Left _ -> return ()
+
+    it "rounds fractional heap magnitudes to the nearest whole byte" $
+      case parseEither parseJSON =<< eitherDecode fractionalRow :: Either String CatNodesRow of
+        Right row -> do
+          cnrHeapCurrent row `shouldBe` Just (Bytes 5, CatBytesGb)
+          cnrHeapMax row `shouldBe` Just (Bytes 5, CatBytesGb)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "treats a bare number as CatBytesBytes" $
+      case parseEither parseJSON =<< eitherDecode bareRow :: Either String CatNodesRow of
+        Right row -> do
+          cnrHeapCurrent row `shouldBe` Just (Bytes 208, CatBytesBytes)
+          cnrHeapMax row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cnrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String CatNodesRow of
+        Right row ->
+          case cnrOther row of
+            Object o -> KM.keys o `shouldContain` ["name", "uptime"]
+            _ -> expectationFailure "expected cnrOther to be an Object"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised byte-size suffix" $
+      case parseEither parseJSON =<< eitherDecode badUnitRow :: Either String CatNodesRow of
+        Right row -> expectationFailure ("expected parse failure, got " <> show row)
+        Left _ -> return ()
+
+    -- Defensive coverage: if OpenSearch emits a native JSON number for
+    -- an integer column (instead of the usual string), the parser
+    -- should still succeed by stringifying the integer-valued
+    -- Scientific without a trailing ".0". See 'parseAsString'.
+    it "tolerates a native JSON number for an integer column (cpu)" $
+      case parseEither parseJSON =<< eitherDecode "{\"name\":\"x\",\"cpu\":99}" :: Either String CatNodesRow of
+        Right row -> cnrCpu row `shouldBe` Just 99
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for heap.percent" $
+      case parseEither parseJSON =<< eitherDecode "{\"name\":\"x\",\"heap.percent\":50}" :: Either String CatNodesRow of
+        Right row -> cnrHeapPercent row `shouldBe` Just 50
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for load_1m (fractional)" $
+      case parseEither parseJSON =<< eitherDecode "{\"name\":\"x\",\"load_1m\":0.07}" :: Either String CatNodesRow of
+        Right row -> cnrLoad1m row `shouldBe` Just 0.07
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for heap.current (treated as bare bytes)" $
+      case parseEither parseJSON =<< eitherDecode "{\"name\":\"x\",\"heap.current\":208}" :: Either String CatNodesRow of
+        Right row -> cnrHeapCurrent row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catNodesWith integration (live ES)                                   --
+  -- ------------------------------------------------------------------ --
+  describe "catNodesWith integration" $ do
+    it "returns at least one node row" $
+      withTestEnv $ do
+        rows <- Client.catNodes
+        liftIO $
+          rows `shouldSatisfy` (not . null)
+
+    -- @_cat\/nodes@ does not accept a path-segment filter on either ES
+    -- or OS (unlike @_cat\/allocation@). Locks in that we see exactly
+    -- one elected master in the default output, so the @master@ column
+    -- round-trips the @"*"@ sentinel through 'CatNodesMaster' and the
+    -- parser doesn't accidentally mark every node as master.
+    it "exposes exactly one elected master via the master sentinel" $
+      withTestEnv $ do
+        rows <- Client.catNodes
+        liftIO $
+          length (filter ((== Just CatNodesMasterTrue) . cnrMaster) rows) `shouldBe` 1
+
+    it "honours the h= parameter and leaves unrequested columns absent" $
+      withTestEnv $ do
+        allRows <- Client.catNodes
+        case allRows of
+          [] -> liftIO $ expectationFailure "expected at least one node row"
+          (firstRow : _) -> do
+            let name = cnrName firstRow
+                opts =
+                  defaultCatNodesOptions
+                    { cnoColumns = Just (CatNodesColName :| [CatNodesColCpu])
+                    }
+            filtered <- Client.catNodesWith opts
+            liftIO $
+              case filter ((== name) . cnrName) filtered of
+                (row : _) -> do
+                  -- Requested columns come back populated:
+                  cnrName row `shouldBe` name
+                  cnrCpu row `shouldSatisfy` isJust
+                  -- Columns we did not request should be absent:
+                  cnrIp row `shouldBe` Nothing
+                  cnrHost row `shouldBe` Nothing
+                  cnrHeapPercent row `shouldBe` Nothing
+                [] ->
+                  expectationFailure "expected at least one row for the freshly-listed node"
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the
