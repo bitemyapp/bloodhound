@@ -214,6 +214,86 @@ spec = describe "Async Search API" $ do
           reqB = Common.submitAsyncSearch @Value (mkSearch (Just (TermQuery (Term "user" "bob") Nothing)) Nothing)
       bhRequestBody reqA `shouldNotBe` bhRequestBody reqB
 
+  describe "submitAsyncSearchWith URI parameters" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    -- The order of query parameters is unspecified (see the
+    -- 'asyncSearchSubmitOptionsParams' docs), so any test asserting more
+    -- than one parameter sorts both sides before comparing.
+    let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
+
+    it "defaultAsyncSearchSubmitOptions emits no params" $ do
+      let req = Common.submitAsyncSearchWith @Value defaultAsyncSearchSubmitOptions search
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "defaultAsyncSearchSubmitOptions is byte-identical to submitAsyncSearch" $ do
+      let reqPlain = Common.submitAsyncSearch @Value search
+          reqDef = Common.submitAsyncSearchWith @Value defaultAsyncSearchSubmitOptions search
+      bhRequestMethod reqPlain `shouldBe` bhRequestMethod reqDef
+      getRawEndpoint (bhRequestEndpoint reqPlain) `shouldBe` getRawEndpoint (bhRequestEndpoint reqDef)
+      getRawEndpointQueries (bhRequestEndpoint reqPlain) `shouldBe` getRawEndpointQueries (bhRequestEndpoint reqDef)
+      bhRequestBody reqPlain `shouldBe` bhRequestBody reqDef
+
+    it "forwards wait_for_completion=true" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoWaitForCompletion = Just True}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("wait_for_completion", Just "true")]
+
+    it "forwards wait_for_completion=false" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoWaitForCompletion = Just False}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("wait_for_completion", Just "false")]
+
+    it "forwards keep_on_completion=true" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoKeepOnCompletion = Just True}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("keep_on_completion", Just "true")]
+
+    it "forwards keep_alive as the KeepAlive wire format" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoKeepAlive = Just (keepAliveDays 5)}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("keep_alive", Just "5d")]
+
+    it "forwards batched_reduce_size as a decimal string" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoBatchedReduceSize = Just 12}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("batched_reduce_size", Just "12")]
+
+    it "renders batched_reduce_size=0 faithfully (no off-by-one)" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoBatchedReduceSize = Just 0}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("batched_reduce_size", Just "0")]
+
+    it "forwards ccs_minimize_roundtrips=true" $ do
+      let opts = defaultAsyncSearchSubmitOptions {assoCcsMinimizeRoundtrips = Just True}
+          req = Common.submitAsyncSearchWith @Value opts search
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("ccs_minimize_roundtrips", Just "true")]
+
+    it "forwards every parameter at once (set semantics — order-insensitive)" $ do
+      let opts =
+            defaultAsyncSearchSubmitOptions
+              { assoWaitForCompletion = Just True,
+                assoKeepOnCompletion = Just True,
+                assoKeepAlive = Just (keepAliveHours 1),
+                assoBatchedReduceSize = Just 3,
+                assoCcsMinimizeRoundtrips = Just False
+              }
+          req = Common.submitAsyncSearchWith @Value opts search
+      sort (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sort
+          [ ("wait_for_completion", Just "true"),
+            ("keep_on_completion", Just "true"),
+            ("keep_alive", Just "1h"),
+            ("batched_reduce_size", Just "3"),
+            ("ccs_minimize_roundtrips", Just "false")
+          ]
+
   describe "deleteAsyncSearch response decode" $ do
     it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
       -- Pins the response type advertised by 'deleteAsyncSearch'.

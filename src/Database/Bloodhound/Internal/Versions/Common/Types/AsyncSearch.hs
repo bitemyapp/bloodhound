@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- |
 -- Module      : Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
@@ -22,6 +23,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
   ( AsyncSearchId (..),
     AsyncSearchResult (..),
     AsyncSearchStatus (..),
+    AsyncSearchSubmitOptions (..),
+    defaultAsyncSearchSubmitOptions,
+    asyncSearchSubmitOptionsParams,
+    osAsyncSearchSubmitOptionsParams,
 
     -- * Optics
     asyncSearchIdLens,
@@ -40,14 +45,24 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     asyncSearchStatusIsPartialLens,
     asyncSearchStatusStartTimeInMillisLens,
     asyncSearchStatusExpirationTimeInMillisLens,
+    assoWaitForCompletionLens,
+    assoKeepOnCompletionLens,
+    assoKeepAliveLens,
+    assoBatchedReduceSizeLens,
+    assoCcsMinimizeRoundtripsLens,
   )
 where
 
 import Data.Aeson
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
   ( AggregationResults,
     SearchHits,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
+  ( KeepAlive,
+    keepAliveToText,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 
@@ -184,3 +199,161 @@ asyncSearchStatusStartTimeInMillisLens =
 asyncSearchStatusExpirationTimeInMillisLens :: Lens' AsyncSearchStatus (Maybe Int)
 asyncSearchStatusExpirationTimeInMillisLens =
   lens asyncSearchStatusExpirationTimeInMillis (\x y -> x {asyncSearchStatusExpirationTimeInMillis = y})
+
+-- =========================================================================
+-- Submit options (URI parameters for POST /_async_search)
+-- =========================================================================
+
+-- | URI parameters accepted by @POST /_async_search@ (Elasticsearch 7.7+)
+-- and @POST /_plugins/_async_search@ (OpenSearch 1.x\/2.x\/3.x). Picked
+-- up by 'Database.Bloodhound.Common.Requests.submitAsyncSearchWith' and
+-- the per-version @submitOSAsyncSearchWith@ in
+-- "Database.Bloodhound.OpenSearch1.Requests",
+-- "Database.Bloodhound.OpenSearch2.Requests", and
+-- "Database.Bloodhound.OpenSearch3.Requests".
+--
+-- The Elasticsearch endpoint documents five parameters
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>):
+--
+-- [@wait_for_completion@] @'Just' 'True'@ blocks until the search
+--   completes (or the wait window elapses) instead of returning
+--   immediately with an id. Defaults to @false@ server-side when
+--   omitted.
+--
+-- [@keep_on_completion@] @'Just' 'True'@ persists the result on
+--   completion so it can still be polled via
+--   @GET /_async_search/{id}@. Defaults to @false@ server-side.
+--
+-- [@keep_alive@] How long to retain the async search result, as a
+--   typed 'KeepAlive' value (e.g. @'keepAliveDays' 5@). Defaults to
+--   @5d@ server-side when omitted.
+--
+-- [@batched_reduce_size@] /Elasticsearch only/. Count of shard
+--   results to collect on the coordinating node before performing a
+--   partial reduction. Increasing it speeds up large searches at the
+--   cost of higher memory pressure. Silently dropped by the
+--   OpenSearch request builders.
+--
+-- [@ccs_minimize_roundtrips@] /Elasticsearch only/. @'Just' 'True'@
+--   minimises round-trips for cross-cluster searches. Defaults to
+--   @true@ server-side. Silently dropped by the OpenSearch request
+--   builders.
+--
+-- 'defaultAsyncSearchSubmitOptions' sets every field to 'Nothing',
+-- yielding a byte-identical request to the parameterless
+-- 'Database.Bloodhound.Common.Requests.submitAsyncSearch'.
+--
+-- Field shapes mirror
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.PITOptions'
+-- (a peer URI-options record).
+data AsyncSearchSubmitOptions = AsyncSearchSubmitOptions
+  { -- | @wait_for_completion@ — accepted by both ES and OS.
+    assoWaitForCompletion :: Maybe Bool,
+    -- | @keep_on_completion@ — accepted by both ES and OS.
+    assoKeepOnCompletion :: Maybe Bool,
+    -- | @keep_alive@ — accepted by both ES and OS.
+    assoKeepAlive :: Maybe KeepAlive,
+    -- | @batched_reduce_size@ — /Elasticsearch only/. Silently dropped
+    -- by the OpenSearch request builders.
+    assoBatchedReduceSize :: Maybe Word32,
+    -- | @ccs_minimize_roundtrips@ — /Elasticsearch only/. Silently
+    -- dropped by the OpenSearch request builders.
+    assoCcsMinimizeRoundtrips :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'AsyncSearchSubmitOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so a call made with this value is
+-- byte-identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.submitAsyncSearch' (and to every
+-- per-version @submitOSAsyncSearch@ in
+-- "Database.Bloodhound.OpenSearch1.Requests",
+-- "Database.Bloodhound.OpenSearch2.Requests", and
+-- "Database.Bloodhound.OpenSearch3.Requests").
+defaultAsyncSearchSubmitOptions :: AsyncSearchSubmitOptions
+defaultAsyncSearchSubmitOptions =
+  AsyncSearchSubmitOptions
+    { assoWaitForCompletion = Nothing,
+      assoKeepOnCompletion = Nothing,
+      assoKeepAlive = Nothing,
+      assoBatchedReduceSize = Nothing,
+      assoCcsMinimizeRoundtrips = Nothing
+    }
+
+assoWaitForCompletionLens :: Lens' AsyncSearchSubmitOptions (Maybe Bool)
+assoWaitForCompletionLens =
+  lens assoWaitForCompletion (\x y -> x {assoWaitForCompletion = y})
+
+assoKeepOnCompletionLens :: Lens' AsyncSearchSubmitOptions (Maybe Bool)
+assoKeepOnCompletionLens =
+  lens assoKeepOnCompletion (\x y -> x {assoKeepOnCompletion = y})
+
+assoKeepAliveLens :: Lens' AsyncSearchSubmitOptions (Maybe KeepAlive)
+assoKeepAliveLens =
+  lens assoKeepAlive (\x y -> x {assoKeepAlive = y})
+
+assoBatchedReduceSizeLens :: Lens' AsyncSearchSubmitOptions (Maybe Word32)
+assoBatchedReduceSizeLens =
+  lens assoBatchedReduceSize (\x y -> x {assoBatchedReduceSize = y})
+
+assoCcsMinimizeRoundtripsLens :: Lens' AsyncSearchSubmitOptions (Maybe Bool)
+assoCcsMinimizeRoundtripsLens =
+  lens assoCcsMinimizeRoundtrips (\x y -> x {assoCcsMinimizeRoundtrips = y})
+
+-- | Internal helper that renders a 'Bool' as the @true@\/@false@ literal
+-- the ES\/OS query-string convention requires. Mirrors the local helpers
+-- in "Database.Bloodhound.Internal.Versions.Common.Types.PointInTime"
+-- and sibling modules.
+boolQP :: Bool -> Text
+boolQP True = "true"
+boolQP False = "false"
+
+-- | Render the parameters shared by Elasticsearch and OpenSearch
+-- (@wait_for_completion@, @keep_on_completion@, @keep_alive@). The
+-- Elasticsearch-only 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips'
+-- are /deliberately omitted/ so that the OpenSearch request builders never
+-- emit undocumented parameters — see 'osAsyncSearchSubmitOptionsParams'.
+-- 'Nothing' fields are omitted, so 'defaultAsyncSearchSubmitOptions'
+-- produces an empty list. The order of the returned list is stable but
+-- /unspecified/ — callers (including tests) should treat it as a set and
+-- not pattern-match on the head. The underlying 'withQueries' is
+-- order-insensitive. Mirrors the structure of
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitOptionsParams'.
+sharedAsyncSearchSubmitOptionsParams :: AsyncSearchSubmitOptions -> [(Text, Maybe Text)]
+sharedAsyncSearchSubmitOptionsParams opts =
+  catMaybes
+    [ ("wait_for_completion",) . Just . boolQP <$> assoWaitForCompletion opts,
+      ("keep_on_completion",) . Just . boolQP <$> assoKeepOnCompletion opts,
+      ("keep_alive",) . Just . keepAliveToText <$> assoKeepAlive opts
+    ]
+
+-- | Render the full set of five 'AsyncSearchSubmitOptions' parameters for
+-- the Elasticsearch endpoint (@POST /_async_search@). Extends
+-- 'sharedAsyncSearchSubmitOptionsParams' with the ES-only
+-- @batched_reduce_size@ and @ccs_minimize_roundtrips@. 'Nothing' fields
+-- are omitted, so 'defaultAsyncSearchSubmitOptions' produces an empty
+-- list. The order of the returned list is stable but /unspecified/ —
+-- callers (including tests) should treat it as a set and not
+-- pattern-match on the head. The underlying 'withQueries' is
+-- order-insensitive.
+asyncSearchSubmitOptionsParams :: AsyncSearchSubmitOptions -> [(Text, Maybe Text)]
+asyncSearchSubmitOptionsParams opts =
+  sharedAsyncSearchSubmitOptionsParams opts
+    <> catMaybes
+      [ ("batched_reduce_size",) . Just . showText <$> assoBatchedReduceSize opts,
+        ("ccs_minimize_roundtrips",) . Just . boolQP <$> assoCcsMinimizeRoundtrips opts
+      ]
+
+-- | Render the OpenSearch-supported subset of 'AsyncSearchSubmitOptions'
+-- for the OpenSearch async search plugin endpoint
+-- (@POST /_plugins/_async_search@). OpenSearch documents only
+-- @wait_for_completion@, @keep_on_completion@ and @keep_alive@ — the
+-- ES-only 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips' are
+-- silently dropped so the OpenSearch request builders never emit
+-- undocumented parameters. 'Nothing' fields are omitted, so
+-- 'defaultAsyncSearchSubmitOptions' produces an empty list. The order of
+-- the returned list is stable but /unspecified/ — callers (including
+-- tests) should treat it as a set and not pattern-match on the head.
+-- The underlying 'withQueries' is order-insensitive.
+osAsyncSearchSubmitOptionsParams :: AsyncSearchSubmitOptions -> [(Text, Maybe Text)]
+osAsyncSearchSubmitOptionsParams = sharedAsyncSearchSubmitOptionsParams

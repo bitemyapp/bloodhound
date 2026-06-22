@@ -519,9 +519,17 @@ module Database.Bloodhound.Common.Client
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
+    submitAsyncSearchWith,
     AsyncSearchId (..),
     AsyncSearchResult (..),
     AsyncSearchStatus (..),
+    AsyncSearchSubmitOptions (..),
+    defaultAsyncSearchSubmitOptions,
+    assoWaitForCompletionLens,
+    assoKeepOnCompletionLens,
+    assoKeepAliveLens,
+    assoBatchedReduceSizeLens,
+    assoCcsMinimizeRoundtripsLens,
 
     -- ** Request Utilities
     Requests.encodeBulkOperations,
@@ -3163,3 +3171,17 @@ submitAsyncSearch ::
   Search ->
   m (AsyncSearchResult a)
 submitAsyncSearch = performBHRequest . Requests.submitAsyncSearch
+
+-- | Like 'submitAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
+-- carrying the URI parameters documented for @POST /_async_search@
+-- (@wait_for_completion@, @keep_on_completion@, @keep_alive@,
+-- @batched_reduce_size@, @ccs_minimize_roundtrips@).
+-- 'defaultAsyncSearchSubmitOptions' makes this byte-for-byte equivalent
+-- to 'submitAsyncSearch'.
+submitAsyncSearchWith ::
+  forall a m.
+  (FromJSON a, MonadBH m) =>
+  AsyncSearchSubmitOptions ->
+  Search ->
+  m (AsyncSearchResult a)
+submitAsyncSearchWith opts = performBHRequest . Requests.submitAsyncSearchWith opts

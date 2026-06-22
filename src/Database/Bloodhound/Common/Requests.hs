@@ -368,6 +368,7 @@ module Database.Bloodhound.Common.Requests
     -- ** Async Search
     deleteAsyncSearch,
     submitAsyncSearch,
+    submitAsyncSearchWith,
 
     -- ** Request Utilities
     encodeBulkOperations,
@@ -5673,6 +5674,11 @@ deleteAsyncSearch (AsyncSearchId i) =
 -- partial results (see 'AsyncSearchResult'). Poll the returned id with
 -- @GET /_async_search/{id}@ until 'asyncSearchIsRunning' is @False@.
 --
+-- Equivalent to @'submitAsyncSearchWith' 'defaultAsyncSearchSubmitOptions'@
+-- — it forwards no URI parameters, matching the documented defaults
+-- (@wait_for_completion=false@, @keep_on_completion=false@,
+-- @keep_alive=5d@).
+--
 -- Available on Elasticsearch 7.7 and later, so the request lives in the
 -- Common layer and is re-exported by every ES client module.
 --
@@ -5682,5 +5688,23 @@ submitAsyncSearch ::
   (FromJSON a) =>
   Search ->
   BHRequest StatusDependant (AsyncSearchResult a)
-submitAsyncSearch search =
-  post ["_async_search"] (encode search)
+submitAsyncSearch = submitAsyncSearchWith defaultAsyncSearchSubmitOptions
+
+-- | Like 'submitAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
+-- carrying the URI parameters documented for @POST /_async_search@:
+-- @wait_for_completion@ (set @'Just' 'True'@ to block),
+-- @keep_on_completion@ (set @'Just' 'True'@ to persist on completion),
+-- @keep_alive@ (retention window, as a typed 'KeepAlive' value),
+-- @batched_reduce_size@, and @ccs_minimize_roundtrips@.
+-- 'defaultAsyncSearchSubmitOptions' makes this byte-for-byte equivalent
+-- to 'submitAsyncSearch'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+submitAsyncSearchWith ::
+  (FromJSON a) =>
+  AsyncSearchSubmitOptions ->
+  Search ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+submitAsyncSearchWith opts search =
+  post (["_async_search"] `withQueries` asyncSearchSubmitOptionsParams opts) (encode search)

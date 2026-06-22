@@ -33,6 +33,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     warmupKnnIndex,
     clearKnnCache,
     submitOSAsyncSearch,
+    submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
     sqlQuery,
@@ -586,14 +587,37 @@ clearKnnCache indexName =
 -- (the plugin was forked from ES 7.7's async search), so the result is decoded
 -- into the shared 'AsyncSearchResult' — no OpenSearch-specific type is needed.
 --
+-- Equivalent to @'submitOSAsyncSearchWith' 'defaultAsyncSearchSubmitOptions'@
+-- — it forwards no URI parameters.
+--
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
 submitOSAsyncSearch ::
   (FromJSON a) =>
   Search ->
   BHRequest StatusDependant (AsyncSearchResult a)
-submitOSAsyncSearch search =
-  post ["_plugins", "_async_search"] (encode search)
+submitOSAsyncSearch = submitOSAsyncSearchWith defaultAsyncSearchSubmitOptions
+
+-- | Like 'submitOSAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
+-- carrying the URI parameters documented for
+-- @POST /_plugins/_async_search@. OpenSearch documents only the
+-- @wait_for_completion@, @keep_on_completion@ and @keep_alive@ parameters;
+-- the Elasticsearch-only 'assoBatchedReduceSize' and
+-- 'assoCcsMinimizeRoundtrips' are silently dropped by the underlying
+-- 'osAsyncSearchSubmitOptionsParams' renderer. 'defaultAsyncSearchSubmitOptions'
+-- makes this byte-for-byte equivalent to 'submitOSAsyncSearch'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+submitOSAsyncSearchWith ::
+  (FromJSON a) =>
+  AsyncSearchSubmitOptions ->
+  Search ->
+  BHRequest StatusDependant (AsyncSearchResult a)
+submitOSAsyncSearchWith opts search =
+  post
+    (["_plugins", "_async_search"] `withQueries` osAsyncSearchSubmitOptionsParams opts)
+    (encode search)
 
 -- | 'getOSAsyncSearch' retrieves the current state and (partial or final)
 -- results of an OpenSearch async search by id
@@ -1115,6 +1139,7 @@ searchSARules prePackaged mQuery =
         [ ("pre_packaged", Just (if prePackaged then "true" else "false"))
         ]
     body = encode (maybe defaultSARulesQuery id mQuery)
+
 -- | 'getDestinations' lists every configured alerting destination via
 -- @GET /_plugins/_alerting/destinations@. The endpoint returns a
 -- paging envelope (@{totalDestinations, destinations}@); this wrapper

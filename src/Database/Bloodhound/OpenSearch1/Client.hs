@@ -25,6 +25,7 @@ module Database.Bloodhound.OpenSearch1.Client
     clearNeuralCache,
     warmupKnnIndex,
     submitOSAsyncSearch,
+    submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
     sqlQuery,
@@ -329,6 +330,23 @@ submitOSAsyncSearch ::
   m (AsyncSearchResult a)
 submitOSAsyncSearch = performBHRequest . Requests.submitOSAsyncSearch
 
+-- | Like 'submitOSAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
+-- carrying the URI parameters documented for
+-- @POST /_plugins/_async_search@ (@wait_for_completion@,
+-- @keep_on_completion@, @keep_alive@). The Elasticsearch-only
+-- 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips' are silently
+-- dropped. 'defaultAsyncSearchSubmitOptions' makes this byte-for-byte
+-- equivalent to 'submitOSAsyncSearch'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+submitOSAsyncSearchWith ::
+  (FromJSON a, MonadBH m, WithBackend OpenSearch1 m) =>
+  AsyncSearchSubmitOptions ->
+  Search ->
+  m (AsyncSearchResult a)
+submitOSAsyncSearchWith opts = performBHRequest . Requests.submitOSAsyncSearchWith opts
+
 -- | 'getOSAsyncSearch' polls an OpenSearch async search by id, returning its
 -- current state and (partial or final) results. Maps to
 -- @GET /_plugins/_async_search/{id}@.
@@ -522,6 +540,7 @@ searchSACustomRules ::
   Maybe SARulesQuery ->
   m (ParsedEsResponse SARulesSearchResponse)
 searchSACustomRules = performBHRequest . Requests.searchSACustomRules
+
 -- | 'getDestinations' lists every configured alerting destination.
 -- Returns the bare 'Destination' list (the paging envelope is
 -- discarded). See
