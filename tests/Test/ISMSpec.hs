@@ -82,7 +82,15 @@ sampleFullPolicyBody =
                                 OS1.Types.ismConditionMinDocCount = Nothing,
                                 OS1.Types.ismConditionMinIndexAge = Nothing,
                                 OS1.Types.ismConditionMinRolloverAge = Nothing,
-                                OS1.Types.ismConditionCron = Nothing,
+                                OS1.Types.ismConditionCron =
+                                  Just
+                                    ( OS1.Types.ISMCron
+                                        ( OS1.Types.ISMCronCondition
+                                            { OS1.Types.ismCronConditionExpression = "* 17 * * SAT",
+                                              OS1.Types.ismCronConditionTimezone = Just "America/Los_Angeles"
+                                            }
+                                        )
+                                    ),
                                 OS1.Types.ismConditionDsl = Nothing
                               }
                           )
@@ -521,6 +529,134 @@ spec = do
                 OS1.Types.ismPolicyResponseBody = samplePolicyBody
               }
       decode (encode r) `shouldBe` Just r
+
+  -- ========================================================================
+  -- Direct tests for the cron transition condition. The OpenSearch docs
+  -- (https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions)
+  -- shape conditions.cron as a nested object:
+  --   {"cron":{"cron":{"expression":"...","timezone":"..."}}}
+  -- The ISMCondition parser must decode that shape (not a bare string) and
+  -- re-encode it losslessly. Only OS1 is exercised because OS2/OS3 ISM are
+  -- byte-identical mirrors (the build verifies them).
+  -- ========================================================================
+
+  describe "ISM typed schema: ISMCondition cron" $ do
+    let documentedCronBody =
+          LBS.pack
+            ( unlines
+                [ "{",
+                  "  \"cron\": {",
+                  "    \"cron\": {",
+                  "      \"expression\": \"* 17 * * SAT\",",
+                  "      \"timezone\": \"America/Los_Angeles\"",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+            )
+        documentedCronCondition =
+          OS1.Types.ISMCondition
+            { OS1.Types.ismConditionMinSize = Nothing,
+              OS1.Types.ismConditionMinDocCount = Nothing,
+              OS1.Types.ismConditionMinIndexAge = Nothing,
+              OS1.Types.ismConditionMinRolloverAge = Nothing,
+              OS1.Types.ismConditionCron =
+                Just
+                  ( OS1.Types.ISMCron
+                      ( OS1.Types.ISMCronCondition
+                          { OS1.Types.ismCronConditionExpression = "* 17 * * SAT",
+                            OS1.Types.ismCronConditionTimezone = Just "America/Los_Angeles"
+                          }
+                      )
+                  ),
+              OS1.Types.ismConditionDsl = Nothing
+            }
+
+    it "decodes the documented nested-object cron shape" $ do
+      let Just (c :: OS1.Types.ISMCondition) = decode documentedCronBody
+      c `shouldBe` documentedCronCondition
+
+    it "round-trips the documented cron condition through encode -> decode" $ do
+      let encoded = encode documentedCronCondition
+      decode encoded `shouldBe` Just documentedCronCondition
+
+    it "omits the timezone key when timezone is Nothing" $ do
+      let withoutTz =
+            OS1.Types.ISMCondition
+              { OS1.Types.ismConditionMinSize = Nothing,
+                OS1.Types.ismConditionMinDocCount = Nothing,
+                OS1.Types.ismConditionMinIndexAge = Nothing,
+                OS1.Types.ismConditionMinRolloverAge = Nothing,
+                OS1.Types.ismConditionCron =
+                  Just
+                    ( OS1.Types.ISMCron
+                        ( OS1.Types.ISMCronCondition
+                            { OS1.Types.ismCronConditionExpression = "* 0 * * SUN",
+                              OS1.Types.ismCronConditionTimezone = Nothing
+                            }
+                        )
+                    ),
+                OS1.Types.ismConditionDsl = Nothing
+              }
+      let Just (parsed :: Value) = decode (encode withoutTz)
+      case parsed of
+        Object o -> do
+          -- The outer wrapper ("cron") and the inner "expression" must be
+          -- present, but "timezone" must be omitted by omitNulls.
+          case KM.lookup "cron" o of
+            Just (Object cronOuter) ->
+              case KM.lookup "cron" cronOuter of
+                Just (Object cronInner) -> do
+                  KM.lookup "expression" cronInner `shouldBe` Just (String "* 0 * * SUN")
+                  KM.lookup "timezone" cronInner `shouldBe` Nothing
+                other -> expectationFailure ("Expected inner cron Object, got " <> show other)
+            other -> expectationFailure ("Expected outer cron Object, got " <> show other)
+        other -> expectationFailure ("Expected top-level Object, got " <> show other)
+
+    it "decodes a cron condition without a timezone field" $ do
+      let body =
+            LBS.pack
+              ( unlines
+                  [ "{",
+                    "  \"cron\": {",
+                    "    \"cron\": {",
+                    "      \"expression\": \"* 0 * * SUN\"",
+                    "    }",
+                    "  }",
+                    "}"
+                  ]
+              )
+      let Just (c :: OS1.Types.ISMCondition) = decode body
+      case OS1.Types.ismConditionCron c of
+        Just (OS1.Types.ISMCron (OS1.Types.ISMCronCondition{OS1.Types.ismCronConditionTimezone = tz})) ->
+          tz `shouldBe` Nothing
+        other ->
+          expectationFailure ("Expected Just ISMCron, got " <> show other)
+
+    it "rejects the legacy bare-string cron shape (the pre-fix wire contract)" $ do
+      -- Before the fix, ismConditionCron was `Maybe Text` and parsed a bare
+      -- cron expression string. The documented shape is the nested object
+      -- exercised above; a bare string must now fail to decode so silently
+      -- accepting the wrong wire shape can never regress.
+      let legacyBody = LBS.pack "{\"cron\": \"* 17 * * SAT\"}"
+      let result = parseEither parseJSON =<< eitherDecode legacyBody :: Either String OS1.Types.ISMCondition
+      result `shouldSatisfy` isLeft
+
+    it "rejects a cron object missing the inner expression field" $ do
+      let body =
+            LBS.pack
+              ( unlines
+                  [ "{",
+                    "  \"cron\": {",
+                    "    \"cron\": {",
+                    "      \"timezone\": \"America/Los_Angeles\"",
+                    "    }",
+                    "  }",
+                    "}"
+                  ]
+              )
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMCondition
+      result `shouldSatisfy` isLeft
 
   -- ========================================================================
   -- Direct tests for the notification/error_notification sub-shapes that the

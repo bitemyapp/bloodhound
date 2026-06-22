@@ -6,6 +6,8 @@ module Database.Bloodhound.OpenSearch1.Types
     ISMState (..),
     ISMTransition (..),
     ISMCondition (..),
+    ISMCron (..),
+    ISMCronCondition (..),
     ISMAction (..),
     ISMRolloverConfig (..),
     ISMForceMergeConfig (..),

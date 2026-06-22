@@ -252,7 +252,7 @@ data ISMCondition = ISMCondition
     ismConditionMinDocCount :: Maybe Int,
     ismConditionMinIndexAge :: Maybe Text,
     ismConditionMinRolloverAge :: Maybe Text,
-    ismConditionCron :: Maybe Text,
+    ismConditionCron :: Maybe ISMCron,
     ismConditionDsl :: Maybe Text
   }
   deriving stock (Eq, Show)
@@ -277,6 +277,46 @@ instance ToJSON ISMCondition where
         "cron" .= ismConditionCron,
         "dsl" .= ismConditionDsl
       ]
+
+-- | Inner payload of a cron transition condition: the cron expression and an
+-- optional timezone. See 'ISMCron' for the outer wrapper OpenSearch expects.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+data ISMCronCondition = ISMCronCondition
+  { ismCronConditionExpression :: Text,
+    ismCronConditionTimezone :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMCronCondition where
+  parseJSON = withObject "ISMCronCondition" $ \v -> do
+    ismCronConditionExpression <- v .: "expression"
+    ismCronConditionTimezone <- v .:? "timezone"
+    return ISMCronCondition {..}
+
+instance ToJSON ISMCronCondition where
+  toJSON ISMCronCondition {..} =
+    omitNulls
+      [ "expression" .= ismCronConditionExpression,
+        "timezone" .= ismCronConditionTimezone
+      ]
+
+-- | Outer wrapper OpenSearch requires around an 'ISMCronCondition'. The
+-- documented @conditions.cron@ value is an object containing a nested @cron@
+-- key: @{\"cron\":{\"cron\":{\"expression\":...,\"timezone\":...}}}@. The
+-- outer 'ISMCron' models the middle layer so 'ISMCondition''s parser can
+-- decode the documented shape directly.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+newtype ISMCron = ISMCron {ismCronInner :: ISMCronCondition}
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMCron where
+  parseJSON = withObject "ISMCron" $ \v -> do
+    inner <- v .: "cron"
+    return (ISMCron inner)
+
+instance ToJSON ISMCron where
+  toJSON (ISMCron inner) =
+    omitNulls ["cron" .= inner]
 
 -- | The auto-apply template that attaches this policy to newly-created indices
 -- whose name matches one of @indexPatterns@. @priority@ breaks ties when
