@@ -1872,6 +1872,145 @@ spec = do
         liftIO $ do
           rows `shouldSatisfy` (not . null)
           map cfdrField rows `shouldSatisfy` all (== "message")
+
+  -- ------------------------------------------------------------------ --
+  -- catNodeattrsOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catNodeattrsOptionsParams URI rendering" $ do
+    it "defaultCatNodeattrsOptions emits only format=json" $
+      catNodeattrsOptionsParams defaultCatNodeattrsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatNodeattrsOptions
+              { cnaoColumns = Just (CatNodeattrsColNode :| [CatNodeattrsColAttr, CatNodeattrsColValue])
+              }
+      catNodeattrsOptionsParams opts
+        `shouldContain` [("h", Just "node,attr,value")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatNodeattrsOptions
+              { cnaoColumns = Just (CatNodeattrsColOther "attr.name" :| [])
+              }
+      catNodeattrsOptionsParams opts
+        `shouldContain` [("h", Just "attr.name")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatNodeattrsOptions
+              { cnaoHelp = Just True,
+                cnaoLocal = Just False,
+                cnaoVerbose = Just True
+              }
+      let ps = catNodeattrsOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatNodeattrsOptions {cnaoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catNodeattrsOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatNodeattrsOptions
+              { cnaoSort =
+                  Just
+                    ( CatNodeattrsSortSpec CatNodeattrsColNode (Just CatSortDesc)
+                        :| [CatNodeattrsSortSpec CatNodeattrsColAttr Nothing]
+                    )
+              }
+      catNodeattrsOptionsParams opts
+        `shouldContain` [("s", Just "node:desc,attr")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catNodeattrsColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catNodeattrsColumnText
+        [ CatNodeattrsColNode,
+          CatNodeattrsColId,
+          CatNodeattrsColPid,
+          CatNodeattrsColHost,
+          CatNodeattrsColIp,
+          CatNodeattrsColPort,
+          CatNodeattrsColAttr,
+          CatNodeattrsColValue
+        ]
+        `shouldBe` ["node", "id", "pid", "host", "ip", "port", "attr", "value"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatNodeattrsRow JSON decoding                                        --
+  -- ------------------------------------------------------------------ --
+  describe "CatNodeattrsRow FromJSON" $ do
+    let fullRow =
+          "[{\"node\":\"elasticsearch1\",\"id\":\"CBH3C4RiQcK3CxFvPJyFtQ\",\"pid\":\"42\",\"host\":\"172.19.0.7\",\"ip\":\"172.19.0.7\",\"port\":\"9300\",\"attr\":\"box_type\",\"value\":\"hot\"}]"
+        defaultRow =
+          "[{\"node\":\"elasticsearch1\",\"host\":\"172.19.0.7\",\"ip\":\"172.19.0.7\",\"attr\":\"box_type\",\"value\":\"hot\"}]"
+        extraColumnRow = "[{\"node\":\"x\",\"attr\":\"a\",\"value\":\"v\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated row (all 8 documented columns)" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatNodeattrsRow] of
+        Right (row : _) -> do
+          cnarNode row `shouldBe` Just "elasticsearch1"
+          cnarId row `shouldBe` Just "CBH3C4RiQcK3CxFvPJyFtQ"
+          cnarPid row `shouldBe` Just 42
+          cnarHost row `shouldBe` Just "172.19.0.7"
+          cnarIp row `shouldBe` Just "172.19.0.7"
+          cnarPort row `shouldBe` Just 9300
+          cnarAttr row `shouldBe` Just "box_type"
+          cnarValue row `shouldBe` Just "hot"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a default-column row (id/pid/port absent)" $
+      case parseEither parseJSON =<< eitherDecode defaultRow :: Either String [CatNodeattrsRow] of
+        Right (row : _) -> do
+          cnarNode row `shouldBe` Just "elasticsearch1"
+          cnarHost row `shouldBe` Just "172.19.0.7"
+          cnarAttr row `shouldBe` Just "box_type"
+          cnarValue row `shouldBe` Just "hot"
+          cnarId row `shouldBe` Nothing
+          cnarPid row `shouldBe` Nothing
+          cnarPort row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cnarOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatNodeattrsRow] of
+        Right (row : _) ->
+          case cnarOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["node"]
+              KM.keys o `shouldContain` ["attr"]
+              KM.keys o `shouldContain` ["value"]
+              KM.keys o `shouldContain` ["ragney.future"]
+            _ -> expectationFailure "expected cnarOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers for pid and port (some OS builds)" $
+      case parseEither parseJSON =<< eitherDecode "[{\"node\":\"x\",\"pid\":42,\"port\":9300}]" :: Either String [CatNodeattrsRow] of
+        Right (row : _) -> do
+          cnarPid row `shouldBe` Just 42
+          cnarPort row `shouldBe` Just 9300
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catNodeattrs integration (live ES)                                  --
+  -- ------------------------------------------------------------------ --
+  describe "catNodeattrs integration" $
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catNodeattrs
+        pure ()
+
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

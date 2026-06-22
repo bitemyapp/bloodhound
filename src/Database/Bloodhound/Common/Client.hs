@@ -100,6 +100,8 @@ module Database.Bloodhound.Common.Client
     catThreadPoolWith,
     catFielddata,
     catFielddataWith,
+    catNodeattrs,
+    catNodeattrsWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1553,6 +1555,23 @@ catFielddataWith ::
   m [CatFielddataRow]
 catFielddataWith mField opts =
   performBHRequest $ Requests.catFielddataWith mField opts
+
+-- | 'catNodeattrs' lists custom node attributes via
+-- @GET /_cat\/nodeattrs?format=json@. Equivalent to
+-- @'catNodeattrsWith' 'defaultCatNodeattrsOptions'@.
+catNodeattrs :: (MonadBH m) => m [CatNodeattrsRow]
+catNodeattrs = performBHRequest $ Requests.catNodeattrs
+
+-- | 'catNodeattrsWith' is the fully-parameterised form of
+-- 'catNodeattrs'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatNodeattrsOptions'
+-- for the available parameters.
+catNodeattrsWith ::
+  (MonadBH m) =>
+  CatNodeattrsOptions ->
+  m [CatNodeattrsRow]
+catNodeattrsWith opts =
+  performBHRequest $ Requests.catNodeattrsWith opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

@@ -70,6 +70,8 @@ module Database.Bloodhound.Common.Requests
     catThreadPoolWith,
     catFielddata,
     catFielddataWith,
+    catNodeattrs,
+    catNodeattrsWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2363,6 +2365,38 @@ catFielddataWith mField opts =
     path = case mField of
       Nothing -> ["_cat", "fielddata"]
       Just fname -> ["_cat", "fielddata", unFieldName fname]
+
+-- | 'catNodeattrs' lists custom node attributes via
+-- @GET /_cat\/nodeattrs?format=json@. Equivalent to
+-- @'catNodeattrsWith' 'defaultCatNodeattrsOptions'@. The result list is
+-- empty when no custom node attributes are configured.
+--
+-- See 'catNodeattrsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catNodeattrs :: BHRequest StatusDependant [CatNodeattrsRow]
+catNodeattrs = catNodeattrsWith defaultCatNodeattrsOptions
+
+-- | 'catNodeattrsWith' is the fully-parameterised form of
+-- 'catNodeattrs'. Every URI parameter accepted by
+-- @GET /_cat\/nodeattrs@ is exposed via 'CatNodeattrsOptions'; pass
+-- 'defaultCatNodeattrsOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatNodeattrsRow' per (node, attribute), with every default column
+-- typed and any future columns preserved verbatim in 'cnarOther'.
+--
+-- See 'catNodeattrsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catNodeattrsWith ::
+  CatNodeattrsOptions ->
+  BHRequest StatusDependant [CatNodeattrsRow]
+catNodeattrsWith opts =
+  get $ ["_cat", "nodeattrs"] `withQueries` catNodeattrsOptionsParams opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

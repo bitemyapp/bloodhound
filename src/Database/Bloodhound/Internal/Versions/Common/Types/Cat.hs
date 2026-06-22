@@ -192,6 +192,41 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     cfdrOtherLens,
     cfdrSizeLens,
 
+    -- * @_cat\/nodeattrs@ URI parameters
+    CatNodeattrsOptions (..),
+    defaultCatNodeattrsOptions,
+    catNodeattrsOptionsParams,
+
+    -- ** Parameter renderers
+    catNodeattrsColumnText,
+    catNodeattrsSortSpecText,
+
+    -- ** Optics
+    cnaoColumnsLens,
+    cnaoHelpLens,
+    cnaoLocalLens,
+    cnaoMasterTimeoutLens,
+    cnaoSortLens,
+    cnaoVerboseLens,
+
+    -- ** @_cat\/nodeattrs@ URI parameter types
+    CatNodeattrsColumn (..),
+    CatNodeattrsSortSpec (..),
+
+    -- * @_cat\/nodeattrs@ response row
+    CatNodeattrsRow (..),
+
+    -- ** Optics
+    cnarAttrLens,
+    cnarHostLens,
+    cnarIdLens,
+    cnarIpLens,
+    cnarNodeLens,
+    cnarOtherLens,
+    cnarPidLens,
+    cnarPortLens,
+    cnarValueLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -3134,3 +3169,241 @@ instance FromJSON CatFielddataRow where
       <*> pure (Object o)
     where
       parseSize = parseAsString "size" parseCatSize
+
+-- =========================================================================
+-- @_cat\/nodeattrs@
+-- =========================================================================
+--
+-- The @_cat\/nodeattrs@ endpoint lists custom node attributes (the
+-- attributes that drive shard-allocation filtering, e.g.
+-- @box_type@). See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-nodeattrs/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- numeric @pid@ and @port@ — is rendered as a JSON string when
+-- @format=json@ is set. The parsers below tolerate both the string form
+-- and a native JSON scalar, matching the defensive parity established by
+-- 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/nodeattrs@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatNodeattrsColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+data CatNodeattrsColumn
+  = CatNodeattrsColNode
+  | CatNodeattrsColId
+  | CatNodeattrsColPid
+  | CatNodeattrsColHost
+  | CatNodeattrsColIp
+  | CatNodeattrsColPort
+  | CatNodeattrsColAttr
+  | CatNodeattrsColValue
+  | CatNodeattrsColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatNodeattrsColumn'. Used by
+-- 'catNodeattrsOptionsParams' (for the @h@ parameter) and by
+-- 'catNodeattrsSortSpecText' (for the @s@ parameter). Only the
+-- canonical column names are enumerated here; cat also accepts short
+-- aliases (e.g. @n@ for @node@, @i@ for @ip@, @po@ for @port@, and the
+-- dotted aliases @attr.name@ \/ @attr.value@ — see
+-- @GET /_cat\/nodeattrs?help@ for the full alias table) which callers
+-- can pass verbatim via 'CatNodeattrsColOther'.
+catNodeattrsColumnText :: CatNodeattrsColumn -> Text
+catNodeattrsColumnText CatNodeattrsColNode = "node"
+catNodeattrsColumnText CatNodeattrsColId = "id"
+catNodeattrsColumnText CatNodeattrsColPid = "pid"
+catNodeattrsColumnText CatNodeattrsColHost = "host"
+catNodeattrsColumnText CatNodeattrsColIp = "ip"
+catNodeattrsColumnText CatNodeattrsColPort = "port"
+catNodeattrsColumnText CatNodeattrsColAttr = "attr"
+catNodeattrsColumnText CatNodeattrsColValue = "value"
+catNodeattrsColumnText (CatNodeattrsColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/nodeattrs@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatNodeattrsColumn' so the column spaces can evolve
+-- independently.
+data CatNodeattrsSortSpec = CatNodeattrsSortSpec
+  { catNodeattrsSortSpecColumn :: CatNodeattrsColumn,
+    catNodeattrsSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatNodeattrsSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catNodeattrsSortSpecText :: CatNodeattrsSortSpec -> Text
+catNodeattrsSortSpecText (CatNodeattrsSortSpec col mDir) =
+  case mDir of
+    Nothing -> catNodeattrsColumnText col
+    Just dir -> catNodeattrsColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/nodeattrs@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-nodeattrs/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatNodeattrsOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatAliasesOptions', the renderer below emits
+-- @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias). A future bead may grow a per-backend override if
+-- OS ever drops the alias.
+data CatNodeattrsOptions = CatNodeattrsOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set (@node, host, ip,
+    -- attr, value@) is decided by the server when this is 'Nothing'.
+    cnaoColumns :: Maybe (NonEmpty CatNodeattrsColumn),
+    -- | Return the help table instead of data. Informational only.
+    cnaoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cnaoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cnaoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cnaoSort :: Maybe (NonEmpty CatNodeattrsSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cnaoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatNodeattrsOptions' with every parameter set to 'Nothing'.
+-- Combined with @format=json@ always being added by
+-- 'catNodeattrsOptionsParams', the resulting request is byte-identical
+-- (modulo the cleaner @/_cat\/nodeattrs?format=json@ URL) to a
+-- no-parameter call.
+defaultCatNodeattrsOptions :: CatNodeattrsOptions
+defaultCatNodeattrsOptions =
+  CatNodeattrsOptions
+    { cnaoColumns = Nothing,
+      cnaoHelp = Nothing,
+      cnaoLocal = Nothing,
+      cnaoMasterTimeout = Nothing,
+      cnaoSort = Nothing,
+      cnaoVerbose = Nothing
+    }
+
+cnaoColumnsLens :: Lens' CatNodeattrsOptions (Maybe (NonEmpty CatNodeattrsColumn))
+cnaoColumnsLens = lens cnaoColumns (\x y -> x {cnaoColumns = y})
+
+cnaoHelpLens :: Lens' CatNodeattrsOptions (Maybe Bool)
+cnaoHelpLens = lens cnaoHelp (\x y -> x {cnaoHelp = y})
+
+cnaoLocalLens :: Lens' CatNodeattrsOptions (Maybe Bool)
+cnaoLocalLens = lens cnaoLocal (\x y -> x {cnaoLocal = y})
+
+cnaoMasterTimeoutLens :: Lens' CatNodeattrsOptions (Maybe (TimeUnits, Word32))
+cnaoMasterTimeoutLens = lens cnaoMasterTimeout (\x y -> x {cnaoMasterTimeout = y})
+
+cnaoSortLens :: Lens' CatNodeattrsOptions (Maybe (NonEmpty CatNodeattrsSortSpec))
+cnaoSortLens = lens cnaoSort (\x y -> x {cnaoSort = y})
+
+cnaoVerboseLens :: Lens' CatNodeattrsOptions (Maybe Bool)
+cnaoVerboseLens = lens cnaoVerbose (\x y -> x {cnaoVerbose = y})
+
+-- | Render 'CatNodeattrsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatNodeattrsOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catNodeattrsOptionsParams :: CatNodeattrsOptions -> [(Text, Maybe Text)]
+catNodeattrsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cnaoColumns opts,
+        ("help",) . Just . boolQP <$> cnaoHelp opts,
+        ("local",) . Just . boolQP <$> cnaoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cnaoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> cnaoSort opts,
+        ("v",) . Just . boolQP <$> cnaoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catNodeattrsColumnText . toList
+    renderSort = T.intercalate "," . map catNodeattrsSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/nodeattrs?format=json@. Every
+-- documented column is typed as 'Maybe'; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'cnarOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns, and because the default column
+-- set (@node, host, ip, attr, value@) omits @id@, @pid@ and @port@ —
+-- those only appear when explicitly requested via @h@.
+data CatNodeattrsRow = CatNodeattrsRow
+  { -- | @node@ — the node name.
+    cnarNode :: Maybe Text,
+    -- | @id@ — the unique node identifier.
+    cnarId :: Maybe Text,
+    -- | @pid@ — the operating-system process identifier.
+    cnarPid :: Maybe Word32,
+    -- | @host@ — network host of the node.
+    cnarHost :: Maybe Text,
+    -- | @ip@ — IP address of the node.
+    cnarIp :: Maybe Text,
+    -- | @port@ — bound transport port.
+    cnarPort :: Maybe Word32,
+    -- | @attr@ — the custom attribute name (e.g. @box_type@).
+    cnarAttr :: Maybe Text,
+    -- | @value@ — the custom attribute value.
+    cnarValue :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther' / 'cfdrOther'.
+    cnarOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cnarNodeLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarNodeLens = lens cnarNode (\x y -> x {cnarNode = y})
+
+cnarIdLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarIdLens = lens cnarId (\x y -> x {cnarId = y})
+
+cnarPidLens :: Lens' CatNodeattrsRow (Maybe Word32)
+cnarPidLens = lens cnarPid (\x y -> x {cnarPid = y})
+
+cnarHostLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarHostLens = lens cnarHost (\x y -> x {cnarHost = y})
+
+cnarIpLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarIpLens = lens cnarIp (\x y -> x {cnarIp = y})
+
+cnarPortLens :: Lens' CatNodeattrsRow (Maybe Word32)
+cnarPortLens = lens cnarPort (\x y -> x {cnarPort = y})
+
+cnarAttrLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarAttrLens = lens cnarAttr (\x y -> x {cnarAttr = y})
+
+cnarValueLens :: Lens' CatNodeattrsRow (Maybe Text)
+cnarValueLens = lens cnarValue (\x y -> x {cnarValue = y})
+
+cnarOtherLens :: Lens' CatNodeattrsRow Value
+cnarOtherLens = lens cnarOther (\x y -> x {cnarOther = y})
+
+instance FromJSON CatNodeattrsRow where
+  parseJSON = withObject "CatNodeattrsRow" $ \o ->
+    CatNodeattrsRow
+      <$> o .:? "node"
+      <*> o .:? "id"
+      <*> (o .:? "pid" >>= traverse parseWord32)
+      <*> o .:? "host"
+      <*> o .:? "ip"
+      <*> (o .:? "port" >>= traverse parseWord32)
+      <*> o .:? "attr"
+      <*> o .:? "value"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+
