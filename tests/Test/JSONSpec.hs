@@ -81,6 +81,46 @@ spec = do
           flagStrs = T.splitOn "|" str
        in noDuplicates flagStrs
 
+  -- Golden tests for the wire-key fix in bloodhound-04f.24. ES docs
+  -- document these fields in pure snake_case
+  -- (https://www.elastic.co/guide/en/elasticsearch/reference/current/highlighting.html);
+  -- the previous camelCase keys were silently dropped on the wire.
+  -- Highlight types are request-only (no FromJSON), so we pin the
+  -- encode direction only.
+  describe "Highlight wire shape (04f.24)" $ do
+    it "FastVectorHighlight emits phrase_limit" $
+      let fvh =
+            FastVectorHighlight
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              []
+              (Just (3 :: Int))
+       in toJSON (FastVector fvh)
+            `shouldBe` object
+              [ "type" .= String "fvh",
+                "phrase_limit" .= (3 :: Int)
+              ]
+
+    it "PlainHighlight wraps CommonHighlight.require_field_match" $
+      let ch =
+            CommonHighlight
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              (Just True)
+          pl = PlainHighlight (Just ch) Nothing
+       in toJSON (Plain pl)
+            `shouldBe` object
+              [ "type" .= String "plain",
+                "require_field_match" .= True
+              ]
+
   describe "FromJSON EsError" $ do
     it "should parse ElasticSearch 7 responses (status & error)" $ do
       let mbJson = decode "{\"status\": 209, \"error\": \"Error message\"}"

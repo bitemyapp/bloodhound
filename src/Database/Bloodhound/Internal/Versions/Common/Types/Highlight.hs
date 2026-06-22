@@ -230,7 +230,7 @@ fastVectorHighPairs
       "boundary_max_scan" .= fvBoundMaxScan,
       "fragment_offset" .= fvFragOff,
       "matched_fields" .= fvMatchedFields,
-      "phraseLimit" .= fvPhraseLim
+      "phrase_limit" .= fvPhraseLim
     ]
       ++ commonHighlightPairs fvCom
       ++ nonPostingsToPairs fvNonPostSettings'
@@ -254,7 +254,7 @@ commonHighlightPairs
       "encoder" .= chEncoder,
       "no_match_size" .= chNoMatchSize,
       "highlight_query" .= chHighlightQuery,
-      "require_fieldMatch" .= chRequireFieldMatch
+      "require_field_match" .= chRequireFieldMatch
     ]
       ++ highlightTagToPairs chTag
 
