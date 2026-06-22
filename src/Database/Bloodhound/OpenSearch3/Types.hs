@@ -158,3 +158,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications as 
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics as Reexport

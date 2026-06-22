@@ -62,3 +62,4 @@ where
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics as Reexport

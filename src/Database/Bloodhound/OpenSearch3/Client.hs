@@ -63,6 +63,10 @@ module Database.Bloodhound.OpenSearch3.Client
     getMonitor,
     updateMonitor,
     deleteMonitor,
+    createSADetector,
+    getSADetector,
+    searchSAPrePackagedRules,
+    searchSACustomRules,
   )
 where
 
@@ -849,3 +853,42 @@ deleteMonitor ::
   MonitorId ->
   m DeleteMonitorResponse
 deleteMonitor monitorId = performBHRequest $ Requests.deleteMonitor monitorId
+
+-- =========================================================================
+-- Security Analytics plugin
+-- =========================================================================
+
+-- | 'createSADetector' creates a Security Analytics detector. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createSADetector' for the
+-- underlying request and the wire-shape details.
+createSADetector ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SADetector ->
+  m SADetectorResponse
+createSADetector detector = performBHRequest $ Requests.createSADetector detector
+
+-- | 'getSADetector' fetches a detector by id. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getSADetector'.
+getSADetector ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  DetectorId ->
+  m SADetector
+getSADetector detectorId = performBHRequest $ Requests.getSADetector detectorId
+
+-- | 'searchSAPrePackagedRules' searches the pre-packaged Sigma rules
+-- index. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchSAPrePackagedRules'
+-- for the underlying request and the bead-acceptance deviation note.
+searchSAPrePackagedRules ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe SARulesQuery ->
+  m (ParsedEsResponse SARulesSearchResponse)
+searchSAPrePackagedRules = performBHRequest . Requests.searchSAPrePackagedRules
+
+-- | 'searchSACustomRules' searches the custom Sigma rules index. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchSACustomRules'.
+searchSACustomRules ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe SARulesQuery ->
+  m (ParsedEsResponse SARulesSearchResponse)
+searchSACustomRules = performBHRequest . Requests.searchSACustomRules

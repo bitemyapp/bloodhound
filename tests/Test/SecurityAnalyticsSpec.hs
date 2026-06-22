@@ -1,0 +1,490 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Test.SecurityAnalyticsSpec (spec) where
+
+import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Maybe (fromJust, isJust)
+import Database.Bloodhound.Client.Cluster (BackendType (..))
+import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
+import qualified Database.Bloodhound.OpenSearch1.Types as OS1A
+import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
+import TestsUtils.Common
+import TestsUtils.Import
+import Prelude
+
+-- | Pure endpoint-shape and decoder tests for the Security Analytics
+-- plugin detector create\/get and rule search endpoints across
+-- OpenSearch 1, 2, and 3. Mirrors 'Test.AlertingSpec' for the shape
+-- tests and decoder-fixture pinning.
+--
+-- The detector 'SADetector' is modelled pragmatically (typed shell +
+-- opaque aeson 'Value' catch-alls) following the 'Monitor' precedent.
+-- These tests pin (a) the endpoint shape per backend, (b) OS1\/OS2\/OS3
+-- cross-backend parity, (c) decoder round-trips for the documented
+-- wire fixtures (incl. the severity-as-string and actions-as-array
+-- gotchas), and (d) the rule-search envelope decoding.
+--
+-- The live round-trip is @pendingWith@'d: the CI docker-compose runs
+-- Elasticsearch clusters only, so the Security Analytics plugin
+-- (OS-specific) is not available in CI. Re-enable once a live OS
+-- cluster is wired in (same precedent as 'Test.AlertingSpec' /
+-- 'Test.KnnWarmupSpec' / 'Test.IsmSpec' live blocks).
+spec :: Spec
+spec = describe "Security Analytics detector and rule APIs" $ do
+  -- =========================================================== --
+  -- Endpoint shape: OpenSearch 3 (detailed)                      --
+  -- =========================================================== --
+  describe "endpoint shape (OpenSearch 3)" $ do
+    it "createSADetector POSTs to /_plugins/_security_analytics/detectors with the encoded body" $ do
+      let req = OS3Requests.createSADetector os3SampleDetector
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let body = fromJust (bhRequestBody req)
+      let decoded = (decode body :: Maybe OS3A.SADetector)
+      decoded `shouldSatisfy` \m -> isJust m && OS3A.saDetectorName (fromJust m) == "test-detector"
+
+    it "getSADetector GETs /_plugins/_security_analytics/detectors/{id} with no body" $ do
+      let req = OS3Requests.getSADetector (OS3A.DetectorId "my-detector-id")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "my-detector-id"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "getSADetector keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.getSADetector (OS3A.DetectorId "my-detector_42")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "my-detector_42"]
+
+    it "searchSAPrePackagedRules POSTs to /_plugins/_security_analytics/rules/_search?pre_packaged=true" $ do
+      let req = OS3Requests.searchSAPrePackagedRules Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "true")]
+      -- Default empty-body POST renders to the literal "{}".
+      bhRequestBody req `shouldBe` Just (encode (object []))
+
+    it "searchSACustomRules POSTs to /_plugins/_security_analytics/rules/_search?pre_packaged=false" $ do
+      let req = OS3Requests.searchSACustomRules Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "false")]
+
+    it "searchSAPrePackagedRules forwards the query body when supplied" $ do
+      let q =
+            OS3A.SARulesQuery
+              { OS3A.saRulesQueryFrom = Just 0,
+                OS3A.saRulesQuerySize = Just 20,
+                OS3A.saRulesQueryQuery = Nothing
+              }
+      let req = OS3Requests.searchSAPrePackagedRules (Just q)
+      let body = fromJust (bhRequestBody req)
+      -- The body must contain the from/size keys.
+      LBS.unpack body `shouldContain` "\"from\""
+      LBS.unpack body `shouldContain` "\"size\""
+
+  -- =========================================================== --
+  -- Endpoint shape: OpenSearch 1 and 2 (path/method parity)      --
+  -- =========================================================== --
+  describe "endpoint shape (OpenSearch 1)" $ do
+    it "createSADetector POSTs to /_plugins/_security_analytics/detectors" $ do
+      let req = OS1Requests.createSADetector os1SampleDetector
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors"]
+
+    it "getSADetector GETs /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS1Requests.getSADetector (OS1A.DetectorId "os1-id")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "searchSAPrePackagedRules POSTs with pre_packaged=true" $ do
+      let req = OS1Requests.searchSAPrePackagedRules Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "true")]
+
+    it "searchSACustomRules POSTs with pre_packaged=false" $ do
+      let req = OS1Requests.searchSACustomRules Nothing
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "false")]
+
+  describe "endpoint shape (OpenSearch 2)" $ do
+    it "createSADetector POSTs to /_plugins/_security_analytics/detectors" $ do
+      let req = OS2Requests.createSADetector os2SampleDetector
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors"]
+
+    it "getSADetector GETs /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS2Requests.getSADetector (OS2A.DetectorId "os2-id")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os2-id"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "searchSAPrePackagedRules POSTs with pre_packaged=true" $ do
+      let req = OS2Requests.searchSAPrePackagedRules Nothing
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "true")]
+
+    it "searchSACustomRules POSTs with pre_packaged=false" $ do
+      let req = OS2Requests.searchSACustomRules Nothing
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("pre_packaged", Just "false")]
+
+  -- =========================================================== --
+  -- Cross-backend parity (OS1, OS2, OS3 emit identical requests) --
+  -- =========================================================== --
+  describe "cross-backend parity" $ do
+    let did1 = OS1A.DetectorId "shared-id"
+        did2 = OS2A.DetectorId "shared-id"
+        did3 = OS3A.DetectorId "shared-id"
+
+    it "createSADetector: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.createSADetector os1SampleDetector))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createSADetector os2SampleDetector))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.createSADetector os2SampleDetector))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSADetector os3SampleDetector))
+      bhRequestMethod (OS1Requests.createSADetector os1SampleDetector)
+        `shouldBe` bhRequestMethod (OS3Requests.createSADetector os3SampleDetector)
+
+    it "createSADetector: OS1, OS2, OS3 attach identical body bytes" $ do
+      let b1 = bhRequestBody (OS1Requests.createSADetector os1SampleDetector)
+          b2 = bhRequestBody (OS2Requests.createSADetector os2SampleDetector)
+          b3 = bhRequestBody (OS3Requests.createSADetector os3SampleDetector)
+      b1 `shouldBe` b2
+      b2 `shouldBe` b3
+
+    it "getSADetector: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSADetector did1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSADetector did2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getSADetector did2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSADetector did3))
+      bhRequestMethod (OS1Requests.getSADetector did1)
+        `shouldBe` bhRequestMethod (OS3Requests.getSADetector did3)
+
+    it "searchSAPrePackagedRules: OS1, OS2, OS3 produce the same path and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchSAPrePackagedRules Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSAPrePackagedRules Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSAPrePackagedRules Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.searchSAPrePackagedRules Nothing))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
+
+    it "pre_packaged vs custom: same path, distinct query value" $ do
+      getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSACustomRules Nothing))
+      getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
+        `shouldNotBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSACustomRules Nothing))
+
+  -- =========================================================== --
+  -- Decoder tests (OS3 types — identical instances across OS1-3) --
+  -- =========================================================== --
+  describe "SADetectorResponse decoding (create fixture)" $ do
+    -- Verbatim from the OS docs create-detector response example.
+    let fixture =
+          LBS.pack
+            "{\"_id\":\"dc2VB4QBrbtylUb_Hfa3\",\"_version\":1,\"detector\":{\"name\":\"nbReFCjlfn\",\"detector_type\":\"windows\",\"enabled\":true,\"schedule\":{\"period\":{\"interval\":1,\"unit\":\"MINUTES\"}},\"inputs\":[{\"detector_input\":{\"description\":\"windows detector for security analytics\",\"indices\":[\"windows\"],\"custom_rules\":[{\"id\":\"bc2RB4QBrbtylUb_1Pbm\"}],\"pre_packaged_rules\":[{\"id\":\"06724a9a-52fc-11ed-bdc3-0242ac120002\"}]}}],\"triggers\":[{\"id\":\"8qhrBoQBYK1JzUUDzH-N\",\"name\":\"test-trigger\",\"severity\":\"1\",\"types\":[],\"ids\":[\"06724a9a-52fc-11ed-bdc3-0242ac120002\"],\"sev_levels\":[],\"tags\":[\"attack.defense_evasion\"],\"actions\":[{\"id\":\"hVTLkZYzlA\",\"name\":\"hello_world\",\"destination_id\":\"6r8ZBoQBKW_6dKriacQb\",\"message_template\":{\"source\":\"Trigger: \",\"lang\":\"mustache\"},\"throttle_enabled\":false,\"subject_template\":{\"source\":\"Detector just entered alert status.\",\"lang\":\"mustache\"},\"throttle\":{\"value\":108,\"unit\":\"MINUTES\"}}]}],\"last_update_time\":\"2022-10-24T01:22:03.738379671Z\",\"enabled_time\":\"2022-10-24T01:22:03.738376103Z\"}}"
+
+    it "decodes the documented create-response fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SADetectorResponse
+      OS3A.saDetectorResponseId decoded `shouldBe` "dc2VB4QBrbtylUb_Hfa3"
+      OS3A.saDetectorResponseVersion decoded `shouldBe` 1
+      let det = OS3A.saDetectorResponseDetector decoded
+      OS3A.saDetectorName det `shouldBe` "nbReFCjlfn"
+      OS3A.saDetectorType det `shouldBe` OS3A.SADetectorTypeWindows
+      OS3A.saDetectorEnabled det `shouldBe` Just True
+      -- last_update_time / enabled_time round-trip via the detectorOther catch-all
+      -- (not typed fields on SADetector).
+      length (OS3A.saDetectorInputs det) `shouldBe` 1
+      length (OS3A.saDetectorTriggers det) `shouldBe` 1
+      let trig = head (OS3A.saDetectorTriggers det)
+      OS3A.saTriggerName trig `shouldBe` "test-trigger"
+      -- severity is a string-encoded integer on the wire ("1"), NOT a number.
+      OS3A.saTriggerSeverity trig `shouldBe` "1"
+      OS3A.saTriggerIds trig `shouldBe` ["06724a9a-52fc-11ed-bdc3-0242ac120002"]
+      OS3A.saTriggerTags trig `shouldBe` ["attack.defense_evasion"]
+      -- actions is an ARRAY on the wire (docs table says Object — wrong).
+      length (OS3A.saTriggerActions trig) `shouldBe` 1
+      let act = head (OS3A.saTriggerActions trig)
+      OS3A.saActionName act `shouldBe` Just "hello_world"
+      OS3A.saActionDestinationId act `shouldBe` Just "6r8ZBoQBKW_6dKriacQb"
+      OS3A.saActionThrottleEnabled act `shouldBe` Just False
+      let Just th = OS3A.saActionThrottle act
+      OS3A.saThrottleValue th `shouldBe` 108
+      OS3A.saThrottleUnit th `shouldBe` "MINUTES"
+
+  describe "SADetectorResponse decoding (get fixture)" $ do
+    -- Verbatim from the OS docs get-detector response example.
+    let fixture =
+          LBS.pack
+            "{\"_id\":\"x-dwFIYBT6_n8WeuQjo4\",\"_version\":1,\"detector\":{\"name\":\"DetectorTest1\",\"detector_type\":\"windows\",\"enabled\":true,\"schedule\":{\"period\":{\"interval\":1,\"unit\":\"MINUTES\"}},\"inputs\":[{\"detector_input\":{\"description\":\"Test and delete\",\"indices\":[\"windows1\"],\"custom_rules\":[],\"pre_packaged_rules\":[{\"id\":\"847def9e-924d-4e90-b7c4-5f581395a2b4\"}]}}],\"last_update_time\":\"2023-02-02T23:22:26.454Z\",\"enabled_time\":\"2023-02-02T23:22:26.454Z\"}}"
+
+    it "decodes the documented get-response fixture (no triggers array)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SADetectorResponse
+      OS3A.saDetectorResponseId decoded `shouldBe` "x-dwFIYBT6_n8WeuQjo4"
+      let det = OS3A.saDetectorResponseDetector decoded
+      OS3A.saDetectorName det `shouldBe` "DetectorTest1"
+      OS3A.saDetectorTriggers det `shouldBe` []
+      length (OS3A.saDetectorInputs det) `shouldBe` 1
+      let input = head (OS3A.saDetectorInputs det)
+      OS3A.saDetectorInputIndices input `shouldBe` ["windows1"]
+      length (OS3A.saDetectorInputPrePackagedRules input) `shouldBe` 1
+
+  describe "SADetector round-trip" $ do
+    it "round-trips through encode/decode on the typed fields" $ do
+      let encoded = encode os3SampleDetector
+          Just reDecoded = decode encoded :: Maybe OS3A.SADetector
+      OS3A.saDetectorName reDecoded `shouldBe` OS3A.saDetectorName os3SampleDetector
+      OS3A.saDetectorType reDecoded `shouldBe` OS3A.saDetectorType os3SampleDetector
+      OS3A.saDetectorSchedule reDecoded `shouldBe` OS3A.saDetectorSchedule os3SampleDetector
+
+  describe "SADetectorType discriminator" $ do
+    it "decodes each documented detector_type value (lower-case form)" $ do
+      "linux" `decodesDetectorTypeTo` OS3A.SADetectorTypeLinux
+      "network" `decodesDetectorTypeTo` OS3A.SADetectorTypeNetwork
+      "windows" `decodesDetectorTypeTo` OS3A.SADetectorTypeWindows
+      "ad_ldap" `decodesDetectorTypeTo` OS3A.SADetectorTypeAdLdap
+      "apache_access" `decodesDetectorTypeTo` OS3A.SADetectorTypeApacheAccess
+      "cloudtrail" `decodesDetectorTypeTo` OS3A.SADetectorTypeCloudtrail
+      "dns" `decodesDetectorTypeTo` OS3A.SADetectorTypeDns
+      "s3" `decodesDetectorTypeTo` OS3A.SADetectorTypeS3
+
+    it "normalises upper-case to the canonical constructor" $
+      "WINDOWS" `decodesDetectorTypeTo` OS3A.SADetectorTypeWindows
+
+    it "round-trips through saDetectorTypeText (lower-case)" $
+      OS3A.saDetectorTypeText OS3A.SADetectorTypeWindows `shouldBe` "windows"
+
+    it "falls through to SADetectorTypeOther for an unknown value" $
+      "future_log_type" `decodesDetectorTypeTo` OS3A.SADetectorTypeOther "future_log_type"
+
+  describe "SASchedule decoding" $ do
+    it "decodes a period schedule" $ do
+      let Just s = decode "{\"period\":{\"interval\":5,\"unit\":\"HOURS\"}}" :: Maybe OS3A.SASchedule
+          Just (OS3A.PeriodSASchedule p) = Just s
+      OS3A.saSchedulePeriodInterval p `shouldBe` 5
+      OS3A.saSchedulePeriodUnit p `shouldBe` "HOURS"
+
+    it "falls through to OtherSASchedule for an unknown schedule kind" $ do
+      let Just s = decode "{\"custom\":{\"foo\":1}}" :: Maybe OS3A.SASchedule
+          Just (OS3A.OtherSASchedule _) = Just s
+      s `shouldBe` OS3A.OtherSASchedule (object ["custom" .= object ["foo" .= (1 :: Int)]])
+
+  describe "SATrigger severity-as-string gotcha" $ do
+    it "severity is decoded as a string (not a number) per the wire" $ do
+      let Just t = decode "{\"name\":\"x\",\"severity\":\"1\",\"actions\":[]}" :: Maybe OS3A.SATrigger
+      OS3A.saTriggerSeverity t `shouldBe` "1"
+
+    it "defaults to \"1\" when severity is absent (matches server-injected default)" $ do
+      let Just t = decode "{\"name\":\"x\",\"actions\":[]}" :: Maybe OS3A.SATrigger
+      OS3A.saTriggerSeverity t `shouldBe` "1"
+
+  describe "SARulesSearchResponse decoding (pre-packaged fixture)" $ do
+    -- Verbatim from the OS docs search pre-packaged rules response example.
+    let fixture =
+          LBS.pack
+            "{\"took\":3,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1580,\"relation\":\"eq\"},\"max_score\":0.25863406,\"hits\":[{\"_index\":\".opensearch-pre-packaged-rules-config\",\"_id\":\"6KFv1IMBdLpXWBiBelZg\",\"_version\":1,\"_seq_no\":386,\"_primary_term\":1,\"_score\":0.25863406,\"_source\":{\"category\":\"windows\",\"title\":\"Change Outlook Security Setting in Registry\",\"log_source\":\"registry_set\",\"description\":\"Change outlook email security settings\",\"references\":[{\"value\":\"https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1137/T1137.md\"}],\"tags\":[{\"value\":\"attack.persistence\"}],\"level\":\"medium\",\"false_positives\":[{\"value\":\"Administrative scripts\"}],\"author\":\"frack113\",\"status\":\"experimental\",\"last_update_time\":\"2021-12-28T00:00:00.000Z\",\"queries\":[{\"value\":\"TargetObject: *\\\\SOFTWARE*\"}],\"rule\":\"title: Change Outlook Security Setting in Registry\\nid: c3cefdf4-6703-4e1c-bad8-bf422fc5015a\\n\"}}]}}"
+
+    it "decodes the documented pre-packaged search fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SARulesSearchResponse
+      OS3A.saRulesSearchResponseTook decoded `shouldBe` 3
+      OS3A.saRulesSearchResponseTimedOut decoded `shouldBe` False
+      OS3A.saRulesShardsTotal (OS3A.saRulesSearchResponseShards decoded) `shouldBe` 1
+      OS3A.saRulesShardsSuccessful (OS3A.saRulesSearchResponseShards decoded) `shouldBe` 1
+      OS3A.saRulesTotalValue (OS3A.saRulesSearchResponseTotal decoded) `shouldBe` 1580
+      OS3A.saRulesTotalRelation (OS3A.saRulesSearchResponseTotal decoded)
+        `shouldBe` OS3A.SARulesTotalRelationEq
+      OS3A.saRulesSearchResponseMaxScore decoded `shouldBe` Just 0.25863406
+      length (OS3A.saRulesSearchResponseHits decoded) `shouldBe` 1
+      let hit = head (OS3A.saRulesSearchResponseHits decoded)
+      OS3A.saRuleHitId hit `shouldBe` "6KFv1IMBdLpXWBiBelZg"
+      OS3A.saRuleHitIndex hit `shouldBe` Just ".opensearch-pre-packaged-rules-config"
+      let rule = OS3A.saRuleHitSource hit
+      OS3A.saRuleCategory rule `shouldBe` Just "windows"
+      OS3A.saRuleTitle rule `shouldBe` Just "Change Outlook Security Setting in Registry"
+      OS3A.saRuleLevel rule `shouldBe` Just "medium"
+      OS3A.saRuleAuthor rule `shouldBe` Just "frack113"
+      length (OS3A.saRuleTags rule) `shouldBe` 1
+      length (OS3A.saRuleReferences rule) `shouldBe` 1
+      length (OS3A.saRuleQueries rule) `shouldBe` 1
+
+    it "saRulesSearchResponseRules projects the SARule list out" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SARulesSearchResponse
+      let rules = OS3A.saRulesSearchResponseRules decoded
+      length rules `shouldBe` 1
+      OS3A.saRuleTitle (head rules) `shouldBe` Just "Change Outlook Security Setting in Registry"
+
+  describe "SARulesSearchResponse decoding (custom fixture)" $ do
+    -- Verbatim from the OS docs search custom rules response example.
+    let fixture =
+          LBS.pack
+            "{\"took\":1,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":0.2876821,\"hits\":[{\"_index\":\".opensearch-custom-rules-config\",\"_id\":\"ZaFv1IMBdLpXWBiBa1XI\",\"_version\":2,\"_seq_no\":1,\"_primary_term\":1,\"_score\":0.2876821,\"_source\":{\"category\":\"windows\",\"title\":\"Moriya Rooskit\",\"log_source\":\"\",\"description\":\"Detects the use of Moriya rootkit\",\"references\":[{\"value\":\"https://securelist.com/operation-tunnelsnake-and-moriya-rootkit/101831\"}],\"tags\":[{\"value\":\"attack.persistence\"}],\"level\":\"critical\",\"false_positives\":[{\"value\":\"Unknown\"}],\"author\":\"Bhabesh Raj\",\"status\":\"experimental\",\"last_update_time\":\"2021-05-06T00:00:00.000Z\",\"queries\":[{\"value\":\"Provider_Name: \\\"Service Control Manager\\\"\"}],\"rule\":\"title: Moriya Rooskit\\nid: 25b9c01c-350d-4b95-bed1-836d04a4f324\\n\"}}]}}"
+
+    it "decodes the documented custom search fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SARulesSearchResponse
+      OS3A.saRulesTotalValue (OS3A.saRulesSearchResponseTotal decoded) `shouldBe` 1
+      let rule = OS3A.saRuleHitSource (head (OS3A.saRulesSearchResponseHits decoded))
+      OS3A.saRuleTitle rule `shouldBe` Just "Moriya Rooskit"
+      OS3A.saRuleLevel rule `shouldBe` Just "critical"
+      OS3A.saRuleLogSource rule `shouldBe` Just ""
+      length (OS3A.saRuleFalsePositives rule) `shouldBe` 1
+
+  describe "SARulesQuery rendering" $ do
+    it "defaultSARulesQuery renders to empty object" $ do
+      encode OS3A.defaultSARulesQuery `shouldBe` "{}"
+
+    it "non-default fields are rendered" $ do
+      let q =
+            OS3A.SARulesQuery
+              { OS3A.saRulesQueryFrom = Just 0,
+                OS3A.saRulesQuerySize = Just 20,
+                OS3A.saRulesQueryQuery = Nothing
+              }
+      LBS.unpack (encode q) `shouldContain` "\"from\""
+      LBS.unpack (encode q) `shouldContain` "\"size\""
+
+  -- =========================================================== --
+  -- Live round-trip: gated on OpenSearch backends only.          --
+  -- SKIPPED with pendingWith because the CI docker-compose runs  --
+  -- Elasticsearch clusters only; the Security Analytics plugin   --
+  -- is OpenSearch-specific and not available in CI.              --
+  -- =========================================================== --
+  describe "live round-trip" $
+    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
+      it "createSADetector -> getSADetector -> searchSAPrePackagedRules round-trips against a live OS cluster" $
+        pendingWith $
+          "The CI docker-compose runs Elasticsearch clusters only; the \
+          \Security Analytics plugin is OpenSearch-specific and is not \
+          \available in CI. Re-enable once a live OpenSearch cluster with \
+          \the security-analytics plugin is wired into the test fixtures \
+          \(same deferral pattern as Test.AlertingSpec / Test.KnnWarmupSpec \
+          \/ Test.IsmSpec)."
+
+-- ---------------------------------------------------------------- --
+-- Sample fixtures (structurally identical across OS1/OS2/OS3;      --
+-- nominally distinct types, so one per backend).                  --
+-- ---------------------------------------------------------------- --
+
+os3SampleDetector :: OS3A.SADetector
+os3SampleDetector =
+  OS3A.SADetector
+    { OS3A.saDetectorName = "test-detector",
+      OS3A.saDetectorType = OS3A.SADetectorTypeWindows,
+      OS3A.saDetectorKind = Just "detector",
+      OS3A.saDetectorEnabled = Just True,
+      OS3A.saDetectorSchedule =
+        OS3A.PeriodSASchedule (OS3A.SASchedulePeriod 1 "MINUTES"),
+      OS3A.saDetectorInputs =
+        [ OS3A.SADetectorInput
+            { OS3A.saDetectorInputDescription = Just "windows detector for security analytics",
+              OS3A.saDetectorInputIndices = ["windows"],
+              OS3A.saDetectorInputCustomRules = [],
+              OS3A.saDetectorInputPrePackagedRules =
+                [OS3A.SARuleReference "06724a9a-52fc-11ed-bdc3-0242ac120002"],
+              OS3A.saDetectorInputOther = Null
+            }
+        ],
+      OS3A.saDetectorTriggers =
+        [ OS3A.SATrigger
+            { OS3A.saTriggerId = Just "test-trigger-id",
+              OS3A.saTriggerName = "test-trigger",
+              OS3A.saTriggerSeverity = "1",
+              OS3A.saTriggerIds = [],
+              OS3A.saTriggerTypes = [],
+              OS3A.saTriggerTags = ["attack.defense_evasion"],
+              OS3A.saTriggerSevLevels = [],
+              OS3A.saTriggerActions = [],
+              OS3A.saTriggerOther = Null
+            }
+        ],
+      OS3A.saDetectorOther = Null
+    }
+
+os1SampleDetector :: OS1A.SADetector
+os1SampleDetector =
+  OS1A.SADetector
+    { OS1A.saDetectorName = "test-detector",
+      OS1A.saDetectorType = OS1A.SADetectorTypeWindows,
+      OS1A.saDetectorKind = Just "detector",
+      OS1A.saDetectorEnabled = Just True,
+      OS1A.saDetectorSchedule =
+        OS1A.PeriodSASchedule (OS1A.SASchedulePeriod 1 "MINUTES"),
+      OS1A.saDetectorInputs =
+        [ OS1A.SADetectorInput
+            { OS1A.saDetectorInputDescription = Just "windows detector for security analytics",
+              OS1A.saDetectorInputIndices = ["windows"],
+              OS1A.saDetectorInputCustomRules = [],
+              OS1A.saDetectorInputPrePackagedRules =
+                [OS1A.SARuleReference "06724a9a-52fc-11ed-bdc3-0242ac120002"],
+              OS1A.saDetectorInputOther = Null
+            }
+        ],
+      OS1A.saDetectorTriggers =
+        [ OS1A.SATrigger
+            { OS1A.saTriggerId = Just "test-trigger-id",
+              OS1A.saTriggerName = "test-trigger",
+              OS1A.saTriggerSeverity = "1",
+              OS1A.saTriggerIds = [],
+              OS1A.saTriggerTypes = [],
+              OS1A.saTriggerTags = ["attack.defense_evasion"],
+              OS1A.saTriggerSevLevels = [],
+              OS1A.saTriggerActions = [],
+              OS1A.saTriggerOther = Null
+            }
+        ],
+      OS1A.saDetectorOther = Null
+    }
+
+os2SampleDetector :: OS2A.SADetector
+os2SampleDetector =
+  OS2A.SADetector
+    { OS2A.saDetectorName = "test-detector",
+      OS2A.saDetectorType = OS2A.SADetectorTypeWindows,
+      OS2A.saDetectorKind = Just "detector",
+      OS2A.saDetectorEnabled = Just True,
+      OS2A.saDetectorSchedule =
+        OS2A.PeriodSASchedule (OS2A.SASchedulePeriod 1 "MINUTES"),
+      OS2A.saDetectorInputs =
+        [ OS2A.SADetectorInput
+            { OS2A.saDetectorInputDescription = Just "windows detector for security analytics",
+              OS2A.saDetectorInputIndices = ["windows"],
+              OS2A.saDetectorInputCustomRules = [],
+              OS2A.saDetectorInputPrePackagedRules =
+                [OS2A.SARuleReference "06724a9a-52fc-11ed-bdc3-0242ac120002"],
+              OS2A.saDetectorInputOther = Null
+            }
+        ],
+      OS2A.saDetectorTriggers =
+        [ OS2A.SATrigger
+            { OS2A.saTriggerId = Just "test-trigger-id",
+              OS2A.saTriggerName = "test-trigger",
+              OS2A.saTriggerSeverity = "1",
+              OS2A.saTriggerIds = [],
+              OS2A.saTriggerTypes = [],
+              OS2A.saTriggerTags = ["attack.defense_evasion"],
+              OS2A.saTriggerSevLevels = [],
+              OS2A.saTriggerActions = [],
+              OS2A.saTriggerOther = Null
+            }
+        ],
+      OS2A.saDetectorOther = Null
+    }
+
+-- | Helper assertion: the given wire string decodes to the expected
+-- 'SADetectorType'.
+decodesDetectorTypeTo :: Text -> OS3A.SADetectorType -> Expectation
+decodesDetectorTypeTo wire expected =
+  decode (encode wire) `shouldBe` Just expected

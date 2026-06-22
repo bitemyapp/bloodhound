@@ -39,6 +39,10 @@ module Database.Bloodhound.OpenSearch1.Requests
     getMonitor,
     updateMonitor,
     deleteMonitor,
+    createSADetector,
+    getSADetector,
+    searchSAPrePackagedRules,
+    searchSACustomRules,
   )
 where
 
@@ -708,3 +712,112 @@ deleteMonitor ::
   BHRequest StatusDependant DeleteMonitorResponse
 deleteMonitor (MonitorId mid) =
   delete (mkEndpoint ["_plugins", "_alerting", "monitors", mid])
+
+-- =========================================================================
+-- Security Analytics plugin
+-- =========================================================================
+
+-- | 'createSADetector' creates a Security Analytics detector
+-- (@POST /_plugins/_security_analytics/detectors@). The body is the
+-- encoded 'SADetector'; the response is the 'SADetectorResponse'
+-- wrapper carrying the server-assigned @_id@, @_version@, and the
+-- persisted detector document (with server-injected @last_update_time@
+-- and @enabled_time@).
+--
+-- Surfaced as 'StatusDependant' so a 4xx\/5xx (invalid detector body,
+-- plugin not installed, RBAC denial) raises a structured 'EsError'
+-- rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#create-detector-api>.
+createSADetector ::
+  SADetector ->
+  BHRequest StatusDependant SADetectorResponse
+createSADetector detector =
+  post (mkEndpoint ["_plugins", "_security_analytics", "detectors"]) (encode detector)
+
+-- | 'getSADetector' fetches a single detector by id via
+-- @GET /_plugins/_security_analytics/detectors/{detector_id}@. The
+-- endpoint returns the 'SADetectorResponse' wrapper on the wire
+-- (@{_id,_version, detector:{...}}@); the wrapper is decoded and the
+-- 'SADetector' is projected out so the public type matches the bead
+-- acceptance (@m 'SADetector'@). Callers needing the indexing
+-- metadata can build the underlying request directly.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#get-detector-api>.
+getSADetector ::
+  DetectorId ->
+  BHRequest StatusDependant SADetector
+getSADetector (DetectorId did) =
+  saDetectorResponseDetector <$> get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_security_analytics", "detectors", did]
+
+-- | 'searchSAPrePackagedRules' searches the pre-packaged Sigma rules
+-- index (@POST /_plugins/_security_analytics/rules/_search?pre_packaged=true@)
+-- via the Security Analytics plugin. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST that returns the first page of all
+-- pre-packaged rules; pass @'Just' query@ to paginate (@from@\/@size@)
+-- or filter by category, tag, level, ... using the standard OpenSearch
+-- query DSL carried opaquely in 'saRulesQueryQuery'.
+--
+-- Returns the full search envelope 'SARulesSearchResponse' so callers
+-- can drive pagination and inspect @_shards@ health; use
+-- 'saRulesSearchResponseRules' to project out just the @['SARule']@
+-- list.
+--
+-- /Deviation from the bead acceptance/ (bloodhound-04f.6.11.3): the
+-- bead names a @GET /_plugins/_security_analytics/rules@ endpoint
+-- that does not exist on the server. Rule retrieval is via the
+-- search endpoints; this function and 'searchSACustomRules' are
+-- shipped instead of the bead's @getSARules :: m [SARule]@, mirroring
+-- the bloodhound-04f.6.7.4 'deleteMonitor' precedent (bead
+-- acceptance typed as a simpler shape than the real wire). See the
+-- changelog entry for bloodhound-04f.6.11.3 for the full rationale.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#search-pre-packaged-rules>.
+searchSAPrePackagedRules ::
+  Maybe SARulesQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SARulesSearchResponse)
+searchSAPrePackagedRules = searchSARules True
+
+-- | 'searchSACustomRules' searches the custom Sigma rules index
+-- (@POST /_plugins/_security_analytics/rules/_search?pre_packaged=false@).
+-- Otherwise identical in shape and semantics to
+-- 'searchSAPrePackagedRules'; see that function's Haddock for the
+-- query-body handling and the bead-acceptance deviation note.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#search-custom-rules>.
+searchSACustomRules ::
+  Maybe SARulesQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SARulesSearchResponse)
+searchSACustomRules = searchSARules False
+
+-- | Shared body of 'searchSAPrePackagedRules' and 'searchSACustomRules':
+-- POSTs the (possibly-empty) query body to the rules search endpoint
+-- with the @pre_packaged@ query flag set accordingly.
+searchSARules ::
+  Bool ->
+  Maybe SARulesQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SARulesSearchResponse)
+searchSARules prePackaged mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_security_analytics", "rules", "_search"]
+    endpoint =
+      withQueries
+        baseEndpoint
+        [ ("pre_packaged", Just (if prePackaged then "true" else "false"))
+        ]
+    body = encode (maybe defaultSARulesQuery id mQuery)
