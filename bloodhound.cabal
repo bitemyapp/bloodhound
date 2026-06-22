@@ -132,12 +132,14 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats
+       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
        Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
        Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
@@ -147,6 +149,7 @@ library
        Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
        Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
        Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
@@ -203,6 +206,7 @@ test-suite bloodhound-tests
   main-is: Spec.hs
   other-modules:
       Test.AggregationSpec
+      Test.AlertingSpec
       Test.AnalyzeSpec
       Test.AsyncSearchSpec
       Test.BulkAPISpec

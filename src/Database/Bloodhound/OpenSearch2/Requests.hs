@@ -49,6 +49,10 @@ module Database.Bloodhound.OpenSearch2.Requests
     getNotificationConfigsWith,
     getNotificationChannels,
     getNotificationChannelsWith,
+    createMonitor,
+    getMonitor,
+    updateMonitor,
+    deleteMonitor,
   )
 where
 
@@ -895,3 +899,93 @@ getNotificationChannelsWith opts =
     endpoint =
       mkEndpoint ["_plugins", "_notifications", "channels"]
         `withQueries` notificationListOptionsParams opts
+
+-- =========================================================================
+-- Alerting plugin
+-- =========================================================================
+
+-- | 'createMonitor' creates an alerting monitor via the Alerting plugin
+-- (@POST /_plugins/_alerting/monitors@). The body is the encoded
+-- 'Monitor'; the response is the 'MonitorResponse' wrapper carrying the
+-- server-assigned @_id@, @_version@, @_seq_no@, @_primary_term@, and the
+-- persisted monitor document.
+--
+-- Surfaced as 'StatusDependant' so a 4xx\/5xx (invalid monitor body,
+-- plugin not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-monitor>.
+createMonitor ::
+  Monitor ->
+  BHRequest StatusDependant MonitorResponse
+createMonitor monitor =
+  post (mkEndpoint ["_plugins", "_alerting", "monitors"]) (encode monitor)
+
+-- | 'getMonitor' fetches a single monitor by id via
+-- @GET /_plugins/_alerting/monitors/{monitor_id}@. The endpoint returns
+-- the 'MonitorResponse' wrapper on the wire
+-- (@{_id,_version,_seq_no,_primary_term, monitor:{...}}@); the wrapper
+-- is decoded and the 'Monitor' is projected out so the public type
+-- matches the bead acceptance (@m 'Monitor'@). Callers needing the
+-- indexing metadata can build the underlying request directly.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing monitor id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-monitor>.
+getMonitor ::
+  MonitorId ->
+  BHRequest StatusDependant Monitor
+getMonitor (MonitorId mid) =
+  monitorResponseMonitor <$> get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "monitors", mid]
+
+-- | 'updateMonitor' replaces a monitor via
+-- @PUT /_plugins/_alerting/monitors/{monitor_id}@. The body is the
+-- encoded 'Monitor'; the response is the same 'MonitorResponse' wrapper
+-- as 'createMonitor' (with the incremented @_version@ and @_seq_no@).
+--
+-- The OpenSearch docs describe optional @?if_seq_no=&if_primary_term=@
+-- query parameters for optimistic concurrency; this bead exposes the
+-- simple unparameterised form matching the bead acceptance. A future
+-- @updateMonitorWith@ variant can forward those parameters (mirroring
+-- the @foo@\/@fooWith@ convention used by e.g. 'catAllocationWith').
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing monitor id (or a
+-- 409 on a sequence-number mismatch, if the server enforces one)
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-monitor>.
+updateMonitor ::
+  MonitorId ->
+  Monitor ->
+  BHRequest StatusDependant MonitorResponse
+updateMonitor (MonitorId mid) monitor =
+  put (mkEndpoint ["_plugins", "_alerting", "monitors", mid]) (encode monitor)
+
+-- | 'deleteMonitor' deletes a monitor by id via
+-- @DELETE /_plugins/_alerting/monitors/{monitor_id}@.
+--
+-- The return type 'DeleteMonitorResponse' deviates from the bead's
+-- @m 'Acknowledged'@ acceptance: the OpenSearch alerting delete
+-- endpoint returns the standard Elasticsearch delete-document response
+-- (bare, with a @_shards@ report, NO @acknowledged@ key), so an
+-- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime.
+-- The deviation mirrors the bloodhound-04f.3.13 rethrottle precedent
+-- (bead acceptance typed as @Acknowledged@ but the wire was different).
+-- See the Haddock on 'DeleteMonitorResponse' for the wire shape.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing monitor id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-monitor>.
+deleteMonitor ::
+  MonitorId ->
+  BHRequest StatusDependant DeleteMonitorResponse
+deleteMonitor (MonitorId mid) =
+  delete (mkEndpoint ["_plugins", "_alerting", "monitors", mid])

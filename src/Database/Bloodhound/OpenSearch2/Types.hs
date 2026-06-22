@@ -99,6 +99,7 @@ module Database.Bloodhound.OpenSearch2.Types
 where
 
 import Database.Bloodhound.Common.Types as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel as Reexport

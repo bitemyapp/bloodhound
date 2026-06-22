@@ -34,6 +34,10 @@ module Database.Bloodhound.OpenSearch1.Client
     pplQuery,
     explainPPL,
     getSQLStats,
+    createMonitor,
+    getMonitor,
+    updateMonitor,
+    deleteMonitor,
   )
 where
 
@@ -420,3 +424,42 @@ getSQLStats ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   m (ParsedEsResponse SQLPluginStats)
 getSQLStats = performBHRequest Requests.getSQLStats
+
+-- =========================================================================
+-- Alerting plugin
+-- =========================================================================
+
+-- | 'createMonitor' creates an alerting monitor. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.createMonitor' for the
+-- underlying request and the wire-shape details.
+createMonitor ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Monitor ->
+  m MonitorResponse
+createMonitor monitor = performBHRequest $ Requests.createMonitor monitor
+
+-- | 'getMonitor' fetches a monitor by id. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getMonitor'.
+getMonitor ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MonitorId ->
+  m Monitor
+getMonitor monitorId = performBHRequest $ Requests.getMonitor monitorId
+
+-- | 'updateMonitor' replaces a monitor. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.updateMonitor'.
+updateMonitor ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MonitorId ->
+  Monitor ->
+  m MonitorResponse
+updateMonitor monitorId monitor = performBHRequest $ Requests.updateMonitor monitorId monitor
+
+-- | 'deleteMonitor' deletes a monitor by id. Returns the bare
+-- Elasticsearch delete-document response (see 'DeleteMonitorResponse' for
+-- why this deviates from @m 'Acknowledged'@).
+deleteMonitor ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MonitorId ->
+  m DeleteMonitorResponse
+deleteMonitor monitorId = performBHRequest $ Requests.deleteMonitor monitorId
