@@ -3,10 +3,12 @@
 
 module Test.KnnWarmupSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
 import Database.Bloodhound.Client.Cluster (BackendType (..))
+import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
+import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import TestsUtils.Common
 import TestsUtils.Import
@@ -16,10 +18,11 @@ import Prelude
 -- (@GET /_plugins/_knn/warmup\/{index}@) across OpenSearch 1, 2, and 3.
 -- These mirror 'Test.NeuralWarmupSpec's shape tests but assert the
 -- @\/_plugins\/_knn\/warmup@ path, the GET method, the absent body,
--- and cross-backend parity. JSON decoding of the shared
--- 'Acknowledged' response is re-verified here on the warmup response
--- shape (@{"acknowledged": true}@) so a regression in the pre-existing
--- instance is caught in this spec too.
+-- and cross-backend parity. JSON decoding of the shared 'ShardsResult'
+-- response is re-verified here on the warmup response shape
+-- (@{\"_shards\":{\"total\":...,\"successful\":...,\"failed\":...}}@,
+-- live-verified against OS 2.19.5 \/ 3.7.0) so a regression in the
+-- pre-existing instance is caught in this spec too.
 spec :: Spec
 spec = describe "k-NN Warmup API" $ do
   describe "warmupKnnIndex endpoint shape (OpenSearch 3)" $ do
@@ -114,46 +117,65 @@ spec = describe "k-NN Warmup API" $ do
       b2 `shouldBe` Nothing
       b3 `shouldBe` Nothing
 
-  describe "Acknowledged response decoding" $ do
-    it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
-      let Just decoded = decode "{\"acknowledged\": true}" :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` True
+  describe "ShardsResult response decoding" $ do
+    -- Pure unit tests (no OS round-trip): lock the 'FromJSON ShardsResult'
+    -- decoder against the actual wire shape returned by
+    -- @GET /_plugins/_knn/warmup\/{index}@. Live OS 2.19.5 \/ 3.7.0
+    -- confirmed the response is the @_shards@ envelope (matching
+    -- @flushIndex@ \/ @refreshIndex@ \/ @clearIndexCache@), not the
+    -- @{\"acknowledged\":true}@ envelope the previous 'Acknowledged'
+    -- return type assumed.
+    it "decodes {\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}} into ShardsResult" $ do
+      let payload = "{\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}}"
+          Just decoded = decode payload :: Maybe ShardsResult
+      decoded `shouldBe` ShardsResult (ShardResult 2 1 0 0)
 
-    it "decodes {\"acknowledged\": false} as Acknowledged False" $ do
-      let Just decoded = decode "{\"acknowledged\": false}" :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` False
+    it "rejects a payload missing the _shards envelope" $ do
+      let payload = "{\"acknowledged\":true}"
+          decoded = decode payload :: Maybe ShardsResult
+      decoded `shouldBe` Nothing
 
-    it "round-trips a known warmup response through the decoder" $ do
-      let original = LBS.pack "{\"acknowledged\":true}"
-          Just decoded = decode original :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` True
+    it "round-trips a captured live warmup response through the decoder" $ do
+      let original = "{\"_shards\":{\"total\":2,\"successful\":1,\"failed\":0}}"
+          Just decoded = decode original :: Maybe ShardsResult
+      shardTotal (srShards decoded) `shouldBe` 2
 
   -- ---------------------------------------------------------------- --
-  -- Live round-trip: gated on OpenSearch backends only (the k-NN      --
-  -- plugin is OS-specific). Still SKIPPED with explicit pendingWith   --
-  -- because live OS 2.19.5 / 3.7.0 reveal ONE remaining library       --
-  -- bug outside this bead's scope:                                   --
+  -- Live round-trip: gated per-OS with os{n}OnlyIT (the               --
+  -- 'Test.MLModelSpec' pattern). The k-NN Warmup API exists on        --
+  -- OS 1, 2, and 3, so all three backends are exercised.              --
   --                                                                    --
-  --   Wrong response type: the endpoint returns                       --
-  --   @{"_shards":{"total":2,"successful":1,"failed":0}}@ — a         --
-  --   shard report, NOT the @{"acknowledged":true}@ envelope          --
-  --   (nor an empty body). The library's 'Acknowledged' return        --
-  --   type is wrong for this endpoint.                                --
-  --                                                                    --
-  -- The HTTP method was previously also wrong (POST instead of        --
-  -- GET, server returned 405); that is fixed by this bead             --
-  -- (bloodhound-04f.6.2.9). The return-type fix is tracked in         --
-  -- bloodhound-04f.6.2.7. Re-enable the live round-trip once the      --
-  -- return type is corrected.                                         --
+  -- Wire shape live-verified against OS 2.19.5 (port 9204) and OS     --
+  -- 3.7.0 (port 9205) in bead bloodhound-vvj: the response is         --
+  -- @{"_shards":{"total":2,"successful":1,"failed":0}}@ — the         --
+  -- @_shards@ envelope, decoded into 'ShardsResult'. The HTTP         --
+  -- method (POST vs GET) was previously wrong and fixed in            --
+  -- bloodhound-04f.6.2.9.                                             --
   -- ---------------------------------------------------------------- --
-  describe "warmupKnnIndex live round-trip" $
-    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "returns Acknowledged True on a freshly-created knn index" $
-        pendingWith $
-          "Live OS 2.19.5 / 3.7.0 reveal a remaining library bug "
-            <> "outside this bead's scope: even with the now-fixed GET "
-            <> "method, the endpoint returns {\"_shards\":{...}} — a "
-            <> "shard report, not {\"acknowledged\":true}. The "
-            <> "library's 'Acknowledged' return type is wrong for "
-            <> "this endpoint. Re-enable once the return-type bug is "
-            <> "fixed (tracked in bloodhound-04f.6.2.7)."
+  describe "warmupKnnIndex live round-trip" $ do
+    os1It <- runIO os1OnlyIT
+    os2It <- runIO os2OnlyIT
+    os3It <- runIO os3OnlyIT
+
+    let assertShards :: ShardsResult -> IO ()
+        assertShards (ShardsResult sr) = do
+          shardTotal sr `shouldSatisfy` (>= 1)
+          shardsFailed sr `shouldBe` 0
+
+    os1It "OS1: returns a ShardsResult with at least one shard and no failures" $
+      withTestEnv $ do
+        _ <- tryEsError resetOsKnnIndex
+        result <- OS1.Client.warmupKnnIndex osKnnTestIndex
+        liftIO $ assertShards result
+
+    os2It "OS2: returns a ShardsResult with at least one shard and no failures" $
+      withTestEnv $ do
+        _ <- tryEsError resetOsKnnIndex
+        result <- OS2.Client.warmupKnnIndex osKnnTestIndex
+        liftIO $ assertShards result
+
+    os3It "OS3: returns a ShardsResult with at least one shard and no failures" $
+      withTestEnv $ do
+        _ <- tryEsError resetOsKnnIndex
+        result <- OS3.Client.warmupKnnIndex osKnnTestIndex
+        liftIO $ assertShards result

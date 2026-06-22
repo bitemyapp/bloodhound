@@ -476,17 +476,24 @@ predict algo modelId body =
 -- backing the supplied index into native memory on the data nodes so the
 -- first neural query against the index does not pay the model-load
 -- latency. The request body is an empty JSON object (@{}@); the response
--- is a bare 'Acknowledged' on success.
+-- is a 'ShardsResult' (@{\"_shards\":{...}}@ envelope) reporting how many
+-- shards scheduled the load.
 --
--- The warmup is asynchronous: the ack is returned as soon as the load is
--- scheduled, not when it completes. OpenSearch 2.x does not expose a
--- neural-stats endpoint, so progress must be observed out-of-band.
+-- Wire shape inferred from the sibling k-NN warmup and clear-cache APIs,
+-- which both return @{\"_shards\":{...}}@ against live OS 2.19.5 \/ 3.7.0;
+-- live verification against a neural-sparse index is pending (see bead
+-- bloodhound-04f.6.2.7).
+--
+-- The warmup is asynchronous: the response is returned as soon as the
+-- load is scheduled, not when it completes. OpenSearch 2.x does not
+-- expose a neural-stats endpoint, so progress must be observed
+-- out-of-band.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 warmupNeuralIndex ::
   IndexName ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusIndependant ShardsResult
 warmupNeuralIndex indexName =
   post endpoint (encode (object []))
   where
@@ -496,14 +503,20 @@ warmupNeuralIndex indexName =
 -- (@POST /_plugins/_neural/clear_cache/{index}@). Drops the neural
 -- search cache entries that the plugin maintains for the supplied index,
 -- freeing the associated native-memory reservations. The request body is
--- an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
--- success.
+-- an empty JSON object (@{}@); the response is a 'ShardsResult'
+-- (@{\"_shards\":{...}}@ envelope) reporting how many shards were
+-- cleared.
+--
+-- Wire shape inferred from the sibling k-NN clear-cache API, which
+-- returns @{\"_shards\":{...}}@ against live OS 2.19.5 \/ 3.7.0; live
+-- verification against a neural-sparse index is pending (see bead
+-- bloodhound-04f.6.2.7).
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 clearNeuralCache ::
   IndexName ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusIndependant ShardsResult
 clearNeuralCache indexName =
   post endpoint (encode (object []))
   where
@@ -517,17 +530,18 @@ clearNeuralCache indexName =
 -- (@GET /_plugins/_knn/warmup/{index}@). Loads the k-NN native library
 -- indices for the supplied index into memory on the data nodes so the
 -- first k-NN search against the index does not pay the native-engine
--- load latency. The request carries no body; the response is a bare
--- 'Acknowledged' on success.
+-- load latency. The request carries no body; the response is a
+-- 'ShardsResult' (@{\"_shards\":{...}}@ envelope) reporting how many
+-- shards scheduled the load.
 --
--- The warmup is asynchronous: the ack is returned as soon as the load
--- is scheduled, not when it completes.
+-- The warmup is asynchronous: the response is returned as soon as the
+-- load is scheduled, not when it completes.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
 warmupKnnIndex ::
   IndexName ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusIndependant ShardsResult
 warmupKnnIndex indexName =
   get endpoint
   where
@@ -539,22 +553,15 @@ warmupKnnIndex indexName =
 -- maintain for the supplied index, freeing the associated native-memory
 -- reservations. This API has no effect on @lucene@ indexes — their graph
 -- lives in the Lucene heap and is not cleared here. The request body is
--- an empty JSON object (@{}@); the response is a bare 'Acknowledged' on
--- success.
---
--- The 'Acknowledged' response type mirrors the sibling 'warmupKnnIndex'
--- and 'clearNeuralCache' endpoints, which share the same wire shape and
--- are tracked together for live-cluster verification in bead
--- bloodhound-04f.6.2.7. (The OS k-NN API docs page shows a generic
--- @_shards@ response example for this route, but the same page also
--- mislabels the warmup method as GET rather than POST, so its response
--- samples are treated as unreliable here.)
+-- an empty JSON object (@{}@); the response is a 'ShardsResult'
+-- (@{\"_shards\":{...}}@ envelope) reporting how many shards were
+-- cleared.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
 clearKnnCache ::
   IndexName ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusIndependant ShardsResult
 clearKnnCache indexName =
   post endpoint (encode (object []))
   where

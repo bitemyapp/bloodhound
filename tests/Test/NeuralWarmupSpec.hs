@@ -3,7 +3,6 @@
 
 module Test.NeuralWarmupSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
@@ -17,9 +16,12 @@ import Prelude
 -- These mirror 'Test.OSAsyncSearchSpec's shape tests but assert the
 -- @\/_plugins\/_neural\/warmup@ path, the POST method, the empty-object
 -- body, and cross-backend parity. JSON decoding of the shared
--- 'Acknowledged' response is re-verified here on the warmup response
--- shape (@{"acknowledged": true}@) so a regression in the pre-existing
--- instance is caught in this spec too.
+-- 'ShardsResult' response is re-verified here on the warmup response
+-- shape (@{\"_shards\":{...}}@). The wire shape for the neural warmup
+-- API is inferred from the sibling k-NN warmup API (live-verified
+-- against OS 2.19.5 \/ 3.7.0 in bead bloodhound-vvj); live confirmation
+-- against a neural-sparse index is still pending (see bead
+-- bloodhound-04f.6.2.7).
 spec :: Spec
 spec = describe "Neural Warmup API" $ do
   describe "warmupNeuralIndex endpoint shape (OpenSearch 3)" $ do
@@ -113,25 +115,30 @@ spec = describe "Neural Warmup API" $ do
       b1 `shouldBe` b2
       b2 `shouldBe` b3
 
-  describe "Acknowledged response decoding" $ do
-    it "decodes {\"acknowledged\": true} as Acknowledged True" $ do
-      let Just decoded = decode "{\"acknowledged\": true}" :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` True
+  describe "ShardsResult response decoding" $ do
+    -- Pure unit tests (no OS round-trip): lock the 'FromJSON ShardsResult'
+    -- decoder against the wire shape inferred for
+    -- @POST /_plugins/_neural/warmup\/{index}@. The sibling k-NN warmup
+    -- API returns the @_shards@ envelope against live OS 2.19.5 \/ 3.7.0,
+    -- so by analogy 'warmupNeuralIndex' is typed as 'ShardsResult'. Live
+    -- confirmation against a neural-sparse index is still pending (see
+    -- bead bloodhound-04f.6.2.7); these tests pin the assumed shape so
+    -- any future change has to update them.
+    it "decodes {\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}} into ShardsResult" $ do
+      let payload = "{\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}}"
+          Just decoded = decode payload :: Maybe ShardsResult
+      decoded `shouldBe` ShardsResult (ShardResult 2 1 0 0)
 
-    it "decodes {\"acknowledged\": false} as Acknowledged False" $ do
-      let Just decoded = decode "{\"acknowledged\": false}" :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` False
-
-    it "round-trips a known warmup response through the decoder" $ do
-      let original = LBS.pack "{\"acknowledged\":true}"
-          Just decoded = decode original :: Maybe Acknowledged
-      isAcknowledged decoded `shouldBe` True
+    it "rejects a payload missing the _shards envelope" $ do
+      let payload = "{\"acknowledged\":true}"
+          decoded = decode payload :: Maybe ShardsResult
+      decoded `shouldBe` Nothing
 
   -- ---------------------------------------------------------------- --
   -- Live round-trip: gated on OpenSearch backends only (the Neural    --
-  -- Search plugin is OS-specific). SKIPPED with explicit pendingWith  --
-  -- because live OS 2.19.5 / 3.7.0 reveal a separate library bug      --
-  -- outside this bead's scope:                                        --
+  -- Search plugin is OS-specific). Still SKIPPED with explicit        --
+  -- pendingWith because the wire shape cannot be captured against     --
+  -- the existing 'osKnnTestIndex' fixture:                            --
   --                                                                    --
   -- The endpoint exists, but live OS rejects POST against a knn-      --
   -- vector index with @Request rejected. Indices [...] don't          --
@@ -142,24 +149,22 @@ spec = describe "Neural Warmup API" $ do
   -- fixtures don't model a neural-sparse index, so the live           --
   -- round-trip can't be exercised without new fixtures.               --
   --                                                                    --
-  -- Note also: the response shape is likely @{\"_shards\":{...}}@     --
-  -- (matching the sibling k-NN warmup API), not                      --
-  -- @{\"acknowledged\":true}@ — so 'Acknowledged' is the wrong        --
-  -- return type here too. Both issues are out of scope for this       --
-  -- bead's empty-body-2xx fix.                                        --
+  -- The return type has nevertheless been switched from               --
+  -- 'Acknowledged' to 'ShardsResult' by analogy with the sibling      --
+  -- k-NN warmup API (live-verified to return @{\"_shards\":{...}}@).  --
+  -- Live confirmation of the neural wire shape is pending new         --
+  -- fixtures (tracked in bead bloodhound-04f.6.2.7).                  --
   -- ---------------------------------------------------------------- --
   describe "warmupNeuralIndex live round-trip" $
     backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "returns Acknowledged True on a freshly-created index" $
+      it "returns ShardsResult against a freshly-created neural-sparse index" $
         pendingWith $
           "Live OS 2.19.5 / 3.7.0 reject POST /_plugins/_neural/"
             <> "warmup/{index} with HTTP 400 'Request rejected. "
             <> "Indices [...] don't support neural_sparse_warmup_"
             <> "action operation.' The endpoint requires a neural-"
             <> "sparse index, not the knn_vector index the test "
-            <> "fixtures create. The response shape is also likely "
-            <> "{\"_shards\":{...}} rather than {\"acknowledged\":"
-            <> "true}. Both issues are separate library bugs outside "
-            <> "this bead's scope; the empty-body-2xx fix doesn't "
-            <> "apply. Re-enable once test fixtures + return type are "
-            <> "fixed in a follow-up bead."
+            <> "fixtures create. The return type is now ShardsResult "
+            <> "(inferred from the sibling k-NN warmup API); live "
+            <> "confirmation of the wire shape is pending new neural-"
+            <> "sparse fixtures (tracked in bloodhound-04f.6.2.7)."
