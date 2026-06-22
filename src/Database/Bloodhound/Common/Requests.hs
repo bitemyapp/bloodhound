@@ -68,6 +68,8 @@ module Database.Bloodhound.Common.Requests
     catTemplatesWith,
     catThreadPool,
     catThreadPoolWith,
+    catFielddata,
+    catFielddataWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2323,6 +2325,44 @@ catThreadPoolWith mPool opts =
     path = case mPool of
       Nothing -> ["_cat", "thread_pool"]
       Just name -> ["_cat", "thread_pool", unIndexName name]
+
+-- | 'catFielddata' lists the amount of heap memory currently used by
+-- the field data cache, per field per node, via
+-- @GET /_cat\/fielddata?format=json@. Equivalent to
+-- @'catFielddataWith' 'Nothing' 'defaultCatFielddataOptions'@.
+--
+-- See 'catFielddataWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- for the upstream documentation.
+catFielddata :: BHRequest StatusDependant [CatFielddataRow]
+catFielddata = catFielddataWith Nothing defaultCatFielddataOptions
+
+-- | 'catFielddataWith' is the fully-parameterised form of
+-- 'catFielddata'. The optional 'FieldName' narrows the result to a
+-- specific field; it is rendered as the @/<fields>@ path segment. (The
+-- ES\/OS spec also permits comma-separated lists and wildcards in that
+-- segment; pass them through by constructing a 'FieldName' that already
+-- contains those characters.) Every URI parameter accepted by
+-- @GET /_cat\/fielddata@ is exposed via 'CatFielddataOptions'; pass
+-- 'defaultCatFielddataOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatFielddataRow' per (node, field), with every default column typed
+-- (including 'Bytes'\/'CatBytesSize' for @size@) and any future columns
+-- preserved verbatim in 'cfdrOther'.
+--
+-- See 'catFielddataOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- for the upstream documentation.
+catFielddataWith ::
+  Maybe FieldName ->
+  CatFielddataOptions ->
+  BHRequest StatusDependant [CatFielddataRow]
+catFielddataWith mField opts =
+  get $ path `withQueries` catFielddataOptionsParams opts
+  where
+    path = case mField of
+      Nothing -> ["_cat", "fielddata"]
+      Just fname -> ["_cat", "fielddata", unFieldName fname]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

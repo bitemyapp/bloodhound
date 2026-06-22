@@ -158,6 +158,40 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     calrShardsUndesiredLens,
     calrWriteLoadForecastLens,
 
+    -- * @_cat\/fielddata@ URI parameters
+    CatFielddataOptions (..),
+    defaultCatFielddataOptions,
+    catFielddataOptionsParams,
+
+    -- ** Parameter renderers
+    catFielddataColumnText,
+    catFielddataSortSpecText,
+
+    -- ** Optics
+    cfdoBytesLens,
+    cfdoColumnsLens,
+    cfdoHelpLens,
+    cfdoLocalLens,
+    cfdoMasterTimeoutLens,
+    cfdoSortLens,
+    cfdoVerboseLens,
+
+    -- ** @_cat\/fielddata@ URI parameter types
+    CatFielddataColumn (..),
+    CatFielddataSortSpec (..),
+
+    -- * @_cat\/fielddata@ response row
+    CatFielddataRow (..),
+
+    -- ** Optics
+    cfdrFieldLens,
+    cfdrHostLens,
+    cfdrIdLens,
+    cfdrIpLens,
+    cfdrNodeLens,
+    cfdrOtherLens,
+    cfdrSizeLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -2884,3 +2918,219 @@ instance FromJSON CatThreadPoolRow where
       <*> pure (Object o)
     where
       parseWord32 = parseAsString "Word32" parseReadText
+
+-- =========================================================================
+-- @_cat\/fielddata@
+-- =========================================================================
+--
+-- The @_cat\/fielddata@ endpoint lists the amount of heap memory
+-- currently used by the field data cache, per field per node. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-fielddata/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- numeric @size@ — is rendered as a JSON string when @format=json@ is
+-- set (e.g. @"5kb"@). The parsers below tolerate both the string form
+-- and a native JSON scalar, matching the defensive parity established
+-- by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/fielddata@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatFielddataColOther'.
+data CatFielddataColumn
+  = CatFielddataColId
+  | CatFielddataColHost
+  | CatFielddataColIp
+  | CatFielddataColNode
+  | CatFielddataColField
+  | CatFielddataColSize
+  | CatFielddataColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatFielddataColumn'. Used by
+-- 'catFielddataOptionsParams' (for the @h@ parameter) and by
+-- 'catFielddataSortSpecText' (for the @s@ parameter).
+catFielddataColumnText :: CatFielddataColumn -> Text
+catFielddataColumnText CatFielddataColId = "id"
+catFielddataColumnText CatFielddataColHost = "host"
+catFielddataColumnText CatFielddataColIp = "ip"
+catFielddataColumnText CatFielddataColNode = "node"
+catFielddataColumnText CatFielddataColField = "field"
+catFielddataColumnText CatFielddataColSize = "size"
+catFielddataColumnText (CatFielddataColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/fielddata@. Structurally identical to 'CatSortSpec' but tied
+-- to 'CatFielddataColumn' so the column spaces can evolve independently.
+data CatFielddataSortSpec = CatFielddataSortSpec
+  { catFielddataSortSpecColumn :: CatFielddataColumn,
+    catFielddataSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatFielddataSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catFielddataSortSpecText :: CatFielddataSortSpec -> Text
+catFielddataSortSpecText (CatFielddataSortSpec col mDir) =
+  case mDir of
+    Nothing -> catFielddataColumnText col
+    Just dir -> catFielddataColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/fielddata@. A subset of
+-- 'CatAllocationOptions' — @_cat\/fielddata@ is not index-scoped, so it
+-- has no wildcard-expansion parameter. Every parameter documented by
+-- both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-fielddata/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatFielddataOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+data CatFielddataOptions = CatFielddataOptions
+  { -- | Display the @size@ byte value in the requested unit.
+    cfdoBytes :: Maybe CatBytesSize,
+    -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cfdoColumns :: Maybe (NonEmpty CatFielddataColumn),
+    -- | Return the help table instead of data. Informational only.
+    cfdoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cfdoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cfdoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cfdoSort :: Maybe (NonEmpty CatFielddataSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cfdoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatFielddataOptions' with every parameter set to 'Nothing'.
+-- Combined with @format=json@ always being added by
+-- 'catFielddataOptionsParams', the resulting request is byte-identical
+-- (modulo the cleaner @/_cat\/fielddata?format=json@ URL) to a
+-- no-parameter call.
+defaultCatFielddataOptions :: CatFielddataOptions
+defaultCatFielddataOptions =
+  CatFielddataOptions
+    { cfdoBytes = Nothing,
+      cfdoColumns = Nothing,
+      cfdoHelp = Nothing,
+      cfdoLocal = Nothing,
+      cfdoMasterTimeout = Nothing,
+      cfdoSort = Nothing,
+      cfdoVerbose = Nothing
+    }
+
+cfdoBytesLens :: Lens' CatFielddataOptions (Maybe CatBytesSize)
+cfdoBytesLens = lens cfdoBytes (\x y -> x {cfdoBytes = y})
+
+cfdoColumnsLens :: Lens' CatFielddataOptions (Maybe (NonEmpty CatFielddataColumn))
+cfdoColumnsLens = lens cfdoColumns (\x y -> x {cfdoColumns = y})
+
+cfdoHelpLens :: Lens' CatFielddataOptions (Maybe Bool)
+cfdoHelpLens = lens cfdoHelp (\x y -> x {cfdoHelp = y})
+
+cfdoLocalLens :: Lens' CatFielddataOptions (Maybe Bool)
+cfdoLocalLens = lens cfdoLocal (\x y -> x {cfdoLocal = y})
+
+cfdoMasterTimeoutLens :: Lens' CatFielddataOptions (Maybe (TimeUnits, Word32))
+cfdoMasterTimeoutLens = lens cfdoMasterTimeout (\x y -> x {cfdoMasterTimeout = y})
+
+cfdoSortLens :: Lens' CatFielddataOptions (Maybe (NonEmpty CatFielddataSortSpec))
+cfdoSortLens = lens cfdoSort (\x y -> x {cfdoSort = y})
+
+cfdoVerboseLens :: Lens' CatFielddataOptions (Maybe Bool)
+cfdoVerboseLens = lens cfdoVerbose (\x y -> x {cfdoVerbose = y})
+
+-- | Render 'CatFielddataOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatFielddataOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catFielddataOptionsParams :: CatFielddataOptions -> [(Text, Maybe Text)]
+catFielddataOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("bytes",) . Just . catBytesSizeText <$> cfdoBytes opts,
+        ("h",) . Just . renderColumns <$> cfdoColumns opts,
+        ("help",) . Just . boolQP <$> cfdoHelp opts,
+        ("local",) . Just . boolQP <$> cfdoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cfdoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> cfdoSort opts,
+        ("v",) . Just . boolQP <$> cfdoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catFielddataColumnText . toList
+    renderSort = T.intercalate "," . map catFielddataSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/fielddata?format=json@. The @node@
+-- and @field@ columns are always present and therefore strict; every
+-- other documented column is 'Maybe' because the @h@ URI parameter lets
+-- the caller request a strict subset, and because some columns are
+-- omitted under cluster configurations that don't track them. The
+-- @size@ column is decoded into a @(magnitude, unit)@ pair via
+-- 'parseCatSize'; use 'catSizeInBytes' to normalise it to an actual
+-- byte count. Anything the server adds in future is preserved verbatim
+-- in 'cfdrOther'.
+data CatFielddataRow = CatFielddataRow
+  { -- | @id@ — the unique node id.
+    cfdrId :: Maybe Text,
+    -- | @host@ — network host of the node.
+    cfdrHost :: Maybe Text,
+    -- | @ip@ — IP address of the node.
+    cfdrIp :: Maybe Text,
+    -- | @node@ — the node name (always present).
+    cfdrNode :: Text,
+    -- | @field@ — the field name (always present).
+    cfdrField :: Text,
+    -- | @size@ — heap memory used by the field's fielddata cache,
+    -- rendered by the server in the unit requested by @bytes@ (or a
+    -- server-chosen humanised unit when @bytes@ is unset).
+    cfdrSize :: Maybe (Bytes, CatBytesSize),
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'carOther' / 'calrOther'.
+    cfdrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cfdrIdLens :: Lens' CatFielddataRow (Maybe Text)
+cfdrIdLens = lens cfdrId (\x y -> x {cfdrId = y})
+
+cfdrHostLens :: Lens' CatFielddataRow (Maybe Text)
+cfdrHostLens = lens cfdrHost (\x y -> x {cfdrHost = y})
+
+cfdrIpLens :: Lens' CatFielddataRow (Maybe Text)
+cfdrIpLens = lens cfdrIp (\x y -> x {cfdrIp = y})
+
+cfdrNodeLens :: Lens' CatFielddataRow Text
+cfdrNodeLens = lens cfdrNode (\x y -> x {cfdrNode = y})
+
+cfdrFieldLens :: Lens' CatFielddataRow Text
+cfdrFieldLens = lens cfdrField (\x y -> x {cfdrField = y})
+
+cfdrSizeLens :: Lens' CatFielddataRow (Maybe (Bytes, CatBytesSize))
+cfdrSizeLens = lens cfdrSize (\x y -> x {cfdrSize = y})
+
+cfdrOtherLens :: Lens' CatFielddataRow Value
+cfdrOtherLens = lens cfdrOther (\x y -> x {cfdrOther = y})
+
+instance FromJSON CatFielddataRow where
+  parseJSON = withObject "CatFielddataRow" $ \o ->
+    CatFielddataRow
+      <$> o .:? "id"
+      <*> o .:? "host"
+      <*> o .:? "ip"
+      <*> o .: "node"
+      <*> o .: "field"
+      <*> (o .:? "size" >>= traverse parseSize)
+      <*> pure (Object o)
+    where
+      parseSize = parseAsString "size" parseCatSize

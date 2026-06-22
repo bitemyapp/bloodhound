@@ -98,6 +98,8 @@ module Database.Bloodhound.Common.Client
     catTemplatesWith,
     catThreadPool,
     catThreadPoolWith,
+    catFielddata,
+    catFielddataWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1532,6 +1534,25 @@ catThreadPoolWith ::
   m [CatThreadPoolRow]
 catThreadPoolWith mPool opts =
   performBHRequest $ Requests.catThreadPoolWith mPool opts
+
+-- | 'catFielddata' lists the amount of heap memory currently used by
+-- the field data cache, per field per node, via
+-- @GET /_cat\/fielddata?format=json@. Equivalent to
+-- @'catFielddataWith' 'Nothing' 'defaultCatFielddataOptions'@.
+catFielddata :: (MonadBH m) => m [CatFielddataRow]
+catFielddata = performBHRequest $ Requests.catFielddata
+
+-- | 'catFielddataWith' is the fully-parameterised form of
+-- 'catFielddata'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatFielddataOptions'
+-- for the available parameters.
+catFielddataWith ::
+  (MonadBH m) =>
+  Maybe FieldName ->
+  CatFielddataOptions ->
+  m [CatFielddataRow]
+catFielddataWith mField opts =
+  performBHRequest $ Requests.catFielddataWith mField opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

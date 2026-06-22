@@ -1640,6 +1640,237 @@ spec = do
         rows <- Client.catThreadPool
         liftIO $
           rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catFielddataOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catFielddataOptionsParams URI rendering" $ do
+    it "defaultCatFielddataOptions emits only format=json" $
+      catFielddataOptionsParams defaultCatFielddataOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatFielddataOptions {cfdoBytes = Just CatBytesKb}
+      catFielddataOptionsParams opts
+        `shouldContain` [("bytes", Just "kb")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatFielddataOptions
+              { cfdoColumns = Just (CatFielddataColNode :| [CatFielddataColField, CatFielddataColSize])
+              }
+      catFielddataOptionsParams opts
+        `shouldContain` [("h", Just "node,field,size")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatFielddataOptions
+              { cfdoColumns = Just (CatFielddataColOther "description" :| [])
+              }
+      catFielddataOptionsParams opts
+        `shouldContain` [("h", Just "description")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatFielddataOptions
+              { cfdoHelp = Just True,
+                cfdoLocal = Just False,
+                cfdoVerbose = Just True
+              }
+      let ps = catFielddataOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatFielddataOptions {cfdoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catFielddataOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatFielddataOptions
+              { cfdoSort =
+                  Just
+                    ( CatFielddataSortSpec CatFielddataColSize (Just CatSortDesc)
+                        :| [CatFielddataSortSpec CatFielddataColField Nothing]
+                    )
+              }
+      catFielddataOptionsParams opts
+        `shouldContain` [("s", Just "size:desc,field")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catFielddataColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catFielddataColumnText
+        [ CatFielddataColId,
+          CatFielddataColHost,
+          CatFielddataColIp,
+          CatFielddataColNode,
+          CatFielddataColField,
+          CatFielddataColSize
+        ]
+        `shouldBe` ["id", "host", "ip", "node", "field", "size"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatFielddataRow JSON decoding                                       --
+  -- ------------------------------------------------------------------ --
+  describe "CatFielddataRow FromJSON" $ do
+    let fullRow =
+          "{\
+          \  \"id\":\"Qk6MnTpSQ9CZ-Q\",\
+          \  \"host\":\"127.0.0.1\",\
+          \  \"ip\":\"127.0.0.1\",\
+          \  \"node\":\"bloodhound-tests-node\",\
+          \  \"field\":\"message\",\
+          \  \"size\":\"5kb\"\
+          \}"
+        minimalRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"field\":\"message\"\
+          \}"
+        fractionalRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"field\":\"message\",\
+          \  \"size\":\"5.2gb\"\
+          \}"
+        bareRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"field\":\"message\",\
+          \  \"size\":\"208\"\
+          \}"
+        extraColumnRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"field\":\"message\",\
+          \  \"ragney.future\":\"xyz\"\
+          \}"
+        badUnitRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"field\":\"message\",\
+          \  \"size\":\"5qb\"\
+          \}"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String CatFielddataRow of
+        Right row -> do
+          cfdrId row `shouldBe` Just "Qk6MnTpSQ9CZ-Q"
+          cfdrHost row `shouldBe` Just "127.0.0.1"
+          cfdrIp row `shouldBe` Just "127.0.0.1"
+          cfdrNode row `shouldBe` "bloodhound-tests-node"
+          cfdrField row `shouldBe` "message"
+          cfdrSize row `shouldBe` Just (Bytes 5, CatBytesKb)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only node and field" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String CatFielddataRow of
+        Right row -> do
+          cfdrNode row `shouldBe` "bloodhound-tests-cat-node"
+          cfdrField row `shouldBe` "message"
+          cfdrSize row `shouldBe` Nothing
+          cfdrHost row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rounds fractional size magnitudes to the nearest whole byte" $
+      case parseEither parseJSON =<< eitherDecode fractionalRow :: Either String CatFielddataRow of
+        Right row -> cfdrSize row `shouldBe` Just (Bytes 5, CatBytesGb)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "treats a bare number as CatBytesBytes" $
+      case parseEither parseJSON =<< eitherDecode bareRow :: Either String CatFielddataRow of
+        Right row -> cfdrSize row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cfdrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String CatFielddataRow of
+        Right row ->
+          case cfdrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["ragney.future"]
+              KM.keys o `shouldContain` ["field"]
+              KM.keys o `shouldContain` ["node"]
+            _ -> expectationFailure "expected cfdrOther to be an Object"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised byte-size suffix" $
+      case parseEither parseJSON =<< eitherDecode badUnitRow :: Either String CatFielddataRow of
+        Right row -> expectationFailure ("expected parse failure, got " <> show row)
+        Left _ -> return ()
+
+    it "tolerates a native JSON number for size (treated as bare bytes)" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"field\":\"f\",\"size\":208}" :: Either String CatFielddataRow of
+        Right row -> cfdrSize row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catFielddataWith integration (live ES)                              --
+  -- ------------------------------------------------------------------ --
+  describe "catFielddataWith integration" $ do
+    it "returns a row for a field after loading its fielddata"
+      $ withTestEnv
+      $ withCatFielddata
+        [qqIndexName|bloodhound-tests-cat-fielddata|]
+        (FieldName "message")
+      $ \idx field -> do
+        let loadSearch =
+              (mkSearch Nothing Nothing)
+                { sortBody = Just [DefaultSortSpec (mkSort field Ascending)]
+                }
+        _ <- tryPerformBHRequest $ searchByIndex @Value idx loadSearch
+        rows <- Client.catFielddata
+        liftIO $
+          case filter ((== unFieldName field) . cfdrField) rows of
+            (row : _) -> cfdrField row `shouldBe` unFieldName field
+            [] ->
+              expectationFailure "expected a fielddata row for the freshly-loaded field"
+
+    it "honours the h= parameter and leaves unrequested columns absent"
+      $ withTestEnv
+      $ withCatFielddata
+        [qqIndexName|bloodhound-tests-cat-fielddata-h|]
+        (FieldName "message")
+      $ \idx field -> do
+        let loadSearch =
+              (mkSearch Nothing Nothing)
+                { sortBody = Just [DefaultSortSpec (mkSort field Ascending)]
+                }
+        _ <- tryPerformBHRequest $ searchByIndex @Value idx loadSearch
+        let opts =
+              defaultCatFielddataOptions
+                { cfdoColumns = Just (CatFielddataColNode :| [CatFielddataColField])
+                }
+        rows <- Client.catFielddataWith Nothing opts
+        liftIO $
+          case filter ((== "message") . cfdrField) rows of
+            (row : _) -> do
+              cfdrField row `shouldBe` "message"
+              cfdrNode row `shouldNotBe` ""
+              cfdrSize row `shouldBe` Nothing
+            [] ->
+              expectationFailure "expected a fielddata row for the freshly-loaded field"
+
+    it "filters by field name via the /<fields> path segment"
+      $ withTestEnv
+      $ withCatFielddata
+        [qqIndexName|bloodhound-tests-cat-fielddata-filter|]
+        (FieldName "message")
+      $ \idx field -> do
+        let loadSearch =
+              (mkSearch Nothing Nothing)
+                { sortBody = Just [DefaultSortSpec (mkSort field Ascending)]
+                }
+        _ <- tryPerformBHRequest $ searchByIndex @Value idx loadSearch
+        rows <- Client.catFielddataWith (Just field) defaultCatFielddataOptions
+        liftIO $ do
+          rows `shouldSatisfy` (not . null)
+          map cfdrField rows `shouldSatisfy` all (== "message")
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the
@@ -1681,3 +1912,40 @@ spec = do
         teardown = do
           _ <- tryPerformBHRequest $ deleteIndexAlias aliasName
           void $ tryPerformBHRequest $ deleteIndex idx
+
+    -- \| Create a freshly-emptied cat-test index whose mapping enables
+    -- fielddata on a text field, index a single document populating that
+    -- field, and refresh. The fielddata cache itself is loaded lazily by
+    -- the caller (via a sort on the field); the helper only sets up the
+    -- precondition. Mirrors 'withCatIndex' / 'withCatAlias'.
+    withCatFielddata :: IndexName -> FieldName -> (IndexName -> FieldName -> BH IO a) -> BH IO a
+    withCatFielddata idx field action =
+      bracket_ setup teardown (action idx field)
+      where
+        setup = do
+          _ <- tryPerformBHRequest $ deleteIndex idx
+          void $
+            performBHRequest $
+              createIndex
+                (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
+                idx
+          void $
+            performBHRequest $
+              putMapping @Value idx mappingBody
+          void $
+            performBHRequest $
+              indexDocument idx defaultIndexDocumentSettings docBody (DocId "1")
+          void $ performBHRequest $ refreshIndex idx
+        teardown = void $ tryPerformBHRequest $ deleteIndex idx
+        mappingBody =
+          object
+            [ "properties"
+                .= object
+                  [ fromText (unFieldName field)
+                      .= object
+                        [ "type" .= ("text" :: Text),
+                          "fielddata" .= True
+                        ]
+                  ]
+            ]
+        docBody = object [fromText (unFieldName field) .= ("hello world" :: Text)]
