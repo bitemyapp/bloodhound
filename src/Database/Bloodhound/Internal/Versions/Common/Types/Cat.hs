@@ -112,6 +112,51 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     carOtherLens,
     carRoutingIndexLens,
     carRoutingSearchLens,
+
+    -- * @_cat\/allocation@ URI parameters
+    CatAllocationOptions (..),
+    defaultCatAllocationOptions,
+    catAllocationOptionsParams,
+
+    -- ** Parameter renderers
+    catAllocationColumnText,
+    catAllocationSortSpecText,
+
+    -- ** Optics
+    caloBytesLens,
+    caloColumnsLens,
+    caloExpandWildcardsLens,
+    caloHelpLens,
+    caloLocalLens,
+    caloMasterTimeoutLens,
+    caloSortLens,
+    caloVerboseLens,
+
+    -- ** @_cat\/allocation@ URI parameter types
+    CatAllocationColumn (..),
+    CatAllocationSortSpec (..),
+
+    -- * @_cat\/allocation@ response row
+    CatAllocationRow (..),
+    CatShardsUndesired (..),
+    catShardsUndesiredFromText,
+    catShardsUndesiredToText,
+
+    -- ** Optics
+    calrDiskAvailLens,
+    calrDiskIndicesLens,
+    calrDiskIndicesForecastLens,
+    calrDiskPercentLens,
+    calrDiskTotalLens,
+    calrDiskUsedLens,
+    calrHostLens,
+    calrIpLens,
+    calrNodeLens,
+    calrNodeRoleLens,
+    calrOtherLens,
+    calrShardsLens,
+    calrShardsUndesiredLens,
+    calrWriteLoadForecastLens,
   )
 where
 
@@ -124,7 +169,7 @@ import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Word (Word32)
-import Database.Bloodhound.Internal.Utils.Imports (parseReadText, showText)
+import Database.Bloodhound.Internal.Utils.Imports (parseReadText, readMay, showText)
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
   ( ExpandWildcards,
     expandWildcardsText,
@@ -840,3 +885,346 @@ instance FromJSON CatAliasesRow where
       go t = case catAliasesIsWriteIndexFromText t of
         Just mb -> pure mb
         Nothing -> fail ("invalid cat is_write_index: " <> T.unpack t)
+
+-- =========================================================================
+-- @_cat\/allocation@
+-- =========================================================================
+--
+-- The @_cat\/allocation@ endpoint lists the allocation of disk space for
+-- indexes and the number of shards on each data node. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-allocation/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including
+-- numerics — is rendered as a JSON string when @format=json@ is set,
+-- with @"-1"@ used as the cat sentinel for the @shards.undesired@
+-- column when the desired-balance allocator is not in use. The parsers
+-- below tolerate both the string form and a native JSON scalar,
+-- matching the defensive parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/allocation@. Every documented column is enumerated;
+-- anything else is captured verbatim by 'CatAllocColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+data CatAllocationColumn
+  = CatAllocColShards
+  | CatAllocColShardsUndesired
+  | CatAllocColWriteLoadForecast
+  | CatAllocColDiskIndicesForecast
+  | CatAllocColDiskIndices
+  | CatAllocColDiskUsed
+  | CatAllocColDiskAvail
+  | CatAllocColDiskTotal
+  | CatAllocColDiskPercent
+  | CatAllocColHost
+  | CatAllocColIp
+  | CatAllocColNode
+  | CatAllocColNodeRole
+  | CatAllocColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatAllocationColumn'. Used by
+-- 'catAllocationOptionsParams' (for the @h@ parameter) and by
+-- 'catAllocationSortSpecText' (for the @s@ parameter). Only the
+-- canonical column names are enumerated here; cat also accepts a long
+-- list of short aliases (e.g. @s@ for @shards@, @di@ for @disk.indices@,
+-- @du@ for @disk.used@, @dp@ for @disk.percent@, @n@ for @node@, @r@
+-- for @node.role@, and several others — see @GET /_cat\/allocation?help@
+-- for the full alias table) which callers can pass verbatim via
+-- 'CatAllocColOther'.
+catAllocationColumnText :: CatAllocationColumn -> Text
+catAllocationColumnText CatAllocColShards = "shards"
+catAllocationColumnText CatAllocColShardsUndesired = "shards.undesired"
+catAllocationColumnText CatAllocColWriteLoadForecast = "write_load.forecast"
+catAllocationColumnText CatAllocColDiskIndicesForecast = "disk.indices.forecast"
+catAllocationColumnText CatAllocColDiskIndices = "disk.indices"
+catAllocationColumnText CatAllocColDiskUsed = "disk.used"
+catAllocationColumnText CatAllocColDiskAvail = "disk.avail"
+catAllocationColumnText CatAllocColDiskTotal = "disk.total"
+catAllocationColumnText CatAllocColDiskPercent = "disk.percent"
+catAllocationColumnText CatAllocColHost = "host"
+catAllocationColumnText CatAllocColIp = "ip"
+catAllocationColumnText CatAllocColNode = "node"
+catAllocationColumnText CatAllocColNodeRole = "node.role"
+catAllocationColumnText (CatAllocColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/allocation@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatAllocationColumn' so the column spaces can evolve
+-- independently.
+data CatAllocationSortSpec = CatAllocationSortSpec
+  { catAllocationSortSpecColumn :: CatAllocationColumn,
+    catAllocationSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatAllocationSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catAllocationSortSpecText :: CatAllocationSortSpec -> Text
+catAllocationSortSpecText (CatAllocationSortSpec col mDir) =
+  case mDir of
+    Nothing -> catAllocationColumnText col
+    Just dir -> catAllocationColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/allocation@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-allocation/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatAllocationOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatAliasesOptions', the renderer below emits
+-- @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias). A future bead may grow a per-backend override if
+-- OS ever drops the alias.
+data CatAllocationOptions = CatAllocationOptions
+  { -- | Display byte sizes in the requested unit. Affects the rendering
+    -- of @disk.indices@, @disk.used@, @disk.avail@, @disk.total@ and
+    -- the forecast variants.
+    caloBytes :: Maybe CatBytesSize,
+    -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    caloColumns :: Maybe (NonEmpty CatAllocationColumn),
+    -- | Wildcard expansion control, reused from
+    -- 'Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards.ExpandWildcards'.
+    caloExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    -- | Return the help table instead of data. Informational only.
+    caloHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    caloLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    caloMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    caloSort :: Maybe (NonEmpty CatAllocationSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    caloVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatAllocationOptions' with every parameter set to 'Nothing'.
+-- Combined with @format=json@ always being added by
+-- 'catAllocationOptionsParams', the resulting request is byte-identical
+-- (modulo the cleaner @/_cat\/allocation?format=json@ URL) to a
+-- no-parameter call.
+defaultCatAllocationOptions :: CatAllocationOptions
+defaultCatAllocationOptions =
+  CatAllocationOptions
+    { caloBytes = Nothing,
+      caloColumns = Nothing,
+      caloExpandWildcards = Nothing,
+      caloHelp = Nothing,
+      caloLocal = Nothing,
+      caloMasterTimeout = Nothing,
+      caloSort = Nothing,
+      caloVerbose = Nothing
+    }
+
+caloBytesLens :: Lens' CatAllocationOptions (Maybe CatBytesSize)
+caloBytesLens = lens caloBytes (\x y -> x {caloBytes = y})
+
+caloColumnsLens :: Lens' CatAllocationOptions (Maybe (NonEmpty CatAllocationColumn))
+caloColumnsLens = lens caloColumns (\x y -> x {caloColumns = y})
+
+caloExpandWildcardsLens :: Lens' CatAllocationOptions (Maybe (NonEmpty ExpandWildcards))
+caloExpandWildcardsLens = lens caloExpandWildcards (\x y -> x {caloExpandWildcards = y})
+
+caloHelpLens :: Lens' CatAllocationOptions (Maybe Bool)
+caloHelpLens = lens caloHelp (\x y -> x {caloHelp = y})
+
+caloLocalLens :: Lens' CatAllocationOptions (Maybe Bool)
+caloLocalLens = lens caloLocal (\x y -> x {caloLocal = y})
+
+caloMasterTimeoutLens :: Lens' CatAllocationOptions (Maybe (TimeUnits, Word32))
+caloMasterTimeoutLens = lens caloMasterTimeout (\x y -> x {caloMasterTimeout = y})
+
+caloSortLens :: Lens' CatAllocationOptions (Maybe (NonEmpty CatAllocationSortSpec))
+caloSortLens = lens caloSort (\x y -> x {caloSort = y})
+
+caloVerboseLens :: Lens' CatAllocationOptions (Maybe Bool)
+caloVerboseLens = lens caloVerbose (\x y -> x {caloVerbose = y})
+
+-- | Render 'CatAllocationOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatAllocationOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catAllocationOptionsParams :: CatAllocationOptions -> [(Text, Maybe Text)]
+catAllocationOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("bytes",) . Just . catBytesSizeText <$> caloBytes opts,
+        ("h",) . Just . renderColumns <$> caloColumns opts,
+        ("expand_wildcards",) . Just . renderExpandWildcards <$> caloExpandWildcards opts,
+        ("help",) . Just . boolQP <$> caloHelp opts,
+        ("local",) . Just . boolQP <$> caloLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> caloMasterTimeout opts,
+        ("s",) . Just . renderSort <$> caloSort opts,
+        ("v",) . Just . boolQP <$> caloVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catAllocationColumnText . toList
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderSort = T.intercalate "," . map catAllocationSortSpecText . toList
+
+-- | The @shards.undesired@ column of @_cat\/allocation@. ES emits the
+-- sentinel @"-1"@ when the desired-balance allocator is /not/ in use
+-- (the column is meaningless in that case); a non-negative integer
+-- otherwise. The sentinel is preserved distinctly via
+-- 'CatShardsUndesiredNotApplicable' so callers can tell the two cases
+-- apart without inspecting the raw text. Mirrors the
+-- 'catAliasesIsWriteIndexFromText' precedent.
+data CatShardsUndesired
+  = CatShardsUndesiredCount Word32
+  | CatShardsUndesiredNotApplicable
+  deriving stock (Eq, Show)
+
+-- | Parse a 'CatShardsUndesired' from its wire string. @"-1"@ maps to
+-- 'CatShardsUndesiredNotApplicable'; any other non-negative integer
+-- maps to 'CatShardsUndesiredCount'. Returns 'Nothing' on negative
+-- values (other than the @-1@ sentinel) or non-numeric input, matching
+-- the defensive-strict convention of 'catIndexHealthFromText'.
+catShardsUndesiredFromText :: Text -> Maybe CatShardsUndesired
+catShardsUndesiredFromText "-1" = Just CatShardsUndesiredNotApplicable
+catShardsUndesiredFromText t =
+  case readMay (T.unpack t) :: Maybe Integer of
+    Just n
+      | n >= 0 && n <= fromIntegral (maxBound :: Word32) ->
+          Just (CatShardsUndesiredCount (fromIntegral n))
+      | otherwise -> Nothing
+    Nothing -> Nothing
+
+-- | Inverse of 'catShardsUndesiredFromText', useful for golden tests
+-- and round-trip assertions.
+catShardsUndesiredToText :: CatShardsUndesired -> Text
+catShardsUndesiredToText CatShardsUndesiredNotApplicable = "-1"
+catShardsUndesiredToText (CatShardsUndesiredCount n) = showText n
+
+-- | Structured row of @GET /_cat\/allocation?format=json@. Every
+-- default column documented by ES is typed; anything the server adds
+-- in future (or that surfaces under non-default options) is preserved
+-- verbatim in 'calrOther'.
+--
+-- All fields except 'calrNode' are 'Maybe' because:
+--
+-- * the @h@ URI parameter lets the caller request a strict subset of
+--   columns;
+-- * OS omits the ES-only forecast\/undesired\/node-role columns;
+-- * the @UNASSIGNED@ pseudo-node row that ES emits for unassigned
+--   shards leaves the disk columns as @null@.
+data CatAllocationRow = CatAllocationRow
+  { -- | @shards@ — number of primary and replica shards assigned to the
+    -- node.
+    calrShards :: Maybe Word32,
+    -- | @shards.undesired@ — the @-1@ sentinel is decoded distinctly.
+    calrShardsUndesired :: Maybe CatShardsUndesired,
+    -- | @write_load.forecast@ — a plain 'Double' (the wire form is a
+    -- stringified decimal, e.g. @"0.0"@). ES-only; absent on OS.
+    calrWriteLoadForecast :: Maybe Double,
+    -- | @disk.indices.forecast@ — byte-size pair. ES-only.
+    calrDiskIndicesForecast :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.indices@ — byte-size pair. ES docs note this
+    -- double-counts hard-linked files (shrink\/split\/clone).
+    calrDiskIndices :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.used@ — byte-size pair, total disk in use on the node.
+    calrDiskUsed :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.avail@ — byte-size pair, free disk space.
+    calrDiskAvail :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.total@ — byte-size pair, total disk capacity.
+    calrDiskTotal :: Maybe (Bytes, CatBytesSize),
+    -- | @disk.percent@ — integer percentage @0..100@ (@disk.used\/disk.total@).
+    calrDiskPercent :: Maybe Word32,
+    -- | @host@ — network host of the node.
+    calrHost :: Maybe Text,
+    -- | @ip@ — IP address (and historically port) of the node.
+    calrIp :: Maybe Text,
+    -- | @node@ — the node name (always present, the only strict field).
+    calrNode :: Text,
+    -- | @node.role@ — compact role string (e.g. @"himrst"@). ES-only on
+    -- the wire; absent on OS.
+    calrNodeRole :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'carOther'.
+    calrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+calrShardsLens :: Lens' CatAllocationRow (Maybe Word32)
+calrShardsLens = lens calrShards (\x y -> x {calrShards = y})
+
+calrShardsUndesiredLens :: Lens' CatAllocationRow (Maybe CatShardsUndesired)
+calrShardsUndesiredLens = lens calrShardsUndesired (\x y -> x {calrShardsUndesired = y})
+
+calrWriteLoadForecastLens :: Lens' CatAllocationRow (Maybe Double)
+calrWriteLoadForecastLens = lens calrWriteLoadForecast (\x y -> x {calrWriteLoadForecast = y})
+
+calrDiskIndicesForecastLens :: Lens' CatAllocationRow (Maybe (Bytes, CatBytesSize))
+calrDiskIndicesForecastLens = lens calrDiskIndicesForecast (\x y -> x {calrDiskIndicesForecast = y})
+
+calrDiskIndicesLens :: Lens' CatAllocationRow (Maybe (Bytes, CatBytesSize))
+calrDiskIndicesLens = lens calrDiskIndices (\x y -> x {calrDiskIndices = y})
+
+calrDiskUsedLens :: Lens' CatAllocationRow (Maybe (Bytes, CatBytesSize))
+calrDiskUsedLens = lens calrDiskUsed (\x y -> x {calrDiskUsed = y})
+
+calrDiskAvailLens :: Lens' CatAllocationRow (Maybe (Bytes, CatBytesSize))
+calrDiskAvailLens = lens calrDiskAvail (\x y -> x {calrDiskAvail = y})
+
+calrDiskTotalLens :: Lens' CatAllocationRow (Maybe (Bytes, CatBytesSize))
+calrDiskTotalLens = lens calrDiskTotal (\x y -> x {calrDiskTotal = y})
+
+calrDiskPercentLens :: Lens' CatAllocationRow (Maybe Word32)
+calrDiskPercentLens = lens calrDiskPercent (\x y -> x {calrDiskPercent = y})
+
+calrHostLens :: Lens' CatAllocationRow (Maybe Text)
+calrHostLens = lens calrHost (\x y -> x {calrHost = y})
+
+calrIpLens :: Lens' CatAllocationRow (Maybe Text)
+calrIpLens = lens calrIp (\x y -> x {calrIp = y})
+
+calrNodeLens :: Lens' CatAllocationRow Text
+calrNodeLens = lens calrNode (\x y -> x {calrNode = y})
+
+calrNodeRoleLens :: Lens' CatAllocationRow (Maybe Text)
+calrNodeRoleLens = lens calrNodeRole (\x y -> x {calrNodeRole = y})
+
+calrOtherLens :: Lens' CatAllocationRow Value
+calrOtherLens = lens calrOther (\x y -> x {calrOther = y})
+
+instance FromJSON CatAllocationRow where
+  parseJSON = withObject "CatAllocationRow" $ \o ->
+    CatAllocationRow
+      <$> (o .:? "shards" >>= traverse parseWord32)
+      <*> (o .:? "shards.undesired" >>= traverse parseShardsUndesired)
+      <*> (o .:? "write_load.forecast" >>= traverse parseDouble)
+      <*> (o .:? "disk.indices.forecast" >>= traverse parseSize)
+      <*> (o .:? "disk.indices" >>= traverse parseSize)
+      <*> (o .:? "disk.used" >>= traverse parseSize)
+      <*> (o .:? "disk.avail" >>= traverse parseSize)
+      <*> (o .:? "disk.total" >>= traverse parseSize)
+      <*> (o .:? "disk.percent" >>= traverse parseWord32)
+      <*> o .:? "host"
+      <*> o .:? "ip"
+      <*> o .: "node"
+      <*> o .:? "node.role"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseDouble = parseAsString "Double" parseReadText
+      parseSize = parseAsString "disk size" parseCatSize
+      parseShardsUndesired = parseAsString "shards.undesired" goShardsUndesired
+      goShardsUndesired t =
+        case catShardsUndesiredFromText t of
+          Just x -> pure x
+          Nothing -> fail ("invalid cat shards.undesired: " <> T.unpack t)

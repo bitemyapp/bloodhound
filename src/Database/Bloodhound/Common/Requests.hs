@@ -52,6 +52,8 @@ module Database.Bloodhound.Common.Requests
     catIndicesWith,
     catAliases,
     catAliasesWith,
+    catAllocation,
+    catAllocationWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2016,6 +2018,45 @@ catAliasesWith mAlias opts =
     path = case mAlias of
       Nothing -> ["_cat", "aliases"]
       Just (AliasName name) -> ["_cat", "aliases", unIndexName name]
+
+-- | 'catAllocation' lists the allocation of disk space for indexes and
+-- the number of shards on each data node via
+-- @GET /_cat\/allocation?format=json@. Equivalent to
+-- @'catAllocationWith' 'Nothing' 'defaultCatAllocationOptions'@.
+--
+-- See 'catAllocationWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- for the upstream documentation.
+catAllocation :: BHRequest StatusDependant [CatAllocationRow]
+catAllocation = catAllocationWith Nothing defaultCatAllocationOptions
+
+-- | 'catAllocationWith' is the fully-parameterised form of
+-- 'catAllocation'. The optional 'NodeName' narrows the result to a
+-- specific node; it is rendered as the @/<node_id>@ path segment. (The
+-- ES\/OS spec also permits comma-separated lists and wildcards in that
+-- segment; pass them through by constructing a 'NodeName' that already
+-- contains those characters.) Every URI parameter accepted by
+-- @GET /_cat\/allocation@ is exposed via 'CatAllocationOptions'; pass
+-- 'defaultCatAllocationOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatAllocationRow' per node, with every default column typed
+-- (including 'Bytes'\/'CatBytesSize' for the @disk.*@ columns, and the
+-- dedicated 'CatShardsUndesired' sum for the @shards.undesired@ @-1@
+-- sentinel) and any future columns preserved verbatim in 'calrOther'.
+--
+-- See 'catAllocationOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- for the upstream documentation.
+catAllocationWith ::
+  Maybe NodeName ->
+  CatAllocationOptions ->
+  BHRequest StatusDependant [CatAllocationRow]
+catAllocationWith mNode opts =
+  get $ path `withQueries` catAllocationOptionsParams opts
+  where
+    path = case mNode of
+      Nothing -> ["_cat", "allocation"]
+      Just name -> ["_cat", "allocation", nodeName name]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

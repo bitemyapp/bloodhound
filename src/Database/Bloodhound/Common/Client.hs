@@ -82,6 +82,8 @@ module Database.Bloodhound.Common.Client
     catIndicesWith,
     catAliases,
     catAliasesWith,
+    catAllocation,
+    catAllocationWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1375,6 +1377,25 @@ catAliasesWith ::
   m [CatAliasesRow]
 catAliasesWith mAlias opts =
   performBHRequest $ Requests.catAliasesWith mAlias opts
+
+-- | 'catAllocation' lists the allocation of disk space for indexes and
+-- the number of shards on each data node via
+-- @GET /_cat\/allocation?format=json@. Equivalent to
+-- @'catAllocationWith' 'Nothing' 'defaultCatAllocationOptions'@.
+catAllocation :: (MonadBH m) => m [CatAllocationRow]
+catAllocation = performBHRequest $ Requests.catAllocation
+
+-- | 'catAllocationWith' is the fully-parameterised form of
+-- 'catAllocation'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatAllocationOptions'
+-- for the available parameters.
+catAllocationWith ::
+  (MonadBH m) =>
+  Maybe NodeName ->
+  CatAllocationOptions ->
+  m [CatAllocationRow]
+catAllocationWith mNode opts =
+  performBHRequest $ Requests.catAllocationWith mNode opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

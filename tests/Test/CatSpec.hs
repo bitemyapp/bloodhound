@@ -549,6 +549,318 @@ spec = do
               carRoutingSearch row `shouldBe` Nothing
             [] ->
               expectationFailure "expected at least one row for the freshly-created alias"
+
+  -- ------------------------------------------------------------------ --
+  -- catAllocationOptionsParams: pure URI rendering (no ES required)      --
+  -- ------------------------------------------------------------------ --
+  describe "catAllocationOptionsParams URI rendering" $ do
+    it "defaultCatAllocationOptions emits only format=json" $
+      catAllocationOptionsParams defaultCatAllocationOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatAllocationOptions {caloBytes = Just CatBytesKb}
+      catAllocationOptionsParams opts
+        `shouldContain` [("bytes", Just "kb")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatAllocationOptions
+              { caloColumns = Just (CatAllocColNode :| [CatAllocColShards, CatAllocColDiskUsed])
+              }
+      catAllocationOptionsParams opts
+        `shouldContain` [("h", Just "node,shards,disk.used")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatAllocationOptions
+              { caloColumns = Just (CatAllocColOther "di" :| [])
+              }
+      catAllocationOptionsParams opts
+        `shouldContain` [("h", Just "di")]
+
+    it "renders expand_wildcards as a comma-joined list" $ do
+      let opts =
+            defaultCatAllocationOptions
+              { caloExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+              }
+      catAllocationOptionsParams opts
+        `shouldContain` [("expand_wildcards", Just "open,closed")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatAllocationOptions
+              { caloHelp = Just True,
+                caloLocal = Just False,
+                caloVerbose = Just True
+              }
+      let ps = catAllocationOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatAllocationOptions {caloMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catAllocationOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatAllocationOptions
+              { caloSort =
+                  Just
+                    ( CatAllocationSortSpec CatAllocColShards (Just CatSortDesc)
+                        :| [CatAllocationSortSpec CatAllocColNode Nothing]
+                    )
+              }
+      catAllocationOptionsParams opts
+        `shouldContain` [("s", Just "shards:desc,node")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catAllocationColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catAllocationColumnText
+        [ CatAllocColShards,
+          CatAllocColShardsUndesired,
+          CatAllocColWriteLoadForecast,
+          CatAllocColDiskIndicesForecast,
+          CatAllocColDiskIndices,
+          CatAllocColDiskUsed,
+          CatAllocColDiskAvail,
+          CatAllocColDiskTotal,
+          CatAllocColDiskPercent,
+          CatAllocColHost,
+          CatAllocColIp,
+          CatAllocColNode,
+          CatAllocColNodeRole
+        ]
+        `shouldBe` [ "shards",
+                     "shards.undesired",
+                     "write_load.forecast",
+                     "disk.indices.forecast",
+                     "disk.indices",
+                     "disk.used",
+                     "disk.avail",
+                     "disk.total",
+                     "disk.percent",
+                     "host",
+                     "ip",
+                     "node",
+                     "node.role"
+                   ]
+
+  describe "catShardsUndesiredFromText / ToText round-trip" $ do
+    it "decodes \"-1\" as NotApplicable" $
+      catShardsUndesiredFromText "-1" `shouldBe` Just CatShardsUndesiredNotApplicable
+    it "decodes non-negative integers as Count" $ do
+      catShardsUndesiredFromText "0" `shouldBe` Just (CatShardsUndesiredCount 0)
+      catShardsUndesiredFromText "42" `shouldBe` Just (CatShardsUndesiredCount 42)
+    it "rejects non-sentinel negative values and garbage" $ do
+      catShardsUndesiredFromText "-2" `shouldBe` (Nothing :: Maybe CatShardsUndesired)
+      catShardsUndesiredFromText "abc" `shouldBe` (Nothing :: Maybe CatShardsUndesired)
+    it "round-trips every constructor through ToText" $ do
+      catShardsUndesiredToText CatShardsUndesiredNotApplicable `shouldBe` "-1"
+      catShardsUndesiredToText (CatShardsUndesiredCount 7) `shouldBe` "7"
+
+  -- ------------------------------------------------------------------ --
+  -- CatAllocationRow JSON decoding                                       --
+  -- ------------------------------------------------------------------ --
+  describe "CatAllocationRow FromJSON" $ do
+    let fullRow =
+          "{\
+          \  \"shards\":\"1\",\
+          \  \"shards.undesired\":\"0\",\
+          \  \"write_load.forecast\":\"0.0\",\
+          \  \"disk.indices.forecast\":\"260b\",\
+          \  \"disk.indices\":\"260b\",\
+          \  \"disk.used\":\"47.3gb\",\
+          \  \"disk.avail\":\"43.4gb\",\
+          \  \"disk.total\":\"100.7gb\",\
+          \  \"disk.percent\":\"46\",\
+          \  \"host\":\"127.0.0.1\",\
+          \  \"ip\":\"127.0.0.1\",\
+          \  \"node\":\"CSUXak2\",\
+          \  \"node.role\":\"himrst\"\
+          \}"
+        minimalRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\"\
+          \}"
+        subsetRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"shards\":\"4\",\
+          \  \"disk.indices\":\"100kb\"\
+          \}"
+        sentinelRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"shards.undesired\":\"-1\"\
+          \}"
+        fractionalRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"disk.used\":\"5.2gb\",\
+          \  \"disk.avail\":\"5.2gb\"\
+          \}"
+        bareRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"disk.used\":\"208\",\
+          \  \"disk.avail\":\"208\"\
+          \}"
+        extraColumnRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"ragney.future\":\"xyz\"\
+          \}"
+        badUnitRow =
+          "{\
+          \  \"node\":\"bloodhound-tests-cat-node\",\
+          \  \"disk.used\":\"5qb\"\
+          \}"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String CatAllocationRow of
+        Right row -> do
+          calrShards row `shouldBe` Just 1
+          calrShardsUndesired row `shouldBe` Just (CatShardsUndesiredCount 0)
+          calrWriteLoadForecast row `shouldBe` Just 0.0
+          calrDiskIndicesForecast row `shouldBe` Just (Bytes 260, CatBytesBytes)
+          calrDiskIndices row `shouldBe` Just (Bytes 260, CatBytesBytes)
+          calrDiskUsed row `shouldBe` Just (Bytes 47, CatBytesGb)
+          calrDiskAvail row `shouldBe` Just (Bytes 43, CatBytesGb)
+          calrDiskTotal row `shouldBe` Just (Bytes 101, CatBytesGb)
+          calrDiskPercent row `shouldBe` Just 46
+          calrHost row `shouldBe` Just "127.0.0.1"
+          calrIp row `shouldBe` Just "127.0.0.1"
+          calrNode row `shouldBe` "CSUXak2"
+          calrNodeRole row `shouldBe` Just "himrst"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only `node`" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String CatAllocationRow of
+        Right row -> do
+          calrNode row `shouldBe` "bloodhound-tests-cat-node"
+          calrShards row `shouldBe` Nothing
+          calrDiskUsed row `shouldBe` Nothing
+          calrDiskPercent row `shouldBe` Nothing
+          calrNodeRole row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a column-subset row (as produced by h=node,shards,disk.indices)" $
+      case parseEither parseJSON =<< eitherDecode subsetRow :: Either String CatAllocationRow of
+        Right row -> do
+          calrNode row `shouldBe` "bloodhound-tests-cat-node"
+          calrShards row `shouldBe` Just 4
+          calrDiskIndices row `shouldBe` Just (Bytes 100, CatBytesKb)
+          calrDiskUsed row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "decodes the \"-1\" sentinel for shards.undesired as NotApplicable" $
+      case parseEither parseJSON =<< eitherDecode sentinelRow :: Either String CatAllocationRow of
+        Right row -> calrShardsUndesired row `shouldBe` Just CatShardsUndesiredNotApplicable
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rounds fractional disk magnitudes to the nearest whole byte" $
+      case parseEither parseJSON =<< eitherDecode fractionalRow :: Either String CatAllocationRow of
+        Right row -> do
+          calrDiskUsed row `shouldBe` Just (Bytes 5, CatBytesGb)
+          calrDiskAvail row `shouldBe` Just (Bytes 5, CatBytesGb)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "treats a bare number as CatBytesBytes" $
+      case parseEither parseJSON =<< eitherDecode bareRow :: Either String CatAllocationRow of
+        Right row -> do
+          calrDiskUsed row `shouldBe` Just (Bytes 208, CatBytesBytes)
+          calrDiskAvail row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in calrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String CatAllocationRow of
+        Right row ->
+          case calrOther row of
+            Object o -> KM.keys o `shouldContain` ["node", "ragney.future"]
+            _ -> expectationFailure "expected calrOther to be an Object"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised byte-size suffix" $
+      case parseEither parseJSON =<< eitherDecode badUnitRow :: Either String CatAllocationRow of
+        Right row -> expectationFailure ("expected parse failure, got " <> show row)
+        Left _ -> return ()
+
+    -- Defensive coverage: native JSON numbers should be tolerated for
+    -- the integer columns, matching the CatIndicesRow precedent.
+    it "tolerates a native JSON number for an integer column (shards)" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"shards\":7}" :: Either String CatAllocationRow of
+        Right row -> calrShards row `shouldBe` Just 7
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for disk.percent" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"disk.percent\":50}" :: Either String CatAllocationRow of
+        Right row -> calrDiskPercent row `shouldBe` Just 50
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for disk.used (treated as bare bytes)" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"disk.used\":208}" :: Either String CatAllocationRow of
+        Right row -> calrDiskUsed row `shouldBe` Just (Bytes 208, CatBytesBytes)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    -- Real-world shape: ES emits a synthetic "UNASSIGNED" pseudo-row
+    -- for unassigned shards, with the disk columns null. Locks in that
+    -- the parser tolerates the null disk values and preserves the
+    -- documented pseudo-node name verbatim.
+    it "parses the UNASSIGNED pseudo-node row with null disk columns" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"UNASSIGNED\",\"shards\":\"3\",\"disk.percent\":null}" :: Either String CatAllocationRow of
+        Right row -> do
+          calrNode row `shouldBe` "UNASSIGNED"
+          calrShards row `shouldBe` Just 3
+          calrDiskPercent row `shouldBe` Nothing
+          calrDiskUsed row `shouldBe` Nothing
+          calrDiskIndices row `shouldBe` Nothing
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON -1 for shards.undesired as NotApplicable" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"shards.undesired\":-1}" :: Either String CatAllocationRow of
+        Right row -> calrShardsUndesired row `shouldBe` Just CatShardsUndesiredNotApplicable
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for write_load.forecast (fractional)" $
+      case parseEither parseJSON =<< eitherDecode "{\"node\":\"x\",\"write_load.forecast\":1.5}" :: Either String CatAllocationRow of
+        Right row -> calrWriteLoadForecast row `shouldBe` Just 1.5
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catAllocationWith integration (live ES)                              --
+  -- ------------------------------------------------------------------ --
+  describe "catAllocationWith integration" $ do
+    it "returns at least one row after creating an index" $
+      withTestEnv $
+        withCatIndex [qqIndexName|bloodhound-tests-cat-allocation|] $
+          \_idx -> do
+            rows <- Client.catAllocation
+            liftIO $
+              rows `shouldSatisfy` (not . null)
+
+    it "filters by node name via the /<node_id> path segment" $
+      withTestEnv $
+        withCatIndex [qqIndexName|bloodhound-tests-cat-allocation-filter|] $
+          \_idx -> do
+            allRows <- Client.catAllocation
+            -- Exclude the synthetic UNASSIGNED pseudo-row, which has no
+            -- real node name to filter by and would produce an empty
+            -- (and confusing) result if pinned.
+            case filter (\r -> calrNode r /= "UNASSIGNED") allRows of
+              [] -> liftIO $ expectationFailure "expected at least one data node row"
+              (firstRow : _) -> do
+                let name = calrNode firstRow
+                filtered <- Client.catAllocationWith (Just (NodeName name)) defaultCatAllocationOptions
+                liftIO $ do
+                  filtered `shouldSatisfy` (not . null)
+                  map calrNode filtered `shouldSatisfy` all (== name)
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the
