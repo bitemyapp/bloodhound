@@ -112,6 +112,10 @@ module Database.Bloodhound.Common.Client
     catSnapshotsWith,
     catNodes,
     catNodesWith,
+    catSegments,
+    catSegmentsWith,
+    catRecovery,
+    catRecoveryWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1711,6 +1715,42 @@ catNodesWith ::
   m [CatNodesRow]
 catNodesWith opts =
   performBHRequest $ Requests.catNodesWith opts
+
+-- | 'catSegments' lists the low-level Lucene segments of each shard of
+-- each index via @GET /_cat\/segments?format=json@. Equivalent to
+-- @'catSegmentsWith' 'Nothing' 'defaultCatSegmentsOptions'@.
+catSegments :: (MonadBH m) => m [CatSegmentsRow]
+catSegments = performBHRequest $ Requests.catSegments
+
+-- | 'catSegmentsWith' is the fully-parameterised form of 'catSegments'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatSegmentsOptions'
+-- for the available parameters.
+catSegmentsWith ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  CatSegmentsOptions ->
+  m [CatSegmentsRow]
+catSegmentsWith mIndex opts =
+  performBHRequest $ Requests.catSegmentsWith mIndex opts
+
+-- | 'catRecovery' lists shard recovery progress for each shard of each
+-- index via @GET /_cat\/recovery?format=json@. Equivalent to
+-- @'catRecoveryWith' 'Nothing' 'defaultCatRecoveryOptions'@.
+catRecovery :: (MonadBH m) => m [CatRecoveryRow]
+catRecovery = performBHRequest $ Requests.catRecovery
+
+-- | 'catRecoveryWith' is the fully-parameterised form of 'catRecovery'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatRecoveryOptions'
+-- for the available parameters.
+catRecoveryWith ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  CatRecoveryOptions ->
+  m [CatRecoveryRow]
+catRecoveryWith mIndex opts =
+  performBHRequest $ Requests.catRecoveryWith mIndex opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

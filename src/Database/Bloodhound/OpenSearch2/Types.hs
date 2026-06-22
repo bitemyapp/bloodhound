@@ -66,6 +66,23 @@ module Database.Bloodhound.OpenSearch2.Types
     SQLResult (..),
     SQLCloseResult (..),
     SQLPluginStats (..),
+    DetectorId (..),
+    PeriodUnit (..),
+    Period (..),
+    WindowPeriod (..),
+    FeatureAttribute (..),
+    DetectorType (..),
+    User (..),
+    Detector (..),
+    DetectorResponse (..),
+    CreateDetectorResponse (..),
+    PreviewRequest (..),
+    FeatureData (..),
+    Entity (..),
+    AnomalyResult (..),
+    PreviewResponse (..),
+    RunDetectorRequest (..),
+    RunDetectorResponse (..),
     NotificationConfigType (..),
     notificationConfigTypeText,
     NotificationTransport (..),
@@ -100,6 +117,7 @@ where
 
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel as Reexport

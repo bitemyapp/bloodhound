@@ -82,6 +82,10 @@ module Database.Bloodhound.Common.Requests
     catSnapshotsWith,
     catNodes,
     catNodesWith,
+    catSegments,
+    catSegmentsWith,
+    catRecovery,
+    catRecoveryWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2645,6 +2649,80 @@ catNodesWith ::
   BHRequest StatusDependant [CatNodesRow]
 catNodesWith opts =
   get $ ["_cat", "nodes"] `withQueries` catNodesOptionsParams opts
+
+-- | 'catSegments' lists the low-level Lucene segments of each shard of
+-- each index via @GET /_cat\/segments?format=json@. Equivalent to
+-- @'catSegmentsWith' 'Nothing' 'defaultCatSegmentsOptions'@.
+--
+-- See 'catSegmentsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catSegments :: BHRequest StatusDependant [CatSegmentsRow]
+catSegments = catSegmentsWith Nothing defaultCatSegmentsOptions
+
+-- | 'catSegmentsWith' is the fully-parameterised form of 'catSegments'.
+-- The optional 'IndexName' scopes the result to a single index via
+-- @GET /\<index\>/_cat\/segments?format=json@. Every URI parameter
+-- accepted by the endpoint is exposed via 'CatSegmentsOptions'; pass
+-- 'defaultCatSegmentsOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatSegmentsRow' per segment, with every default column typed and any
+-- future columns preserved verbatim in 'cserOther'.
+--
+-- See 'catSegmentsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catSegmentsWith ::
+  Maybe IndexName ->
+  CatSegmentsOptions ->
+  BHRequest StatusDependant [CatSegmentsRow]
+catSegmentsWith mIndex opts =
+  get $ path `withQueries` catSegmentsOptionsParams opts
+  where
+    path = case mIndex of
+      Nothing -> ["_cat", "segments"]
+      Just idx -> [unIndexName idx, "_cat", "segments"]
+
+-- | 'catRecovery' lists shard recovery progress for each shard of each
+-- index via @GET /_cat\/recovery?format=json@. Equivalent to
+-- @'catRecoveryWith' 'Nothing' 'defaultCatRecoveryOptions'@.
+--
+-- See 'catRecoveryWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catRecovery :: BHRequest StatusDependant [CatRecoveryRow]
+catRecovery = catRecoveryWith Nothing defaultCatRecoveryOptions
+
+-- | 'catRecoveryWith' is the fully-parameterised form of 'catRecovery'.
+-- The optional 'IndexName' scopes the result to a single index via
+-- @GET /\<index\>/_cat\/recovery?format=json@. Every URI parameter
+-- accepted by the endpoint is exposed via 'CatRecoveryOptions'; pass
+-- 'defaultCatRecoveryOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatRecoveryRow' per recovery, with every default column typed and
+-- any future columns preserved verbatim in 'cryrOther'.
+--
+-- See 'catRecoveryOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catRecoveryWith ::
+  Maybe IndexName ->
+  CatRecoveryOptions ->
+  BHRequest StatusDependant [CatRecoveryRow]
+catRecoveryWith mIndex opts =
+  get $ path `withQueries` catRecoveryOptionsParams opts
+  where
+    path = case mIndex of
+      Nothing -> ["_cat", "recovery"]
+      Just idx -> [unIndexName idx, "_cat", "recovery"]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

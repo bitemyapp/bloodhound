@@ -22,6 +22,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types
 where
 
 import Database.Bloodhound.Common.Types as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats as Reexport

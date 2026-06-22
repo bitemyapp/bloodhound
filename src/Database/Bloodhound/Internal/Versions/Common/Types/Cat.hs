@@ -665,6 +665,105 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     ctprlRejectedLens,
     ctprlSizeLens,
     ctprlTypeLens,
+
+    -- * @_cat\/segments@ URI parameters
+    CatSegmentsOptions (..),
+    defaultCatSegmentsOptions,
+    catSegmentsOptionsParams,
+
+    -- ** Parameter renderers
+    catSegmentsColumnText,
+    catSegmentsSortSpecText,
+
+    -- ** Optics
+    csgoBytesLens,
+    csgoColumnsLens,
+    csgoHelpLens,
+    csgoLocalLens,
+    csgoMasterTimeoutLens,
+    csgoSortLens,
+    csgoVerboseLens,
+
+    -- ** @_cat\/segments@ URI parameter types
+    CatSegmentsColumn (..),
+    CatSegmentsSortSpec (..),
+
+    -- * @_cat\/segments@ response row
+    CatSegmentsRow (..),
+
+    -- ** Optics
+    cserCommittedLens,
+    cserCompoundLens,
+    cserDocsCountLens,
+    cserDocsDeletedLens,
+    cserGenerationLens,
+    cserIdLens,
+    cserIndexLens,
+    cserIpLens,
+    cserOtherLens,
+    cserPrirepLens,
+    cserSearchableLens,
+    cserSegmentLens,
+    cserShardLens,
+    cserSizeLens,
+    cserSizeMemoryLens,
+    cserVersionLens,
+
+    -- * @_cat\/recovery@ URI parameters
+    CatRecoveryOptions (..),
+    defaultCatRecoveryOptions,
+    catRecoveryOptionsParams,
+
+    -- ** Parameter renderers
+    catRecoveryColumnText,
+    catRecoverySortSpecText,
+
+    -- ** Optics
+    cryoActiveOnlyLens,
+    cryoBytesLens,
+    cryoColumnsLens,
+    cryoDetailedLens,
+    cryoHelpLens,
+    cryoLocalLens,
+    cryoMasterTimeoutLens,
+    cryoSortLens,
+    cryoVerboseLens,
+
+    -- ** @_cat\/recovery@ URI parameter types
+    CatRecoveryColumn (..),
+    CatRecoverySortSpec (..),
+
+    -- * @_cat\/recovery@ response row
+    CatRecoveryRow (..),
+
+    -- ** Optics
+    cryrBytesLens,
+    cryrBytesPercentLens,
+    cryrBytesRecoveredLens,
+    cryrBytesTotalLens,
+    cryrFilesLens,
+    cryrFilesPercentLens,
+    cryrFilesRecoveredLens,
+    cryrFilesTotalLens,
+    cryrIndexLens,
+    cryrOtherLens,
+    cryrRepositoryLens,
+    cryrShardLens,
+    cryrSnapshotLens,
+    cryrSourceHostLens,
+    cryrSourceNodeLens,
+    cryrStageLens,
+    cryrStartTimeLens,
+    cryrStartTimeMillisLens,
+    cryrStopTimeLens,
+    cryrStopTimeMillisLens,
+    cryrTargetHostLens,
+    cryrTargetNodeLens,
+    cryrTimeLens,
+    cryrTranslogOpsLens,
+    cryrTranslogOpsPercentLens,
+    cryrTranslogOpsRecoveredLens,
+    cryrTypeLens,
   )
 where
 
@@ -1116,6 +1215,17 @@ parseAsString lbl f = go
       Right i -> f (showText i)
       Left d -> f (showText d)
     go v = typeMismatch (T.unpack lbl) v
+
+-- | Accept either a JSON string (@\"true\"@\/@\"false\"@, the cat wire
+-- format) or, defensively, a native JSON 'Bool'. Used by cat endpoints
+-- whose columns include boolean flags (e.g. @_cat\/segments@).
+parseCatBool :: Value -> Parser Bool
+parseCatBool (String t) = case T.toLower t of
+  "true" -> pure True
+  "false" -> pure False
+  _ -> fail ("invalid cat bool: " <> T.unpack t)
+parseCatBool (Bool b) = pure b
+parseCatBool v = typeMismatch "Bool" v
 
 -- | Convert a cat size pair (magnitude in the rendered unit, the unit
 -- itself) into an actual byte count. Cat renders sizes in the unit
@@ -5161,3 +5271,683 @@ instance FromJSON CatNodesRow where
           case mMasterV of
             Just v -> Just <$> parseMaster v
             Nothing -> obj .:? "cluster_manager" >>= traverse parseMaster
+
+-- =========================================================================
+-- @_cat\/segments@
+-- =========================================================================
+--
+-- The @_cat\/segments@ endpoint lists the low-level Lucene segments
+-- of each shard of each index. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-segments/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set, including numerics and
+-- booleans. The parsers below tolerate both the string form and a
+-- native JSON scalar, matching the defensive parity established by
+-- 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/segments@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatSegmentsColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+data CatSegmentsColumn
+  = CatSegmentsColIndex
+  | CatSegmentsColShard
+  | CatSegmentsColPrirep
+  | CatSegmentsColIp
+  | CatSegmentsColSegment
+  | CatSegmentsColId
+  | CatSegmentsColGeneration
+  | CatSegmentsColDocsCount
+  | CatSegmentsColDocsDeleted
+  | CatSegmentsColSize
+  | CatSegmentsColSizeMemory
+  | CatSegmentsColCommitted
+  | CatSegmentsColSearchable
+  | CatSegmentsColVersion
+  | CatSegmentsColCompound
+  | CatSegmentsColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatSegmentsColumn'. Used by
+-- 'catSegmentsOptionsParams' (for the @h@ parameter) and by
+-- 'catSegmentsSortSpecText' (for the @s@ parameter). Only the
+-- canonical column names are enumerated here; cat also accepts short
+-- aliases which callers can pass verbatim via 'CatSegmentsColOther'.
+catSegmentsColumnText :: CatSegmentsColumn -> Text
+catSegmentsColumnText CatSegmentsColIndex = "index"
+catSegmentsColumnText CatSegmentsColShard = "shard"
+catSegmentsColumnText CatSegmentsColPrirep = "prirep"
+catSegmentsColumnText CatSegmentsColIp = "ip"
+catSegmentsColumnText CatSegmentsColSegment = "segment"
+catSegmentsColumnText CatSegmentsColId = "id"
+catSegmentsColumnText CatSegmentsColGeneration = "generation"
+catSegmentsColumnText CatSegmentsColDocsCount = "docs.count"
+catSegmentsColumnText CatSegmentsColDocsDeleted = "docs.deleted"
+catSegmentsColumnText CatSegmentsColSize = "size"
+catSegmentsColumnText CatSegmentsColSizeMemory = "size.memory"
+catSegmentsColumnText CatSegmentsColCommitted = "committed"
+catSegmentsColumnText CatSegmentsColSearchable = "searchable"
+catSegmentsColumnText CatSegmentsColVersion = "version"
+catSegmentsColumnText CatSegmentsColCompound = "compound"
+catSegmentsColumnText (CatSegmentsColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/segments@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatSegmentsColumn' so the column spaces can evolve
+-- independently.
+data CatSegmentsSortSpec = CatSegmentsSortSpec
+  { catSegmentsSortSpecColumn :: CatSegmentsColumn,
+    catSegmentsSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatSegmentsSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catSegmentsSortSpecText :: CatSegmentsSortSpec -> Text
+catSegmentsSortSpecText (CatSegmentsSortSpec col mDir) =
+  case mDir of
+    Nothing -> catSegmentsColumnText col
+    Just dir -> catSegmentsColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/segments@. Every
+-- parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-segments/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatSegmentsOptions'
+-- to reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatSegmentsOptions = CatSegmentsOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    csgoColumns :: Maybe (NonEmpty CatSegmentsColumn),
+    -- | Byte-size unit used to render size columns (the @bytes@
+    -- parameter).
+    csgoBytes :: Maybe CatBytesSize,
+    -- | Return the help table instead of data. Informational only.
+    csgoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    csgoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    csgoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    csgoSort :: Maybe (NonEmpty CatSegmentsSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    csgoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatSegmentsOptions' with every parameter set to 'Nothing'.
+defaultCatSegmentsOptions :: CatSegmentsOptions
+defaultCatSegmentsOptions =
+  CatSegmentsOptions
+    { csgoColumns = Nothing,
+      csgoBytes = Nothing,
+      csgoHelp = Nothing,
+      csgoLocal = Nothing,
+      csgoMasterTimeout = Nothing,
+      csgoSort = Nothing,
+      csgoVerbose = Nothing
+    }
+
+csgoColumnsLens :: Lens' CatSegmentsOptions (Maybe (NonEmpty CatSegmentsColumn))
+csgoColumnsLens = lens csgoColumns (\x y -> x {csgoColumns = y})
+
+csgoBytesLens :: Lens' CatSegmentsOptions (Maybe CatBytesSize)
+csgoBytesLens = lens csgoBytes (\x y -> x {csgoBytes = y})
+
+csgoHelpLens :: Lens' CatSegmentsOptions (Maybe Bool)
+csgoHelpLens = lens csgoHelp (\x y -> x {csgoHelp = y})
+
+csgoLocalLens :: Lens' CatSegmentsOptions (Maybe Bool)
+csgoLocalLens = lens csgoLocal (\x y -> x {csgoLocal = y})
+
+csgoMasterTimeoutLens :: Lens' CatSegmentsOptions (Maybe (TimeUnits, Word32))
+csgoMasterTimeoutLens = lens csgoMasterTimeout (\x y -> x {csgoMasterTimeout = y})
+
+csgoSortLens :: Lens' CatSegmentsOptions (Maybe (NonEmpty CatSegmentsSortSpec))
+csgoSortLens = lens csgoSort (\x y -> x {csgoSort = y})
+
+csgoVerboseLens :: Lens' CatSegmentsOptions (Maybe Bool)
+csgoVerboseLens = lens csgoVerbose (\x y -> x {csgoVerbose = y})
+
+-- | Render 'CatSegmentsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatSegmentsOptions' emits only the always-required
+-- @format=json@ entry.
+catSegmentsOptionsParams :: CatSegmentsOptions -> [(Text, Maybe Text)]
+catSegmentsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> csgoColumns opts,
+        ("bytes",) . Just . catBytesSizeText <$> csgoBytes opts,
+        ("help",) . Just . boolQP <$> csgoHelp opts,
+        ("local",) . Just . boolQP <$> csgoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> csgoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> csgoSort opts,
+        ("v",) . Just . boolQP <$> csgoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catSegmentsColumnText . toList
+    renderSort = T.intercalate "," . map catSegmentsSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/segments?format=json@. Every
+-- default column documented by ES is typed; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'cserOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatSegmentsRow = CatSegmentsRow
+  { -- | @index@ — the index name.
+    cserIndex :: Maybe Text,
+    -- | @shard@ — the shard number.
+    cserShard :: Maybe Word32,
+    -- | @prirep@ — @\"p\"@ for primary, @\"r\"@ for replica.
+    cserPrirep :: Maybe Text,
+    -- | @ip@ — the IP address of the node hosting the segment.
+    cserIp :: Maybe Text,
+    -- | @segment@ — the Lucene segment name.
+    cserSegment :: Maybe Text,
+    -- | @id@ — the segment ID (a hex string).
+    cserId :: Maybe Text,
+    -- | @generation@ — the generation number of the segment.
+    cserGeneration :: Maybe Word32,
+    -- | @docs.count@ — the number of documents in the segment.
+    cserDocsCount :: Maybe Int64,
+    -- | @docs.deleted@ — the number of deleted documents.
+    cserDocsDeleted :: Maybe Int64,
+    -- | @size@ — the segment size on disk, rendered in the unit
+    -- specified by the @bytes@ URI parameter (or a server-chosen
+    -- humanised unit when unset).
+    cserSize :: Maybe (Bytes, CatBytesSize),
+    -- | @size.memory@ — the amount of memory used by the segment.
+    cserSizeMemory :: Maybe (Bytes, CatBytesSize),
+    -- | @committed@ — whether the segment has been committed to disk.
+    cserCommitted :: Maybe Bool,
+    -- | @searchable@ — whether the segment is searchable.
+    cserSearchable :: Maybe Bool,
+    -- | @version@ — the Lucene version used to write the segment.
+    cserVersion :: Maybe Text,
+    -- | @compound@ — whether the segment uses the compound file format.
+    cserCompound :: Maybe Bool,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'crrOther'.
+    cserOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cserIndexLens :: Lens' CatSegmentsRow (Maybe Text)
+cserIndexLens = lens cserIndex (\x y -> x {cserIndex = y})
+
+cserShardLens :: Lens' CatSegmentsRow (Maybe Word32)
+cserShardLens = lens cserShard (\x y -> x {cserShard = y})
+
+cserPrirepLens :: Lens' CatSegmentsRow (Maybe Text)
+cserPrirepLens = lens cserPrirep (\x y -> x {cserPrirep = y})
+
+cserIpLens :: Lens' CatSegmentsRow (Maybe Text)
+cserIpLens = lens cserIp (\x y -> x {cserIp = y})
+
+cserSegmentLens :: Lens' CatSegmentsRow (Maybe Text)
+cserSegmentLens = lens cserSegment (\x y -> x {cserSegment = y})
+
+cserIdLens :: Lens' CatSegmentsRow (Maybe Text)
+cserIdLens = lens cserId (\x y -> x {cserId = y})
+
+cserGenerationLens :: Lens' CatSegmentsRow (Maybe Word32)
+cserGenerationLens = lens cserGeneration (\x y -> x {cserGeneration = y})
+
+cserDocsCountLens :: Lens' CatSegmentsRow (Maybe Int64)
+cserDocsCountLens = lens cserDocsCount (\x y -> x {cserDocsCount = y})
+
+cserDocsDeletedLens :: Lens' CatSegmentsRow (Maybe Int64)
+cserDocsDeletedLens = lens cserDocsDeleted (\x y -> x {cserDocsDeleted = y})
+
+cserSizeLens :: Lens' CatSegmentsRow (Maybe (Bytes, CatBytesSize))
+cserSizeLens = lens cserSize (\x y -> x {cserSize = y})
+
+cserSizeMemoryLens :: Lens' CatSegmentsRow (Maybe (Bytes, CatBytesSize))
+cserSizeMemoryLens = lens cserSizeMemory (\x y -> x {cserSizeMemory = y})
+
+cserCommittedLens :: Lens' CatSegmentsRow (Maybe Bool)
+cserCommittedLens = lens cserCommitted (\x y -> x {cserCommitted = y})
+
+cserSearchableLens :: Lens' CatSegmentsRow (Maybe Bool)
+cserSearchableLens = lens cserSearchable (\x y -> x {cserSearchable = y})
+
+cserVersionLens :: Lens' CatSegmentsRow (Maybe Text)
+cserVersionLens = lens cserVersion (\x y -> x {cserVersion = y})
+
+cserCompoundLens :: Lens' CatSegmentsRow (Maybe Bool)
+cserCompoundLens = lens cserCompound (\x y -> x {cserCompound = y})
+
+cserOtherLens :: Lens' CatSegmentsRow Value
+cserOtherLens = lens cserOther (\x y -> x {cserOther = y})
+
+instance FromJSON CatSegmentsRow where
+  parseJSON = withObject "CatSegmentsRow" $ \o ->
+    CatSegmentsRow
+      <$> o .:? "index"
+      <*> (o .:? "shard" >>= traverse parseWord32)
+      <*> o .:? "prirep"
+      <*> o .:? "ip"
+      <*> o .:? "segment"
+      <*> o .:? "id"
+      <*> (o .:? "generation" >>= traverse parseWord32)
+      <*> (o .:? "docs.count" >>= traverse parseInt64)
+      <*> (o .:? "docs.deleted" >>= traverse parseInt64)
+      <*> (o .:? "size" >>= traverse parseSize)
+      <*> (o .:? "size.memory" >>= traverse parseSize)
+      <*> (o .:? "committed" >>= traverse parseCatBool)
+      <*> (o .:? "searchable" >>= traverse parseCatBool)
+      <*> o .:? "version"
+      <*> (o .:? "compound" >>= traverse parseCatBool)
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseInt64 = parseAsString "Int64" parseReadText
+      parseSize = parseAsString "segment size" parseCatSize
+
+-- =========================================================================
+-- @_cat\/recovery@
+-- =========================================================================
+--
+-- The @_cat\/recovery@ endpoint lists shard recovery progress for each
+-- shard of each index. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-recovery/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set, including numerics. The
+-- parsers below tolerate both the string form and a native JSON scalar.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/recovery@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatRecoveryColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+data CatRecoveryColumn
+  = CatRecoveryColIndex
+  | CatRecoveryColShard
+  | CatRecoveryColStartTime
+  | CatRecoveryColStartTimeMillis
+  | CatRecoveryColStopTime
+  | CatRecoveryColStopTimeMillis
+  | CatRecoveryColTime
+  | CatRecoveryColType
+  | CatRecoveryColStage
+  | CatRecoveryColSourceHost
+  | CatRecoveryColSourceNode
+  | CatRecoveryColTargetHost
+  | CatRecoveryColTargetNode
+  | CatRecoveryColRepository
+  | CatRecoveryColSnapshot
+  | CatRecoveryColFiles
+  | CatRecoveryColFilesRecovered
+  | CatRecoveryColFilesPercent
+  | CatRecoveryColFilesTotal
+  | CatRecoveryColBytes
+  | CatRecoveryColBytesRecovered
+  | CatRecoveryColBytesPercent
+  | CatRecoveryColBytesTotal
+  | CatRecoveryColTranslogOps
+  | CatRecoveryColTranslogOpsRecovered
+  | CatRecoveryColTranslogOpsPercent
+  | CatRecoveryColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatRecoveryColumn'. Used by
+-- 'catRecoveryOptionsParams' (for the @h@ parameter) and by
+-- 'catRecoverySortSpecText' (for the @s@ parameter).
+catRecoveryColumnText :: CatRecoveryColumn -> Text
+catRecoveryColumnText CatRecoveryColIndex = "index"
+catRecoveryColumnText CatRecoveryColShard = "shard"
+catRecoveryColumnText CatRecoveryColStartTime = "start_time"
+catRecoveryColumnText CatRecoveryColStartTimeMillis = "start_time_millis"
+catRecoveryColumnText CatRecoveryColStopTime = "stop_time"
+catRecoveryColumnText CatRecoveryColStopTimeMillis = "stop_time_millis"
+catRecoveryColumnText CatRecoveryColTime = "time"
+catRecoveryColumnText CatRecoveryColType = "type"
+catRecoveryColumnText CatRecoveryColStage = "stage"
+catRecoveryColumnText CatRecoveryColSourceHost = "source_host"
+catRecoveryColumnText CatRecoveryColSourceNode = "source_node"
+catRecoveryColumnText CatRecoveryColTargetHost = "target_host"
+catRecoveryColumnText CatRecoveryColTargetNode = "target_node"
+catRecoveryColumnText CatRecoveryColRepository = "repository"
+catRecoveryColumnText CatRecoveryColSnapshot = "snapshot"
+catRecoveryColumnText CatRecoveryColFiles = "files"
+catRecoveryColumnText CatRecoveryColFilesRecovered = "files_recovered"
+catRecoveryColumnText CatRecoveryColFilesPercent = "files_percent"
+catRecoveryColumnText CatRecoveryColFilesTotal = "files_total"
+catRecoveryColumnText CatRecoveryColBytes = "bytes"
+catRecoveryColumnText CatRecoveryColBytesRecovered = "bytes_recovered"
+catRecoveryColumnText CatRecoveryColBytesPercent = "bytes_percent"
+catRecoveryColumnText CatRecoveryColBytesTotal = "bytes_total"
+catRecoveryColumnText CatRecoveryColTranslogOps = "translog_ops"
+catRecoveryColumnText CatRecoveryColTranslogOpsRecovered = "translog_ops_recovered"
+catRecoveryColumnText CatRecoveryColTranslogOpsPercent = "translog_ops_percent"
+catRecoveryColumnText (CatRecoveryColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/recovery@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatRecoveryColumn' so the column spaces can evolve
+-- independently.
+data CatRecoverySortSpec = CatRecoverySortSpec
+  { catRecoverySortSpecColumn :: CatRecoveryColumn,
+    catRecoverySortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatRecoverySortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catRecoverySortSpecText :: CatRecoverySortSpec -> Text
+catRecoverySortSpecText (CatRecoverySortSpec col mDir) =
+  case mDir of
+    Nothing -> catRecoveryColumnText col
+    Just dir -> catRecoveryColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/recovery@. Every
+-- parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-recovery/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatRecoveryOptions'
+-- to reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias).
+data CatRecoveryOptions = CatRecoveryOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cryoColumns :: Maybe (NonEmpty CatRecoveryColumn),
+    -- | Show only active recoveries (the @active_only@ parameter).
+    cryoActiveOnly :: Maybe Bool,
+    -- | Byte-size unit used to render size columns (the @bytes@
+    -- parameter).
+    cryoBytes :: Maybe CatBytesSize,
+    -- | Show detailed view (the @detailed@ parameter).
+    cryoDetailed :: Maybe Bool,
+    -- | Return the help table instead of data. Informational only.
+    cryoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cryoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cryoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cryoSort :: Maybe (NonEmpty CatRecoverySortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cryoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatRecoveryOptions' with every parameter set to 'Nothing'.
+defaultCatRecoveryOptions :: CatRecoveryOptions
+defaultCatRecoveryOptions =
+  CatRecoveryOptions
+    { cryoColumns = Nothing,
+      cryoActiveOnly = Nothing,
+      cryoBytes = Nothing,
+      cryoDetailed = Nothing,
+      cryoHelp = Nothing,
+      cryoLocal = Nothing,
+      cryoMasterTimeout = Nothing,
+      cryoSort = Nothing,
+      cryoVerbose = Nothing
+    }
+
+cryoColumnsLens :: Lens' CatRecoveryOptions (Maybe (NonEmpty CatRecoveryColumn))
+cryoColumnsLens = lens cryoColumns (\x y -> x {cryoColumns = y})
+
+cryoActiveOnlyLens :: Lens' CatRecoveryOptions (Maybe Bool)
+cryoActiveOnlyLens = lens cryoActiveOnly (\x y -> x {cryoActiveOnly = y})
+
+cryoBytesLens :: Lens' CatRecoveryOptions (Maybe CatBytesSize)
+cryoBytesLens = lens cryoBytes (\x y -> x {cryoBytes = y})
+
+cryoDetailedLens :: Lens' CatRecoveryOptions (Maybe Bool)
+cryoDetailedLens = lens cryoDetailed (\x y -> x {cryoDetailed = y})
+
+cryoHelpLens :: Lens' CatRecoveryOptions (Maybe Bool)
+cryoHelpLens = lens cryoHelp (\x y -> x {cryoHelp = y})
+
+cryoLocalLens :: Lens' CatRecoveryOptions (Maybe Bool)
+cryoLocalLens = lens cryoLocal (\x y -> x {cryoLocal = y})
+
+cryoMasterTimeoutLens :: Lens' CatRecoveryOptions (Maybe (TimeUnits, Word32))
+cryoMasterTimeoutLens = lens cryoMasterTimeout (\x y -> x {cryoMasterTimeout = y})
+
+cryoSortLens :: Lens' CatRecoveryOptions (Maybe (NonEmpty CatRecoverySortSpec))
+cryoSortLens = lens cryoSort (\x y -> x {cryoSort = y})
+
+cryoVerboseLens :: Lens' CatRecoveryOptions (Maybe Bool)
+cryoVerboseLens = lens cryoVerbose (\x y -> x {cryoVerbose = y})
+
+-- | Render 'CatRecoveryOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatRecoveryOptions' emits only the always-required
+-- @format=json@ entry.
+catRecoveryOptionsParams :: CatRecoveryOptions -> [(Text, Maybe Text)]
+catRecoveryOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cryoColumns opts,
+        ("active_only",) . Just . boolQP <$> cryoActiveOnly opts,
+        ("bytes",) . Just . catBytesSizeText <$> cryoBytes opts,
+        ("detailed",) . Just . boolQP <$> cryoDetailed opts,
+        ("help",) . Just . boolQP <$> cryoHelp opts,
+        ("local",) . Just . boolQP <$> cryoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cryoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> cryoSort opts,
+        ("v",) . Just . boolQP <$> cryoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catRecoveryColumnText . toList
+    renderSort = T.intercalate "," . map catRecoverySortSpecText . toList
+
+-- | Structured row of @GET /_cat\/recovery?format=json@. Every
+-- default column documented by ES is typed; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'cryrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatRecoveryRow = CatRecoveryRow
+  { -- | @index@ — the index name.
+    cryrIndex :: Maybe Text,
+    -- | @shard@ — the shard number.
+    cryrShard :: Maybe Word32,
+    -- | @start_time@ — the recovery start time (formatted string).
+    cryrStartTime :: Maybe Text,
+    -- | @start_time_millis@ — the start time in epoch milliseconds.
+    cryrStartTimeMillis :: Maybe Int64,
+    -- | @stop_time@ — the recovery stop time (formatted string).
+    cryrStopTime :: Maybe Text,
+    -- | @stop_time_millis@ — the stop time in epoch milliseconds.
+    cryrStopTimeMillis :: Maybe Int64,
+    -- | @time@ — the recovery duration (e.g. @"10s"@).
+    cryrTime :: Maybe Text,
+    -- | @type@ — the recovery type (e.g. @"store"@, @"snapshot"@, @"peer"@).
+    cryrType :: Maybe Text,
+    -- | @stage@ — the recovery stage (e.g. @"DONE"@, @"INDEX"@).
+    cryrStage :: Maybe Text,
+    -- | @source_host@ — the source node host.
+    cryrSourceHost :: Maybe Text,
+    -- | @source_node@ — the source node name.
+    cryrSourceNode :: Maybe Text,
+    -- | @target_host@ — the target node host.
+    cryrTargetHost :: Maybe Text,
+    -- | @target_node@ — the target node name.
+    cryrTargetNode :: Maybe Text,
+    -- | @repository@ — the snapshot repository (if applicable).
+    cryrRepository :: Maybe Text,
+    -- | @snapshot@ — the snapshot name (if applicable).
+    cryrSnapshot :: Maybe Text,
+    -- | @files@ — number of files to recover.
+    cryrFiles :: Maybe Int64,
+    -- | @files_recovered@ — files recovered so far.
+    cryrFilesRecovered :: Maybe Int64,
+    -- | @files_percent@ — percentage of files recovered (e.g. @"50.0%"@).
+    cryrFilesPercent :: Maybe Text,
+    -- | @files_total@ — total files to recover.
+    cryrFilesTotal :: Maybe Int64,
+    -- | @bytes@ — bytes to recover.
+    cryrBytes :: Maybe Int64,
+    -- | @bytes_recovered@ — bytes recovered so far.
+    cryrBytesRecovered :: Maybe Int64,
+    -- | @bytes_percent@ — percentage of bytes recovered.
+    cryrBytesPercent :: Maybe Text,
+    -- | @bytes_total@ — total bytes to recover.
+    cryrBytesTotal :: Maybe Int64,
+    -- | @translog_ops@ — translog operations to recover.
+    cryrTranslogOps :: Maybe Int64,
+    -- | @translog_ops_recovered@ — translog operations recovered.
+    cryrTranslogOpsRecovered :: Maybe Int64,
+    -- | @translog_ops_percent@ — percentage of translog ops recovered.
+    cryrTranslogOpsPercent :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'cserOther'.
+    cryrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cryrIndexLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrIndexLens = lens cryrIndex (\x y -> x {cryrIndex = y})
+
+cryrShardLens :: Lens' CatRecoveryRow (Maybe Word32)
+cryrShardLens = lens cryrShard (\x y -> x {cryrShard = y})
+
+cryrStartTimeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrStartTimeLens = lens cryrStartTime (\x y -> x {cryrStartTime = y})
+
+cryrStartTimeMillisLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrStartTimeMillisLens = lens cryrStartTimeMillis (\x y -> x {cryrStartTimeMillis = y})
+
+cryrStopTimeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrStopTimeLens = lens cryrStopTime (\x y -> x {cryrStopTime = y})
+
+cryrStopTimeMillisLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrStopTimeMillisLens = lens cryrStopTimeMillis (\x y -> x {cryrStopTimeMillis = y})
+
+cryrTimeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrTimeLens = lens cryrTime (\x y -> x {cryrTime = y})
+
+cryrTypeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrTypeLens = lens cryrType (\x y -> x {cryrType = y})
+
+cryrStageLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrStageLens = lens cryrStage (\x y -> x {cryrStage = y})
+
+cryrSourceHostLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrSourceHostLens = lens cryrSourceHost (\x y -> x {cryrSourceHost = y})
+
+cryrSourceNodeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrSourceNodeLens = lens cryrSourceNode (\x y -> x {cryrSourceNode = y})
+
+cryrTargetHostLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrTargetHostLens = lens cryrTargetHost (\x y -> x {cryrTargetHost = y})
+
+cryrTargetNodeLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrTargetNodeLens = lens cryrTargetNode (\x y -> x {cryrTargetNode = y})
+
+cryrRepositoryLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrRepositoryLens = lens cryrRepository (\x y -> x {cryrRepository = y})
+
+cryrSnapshotLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrSnapshotLens = lens cryrSnapshot (\x y -> x {cryrSnapshot = y})
+
+cryrFilesLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrFilesLens = lens cryrFiles (\x y -> x {cryrFiles = y})
+
+cryrFilesRecoveredLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrFilesRecoveredLens = lens cryrFilesRecovered (\x y -> x {cryrFilesRecovered = y})
+
+cryrFilesPercentLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrFilesPercentLens = lens cryrFilesPercent (\x y -> x {cryrFilesPercent = y})
+
+cryrFilesTotalLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrFilesTotalLens = lens cryrFilesTotal (\x y -> x {cryrFilesTotal = y})
+
+cryrBytesLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrBytesLens = lens cryrBytes (\x y -> x {cryrBytes = y})
+
+cryrBytesRecoveredLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrBytesRecoveredLens = lens cryrBytesRecovered (\x y -> x {cryrBytesRecovered = y})
+
+cryrBytesPercentLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrBytesPercentLens = lens cryrBytesPercent (\x y -> x {cryrBytesPercent = y})
+
+cryrBytesTotalLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrBytesTotalLens = lens cryrBytesTotal (\x y -> x {cryrBytesTotal = y})
+
+cryrTranslogOpsLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrTranslogOpsLens = lens cryrTranslogOps (\x y -> x {cryrTranslogOps = y})
+
+cryrTranslogOpsRecoveredLens :: Lens' CatRecoveryRow (Maybe Int64)
+cryrTranslogOpsRecoveredLens = lens cryrTranslogOpsRecovered (\x y -> x {cryrTranslogOpsRecovered = y})
+
+cryrTranslogOpsPercentLens :: Lens' CatRecoveryRow (Maybe Text)
+cryrTranslogOpsPercentLens = lens cryrTranslogOpsPercent (\x y -> x {cryrTranslogOpsPercent = y})
+
+cryrOtherLens :: Lens' CatRecoveryRow Value
+cryrOtherLens = lens cryrOther (\x y -> x {cryrOther = y})
+
+instance FromJSON CatRecoveryRow where
+  parseJSON = withObject "CatRecoveryRow" $ \o ->
+    CatRecoveryRow
+      <$> o .:? "index"
+      <*> (o .:? "shard" >>= traverse parseWord32)
+      <*> o .:? "start_time"
+      <*> (o .:? "start_time_millis" >>= traverse parseInt64)
+      <*> o .:? "stop_time"
+      <*> (o .:? "stop_time_millis" >>= traverse parseInt64)
+      <*> o .:? "time"
+      <*> o .:? "type"
+      <*> o .:? "stage"
+      <*> o .:? "source_host"
+      <*> o .:? "source_node"
+      <*> o .:? "target_host"
+      <*> o .:? "target_node"
+      <*> o .:? "repository"
+      <*> o .:? "snapshot"
+      <*> (o .:? "files" >>= traverse parseInt64)
+      <*> (o .:? "files_recovered" >>= traverse parseInt64)
+      <*> o .:? "files_percent"
+      <*> (o .:? "files_total" >>= traverse parseInt64)
+      <*> (o .:? "bytes" >>= traverse parseInt64)
+      <*> (o .:? "bytes_recovered" >>= traverse parseInt64)
+      <*> o .:? "bytes_percent"
+      <*> (o .:? "bytes_total" >>= traverse parseInt64)
+      <*> (o .:? "translog_ops" >>= traverse parseInt64)
+      <*> (o .:? "translog_ops_recovered" >>= traverse parseInt64)
+      <*> o .:? "translog_ops_percent"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseInt64 = parseAsString "Int64" parseReadText

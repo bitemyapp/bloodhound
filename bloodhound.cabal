@@ -135,6 +135,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
@@ -142,33 +143,35 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SecurityAnalytics
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
-       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SecurityAnalytics
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
-        Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats
-       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats
       Paths_bloodhound
   autogen-modules:
       Paths_bloodhound
@@ -214,6 +217,7 @@ test-suite bloodhound-tests
       Test.AggregationSpec
       Test.AlertingSpec
       Test.AnalyzeSpec
+      Test.AnomalyDetectionSpec
       Test.AsyncSearchSpec
       Test.BulkAPISpec
       Test.CatSpec
@@ -285,21 +289,21 @@ test-suite bloodhound-tests
       Test.TemplatesSpec
       Test.TermVectorsSpec
       Test.TermsEnumSpec
+      Test.FlowFrameworkSpec
+      Test.KnnClearCacheSpec
       Test.KnnEs8Spec
       Test.KnnEs9Spec
+      Test.KnnModelSpec
       Test.KnnOs3Spec
       Test.KnnStatsSpec
-      Test.KnnWarmupSpec
-      Test.KnnClearCacheSpec
-      Test.KnnModelSpec
       Test.KnnTrainSpec
+      Test.KnnWarmupSpec
       Test.MLTaskSpec
-       Test.SQLPPLSpec
-       Test.SQLStatsSpec
-       Test.NotificationsSpec
-       Test.FlowFrameworkSpec
-       Test.SecurityAnalyticsSpec
-       Test.TypesSpec
+      Test.NotificationsSpec
+      Test.SQLPPLSpec
+      Test.SQLStatsSpec
+      Test.SecurityAnalyticsSpec
+      Test.TypesSpec
       Test.VectorTileSpec
       Test.VotingConfigExclusionsSpec
       TestsUtils.ApproxEq

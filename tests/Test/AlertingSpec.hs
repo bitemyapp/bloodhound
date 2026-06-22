@@ -4,7 +4,7 @@
 module Test.AlertingSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, sortOn)
 import Data.Maybe (fromJust)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
@@ -13,6 +13,7 @@ import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
+import Numeric.Natural (Natural)
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
@@ -312,6 +313,226 @@ spec = describe "Alerting monitor CRUD API" $ do
       OS3A.throttleUnit th `shouldBe` "MINUTES"
 
   -- =========================================================== --
+  -- Destinations: GET /_plugins/_alerting/destinations           --
+  -- Endpoint shape, decoders, type round-trip, query params.    --
+  -- =========================================================== --
+  describe "getDestinations endpoint shape (OpenSearch 3)" $ do
+    it "getDestinations GETs /_plugins/_alerting/destinations with no body" $ do
+      let req = OS3Requests.getDestinations
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "getDestinations with default options emits no query params" $ do
+      let req = OS3Requests.getDestinationsWith OS3A.defaultDestinationListOptions
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "getDestinationsWith forwards options as camelCase query params" $ do
+      let opts =
+            OS3A.defaultDestinationListOptions
+              { OS3A.destinationListOptionsSize = Just 5,
+                OS3A.destinationListOptionsStartIndex = Just 10,
+                OS3A.destinationListOptionsSortString = Just "destination.name.keyword",
+                OS3A.destinationListOptionsSortOrder = Just OS3A.DestinationSortOrderDesc,
+                OS3A.destinationListOptionsMissing = Just "_last",
+                OS3A.destinationListOptionsSearchString = Just "alert",
+                OS3A.destinationListOptionsDestinationType = Just OS3A.DestinationTypeSlack
+              }
+      let req = OS3Requests.getDestinationsWith opts
+      -- Order is not significant; sort to compare deterministically.
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortOn
+          fst
+          [ ("destinationType", Just "slack"),
+            ("missing", Just "_last"),
+            ("searchString", Just "alert"),
+            ("size", Just "5"),
+            ("sortString", Just "destination.name.keyword"),
+            ("sortOrder", Just "desc"),
+            ("start_index", Just "10")
+          ]
+
+    it "getDestinationsWith omits fields set to Nothing (not rendered with empty values)" $ do
+      let opts =
+            OS3A.defaultDestinationListOptions
+              { OS3A.destinationListOptionsSize = Just 5
+              }
+      let req = OS3Requests.getDestinationsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("size", Just "5")]
+
+  describe "getDestinations endpoint shape (OpenSearch 1 and 2 parity)" $ do
+    it "OS1 getDestinations GETs /_plugins/_alerting/destinations" $ do
+      let req = OS1Requests.getDestinations
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "OS2 getDestinations GETs /_plugins/_alerting/destinations" $ do
+      let req = OS2Requests.getDestinations
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint OS1Requests.getDestinations)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS2Requests.getDestinations)
+      getRawEndpoint (bhRequestEndpoint OS2Requests.getDestinations)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS3Requests.getDestinations)
+      bhRequestMethod OS1Requests.getDestinations
+        `shouldBe` bhRequestMethod OS3Requests.getDestinations
+
+  describe "DestinationType discriminator" $ do
+    it "round-trips each documented value through destinationTypeText" $ do
+      OS3A.destinationTypeText OS3A.DestinationTypeSlack `shouldBe` "slack"
+      OS3A.destinationTypeText OS3A.DestinationTypeChime `shouldBe` "chime"
+      OS3A.destinationTypeText OS3A.DestinationTypeCustomWebhook `shouldBe` "custom_webhook"
+      OS3A.destinationTypeText OS3A.DestinationTypeEmail `shouldBe` "email"
+      OS3A.destinationTypeText OS3A.DestinationTypeTestAction `shouldBe` "test_action"
+
+    it "decodes each documented wire value" $ do
+      "slack" `decodesDestinationTypeTo` OS3A.DestinationTypeSlack
+      "chime" `decodesDestinationTypeTo` OS3A.DestinationTypeChime
+      "custom_webhook" `decodesDestinationTypeTo` OS3A.DestinationTypeCustomWebhook
+      "email" `decodesDestinationTypeTo` OS3A.DestinationTypeEmail
+      "test_action" `decodesDestinationTypeTo` OS3A.DestinationTypeTestAction
+
+    it "falls through to DestinationTypeOther for an unknown value" $
+      "future_dest_kind" `decodesDestinationTypeTo` OS3A.DestinationTypeOther "future_dest_kind"
+
+  describe "Destination decoding" $ do
+    it "decodes the documented Slack fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"1a2a3a4a5a6a7a\",\"type\":\"slack\",\"name\":\"sample-destination\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":6,\"last_update_time\":1603943261722,\"slack\":{\"url\":\"https://example.com\"}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationId d `shouldBe` "1a2a3a4a5a6a7a"
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeSlack
+      OS3A.destinationName d `shouldBe` "sample-destination"
+      OS3A.destinationSchemaVersion d `shouldBe` 3
+      OS3A.destinationSeqNo d `shouldBe` 0
+      OS3A.destinationPrimaryTerm d `shouldBe` 6
+      OS3A.destinationLastUpdateTime d `shouldBe` Just 1603943261722
+      OS3A.destinationBody d `shouldBe` object ["url" .= ("https://example.com" :: Text)]
+
+    it "decodes a Chime destination" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"ch1\",\"type\":\"chime\",\"name\":\"chime-dest\",\"schema_version\":3,\"seq_no\":1,\"primary_term\":1,\"chime\":{\"url\":\"https://hooks.chime.aws/incomingwebhooks/x\"}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeChime
+      OS3A.destinationBody d `shouldBe` object ["url" .= ("https://hooks.chime.aws/incomingwebhooks/x" :: Text)]
+
+    it "decodes a Custom Webhook destination (full sub-object)" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"cw1\",\"type\":\"custom_webhook\",\"name\":\"cw-dest\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":1,\"custom_webhook\":{\"url\":\"https://example.com/hook\",\"scheme\":\"HTTPS\",\"host\":\"example.com\",\"port\":443,\"path\":\"hook\",\"method\":\"POST\",\"query_params\":{\"token\":\"abc\"},\"header_params\":{\"Content-Type\":\"application/json\"}}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeCustomWebhook
+      OS3A.destinationBody d
+        `shouldSatisfy` \body -> "\"url\"" `isInfixOf` LBS.unpack (encode body)
+
+    it "decodes an Email destination" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"em1\",\"type\":\"email\",\"name\":\"email-dest\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":1,\"email\":{\"email_account_id\":\"YjY7mXMBx015759_IcfW\",\"recipients\":[{\"type\":\"email\",\"email\":\"example@email.com\"}]}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeEmail
+      OS3A.destinationBody d
+        `shouldSatisfy` \body -> "\"email_account_id\"" `isInfixOf` LBS.unpack (encode body)
+
+    it "decodes a test_action destination (no sub-object, body=Null)" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"ta1\",\"type\":\"test_action\",\"name\":\"ta-dest\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":1}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeTestAction
+      OS3A.destinationBody d `shouldBe` Null
+
+    it "decodes the documented fixture with a user sub-object" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"1a2a3a4a5a6a7a\",\"type\":\"slack\",\"name\":\"sample-destination\",\"user\":{\"name\":\"psantos\",\"backend_roles\":[\"human-resources\"],\"roles\":[\"alerting_full_access\"]},\"schema_version\":3,\"seq_no\":0,\"primary_term\":6,\"last_update_time\":1603943261722,\"slack\":{\"url\":\"https://example.com\"}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationUser d
+        `shouldSatisfy` \case
+          Just _ -> True
+          _ -> False
+
+    it "tolerates missing schema_version, seq_no, primary_term (default 0)" $ do
+      let fixture =
+            LBS.pack
+              "{\"id\":\"x\",\"type\":\"slack\",\"name\":\"x\",\"slack\":{\"url\":\"https://example.com\"}}"
+      let Just d = decode fixture :: Maybe OS3A.Destination
+      OS3A.destinationSchemaVersion d `shouldBe` 0
+      OS3A.destinationSeqNo d `shouldBe` 0
+      OS3A.destinationPrimaryTerm d `shouldBe` 0
+
+    it "round-trips through encode/decode on the typed fields" $ do
+      let encoded = encode os3SampleSlackDestination
+          Just reDecoded = decode encoded :: Maybe OS3A.Destination
+      OS3A.destinationId reDecoded `shouldBe` OS3A.destinationId os3SampleSlackDestination
+      OS3A.destinationType reDecoded `shouldBe` OS3A.destinationType os3SampleSlackDestination
+      OS3A.destinationName reDecoded `shouldBe` OS3A.destinationName os3SampleSlackDestination
+      OS3A.destinationBody reDecoded `shouldBe` OS3A.destinationBody os3SampleSlackDestination
+
+    it "re-encodes the per-type sub-object under its discriminator key" $ do
+      let encoded = encode os3SampleSlackDestination
+      -- The slack sub-object key must survive the round-trip.
+      encoded `shouldSatisfy` \bs -> "\"slack\"" `isInfixOf` LBS.unpack bs
+
+  describe "GetDestinationsResponse envelope decoding" $ do
+    it "decodes the documented envelope" $ do
+      let fixture =
+            LBS.pack
+              "{\"totalDestinations\":1,\"destinations\":[{\"id\":\"1a2a3a4a5a6a7a\",\"type\":\"slack\",\"name\":\"sample-destination\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":6,\"last_update_time\":1603943261722,\"slack\":{\"url\":\"https://example.com\"}}]}"
+      let Just resp = decode fixture :: Maybe OS3A.GetDestinationsResponse
+      OS3A.getDestinationsResponseTotalDestinations resp `shouldBe` 1
+      length (OS3A.getDestinationsResponseDestinations resp) `shouldBe` 1
+
+    it "decodes an empty destinations list" $ do
+      let fixture = LBS.pack "{\"totalDestinations\":0,\"destinations\":[]}"
+      let Just resp = decode fixture :: Maybe OS3A.GetDestinationsResponse
+      OS3A.getDestinationsResponseTotalDestinations resp `shouldBe` 0
+      OS3A.getDestinationsResponseDestinations resp `shouldBe` []
+
+    it "tolerates a missing totalDestinations field (defaults to 0)" $ do
+      let fixture = LBS.pack "{\"destinations\":[]}"
+      let Just resp = decode fixture :: Maybe OS3A.GetDestinationsResponse
+      OS3A.getDestinationsResponseTotalDestinations resp `shouldBe` 0
+
+  describe "destinationListOptionsParams rendering" $ do
+    it "default options render to an empty parameter list" $
+      OS3A.destinationListOptionsParams OS3A.defaultDestinationListOptions `shouldBe` []
+
+    it "renders all set fields with the documented camelCase wire names" $ do
+      let opts =
+            OS3A.defaultDestinationListOptions
+              { OS3A.destinationListOptionsSize = Just 50,
+                OS3A.destinationListOptionsStartIndex = Just 0,
+                OS3A.destinationListOptionsSortString = Just "destination.type.keyword",
+                OS3A.destinationListOptionsSortOrder = Just OS3A.DestinationSortOrderAsc,
+                OS3A.destinationListOptionsMissing = Just "_first",
+                OS3A.destinationListOptionsSearchString = Just "slack",
+                OS3A.destinationListOptionsDestinationType = Just OS3A.DestinationTypeChime
+              }
+      -- Sorted for determinism; the actual emission order is not significant
+      -- for the alerting plugin's @RestGetDestinationsAction@.
+      sortOn fst (OS3A.destinationListOptionsParams opts)
+        `shouldBe` sortOn
+          fst
+          [ ("size", Just "50"),
+            ("start_index", Just "0"),
+            ("sortString", Just "destination.type.keyword"),
+            ("sortOrder", Just "asc"),
+            ("missing", Just "_first"),
+            ("searchString", Just "slack"),
+            ("destinationType", Just "chime")
+          ]
+
+  -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
   -- Elasticsearch clusters only; the Alerting plugin is          --
@@ -393,3 +614,27 @@ os2SampleMonitor =
 decodesMonitorTypeTo :: Text -> OS3A.MonitorType -> Expectation
 decodesMonitorTypeTo wire expected =
   decode (encode wire) `shouldBe` Just expected
+
+-- | Helper assertion: the given wire string decodes to the expected
+-- 'DestinationType'.
+decodesDestinationTypeTo :: Text -> OS3A.DestinationType -> Expectation
+decodesDestinationTypeTo wire expected =
+  decode (encode wire) `shouldBe` Just expected
+
+-- | Sample 'Destination' for round-trip tests. Mirrors the structure
+-- of the documented Slack fixture but is built as a Haskell value so
+-- the encode direction is also exercised.
+os3SampleSlackDestination :: OS3A.Destination
+os3SampleSlackDestination =
+  OS3A.Destination
+    { OS3A.destinationId = "sample-id",
+      OS3A.destinationType = OS3A.DestinationTypeSlack,
+      OS3A.destinationName = "sample-destination",
+      OS3A.destinationSchemaVersion = 3,
+      OS3A.destinationSeqNo = 0,
+      OS3A.destinationPrimaryTerm = 6,
+      OS3A.destinationLastUpdateTime = Just 1603943261722,
+      OS3A.destinationUser = Nothing,
+      OS3A.destinationBody = object ["url" .= ("https://example.com" :: Text)],
+      OS3A.destinationOther = Null
+    }

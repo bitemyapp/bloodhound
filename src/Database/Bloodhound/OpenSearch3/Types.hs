@@ -81,6 +81,23 @@ module Database.Bloodhound.OpenSearch3.Types
     SQLResult (..),
     SQLCloseResult (..),
     SQLPluginStats (..),
+    DetectorId (..),
+    PeriodUnit (..),
+    Period (..),
+    WindowPeriod (..),
+    FeatureAttribute (..),
+    DetectorType (..),
+    User (..),
+    Detector (..),
+    DetectorResponse (..),
+    CreateDetectorResponse (..),
+    PreviewRequest (..),
+    FeatureData (..),
+    Entity (..),
+    AnomalyResult (..),
+    PreviewResponse (..),
+    RunDetectorRequest (..),
+    RunDetectorResponse (..),
     NotificationConfigType (..),
     notificationConfigTypeText,
     NotificationTransport (..),
@@ -144,6 +161,7 @@ where
 
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexport

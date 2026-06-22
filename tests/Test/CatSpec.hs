@@ -2182,6 +2182,64 @@ spec = do
         `shouldContain` [("s", Just "index:asc,shard")]
 
   -- ------------------------------------------------------------------ --
+  -- catSegmentsOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catSegmentsOptionsParams URI rendering" $ do
+    it "defaultCatSegmentsOptions emits only format=json" $
+      catSegmentsOptionsParams defaultCatSegmentsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatSegmentsOptions
+              { csgoColumns = Just (CatSegmentsColIndex :| [CatSegmentsColShard, CatSegmentsColSegment])
+              }
+      catSegmentsOptionsParams opts
+        `shouldContain` [("h", Just "index,shard,segment")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatSegmentsOptions
+              { csgoColumns = Just (CatSegmentsColOther "size" :| [])
+              }
+      catSegmentsOptionsParams opts
+        `shouldContain` [("h", Just "size")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatSegmentsOptions {csgoBytes = Just CatBytesKb}
+      catSegmentsOptionsParams opts
+        `shouldContain` [("bytes", Just "kb")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatSegmentsOptions
+              { csgoHelp = Just False,
+                csgoLocal = Just True,
+                csgoVerbose = Just True
+              }
+      let ps = catSegmentsOptionsParams opts
+      ps `shouldContain` [("help", Just "false")]
+      ps `shouldContain` [("local", Just "true")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatSegmentsOptions {csgoMasterTimeout = Just (TimeUnitMinutes, 1)}
+      catSegmentsOptionsParams opts
+        `shouldContain` [("master_timeout", Just "1m")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatSegmentsOptions
+              { csgoSort =
+                  Just
+                    ( CatSegmentsSortSpec CatSegmentsColIndex (Just CatSortAsc)
+                        :| [CatSegmentsSortSpec CatSegmentsColShard Nothing]
+                    )
+              }
+      catSegmentsOptionsParams opts
+        `shouldContain` [("s", Just "index:asc,shard")]
+
+  -- ------------------------------------------------------------------ --
   -- Renderer sanity for the leaf sum types                              --
   -- ------------------------------------------------------------------ --
   describe "catShardsColumnText rendering" $
@@ -2280,6 +2338,7 @@ spec = do
           liftIO $ do
             rows `shouldSatisfy` (not . null)
             rows `shouldSatisfy` all ((== Just (unIndexName idx)) . csrIndex)
+
 
   -- ------------------------------------------------------------------ --
   -- catTasksOptionsParams: pure URI rendering (no ES required)          --
@@ -2642,6 +2701,183 @@ spec = do
       catNodesOptionsParams opts
         `shouldContain` [("s", Just "name:asc,cpu")]
 
+  describe "catSegmentsColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catSegmentsColumnText
+        [ CatSegmentsColIndex,
+          CatSegmentsColShard,
+          CatSegmentsColPrirep,
+          CatSegmentsColIp,
+          CatSegmentsColSegment,
+          CatSegmentsColId,
+          CatSegmentsColGeneration,
+          CatSegmentsColDocsCount,
+          CatSegmentsColDocsDeleted,
+          CatSegmentsColSize,
+          CatSegmentsColSizeMemory,
+          CatSegmentsColCommitted,
+          CatSegmentsColSearchable,
+          CatSegmentsColVersion,
+          CatSegmentsColCompound
+        ]
+        `shouldBe` [ "index",
+                     "shard",
+                     "prirep",
+                     "ip",
+                     "segment",
+                     "id",
+                     "generation",
+                     "docs.count",
+                     "docs.deleted",
+                     "size",
+                     "size.memory",
+                     "committed",
+                     "searchable",
+                     "version",
+                     "compound"
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- CatSegmentsRow JSON decoding                                        --
+  -- ------------------------------------------------------------------ --
+  describe "CatSegmentsRow FromJSON" $ do
+    let fullRow =
+          "[{\"index\":\"test\",\"shard\":\"0\",\"prirep\":\"p\",\"ip\":\"127.0.0.1\",\"segment\":\"_0\",\"id\":\"abc123\",\"generation\":\"0\",\"docs.count\":\"42\",\"docs.deleted\":\"5\",\"size\":\"5kb\",\"size.memory\":\"208\",\"committed\":\"true\",\"searchable\":\"true\",\"version\":\"9.0.0\",\"compound\":\"true\"}]"
+        minimalRow = "[{\"index\":\"test\",\"shard\":\"0\"}]"
+        extraColumnRow = "[{\"index\":\"x\",\"custom.col\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatSegmentsRow] of
+        Right (row : _) -> do
+          cserIndex row `shouldBe` Just "test"
+          cserShard row `shouldBe` Just 0
+          cserPrirep row `shouldBe` Just "p"
+          cserIp row `shouldBe` Just "127.0.0.1"
+          cserSegment row `shouldBe` Just "_0"
+          cserId row `shouldBe` Just "abc123"
+          cserGeneration row `shouldBe` Just 0
+          cserDocsCount row `shouldBe` Just 42
+          cserDocsDeleted row `shouldBe` Just 5
+          cserCommitted row `shouldBe` Just True
+          cserSearchable row `shouldBe` Just True
+          cserVersion row `shouldBe` Just "9.0.0"
+          cserCompound row `shouldBe` Just True
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only index and shard" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatSegmentsRow] of
+        Right (row : _) -> do
+          cserIndex row `shouldBe` Just "test"
+          cserShard row `shouldBe` Just 0
+          cserCompound row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cserOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatSegmentsRow] of
+        Right (row : _) ->
+          case cserOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["index"]
+              KM.keys o `shouldContain` ["custom.col"]
+            _ -> expectationFailure "expected cserOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers for shard and generation" $
+      case parseEither parseJSON =<< eitherDecode "[{\"shard\":3,\"generation\":7,\"docs.count\":100}]" :: Either String [CatSegmentsRow] of
+        Right (row : _) -> do
+          cserShard row `shouldBe` Just 3
+          cserGeneration row `shouldBe` Just 7
+          cserDocsCount row `shouldBe` Just 100
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON booleans for committed/searchable/compound" $
+      case parseEither parseJSON =<< eitherDecode "[{\"committed\":false,\"searchable\":true,\"compound\":false}]" :: Either String [CatSegmentsRow] of
+        Right (row : _) -> do
+          cserCommitted row `shouldBe` Just False
+          cserSearchable row `shouldBe` Just True
+          cserCompound row `shouldBe` Just False
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty segments list" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatSegmentsRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catSegments integration (live ES)                                   --
+  -- ------------------------------------------------------------------ --
+  describe "catSegments integration" $
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catSegments
+        pure ()
+
+  -- ------------------------------------------------------------------ --
+  -- catRecoveryOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catRecoveryOptionsParams URI rendering" $ do
+    it "defaultCatRecoveryOptions emits only format=json" $
+      catRecoveryOptionsParams defaultCatRecoveryOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatRecoveryOptions
+              { cryoColumns = Just (CatRecoveryColIndex :| [CatRecoveryColShard, CatRecoveryColStage])
+              }
+      catRecoveryOptionsParams opts
+        `shouldContain` [("h", Just "index,shard,stage")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatRecoveryOptions {cryoBytes = Just CatBytesMb}
+      catRecoveryOptionsParams opts
+        `shouldContain` [("bytes", Just "mb")]
+
+    it "renders active_only as true" $ do
+      let opts = defaultCatRecoveryOptions {cryoActiveOnly = Just True}
+      catRecoveryOptionsParams opts
+        `shouldContain` [("active_only", Just "true")]
+
+    it "renders detailed as true" $ do
+      let opts = defaultCatRecoveryOptions {cryoDetailed = Just True}
+      catRecoveryOptionsParams opts
+        `shouldContain` [("detailed", Just "true")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatRecoveryOptions
+              { cryoHelp = Just False,
+                cryoLocal = Just True,
+                cryoVerbose = Just True
+              }
+      let ps = catRecoveryOptionsParams opts
+      ps `shouldContain` [("help", Just "false")]
+      ps `shouldContain` [("local", Just "true")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatRecoveryOptions {cryoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catRecoveryOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatRecoveryOptions
+              { cryoSort =
+                  Just
+                    ( CatRecoverySortSpec CatRecoveryColIndex (Just CatSortAsc)
+                        :| [CatRecoverySortSpec CatRecoveryColStage Nothing]
+                    )
+              }
+      catRecoveryOptionsParams opts
+        `shouldContain` [("s", Just "index:asc,stage")]
+
   -- ------------------------------------------------------------------ --
   -- Renderer sanity for the leaf sum types                              --
   -- ------------------------------------------------------------------ --
@@ -2968,6 +3204,149 @@ spec = do
                   cnrHeapPercent row `shouldBe` Nothing
                 [] ->
                   expectationFailure "expected at least one row for the freshly-listed node"
+
+  describe "catRecoveryColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catRecoveryColumnText
+        [ CatRecoveryColIndex,
+          CatRecoveryColShard,
+          CatRecoveryColStartTime,
+          CatRecoveryColStartTimeMillis,
+          CatRecoveryColStopTime,
+          CatRecoveryColStopTimeMillis,
+          CatRecoveryColTime,
+          CatRecoveryColType,
+          CatRecoveryColStage,
+          CatRecoveryColSourceHost,
+          CatRecoveryColSourceNode,
+          CatRecoveryColTargetHost,
+          CatRecoveryColTargetNode,
+          CatRecoveryColRepository,
+          CatRecoveryColSnapshot,
+          CatRecoveryColFiles,
+          CatRecoveryColFilesRecovered,
+          CatRecoveryColFilesPercent,
+          CatRecoveryColFilesTotal,
+          CatRecoveryColBytes,
+          CatRecoveryColBytesRecovered,
+          CatRecoveryColBytesPercent,
+          CatRecoveryColBytesTotal,
+          CatRecoveryColTranslogOps,
+          CatRecoveryColTranslogOpsRecovered,
+          CatRecoveryColTranslogOpsPercent
+        ]
+        `shouldBe` [ "index",
+                     "shard",
+                     "start_time",
+                     "start_time_millis",
+                     "stop_time",
+                     "stop_time_millis",
+                     "time",
+                     "type",
+                     "stage",
+                     "source_host",
+                     "source_node",
+                     "target_host",
+                     "target_node",
+                     "repository",
+                     "snapshot",
+                     "files",
+                     "files_recovered",
+                     "files_percent",
+                     "files_total",
+                     "bytes",
+                     "bytes_recovered",
+                     "bytes_percent",
+                     "bytes_total",
+                     "translog_ops",
+                     "translog_ops_recovered",
+                     "translog_ops_percent"
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- CatRecoveryRow JSON decoding                                        --
+  -- ------------------------------------------------------------------ --
+  describe "CatRecoveryRow FromJSON" $ do
+    let fullRow =
+          "[{\"index\":\"test\",\"shard\":\"0\",\"start_time\":\"2024-01-01T00:00:00.000Z\",\"start_time_millis\":\"1704067200000\",\"stop_time\":\"2024-01-01T00:00:05.000Z\",\"stop_time_millis\":\"1704067205000\",\"time\":\"5s\",\"type\":\"store\",\"stage\":\"DONE\",\"source_host\":\"10.0.0.1\",\"source_node\":\"node-1\",\"target_host\":\"10.0.0.2\",\"target_node\":\"node-2\",\"repository\":\"repo1\",\"snapshot\":\"snap1\",\"files\":\"10\",\"files_recovered\":\"10\",\"files_percent\":\"100.0%\",\"files_total\":\"10\",\"bytes\":\"2048\",\"bytes_recovered\":\"2048\",\"bytes_percent\":\"100.0%\",\"bytes_total\":\"2048\",\"translog_ops\":\"5\",\"translog_ops_recovered\":\"5\",\"translog_ops_percent\":\"100.0%\"}]"
+        minimalRow = "[{\"index\":\"test\",\"shard\":\"0\"}]"
+        extraColumnRow = "[{\"index\":\"x\",\"custom.col\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatRecoveryRow] of
+        Right (row : _) -> do
+          cryrIndex row `shouldBe` Just "test"
+          cryrShard row `shouldBe` Just 0
+          cryrStartTime row `shouldBe` Just "2024-01-01T00:00:00.000Z"
+          cryrStartTimeMillis row `shouldBe` Just 1704067200000
+          cryrStopTime row `shouldBe` Just "2024-01-01T00:00:05.000Z"
+          cryrStopTimeMillis row `shouldBe` Just 1704067205000
+          cryrTime row `shouldBe` Just "5s"
+          cryrType row `shouldBe` Just "store"
+          cryrStage row `shouldBe` Just "DONE"
+          cryrSourceHost row `shouldBe` Just "10.0.0.1"
+          cryrSourceNode row `shouldBe` Just "node-1"
+          cryrTargetHost row `shouldBe` Just "10.0.0.2"
+          cryrTargetNode row `shouldBe` Just "node-2"
+          cryrRepository row `shouldBe` Just "repo1"
+          cryrSnapshot row `shouldBe` Just "snap1"
+          cryrFiles row `shouldBe` Just 10
+          cryrFilesRecovered row `shouldBe` Just 10
+          cryrFilesPercent row `shouldBe` Just "100.0%"
+          cryrFilesTotal row `shouldBe` Just 10
+          cryrBytes row `shouldBe` Just 2048
+          cryrBytesRecovered row `shouldBe` Just 2048
+          cryrBytesPercent row `shouldBe` Just "100.0%"
+          cryrBytesTotal row `shouldBe` Just 2048
+          cryrTranslogOps row `shouldBe` Just 5
+          cryrTranslogOpsRecovered row `shouldBe` Just 5
+          cryrTranslogOpsPercent row `shouldBe` Just "100.0%"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only index and shard" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatRecoveryRow] of
+        Right (row : _) -> do
+          cryrIndex row `shouldBe` Just "test"
+          cryrShard row `shouldBe` Just 0
+          cryrStage row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cryrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatRecoveryRow] of
+        Right (row : _) ->
+          case cryrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["index"]
+              KM.keys o `shouldContain` ["custom.col"]
+            _ -> expectationFailure "expected cryrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers for shard and bytes" $
+      case parseEither parseJSON =<< eitherDecode "[{\"shard\":3,\"bytes\":4096,\"start_time_millis\":1704067200000}]" :: Either String [CatRecoveryRow] of
+        Right (row : _) -> do
+          cryrShard row `shouldBe` Just 3
+          cryrBytes row `shouldBe` Just 4096
+          cryrStartTimeMillis row `shouldBe` Just 1704067200000
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty recovery list" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatRecoveryRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catRecovery integration (live ES)                                   --
+  -- ------------------------------------------------------------------ --
+  describe "catRecovery integration" $
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catRecovery
+        pure ()
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

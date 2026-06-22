@@ -43,6 +43,12 @@ module Database.Bloodhound.OpenSearch1.Requests
     getSADetector,
     searchSAPrePackagedRules,
     searchSACustomRules,
+    getDestinations,
+    getDestinationsWith,
+    createDetector,
+    getDetector,
+    previewDetector,
+    runDetector,
   )
 where
 
@@ -835,3 +841,162 @@ searchSARules prePackaged mQuery =
         [ ("pre_packaged", Just (if prePackaged then "true" else "false"))
         ]
     body = encode (maybe defaultSARulesQuery id mQuery)
+-- | 'getDestinations' lists every configured alerting destination via
+-- @GET /_plugins/_alerting/destinations@. The endpoint returns a
+-- paging envelope (@{totalDestinations, destinations}@); this wrapper
+-- projects out the bare 'Destination' list so the public type matches
+-- the bead acceptance (@m [Destination]@). Equivalent to
+-- 'getDestinationsWith' with 'defaultDestinationListOptions' (server
+-- defaults: @size=20@, @start_index=0@,
+-- @sortString=destination.name.keyword@, @sortOrder=asc@). Callers
+-- needing paging metadata (@totalDestinations@) or custom filtering
+-- should use 'getDestinationsWith'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx\/5xx (plugin not installed,
+-- RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>.
+getDestinations ::
+  BHRequest StatusDependant [Destination]
+getDestinations =
+  getDestinationsResponseDestinations
+    <$> getDestinationsWith defaultDestinationListOptions
+
+-- | 'getDestinationsWith' is the parameterized variant of
+-- 'getDestinations': the supplied 'DestinationListOptions' are
+-- forwarded as query-string parameters (filtering by
+-- 'DestinationListOptions''s @destinationType@, pagination via
+-- @size@ \/ @start_index@, sort via @sortString@ \/ @sortOrder@ \/
+-- @missing@, and free-text @searchString@). Pass
+-- 'defaultDestinationListOptions' for the plain no-arg GET. Returns
+-- the full 'GetDestinationsResponse' envelope so callers can read
+-- @totalDestinations@ (the total hit count, which differs from the
+-- page size when @size@ truncates the result).
+--
+-- Surfaced as 'StatusDependant' so a 4xx\/5xx (plugin not installed,
+-- RBAC denial, or the documented HTTP 405 when multi-tenancy is
+-- enabled) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>.
+getDestinationsWith ::
+  DestinationListOptions ->
+  BHRequest StatusDependant GetDestinationsResponse
+getDestinationsWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_alerting", "destinations"]
+        `withQueries` destinationListOptionsParams opts
+
+-- =========================================================================
+-- Anomaly Detection plugin
+-- =========================================================================
+
+-- | 'createDetector' calls the Anomaly Detection plugin Create Detector API
+-- (@POST /_plugins/_anomaly_detection/detectors@). Persists a new
+-- detector (single-entity or, when @category_field@ is set,
+-- high-cardinality multi-entity) to the
+-- @.opendistro-anomaly-detection-state@ system index and returns the
+-- standard document-write envelope (@_id@, @_version@, @_primary_term@,
+-- @_seq_no@) wrapping the persisted detector under @anomaly_detector@.
+--
+-- The target index must already contain at least one document, otherwise
+-- the plugin rejects the request with HTTP 400 (@Can't create anomaly
+-- detector as no document is found in the indices: [...]@). Surfaced as
+-- 'StatusDependant' so that 400 (and a 404 for the plugin-not-installed
+-- case) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>.
+createDetector ::
+  Detector ->
+  BHRequest StatusDependant (ParsedEsResponse CreateDetectorResponse)
+createDetector detector =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode detector)
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors"]
+
+-- | 'getDetector' calls the Anomaly Detection plugin Get Detector API
+-- (@GET /_plugins/_anomaly_detection/detectors/{detector_id}@). Returns
+-- the full detector record — the same shape 'createDetector' returns.
+--
+-- The optional @?job=true@ / @?task=true@ query flags (which embed the
+-- real-time job / historical task records in the response) are not
+-- surfaced here; file a feature request if you need them.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>.
+getDetector ::
+  DetectorId ->
+  BHRequest StatusDependant (ParsedEsResponse GetDetectorResponse)
+getDetector detectorId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
+
+-- | 'previewDetector' calls the Anomaly Detection plugin Preview Detector
+-- API (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_preview@).
+-- Runs the detector's feature aggregations and RCF model over the
+-- historical window bounded by 'previewRequestPeriodStart' /
+-- 'previewRequestPeriodEnd' (epoch milliseconds) and returns the
+-- resulting anomaly grades alongside a snapshot of the detector. No
+-- state is persisted.
+--
+-- The plugin requires both endpoints of the window; a missing field
+-- surfaces as HTTP 400 with @Must set both period start and end date
+-- with epoch of milliseconds@.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>.
+previewDetector ::
+  DetectorId ->
+  PreviewRequest ->
+  BHRequest StatusDependant (ParsedEsResponse PreviewResponse)
+previewDetector detectorId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_preview"]
+
+-- | 'runDetector' calls the Anomaly Detection plugin Run Detector API
+-- (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_run@).
+-- Triggers a one-shot historical analysis over the window bounded by
+-- 'runDetectorRequestPeriodStart' / 'runDetectorRequestPeriodEnd' (epoch
+-- milliseconds) and returns the most-recent 'RunDetectorResponse'.
+--
+-- The legacy @_run@ endpoint has shipped with the plugin since OS 1.0;
+-- the current public docs only describe the sibling @_start@ endpoint,
+-- but @_run@ remains supported on OS1, OS2 and OS3. Numeric fields in
+-- the response (@anomalyGrade@, @confidence@, @anomalyScore@,
+-- @threshold@) serialize as the JSON string @"NaN"@ when the model has
+-- no value for a window — see the 'RunDetectorResponse' docs for how
+-- the decoder handles that.
+--
+-- The plugin requires both endpoints of the window; a missing field
+-- surfaces as HTTP 400 with @Must set both period start and end date
+-- with epoch of milliseconds@.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/>.
+runDetector ::
+  DetectorId ->
+  RunDetectorRequest ->
+  BHRequest StatusDependant (ParsedEsResponse RunDetectorResponse)
+runDetector detectorId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_run"]

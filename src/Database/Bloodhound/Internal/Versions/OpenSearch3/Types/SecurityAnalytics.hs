@@ -5,7 +5,6 @@
 
 module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
   ( -- * Identifiers
-    DetectorId (..),
     RuleId (..),
 
     -- * Discriminators
@@ -48,6 +47,9 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
+  ( DetectorId,
+  )
 
 -- $schema
 --
@@ -105,14 +107,6 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- Haddock on those functions and the changelog entry for
 -- bloodhound-04f.6.11.3 for the deviation rationale (mirrors the
 -- 'deleteMonitor' / bloodhound-04f.6.7.4 precedent).
-
--- | The server-assigned identifier of a detector. Wraps 'Text' so it
--- round-trips as a bare JSON string but stays distinct from
--- 'Database.Bloodhound.Common.Types.IndexName' and friends at the type
--- level.
-newtype DetectorId = DetectorId {unDetectorId :: Text}
-  deriving stock (Eq, Ord, Show)
-  deriving newtype (ToJSON, FromJSON)
 
 -- | The server-assigned identifier of a rule (custom or
 -- pre-packaged). Wraps 'Text' for the same reason as 'DetectorId'.

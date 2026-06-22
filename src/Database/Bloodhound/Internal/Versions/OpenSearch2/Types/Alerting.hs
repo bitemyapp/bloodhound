@@ -2,6 +2,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
   ( -- * Identifiers
@@ -31,6 +32,17 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
     MonitorResponse (..),
     DeleteMonitorResponse (..),
 
+    -- * Destinations (GET /_plugins/_alerting/destinations)
+    DestinationType (..),
+    destinationTypeText,
+    Destination (..),
+    DestinationSortOrder (..),
+    destinationSortOrderText,
+    DestinationListOptions (..),
+    defaultDestinationListOptions,
+    destinationListOptionsParams,
+    GetDestinationsResponse (..),
+
     -- * Internal helpers (re-exported for the test suite)
     alertingTriggerWrapperKeys,
   )
@@ -42,6 +54,7 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
+import Numeric.Natural (Natural)
 
 -- $schema
 --
@@ -572,6 +585,218 @@ instance ToJSON DeleteMonitorResponse where
         "_shards" .= deleteMonitorResponseShards,
         "_seq_no" .= deleteMonitorResponseSeqNo,
         "_primary_term" .= deleteMonitorResponsePrimaryTerm
+      ]
+
+-- =========================================================================
+-- Destinations: GET /_plugins/_alerting/destinations
+-- =========================================================================
+--
+-- The Alerting plugin's destinations API is the legacy notification
+-- surface that pre-dates the Notifications plugin (covered separately
+-- in "OpenSearchN.Types.Notifications"). A destination is a typed
+-- notification target: a Slack incoming webhook, a Chime webhook, a
+-- custom webhook, or an email account. Monitors reference destinations
+-- by id via the @destination_id@ field on each 'Action'. The
+-- @GET /_plugins/_alerting/destinations@ endpoint lists configured
+-- destinations; the OpenSearch docs
+-- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>)
+-- document the wire shape.
+--
+-- The destination record follows the same pragmatic pattern used by
+-- 'Monitor' in this module: typed shell for the stable, common fields
+-- (@id@, @type@, @name@, @schema_version@, @seq_no@, @primary_term@,
+-- @last_update_time@, optional @user@) plus an opaque aeson 'Value' for
+-- the per-type sub-object (the @slack@ \/ @chime@ \/ @custom_webhook@
+-- \/ @email@ key whose name matches the @type@ discriminator). The
+-- shape of that sub-object varies by type and the docs do not fully
+-- enumerate every variant, so it is kept opaque; callers decode it
+-- with their own type-specific parser. The full original object is
+-- captured in 'destinationOther' so unknown top-level keys round-trip
+-- losslessly (same approach as 'monitorOther').
+
+-- | The @type@ discriminator of a destination. The five values
+-- enumerated by the @DestinationType@ enum in the plugin source are
+-- given dedicated constructors; any future value falls through to
+-- 'DestinationTypeOther' rather than parse-failing, because the field
+-- is informational on requests and the server is the authority.
+data DestinationType
+  = DestinationTypeSlack
+  | DestinationTypeChime
+  | DestinationTypeCustomWebhook
+  | DestinationTypeEmail
+  | DestinationTypeTestAction
+  | DestinationTypeOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'DestinationType'.
+destinationTypeText :: DestinationType -> Text
+destinationTypeText = \case
+  DestinationTypeSlack -> "slack"
+  DestinationTypeChime -> "chime"
+  DestinationTypeCustomWebhook -> "custom_webhook"
+  DestinationTypeEmail -> "email"
+  DestinationTypeTestAction -> "test_action"
+  DestinationTypeOther t -> t
+
+instance ToJSON DestinationType where
+  toJSON = toJSON . destinationTypeText
+
+instance FromJSON DestinationType where
+  parseJSON = withText "DestinationType" $ \t ->
+    pure $
+      case t of
+        "slack" -> DestinationTypeSlack
+        "chime" -> DestinationTypeChime
+        "custom_webhook" -> DestinationTypeCustomWebhook
+        "email" -> DestinationTypeEmail
+        "test_action" -> DestinationTypeTestAction
+        other -> DestinationTypeOther other
+
+-- | A single destination record returned by
+-- @GET /_plugins/_alerting/destinations@. The typed fields cover every
+-- key the API documents on responses; 'destinationBody' carries the
+-- per-type sub-object keyed by 'destinationTypeText' (so
+-- 'DestinationTypeSlack' implies a @slack@ sub-object,
+-- 'DestinationTypeEmail' implies an @email@ sub-object, etc.). The
+-- @test_action@ type carries no sub-object; its 'destinationBody' is
+-- 'Null' on decode and omitted on encode. 'destinationOther' captures
+-- the whole original object so any forward-compat top-level key
+-- round-trips losslessly (mirrors the 'monitorOther' precedent).
+data Destination = Destination
+  { destinationId :: Text,
+    destinationType :: DestinationType,
+    destinationName :: Text,
+    destinationSchemaVersion :: Int,
+    destinationSeqNo :: Int64,
+    destinationPrimaryTerm :: Int64,
+    destinationLastUpdateTime :: Maybe Int64,
+    destinationUser :: Maybe Value,
+    destinationBody :: Value,
+    destinationOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON Destination where
+  parseJSON = withObject "Destination" $ \o -> do
+    destinationId <- o .: "id"
+    destinationType <- o .: "type"
+    destinationName <- o .: "name"
+    destinationSchemaVersion <- o .:? "schema_version" .!= 0
+    destinationSeqNo <- o .:? "seq_no" .!= 0
+    destinationPrimaryTerm <- o .:? "primary_term" .!= 0
+    destinationLastUpdateTime <- o .:? "last_update_time"
+    destinationUser <- o .:? "user"
+    let typeKey = K.fromText (destinationTypeText destinationType)
+        destinationBody = maybe Null id (KM.lookup typeKey o)
+    pure Destination {destinationOther = Object o, ..}
+
+instance ToJSON Destination where
+  toJSON d =
+    case destinationOther d of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "id" .= destinationId d,
+          "type" .= destinationType d,
+          "name" .= destinationName d,
+          "schema_version" .= destinationSchemaVersion d,
+          "seq_no" .= destinationSeqNo d,
+          "primary_term" .= destinationPrimaryTerm d,
+          "last_update_time" .= destinationLastUpdateTime d,
+          "user" .= destinationUser d,
+          K.fromText (destinationTypeText (destinationType d)) .= destinationBody d
+        ]
+
+-- | Sort direction for @GET /_plugins/_alerting/destinations@. The
+-- plugin docs only document @"asc"@ and @"desc"@.
+data DestinationSortOrder
+  = DestinationSortOrderAsc
+  | DestinationSortOrderDesc
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'DestinationSortOrder'.
+destinationSortOrderText :: DestinationSortOrder -> Text
+destinationSortOrderText = \case
+  DestinationSortOrderAsc -> "asc"
+  DestinationSortOrderDesc -> "desc"
+
+-- | Query-string parameters accepted by
+-- @GET /_plugins/_alerting/destinations@. Every field is optional;
+-- 'defaultDestinationListOptions' produces an empty parameter list,
+-- reproducing the plain no-arg GET. The server-side defaults when the
+-- parameter is omitted are: @size=20@, @start_index=0@,
+-- @sortString=destination.name.keyword@, @sortOrder=asc@,
+-- @missing=null@, @searchString=""@, @destinationType=ALL@.
+data DestinationListOptions = DestinationListOptions
+  { destinationListOptionsSize :: Maybe Natural,
+    destinationListOptionsStartIndex :: Maybe Natural,
+    destinationListOptionsSortString :: Maybe Text,
+    destinationListOptionsSortOrder :: Maybe DestinationSortOrder,
+    destinationListOptionsMissing :: Maybe Text,
+    destinationListOptionsSearchString :: Maybe Text,
+    destinationListOptionsDestinationType :: Maybe DestinationType
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the
+-- plain @GET /_plugins/_alerting/destinations@ (server defaults apply)
+-- when passed to 'getDestinationsWith'.
+defaultDestinationListOptions :: DestinationListOptions
+defaultDestinationListOptions =
+  DestinationListOptions
+    { destinationListOptionsSize = Nothing,
+      destinationListOptionsStartIndex = Nothing,
+      destinationListOptionsSortString = Nothing,
+      destinationListOptionsSortOrder = Nothing,
+      destinationListOptionsMissing = Nothing,
+      destinationListOptionsSearchString = Nothing,
+      destinationListOptionsDestinationType = Nothing
+    }
+
+-- | Render a 'DestinationListOptions' to the query-string pairs
+-- accepted by the GET endpoint. Fields set to 'Nothing' are omitted
+-- (not rendered with an empty value). The parameter names are
+-- camelCase, matching the alerting plugin's @RestGetDestinationsAction@
+-- (note: the Notifications plugin uses snake_case for its sibling
+-- parameters — these are distinct plugin surfaces and the casings
+-- genuinely differ on the wire).
+destinationListOptionsParams :: DestinationListOptions -> [(Text, Maybe Text)]
+destinationListOptionsParams DestinationListOptions {..} =
+  catMaybes
+    [ (("size",) . Just . tshow) <$> destinationListOptionsSize,
+      (("start_index",) . Just . tshow) <$> destinationListOptionsStartIndex,
+      (("sortString",) . Just) <$> destinationListOptionsSortString,
+      (("sortOrder",) . Just . destinationSortOrderText) <$> destinationListOptionsSortOrder,
+      (("missing",) . Just) <$> destinationListOptionsMissing,
+      (("searchString",) . Just) <$> destinationListOptionsSearchString,
+      (("destinationType",) . Just . destinationTypeText) <$> destinationListOptionsDestinationType
+    ]
+
+-- | Envelope returned by @GET /_plugins/_alerting/destinations@.
+-- @totalDestinations@ is the total hit count matching the query (not
+-- the size of @destinations@, which is the current page constrained by
+-- the @size@ \/ @start_index@ parameters); @destinations@ is the
+-- current page of records. The paging metadata is decoded for
+-- completeness but discarded by the public 'getDestinations' wrapper,
+-- which returns only the @destinations@ list.
+data GetDestinationsResponse = GetDestinationsResponse
+  { getDestinationsResponseTotalDestinations :: Int,
+    getDestinationsResponseDestinations :: [Destination]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetDestinationsResponse where
+  parseJSON = withObject "GetDestinationsResponse" $ \o -> do
+    getDestinationsResponseTotalDestinations <- o .:? "totalDestinations" .!= 0
+    getDestinationsResponseDestinations <- o .:? "destinations" .!= []
+    pure GetDestinationsResponse {..}
+
+instance ToJSON GetDestinationsResponse where
+  toJSON GetDestinationsResponse {..} =
+    object
+      [ "totalDestinations" .= getDestinationsResponseTotalDestinations,
+        "destinations" .= getDestinationsResponseDestinations
       ]
 
 -- | Overlay the typed key-value pairs on top of a captured object,

@@ -59,6 +59,12 @@ module Database.Bloodhound.OpenSearch2.Client
     getSADetector,
     searchSAPrePackagedRules,
     searchSACustomRules,
+    getDestinations,
+    getDestinationsWith,
+    createDetector,
+    getDetector,
+    previewDetector,
+    runDetector,
   )
 where
 
@@ -776,3 +782,67 @@ searchSACustomRules ::
   Maybe SARulesQuery ->
   m (ParsedEsResponse SARulesSearchResponse)
 searchSACustomRules = performBHRequest . Requests.searchSACustomRules
+-- | 'getDestinations' lists every configured alerting destination.
+-- Returns the bare 'Destination' list (the paging envelope is
+-- discarded). See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getDestinations' for the
+-- underlying request and the wire-shape details.
+getDestinations ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m [Destination]
+getDestinations = performBHRequest Requests.getDestinations
+
+-- | 'getDestinationsWith' is the parameterized variant of
+-- 'getDestinations'. Returns the full 'GetDestinationsResponse'
+-- envelope (including @totalDestinations@). See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getDestinationsWith'.
+getDestinationsWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DestinationListOptions ->
+  m GetDestinationsResponse
+getDestinationsWith opts =
+  performBHRequest $ Requests.getDestinationsWith opts
+
+-- =========================================================================
+-- Anomaly Detection plugin
+-- =========================================================================
+
+-- | 'createDetector' creates an anomaly detector. See
+-- 'Requests.createDetector' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+createDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Detector ->
+  m (ParsedEsResponse CreateDetectorResponse)
+createDetector = performBHRequest . Requests.createDetector
+
+-- | 'getDetector' fetches a detector by id. See 'Requests.getDetector' for
+-- semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+getDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  m (ParsedEsResponse GetDetectorResponse)
+getDetector = performBHRequest . Requests.getDetector
+
+-- | 'previewDetector' previews a detector on historical data. See
+-- 'Requests.previewDetector' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+previewDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  PreviewRequest ->
+  m (ParsedEsResponse PreviewResponse)
+previewDetector detectorId req =
+  performBHRequest $ Requests.previewDetector detectorId req
+
+-- | 'runDetector' runs a one-shot historical analysis. See
+-- 'Requests.runDetector' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
+runDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  RunDetectorRequest ->
+  m (ParsedEsResponse RunDetectorResponse)
+runDetector detectorId req =
+  performBHRequest $ Requests.runDetector detectorId req
