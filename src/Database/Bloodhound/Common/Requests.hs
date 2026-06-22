@@ -74,6 +74,8 @@ module Database.Bloodhound.Common.Requests
     catNodeattrsWith,
     catRepositories,
     catRepositoriesWith,
+    catShards,
+    catShardsWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2438,6 +2440,47 @@ catRepositoriesWith ::
   BHRequest StatusDependant [CatRepositoriesRow]
 catRepositoriesWith opts =
   get $ ["_cat", "repositories"] `withQueries` catRepositoriesOptionsParams opts
+
+-- | 'catShards' lists the state of every primary and replica shard in
+-- the cluster via @GET /_cat\/shards?format=json@. Equivalent to
+-- @'catShardsWith' 'Nothing' 'defaultCatShardsOptions'@.
+--
+-- See 'catShardsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catShards :: BHRequest StatusDependant [CatShardsRow]
+catShards = catShardsWith Nothing defaultCatShardsOptions
+
+-- | 'catShardsWith' is the fully-parameterised form of 'catShards'.
+-- The optional 'IndexName' narrows the result to a specific index (or
+-- index pattern); it is rendered as the @/<index>@ path segment. (The
+-- ES\/OS spec also permits comma-separated lists and wildcards in
+-- that segment; pass them through by constructing an 'IndexName' that
+-- already contains those characters.) Every URI parameter accepted by
+-- @GET /_cat\/shards@ is exposed via 'CatShardsOptions'; pass
+-- 'defaultCatShardsOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatShardsRow' per shard, with every default column typed (including
+-- 'Bytes'\/'CatBytesSize' for @store@) and any future columns
+-- preserved verbatim in 'csrOther'.
+--
+-- See 'catShardsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catShardsWith ::
+  Maybe IndexName ->
+  CatShardsOptions ->
+  BHRequest StatusDependant [CatShardsRow]
+catShardsWith mIndex opts =
+  get $ path `withQueries` catShardsOptionsParams opts
+  where
+    path = case mIndex of
+      Nothing -> ["_cat", "shards"]
+      Just idx -> ["_cat", "shards", unIndexName idx]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

@@ -2117,6 +2117,169 @@ spec = do
       withTestEnv $ do
         _ <- Client.catRepositories
         pure ()
+
+  -- ------------------------------------------------------------------ --
+  -- catShardsOptionsParams: pure URI rendering (no ES required)         --
+  -- ------------------------------------------------------------------ --
+  describe "catShardsOptionsParams URI rendering" $ do
+    it "defaultCatShardsOptions emits only format=json" $
+      catShardsOptionsParams defaultCatShardsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders bytes via catBytesSizeText" $ do
+      let opts = defaultCatShardsOptions {cshoBytes = Just CatBytesKb}
+      catShardsOptionsParams opts
+        `shouldContain` [("bytes", Just "kb")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatShardsOptions
+              { cshoColumns = Just (CatShardsColIndex :| [CatShardsColShard, CatShardsColNode])
+              }
+      catShardsOptionsParams opts
+        `shouldContain` [("h", Just "index,shard,node")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatShardsOptions
+              { cshoColumns = Just (CatShardsColOther "unassigned.reason" :| [])
+              }
+      catShardsOptionsParams opts
+        `shouldContain` [("h", Just "unassigned.reason")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatShardsOptions
+              { cshoHelp = Just False,
+                cshoLocal = Just True,
+                cshoVerbose = Just True
+              }
+      let ps = catShardsOptionsParams opts
+      ps `shouldContain` [("help", Just "false")]
+      ps `shouldContain` [("local", Just "true")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatShardsOptions {cshoMasterTimeout = Just (TimeUnitMinutes, 1)}
+      catShardsOptionsParams opts
+        `shouldContain` [("master_timeout", Just "1m")]
+
+    it "renders time via timeUnitsSuffix" $ do
+      let opts = defaultCatShardsOptions {cshoTime = Just (TimeUnitSeconds, 5)}
+      catShardsOptionsParams opts
+        `shouldContain` [("time", Just "5s")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatShardsOptions
+              { cshoSort =
+                  Just
+                    ( CatShardsSortSpec CatShardsColIndex (Just CatSortAsc)
+                        :| [CatShardsSortSpec CatShardsColShard Nothing]
+                    )
+              }
+      catShardsOptionsParams opts
+        `shouldContain` [("s", Just "index:asc,shard")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catShardsColumnText rendering" $
+    it "covers every documented default column" $
+      map
+        catShardsColumnText
+        [ CatShardsColIndex,
+          CatShardsColShard,
+          CatShardsColPrirep,
+          CatShardsColState,
+          CatShardsColDocs,
+          CatShardsColStore,
+          CatShardsColDataset,
+          CatShardsColNode
+        ]
+        `shouldBe` ["index", "shard", "prirep", "state", "docs", "store", "dataset", "node"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatShardsRow JSON decoding                                          --
+  -- ------------------------------------------------------------------ --
+  describe "CatShardsRow FromJSON" $ do
+    let multiRow =
+          "[{\"index\":\"logs\",\"shard\":\"0\",\"prirep\":\"p\",\"state\":\"STARTED\",\"docs\":\"42\",\"store\":\"5kb\",\"dataset\":\"tsdb\",\"node\":\"node-1\"},\
+          \{\"index\":\"logs\",\"shard\":\"1\",\"prirep\":\"r\",\"state\":\"STARTED\",\"docs\":\"42\",\"store\":\"5kb\",\"node\":\"node-2\"}]"
+        unassignedRow =
+          "[{\"index\":\"logs\",\"shard\":\"0\",\"prirep\":\"p\",\"state\":\"UNASSIGNED\",\"docs\":\"-\",\"store\":\"-\",\"node\":\"-\"}]"
+        extraColumnRow =
+          "[{\"index\":\"logs\",\"shard\":\"0\",\"prirep\":\"p\",\"state\":\"STARTED\",\"docs\":\"42\",\"store\":\"5kb\",\"node\":\"node-1\",\"sync_id\":\"abc\"}]"
+        nativeNumberRow =
+          "[{\"index\":\"logs\",\"shard\":0,\"prirep\":\"p\",\"state\":\"STARTED\",\"docs\":42,\"store\":\"5kb\",\"node\":\"node-1\"}]"
+
+    it "parses a multi-row response" $
+      case parseEither parseJSON =<< eitherDecode multiRow :: Either String [CatShardsRow] of
+        Right rows -> do
+          rows `shouldSatisfy` ((== 2) . length)
+          let r0 = head rows
+          csrIndex r0 `shouldBe` Just "logs"
+          csrShard r0 `shouldBe` Just 0
+          csrPrirep r0 `shouldBe` Just "p"
+          csrState r0 `shouldBe` Just "STARTED"
+          csrDocs r0 `shouldBe` Just 42
+          csrDataset r0 `shouldBe` Just "tsdb"
+          csrNode r0 `shouldBe` Just "node-1"
+          case csrStore r0 of
+            Just (Bytes n, CatBytesKb) -> n `shouldBe` 5
+            other -> expectationFailure ("expected 5kb store, got " <> show other)
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty response as []" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatShardsRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates the \"-\" sentinel for unassigned shards" $
+      case parseEither parseJSON =<< eitherDecode unassignedRow :: Either String [CatShardsRow] of
+        Right (row : _) -> do
+          csrState row `shouldBe` Just "UNASSIGNED"
+          csrDocs row `shouldBe` Nothing
+          csrStore row `shouldBe` Nothing
+          csrNode row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in csrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatShardsRow] of
+        Right (row : _) ->
+          case csrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["index"]
+              KM.keys o `shouldContain` ["sync_id"]
+            _ -> expectationFailure "expected csrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers (OpenSearch parity)" $
+      case parseEither parseJSON =<< eitherDecode nativeNumberRow :: Either String [CatShardsRow] of
+        Right (row : _) -> do
+          csrShard row `shouldBe` Just 0
+          csrDocs row `shouldBe` Just 42
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catShards integration (live ES)                                     --
+  -- ------------------------------------------------------------------ --
+  describe "catShards integration" $ do
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catShards
+        pure ()
+
+    it "narrows by index via catShardsWith" $
+      withTestEnv $
+        withCatIndex [qqIndexName|bloodhound-cat-shards-spec|] $ \idx -> do
+          rows <- Client.catShardsWith (Just idx) defaultCatShardsOptions
+          liftIO $ do
+            rows `shouldSatisfy` (not . null)
+            rows `shouldSatisfy` all ((== Just (unIndexName idx)) . csrIndex)
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

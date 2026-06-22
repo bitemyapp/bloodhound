@@ -256,6 +256,43 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     crrOtherLens,
     crrTypeLens,
 
+    -- * @_cat\/shards@ URI parameters
+    CatShardsOptions (..),
+    defaultCatShardsOptions,
+    catShardsOptionsParams,
+
+    -- ** Parameter renderers
+    catShardsColumnText,
+    catShardsSortSpecText,
+
+    -- ** Optics
+    cshoBytesLens,
+    cshoColumnsLens,
+    cshoHelpLens,
+    cshoLocalLens,
+    cshoMasterTimeoutLens,
+    cshoSortLens,
+    cshoTimeLens,
+    cshoVerboseLens,
+
+    -- ** @_cat\/shards@ URI parameter types
+    CatShardsColumn (..),
+    CatShardsSortSpec (..),
+
+    -- * @_cat\/shards@ response row
+    CatShardsRow (..),
+
+    -- ** Optics
+    csrDatasetLens,
+    csrDocsLens,
+    csrIndexLens,
+    csrNodeLens,
+    csrOtherLens,
+    csrPrirepLens,
+    csrShardLens,
+    csrStateLens,
+    csrStoreLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -3617,3 +3654,283 @@ instance FromJSON CatRepositoriesRow where
       <$> o .:? "id"
       <*> o .:? "type"
       <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/shards@
+-- =========================================================================
+--
+-- The @_cat\/shards@ endpoint lists the state of every primary and
+-- replica shard in the cluster, optionally narrowed to a single index
+-- (or index pattern) via @GET /_cat\/shards\/<index>@. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-shards/ OS>.
+--
+-- The wire shape follows the rest of the cat family: every cell —
+-- including numerics — is rendered as a JSON string when
+-- @format=json@ is set, with @"-"@ used as the sentinel for \"not
+-- applicable\" (e.g. the @node@ column of an unassigned shard). The
+-- parsers below reuse the tolerant helpers ('parseAsString',
+-- 'parseCatSize') established by 'CatIndicesRow' so that callers do
+-- not have to care which renderer the server picked.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/shards@. The default column set emitted by ES is
+-- @index, shard, prirep, state, docs, store, dataset, node@ (the
+-- @dataset@ column is ES 8+ only); OpenSearch emits the same minus
+-- @dataset@. Additional documented columns (e.g. @ip@, @sync_id@,
+-- @unassigned.reason@, @recoverysource.type@) are not enumerated here
+-- but can be passed through verbatim via 'CatShardsColOther'.
+data CatShardsColumn
+  = CatShardsColIndex
+  | CatShardsColShard
+  | CatShardsColPrirep
+  | CatShardsColState
+  | CatShardsColDocs
+  | CatShardsColStore
+  | CatShardsColDataset
+  | CatShardsColNode
+  | CatShardsColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatShardsColumn'. Used by
+-- 'catShardsOptionsParams' (for the @h@ parameter) and by
+-- 'catShardsSortSpecText' (for the @s@ parameter). Only the canonical
+-- column names are enumerated here; cat also accepts short aliases
+-- which callers can pass verbatim via 'CatShardsColOther'.
+catShardsColumnText :: CatShardsColumn -> Text
+catShardsColumnText CatShardsColIndex = "index"
+catShardsColumnText CatShardsColShard = "shard"
+catShardsColumnText CatShardsColPrirep = "prirep"
+catShardsColumnText CatShardsColState = "state"
+catShardsColumnText CatShardsColDocs = "docs"
+catShardsColumnText CatShardsColStore = "store"
+catShardsColumnText CatShardsColDataset = "dataset"
+catShardsColumnText CatShardsColNode = "node"
+catShardsColumnText (CatShardsColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/shards@. Structurally identical to 'CatSortSpec' but tied
+-- to 'CatShardsColumn' so the column spaces can evolve independently.
+data CatShardsSortSpec = CatShardsSortSpec
+  { catShardsSortSpecColumn :: CatShardsColumn,
+    catShardsSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatShardsSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catShardsSortSpecText :: CatShardsSortSpec -> Text
+catShardsSortSpecText (CatShardsSortSpec col mDir) =
+  case mDir of
+    Nothing -> catShardsColumnText col
+    Just dir -> catShardsColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/shards@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-shards/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatShardsOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatRepositoriesOptions', the renderer below
+-- emits @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias).
+data CatShardsOptions = CatShardsOptions
+  { -- | Unit used to render byte-sized columns (the @bytes@ parameter),
+    -- e.g. @'CatBytesKb'@. Affects only display; the underlying byte
+    -- count is unaffected. See 'CatBytesSize'.
+    cshoBytes :: Maybe CatBytesSize,
+    -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cshoColumns :: Maybe (NonEmpty CatShardsColumn),
+    -- | Return the help table instead of data. Informational only.
+    cshoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cshoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cshoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    cshoSort :: Maybe (NonEmpty CatShardsSortSpec),
+    -- | Unit used to render time-valued columns (the @time@ parameter),
+    -- e.g. @('TimeUnitSeconds', 5)@ renders as @5s@.
+    cshoTime :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cshoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatShardsOptions' with every parameter set to 'Nothing'. Combined
+-- with @format=json@ always being added by 'catShardsOptionsParams',
+-- the resulting request is byte-identical (modulo the cleaner
+-- @/_cat\/shards?format=json@ URL) to a no-parameter call.
+defaultCatShardsOptions :: CatShardsOptions
+defaultCatShardsOptions =
+  CatShardsOptions
+    { cshoBytes = Nothing,
+      cshoColumns = Nothing,
+      cshoHelp = Nothing,
+      cshoLocal = Nothing,
+      cshoMasterTimeout = Nothing,
+      cshoSort = Nothing,
+      cshoTime = Nothing,
+      cshoVerbose = Nothing
+    }
+
+cshoBytesLens :: Lens' CatShardsOptions (Maybe CatBytesSize)
+cshoBytesLens = lens cshoBytes (\x y -> x {cshoBytes = y})
+
+cshoColumnsLens :: Lens' CatShardsOptions (Maybe (NonEmpty CatShardsColumn))
+cshoColumnsLens = lens cshoColumns (\x y -> x {cshoColumns = y})
+
+cshoHelpLens :: Lens' CatShardsOptions (Maybe Bool)
+cshoHelpLens = lens cshoHelp (\x y -> x {cshoHelp = y})
+
+cshoLocalLens :: Lens' CatShardsOptions (Maybe Bool)
+cshoLocalLens = lens cshoLocal (\x y -> x {cshoLocal = y})
+
+cshoMasterTimeoutLens :: Lens' CatShardsOptions (Maybe (TimeUnits, Word32))
+cshoMasterTimeoutLens = lens cshoMasterTimeout (\x y -> x {cshoMasterTimeout = y})
+
+cshoSortLens :: Lens' CatShardsOptions (Maybe (NonEmpty CatShardsSortSpec))
+cshoSortLens = lens cshoSort (\x y -> x {cshoSort = y})
+
+cshoTimeLens :: Lens' CatShardsOptions (Maybe (TimeUnits, Word32))
+cshoTimeLens = lens cshoTime (\x y -> x {cshoTime = y})
+
+cshoVerboseLens :: Lens' CatShardsOptions (Maybe Bool)
+cshoVerboseLens = lens cshoVerbose (\x y -> x {cshoVerbose = y})
+
+-- | Render 'CatShardsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatShardsOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catShardsOptionsParams :: CatShardsOptions -> [(Text, Maybe Text)]
+catShardsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("bytes",) . Just . catBytesSizeText <$> cshoBytes opts,
+        ("h",) . Just . renderColumns <$> cshoColumns opts,
+        ("help",) . Just . boolQP <$> cshoHelp opts,
+        ("local",) . Just . boolQP <$> cshoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cshoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> cshoSort opts,
+        ("time",) . Just . renderDuration <$> cshoTime opts,
+        ("v",) . Just . boolQP <$> cshoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catShardsColumnText . toList
+    renderSort = T.intercalate "," . map catShardsSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/shards?format=json@. Every default
+-- column is typed; anything the server adds in future (or that
+-- surfaces under non-default options) is preserved verbatim in
+-- 'csrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns, and because unassigned shards
+-- emit @"-"@ sentinels for columns like @node@ that do not apply.
+data CatShardsRow = CatShardsRow
+  { -- | @index@ — the name of the index the shard belongs to.
+    csrIndex :: Maybe Text,
+    -- | @shard@ — the shard number (a non-negative integer).
+    csrShard :: Maybe Word32,
+    -- | @prirep@ — @p@ for primary, @r@ for replica. Kept as 'Text'
+    -- -- with the @p@\/@r@ convention documented by both ES and OS --
+    -- so the column space can evolve without a typed wrapper.
+    csrPrirep :: Maybe Text,
+    -- | @state@ — @STARTED@, @RELOCATING@, @INITIALIZING@, or
+    -- @UNASSIGNED@. Kept as 'Text' for the same forward-compat
+    -- reason as 'csrPrirep'.
+    csrState :: Maybe Text,
+    -- | @docs@ — the number of documents in the shard. The @"-"@
+    -- sentinel is preserved as 'Nothing' (e.g. for unassigned
+    -- shards).
+    csrDocs :: Maybe Int64,
+    -- | @store@ — the shard size on disk, parsed via 'parseCatSize'.
+    -- The unit pairs the @bytes@ URI parameter with the server-chosen
+    -- humanised suffix; use 'catSizeInBytes' to normalise.
+    csrStore :: Maybe (Bytes, CatBytesSize),
+    -- | @dataset@ — the dataset type (ES 8+ only; absent on OS and
+    -- on older ES versions).
+    csrDataset :: Maybe Text,
+    -- | @node@ — the node name the shard is allocated to, or
+    -- 'Nothing' when the shard is unassigned.
+    csrNode :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther' / 'crrOther'.
+    csrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+csrIndexLens :: Lens' CatShardsRow (Maybe Text)
+csrIndexLens = lens csrIndex (\x y -> x {csrIndex = y})
+
+csrShardLens :: Lens' CatShardsRow (Maybe Word32)
+csrShardLens = lens csrShard (\x y -> x {csrShard = y})
+
+csrPrirepLens :: Lens' CatShardsRow (Maybe Text)
+csrPrirepLens = lens csrPrirep (\x y -> x {csrPrirep = y})
+
+csrStateLens :: Lens' CatShardsRow (Maybe Text)
+csrStateLens = lens csrState (\x y -> x {csrState = y})
+
+csrDocsLens :: Lens' CatShardsRow (Maybe Int64)
+csrDocsLens = lens csrDocs (\x y -> x {csrDocs = y})
+
+csrStoreLens :: Lens' CatShardsRow (Maybe (Bytes, CatBytesSize))
+csrStoreLens = lens csrStore (\x y -> x {csrStore = y})
+
+csrDatasetLens :: Lens' CatShardsRow (Maybe Text)
+csrDatasetLens = lens csrDataset (\x y -> x {csrDataset = y})
+
+csrNodeLens :: Lens' CatShardsRow (Maybe Text)
+csrNodeLens = lens csrNode (\x y -> x {csrNode = y})
+
+csrOtherLens :: Lens' CatShardsRow Value
+csrOtherLens = lens csrOther (\x y -> x {csrOther = y})
+
+instance FromJSON CatShardsRow where
+  parseJSON = withObject "CatShardsRow" $ \o ->
+    CatShardsRow
+      <$> o .:? "index"
+      <*> (o .:? "shard" >>= optionalParse parseWord32)
+      <*> o .:? "prirep"
+      <*> o .:? "state"
+      <*> (o .:? "docs" >>= optionalParse parseInt64)
+      <*> (o .:? "store" >>= optionalParse parseSize)
+      <*> o .:? "dataset"
+      <*> dashText "node" o
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseInt64 = parseAsString "Int64" parseReadText
+      parseSize = parseAsString "store" parseCatSize
+      -- Cat emits @"-"@ as the sentinel for \"not applicable\". For
+      -- @_cat\/shards@ this is documented for @docs@, @store@ (numeric
+      -- columns an unassigned shard has no value for), and @node@ (no
+      -- node is assigned). Treat the sentinel the same as a missing
+      -- key rather than failing the row's parser (numeric) or
+      -- surfacing it to the caller (text).
+      optionalParse :: (Value -> Parser a) -> Maybe Value -> Parser (Maybe a)
+      optionalParse _ Nothing = pure Nothing
+      optionalParse _ (Just (String "-")) = pure Nothing
+      optionalParse p (Just v) = Just <$> p v
+      dashText :: Key -> Object -> Parser (Maybe Text)
+      dashText name obj = do
+        mT <- obj .:? name
+        pure $ case mT of
+          Just "-" -> Nothing
+          other -> other

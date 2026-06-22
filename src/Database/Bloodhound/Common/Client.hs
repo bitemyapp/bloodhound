@@ -104,6 +104,8 @@ module Database.Bloodhound.Common.Client
     catNodeattrsWith,
     catRepositories,
     catRepositoriesWith,
+    catShards,
+    catShardsWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1603,6 +1605,24 @@ catRepositoriesWith ::
   m [CatRepositoriesRow]
 catRepositoriesWith opts =
   performBHRequest $ Requests.catRepositoriesWith opts
+
+-- | 'catShards' lists the state of every primary and replica shard in
+-- the cluster via @GET /_cat\/shards?format=json@. Equivalent to
+-- @'catShardsWith' 'Nothing' 'defaultCatShardsOptions'@.
+catShards :: (MonadBH m) => m [CatShardsRow]
+catShards = performBHRequest $ Requests.catShards
+
+-- | 'catShardsWith' is the fully-parameterised form of 'catShards'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatShardsOptions'
+-- for the available parameters.
+catShardsWith ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  CatShardsOptions ->
+  m [CatShardsRow]
+catShardsWith mIndex opts =
+  performBHRequest $ Requests.catShardsWith mIndex opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
