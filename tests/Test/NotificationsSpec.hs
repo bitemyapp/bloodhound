@@ -1,16 +1,23 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 module Test.NotificationsSpec (spec) where
 
+import Control.Concurrent (threadDelay)
+import Control.Monad.Catch (bracket_)
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.List as L
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
+import Data.Time.Clock.POSIX (getPOSIXTime)
+import qualified Database.Bloodhound.OpenSearch2.Client as OS2Client
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
@@ -1100,6 +1107,132 @@ spec = describe "Notifications plugin" $ do
           r3 = OS3Requests.getNotificationChannelsWith opts3
       getRawEndpointQueries (bhRequestEndpoint r2)
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
+  -- =======================================================================
+  -- Live integration: create -> list configs -> list channels -> delete
+  -- round-trip, gated to OpenSearch 2 and 3 (the Notifications plugin
+  -- shipped in OS 2.0; no OS1 twin). Each backend has its own Client
+  -- module (twin types), so we write one test per backend, gated via
+  -- os2OnlyIT / os3OnlyIT. A timestamp-suffixed config_id avoids
+  -- collisions across concurrent or failed runs; bracket_ guarantees
+  -- the delete runs even on assertion failure.
+  --
+  -- The Notifications plugin persists configs to a system index
+  -- (@.opendistro-notifications-config@) whose default refresh interval
+  -- (~1s on OS2, shorter on OS3) means a freshly-created config is not
+  -- visible to GET immediately. 'waitFor' polls the listing until the
+  -- new config appears or a bounded timeout (5s) elapses.
+  -- =======================================================================
+  describe "Notifications plugin live round-trip" $ do
+    let webhookConfigOS3 =
+          NotificationConfig
+            { notificationConfigName = "bloodhound test webhook",
+              notificationConfigDescription = Just "live round-trip fixture",
+              notificationConfigIsEnabled = Just True,
+              notificationConfigTransport =
+                NotificationTransportWebhook (WebhookTransport "https://example.invalid/hook")
+            }
+        webhookConfigOS2 =
+          OS2Types.NotificationConfig
+            { OS2Types.notificationConfigName = "bloodhound test webhook",
+              OS2Types.notificationConfigDescription = Just "live round-trip fixture",
+              OS2Types.notificationConfigIsEnabled = Just True,
+              OS2Types.notificationConfigTransport =
+                OS2Types.NotificationTransportWebhook (OS2Types.WebhookTransport "https://example.invalid/hook")
+            }
+
+    os3It <- runIO os3OnlyIT
+    os3It "create -> list configs -> list channels -> delete (OpenSearch 3)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let configId = T.pack ("bloodhound_test_notif_os3_" <> suffix)
+        bracket_
+          ( do
+              createResp <- OS3Client.createNotificationConfigWith (Just configId) webhookConfigOS3
+              liftIO $
+                case createResp of
+                  Left e -> expectationFailure ("Setup createNotificationConfigWith failed: " <> show e)
+                  Right _ -> pure ()
+          )
+          (void $ OS3Client.deleteNotificationConfig configId)
+          $ do
+            configsFound <-
+              waitFor $
+                do
+                  configsResp <- OS3Client.getNotificationConfigs
+                  pure $ case configsResp of
+                    Right configs ->
+                      configId `elem` map notificationConfigEntryConfigId configs
+                    Left _ -> False
+            liftIO $
+              unless configsFound $
+                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
+            channelsFound <-
+              waitFor $
+                do
+                  channelsResp <- OS3Client.getNotificationChannels
+                  pure $ case channelsResp of
+                    Right channels ->
+                      configId `elem` map channelConfigId channels
+                    Left _ -> False
+            liftIO $
+              unless channelsFound $
+                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+
+    os2It <- runIO os2OnlyIT
+    os2It "create -> list configs -> list channels -> delete (OpenSearch 2)" $
+      withTestEnv $ do
+        suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
+        let configId = T.pack ("bloodhound_test_notif_os2_" <> suffix)
+        bracket_
+          ( do
+              createResp <- OS2Client.createNotificationConfigWith (Just configId) webhookConfigOS2
+              liftIO $
+                case createResp of
+                  Left e -> expectationFailure ("Setup createNotificationConfigWith failed: " <> show e)
+                  Right _ -> pure ()
+          )
+          (void $ OS2Client.deleteNotificationConfig configId)
+          $ do
+            configsFound <-
+              waitFor $
+                do
+                  configsResp <- OS2Client.getNotificationConfigs
+                  pure $ case configsResp of
+                    Right configs ->
+                      configId `elem` map OS2Types.notificationConfigEntryConfigId configs
+                    Left _ -> False
+            liftIO $
+              unless configsFound $
+                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationConfigs after polling")
+            channelsFound <-
+              waitFor $
+                do
+                  channelsResp <- OS2Client.getNotificationChannels
+                  pure $ case channelsResp of
+                    Right channels ->
+                      configId `elem` map OS2Types.channelConfigId channels
+                    Left _ -> False
+            liftIO $
+              unless channelsFound $
+                expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
+
+-- | Poll a monadic boolean check at 0.5s intervals until it returns
+-- 'True' or 10 attempts (5s total) have elapsed. Used to absorb the
+-- Notifications plugin's ~1-2s system-index refresh delay on OS2.
+-- Returns the final boolean so the caller can fail with a diagnostic.
+waitFor :: (MonadIO m) => m Bool -> m Bool
+waitFor check = go (0 :: Int)
+  where
+    go n
+      | n >= 10 = pure False
+      | otherwise = do
+          ok <- check
+          if ok
+            then pure True
+            else do
+              liftIO $ threadDelay 500000
+              go (n + 1)
 
 -- QuickCheck instances for NotificationConfigType roundtrip property.
 -- We don't derive Arbitrary generically because the enum is closed; we
