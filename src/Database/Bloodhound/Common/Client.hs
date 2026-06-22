@@ -84,6 +84,20 @@ module Database.Bloodhound.Common.Client
     catAliasesWith,
     catAllocation,
     catAllocationWith,
+    catCount,
+    catCountWith,
+    catMaster,
+    catMasterWith,
+    catHealth,
+    catHealthWith,
+    catPendingTasks,
+    catPendingTasksWith,
+    catPlugins,
+    catPluginsWith,
+    catTemplates,
+    catTemplatesWith,
+    catThreadPool,
+    catThreadPoolWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1396,6 +1410,128 @@ catAllocationWith ::
   m [CatAllocationRow]
 catAllocationWith mNode opts =
   performBHRequest $ Requests.catAllocationWith mNode opts
+
+-- | 'catCount' reports the document count for the whole cluster via
+-- @GET /_cat\/count?format=json@. Equivalent to
+-- @'catCountWith' 'Nothing' 'defaultCatCountOptions'@.
+catCount :: (MonadBH m) => m [CatCountRow]
+catCount = performBHRequest $ Requests.catCount
+
+-- | 'catCountWith' is the fully-parameterised form of 'catCount'. See
+-- "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatCountOptions'
+-- for the available parameters.
+catCountWith ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  CatCountOptions ->
+  m [CatCountRow]
+catCountWith mIndex opts =
+  performBHRequest $ Requests.catCountWith mIndex opts
+
+-- | 'catMaster' reports the identity of the elected master node via
+-- @GET /_cat\/master?format=json@. Equivalent to
+-- @'catMasterWith' 'defaultCatMasterOptions'@.
+catMaster :: (MonadBH m) => m [CatMasterRow]
+catMaster = performBHRequest $ Requests.catMaster
+
+-- | 'catMasterWith' is the fully-parameterised form of 'catMaster'. See
+-- "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatMasterOptions'
+-- for the available parameters.
+catMasterWith ::
+  (MonadBH m) =>
+  CatMasterOptions ->
+  m [CatMasterRow]
+catMasterWith opts =
+  performBHRequest $ Requests.catMasterWith opts
+
+-- | 'catHealth' reports a one-row-per-snapshot summary of cluster
+-- health via @GET /_cat\/health?format=json@. Equivalent to
+-- @'catHealthWith' 'defaultCatHealthOptions'@.
+catHealth :: (MonadBH m) => m [CatHealthRow]
+catHealth = performBHRequest $ Requests.catHealth
+
+-- | 'catHealthWith' is the fully-parameterised form of 'catHealth'. See
+-- "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatHealthOptions'
+-- for the available parameters.
+catHealthWith ::
+  (MonadBH m) =>
+  CatHealthOptions ->
+  m [CatHealthRow]
+catHealthWith opts =
+  performBHRequest $ Requests.catHealthWith opts
+
+-- | 'catPendingTasks' lists the cluster-level tasks waiting to be
+-- executed via @GET /_cat\/pending_tasks?format=json@. Equivalent to
+-- @'catPendingTasksWith' 'defaultCatPendingTasksOptions'@.
+catPendingTasks :: (MonadBH m) => m [CatPendingTasksRow]
+catPendingTasks = performBHRequest $ Requests.catPendingTasks
+
+-- | 'catPendingTasksWith' is the fully-parameterised form of
+-- 'catPendingTasks'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatPendingTasksOptions'
+-- for the available parameters.
+catPendingTasksWith ::
+  (MonadBH m) =>
+  CatPendingTasksOptions ->
+  m [CatPendingTasksRow]
+catPendingTasksWith opts =
+  performBHRequest $ Requests.catPendingTasksWith opts
+
+-- | 'catPlugins' lists the plugins installed on each node via
+-- @GET /_cat\/plugins?format=json@. Equivalent to
+-- @'catPluginsWith' 'defaultCatPluginsOptions'@.
+catPlugins :: (MonadBH m) => m [CatPluginsRow]
+catPlugins = performBHRequest $ Requests.catPlugins
+
+-- | 'catPluginsWith' is the fully-parameterised form of 'catPlugins'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatPluginsOptions'
+-- for the available parameters.
+catPluginsWith ::
+  (MonadBH m) =>
+  CatPluginsOptions ->
+  m [CatPluginsRow]
+catPluginsWith opts =
+  performBHRequest $ Requests.catPluginsWith opts
+
+-- | 'catTemplates' lists the cluster's index templates via
+-- @GET /_cat\/templates?format=json@. Equivalent to
+-- @'catTemplatesWith' 'Nothing' 'defaultCatTemplatesOptions'@.
+catTemplates :: (MonadBH m) => m [CatTemplatesRow]
+catTemplates = performBHRequest $ Requests.catTemplates
+
+-- | 'catTemplatesWith' is the fully-parameterised form of 'catTemplates'.
+-- See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatTemplatesOptions'
+-- for the available parameters.
+catTemplatesWith ::
+  (MonadBH m) =>
+  Maybe TemplateName ->
+  CatTemplatesOptions ->
+  m [CatTemplatesRow]
+catTemplatesWith mName opts =
+  performBHRequest $ Requests.catTemplatesWith mName opts
+
+-- | 'catThreadPool' lists the thread pools of each node via
+-- @GET /_cat\/thread_pool?format=json@. Equivalent to
+-- @'catThreadPoolWith' 'Nothing' 'defaultCatThreadPoolOptions'@.
+catThreadPool :: (MonadBH m) => m [CatThreadPoolRow]
+catThreadPool = performBHRequest $ Requests.catThreadPool
+
+-- | 'catThreadPoolWith' is the fully-parameterised form of
+-- 'catThreadPool'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatThreadPoolOptions'
+-- for the available parameters.
+catThreadPoolWith ::
+  (MonadBH m) =>
+  Maybe IndexName ->
+  CatThreadPoolOptions ->
+  m [CatThreadPoolRow]
+catThreadPoolWith mPool opts =
+  performBHRequest $ Requests.catThreadPoolWith mPool opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

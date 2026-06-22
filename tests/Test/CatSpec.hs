@@ -861,6 +861,785 @@ spec = do
                 liftIO $ do
                   filtered `shouldSatisfy` (not . null)
                   map calrNode filtered `shouldSatisfy` all (== name)
+
+  -- ------------------------------------------------------------------ --
+  -- catCountOptionsParams: pure URI rendering (no ES required)           --
+  -- ------------------------------------------------------------------ --
+  describe "catCountOptionsParams URI rendering" $ do
+    it "defaultCatCountOptions emits only format=json" $
+      catCountOptionsParams defaultCatCountOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatCountOptions
+              { ccoColumns = Just (CatCountColEpoch :| [CatCountColCount])
+              }
+      catCountOptionsParams opts
+        `shouldContain` [("h", Just "epoch,count")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatCountOptions
+              { ccoColumns = Just (CatCountColOther "t" :| [])
+              }
+      catCountOptionsParams opts
+        `shouldContain` [("h", Just "t")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatCountOptions
+              { ccoHelp = Just True,
+                ccoLocal = Just False,
+                ccoVerbose = Just True
+              }
+      let ps = catCountOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatCountOptions {ccoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catCountOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catCountColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catCountColumnText
+        [CatCountColEpoch, CatCountColTimestamp, CatCountColCount]
+        `shouldBe` ["epoch", "timestamp", "count"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatCountRow JSON decoding                                            --
+  -- ------------------------------------------------------------------ --
+  describe "CatCountRow FromJSON" $ do
+    let fullRow =
+          "[{\"epoch\":\"1782112550\",\"timestamp\":\"07:15:50\",\"count\":\"1217\"}]"
+        minimalRow = "[{\"count\":\"0\"}]"
+        extraColumnRow = "[{\"count\":\"5\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatCountRow] of
+        Right (row : _) -> do
+          ccrEpoch row `shouldBe` Just 1782112550
+          ccrTimestamp row `shouldBe` Just "07:15:50"
+          ccrCount row `shouldBe` Just 1217
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only count" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatCountRow] of
+        Right (row : _) -> ccrCount row `shouldBe` Just 0
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in ccrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatCountRow] of
+        Right (row : _) ->
+          case ccrOther row of
+            Object o -> KM.keys o `shouldContain` ["count", "ragney.future"]
+            _ -> expectationFailure "expected ccrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for count" $
+      case parseEither parseJSON =<< eitherDecode "[{\"count\":42}]" :: Either String [CatCountRow] of
+        Right (row : _) -> ccrCount row `shouldBe` Just 42
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for epoch" $
+      case parseEither parseJSON =<< eitherDecode "[{\"epoch\":1782112550}]" :: Either String [CatCountRow] of
+        Right (row : _) -> ccrEpoch row `shouldBe` Just 1782112550
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catCountWith integration (live ES)                                   --
+  -- ------------------------------------------------------------------ --
+  describe "catCountWith integration" $
+    it "returns a count row after creating an index" $
+      withTestEnv $
+        withCatIndex [qqIndexName|bloodhound-tests-cat-count|] $
+          \_idx -> do
+            rows <- Client.catCount
+            liftIO $
+              rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catMasterOptionsParams: pure URI rendering (no ES required)          --
+  -- ------------------------------------------------------------------ --
+  describe "catMasterOptionsParams URI rendering" $ do
+    it "defaultCatMasterOptions emits only format=json" $
+      catMasterOptionsParams defaultCatMasterOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatMasterOptions
+              { cmoColumns = Just (CatMasterColId :| [CatMasterColNode])
+              }
+      catMasterOptionsParams opts
+        `shouldContain` [("h", Just "id,node")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatMasterOptions
+              { cmoHelp = Just True,
+                cmoLocal = Just True
+              }
+      let ps = catMasterOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatMasterOptions {cmoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catMasterOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catMasterColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catMasterColumnText
+        [CatMasterColId, CatMasterColHost, CatMasterColIp, CatMasterColNode]
+        `shouldBe` ["id", "host", "ip", "node"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatMasterRow JSON decoding                                           --
+  -- ------------------------------------------------------------------ --
+  describe "CatMasterRow FromJSON" $ do
+    let fullRow =
+          "[{\"id\":\"CBH3C4RiQcK3CxFvPJyFtQ\",\"host\":\"172.19.0.7\",\"ip\":\"172.19.0.7\",\"node\":\"elasticsearch1\"}]"
+        minimalRow = "[{\"node\":\"bloodhound-tests-cat-node\"}]"
+        extraColumnRow = "[{\"node\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatMasterRow] of
+        Right (row : _) -> do
+          cmrId row `shouldBe` Just (FullNodeId "CBH3C4RiQcK3CxFvPJyFtQ")
+          cmrHost row `shouldBe` Just "172.19.0.7"
+          cmrIp row `shouldBe` Just "172.19.0.7"
+          cmrNode row `shouldBe` Just "elasticsearch1"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only node" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatMasterRow] of
+        Right (row : _) -> do
+          cmrNode row `shouldBe` Just "bloodhound-tests-cat-node"
+          cmrId row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cmrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatMasterRow] of
+        Right (row : _) ->
+          case cmrOther row of
+            Object o -> KM.keys o `shouldContain` ["node", "ragney.future"]
+            _ -> expectationFailure "expected cmrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catMasterWith integration (live ES)                                  --
+  -- ------------------------------------------------------------------ --
+  describe "catMasterWith integration" $
+    it "returns at least one master row" $
+      withTestEnv $ do
+        rows <- Client.catMaster
+        liftIO $
+          rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catHealthOptionsParams: pure URI rendering (no ES required)          --
+  -- ------------------------------------------------------------------ --
+  describe "catHealthOptionsParams URI rendering" $ do
+    it "defaultCatHealthOptions emits only format=json" $
+      catHealthOptionsParams defaultCatHealthOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatHealthOptions
+              { chtoColumns = Just (CatHealthColCluster :| [CatHealthColStatus])
+              }
+      catHealthOptionsParams opts
+        `shouldContain` [("h", Just "cluster,status")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatHealthOptions
+              { chtoHelp = Just True,
+                chtoLocal = Just False,
+                chtoTs = Just True,
+                chtoVerbose = Just True
+              }
+      let ps = catHealthOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("ts", Just "true")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatHealthOptions {chtoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catHealthOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catHealthColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catHealthColumnText
+        [ CatHealthColEpoch,
+          CatHealthColTimestamp,
+          CatHealthColCluster,
+          CatHealthColStatus,
+          CatHealthColNodeTotal,
+          CatHealthColNodeData,
+          CatHealthColShards,
+          CatHealthColPri,
+          CatHealthColRelo,
+          CatHealthColInit,
+          CatHealthColUnassign,
+          CatHealthColPendingTasks,
+          CatHealthColMaxTaskWaitTime,
+          CatHealthColActiveShardsPercent
+        ]
+        `shouldBe` [ "epoch",
+                     "timestamp",
+                     "cluster",
+                     "status",
+                     "node.total",
+                     "node.data",
+                     "shards",
+                     "pri",
+                     "relo",
+                     "init",
+                     "unassign",
+                     "pending_tasks",
+                     "max_task_wait_time",
+                     "active_shards_percent"
+                   ]
+
+  describe "catHealthStatusFromText / ToText round-trip" $ do
+    it "decodes green/yellow/red" $ do
+      catHealthStatusFromText "green" `shouldBe` Just CatHealthStatusGreen
+      catHealthStatusFromText "yellow" `shouldBe` Just CatHealthStatusYellow
+      catHealthStatusFromText "red" `shouldBe` Just CatHealthStatusRed
+    it "rejects unknown values" $
+      catHealthStatusFromText "purple" `shouldBe` (Nothing :: Maybe CatHealthStatus)
+    it "round-trips every constructor through ToText" $ do
+      catHealthStatusText CatHealthStatusGreen `shouldBe` "green"
+      catHealthStatusText CatHealthStatusYellow `shouldBe` "yellow"
+      catHealthStatusText CatHealthStatusRed `shouldBe` "red"
+
+  -- ------------------------------------------------------------------ --
+  -- CatHealthRow JSON decoding                                           --
+  -- ------------------------------------------------------------------ --
+  describe "CatHealthRow FromJSON" $ do
+    let fullRow =
+          "[{\"epoch\":\"1782112550\",\"timestamp\":\"07:15:50\",\"cluster\":\"docker-cluster\",\"status\":\"green\",\"node.total\":\"1\",\"node.data\":\"1\",\"shards\":\"14\",\"pri\":\"14\",\"relo\":\"0\",\"init\":\"0\",\"unassign\":\"0\",\"pending_tasks\":\"0\",\"max_task_wait_time\":\"-\",\"active_shards_percent\":\"100.0%\"}]"
+        minimalRow = "[{\"cluster\":\"bloodhound-tests\"}]"
+        extraColumnRow = "[{\"cluster\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatHealthRow] of
+        Right (row : _) -> do
+          chrEpoch row `shouldBe` Just 1782112550
+          chrTimestamp row `shouldBe` Just "07:15:50"
+          chrCluster row `shouldBe` Just "docker-cluster"
+          chrStatus row `shouldBe` Just CatHealthStatusGreen
+          chrNodeTotal row `shouldBe` Just 1
+          chrNodeData row `shouldBe` Just 1
+          chrShards row `shouldBe` Just 14
+          chrPri row `shouldBe` Just 14
+          chrRelo row `shouldBe` Just 0
+          chrInit row `shouldBe` Just 0
+          chrUnassign row `shouldBe` Just 0
+          chrPendingTasks row `shouldBe` Just 0
+          chrMaxTaskWaitTime row `shouldBe` Just "-"
+          chrActiveShardsPercent row `shouldBe` Just "100.0%"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only cluster" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatHealthRow] of
+        Right (row : _) -> do
+          chrCluster row `shouldBe` Just "bloodhound-tests"
+          chrStatus row `shouldBe` Nothing
+          chrShards row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in chrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatHealthRow] of
+        Right (row : _) ->
+          case chrOther row of
+            Object o -> KM.keys o `shouldContain` ["cluster", "ragney.future"]
+            _ -> expectationFailure "expected chrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for shards" $
+      case parseEither parseJSON =<< eitherDecode "[{\"cluster\":\"x\",\"shards\":14}]" :: Either String [CatHealthRow] of
+        Right (row : _) -> chrShards row `shouldBe` Just 14
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "rejects an unrecognised status value" $
+      case parseEither parseJSON =<< eitherDecode "[{\"cluster\":\"x\",\"status\":\"purple\"}]" :: Either String [CatHealthRow] of
+        Right _ -> expectationFailure "expected parse failure"
+        Left _ -> return ()
+
+  -- ------------------------------------------------------------------ --
+  -- catHealthWith integration (live ES)                                  --
+  -- ------------------------------------------------------------------ --
+  describe "catHealthWith integration" $
+    it "returns at least one health row" $
+      withTestEnv $ do
+        rows <- Client.catHealth
+        liftIO $
+          rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catPendingTasksOptionsParams: pure URI rendering (no ES required)    --
+  -- ------------------------------------------------------------------ --
+  describe "catPendingTasksOptionsParams URI rendering" $ do
+    it "defaultCatPendingTasksOptions emits only format=json" $
+      catPendingTasksOptionsParams defaultCatPendingTasksOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatPendingTasksOptions
+              { cptoColumns = Just (CatPendingTasksColPriority :| [CatPendingTasksColSource])
+              }
+      catPendingTasksOptionsParams opts
+        `shouldContain` [("h", Just "priority,source")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatPendingTasksOptions
+              { cptoHelp = Just True,
+                cptoLocal = Just True
+              }
+      let ps = catPendingTasksOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatPendingTasksOptions {cptoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catPendingTasksOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catPendingTasksColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catPendingTasksColumnText
+        [ CatPendingTasksColInsertOrder,
+          CatPendingTasksColTimeInQueue,
+          CatPendingTasksColPriority,
+          CatPendingTasksColSource
+        ]
+        `shouldBe` ["insertOrder", "timeInQueue", "priority", "source"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatPendingTasksRow JSON decoding                                     --
+  -- ------------------------------------------------------------------ --
+  describe "CatPendingTasksRow FromJSON" $ do
+    let fullRow =
+          "[{\"insertOrder\":\"1\",\"timeInQueue\":\"500ms\",\"priority\":\"URGENT\",\"source\":\"create-index [foo]\"}]"
+        minimalRow = "[{\"source\":\"x\"}]"
+        extraColumnRow = "[{\"source\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatPendingTasksRow] of
+        Right (row : _) -> do
+          cptrInsertOrder row `shouldBe` Just 1
+          cptrTimeInQueue row `shouldBe` Just "500ms"
+          cptrPriority row `shouldBe` Just PendingTaskUrgent
+          cptrSource row `shouldBe` Just "create-index [foo]"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only source" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatPendingTasksRow] of
+        Right (row : _) -> do
+          cptrSource row `shouldBe` Just "x"
+          cptrPriority row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cptrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatPendingTasksRow] of
+        Right (row : _) ->
+          case cptrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["source"]
+              KM.keys o `shouldContain` ["ragney.future"]
+            _ -> expectationFailure "expected cptrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for insertOrder" $
+      case parseEither parseJSON =<< eitherDecode "[{\"insertOrder\":42}]" :: Either String [CatPendingTasksRow] of
+        Right (row : _) -> cptrInsertOrder row `shouldBe` Just 42
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty pending-tasks list" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatPendingTasksRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catPendingTasksWith integration (live ES)                            --
+  -- ------------------------------------------------------------------ --
+  describe "catPendingTasksWith integration" $
+    it "parses the pending-tasks list without error" $
+      withTestEnv $ do
+        _rows <- Client.catPendingTasks
+        return ()
+
+  -- ------------------------------------------------------------------ --
+  -- catPluginsOptionsParams: pure URI rendering (no ES required)          --
+  -- ------------------------------------------------------------------ --
+  describe "catPluginsOptionsParams URI rendering" $ do
+    it "defaultCatPluginsOptions emits only format=json" $
+      catPluginsOptionsParams defaultCatPluginsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatPluginsOptions
+              { cpoColumns = Just (CatPluginsColComponent :| [CatPluginsColVersion])
+              }
+      catPluginsOptionsParams opts
+        `shouldContain` [("h", Just "component,version")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatPluginsOptions
+              { cpoHelp = Just True,
+                cpoLocal = Just True
+              }
+      let ps = catPluginsOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatPluginsOptions {cpoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catPluginsOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catPluginsColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catPluginsColumnText
+        [ CatPluginsColId,
+          CatPluginsColName,
+          CatPluginsColComponent,
+          CatPluginsColVersion,
+          CatPluginsColDescription,
+          CatPluginsColType
+        ]
+        `shouldBe` ["id", "name", "component", "version", "description", "type"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatPluginsRow JSON decoding                                          --
+  -- ------------------------------------------------------------------ --
+  describe "CatPluginsRow FromJSON" $ do
+    let fullRow =
+          "[{\"id\":\"CBH3C4RiQcK3CxFvPJyFtQ\",\"name\":\"elasticsearch1\",\"component\":\"analysis-icu\",\"version\":\"7.17.25\",\"description\":\"The ICU Analysis plugin\",\"type\":\"isolated\"}]"
+        minimalRow = "[{\"component\":\"x\"}]"
+        extraColumnRow = "[{\"component\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatPluginsRow] of
+        Right (row : _) -> do
+          cprId row `shouldBe` Just (FullNodeId "CBH3C4RiQcK3CxFvPJyFtQ")
+          cprName row `shouldBe` Just "elasticsearch1"
+          cprComponent row `shouldBe` Just "analysis-icu"
+          cprVersion row `shouldBe` Just "7.17.25"
+          cprDescription row `shouldBe` Just "The ICU Analysis plugin"
+          cprType row `shouldBe` Just "isolated"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only component" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatPluginsRow] of
+        Right (row : _) -> do
+          cprComponent row `shouldBe` Just "x"
+          cprId row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cprOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatPluginsRow] of
+        Right (row : _) ->
+          case cprOther row of
+            Object o -> KM.keys o `shouldContain` ["component", "ragney.future"]
+            _ -> expectationFailure "expected cprOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catPluginsWith integration (live ES)                                 --
+  -- ------------------------------------------------------------------ --
+  describe "catPluginsWith integration" $
+    it "parses the plugins list without error" $
+      withTestEnv $ do
+        _rows <- Client.catPlugins
+        return ()
+
+  -- ------------------------------------------------------------------ --
+  -- catTemplatesOptionsParams: pure URI rendering (no ES required)        --
+  -- ------------------------------------------------------------------ --
+  describe "catTemplatesOptionsParams URI rendering" $ do
+    it "defaultCatTemplatesOptions emits only format=json" $
+      catTemplatesOptionsParams defaultCatTemplatesOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatTemplatesOptions
+              { ctmoColumns = Just (CatTemplatesColName :| [CatTemplatesColOrder])
+              }
+      catTemplatesOptionsParams opts
+        `shouldContain` [("h", Just "name,order")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatTemplatesOptions
+              { ctmoHelp = Just True,
+                ctmoLocal = Just True
+              }
+      let ps = catTemplatesOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatTemplatesOptions {ctmoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catTemplatesOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catTemplatesColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catTemplatesColumnText
+        [ CatTemplatesColName,
+          CatTemplatesColIndexPatterns,
+          CatTemplatesColOrder,
+          CatTemplatesColVersion,
+          CatTemplatesColComposedOf
+        ]
+        `shouldBe` ["name", "index_patterns", "order", "version", "composed_of"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatTemplatesRow JSON decoding                                        --
+  -- ------------------------------------------------------------------ --
+  describe "CatTemplatesRow FromJSON" $ do
+    let fullRow =
+          "[{\"name\":\".monitoring-beats\",\"index_patterns\":\"[.monitoring-beats-7-*]\",\"order\":\"0\",\"version\":\"7140099\",\"composed_of\":\"\"}]"
+        minimalRow = "[{\"name\":\"bloodhound-tests\"}]"
+        extraColumnRow = "[{\"name\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatTemplatesRow] of
+        Right (row : _) -> do
+          ctprName row `shouldBe` Just ".monitoring-beats"
+          ctprIndexPatterns row `shouldBe` Just "[.monitoring-beats-7-*]"
+          ctprOrder row `shouldBe` Just 0
+          ctprVersion row `shouldBe` Just 7140099
+          ctprComposedOf row `shouldBe` Just ""
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only name" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatTemplatesRow] of
+        Right (row : _) -> do
+          ctprName row `shouldBe` Just "bloodhound-tests"
+          ctprOrder row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in ctprOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatTemplatesRow] of
+        Right (row : _) ->
+          case ctprOther row of
+            Object o -> KM.keys o `shouldContain` ["name", "ragney.future"]
+            _ -> expectationFailure "expected ctprOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for order" $
+      case parseEither parseJSON =<< eitherDecode "[{\"name\":\"x\",\"order\":3}]" :: Either String [CatTemplatesRow] of
+        Right (row : _) -> ctprOrder row `shouldBe` Just 3
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for version" $
+      case parseEither parseJSON =<< eitherDecode "[{\"name\":\"x\",\"version\":7140099}]" :: Either String [CatTemplatesRow] of
+        Right (row : _) -> ctprVersion row `shouldBe` Just 7140099
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catTemplatesWith integration (live ES)                               --
+  -- ------------------------------------------------------------------ --
+  describe "catTemplatesWith integration" $
+    it "returns at least one template row" $
+      withTestEnv $ do
+        rows <- Client.catTemplates
+        liftIO $
+          rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catThreadPoolOptionsParams: pure URI rendering (no ES required)       --
+  -- ------------------------------------------------------------------ --
+  describe "catThreadPoolOptionsParams URI rendering" $ do
+    it "defaultCatThreadPoolOptions emits only format=json" $
+      catThreadPoolOptionsParams defaultCatThreadPoolOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatThreadPoolOptions
+              { ctpoColumns = Just (CatThreadPoolColName :| [CatThreadPoolColActive])
+              }
+      catThreadPoolOptionsParams opts
+        `shouldContain` [("h", Just "name,active")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatThreadPoolOptions
+              { ctpoHelp = Just True,
+                ctpoLocal = Just True
+              }
+      let ps = catThreadPoolOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatThreadPoolOptions {ctpoMasterTimeout = Just (TimeUnitSeconds, 30)}
+      catThreadPoolOptionsParams opts
+        `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catThreadPoolColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catThreadPoolColumnText
+        [ CatThreadPoolColNodeName,
+          CatThreadPoolColNodeId,
+          CatThreadPoolColEphemeralNodeId,
+          CatThreadPoolColPid,
+          CatThreadPoolColHost,
+          CatThreadPoolColIp,
+          CatThreadPoolColPort,
+          CatThreadPoolColName,
+          CatThreadPoolColType,
+          CatThreadPoolColActive,
+          CatThreadPoolColPoolSize,
+          CatThreadPoolColQueue,
+          CatThreadPoolColQueueSize,
+          CatThreadPoolColRejected,
+          CatThreadPoolColLargest,
+          CatThreadPoolColCompleted,
+          CatThreadPoolColCore,
+          CatThreadPoolColMax,
+          CatThreadPoolColSize,
+          CatThreadPoolColKeepAlive
+        ]
+        `shouldBe` [ "node_name",
+                     "node_id",
+                     "ephemeral_node_id",
+                     "pid",
+                     "host",
+                     "ip",
+                     "port",
+                     "name",
+                     "type",
+                     "active",
+                     "pool_size",
+                     "queue",
+                     "queue_size",
+                     "rejected",
+                     "largest",
+                     "completed",
+                     "core",
+                     "max",
+                     "size",
+                     "keep_alive"
+                   ]
+
+  -- ------------------------------------------------------------------ --
+  -- CatThreadPoolRow JSON decoding                                       --
+  -- ------------------------------------------------------------------ --
+  describe "CatThreadPoolRow FromJSON" $ do
+    let fullRow =
+          "[{\"node_name\":\"elasticsearch1\",\"node_id\":\"CBH3C4RiQcK3CxFvPJyFtQ\",\"ephemeral_node_id\":\"2rK7\",\"pid\":\"8\",\"host\":\"172.19.0.7\",\"ip\":\"172.19.0.7\",\"port\":\"9300\",\"name\":\"analyze\",\"type\":\"fixed\",\"active\":\"0\",\"pool_size\":\"1\",\"queue\":\"0\",\"queue_size\":\"16\",\"rejected\":\"0\",\"largest\":\"1\",\"completed\":\"5\",\"core\":null,\"max\":null,\"size\":\"1\",\"keep_alive\":null}]"
+        minimalRow = "[{\"name\":\"analyze\"}]"
+        extraColumnRow = "[{\"name\":\"x\",\"ragney.future\":\"xyz\"}]"
+
+    it "parses a fully-populated default row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatThreadPoolRow] of
+        Right (row : _) -> do
+          ctprlNodeName row `shouldBe` Just "elasticsearch1"
+          ctprlNodeId row `shouldBe` Just "CBH3C4RiQcK3CxFvPJyFtQ"
+          ctprlEphemeralNodeId row `shouldBe` Just "2rK7"
+          ctprlPid row `shouldBe` Just 8
+          ctprlHost row `shouldBe` Just "172.19.0.7"
+          ctprlIp row `shouldBe` Just "172.19.0.7"
+          ctprlPort row `shouldBe` Just 9300
+          ctprlName row `shouldBe` Just "analyze"
+          ctprlType row `shouldBe` Just "fixed"
+          ctprlActive row `shouldBe` Just 0
+          ctprlPoolSize row `shouldBe` Just 1
+          ctprlQueue row `shouldBe` Just 0
+          ctprlQueueSize row `shouldBe` Just 16
+          ctprlRejected row `shouldBe` Just 0
+          ctprlLargest row `shouldBe` Just 1
+          ctprlCompleted row `shouldBe` Just 5
+          ctprlCore row `shouldBe` Nothing
+          ctprlMax row `shouldBe` Nothing
+          ctprlSize row `shouldBe` Just 1
+          ctprlKeepAlive row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses a minimal row containing only name" $
+      case parseEither parseJSON =<< eitherDecode minimalRow :: Either String [CatThreadPoolRow] of
+        Right (row : _) -> do
+          ctprlName row `shouldBe` Just "analyze"
+          ctprlActive row `shouldBe` Nothing
+          ctprlPid row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in ctprlOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatThreadPoolRow] of
+        Right (row : _) ->
+          case ctprlOther row of
+            Object o -> KM.keys o `shouldContain` ["name", "ragney.future"]
+            _ -> expectationFailure "expected ctprlOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates a native JSON number for active" $
+      case parseEither parseJSON =<< eitherDecode "[{\"name\":\"x\",\"active\":3}]" :: Either String [CatThreadPoolRow] of
+        Right (row : _) -> ctprlActive row `shouldBe` Just 3
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catThreadPoolWith integration (live ES)                              --
+  -- ------------------------------------------------------------------ --
+  describe "catThreadPoolWith integration" $
+    it "returns at least one thread-pool row" $
+      withTestEnv $ do
+        rows <- Client.catThreadPool
+        liftIO $
+          rows `shouldSatisfy` (not . null)
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

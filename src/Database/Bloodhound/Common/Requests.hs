@@ -54,6 +54,20 @@ module Database.Bloodhound.Common.Requests
     catAliasesWith,
     catAllocation,
     catAllocationWith,
+    catCount,
+    catCountWith,
+    catMaster,
+    catMasterWith,
+    catHealth,
+    catHealthWith,
+    catPendingTasks,
+    catPendingTasksWith,
+    catPlugins,
+    catPluginsWith,
+    catTemplates,
+    catTemplatesWith,
+    catThreadPool,
+    catThreadPoolWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2057,6 +2071,258 @@ catAllocationWith mNode opts =
     path = case mNode of
       Nothing -> ["_cat", "allocation"]
       Just name -> ["_cat", "allocation", nodeName name]
+
+-- | 'catCount' reports the document count for the whole cluster via
+-- @GET /_cat\/count?format=json@. Equivalent to
+-- @'catCountWith' 'Nothing' 'defaultCatCountOptions'@.
+--
+-- See 'catCountWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catCount :: BHRequest StatusDependant [CatCountRow]
+catCount = catCountWith Nothing defaultCatCountOptions
+
+-- | 'catCountWith' is the fully-parameterised form of 'catCount'. The
+-- optional 'IndexName' narrows the count to a single index; it is
+-- rendered as the @/<index>@ path segment. (The ES\/OS spec also
+-- permits comma-separated lists and wildcards in that segment; pass
+-- them through by constructing an 'IndexName' that already contains
+-- those characters.) Every URI parameter accepted by
+-- @GET /_cat\/count@ is exposed via 'CatCountOptions'; pass
+-- 'defaultCatCountOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatCountRow', with every default column typed and any future columns
+-- preserved verbatim in 'ccrOther'.
+--
+-- See 'catCountOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catCountWith ::
+  Maybe IndexName ->
+  CatCountOptions ->
+  BHRequest StatusDependant [CatCountRow]
+catCountWith mIndex opts =
+  get $ path `withQueries` catCountOptionsParams opts
+  where
+    path = case mIndex of
+      Nothing -> ["_cat", "count"]
+      Just name -> ["_cat", "count", unIndexName name]
+
+-- | 'catMaster' reports the identity of the elected master node via
+-- @GET /_cat\/master?format=json@. Equivalent to
+-- @'catMasterWith' 'defaultCatMasterOptions'@.
+--
+-- See 'catMasterWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMaster :: BHRequest StatusDependant [CatMasterRow]
+catMaster = catMasterWith defaultCatMasterOptions
+
+-- | 'catMasterWith' is the fully-parameterised form of 'catMaster'.
+-- Every URI parameter accepted by @GET /_cat\/master@ is exposed via
+-- 'CatMasterOptions'; pass 'defaultCatMasterOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatMasterRow', with every default column typed and
+-- any future columns preserved verbatim in 'cmrOther'.
+--
+-- See 'catMasterOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMasterWith ::
+  CatMasterOptions ->
+  BHRequest StatusDependant [CatMasterRow]
+catMasterWith opts =
+  get $ ["_cat", "master"] `withQueries` catMasterOptionsParams opts
+
+-- | 'catHealth' reports a one-row-per-snapshot summary of cluster
+-- health via @GET /_cat\/health?format=json@. Equivalent to
+-- @'catHealthWith' 'defaultCatHealthOptions'@.
+--
+-- See 'catHealthWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catHealth :: BHRequest StatusDependant [CatHealthRow]
+catHealth = catHealthWith defaultCatHealthOptions
+
+-- | 'catHealthWith' is the fully-parameterised form of 'catHealth'.
+-- Every URI parameter accepted by @GET /_cat\/health@ is exposed via
+-- 'CatHealthOptions'; pass 'defaultCatHealthOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatHealthRow', with every default column typed and
+-- any future columns preserved verbatim in 'chrOther'.
+--
+-- See 'catHealthOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catHealthWith ::
+  CatHealthOptions ->
+  BHRequest StatusDependant [CatHealthRow]
+catHealthWith opts =
+  get $ ["_cat", "health"] `withQueries` catHealthOptionsParams opts
+
+-- | 'catPendingTasks' lists the cluster-level tasks waiting to be
+-- executed via @GET /_cat\/pending_tasks?format=json@. Equivalent to
+-- @'catPendingTasksWith' 'defaultCatPendingTasksOptions'@. The result
+-- list is empty when the cluster is idle.
+--
+-- See 'catPendingTasksWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catPendingTasks :: BHRequest StatusDependant [CatPendingTasksRow]
+catPendingTasks = catPendingTasksWith defaultCatPendingTasksOptions
+
+-- | 'catPendingTasksWith' is the fully-parameterised form of
+-- 'catPendingTasks'. Every URI parameter accepted by
+-- @GET /_cat\/pending_tasks@ is exposed via 'CatPendingTasksOptions';
+-- pass 'defaultCatPendingTasksOptions' to reproduce the legacy
+-- behaviour (no parameters besides @format=json@). The response is a
+-- structured 'CatPendingTasksRow' per pending task, with every default
+-- column typed and any future columns preserved verbatim in
+-- 'cptrOther'.
+--
+-- See 'catPendingTasksOptionsParams' for the rendering of each field,
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catPendingTasksWith ::
+  CatPendingTasksOptions ->
+  BHRequest StatusDependant [CatPendingTasksRow]
+catPendingTasksWith opts =
+  get $ ["_cat", "pending_tasks"] `withQueries` catPendingTasksOptionsParams opts
+
+-- | 'catPlugins' lists the plugins installed on each node via
+-- @GET /_cat\/plugins?format=json@. Equivalent to
+-- @'catPluginsWith' 'defaultCatPluginsOptions'@. The result list is
+-- empty on a cluster with no plugins installed.
+--
+-- See 'catPluginsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catPlugins :: BHRequest StatusDependant [CatPluginsRow]
+catPlugins = catPluginsWith defaultCatPluginsOptions
+
+-- | 'catPluginsWith' is the fully-parameterised form of 'catPlugins'.
+-- Every URI parameter accepted by @GET /_cat\/plugins@ is exposed via
+-- 'CatPluginsOptions'; pass 'defaultCatPluginsOptions' to reproduce the
+-- legacy behaviour (no parameters besides @format=json@). The response
+-- is a structured 'CatPluginsRow' per plugin, with every default column
+-- typed and any future columns preserved verbatim in 'cprOther'.
+--
+-- See 'catPluginsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catPluginsWith ::
+  CatPluginsOptions ->
+  BHRequest StatusDependant [CatPluginsRow]
+catPluginsWith opts =
+  get $ ["_cat", "plugins"] `withQueries` catPluginsOptionsParams opts
+
+-- | 'catTemplates' lists the cluster's index templates via
+-- @GET /_cat\/templates?format=json@. Equivalent to
+-- @'catTemplatesWith' 'Nothing' 'defaultCatTemplatesOptions'@.
+--
+-- See 'catTemplatesWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTemplates :: BHRequest StatusDependant [CatTemplatesRow]
+catTemplates = catTemplatesWith Nothing defaultCatTemplatesOptions
+
+-- | 'catTemplatesWith' is the fully-parameterised form of 'catTemplates'.
+-- The optional 'TemplateName' narrows the result to templates matching
+-- a single name; it is rendered as the @/<name>@ path segment. (The
+-- ES\/OS spec also permits comma-separated lists and wildcards in that
+-- segment; pass them through by constructing a 'TemplateName' that
+-- already contains those characters.) Every URI parameter accepted by
+-- @GET /_cat\/templates@ is exposed via 'CatTemplatesOptions'; pass
+-- 'defaultCatTemplatesOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatTemplatesRow' per template, with every default column typed
+-- (including the stringified @index_patterns@\/@composed_of@ columns,
+-- kept verbatim) and any future columns preserved verbatim in
+-- 'ctprOther'.
+--
+-- See 'catTemplatesOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTemplatesWith ::
+  Maybe TemplateName ->
+  CatTemplatesOptions ->
+  BHRequest StatusDependant [CatTemplatesRow]
+catTemplatesWith mName opts =
+  get $ path `withQueries` catTemplatesOptionsParams opts
+  where
+    path = case mName of
+      Nothing -> ["_cat", "templates"]
+      Just (TemplateName name) -> ["_cat", "templates", name]
+
+-- | 'catThreadPool' lists the thread pools of each node via
+-- @GET /_cat\/thread_pool?format=json@. Equivalent to
+-- @'catThreadPoolWith' 'Nothing' 'defaultCatThreadPoolOptions'@.
+--
+-- See 'catThreadPoolWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catThreadPool :: BHRequest StatusDependant [CatThreadPoolRow]
+catThreadPool = catThreadPoolWith Nothing defaultCatThreadPoolOptions
+
+-- | 'catThreadPoolWith' is the fully-parameterised form of
+-- 'catThreadPool'. The optional 'IndexName' narrows the result to a
+-- specific thread pool; it is rendered as the @/<thread_pool>@ path
+-- segment. (The thread-pool name is a plain string with no dedicated
+-- newtype; following the catAliases\/catCount convention it is carried
+-- by 'IndexName' and rendered via 'unIndexName'. The ES\/OS spec also
+-- permits comma-separated lists and wildcards in that segment; pass
+-- them through by constructing an 'IndexName' that already contains
+-- those characters.) Every URI parameter accepted by
+-- @GET /_cat\/thread_pool@ is exposed via 'CatThreadPoolOptions'; pass
+-- 'defaultCatThreadPoolOptions' to reproduce the legacy behaviour (no
+-- parameters besides @format=json@). The response is a structured
+-- 'CatThreadPoolRow' per pool, with every default column typed
+-- (including @null@-tolerance for the @core@, @max@ and @keep_alive@
+-- columns of non-@fixed@ pool types) and any future columns preserved
+-- verbatim in 'ctprlOther'.
+--
+-- See 'catThreadPoolOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catThreadPoolWith ::
+  Maybe IndexName ->
+  CatThreadPoolOptions ->
+  BHRequest StatusDependant [CatThreadPoolRow]
+catThreadPoolWith mPool opts =
+  get $ path `withQueries` catThreadPoolOptionsParams opts
+  where
+    path = case mPool of
+      Nothing -> ["_cat", "thread_pool"]
+      Just name -> ["_cat", "thread_pool", unIndexName name]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

@@ -157,6 +157,234 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     calrShardsLens,
     calrShardsUndesiredLens,
     calrWriteLoadForecastLens,
+
+    -- * @_cat\/count@ URI parameters
+    CatCountOptions (..),
+    defaultCatCountOptions,
+    catCountOptionsParams,
+
+    -- ** Parameter renderers
+    catCountColumnText,
+
+    -- ** Optics
+    ccoColumnsLens,
+    ccoHelpLens,
+    ccoLocalLens,
+    ccoMasterTimeoutLens,
+    ccoVerboseLens,
+
+    -- ** @_cat\/count@ URI parameter types
+    CatCountColumn (..),
+
+    -- * @_cat\/count@ response row
+    CatCountRow (..),
+
+    -- ** Optics
+    ccrCountLens,
+    ccrEpochLens,
+    ccrOtherLens,
+    ccrTimestampLens,
+
+    -- * @_cat\/master@ URI parameters
+    CatMasterOptions (..),
+    defaultCatMasterOptions,
+    catMasterOptionsParams,
+
+    -- ** Parameter renderers
+    catMasterColumnText,
+
+    -- ** Optics
+    cmoColumnsLens,
+    cmoHelpLens,
+    cmoLocalLens,
+    cmoMasterTimeoutLens,
+    cmoVerboseLens,
+
+    -- ** @_cat\/master@ URI parameter types
+    CatMasterColumn (..),
+
+    -- * @_cat\/master@ response row
+    CatMasterRow (..),
+
+    -- ** Optics
+    cmrHostLens,
+    cmrIdLens,
+    cmrIpLens,
+    cmrNodeLens,
+    cmrOtherLens,
+
+    -- * @_cat\/health@ URI parameters
+    CatHealthOptions (..),
+    defaultCatHealthOptions,
+    catHealthOptionsParams,
+
+    -- ** Parameter renderers
+    catHealthColumnText,
+    catHealthStatusFromText,
+    catHealthStatusText,
+
+    -- ** Optics
+    chtoColumnsLens,
+    chtoHelpLens,
+    chtoLocalLens,
+    chtoMasterTimeoutLens,
+    chtoTsLens,
+    chtoVerboseLens,
+
+    -- ** @_cat\/health@ URI parameter types
+    CatHealthColumn (..),
+    CatHealthStatus (..),
+
+    -- * @_cat\/health@ response row
+    CatHealthRow (..),
+
+    -- ** Optics
+    chrActiveShardsPercentLens,
+    chrClusterLens,
+    chrEpochLens,
+    chrInitLens,
+    chrMaxTaskWaitTimeLens,
+    chrNodeDataLens,
+    chrNodeTotalLens,
+    chrOtherLens,
+    chrPendingTasksLens,
+    chrPriLens,
+    chrReloLens,
+    chrShardsLens,
+    chrStatusLens,
+    chrTimestampLens,
+    chrUnassignLens,
+
+    -- * @_cat\/pending_tasks@ URI parameters
+    CatPendingTasksOptions (..),
+    defaultCatPendingTasksOptions,
+    catPendingTasksOptionsParams,
+
+    -- ** Parameter renderers
+    catPendingTasksColumnText,
+
+    -- ** Optics
+    cptoColumnsLens,
+    cptoHelpLens,
+    cptoLocalLens,
+    cptoMasterTimeoutLens,
+    cptoVerboseLens,
+
+    -- ** @_cat\/pending_tasks@ URI parameter types
+    CatPendingTasksColumn (..),
+
+    -- * @_cat\/pending_tasks@ response row
+    CatPendingTasksRow (..),
+
+    -- ** Optics
+    cptrInsertOrderLens,
+    cptrOtherLens,
+    cptrPriorityLens,
+    cptrSourceLens,
+    cptrTimeInQueueLens,
+
+    -- * @_cat\/plugins@ URI parameters
+    CatPluginsOptions (..),
+    defaultCatPluginsOptions,
+    catPluginsOptionsParams,
+
+    -- ** Parameter renderers
+    catPluginsColumnText,
+
+    -- ** Optics
+    cpoColumnsLens,
+    cpoHelpLens,
+    cpoLocalLens,
+    cpoMasterTimeoutLens,
+    cpoVerboseLens,
+
+    -- ** @_cat\/plugins@ URI parameter types
+    CatPluginsColumn (..),
+
+    -- * @_cat\/plugins@ response row
+    CatPluginsRow (..),
+
+    -- ** Optics
+    cprComponentLens,
+    cprDescriptionLens,
+    cprIdLens,
+    cprNameLens,
+    cprOtherLens,
+    cprTypeLens,
+    cprVersionLens,
+
+    -- * @_cat\/templates@ URI parameters
+    CatTemplatesOptions (..),
+    defaultCatTemplatesOptions,
+    catTemplatesOptionsParams,
+
+    -- ** Parameter renderers
+    catTemplatesColumnText,
+
+    -- ** Optics
+    ctmoColumnsLens,
+    ctmoHelpLens,
+    ctmoLocalLens,
+    ctmoMasterTimeoutLens,
+    ctmoVerboseLens,
+
+    -- ** @_cat\/templates@ URI parameter types
+    CatTemplatesColumn (..),
+
+    -- * @_cat\/templates@ response row
+    CatTemplatesRow (..),
+
+    -- ** Optics
+    ctprComposedOfLens,
+    ctprIndexPatternsLens,
+    ctprNameLens,
+    ctprOrderLens,
+    ctprOtherLens,
+    ctprVersionLens,
+
+    -- * @_cat\/thread_pool@ URI parameters
+    CatThreadPoolOptions (..),
+    defaultCatThreadPoolOptions,
+    catThreadPoolOptionsParams,
+
+    -- ** Parameter renderers
+    catThreadPoolColumnText,
+
+    -- ** Optics
+    ctpoColumnsLens,
+    ctpoHelpLens,
+    ctpoLocalLens,
+    ctpoMasterTimeoutLens,
+    ctpoVerboseLens,
+
+    -- ** @_cat\/thread_pool@ URI parameter types
+    CatThreadPoolColumn (..),
+
+    -- * @_cat\/thread_pool@ response row
+    CatThreadPoolRow (..),
+
+    -- ** Optics
+    ctprlActiveLens,
+    ctprlCompletedLens,
+    ctprlCoreLens,
+    ctprlEphemeralNodeIdLens,
+    ctprlHostLens,
+    ctprlIpLens,
+    ctprlKeepAliveLens,
+    ctprlLargestLens,
+    ctprlMaxLens,
+    ctprlNameLens,
+    ctprlNodeIdLens,
+    ctprlNodeNameLens,
+    ctprlOtherLens,
+    ctprlPidLens,
+    ctprlPoolSizeLens,
+    ctprlPortLens,
+    ctprlQueueLens,
+    ctprlQueueSizeLens,
+    ctprlRejectedLens,
+    ctprlSizeLens,
+    ctprlTypeLens,
   )
 where
 
@@ -176,6 +404,12 @@ import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( IndexName,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes
+  ( FullNodeId,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.PendingTask
+  ( PendingTaskPriority,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
   ( Bytes (..),
@@ -1228,3 +1462,1425 @@ instance FromJSON CatAllocationRow where
         case catShardsUndesiredFromText t of
           Just x -> pure x
           Nothing -> fail ("invalid cat shards.undesired: " <> T.unpack t)
+
+-- =========================================================================
+-- @_cat\/count@
+-- =========================================================================
+--
+-- The @_cat\/count@ endpoint reports the document count for the whole
+-- cluster (or for one index when @/<index>@ is appended). See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-count/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- @epoch@, @timestamp@ and @count@ numerics — is rendered as a JSON
+-- string when @format=json@ is set. The parsers below tolerate both the
+-- string form and a native JSON scalar, matching the defensive parity
+-- established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/count@. Every documented column is enumerated; anything else
+-- is captured verbatim by 'CatCountColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+data CatCountColumn
+  = CatCountColEpoch
+  | CatCountColTimestamp
+  | CatCountColCount
+  | CatCountColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatCountColumn'. Used by 'catCountOptionsParams'
+-- (for the @h@ parameter). Only the canonical column names are
+-- enumerated here; cat also accepts short aliases (e.g. @t@ for
+-- @timestamp@) which callers can pass verbatim via 'CatCountColOther'.
+catCountColumnText :: CatCountColumn -> Text
+catCountColumnText CatCountColEpoch = "epoch"
+catCountColumnText CatCountColTimestamp = "timestamp"
+catCountColumnText CatCountColCount = "count"
+catCountColumnText (CatCountColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/count@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-count/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatCountOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatCountOptions = CatCountOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    ccoColumns :: Maybe (NonEmpty CatCountColumn),
+    -- | Return the help table instead of data. Informational only.
+    ccoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    ccoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    ccoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    ccoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatCountOptions' with every parameter set to 'Nothing'. Combined
+-- with @format=json@ always being added by 'catCountOptionsParams', the
+-- resulting request is byte-identical (modulo the cleaner
+-- @/_cat\/count?format=json@ URL) to a no-parameter call.
+defaultCatCountOptions :: CatCountOptions
+defaultCatCountOptions =
+  CatCountOptions
+    { ccoColumns = Nothing,
+      ccoHelp = Nothing,
+      ccoLocal = Nothing,
+      ccoMasterTimeout = Nothing,
+      ccoVerbose = Nothing
+    }
+
+ccoColumnsLens :: Lens' CatCountOptions (Maybe (NonEmpty CatCountColumn))
+ccoColumnsLens = lens ccoColumns (\x y -> x {ccoColumns = y})
+
+ccoHelpLens :: Lens' CatCountOptions (Maybe Bool)
+ccoHelpLens = lens ccoHelp (\x y -> x {ccoHelp = y})
+
+ccoLocalLens :: Lens' CatCountOptions (Maybe Bool)
+ccoLocalLens = lens ccoLocal (\x y -> x {ccoLocal = y})
+
+ccoMasterTimeoutLens :: Lens' CatCountOptions (Maybe (TimeUnits, Word32))
+ccoMasterTimeoutLens = lens ccoMasterTimeout (\x y -> x {ccoMasterTimeout = y})
+
+ccoVerboseLens :: Lens' CatCountOptions (Maybe Bool)
+ccoVerboseLens = lens ccoVerbose (\x y -> x {ccoVerbose = y})
+
+-- | Render 'CatCountOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatCountOptions' emits only the always-required @format=json@
+-- entry. The order is stable but /unspecified/; callers should treat
+-- the result as a set.
+catCountOptionsParams :: CatCountOptions -> [(Text, Maybe Text)]
+catCountOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> ccoColumns opts,
+        ("help",) . Just . boolQP <$> ccoHelp opts,
+        ("local",) . Just . boolQP <$> ccoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> ccoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> ccoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catCountColumnText . toList
+
+-- | Structured row of @GET /_cat\/count?format=json@. Every default
+-- column documented by ES is typed; anything the server adds in future
+-- (or that surfaces under non-default options) is preserved verbatim in
+-- 'ccrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatCountRow = CatCountRow
+  { -- | @epoch@ — seconds since the Unix epoch.
+    ccrEpoch :: Maybe Int64,
+    -- | @timestamp@ — @HH:MM:SS@ wall-clock time.
+    ccrTimestamp :: Maybe Text,
+    -- | @count@ — the document count.
+    ccrCount :: Maybe Int64,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    ccrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ccrEpochLens :: Lens' CatCountRow (Maybe Int64)
+ccrEpochLens = lens ccrEpoch (\x y -> x {ccrEpoch = y})
+
+ccrTimestampLens :: Lens' CatCountRow (Maybe Text)
+ccrTimestampLens = lens ccrTimestamp (\x y -> x {ccrTimestamp = y})
+
+ccrCountLens :: Lens' CatCountRow (Maybe Int64)
+ccrCountLens = lens ccrCount (\x y -> x {ccrCount = y})
+
+ccrOtherLens :: Lens' CatCountRow Value
+ccrOtherLens = lens ccrOther (\x y -> x {ccrOther = y})
+
+instance FromJSON CatCountRow where
+  parseJSON = withObject "CatCountRow" $ \o ->
+    CatCountRow
+      <$> (o .:? "epoch" >>= traverse parseInt64)
+      <*> o .:? "timestamp"
+      <*> (o .:? "count" >>= traverse parseInt64)
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/master@
+-- =========================================================================
+--
+-- The @_cat\/master@ endpoint reports the identity of the elected
+-- master node. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-master/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set. The parsers below tolerate
+-- both the string form and a native JSON scalar, matching the defensive
+-- parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/master@. Every documented column is enumerated; anything else
+-- is captured verbatim by 'CatMasterColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+data CatMasterColumn
+  = CatMasterColId
+  | CatMasterColHost
+  | CatMasterColIp
+  | CatMasterColNode
+  | CatMasterColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatMasterColumn'. Used by 'catMasterOptionsParams'
+-- (for the @h@ parameter).
+catMasterColumnText :: CatMasterColumn -> Text
+catMasterColumnText CatMasterColId = "id"
+catMasterColumnText CatMasterColHost = "host"
+catMasterColumnText CatMasterColIp = "ip"
+catMasterColumnText CatMasterColNode = "node"
+catMasterColumnText (CatMasterColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/master@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-master/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatMasterOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatMasterOptions = CatMasterOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cmoColumns :: Maybe (NonEmpty CatMasterColumn),
+    -- | Return the help table instead of data. Informational only.
+    cmoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cmoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cmoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cmoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatMasterOptions' with every parameter set to 'Nothing'.
+defaultCatMasterOptions :: CatMasterOptions
+defaultCatMasterOptions =
+  CatMasterOptions
+    { cmoColumns = Nothing,
+      cmoHelp = Nothing,
+      cmoLocal = Nothing,
+      cmoMasterTimeout = Nothing,
+      cmoVerbose = Nothing
+    }
+
+cmoColumnsLens :: Lens' CatMasterOptions (Maybe (NonEmpty CatMasterColumn))
+cmoColumnsLens = lens cmoColumns (\x y -> x {cmoColumns = y})
+
+cmoHelpLens :: Lens' CatMasterOptions (Maybe Bool)
+cmoHelpLens = lens cmoHelp (\x y -> x {cmoHelp = y})
+
+cmoLocalLens :: Lens' CatMasterOptions (Maybe Bool)
+cmoLocalLens = lens cmoLocal (\x y -> x {cmoLocal = y})
+
+cmoMasterTimeoutLens :: Lens' CatMasterOptions (Maybe (TimeUnits, Word32))
+cmoMasterTimeoutLens = lens cmoMasterTimeout (\x y -> x {cmoMasterTimeout = y})
+
+cmoVerboseLens :: Lens' CatMasterOptions (Maybe Bool)
+cmoVerboseLens = lens cmoVerbose (\x y -> x {cmoVerbose = y})
+
+-- | Render 'CatMasterOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatMasterOptions' emits only the always-required @format=json@
+-- entry.
+catMasterOptionsParams :: CatMasterOptions -> [(Text, Maybe Text)]
+catMasterOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cmoColumns opts,
+        ("help",) . Just . boolQP <$> cmoHelp opts,
+        ("local",) . Just . boolQP <$> cmoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cmoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> cmoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catMasterColumnText . toList
+
+-- | Structured row of @GET /_cat\/master?format=json@. Every default
+-- column documented by ES is typed; anything the server adds in future
+-- (or that surfaces under non-default options) is preserved verbatim in
+-- 'cmrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatMasterRow = CatMasterRow
+  { -- | @id@ — the node id of the elected master.
+    cmrId :: Maybe FullNodeId,
+    -- | @host@ — network host of the master node.
+    cmrHost :: Maybe Text,
+    -- | @ip@ — IP address of the master node.
+    cmrIp :: Maybe Text,
+    -- | @node@ — the node name of the master.
+    cmrNode :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    cmrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cmrIdLens :: Lens' CatMasterRow (Maybe FullNodeId)
+cmrIdLens = lens cmrId (\x y -> x {cmrId = y})
+
+cmrHostLens :: Lens' CatMasterRow (Maybe Text)
+cmrHostLens = lens cmrHost (\x y -> x {cmrHost = y})
+
+cmrIpLens :: Lens' CatMasterRow (Maybe Text)
+cmrIpLens = lens cmrIp (\x y -> x {cmrIp = y})
+
+cmrNodeLens :: Lens' CatMasterRow (Maybe Text)
+cmrNodeLens = lens cmrNode (\x y -> x {cmrNode = y})
+
+cmrOtherLens :: Lens' CatMasterRow Value
+cmrOtherLens = lens cmrOther (\x y -> x {cmrOther = y})
+
+instance FromJSON CatMasterRow where
+  parseJSON = withObject "CatMasterRow" $ \o ->
+    CatMasterRow
+      <$> o .:? "id"
+      <*> o .:? "host"
+      <*> o .:? "ip"
+      <*> o .:? "node"
+      <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/health@
+-- =========================================================================
+--
+-- The @_cat\/health@ endpoint reports a one-row-per-snapshot summary of
+-- cluster health. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-health/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- many numerics — is rendered as a JSON string when @format=json@ is
+-- set. The parsers below tolerate both the string form and a native
+-- JSON scalar, matching the defensive parity established by
+-- 'CatIndicesRow'.
+
+-- | Per-row @status@ column of @_cat\/health@. Distinct from
+-- 'CatHealthFilter' (which is a request-side filter on @_cat\/indices@)
+-- and from 'CatIndexHealth' to keep the response and request types
+-- independently evolvable. An unknown value fails the row's parser
+-- rather than being silently dropped, mirroring 'catIndexHealthFromText'.
+data CatHealthStatus
+  = CatHealthStatusGreen
+  | CatHealthStatusYellow
+  | CatHealthStatusRed
+  deriving stock (Eq, Show)
+
+catHealthStatusText :: CatHealthStatus -> Text
+catHealthStatusText CatHealthStatusGreen = "green"
+catHealthStatusText CatHealthStatusYellow = "yellow"
+catHealthStatusText CatHealthStatusRed = "red"
+
+catHealthStatusFromText :: Text -> Maybe CatHealthStatus
+catHealthStatusFromText "green" = Just CatHealthStatusGreen
+catHealthStatusFromText "yellow" = Just CatHealthStatusYellow
+catHealthStatusFromText "red" = Just CatHealthStatusRed
+catHealthStatusFromText _ = Nothing
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/health@. Every documented column is enumerated; anything else
+-- is captured verbatim by 'CatHealthColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+data CatHealthColumn
+  = CatHealthColEpoch
+  | CatHealthColTimestamp
+  | CatHealthColCluster
+  | CatHealthColStatus
+  | CatHealthColNodeTotal
+  | CatHealthColNodeData
+  | CatHealthColShards
+  | CatHealthColPri
+  | CatHealthColRelo
+  | CatHealthColInit
+  | CatHealthColUnassign
+  | CatHealthColPendingTasks
+  | CatHealthColMaxTaskWaitTime
+  | CatHealthColActiveShardsPercent
+  | CatHealthColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatHealthColumn'. Used by 'catHealthOptionsParams'
+-- (for the @h@ parameter). Note the canonical name of the @relo@ column
+-- is @relo@ (not @reloc@).
+catHealthColumnText :: CatHealthColumn -> Text
+catHealthColumnText CatHealthColEpoch = "epoch"
+catHealthColumnText CatHealthColTimestamp = "timestamp"
+catHealthColumnText CatHealthColCluster = "cluster"
+catHealthColumnText CatHealthColStatus = "status"
+catHealthColumnText CatHealthColNodeTotal = "node.total"
+catHealthColumnText CatHealthColNodeData = "node.data"
+catHealthColumnText CatHealthColShards = "shards"
+catHealthColumnText CatHealthColPri = "pri"
+catHealthColumnText CatHealthColRelo = "relo"
+catHealthColumnText CatHealthColInit = "init"
+catHealthColumnText CatHealthColUnassign = "unassign"
+catHealthColumnText CatHealthColPendingTasks = "pending_tasks"
+catHealthColumnText CatHealthColMaxTaskWaitTime = "max_task_wait_time"
+catHealthColumnText CatHealthColActiveShardsPercent = "active_shards_percent"
+catHealthColumnText (CatHealthColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/health@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-health/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatHealthOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatHealthOptions = CatHealthOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    chtoColumns :: Maybe (NonEmpty CatHealthColumn),
+    -- | Return the help table instead of data. Informational only.
+    chtoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    chtoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    chtoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Show\/hide the @timestamp@ column (the @ts@ parameter).
+    chtoTs :: Maybe Bool,
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    chtoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatHealthOptions' with every parameter set to 'Nothing'.
+defaultCatHealthOptions :: CatHealthOptions
+defaultCatHealthOptions =
+  CatHealthOptions
+    { chtoColumns = Nothing,
+      chtoHelp = Nothing,
+      chtoLocal = Nothing,
+      chtoMasterTimeout = Nothing,
+      chtoTs = Nothing,
+      chtoVerbose = Nothing
+    }
+
+chtoColumnsLens :: Lens' CatHealthOptions (Maybe (NonEmpty CatHealthColumn))
+chtoColumnsLens = lens chtoColumns (\x y -> x {chtoColumns = y})
+
+chtoHelpLens :: Lens' CatHealthOptions (Maybe Bool)
+chtoHelpLens = lens chtoHelp (\x y -> x {chtoHelp = y})
+
+chtoLocalLens :: Lens' CatHealthOptions (Maybe Bool)
+chtoLocalLens = lens chtoLocal (\x y -> x {chtoLocal = y})
+
+chtoMasterTimeoutLens :: Lens' CatHealthOptions (Maybe (TimeUnits, Word32))
+chtoMasterTimeoutLens = lens chtoMasterTimeout (\x y -> x {chtoMasterTimeout = y})
+
+chtoTsLens :: Lens' CatHealthOptions (Maybe Bool)
+chtoTsLens = lens chtoTs (\x y -> x {chtoTs = y})
+
+chtoVerboseLens :: Lens' CatHealthOptions (Maybe Bool)
+chtoVerboseLens = lens chtoVerbose (\x y -> x {chtoVerbose = y})
+
+-- | Render 'CatHealthOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatHealthOptions' emits only the always-required @format=json@
+-- entry.
+catHealthOptionsParams :: CatHealthOptions -> [(Text, Maybe Text)]
+catHealthOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> chtoColumns opts,
+        ("help",) . Just . boolQP <$> chtoHelp opts,
+        ("local",) . Just . boolQP <$> chtoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> chtoMasterTimeout opts,
+        ("ts",) . Just . boolQP <$> chtoTs opts,
+        ("v",) . Just . boolQP <$> chtoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catHealthColumnText . toList
+
+-- | Structured row of @GET /_cat\/health?format=json@. Every default
+-- column documented by ES is typed; anything the server adds in future
+-- (or that surfaces under non-default options) is preserved verbatim in
+-- 'chrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns. The @max_task_wait_time@ column
+-- is kept as plain 'Text' because cat emits the literal @"-"@ sentinel
+-- when no task is waiting.
+data CatHealthRow = CatHealthRow
+  { -- | @epoch@ — seconds since the Unix epoch.
+    chrEpoch :: Maybe Int64,
+    -- | @timestamp@ — @HH:MM:SS@ wall-clock time.
+    chrTimestamp :: Maybe Text,
+    -- | @cluster@ — cluster name.
+    chrCluster :: Maybe Text,
+    -- | @status@ — coarse health bucket.
+    chrStatus :: Maybe CatHealthStatus,
+    -- | @node.total@ — total number of nodes.
+    chrNodeTotal :: Maybe Word32,
+    -- | @node.data@ — number of data nodes.
+    chrNodeData :: Maybe Word32,
+    -- | @shards@ — total shard count.
+    chrShards :: Maybe Word32,
+    -- | @pri@ — primary shard count.
+    chrPri :: Maybe Word32,
+    -- | @relo@ — number of relocating shards.
+    chrRelo :: Maybe Word32,
+    -- | @init@ — number of initializing shards.
+    chrInit :: Maybe Word32,
+    -- | @unassign@ — number of unassigned shards.
+    chrUnassign :: Maybe Word32,
+    -- | @pending_tasks@ — number of pending cluster tasks.
+    chrPendingTasks :: Maybe Word32,
+    -- | @max_task_wait_time@ — wait time of the longest-pending task
+    -- (cat emits @"-"@ when nothing is waiting).
+    chrMaxTaskWaitTime :: Maybe Text,
+    -- | @active_shards_percent@ — percentage of active shards, rendered
+    -- by cat as e.g. @"100.0%"@.
+    chrActiveShardsPercent :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    chrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+chrEpochLens :: Lens' CatHealthRow (Maybe Int64)
+chrEpochLens = lens chrEpoch (\x y -> x {chrEpoch = y})
+
+chrTimestampLens :: Lens' CatHealthRow (Maybe Text)
+chrTimestampLens = lens chrTimestamp (\x y -> x {chrTimestamp = y})
+
+chrClusterLens :: Lens' CatHealthRow (Maybe Text)
+chrClusterLens = lens chrCluster (\x y -> x {chrCluster = y})
+
+chrStatusLens :: Lens' CatHealthRow (Maybe CatHealthStatus)
+chrStatusLens = lens chrStatus (\x y -> x {chrStatus = y})
+
+chrNodeTotalLens :: Lens' CatHealthRow (Maybe Word32)
+chrNodeTotalLens = lens chrNodeTotal (\x y -> x {chrNodeTotal = y})
+
+chrNodeDataLens :: Lens' CatHealthRow (Maybe Word32)
+chrNodeDataLens = lens chrNodeData (\x y -> x {chrNodeData = y})
+
+chrShardsLens :: Lens' CatHealthRow (Maybe Word32)
+chrShardsLens = lens chrShards (\x y -> x {chrShards = y})
+
+chrPriLens :: Lens' CatHealthRow (Maybe Word32)
+chrPriLens = lens chrPri (\x y -> x {chrPri = y})
+
+chrReloLens :: Lens' CatHealthRow (Maybe Word32)
+chrReloLens = lens chrRelo (\x y -> x {chrRelo = y})
+
+chrInitLens :: Lens' CatHealthRow (Maybe Word32)
+chrInitLens = lens chrInit (\x y -> x {chrInit = y})
+
+chrUnassignLens :: Lens' CatHealthRow (Maybe Word32)
+chrUnassignLens = lens chrUnassign (\x y -> x {chrUnassign = y})
+
+chrPendingTasksLens :: Lens' CatHealthRow (Maybe Word32)
+chrPendingTasksLens = lens chrPendingTasks (\x y -> x {chrPendingTasks = y})
+
+chrMaxTaskWaitTimeLens :: Lens' CatHealthRow (Maybe Text)
+chrMaxTaskWaitTimeLens = lens chrMaxTaskWaitTime (\x y -> x {chrMaxTaskWaitTime = y})
+
+chrActiveShardsPercentLens :: Lens' CatHealthRow (Maybe Text)
+chrActiveShardsPercentLens = lens chrActiveShardsPercent (\x y -> x {chrActiveShardsPercent = y})
+
+chrOtherLens :: Lens' CatHealthRow Value
+chrOtherLens = lens chrOther (\x y -> x {chrOther = y})
+
+instance FromJSON CatHealthRow where
+  parseJSON = withObject "CatHealthRow" $ \o ->
+    CatHealthRow
+      <$> (o .:? "epoch" >>= traverse parseInt64)
+      <*> o .:? "timestamp"
+      <*> o .:? "cluster"
+      <*> (o .:? "status" >>= traverse parseStatus)
+      <*> (o .:? "node.total" >>= traverse parseWord32)
+      <*> (o .:? "node.data" >>= traverse parseWord32)
+      <*> (o .:? "shards" >>= traverse parseWord32)
+      <*> (o .:? "pri" >>= traverse parseWord32)
+      <*> (o .:? "relo" >>= traverse parseWord32)
+      <*> (o .:? "init" >>= traverse parseWord32)
+      <*> (o .:? "unassign" >>= traverse parseWord32)
+      <*> (o .:? "pending_tasks" >>= traverse parseWord32)
+      <*> o .:? "max_task_wait_time"
+      <*> o .:? "active_shards_percent"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+      parseInt64 = parseAsString "Int64" parseReadText
+      parseStatus = parseAsString "CatHealthStatus" goStatus
+      goStatus t =
+        case catHealthStatusFromText t of
+          Just x -> pure x
+          Nothing -> fail ("invalid cat health status: " <> T.unpack t)
+
+-- =========================================================================
+-- @_cat\/pending_tasks@
+-- =========================================================================
+--
+-- The @_cat\/pending_tasks@ endpoint lists the cluster-level tasks
+-- waiting to be executed. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-pending-tasks/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set. The @priority@ column reuses
+-- the 'PendingTaskPriority' sum type (whose 'FromJSON' already matches
+-- the upper-case wire string). The result list is empty when the
+-- cluster is idle.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/pending_tasks@. Every documented column is enumerated;
+-- anything else is captured verbatim by 'CatPendingTasksColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+data CatPendingTasksColumn
+  = CatPendingTasksColInsertOrder
+  | CatPendingTasksColTimeInQueue
+  | CatPendingTasksColPriority
+  | CatPendingTasksColSource
+  | CatPendingTasksColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatPendingTasksColumn'. Used by
+-- 'catPendingTasksOptionsParams' (for the @h@ parameter).
+catPendingTasksColumnText :: CatPendingTasksColumn -> Text
+catPendingTasksColumnText CatPendingTasksColInsertOrder = "insertOrder"
+catPendingTasksColumnText CatPendingTasksColTimeInQueue = "timeInQueue"
+catPendingTasksColumnText CatPendingTasksColPriority = "priority"
+catPendingTasksColumnText CatPendingTasksColSource = "source"
+catPendingTasksColumnText (CatPendingTasksColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/pending_tasks@. Every
+-- parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-pending-tasks/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatPendingTasksOptions'
+-- to reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatPendingTasksOptions = CatPendingTasksOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cptoColumns :: Maybe (NonEmpty CatPendingTasksColumn),
+    -- | Return the help table instead of data. Informational only.
+    cptoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cptoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cptoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cptoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatPendingTasksOptions' with every parameter set to 'Nothing'.
+defaultCatPendingTasksOptions :: CatPendingTasksOptions
+defaultCatPendingTasksOptions =
+  CatPendingTasksOptions
+    { cptoColumns = Nothing,
+      cptoHelp = Nothing,
+      cptoLocal = Nothing,
+      cptoMasterTimeout = Nothing,
+      cptoVerbose = Nothing
+    }
+
+cptoColumnsLens :: Lens' CatPendingTasksOptions (Maybe (NonEmpty CatPendingTasksColumn))
+cptoColumnsLens = lens cptoColumns (\x y -> x {cptoColumns = y})
+
+cptoHelpLens :: Lens' CatPendingTasksOptions (Maybe Bool)
+cptoHelpLens = lens cptoHelp (\x y -> x {cptoHelp = y})
+
+cptoLocalLens :: Lens' CatPendingTasksOptions (Maybe Bool)
+cptoLocalLens = lens cptoLocal (\x y -> x {cptoLocal = y})
+
+cptoMasterTimeoutLens :: Lens' CatPendingTasksOptions (Maybe (TimeUnits, Word32))
+cptoMasterTimeoutLens = lens cptoMasterTimeout (\x y -> x {cptoMasterTimeout = y})
+
+cptoVerboseLens :: Lens' CatPendingTasksOptions (Maybe Bool)
+cptoVerboseLens = lens cptoVerbose (\x y -> x {cptoVerbose = y})
+
+-- | Render 'CatPendingTasksOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatPendingTasksOptions' emits only the always-required
+-- @format=json@ entry.
+catPendingTasksOptionsParams :: CatPendingTasksOptions -> [(Text, Maybe Text)]
+catPendingTasksOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cptoColumns opts,
+        ("help",) . Just . boolQP <$> cptoHelp opts,
+        ("local",) . Just . boolQP <$> cptoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cptoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> cptoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catPendingTasksColumnText . toList
+
+-- | Structured row of @GET /_cat\/pending_tasks?format=json@. Every
+-- default column documented by ES is typed; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'cptrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatPendingTasksRow = CatPendingTasksRow
+  { -- | @insertOrder@ — the insertion order of the task.
+    cptrInsertOrder :: Maybe Word32,
+    -- | @timeInQueue@ — how long the task has been queued (e.g.
+    -- @"500ms"@, @"1s"@).
+    cptrTimeInQueue :: Maybe Text,
+    -- | @priority@ — the task priority. Reuses 'PendingTaskPriority',
+    -- whose 'FromJSON' matches the upper-case wire string directly.
+    cptrPriority :: Maybe PendingTaskPriority,
+    -- | @source@ — a human-readable description of the task source.
+    cptrSource :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    cptrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cptrInsertOrderLens :: Lens' CatPendingTasksRow (Maybe Word32)
+cptrInsertOrderLens = lens cptrInsertOrder (\x y -> x {cptrInsertOrder = y})
+
+cptrTimeInQueueLens :: Lens' CatPendingTasksRow (Maybe Text)
+cptrTimeInQueueLens = lens cptrTimeInQueue (\x y -> x {cptrTimeInQueue = y})
+
+cptrPriorityLens :: Lens' CatPendingTasksRow (Maybe PendingTaskPriority)
+cptrPriorityLens = lens cptrPriority (\x y -> x {cptrPriority = y})
+
+cptrSourceLens :: Lens' CatPendingTasksRow (Maybe Text)
+cptrSourceLens = lens cptrSource (\x y -> x {cptrSource = y})
+
+cptrOtherLens :: Lens' CatPendingTasksRow Value
+cptrOtherLens = lens cptrOther (\x y -> x {cptrOther = y})
+
+instance FromJSON CatPendingTasksRow where
+  parseJSON = withObject "CatPendingTasksRow" $ \o ->
+    CatPendingTasksRow
+      <$> (o .:? "insertOrder" >>= traverse parseWord32)
+      <*> o .:? "timeInQueue"
+      <*> o .:? "priority"
+      <*> o .:? "source"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
+
+-- =========================================================================
+-- @_cat\/plugins@
+-- =========================================================================
+--
+-- The @_cat\/plugins@ endpoint lists the plugins installed on each
+-- node. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-plugins/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set. The result list is empty on a
+-- cluster with no plugins installed.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/plugins@. Every documented column is enumerated; anything else
+-- is captured verbatim by 'CatPluginsColOther'. The @type@ column is
+-- ES-only on newer versions and absent on OS.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+data CatPluginsColumn
+  = CatPluginsColId
+  | CatPluginsColName
+  | CatPluginsColComponent
+  | CatPluginsColVersion
+  | CatPluginsColDescription
+  | CatPluginsColType
+  | CatPluginsColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatPluginsColumn'. Used by
+-- 'catPluginsOptionsParams' (for the @h@ parameter).
+catPluginsColumnText :: CatPluginsColumn -> Text
+catPluginsColumnText CatPluginsColId = "id"
+catPluginsColumnText CatPluginsColName = "name"
+catPluginsColumnText CatPluginsColComponent = "component"
+catPluginsColumnText CatPluginsColVersion = "version"
+catPluginsColumnText CatPluginsColDescription = "description"
+catPluginsColumnText CatPluginsColType = "type"
+catPluginsColumnText (CatPluginsColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/plugins@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-plugins/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatPluginsOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatPluginsOptions = CatPluginsOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    cpoColumns :: Maybe (NonEmpty CatPluginsColumn),
+    -- | Return the help table instead of data. Informational only.
+    cpoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    cpoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    cpoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    cpoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatPluginsOptions' with every parameter set to 'Nothing'.
+defaultCatPluginsOptions :: CatPluginsOptions
+defaultCatPluginsOptions =
+  CatPluginsOptions
+    { cpoColumns = Nothing,
+      cpoHelp = Nothing,
+      cpoLocal = Nothing,
+      cpoMasterTimeout = Nothing,
+      cpoVerbose = Nothing
+    }
+
+cpoColumnsLens :: Lens' CatPluginsOptions (Maybe (NonEmpty CatPluginsColumn))
+cpoColumnsLens = lens cpoColumns (\x y -> x {cpoColumns = y})
+
+cpoHelpLens :: Lens' CatPluginsOptions (Maybe Bool)
+cpoHelpLens = lens cpoHelp (\x y -> x {cpoHelp = y})
+
+cpoLocalLens :: Lens' CatPluginsOptions (Maybe Bool)
+cpoLocalLens = lens cpoLocal (\x y -> x {cpoLocal = y})
+
+cpoMasterTimeoutLens :: Lens' CatPluginsOptions (Maybe (TimeUnits, Word32))
+cpoMasterTimeoutLens = lens cpoMasterTimeout (\x y -> x {cpoMasterTimeout = y})
+
+cpoVerboseLens :: Lens' CatPluginsOptions (Maybe Bool)
+cpoVerboseLens = lens cpoVerbose (\x y -> x {cpoVerbose = y})
+
+-- | Render 'CatPluginsOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatPluginsOptions' emits only the always-required
+-- @format=json@ entry.
+catPluginsOptionsParams :: CatPluginsOptions -> [(Text, Maybe Text)]
+catPluginsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cpoColumns opts,
+        ("help",) . Just . boolQP <$> cpoHelp opts,
+        ("local",) . Just . boolQP <$> cpoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cpoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> cpoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catPluginsColumnText . toList
+
+-- | Structured row of @GET /_cat\/plugins?format=json@. Every default
+-- column documented by ES is typed; anything the server adds in future
+-- (or that surfaces under non-default options) is preserved verbatim in
+-- 'cprOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns, and the @type@ column is absent
+-- on some backends.
+data CatPluginsRow = CatPluginsRow
+  { -- | @id@ — the node id running the plugin.
+    cprId :: Maybe FullNodeId,
+    -- | @name@ — the node name running the plugin.
+    cprName :: Maybe Text,
+    -- | @component@ — the plugin component name.
+    cprComponent :: Maybe Text,
+    -- | @version@ — the plugin version.
+    cprVersion :: Maybe Text,
+    -- | @description@ — the plugin description.
+    cprDescription :: Maybe Text,
+    -- | @type@ — the plugin type (ES-only on newer versions).
+    cprType :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    cprOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cprIdLens :: Lens' CatPluginsRow (Maybe FullNodeId)
+cprIdLens = lens cprId (\x y -> x {cprId = y})
+
+cprNameLens :: Lens' CatPluginsRow (Maybe Text)
+cprNameLens = lens cprName (\x y -> x {cprName = y})
+
+cprComponentLens :: Lens' CatPluginsRow (Maybe Text)
+cprComponentLens = lens cprComponent (\x y -> x {cprComponent = y})
+
+cprVersionLens :: Lens' CatPluginsRow (Maybe Text)
+cprVersionLens = lens cprVersion (\x y -> x {cprVersion = y})
+
+cprDescriptionLens :: Lens' CatPluginsRow (Maybe Text)
+cprDescriptionLens = lens cprDescription (\x y -> x {cprDescription = y})
+
+cprTypeLens :: Lens' CatPluginsRow (Maybe Text)
+cprTypeLens = lens cprType (\x y -> x {cprType = y})
+
+cprOtherLens :: Lens' CatPluginsRow Value
+cprOtherLens = lens cprOther (\x y -> x {cprOther = y})
+
+instance FromJSON CatPluginsRow where
+  parseJSON = withObject "CatPluginsRow" $ \o ->
+    CatPluginsRow
+      <$> o .:? "id"
+      <*> o .:? "name"
+      <*> o .:? "component"
+      <*> o .:? "version"
+      <*> o .:? "description"
+      <*> o .:? "type"
+      <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/templates@
+-- =========================================================================
+--
+-- The @_cat\/templates@ endpoint lists the cluster's index templates.
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-templates/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including the
+-- @order@ and @version@ numerics — is rendered as a JSON string when
+-- @format=json@ is set. The @index_patterns@ and @composed_of@ columns
+-- are rendered as /stringified/ lists (e.g. @"[a, b]"@, or @""@\/"@"[]"
+-- when empty) and are kept here as plain 'Text' rather than parsed
+-- collections, matching the cat wire shape. The parsers below tolerate
+-- both the string form and a native JSON scalar for the numeric
+-- columns, matching the defensive parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/templates@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatTemplatesColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+data CatTemplatesColumn
+  = CatTemplatesColName
+  | CatTemplatesColIndexPatterns
+  | CatTemplatesColOrder
+  | CatTemplatesColVersion
+  | CatTemplatesColComposedOf
+  | CatTemplatesColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatTemplatesColumn'. Used by
+-- 'catTemplatesOptionsParams' (for the @h@ parameter).
+catTemplatesColumnText :: CatTemplatesColumn -> Text
+catTemplatesColumnText CatTemplatesColName = "name"
+catTemplatesColumnText CatTemplatesColIndexPatterns = "index_patterns"
+catTemplatesColumnText CatTemplatesColOrder = "order"
+catTemplatesColumnText CatTemplatesColVersion = "version"
+catTemplatesColumnText CatTemplatesColComposedOf = "composed_of"
+catTemplatesColumnText (CatTemplatesColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/templates@. Every parameter
+-- documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-templates/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatTemplatesOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatTemplatesOptions = CatTemplatesOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    ctmoColumns :: Maybe (NonEmpty CatTemplatesColumn),
+    -- | Return the help table instead of data. Informational only.
+    ctmoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    ctmoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    ctmoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    ctmoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatTemplatesOptions' with every parameter set to 'Nothing'.
+defaultCatTemplatesOptions :: CatTemplatesOptions
+defaultCatTemplatesOptions =
+  CatTemplatesOptions
+    { ctmoColumns = Nothing,
+      ctmoHelp = Nothing,
+      ctmoLocal = Nothing,
+      ctmoMasterTimeout = Nothing,
+      ctmoVerbose = Nothing
+    }
+
+ctmoColumnsLens :: Lens' CatTemplatesOptions (Maybe (NonEmpty CatTemplatesColumn))
+ctmoColumnsLens = lens ctmoColumns (\x y -> x {ctmoColumns = y})
+
+ctmoHelpLens :: Lens' CatTemplatesOptions (Maybe Bool)
+ctmoHelpLens = lens ctmoHelp (\x y -> x {ctmoHelp = y})
+
+ctmoLocalLens :: Lens' CatTemplatesOptions (Maybe Bool)
+ctmoLocalLens = lens ctmoLocal (\x y -> x {ctmoLocal = y})
+
+ctmoMasterTimeoutLens :: Lens' CatTemplatesOptions (Maybe (TimeUnits, Word32))
+ctmoMasterTimeoutLens = lens ctmoMasterTimeout (\x y -> x {ctmoMasterTimeout = y})
+
+ctmoVerboseLens :: Lens' CatTemplatesOptions (Maybe Bool)
+ctmoVerboseLens = lens ctmoVerbose (\x y -> x {ctmoVerbose = y})
+
+-- | Render 'CatTemplatesOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatTemplatesOptions' emits only the always-required
+-- @format=json@ entry.
+catTemplatesOptionsParams :: CatTemplatesOptions -> [(Text, Maybe Text)]
+catTemplatesOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> ctmoColumns opts,
+        ("help",) . Just . boolQP <$> ctmoHelp opts,
+        ("local",) . Just . boolQP <$> ctmoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> ctmoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> ctmoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catTemplatesColumnText . toList
+
+-- | Structured row of @GET /_cat\/templates?format=json@. Every
+-- default column documented by ES is typed; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'ctprOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatTemplatesRow = CatTemplatesRow
+  { -- | @name@ — the template name.
+    ctprName :: Maybe Text,
+    -- | @index_patterns@ — stringified list of index patterns (e.g.
+    -- @"[logs-*]"@), kept verbatim as cat renders it.
+    ctprIndexPatterns :: Maybe Text,
+    -- | @order@ — template order.
+    ctprOrder :: Maybe Int64,
+    -- | @version@ — template version.
+    ctprVersion :: Maybe Int64,
+    -- | @composed_of@ — stringified list of component templates, kept
+    -- verbatim as cat renders it (empty string when none).
+    ctprComposedOf :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    ctprOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ctprNameLens :: Lens' CatTemplatesRow (Maybe Text)
+ctprNameLens = lens ctprName (\x y -> x {ctprName = y})
+
+ctprIndexPatternsLens :: Lens' CatTemplatesRow (Maybe Text)
+ctprIndexPatternsLens = lens ctprIndexPatterns (\x y -> x {ctprIndexPatterns = y})
+
+ctprOrderLens :: Lens' CatTemplatesRow (Maybe Int64)
+ctprOrderLens = lens ctprOrder (\x y -> x {ctprOrder = y})
+
+ctprVersionLens :: Lens' CatTemplatesRow (Maybe Int64)
+ctprVersionLens = lens ctprVersion (\x y -> x {ctprVersion = y})
+
+ctprComposedOfLens :: Lens' CatTemplatesRow (Maybe Text)
+ctprComposedOfLens = lens ctprComposedOf (\x y -> x {ctprComposedOf = y})
+
+ctprOtherLens :: Lens' CatTemplatesRow Value
+ctprOtherLens = lens ctprOther (\x y -> x {ctprOther = y})
+
+instance FromJSON CatTemplatesRow where
+  parseJSON = withObject "CatTemplatesRow" $ \o ->
+    CatTemplatesRow
+      <$> o .:? "name"
+      <*> o .:? "index_patterns"
+      <*> (o .:? "order" >>= traverse parseInt64)
+      <*> (o .:? "version" >>= traverse parseInt64)
+      <*> o .:? "composed_of"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/thread_pool@
+-- =========================================================================
+--
+-- The @_cat\/thread_pool@ endpoint lists the thread pools of each node.
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-thread-pool/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell — including all
+-- the integer counters — is rendered as a JSON string when
+-- @format=json@ is set, with @null@ used for the @core@, @max@ and
+-- @keep_alive@ columns when the pool type is not @fixed@. The parsers
+-- below tolerate both the string form and a native JSON scalar,
+-- matching the defensive parity established by 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/thread_pool@. Every documented column is enumerated; anything
+-- else is captured verbatim by 'CatThreadPoolColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+data CatThreadPoolColumn
+  = CatThreadPoolColNodeName
+  | CatThreadPoolColNodeId
+  | CatThreadPoolColEphemeralNodeId
+  | CatThreadPoolColPid
+  | CatThreadPoolColHost
+  | CatThreadPoolColIp
+  | CatThreadPoolColPort
+  | CatThreadPoolColName
+  | CatThreadPoolColType
+  | CatThreadPoolColActive
+  | CatThreadPoolColPoolSize
+  | CatThreadPoolColQueue
+  | CatThreadPoolColQueueSize
+  | CatThreadPoolColRejected
+  | CatThreadPoolColLargest
+  | CatThreadPoolColCompleted
+  | CatThreadPoolColCore
+  | CatThreadPoolColMax
+  | CatThreadPoolColSize
+  | CatThreadPoolColKeepAlive
+  | CatThreadPoolColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatThreadPoolColumn'. Used by
+-- 'catThreadPoolOptionsParams' (for the @h@ parameter).
+catThreadPoolColumnText :: CatThreadPoolColumn -> Text
+catThreadPoolColumnText CatThreadPoolColNodeName = "node_name"
+catThreadPoolColumnText CatThreadPoolColNodeId = "node_id"
+catThreadPoolColumnText CatThreadPoolColEphemeralNodeId = "ephemeral_node_id"
+catThreadPoolColumnText CatThreadPoolColPid = "pid"
+catThreadPoolColumnText CatThreadPoolColHost = "host"
+catThreadPoolColumnText CatThreadPoolColIp = "ip"
+catThreadPoolColumnText CatThreadPoolColPort = "port"
+catThreadPoolColumnText CatThreadPoolColName = "name"
+catThreadPoolColumnText CatThreadPoolColType = "type"
+catThreadPoolColumnText CatThreadPoolColActive = "active"
+catThreadPoolColumnText CatThreadPoolColPoolSize = "pool_size"
+catThreadPoolColumnText CatThreadPoolColQueue = "queue"
+catThreadPoolColumnText CatThreadPoolColQueueSize = "queue_size"
+catThreadPoolColumnText CatThreadPoolColRejected = "rejected"
+catThreadPoolColumnText CatThreadPoolColLargest = "largest"
+catThreadPoolColumnText CatThreadPoolColCompleted = "completed"
+catThreadPoolColumnText CatThreadPoolColCore = "core"
+catThreadPoolColumnText CatThreadPoolColMax = "max"
+catThreadPoolColumnText CatThreadPoolColSize = "size"
+catThreadPoolColumnText CatThreadPoolColKeepAlive = "keep_alive"
+catThreadPoolColumnText (CatThreadPoolColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/thread_pool@. Every
+-- parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-thread-pool/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatThreadPoolOptions' to
+-- reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions', the renderer below emits @master_timeout@ for
+-- every backend (OS still accepts it as a deprecated alias). A future
+-- bead may grow a per-backend override if OS ever drops the alias.
+data CatThreadPoolOptions = CatThreadPoolOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set is decided by the
+    -- server when this is 'Nothing'.
+    ctpoColumns :: Maybe (NonEmpty CatThreadPoolColumn),
+    -- | Return the help table instead of data. Informational only.
+    ctpoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    ctpoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    ctpoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    ctpoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatThreadPoolOptions' with every parameter set to 'Nothing'.
+defaultCatThreadPoolOptions :: CatThreadPoolOptions
+defaultCatThreadPoolOptions =
+  CatThreadPoolOptions
+    { ctpoColumns = Nothing,
+      ctpoHelp = Nothing,
+      ctpoLocal = Nothing,
+      ctpoMasterTimeout = Nothing,
+      ctpoVerbose = Nothing
+    }
+
+ctpoColumnsLens :: Lens' CatThreadPoolOptions (Maybe (NonEmpty CatThreadPoolColumn))
+ctpoColumnsLens = lens ctpoColumns (\x y -> x {ctpoColumns = y})
+
+ctpoHelpLens :: Lens' CatThreadPoolOptions (Maybe Bool)
+ctpoHelpLens = lens ctpoHelp (\x y -> x {ctpoHelp = y})
+
+ctpoLocalLens :: Lens' CatThreadPoolOptions (Maybe Bool)
+ctpoLocalLens = lens ctpoLocal (\x y -> x {ctpoLocal = y})
+
+ctpoMasterTimeoutLens :: Lens' CatThreadPoolOptions (Maybe (TimeUnits, Word32))
+ctpoMasterTimeoutLens = lens ctpoMasterTimeout (\x y -> x {ctpoMasterTimeout = y})
+
+ctpoVerboseLens :: Lens' CatThreadPoolOptions (Maybe Bool)
+ctpoVerboseLens = lens ctpoVerbose (\x y -> x {ctpoVerbose = y})
+
+-- | Render 'CatThreadPoolOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatThreadPoolOptions' emits only the always-required
+-- @format=json@ entry.
+catThreadPoolOptionsParams :: CatThreadPoolOptions -> [(Text, Maybe Text)]
+catThreadPoolOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> ctpoColumns opts,
+        ("help",) . Just . boolQP <$> ctpoHelp opts,
+        ("local",) . Just . boolQP <$> ctpoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> ctpoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> ctpoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catThreadPoolColumnText . toList
+
+-- | Structured row of @GET /_cat\/thread_pool?format=json@. Every
+-- default column documented by ES is typed; anything the server adds in
+-- future (or that surfaces under non-default options) is preserved
+-- verbatim in 'ctprlOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns, and the @core@, @max@ and
+-- @keep_alive@ columns are emitted as @null@ for non-@fixed@ pool types.
+data CatThreadPoolRow = CatThreadPoolRow
+  { -- | @node_name@ — the node name.
+    ctprlNodeName :: Maybe Text,
+    -- | @node_id@ — the stable node id.
+    ctprlNodeId :: Maybe Text,
+    -- | @ephemeral_node_id@ — the ephemeral node id.
+    ctprlEphemeralNodeId :: Maybe Text,
+    -- | @pid@ — the OS process id.
+    ctprlPid :: Maybe Word32,
+    -- | @host@ — network host of the node.
+    ctprlHost :: Maybe Text,
+    -- | @ip@ — IP address of the node.
+    ctprlIp :: Maybe Text,
+    -- | @port@ — the transport port.
+    ctprlPort :: Maybe Word32,
+    -- | @name@ — the thread pool name (e.g. @analyze@, @search@).
+    ctprlName :: Maybe Text,
+    -- | @type@ — the thread pool type (e.g. @fixed@, @scaling@).
+    ctprlType :: Maybe Text,
+    -- | @active@ — number of active threads.
+    ctprlActive :: Maybe Word32,
+    -- | @pool_size@ — number of threads in the pool.
+    ctprlPoolSize :: Maybe Word32,
+    -- | @queue@ — number of tasks in the queue.
+    ctprlQueue :: Maybe Word32,
+    -- | @queue_size@ — maximum queue size.
+    ctprlQueueSize :: Maybe Word32,
+    -- | @rejected@ — number of rejected tasks.
+    ctprlRejected :: Maybe Word32,
+    -- | @largest@ — largest number of threads ever observed.
+    ctprlLargest :: Maybe Word32,
+    -- | @completed@ — number of completed tasks.
+    ctprlCompleted :: Maybe Word32,
+    -- | @core@ — core pool size (@null@ for non-scaling types).
+    ctprlCore :: Maybe Word32,
+    -- | @max@ — maximum pool size (@null@ for non-scaling types).
+    ctprlMax :: Maybe Word32,
+    -- | @size@ — current pool size.
+    ctprlSize :: Maybe Word32,
+    -- | @keep_alive@ — keep-alive duration string (@null@ for fixed).
+    ctprlKeepAlive :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther'.
+    ctprlOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ctprlNodeNameLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlNodeNameLens = lens ctprlNodeName (\x y -> x {ctprlNodeName = y})
+
+ctprlNodeIdLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlNodeIdLens = lens ctprlNodeId (\x y -> x {ctprlNodeId = y})
+
+ctprlEphemeralNodeIdLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlEphemeralNodeIdLens = lens ctprlEphemeralNodeId (\x y -> x {ctprlEphemeralNodeId = y})
+
+ctprlPidLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlPidLens = lens ctprlPid (\x y -> x {ctprlPid = y})
+
+ctprlHostLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlHostLens = lens ctprlHost (\x y -> x {ctprlHost = y})
+
+ctprlIpLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlIpLens = lens ctprlIp (\x y -> x {ctprlIp = y})
+
+ctprlPortLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlPortLens = lens ctprlPort (\x y -> x {ctprlPort = y})
+
+ctprlNameLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlNameLens = lens ctprlName (\x y -> x {ctprlName = y})
+
+ctprlTypeLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlTypeLens = lens ctprlType (\x y -> x {ctprlType = y})
+
+ctprlActiveLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlActiveLens = lens ctprlActive (\x y -> x {ctprlActive = y})
+
+ctprlPoolSizeLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlPoolSizeLens = lens ctprlPoolSize (\x y -> x {ctprlPoolSize = y})
+
+ctprlQueueLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlQueueLens = lens ctprlQueue (\x y -> x {ctprlQueue = y})
+
+ctprlQueueSizeLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlQueueSizeLens = lens ctprlQueueSize (\x y -> x {ctprlQueueSize = y})
+
+ctprlRejectedLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlRejectedLens = lens ctprlRejected (\x y -> x {ctprlRejected = y})
+
+ctprlLargestLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlLargestLens = lens ctprlLargest (\x y -> x {ctprlLargest = y})
+
+ctprlCompletedLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlCompletedLens = lens ctprlCompleted (\x y -> x {ctprlCompleted = y})
+
+ctprlCoreLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlCoreLens = lens ctprlCore (\x y -> x {ctprlCore = y})
+
+ctprlMaxLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlMaxLens = lens ctprlMax (\x y -> x {ctprlMax = y})
+
+ctprlSizeLens :: Lens' CatThreadPoolRow (Maybe Word32)
+ctprlSizeLens = lens ctprlSize (\x y -> x {ctprlSize = y})
+
+ctprlKeepAliveLens :: Lens' CatThreadPoolRow (Maybe Text)
+ctprlKeepAliveLens = lens ctprlKeepAlive (\x y -> x {ctprlKeepAlive = y})
+
+ctprlOtherLens :: Lens' CatThreadPoolRow Value
+ctprlOtherLens = lens ctprlOther (\x y -> x {ctprlOther = y})
+
+instance FromJSON CatThreadPoolRow where
+  parseJSON = withObject "CatThreadPoolRow" $ \o ->
+    CatThreadPoolRow
+      <$> o .:? "node_name"
+      <*> o .:? "node_id"
+      <*> o .:? "ephemeral_node_id"
+      <*> (o .:? "pid" >>= traverse parseWord32)
+      <*> o .:? "host"
+      <*> o .:? "ip"
+      <*> (o .:? "port" >>= traverse parseWord32)
+      <*> o .:? "name"
+      <*> o .:? "type"
+      <*> (o .:? "active" >>= traverse parseWord32)
+      <*> (o .:? "pool_size" >>= traverse parseWord32)
+      <*> (o .:? "queue" >>= traverse parseWord32)
+      <*> (o .:? "queue_size" >>= traverse parseWord32)
+      <*> (o .:? "rejected" >>= traverse parseWord32)
+      <*> (o .:? "largest" >>= traverse parseWord32)
+      <*> (o .:? "completed" >>= traverse parseWord32)
+      <*> (o .:? "core" >>= traverse parseWord32)
+      <*> (o .:? "max" >>= traverse parseWord32)
+      <*> (o .:? "size" >>= traverse parseWord32)
+      <*> o .:? "keep_alive"
+      <*> pure (Object o)
+    where
+      parseWord32 = parseAsString "Word32" parseReadText
