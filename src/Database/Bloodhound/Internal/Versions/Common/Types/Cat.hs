@@ -227,6 +227,35 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     cnarPortLens,
     cnarValueLens,
 
+    -- * @_cat\/repositories@ URI parameters
+    CatRepositoriesOptions (..),
+    defaultCatRepositoriesOptions,
+    catRepositoriesOptionsParams,
+
+    -- ** Parameter renderers
+    catRepositoriesColumnText,
+    catRepositoriesSortSpecText,
+
+    -- ** Optics
+    creoColumnsLens,
+    creoHelpLens,
+    creoLocalLens,
+    creoMasterTimeoutLens,
+    creoSortLens,
+    creoVerboseLens,
+
+    -- ** @_cat\/repositories@ URI parameter types
+    CatRepositoriesColumn (..),
+    CatRepositoriesSortSpec (..),
+
+    -- * @_cat\/repositories@ response row
+    CatRepositoriesRow (..),
+
+    -- ** Optics
+    crrIdLens,
+    crrOtherLens,
+    crrTypeLens,
+
     -- * @_cat\/count@ URI parameters
     CatCountOptions (..),
     defaultCatCountOptions,
@@ -3407,3 +3436,184 @@ instance FromJSON CatNodeattrsRow where
     where
       parseWord32 = parseAsString "Word32" parseReadText
 
+-- =========================================================================
+-- @_cat\/repositories@
+-- =========================================================================
+--
+-- The @_cat\/repositories@ endpoint lists snapshot repositories
+-- registered on the cluster. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- and <https://docs.opensearch.org/latest/api-reference/cat/cat-repositories/>.
+--
+-- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
+-- JSON string when @format=json@ is set. The parsers below tolerate
+-- both the string form and a native JSON scalar (no numerics appear in
+-- the default column set, but the @h@ parameter can pull in future
+-- numeric columns), matching the defensive parity established by
+-- 'CatIndicesRow'.
+
+-- | A column accepted by the @h@ (header) and @s@ (sort) URI parameters
+-- of @_cat\/repositories@. Every documented column is enumerated;
+-- anything else is captured verbatim by 'CatRepositoriesColOther'.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+data CatRepositoriesColumn
+  = CatRepositoriesColId
+  | CatRepositoriesColType
+  | CatRepositoriesColOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'CatRepositoriesColumn'. Used by
+-- 'catRepositoriesOptionsParams' (for the @h@ parameter) and by
+-- 'catRepositoriesSortSpecText' (for the @s@ parameter). Only the
+-- canonical column names are enumerated here; cat also accepts short
+-- aliases which callers can pass verbatim via 'CatRepositoriesColOther'.
+catRepositoriesColumnText :: CatRepositoriesColumn -> Text
+catRepositoriesColumnText CatRepositoriesColId = "id"
+catRepositoriesColumnText CatRepositoriesColType = "type"
+catRepositoriesColumnText (CatRepositoriesColOther t) = t
+
+-- | A single @\<column\>[:\<direction\>]@ term in the @s@ URI parameter
+-- of @_cat\/repositories@. Structurally identical to 'CatSortSpec' but
+-- tied to 'CatRepositoriesColumn' so the column spaces can evolve
+-- independently.
+data CatRepositoriesSortSpec = CatRepositoriesSortSpec
+  { catRepositoriesSortSpecColumn :: CatRepositoriesColumn,
+    catRepositoriesSortSpecDirection :: Maybe CatSortDirection
+  }
+  deriving stock (Eq, Show)
+
+-- | Render a 'CatRepositoriesSortSpec' as @\<column\>@ or
+-- @\<column\>:\<direction\>@.
+catRepositoriesSortSpecText :: CatRepositoriesSortSpec -> Text
+catRepositoriesSortSpecText (CatRepositoriesSortSpec col mDir) =
+  case mDir of
+    Nothing -> catRepositoriesColumnText col
+    Just dir -> catRepositoriesColumnText col <> ":" <> catSortDirectionText dir
+
+-- | URI parameters accepted by @GET /_cat\/repositories@. Every
+-- parameter documented by both
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html ES>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/cat/cat-repositories/ OS>
+-- is exposed via a 'Maybe' field. Pass 'defaultCatRepositoriesOptions'
+-- to reproduce the no-parameter behaviour (besides @format=json@).
+--
+-- Note: OS 2.x+ renamed the @master_timeout@ parameter to
+-- @cluster_manager_timeout@. Following the convention established by
+-- 'CatIndicesOptions' and 'CatAliasesOptions', the renderer below emits
+-- @master_timeout@ for every backend (OS still accepts it as a
+-- deprecated alias). A future bead may grow a per-backend override if
+-- OS ever drops the alias.
+data CatRepositoriesOptions = CatRepositoriesOptions
+  { -- | Comma-separated list of columns to include in the response
+    -- (the @h@ parameter). The default column set (@id, type@) is
+    -- decided by the server when this is 'Nothing'.
+    creoColumns :: Maybe (NonEmpty CatRepositoriesColumn),
+    -- | Return the help table instead of data. Informational only.
+    creoHelp :: Maybe Bool,
+    -- | Fetch cluster state from the connected node rather than the
+    -- elected master.
+    creoLocal :: Maybe Bool,
+    -- | Master-node timeout. Rendered via 'timeUnitsSuffix'
+    -- (e.g. @('TimeUnitSeconds', 30)@ renders as @30s@).
+    creoMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | Comma-separated sort specifiers (the @s@ parameter).
+    creoSort :: Maybe (NonEmpty CatRepositoriesSortSpec),
+    -- | Emit a header row. Only meaningful for the non-JSON text output
+    -- (always @false@ for @format=json@), kept here for parity with the
+    -- documented parameter surface.
+    creoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'CatRepositoriesOptions' with every parameter set to 'Nothing'.
+-- Combined with @format=json@ always being added by
+-- 'catRepositoriesOptionsParams', the resulting request is byte-identical
+-- (modulo the cleaner @/_cat\/repositories?format=json@ URL) to a
+-- no-parameter call.
+defaultCatRepositoriesOptions :: CatRepositoriesOptions
+defaultCatRepositoriesOptions =
+  CatRepositoriesOptions
+    { creoColumns = Nothing,
+      creoHelp = Nothing,
+      creoLocal = Nothing,
+      creoMasterTimeout = Nothing,
+      creoSort = Nothing,
+      creoVerbose = Nothing
+    }
+
+creoColumnsLens :: Lens' CatRepositoriesOptions (Maybe (NonEmpty CatRepositoriesColumn))
+creoColumnsLens = lens creoColumns (\x y -> x {creoColumns = y})
+
+creoHelpLens :: Lens' CatRepositoriesOptions (Maybe Bool)
+creoHelpLens = lens creoHelp (\x y -> x {creoHelp = y})
+
+creoLocalLens :: Lens' CatRepositoriesOptions (Maybe Bool)
+creoLocalLens = lens creoLocal (\x y -> x {creoLocal = y})
+
+creoMasterTimeoutLens :: Lens' CatRepositoriesOptions (Maybe (TimeUnits, Word32))
+creoMasterTimeoutLens = lens creoMasterTimeout (\x y -> x {creoMasterTimeout = y})
+
+creoSortLens :: Lens' CatRepositoriesOptions (Maybe (NonEmpty CatRepositoriesSortSpec))
+creoSortLens = lens creoSort (\x y -> x {creoSort = y})
+
+creoVerboseLens :: Lens' CatRepositoriesOptions (Maybe Bool)
+creoVerboseLens = lens creoVerbose (\x y -> x {creoVerbose = y})
+
+-- | Render 'CatRepositoriesOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultCatRepositoriesOptions' emits only the always-required
+-- @format=json@ entry. The order is stable but /unspecified/; callers
+-- should treat the result as a set.
+catRepositoriesOptionsParams :: CatRepositoriesOptions -> [(Text, Maybe Text)]
+catRepositoriesOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> creoColumns opts,
+        ("help",) . Just . boolQP <$> creoHelp opts,
+        ("local",) . Just . boolQP <$> creoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> creoMasterTimeout opts,
+        ("s",) . Just . renderSort <$> creoSort opts,
+        ("v",) . Just . boolQP <$> creoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catRepositoriesColumnText . toList
+    renderSort = T.intercalate "," . map catRepositoriesSortSpecText . toList
+
+-- | Structured row of @GET /_cat\/repositories?format=json@. Every
+-- documented column is typed; anything the server adds in future (or
+-- that surfaces under non-default options) is preserved verbatim in
+-- 'crrOther'.
+--
+-- All fields are 'Maybe' because the @h@ URI parameter lets the caller
+-- request a strict subset of columns.
+data CatRepositoriesRow = CatRepositoriesRow
+  { -- | @id@ — the unique repository identifier.
+    crrId :: Maybe Text,
+    -- | @type@ — the repository type (e.g. @fs@, @s3@, @gcs@).
+    crrType :: Maybe Text,
+    -- | The original JSON object, preserved verbatim for forward
+    -- compatibility. Mirrors 'cirOther' / 'calrOther' / 'cnarOther'.
+    crrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+crrIdLens :: Lens' CatRepositoriesRow (Maybe Text)
+crrIdLens = lens crrId (\x y -> x {crrId = y})
+
+crrTypeLens :: Lens' CatRepositoriesRow (Maybe Text)
+crrTypeLens = lens crrType (\x y -> x {crrType = y})
+
+crrOtherLens :: Lens' CatRepositoriesRow Value
+crrOtherLens = lens crrOther (\x y -> x {crrOther = y})
+
+instance FromJSON CatRepositoriesRow where
+  parseJSON = withObject "CatRepositoriesRow" $ \o ->
+    CatRepositoriesRow
+      <$> o .:? "id"
+      <*> o .:? "type"
+      <*> pure (Object o)

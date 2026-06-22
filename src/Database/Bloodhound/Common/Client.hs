@@ -102,6 +102,8 @@ module Database.Bloodhound.Common.Client
     catFielddataWith,
     catNodeattrs,
     catNodeattrsWith,
+    catRepositories,
+    catRepositoriesWith,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1572,6 +1574,23 @@ catNodeattrsWith ::
   m [CatNodeattrsRow]
 catNodeattrsWith opts =
   performBHRequest $ Requests.catNodeattrsWith opts
+
+-- | 'catRepositories' lists snapshot repositories registered on the
+-- cluster via @GET /_cat\/repositories?format=json@. Equivalent to
+-- @'catRepositoriesWith' 'defaultCatRepositoriesOptions'@.
+catRepositories :: (MonadBH m) => m [CatRepositoriesRow]
+catRepositories = performBHRequest $ Requests.catRepositories
+
+-- | 'catRepositoriesWith' is the fully-parameterised form of
+-- 'catRepositories'. See "Database.Bloodhound.Common.Requests" and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatRepositoriesOptions'
+-- for the available parameters.
+catRepositoriesWith ::
+  (MonadBH m) =>
+  CatRepositoriesOptions ->
+  m [CatRepositoriesRow]
+catRepositoriesWith opts =
+  performBHRequest $ Requests.catRepositoriesWith opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

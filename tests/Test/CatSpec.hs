@@ -2011,6 +2011,112 @@ spec = do
         _ <- Client.catNodeattrs
         pure ()
 
+  -- ------------------------------------------------------------------ --
+  -- catRepositoriesOptionsParams: pure URI rendering (no ES required)   --
+  -- ------------------------------------------------------------------ --
+  describe "catRepositoriesOptionsParams URI rendering" $ do
+    it "defaultCatRepositoriesOptions emits only format=json" $
+      catRepositoriesOptionsParams defaultCatRepositoriesOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatRepositoriesOptions
+              { creoColumns = Just (CatRepositoriesColId :| [CatRepositoriesColType])
+              }
+      catRepositoriesOptionsParams opts
+        `shouldContain` [("h", Just "id,type")]
+
+    it "renders unknown columns verbatim" $ do
+      let opts =
+            defaultCatRepositoriesOptions
+              { creoColumns = Just (CatRepositoriesColOther "alias" :| [])
+              }
+      catRepositoriesOptionsParams opts
+        `shouldContain` [("h", Just "alias")]
+
+    it "renders booleans as true/false" $ do
+      let opts =
+            defaultCatRepositoriesOptions
+              { creoHelp = Just False,
+                creoLocal = Just True,
+                creoVerbose = Just True
+              }
+      let ps = catRepositoriesOptionsParams opts
+      ps `shouldContain` [("help", Just "false")]
+      ps `shouldContain` [("local", Just "true")]
+      ps `shouldContain` [("v", Just "true")]
+
+    it "renders master_timeout via timeUnitsSuffix" $ do
+      let opts = defaultCatRepositoriesOptions {creoMasterTimeout = Just (TimeUnitMinutes, 1)}
+      catRepositoriesOptionsParams opts
+        `shouldContain` [("master_timeout", Just "1m")]
+
+    it "renders sort specs as comma-joined column[:direction] terms" $ do
+      let opts =
+            defaultCatRepositoriesOptions
+              { creoSort =
+                  Just
+                    ( CatRepositoriesSortSpec CatRepositoriesColId (Just CatSortAsc)
+                        :| [CatRepositoriesSortSpec CatRepositoriesColType Nothing]
+                    )
+              }
+      catRepositoriesOptionsParams opts
+        `shouldContain` [("s", Just "id:asc,type")]
+
+  -- ------------------------------------------------------------------ --
+  -- Renderer sanity for the leaf sum types                              --
+  -- ------------------------------------------------------------------ --
+  describe "catRepositoriesColumnText rendering" $
+    it "covers every documented column" $
+      map
+        catRepositoriesColumnText
+        [CatRepositoriesColId, CatRepositoriesColType]
+        `shouldBe` ["id", "type"]
+
+  -- ------------------------------------------------------------------ --
+  -- CatRepositoriesRow JSON decoding                                    --
+  -- ------------------------------------------------------------------ --
+  describe "CatRepositoriesRow FromJSON" $ do
+    let multiRow =
+          "[{\"id\":\"repo1\",\"type\":\"fs\"},{\"id\":\"repo2\",\"type\":\"s3\"}]"
+        extraColumnRow = "[{\"id\":\"repo1\",\"type\":\"fs\",\"alias\":\"backup\"}]"
+
+    it "parses a multi-row response" $
+      case parseEither parseJSON =<< eitherDecode multiRow :: Either String [CatRepositoriesRow] of
+        Right rows -> do
+          rows `shouldSatisfy` ((== 2) . length)
+          crrId (head rows) `shouldBe` Just "repo1"
+          crrType (head rows) `shouldBe` Just "fs"
+          crrId (rows !! 1) `shouldBe` Just "repo2"
+          crrType (rows !! 1) `shouldBe` Just "s3"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "parses an empty response as []" $
+      case parseEither parseJSON =<< eitherDecode "[]" :: Either String [CatRepositoriesRow] of
+        Right rows -> rows `shouldBe` []
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in crrOther" $
+      case parseEither parseJSON =<< eitherDecode extraColumnRow :: Either String [CatRepositoriesRow] of
+        Right (row : _) ->
+          case crrOther row of
+            Object o -> do
+              KM.keys o `shouldContain` ["id"]
+              KM.keys o `shouldContain` ["type"]
+              KM.keys o `shouldContain` ["alias"]
+            _ -> expectationFailure "expected crrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catRepositories integration (live ES)                               --
+  -- ------------------------------------------------------------------ --
+  describe "catRepositories integration" $
+    it "returns a (possibly empty) list without throwing" $
+      withTestEnv $ do
+        _ <- Client.catRepositories
+        pure ()
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

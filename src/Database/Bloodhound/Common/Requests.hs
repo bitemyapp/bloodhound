@@ -72,6 +72,8 @@ module Database.Bloodhound.Common.Requests
     catFielddataWith,
     catNodeattrs,
     catNodeattrsWith,
+    catRepositories,
+    catRepositoriesWith,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2397,6 +2399,40 @@ catNodeattrsWith ::
   BHRequest StatusDependant [CatNodeattrsRow]
 catNodeattrsWith opts =
   get $ ["_cat", "nodeattrs"] `withQueries` catNodeattrsOptionsParams opts
+
+-- | 'catRepositories' lists snapshot repositories registered on the
+-- cluster via @GET /_cat\/repositories?format=json@. Equivalent to
+-- @'catRepositoriesWith' 'defaultCatRepositoriesOptions'@. The result
+-- list is empty when no repositories are registered.
+--
+-- See 'catRepositoriesWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catRepositories :: BHRequest StatusDependant [CatRepositoriesRow]
+catRepositories = catRepositoriesWith defaultCatRepositoriesOptions
+
+-- | 'catRepositoriesWith' is the fully-parameterised form of
+-- 'catRepositories'. Every URI parameter accepted by
+-- @GET /_cat\/repositories@ is exposed via 'CatRepositoriesOptions';
+-- pass 'defaultCatRepositoriesOptions' to reproduce the legacy
+-- behaviour (no parameters besides @format=json@). The response is a
+-- structured 'CatRepositoriesRow' per repository, with every default
+-- column typed and any future columns preserved verbatim in
+-- 'crrOther'.
+--
+-- See 'catRepositoriesOptionsParams' for the rendering of each field,
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catRepositoriesWith ::
+  CatRepositoriesOptions ->
+  BHRequest StatusDependant [CatRepositoriesRow]
+catRepositoriesWith opts =
+  get $ ["_cat", "repositories"] `withQueries` catRepositoriesOptionsParams opts
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on
