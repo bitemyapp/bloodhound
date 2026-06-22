@@ -4,6 +4,7 @@
 module Test.CatSpec (spec) where
 
 import Control.Monad.Catch (bracket_)
+import Data.Aeson.Key (fromText)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Database.Bloodhound.Common.Client as Client
 import TestsUtils.Common
