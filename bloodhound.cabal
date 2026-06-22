@@ -105,6 +105,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
       Database.Bloodhound.Internal.Versions.Common.Types.Refresh
       Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo
+      Database.Bloodhound.Internal.Versions.Common.Types.Reroute
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever
       Database.Bloodhound.Internal.Versions.Common.Types.Script
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
@@ -262,6 +263,7 @@ test-suite bloodhound-tests
       Test.QueryRulesSpec
       Test.RankEvalSpec
       Test.RenderTemplateSpec
+      Test.RerouteSpec
       Test.SearchApplicationsSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec

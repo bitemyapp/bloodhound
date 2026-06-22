@@ -434,6 +434,13 @@ module Database.Bloodhound.Common.Client
     VotingConfigExclusionOptions (..),
     defaultVotingConfigExclusionOptions,
     votingConfigExclusionOptionsParams,
+    rerouteCluster,
+    rerouteClusterWith,
+    RerouteCommand (..),
+    RerouteOptions (..),
+    defaultRerouteOptions,
+    rerouteOptionsParams,
+    RerouteResponse (..),
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -969,6 +976,27 @@ updateClusterSettingsWith ::
   m Acknowledged
 updateClusterSettingsWith opts update =
   performBHRequest $ Requests.updateClusterSettingsWith opts update
+
+-- | Manually execute shard reroute commands (@POST /_cluster/reroute@).
+-- Each 'RerouteCommand' (move, cancel, allocate_replica, ...) is applied
+-- immediately; the cluster acknowledges the operation. See
+-- 'Requests.rerouteCluster' and 'rerouteClusterWith' for the non-mutating
+-- @dry_run@ form.
+rerouteCluster :: (MonadBH m) => [RerouteCommand] -> m Acknowledged
+rerouteCluster cmds = performBHRequest $ Requests.rerouteCluster cmds
+
+-- | Fully-parameterised cluster reroute
+-- ('RerouteOptions' for every URI parameter). Returns the rich
+-- 'RerouteResponse' so that @dry_run\@true@ surfaces the simulated
+-- cluster state and @explain@ surfaces the allocation-decision
+-- explanations. See 'Requests.rerouteClusterWith'.
+rerouteClusterWith ::
+  (MonadBH m) =>
+  RerouteOptions ->
+  [RerouteCommand] ->
+  m RerouteResponse
+rerouteClusterWith opts cmds =
+  performBHRequest $ Requests.rerouteClusterWith opts cmds
 
 createIndex :: (MonadBH m) => IndexSettings -> IndexName -> m Acknowledged
 createIndex indexSettings indexName = performBHRequest $ Requests.createIndex indexSettings indexName

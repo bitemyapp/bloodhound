@@ -142,6 +142,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.RankEval as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reindex as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Reroute as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SLM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport

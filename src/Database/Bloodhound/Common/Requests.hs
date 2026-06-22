@@ -321,6 +321,9 @@ module Database.Bloodhound.Common.Requests
     updateVotingConfigExclusions,
     votingConfigExclusionOptionsParams,
     clearVotingConfigExclusions,
+    rerouteCluster,
+    rerouteClusterWith,
+    rerouteOptionsParams,
 
     -- ** Index Lifecycle Management (ILM)
     getILMPolicy,
@@ -1289,6 +1292,48 @@ updateClusterSettingsWith opts update =
     endpoint =
       ["_cluster", "settings"]
         `withQueries` clusterSettingsUpdateOptionsParams opts
+
+-- | 'rerouteCluster' manually executes shard reroute commands against
+-- the cluster via @POST /_cluster/reroute@. Each 'RerouteCommand'
+-- (move, cancel, allocate_replica, ...) is carried in the request body's
+-- @commands@ array; the operation takes effect immediately. Returns
+-- 'Acknowledged' on success.
+--
+-- For the non-mutating @dry_run\@true@ form — which instead returns the
+-- resulting cluster state without applying anything — use
+-- 'rerouteClusterWith' with 'roDryRun' set; its 'RerouteResponse'
+-- surfaces the simulated state in 'rrState'.
+--
+-- /Note/: this builder is 'StatusDependant'. A rejected command surfaces
+-- as an 'EsError' rather than being swallowed.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+rerouteCluster ::
+  [RerouteCommand] ->
+  BHRequest StatusDependant Acknowledged
+rerouteCluster cmds = post ["_cluster", "reroute"] (encode body)
+  where
+    body = object ["commands" .= cmds]
+
+-- | 'rerouteClusterWith' is the fully-parameterised form of
+-- 'rerouteCluster'. Every URI parameter accepted by
+-- @POST /_cluster/reroute@ is exposed via 'RerouteOptions'
+-- (@dry_run@, @explain@, @metric@, @master_timeout@, @timeout@); pass
+-- 'defaultRerouteOptions' to reproduce the bare behaviour. The response
+-- is the rich 'RerouteResponse', whose 'rrState' is populated when
+-- @dry_run\@true@ (or @explain@) and whose 'rrExplanations' is populated
+-- when @explain\@true@. See 'rerouteOptionsParams' for the rendering of
+-- each field.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+rerouteClusterWith ::
+  RerouteOptions ->
+  [RerouteCommand] ->
+  BHRequest StatusDependant RerouteResponse
+rerouteClusterWith opts cmds = post endpoint (encode body)
+  where
+    body = object ["commands" .= cmds]
+    endpoint = ["_cluster", "reroute"] `withQueries` rerouteOptionsParams opts
 
 createIndex :: IndexSettings -> IndexName -> BHRequest StatusDependant Acknowledged
 createIndex indexSettings indexName =
