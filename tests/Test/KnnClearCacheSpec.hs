@@ -26,47 +26,81 @@ spec :: Spec
 spec = describe "k-NN Clear Cache API" $ do
   describe "clearKnnCache endpoint shape (OpenSearch 3)" $ do
     it "POSTs to /_plugins/_knn/clear_cache/{index} when given an IndexName" $ do
-      let req = OS3Requests.clearKnnCache [qqIndexName|my-index|]
+      let req = OS3Requests.clearKnnCache [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches an empty JSON object as the body" $ do
-      let req = OS3Requests.clearKnnCache [qqIndexName|my-index|]
+      let req = OS3Requests.clearKnnCache [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Just (encode (object []))
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS3Requests.clearKnnCache [qqIndexName|other-index|]
+      let req = OS3Requests.clearKnnCache [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "other-index"]
 
     it "keeps the index name as a single opaque path segment" $ do
-      let req = OS3Requests.clearKnnCache [qqIndexName|my-index_42|]
+      let req = OS3Requests.clearKnnCache [[qqIndexName|my-index_42|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "my-index_42"]
 
   describe "clearKnnCache endpoint shape (OpenSearch 2)" $ do
     it "POSTs to /_plugins/_knn/clear_cache/{index} when given an IndexName" $ do
-      let req = OS2Requests.clearKnnCache [qqIndexName|my-index|]
+      let req = OS2Requests.clearKnnCache [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches an empty JSON object as the body" $ do
-      let req = OS2Requests.clearKnnCache [qqIndexName|my-index|]
+      let req = OS2Requests.clearKnnCache [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Just (encode (object []))
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS2Requests.clearKnnCache [qqIndexName|other-index|]
+      let req = OS2Requests.clearKnnCache [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "other-index"]
 
     it "keeps the index name as a single opaque path segment" $ do
-      let req = OS2Requests.clearKnnCache [qqIndexName|my-index_42|]
+      let req = OS2Requests.clearKnnCache [[qqIndexName|my-index_42|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "clear_cache", "my-index_42"]
+
+  -- ---------------------------------------------------------------- --
+  -- Multi-index (comma-separated) path rendering: bloodhound-6jy.    --
+  -- The k-NN Clear Cache API documents comma-separated lists and     --
+  -- index patterns in the {index} path segment; the [IndexName]      --
+  -- argument is rendered as a single comma-joined segment, matching  --
+  -- the OpenSearch multi-target syntax.                              --
+  -- ---------------------------------------------------------------- --
+  describe "clearKnnCache multi-index path rendering (OpenSearch 3)" $ do
+    it "renders [i1,i2,i3] as a single comma-joined path segment" $ do
+      let req =
+            OS3Requests.clearKnnCache
+              [[qqIndexName|index1|], [qqIndexName|index2|], [qqIndexName|index3|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "clear_cache", "index1,index2,index3"]
+
+    it "preserves index name order in the comma-joined segment" $ do
+      let req =
+            OS3Requests.clearKnnCache
+              [[qqIndexName|zebra|], [qqIndexName|alpha|], [qqIndexName|mike|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "clear_cache", "zebra,alpha,mike"]
+
+    it "renders an empty segment for an empty index list (server will error)" $ do
+      let req = OS3Requests.clearKnnCache []
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "clear_cache", ""]
+
+  describe "clearKnnCache multi-index path rendering (OpenSearch 2)" $ do
+    it "renders [i1,i2] as a single comma-joined path segment" $ do
+      let req =
+            OS2Requests.clearKnnCache [[qqIndexName|index1|], [qqIndexName|index2|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "clear_cache", "index1,index2"]
 
   describe "clearKnnCache cross-backend parity" $ do
     -- OS2 and OS3 must emit the same path, POST method, empty-object body,
@@ -75,25 +109,25 @@ spec = describe "k-NN Clear Cache API" $ do
     let idx = [qqIndexName|shared-index|]
 
     it "OS2, OS3 produce the same path segments" $ do
-      let path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearKnnCache idx))
-          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearKnnCache idx))
+      let path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearKnnCache [idx]))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearKnnCache [idx]))
       path2 `shouldBe` path3
 
     it "OS2, OS3 all use POST" $ do
-      let m2 = bhRequestMethod (OS2Requests.clearKnnCache idx)
-          m3 = bhRequestMethod (OS3Requests.clearKnnCache idx)
+      let m2 = bhRequestMethod (OS2Requests.clearKnnCache [idx])
+          m3 = bhRequestMethod (OS3Requests.clearKnnCache [idx])
       m2 `shouldBe` "POST"
       m3 `shouldBe` "POST"
 
     it "OS2, OS3 all carry no query string" $ do
-      let q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.clearKnnCache idx))
-          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.clearKnnCache idx))
+      let q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.clearKnnCache [idx]))
+          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.clearKnnCache [idx]))
       q2 `shouldBe` []
       q3 `shouldBe` []
 
     it "OS2, OS3 attach identical body bytes" $ do
-      let b2 = bhRequestBody (OS2Requests.clearKnnCache idx)
-          b3 = bhRequestBody (OS3Requests.clearKnnCache idx)
+      let b2 = bhRequestBody (OS2Requests.clearKnnCache [idx])
+          b3 = bhRequestBody (OS3Requests.clearKnnCache [idx])
       b2 `shouldBe` b3
 
   describe "clearKnnCache is distinct from warmupKnnIndex" $ do
@@ -109,13 +143,13 @@ spec = describe "k-NN Clear Cache API" $ do
     let idx = [qqIndexName|shared-index|]
 
     it "OS2 clear_cache path differs from warmup path" $ do
-      let clearPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearKnnCache idx))
-          warmupPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupKnnIndex idx))
+      let clearPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearKnnCache [idx]))
+          warmupPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupKnnIndex [idx]))
       clearPath `shouldNotBe` warmupPath
 
     it "OS3 clear_cache path differs from warmup path" $ do
-      let clearPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearKnnCache idx))
-          warmupPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupKnnIndex idx))
+      let clearPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearKnnCache [idx]))
+          warmupPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupKnnIndex [idx]))
       clearPath `shouldNotBe` warmupPath
 
   describe "ShardsResult response decoding" $ do

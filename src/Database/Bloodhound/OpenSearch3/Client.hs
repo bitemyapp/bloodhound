@@ -15,10 +15,14 @@ module Database.Bloodhound.OpenSearch3.Client
     getNeuralStats,
     getNeuralStatsWith,
     warmupNeuralIndex,
+    warmupNeuralIndices,
     clearNeuralCache,
+    clearNeuralCaches,
     getKnnStats,
     warmupKnnIndex,
+    warmupKnnIndices,
     clearKnnCache,
+    clearKnnCaches,
     getKnnModel,
     trainKnnModel,
     trainKnnModelWith,
@@ -327,13 +331,14 @@ getNeuralStatsWith ::
 getNeuralStatsWith mNodeId mStatName opts =
   performBHRequest $ Requests.getNeuralStatsWith mNodeId mStatName opts
 
--- | 'warmupNeuralIndex' preloads the neural models backing the given
--- index into native memory on the data nodes, so the first neural query
--- against the index does not pay the model-load latency. Maps to
--- @POST /_plugins/_neural/warmup/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope) on success. The warmup is
--- asynchronous — the response is returned as soon as the load is
--- scheduled; poll 'getNeuralStats' to observe progress.
+-- | 'warmupNeuralIndices' preloads the neural models backing the given
+-- indices into native memory on the data nodes, so the first neural query
+-- against each index does not pay the model-load latency. Maps to
+-- @POST /_plugins/_neural/warmup/{index}@ (the index segment is rendered
+-- as a comma-separated list, matching the OpenSearch multi-target syntax)
+-- and returns 'ShardsResult' (the @{\"_shards\":{...}}@ envelope) on
+-- success. The warmup is asynchronous — the response is returned as soon
+-- as the load is scheduled; poll 'getNeuralStats' to observe progress.
 --
 -- Wire shape inferred from the sibling k-NN warmup and clear-cache APIs;
 -- see 'Database.Bloodhound.OpenSearch3.Requests.warmupNeuralIndex' for
@@ -341,18 +346,29 @@ getNeuralStatsWith mNodeId mStatName opts =
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndices ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  [IndexName] ->
+  m ShardsResult
+warmupNeuralIndices indexNames = performBHRequest $ Requests.warmupNeuralIndex indexNames
+
+-- | 'warmupNeuralIndex' is a convenience wrapper around
+-- 'warmupNeuralIndices' for the common single-index case. See
+-- 'warmupNeuralIndices' for the multi-index variant.
 warmupNeuralIndex ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
   m ShardsResult
-warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
+warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 
--- | 'clearNeuralCache' drops the neural search cache entries that the
--- plugin maintains for the given index, freeing the associated
+-- | 'clearNeuralCaches' drops the neural search cache entries that the
+-- plugin maintains for the given indices, freeing the associated
 -- native-memory reservations. Maps to
--- @POST /_plugins/_neural/clear_cache/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope) on success. The resulting
--- cache-size drop is visible immediately in 'getNeuralStats'.
+-- @POST /_plugins/_neural/clear_cache/{index}@ (the index segment is
+-- rendered as a comma-separated list, matching the OpenSearch
+-- multi-target syntax) and returns 'ShardsResult' (the
+-- @{\"_shards\":{...}}@ envelope) on success. The resulting cache-size
+-- drop is visible immediately in 'getNeuralStats'.
 --
 -- Wire shape inferred from the sibling k-NN clear-cache API; see
 -- 'Database.Bloodhound.OpenSearch3.Requests.clearNeuralCache' for the
@@ -360,11 +376,20 @@ warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex inde
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+clearNeuralCaches ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  [IndexName] ->
+  m ShardsResult
+clearNeuralCaches indexNames = performBHRequest $ Requests.clearNeuralCache indexNames
+
+-- | 'clearNeuralCache' is a convenience wrapper around 'clearNeuralCaches'
+-- for the common single-index case. See 'clearNeuralCaches' for the
+-- multi-index variant.
 clearNeuralCache ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
   m ShardsResult
-clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexName
+clearNeuralCache indexName = clearNeuralCaches [indexName]
 
 -- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
@@ -381,39 +406,60 @@ getKnnStats ::
   m (ParsedEsResponse KnnStats)
 getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId mStatName
 
--- | 'warmupKnnIndex' loads the k-NN native library indices for the given
--- index into memory on the data nodes, so the first k-NN search against
--- the index does not pay the native-engine load latency. Maps to
--- @GET /_plugins/_knn/warmup/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope, live-verified against OS 2.19.5
--- and 3.7.0) on success. The warmup is asynchronous — the response is
--- returned as soon as the load is scheduled; poll 'getKnnStats' to
--- observe progress.
+-- | 'warmupKnnIndices' loads the k-NN native library indices for the given
+-- indices into memory on the data nodes, so the first k-NN search against
+-- each index does not pay the native-engine load latency. Maps to
+-- @GET /_plugins/_knn/warmup/{index}@ (the index segment is rendered as a
+-- comma-separated list, matching the OpenSearch multi-target syntax) and
+-- returns 'ShardsResult' (the @{\"_shards\":{...}}@ envelope,
+-- live-verified against OS 2.19.5 and 3.7.0) on success. The warmup is
+-- asynchronous — the response is returned as soon as the load is
+-- scheduled; poll 'getKnnStats' to observe progress.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+warmupKnnIndices ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  [IndexName] ->
+  m ShardsResult
+warmupKnnIndices indexNames = performBHRequest $ Requests.warmupKnnIndex indexNames
+
+-- | 'warmupKnnIndex' is a convenience wrapper around 'warmupKnnIndices'
+-- for the common single-index case. See 'warmupKnnIndices' for the
+-- multi-index variant.
 warmupKnnIndex ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
   m ShardsResult
-warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
+warmupKnnIndex indexName = warmupKnnIndices [indexName]
 
--- | 'clearKnnCache' drops the native cache entries that the k-NN plugin
--- maintains for the given index (the @faiss@ \/ @nmslib@ native library
+-- | 'clearKnnCaches' drops the native cache entries that the k-NN plugin
+-- maintains for the given indices (the @faiss@ \/ @nmslib@ native library
 -- index handles), freeing the associated native-memory reservations. Has
 -- no effect on @lucene@ indexes. Maps to
--- @POST /_plugins/_knn/clear_cache/{index}@ (available since
--- OpenSearch 2.14) and returns 'ShardsResult' (the @{\"_shards\":{...}}@
--- envelope, live-verified against OS 2.19.5 and 3.7.0) on success. The
--- resulting cache-size drop is visible immediately in 'getKnnStats'.
+-- @POST /_plugins/_knn/clear_cache/{index}@ (the index segment is rendered
+-- as a comma-separated list, matching the OpenSearch multi-target syntax;
+-- available since OpenSearch 2.14) and returns 'ShardsResult' (the
+-- @{\"_shards\":{...}}@ envelope, live-verified against OS 2.19.5 and
+-- 3.7.0) on success. The resulting cache-size drop is visible immediately
+-- in 'getKnnStats'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+clearKnnCaches ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  [IndexName] ->
+  m ShardsResult
+clearKnnCaches indexNames = performBHRequest $ Requests.clearKnnCache indexNames
+
+-- | 'clearKnnCache' is a convenience wrapper around 'clearKnnCaches' for
+-- the common single-index case. See 'clearKnnCaches' for the multi-index
+-- variant.
 clearKnnCache ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
   m ShardsResult
-clearKnnCache indexName = performBHRequest $ Requests.clearKnnCache indexName
+clearKnnCache indexName = clearKnnCaches [indexName]
 
 -- | 'getKnnModel' fetches metadata for a trained k-NN model by its
 -- 'ModelId'. Maps to @GET /_plugins/_knn/models/{model_id}@. The response is

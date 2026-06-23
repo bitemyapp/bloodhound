@@ -3,7 +3,6 @@
 
 module Test.KnnWarmupSpec (spec) where
 
-import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
@@ -27,59 +26,100 @@ spec :: Spec
 spec = describe "k-NN Warmup API" $ do
   describe "warmupKnnIndex endpoint shape (OpenSearch 3)" $ do
     it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
-      let req = OS3Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS3Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "carries no request body" $ do
-      let req = OS3Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS3Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS3Requests.warmupKnnIndex [qqIndexName|other-index|]
+      let req = OS3Requests.warmupKnnIndex [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "other-index"]
 
     it "keeps the index name as a single opaque path segment" $ do
-      let req = OS3Requests.warmupKnnIndex [qqIndexName|my-index_42|]
+      let req = OS3Requests.warmupKnnIndex [[qqIndexName|my-index_42|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index_42"]
 
   describe "warmupKnnIndex endpoint shape (OpenSearch 2)" $ do
     it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
-      let req = OS2Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS2Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "carries no request body" $ do
-      let req = OS2Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS2Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS2Requests.warmupKnnIndex [qqIndexName|other-index|]
+      let req = OS2Requests.warmupKnnIndex [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "other-index"]
 
   describe "warmupKnnIndex endpoint shape (OpenSearch 1)" $ do
     it "GETs /_plugins/_knn/warmup/{index} when given an IndexName" $ do
-      let req = OS1Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS1Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "carries no request body" $ do
-      let req = OS1Requests.warmupKnnIndex [qqIndexName|my-index|]
+      let req = OS1Requests.warmupKnnIndex [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Nothing
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS1Requests.warmupKnnIndex [qqIndexName|other-index|]
+      let req = OS1Requests.warmupKnnIndex [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_knn", "warmup", "other-index"]
+
+  -- ---------------------------------------------------------------- --
+  -- Multi-index (comma-separated) path rendering: bloodhound-6jy.    --
+  -- The k-NN Warmup API documents comma-separated lists and index    --
+  -- patterns in the {index} path segment; the [IndexName] argument   --
+  -- is rendered as a single comma-joined segment, matching the       --
+  -- OpenSearch multi-target syntax.                                  --
+  -- ---------------------------------------------------------------- --
+  describe "warmupKnnIndex multi-index path rendering (OpenSearch 3)" $ do
+    it "renders [i1,i2,i3] as a single comma-joined path segment" $ do
+      let req =
+            OS3Requests.warmupKnnIndex
+              [[qqIndexName|index1|], [qqIndexName|index2|], [qqIndexName|index3|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "warmup", "index1,index2,index3"]
+
+    it "preserves index name order in the comma-joined segment" $ do
+      let req =
+            OS3Requests.warmupKnnIndex
+              [[qqIndexName|zebra|], [qqIndexName|alpha|], [qqIndexName|mike|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "warmup", "zebra,alpha,mike"]
+
+    it "renders an empty segment for an empty index list (server will error)" $ do
+      let req = OS3Requests.warmupKnnIndex []
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "warmup", ""]
+
+  describe "warmupKnnIndex multi-index path rendering (OpenSearch 2)" $ do
+    it "renders [i1,i2] as a single comma-joined path segment" $ do
+      let req =
+            OS2Requests.warmupKnnIndex [[qqIndexName|index1|], [qqIndexName|index2|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "warmup", "index1,index2"]
+
+  describe "warmupKnnIndex multi-index path rendering (OpenSearch 1)" $ do
+    it "renders [i1,i2] as a single comma-joined path segment" $ do
+      let req =
+            OS1Requests.warmupKnnIndex [[qqIndexName|index1|], [qqIndexName|index2|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "warmup", "index1,index2"]
 
   describe "warmupKnnIndex cross-backend parity" $ do
     -- All three backends must emit the same path, GET method, absent
@@ -87,32 +127,32 @@ spec = describe "k-NN Warmup API" $ do
     let idx = [qqIndexName|shared-index|]
 
     it "OS1, OS2, OS3 produce the same path segments" $ do
-      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.warmupKnnIndex idx))
-          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupKnnIndex idx))
-          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupKnnIndex idx))
+      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.warmupKnnIndex [idx]))
+          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupKnnIndex [idx]))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupKnnIndex [idx]))
       path1 `shouldBe` path2
       path2 `shouldBe` path3
 
     it "OS1, OS2, OS3 all use GET" $ do
-      let m1 = bhRequestMethod (OS1Requests.warmupKnnIndex idx)
-          m2 = bhRequestMethod (OS2Requests.warmupKnnIndex idx)
-          m3 = bhRequestMethod (OS3Requests.warmupKnnIndex idx)
+      let m1 = bhRequestMethod (OS1Requests.warmupKnnIndex [idx])
+          m2 = bhRequestMethod (OS2Requests.warmupKnnIndex [idx])
+          m3 = bhRequestMethod (OS3Requests.warmupKnnIndex [idx])
       m1 `shouldBe` "GET"
       m2 `shouldBe` "GET"
       m3 `shouldBe` "GET"
 
     it "OS1, OS2, OS3 all carry no query string" $ do
-      let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.warmupKnnIndex idx))
-          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.warmupKnnIndex idx))
-          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.warmupKnnIndex idx))
+      let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.warmupKnnIndex [idx]))
+          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.warmupKnnIndex [idx]))
+          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.warmupKnnIndex [idx]))
       q1 `shouldBe` []
       q2 `shouldBe` []
       q3 `shouldBe` []
 
     it "OS1, OS2, OS3 all carry no body" $ do
-      let b1 = bhRequestBody (OS1Requests.warmupKnnIndex idx)
-          b2 = bhRequestBody (OS2Requests.warmupKnnIndex idx)
-          b3 = bhRequestBody (OS3Requests.warmupKnnIndex idx)
+      let b1 = bhRequestBody (OS1Requests.warmupKnnIndex [idx])
+          b2 = bhRequestBody (OS2Requests.warmupKnnIndex [idx])
+          b3 = bhRequestBody (OS3Requests.warmupKnnIndex [idx])
       b1 `shouldBe` Nothing
       b2 `shouldBe` Nothing
       b3 `shouldBe` Nothing

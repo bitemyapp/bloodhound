@@ -457,11 +457,16 @@ predict algo modelId body =
 
 -- | 'warmupNeuralIndex' calls the Neural Search plugin Warmup API
 -- (@POST /_plugins/_neural/warmup/{index}@). Preloads the neural models
--- backing the supplied index into native memory on the data nodes so the
--- first neural query against the index does not pay the model-load
+-- backing the supplied indices into native memory on the data nodes so the
+-- first neural query against each index does not pay the model-load
 -- latency. The request body is an empty JSON object (@{}@); the response
 -- is a 'ShardsResult' (@{\"_shards\":{...}}@ envelope) reporting how many
 -- shards scheduled the load.
+--
+-- The @index@ path segment follows the OpenSearch multi-target syntax: the
+-- supplied list is rendered as a single comma-separated segment
+-- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
+-- segment and the server will respond with an error.
 --
 -- Wire shape inferred from the sibling k-NN warmup and clear-cache APIs,
 -- which both return @{\"_shards\":{...}}@ against live OS 2.19.5 \/ 3.7.0;
@@ -476,18 +481,25 @@ predict algo modelId body =
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 warmupNeuralIndex ::
-  IndexName ->
+  [IndexName] ->
   BHRequest StatusIndependant ShardsResult
-warmupNeuralIndex indexName =
-  post (mkEndpoint ["_plugins", "_neural", "warmup", unIndexName indexName]) (encode (object []))
+warmupNeuralIndex indexNames =
+  post endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_neural", "warmup", T.intercalate "," (map unIndexName indexNames)]
 
 -- | 'clearNeuralCache' calls the Neural Search plugin Clear Cache API
 -- (@POST /_plugins/_neural/clear_cache/{index}@). Drops the neural
--- search cache entries that the plugin maintains for the supplied index,
+-- search cache entries that the plugin maintains for the supplied indices,
 -- freeing the associated native-memory reservations. The request body is
 -- an empty JSON object (@{}@); the response is a 'ShardsResult'
 -- (@{\"_shards\":{...}}@ envelope) reporting how many shards were
 -- cleared.
+--
+-- The @index@ path segment follows the OpenSearch multi-target syntax: the
+-- supplied list is rendered as a single comma-separated segment
+-- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
+-- segment and the server will respond with an error.
 --
 -- Wire shape inferred from the sibling k-NN clear-cache API, which
 -- returns @{\"_shards\":{...}}@ against live OS 2.19.5 \/ 3.7.0; live
@@ -497,10 +509,12 @@ warmupNeuralIndex indexName =
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
 clearNeuralCache ::
-  IndexName ->
+  [IndexName] ->
   BHRequest StatusIndependant ShardsResult
-clearNeuralCache indexName =
-  post (mkEndpoint ["_plugins", "_neural", "clear_cache", unIndexName indexName]) (encode (object []))
+clearNeuralCache indexNames =
+  post endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_neural", "clear_cache", T.intercalate "," (map unIndexName indexNames)]
 
 -- =========================================================================
 -- k-NN plugin
@@ -508,11 +522,16 @@ clearNeuralCache indexName =
 
 -- | 'warmupKnnIndex' calls the k-NN plugin Warmup API
 -- (@GET /_plugins/_knn/warmup/{index}@). Loads the k-NN native library
--- indices for the supplied index into memory on the data nodes so the
--- first k-NN search against the index does not pay the native-engine
+-- indices for the supplied indices into memory on the data nodes so the
+-- first k-NN search against each index does not pay the native-engine
 -- load latency. The request carries no body; the response is a
 -- 'ShardsResult' (@{\"_shards\":{...}}@ envelope) reporting how many
 -- shards scheduled the load.
+--
+-- The @index@ path segment follows the OpenSearch multi-target syntax: the
+-- supplied list is rendered as a single comma-separated segment
+-- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
+-- segment and the server will respond with an error.
 --
 -- The warmup is asynchronous: the response is returned as soon as the
 -- load is scheduled, not when it completes.
@@ -520,10 +539,12 @@ clearNeuralCache indexName =
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
 warmupKnnIndex ::
-  IndexName ->
+  [IndexName] ->
   BHRequest StatusIndependant ShardsResult
-warmupKnnIndex indexName =
-  get (mkEndpoint ["_plugins", "_knn", "warmup", unIndexName indexName])
+warmupKnnIndex indexNames =
+  get endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "warmup", T.intercalate "," (map unIndexName indexNames)]
 
 -- =========================================================================
 -- Async Search plugin

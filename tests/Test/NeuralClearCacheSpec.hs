@@ -26,59 +26,100 @@ spec :: Spec
 spec = describe "Neural Clear Cache API" $ do
   describe "clearNeuralCache endpoint shape (OpenSearch 3)" $ do
     it "POSTs to /_plugins/_neural/clear_cache/{index} when given an IndexName" $ do
-      let req = OS3Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS3Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches an empty JSON object as the body" $ do
-      let req = OS3Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS3Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Just (encode (object []))
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS3Requests.clearNeuralCache [qqIndexName|other-index|]
+      let req = OS3Requests.clearNeuralCache [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "other-index"]
 
     it "keeps the index name as a single opaque path segment" $ do
-      let req = OS3Requests.clearNeuralCache [qqIndexName|my-index_42|]
+      let req = OS3Requests.clearNeuralCache [[qqIndexName|my-index_42|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "my-index_42"]
 
   describe "clearNeuralCache endpoint shape (OpenSearch 2)" $ do
     it "POSTs to /_plugins/_neural/clear_cache/{index} when given an IndexName" $ do
-      let req = OS2Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS2Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches an empty JSON object as the body" $ do
-      let req = OS2Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS2Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Just (encode (object []))
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS2Requests.clearNeuralCache [qqIndexName|other-index|]
+      let req = OS2Requests.clearNeuralCache [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "other-index"]
 
   describe "clearNeuralCache endpoint shape (OpenSearch 1)" $ do
     it "POSTs to /_plugins/_neural/clear_cache/{index} when given an IndexName" $ do
-      let req = OS1Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS1Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "my-index"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches an empty JSON object as the body" $ do
-      let req = OS1Requests.clearNeuralCache [qqIndexName|my-index|]
+      let req = OS1Requests.clearNeuralCache [[qqIndexName|my-index|]]
       bhRequestBody req `shouldBe` Just (encode (object []))
 
     it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS1Requests.clearNeuralCache [qqIndexName|other-index|]
+      let req = OS1Requests.clearNeuralCache [[qqIndexName|other-index|]]
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "clear_cache", "other-index"]
+
+  -- ---------------------------------------------------------------- --
+  -- Multi-index (comma-separated) path rendering: bloodhound-6jy.    --
+  -- The Neural Clear Cache API documents comma-separated lists and   --
+  -- index patterns in the {index} path segment; the [IndexName]       --
+  -- argument is rendered as a single comma-joined segment, matching   --
+  -- the OpenSearch multi-target syntax.                              --
+  -- ---------------------------------------------------------------- --
+  describe "clearNeuralCache multi-index path rendering (OpenSearch 3)" $ do
+    it "renders [i1,i2,i3] as a single comma-joined path segment" $ do
+      let req =
+            OS3Requests.clearNeuralCache
+              [[qqIndexName|index1|], [qqIndexName|index2|], [qqIndexName|index3|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_neural", "clear_cache", "index1,index2,index3"]
+
+    it "preserves index name order in the comma-joined segment" $ do
+      let req =
+            OS3Requests.clearNeuralCache
+              [[qqIndexName|zebra|], [qqIndexName|alpha|], [qqIndexName|mike|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_neural", "clear_cache", "zebra,alpha,mike"]
+
+    it "renders an empty segment for an empty index list (server will error)" $ do
+      let req = OS3Requests.clearNeuralCache []
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_neural", "clear_cache", ""]
+
+  describe "clearNeuralCache multi-index path rendering (OpenSearch 2)" $ do
+    it "renders [i1,i2] as a single comma-joined path segment" $ do
+      let req =
+            OS2Requests.clearNeuralCache [[qqIndexName|index1|], [qqIndexName|index2|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_neural", "clear_cache", "index1,index2"]
+
+  describe "clearNeuralCache multi-index path rendering (OpenSearch 1)" $ do
+    it "renders [i1,i2] as a single comma-joined path segment" $ do
+      let req =
+            OS1Requests.clearNeuralCache [[qqIndexName|index1|], [qqIndexName|index2|]]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_neural", "clear_cache", "index1,index2"]
 
   describe "clearNeuralCache cross-backend parity" $ do
     -- All three backends must emit the same path, POST method, empty-object
@@ -86,32 +127,32 @@ spec = describe "Neural Clear Cache API" $ do
     let idx = [qqIndexName|shared-index|]
 
     it "OS1, OS2, OS3 produce the same path segments" $ do
-      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.clearNeuralCache idx))
-          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearNeuralCache idx))
-          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearNeuralCache idx))
+      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.clearNeuralCache [idx]))
+          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearNeuralCache [idx]))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearNeuralCache [idx]))
       path1 `shouldBe` path2
       path2 `shouldBe` path3
 
     it "OS1, OS2, OS3 all use POST" $ do
-      let m1 = bhRequestMethod (OS1Requests.clearNeuralCache idx)
-          m2 = bhRequestMethod (OS2Requests.clearNeuralCache idx)
-          m3 = bhRequestMethod (OS3Requests.clearNeuralCache idx)
+      let m1 = bhRequestMethod (OS1Requests.clearNeuralCache [idx])
+          m2 = bhRequestMethod (OS2Requests.clearNeuralCache [idx])
+          m3 = bhRequestMethod (OS3Requests.clearNeuralCache [idx])
       m1 `shouldBe` "POST"
       m2 `shouldBe` "POST"
       m3 `shouldBe` "POST"
 
     it "OS1, OS2, OS3 all carry no query string" $ do
-      let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.clearNeuralCache idx))
-          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.clearNeuralCache idx))
-          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.clearNeuralCache idx))
+      let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.clearNeuralCache [idx]))
+          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.clearNeuralCache [idx]))
+          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.clearNeuralCache [idx]))
       q1 `shouldBe` []
       q2 `shouldBe` []
       q3 `shouldBe` []
 
     it "OS1, OS2, OS3 attach identical body bytes" $ do
-      let b1 = bhRequestBody (OS1Requests.clearNeuralCache idx)
-          b2 = bhRequestBody (OS2Requests.clearNeuralCache idx)
-          b3 = bhRequestBody (OS3Requests.clearNeuralCache idx)
+      let b1 = bhRequestBody (OS1Requests.clearNeuralCache [idx])
+          b2 = bhRequestBody (OS2Requests.clearNeuralCache [idx])
+          b3 = bhRequestBody (OS3Requests.clearNeuralCache [idx])
       b1 `shouldBe` b2
       b2 `shouldBe` b3
 
@@ -124,18 +165,18 @@ spec = describe "Neural Clear Cache API" $ do
     let idx = [qqIndexName|shared-index|]
 
     it "OS1 clear_cache path differs from warmup path" $ do
-      let clearPath = getRawEndpoint (bhRequestEndpoint (OS1Requests.clearNeuralCache idx))
-          warmupPath = getRawEndpoint (bhRequestEndpoint (OS1Requests.warmupNeuralIndex idx))
+      let clearPath = getRawEndpoint (bhRequestEndpoint (OS1Requests.clearNeuralCache [idx]))
+          warmupPath = getRawEndpoint (bhRequestEndpoint (OS1Requests.warmupNeuralIndex [idx]))
       clearPath `shouldNotBe` warmupPath
 
     it "OS2 clear_cache path differs from warmup path" $ do
-      let clearPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearNeuralCache idx))
-          warmupPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupNeuralIndex idx))
+      let clearPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.clearNeuralCache [idx]))
+          warmupPath = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupNeuralIndex [idx]))
       clearPath `shouldNotBe` warmupPath
 
     it "OS3 clear_cache path differs from warmup path" $ do
-      let clearPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearNeuralCache idx))
-          warmupPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupNeuralIndex idx))
+      let clearPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.clearNeuralCache [idx]))
+          warmupPath = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupNeuralIndex [idx]))
       clearPath `shouldNotBe` warmupPath
 
   describe "ShardsResult response decoding" $ do

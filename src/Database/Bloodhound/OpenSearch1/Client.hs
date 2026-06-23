@@ -26,8 +26,11 @@ module Database.Bloodhound.OpenSearch1.Client
     deleteModel,
     predict,
     warmupNeuralIndex,
+    warmupNeuralIndices,
     clearNeuralCache,
+    clearNeuralCaches,
     warmupKnnIndex,
+    warmupKnnIndices,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
@@ -321,13 +324,14 @@ predict ::
   m (ParsedEsResponse Value)
 predict algo modelId body = performBHRequest $ Requests.predict algo modelId body
 
--- | 'warmupNeuralIndex' preloads the neural models backing the given
--- index into native memory on the data nodes, so the first neural query
--- against the index does not pay the model-load latency. Maps to
--- @POST /_plugins/_neural/warmup/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope) on success. The warmup is
--- asynchronous — the response is returned as soon as the load is
--- scheduled.
+-- | 'warmupNeuralIndices' preloads the neural models backing the given
+-- indices into native memory on the data nodes, so the first neural query
+-- against each index does not pay the model-load latency. Maps to
+-- @POST /_plugins/_neural/warmup/{index}@ (the index segment is rendered
+-- as a comma-separated list, matching the OpenSearch multi-target syntax)
+-- and returns 'ShardsResult' (the @{\"_shards\":{...}}@ envelope) on
+-- success. The warmup is asynchronous — the response is returned as soon
+-- as the load is scheduled.
 --
 -- Wire shape inferred from the sibling k-NN warmup and clear-cache APIs;
 -- see 'Database.Bloodhound.OpenSearch1.Requests.warmupNeuralIndex' for
@@ -335,17 +339,28 @@ predict algo modelId body = performBHRequest $ Requests.predict algo modelId bod
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+warmupNeuralIndices ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  [IndexName] ->
+  m ShardsResult
+warmupNeuralIndices indexNames = performBHRequest $ Requests.warmupNeuralIndex indexNames
+
+-- | 'warmupNeuralIndex' is a convenience wrapper around
+-- 'warmupNeuralIndices' for the common single-index case. See
+-- 'warmupNeuralIndices' for the multi-index variant.
 warmupNeuralIndex ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   IndexName ->
   m ShardsResult
-warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex indexName
+warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 
--- | 'clearNeuralCache' drops the neural search cache entries that the
--- plugin maintains for the given index, freeing the associated
+-- | 'clearNeuralCaches' drops the neural search cache entries that the
+-- plugin maintains for the given indices, freeing the associated
 -- native-memory reservations. Maps to
--- @POST /_plugins/_neural/clear_cache/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope) on success.
+-- @POST /_plugins/_neural/clear_cache/{index}@ (the index segment is
+-- rendered as a comma-separated list, matching the OpenSearch
+-- multi-target syntax) and returns 'ShardsResult' (the
+-- @{\"_shards\":{...}}@ envelope) on success.
 --
 -- Wire shape inferred from the sibling k-NN clear-cache API; see
 -- 'Database.Bloodhound.OpenSearch1.Requests.clearNeuralCache' for the
@@ -353,27 +368,47 @@ warmupNeuralIndex indexName = performBHRequest $ Requests.warmupNeuralIndex inde
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+clearNeuralCaches ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  [IndexName] ->
+  m ShardsResult
+clearNeuralCaches indexNames = performBHRequest $ Requests.clearNeuralCache indexNames
+
+-- | 'clearNeuralCache' is a convenience wrapper around 'clearNeuralCaches'
+-- for the common single-index case. See 'clearNeuralCaches' for the
+-- multi-index variant.
 clearNeuralCache ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   IndexName ->
   m ShardsResult
-clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexName
+clearNeuralCache indexName = clearNeuralCaches [indexName]
 
--- | 'warmupKnnIndex' loads the k-NN native library indices for the given
--- index into memory on the data nodes, so the first k-NN search against
--- the index does not pay the native-engine load latency. Maps to
--- @GET /_plugins/_knn/warmup/{index}@ and returns 'ShardsResult'
--- (the @{\"_shards\":{...}}@ envelope, live-verified against OS 2.19.5
--- and 3.7.0) on success. The warmup is asynchronous — the response is
--- returned as soon as the load is scheduled.
+-- | 'warmupKnnIndices' loads the k-NN native library indices for the given
+-- indices into memory on the data nodes, so the first k-NN search against
+-- each index does not pay the native-engine load latency. Maps to
+-- @GET /_plugins/_knn/warmup/{index}@ (the index segment is rendered as a
+-- comma-separated list, matching the OpenSearch multi-target syntax) and
+-- returns 'ShardsResult' (the @{\"_shards\":{...}}@ envelope,
+-- live-verified against OS 2.19.5 and 3.7.0) on success. The warmup is
+-- asynchronous — the response is returned as soon as the load is
+-- scheduled.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+warmupKnnIndices ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  [IndexName] ->
+  m ShardsResult
+warmupKnnIndices indexNames = performBHRequest $ Requests.warmupKnnIndex indexNames
+
+-- | 'warmupKnnIndex' is a convenience wrapper around 'warmupKnnIndices'
+-- for the common single-index case. See 'warmupKnnIndices' for the
+-- multi-index variant.
 warmupKnnIndex ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   IndexName ->
   m ShardsResult
-warmupKnnIndex indexName = performBHRequest $ Requests.warmupKnnIndex indexName
+warmupKnnIndex indexName = warmupKnnIndices [indexName]
 
 -- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
 -- (model registration, deployment, training, ...). Poll this with the
