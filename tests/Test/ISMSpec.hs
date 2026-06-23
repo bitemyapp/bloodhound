@@ -8,6 +8,7 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (parseEither, parseJSON)
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Either (isLeft)
+import Data.List (sort)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
@@ -628,7 +629,7 @@ spec = do
               )
       let Just (c :: OS1.Types.ISMCondition) = decode body
       case OS1.Types.ismConditionCron c of
-        Just (OS1.Types.ISMCron (OS1.Types.ISMCronCondition{OS1.Types.ismCronConditionTimezone = tz})) ->
+        Just (OS1.Types.ISMCron (OS1.Types.ISMCronCondition {OS1.Types.ismCronConditionTimezone = tz})) ->
           tz `shouldBe` Nothing
         other ->
           expectationFailure ("Expected Just ISMCron, got " <> show other)
@@ -722,6 +723,95 @@ spec = do
     it "encodes as a JSON object of key→string" $ do
       let v = OS1.Types.ISMUserVariables (Map.fromList [("role", "hot")])
       encode v `shouldBe` encode (object ["role" .= String "hot"])
+
+  -- ========================================================================
+  -- Pure unit tests for ISMExplainOptions rendering. The explain endpoint
+  -- (GET /_plugins/_ism/explain/{index}) documents four query parameters;
+  -- these tests pin the wire shape produced by ismExplainOptionsParams so a
+  -- regression that drops or renames one cannot pass silently. Only OS1 is
+  -- exercised because the OS2/OS3 ISM modules are byte-identical mirrors
+  -- (the build verifies them).
+  -- ========================================================================
+
+  describe "ISM ISMExplainOptions rendering" $ do
+    it "defaultISMExplainOptions produces no query string" $ do
+      OS1.Types.ismExplainOptionsParams OS1.Types.defaultISMExplainOptions
+        `shouldBe` []
+
+    it "renders show_policy=True alone" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsShowPolicy = True
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("show_policy", Just "true")]
+
+    it "renders validate_action=True alone" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsValidateAction = True
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("validate_action", Just "true")]
+
+    it "omits show_policy and validate_action when False" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsShowPolicy = False,
+                OS1.Types.ismExplainOptionsValidateAction = False
+              }
+      OS1.Types.ismExplainOptionsParams opts `shouldBe` []
+
+    it "renders local=Just True as \"true\"" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsLocal = Just True
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("local", Just "true")]
+
+    it "renders local=Just False as \"false\"" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsLocal = Just False
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("local", Just "false")]
+
+    it "renders expand_wildcards as a comma-separated list" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsExpandWildcards =
+                  Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("expand_wildcards", Just "open,closed")]
+
+    it "renders a single-element expand_wildcards without trailing comma" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsExpandWildcards =
+                  Just (ExpandWildcardsAll :| [])
+              }
+      OS1.Types.ismExplainOptionsParams opts
+        `shouldBe` [("expand_wildcards", Just "all")]
+
+    it "renders all four parameters set at once (order-insensitive)" $ do
+      let opts =
+            OS1.Types.defaultISMExplainOptions
+              { OS1.Types.ismExplainOptionsShowPolicy = True,
+                OS1.Types.ismExplainOptionsValidateAction = True,
+                OS1.Types.ismExplainOptionsLocal = Just False,
+                OS1.Types.ismExplainOptionsExpandWildcards =
+                  Just (ExpandWildcardsOpen :| [ExpandWildcardsHidden])
+              }
+      sort (OS1.Types.ismExplainOptionsParams opts)
+        `shouldBe` sort
+          [ ("show_policy", Just "true"),
+            ("validate_action", Just "true"),
+            ("local", Just "false"),
+            ("expand_wildcards", Just "open,hidden")
+          ]
 
   describe "ISM PutISMPolicy API" $ do
     -- OpenSearch's PUT /_plugins/_ism/policies/{id} returns 409 if the policy

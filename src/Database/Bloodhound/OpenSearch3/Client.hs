@@ -564,16 +564,16 @@ explainISMIndex ::
 explainISMIndex indexName = performBHRequest $ Requests.explainISMIndex indexName
 
 -- | 'explainISMIndexWith' returns the ISM state of an index with optional
--- @show_policy@ and @validate_action@ query flags.
+-- @show_policy@, @validate_action@, @local@ and @expand_wildcards@ query
+-- parameters.
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
 explainISMIndexWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
-  Bool ->
-  Bool ->
+  ISMExplainOptions ->
   m (ParsedEsResponse ISMExplanation)
-explainISMIndexWith indexName showPolicy validateAction =
-  performBHRequest $ Requests.explainISMIndexWith indexName showPolicy validateAction
+explainISMIndexWith indexName opts =
+  performBHRequest $ Requests.explainISMIndexWith indexName opts
 
 -- | 'getISMPolicy' fetches a single policy by id.
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policy>

@@ -9,8 +9,13 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM where
 import qualified Data.Aeson.Key as AKey
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Map.Strict as Map
+import qualified Data.Text as T
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
+  ( ExpandWildcards,
+    expandWildcardsText,
+  )
 
 -- $policySchema
 --
@@ -1020,3 +1025,62 @@ ismPoliciesQueryToPairs ISMPoliciesQuery {..} =
       fmap (\t -> ("sortOrder", Just t)) ismPoliciesQuerySortOrder,
       fmap (\t -> ("queryString", Just t)) ismPoliciesQueryQueryString
     ]
+
+-- | Optional parameters for 'explainISMIndexWith'
+-- (@GET /_plugins/_ism/explain/{index}@). All four documented query
+-- parameters are modelled:
+--
+-- * @show_policy@ — returns the full managed-index policy in the response.
+-- * @validate_action@ — validates the cached actions in the managed index
+--   metadata.
+-- * @local@ — /OpenSearch only/. Whether to return local information such
+--   as the managed index metadata. Default is @false@.
+-- * @expand_wildcards@ — controls wildcard index expansion (@open@,
+--   @closed@, @hidden@, @all@, @none@). Reuses the 'ExpandWildcards' sum
+--   type shared with the search and count endpoints; the server accepts a
+--   comma-separated list so we model it as a 'NonEmpty' to encode "at
+--   least one".
+--
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+data ISMExplainOptions = ISMExplainOptions
+  { ismExplainOptionsShowPolicy :: Bool,
+    ismExplainOptionsValidateAction :: Bool,
+    ismExplainOptionsLocal :: Maybe Bool,
+    ismExplainOptionsExpandWildcards :: Maybe (NonEmpty ExpandWildcards)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ISMExplainOptions' with every parameter set to its no-op value
+-- (@show_policy = False@, @validate_action = False@, @local = Nothing@,
+-- @expand_wildcards = Nothing@). Produces no query string, so a call made
+-- with this value is byte-identical to the legacy @explainISMIndex@ wire
+-- shape.
+defaultISMExplainOptions :: ISMExplainOptions
+defaultISMExplainOptions =
+  ISMExplainOptions
+    { ismExplainOptionsShowPolicy = False,
+      ismExplainOptionsValidateAction = False,
+      ismExplainOptionsLocal = Nothing,
+      ismExplainOptionsExpandWildcards = Nothing
+    }
+
+-- | Render an 'ISMExplainOptions' as the query-string pairs accepted by the
+-- @GET /_plugins/_ism/explain/{index}@ endpoint. 'False' bool flags and
+-- 'Nothing' fields are omitted, so 'defaultISMExplainOptions' produces an
+-- empty list. The order of the returned list is stable but /unspecified/ —
+-- callers (including tests) should treat it as a set and not pattern-match
+-- on the head. The underlying 'withQueries' is order-insensitive.
+ismExplainOptionsParams :: ISMExplainOptions -> [(Text, Maybe Text)]
+ismExplainOptionsParams ISMExplainOptions {..} =
+  catMaybes
+    [ if ismExplainOptionsShowPolicy
+        then Just ("show_policy", Just "true")
+        else Nothing,
+      if ismExplainOptionsValidateAction
+        then Just ("validate_action", Just "true")
+        else Nothing,
+      fmap (\b -> ("local", Just (if b then "true" else "false"))) ismExplainOptionsLocal,
+      fmap (\xs -> ("expand_wildcards", Just (renderExpandWildcards xs))) ismExplainOptionsExpandWildcards
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList

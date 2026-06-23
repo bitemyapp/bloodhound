@@ -161,37 +161,30 @@ retryISMIndex indexName mState =
       Just st -> encode (object ["state" .= st])
 
 -- | 'explainISMIndex' returns the ISM state of @index@. Equivalent to
--- 'explainISMIndexWith' with both @show_policy@ and @validate_action@ off.
+-- 'explainISMIndexWith' with 'defaultISMExplainOptions' (no query
+-- parameters).
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
 explainISMIndex ::
   IndexName ->
   BHRequest StatusDependant (ParsedEsResponse ISMExplanation)
-explainISMIndex indexName = explainISMIndexWith indexName False False
+explainISMIndex indexName = explainISMIndexWith indexName defaultISMExplainOptions
 
--- | 'explainISMIndexWith' returns the ISM state of @index@ with optional
--- @show_policy@ (embed the currently-applied policy) and @validate_action@
--- (embed the error-prevention validation status) query flags. Each flag is
--- only sent when 'True', matching OpenSearch's "omitted == off" semantics.
+-- | 'explainISMIndexWith' returns the ISM state of @index@, forwarding the
+-- supplied 'ISMExplainOptions' as query-string parameters. All four
+-- documented parameters are emitted (@show_policy@, @validate_action@,
+-- @local@, @expand_wildcards@); 'Nothing' \/ 'False' fields are omitted so
+-- 'defaultISMExplainOptions' reproduces the wire shape of 'explainISMIndex'.
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
 explainISMIndexWith ::
   IndexName ->
-  Bool ->
-  Bool ->
+  ISMExplainOptions ->
   BHRequest StatusDependant (ParsedEsResponse ISMExplanation)
-explainISMIndexWith indexName showPolicy validateAction =
+explainISMIndexWith indexName opts =
   withBHResponseParsedEsResponse $
     get @StatusDependant endpoint
   where
     baseEndpoint = mkEndpoint ["_plugins", "_ism", "explain", unIndexName indexName]
-    endpoint =
-      withQueries baseEndpoint $
-        [ (flag, Just "true")
-          | (cond, flag) <-
-              [ (showPolicy, "show_policy"),
-                (validateAction, "validate_action")
-              ],
-            cond
-        ]
+    endpoint = withQueries baseEndpoint (ismExplainOptionsParams opts)
 
 -- | 'getISMPolicy' fetches a single policy by id. The response is the bare
 -- policy object (no @policies@ wrapper).
