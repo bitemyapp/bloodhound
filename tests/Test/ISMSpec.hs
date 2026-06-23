@@ -981,6 +981,140 @@ spec = do
               }
       decode (encode s) `shouldBe` Just s
 
+    it "OS1 round-trips an entry whose retry uses Linear backoff (wire-level)" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction = OS1.Types.ISMActionDelete,
+                OS1.Types.ismActionEntryTimeout = Nothing,
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 5,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffLinear,
+                          OS1.Types.ismRetryConfigDelay = Just "10m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "OS2 round-trips an entry whose retry uses Linear backoff (wire-level)" $ do
+      let entry =
+            OS2.Types.ISMActionEntry
+              { OS2.Types.ismActionEntryAction = OS2.Types.ISMActionDelete,
+                OS2.Types.ismActionEntryTimeout = Nothing,
+                OS2.Types.ismActionEntryRetry =
+                  Just
+                    ( OS2.Types.ISMRetryConfig
+                        { OS2.Types.ismRetryConfigCount = Just 5,
+                          OS2.Types.ismRetryConfigBackoff = Just OS2.Types.ISMRetryBackoffLinear,
+                          OS2.Types.ismRetryConfigDelay = Just "10m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "OS3 round-trips an entry whose retry uses Linear backoff (wire-level)" $ do
+      let entry =
+            OS3.Types.ISMActionEntry
+              { OS3.Types.ismActionEntryAction = OS3.Types.ISMActionDelete,
+                OS3.Types.ismActionEntryTimeout = Nothing,
+                OS3.Types.ismActionEntryRetry =
+                  Just
+                    ( OS3.Types.ISMRetryConfig
+                        { OS3.Types.ismRetryConfigCount = Just 5,
+                          OS3.Types.ismRetryConfigBackoff = Just OS3.Types.ISMRetryBackoffLinear,
+                          OS3.Types.ismRetryConfigDelay = Just "10m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "OS1 round-trips an ISMActionCustom entry carrying timeout+retry meta" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction =
+                  OS1.Types.ISMActionCustom
+                    "custom_op"
+                    (Just (object ["steps" .= (5 :: Int)])),
+                OS1.Types.ismActionEntryTimeout = Just "1d",
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 3,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                          OS1.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "OS2 round-trips an ISMActionCustom entry carrying timeout+retry meta" $ do
+      let entry =
+            OS2.Types.ISMActionEntry
+              { OS2.Types.ismActionEntryAction =
+                  OS2.Types.ISMActionCustom
+                    "custom_op"
+                    (Just (object ["steps" .= (5 :: Int)])),
+                OS2.Types.ismActionEntryTimeout = Just "1d",
+                OS2.Types.ismActionEntryRetry =
+                  Just
+                    ( OS2.Types.ISMRetryConfig
+                        { OS2.Types.ismRetryConfigCount = Just 3,
+                          OS2.Types.ismRetryConfigBackoff = Just OS2.Types.ISMRetryBackoffExponential,
+                          OS2.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "OS3 round-trips an ISMActionCustom entry carrying timeout+retry meta" $ do
+      let entry =
+            OS3.Types.ISMActionEntry
+              { OS3.Types.ismActionEntryAction =
+                  OS3.Types.ISMActionCustom
+                    "custom_op"
+                    (Just (object ["steps" .= (5 :: Int)])),
+                OS3.Types.ismActionEntryTimeout = Just "1d",
+                OS3.Types.ismActionEntryRetry =
+                  Just
+                    ( OS3.Types.ISMRetryConfig
+                        { OS3.Types.ismRetryConfigCount = Just 3,
+                          OS3.Types.ismRetryConfigBackoff = Just OS3.Types.ISMRetryBackoffExponential,
+                          OS3.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    -- 'rollover' iterates after 'retry' in aeson's KeyMap, so without the
+    -- decode-side 'deleteSeveral ["timeout","retry"]' guard the meta 'retry'
+    -- key would be mis-read as an 'ISMActionCustom "retry"'. This pins the
+    -- guard for OS2 (the OS1 twin is "decodes both timeout and retry
+    -- siblings" above).
+    it "OS2 decodes a rollover entry with meta even when 'retry' iterates first" $ do
+      let body =
+            LBS.pack
+              "{\"rollover\":{\"min_size\":\"50gb\"},\"timeout\":\"1d\",\"retry\":{\"count\":3,\"backoff\":\"exponential\",\"delay\":\"1m\"}}"
+      let Just (e :: OS2.Types.ISMActionEntry) = decode body
+      OS2.Types.ismActionEntryTimeout e `shouldBe` Just "1d"
+      case OS2.Types.ismActionEntryAction e of
+        OS2.Types.ISMActionRollover (Just cfg) ->
+          OS2.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "50gb"
+        other ->
+          expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
+    it "OS3 decodes a rollover entry with meta even when 'retry' iterates first" $ do
+      let body =
+            LBS.pack
+              "{\"rollover\":{\"min_size\":\"50gb\"},\"timeout\":\"1d\",\"retry\":{\"count\":3,\"backoff\":\"exponential\",\"delay\":\"1m\"}}"
+      let Just (e :: OS3.Types.ISMActionEntry) = decode body
+      OS3.Types.ismActionEntryTimeout e `shouldBe` Just "1d"
+      case OS3.Types.ismActionEntryAction e of
+        OS3.Types.ISMActionRollover (Just cfg) ->
+          OS3.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "50gb"
+        other ->
+          expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
   describe "ISM typed schema: ISMPolicyRequest" $ do
     it "round-trips the request through encode -> decode" $ do
       let encoded = encode os1SamplePolicy
