@@ -20,6 +20,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reindex
     ReindexDest (..),
     ReindexScript (..),
     ReindexResponse (..),
+    ReindexRetries (..),
 
     -- * Rethrottle
     RethrottleRate (..),
@@ -52,6 +53,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reindex
     reindexResponseBatchesLens,
     reindexResponseVersionConflictsLens,
     reindexResponseThrottledMillisLens,
+    reindexResponseTotalLens,
+    reindexResponseDeletedLens,
+    reindexResponseNoopsLens,
+    reindexResponseTimedOutLens,
+    reindexResponseRetriesLens,
+    reindexResponseThrottledUntilMillisLens,
+    reindexRetriesBulkLens,
+    reindexRetriesSearchLens,
     rioConflictsLens,
     rioRefreshLens,
     rioTimeoutLens,
@@ -312,12 +321,27 @@ mkReindexRequest src dst =
     }
 
 data ReindexResponse = ReindexResponse
-  { reindexResponseTook :: Maybe Int,
-    reindexResponseUpdated :: Int,
-    reindexResponseCreated :: Int,
-    reindexResponseBatches :: Int,
-    reindexResponseVersionConflicts :: Int,
-    reindexResponseThrottledMillis :: Int
+  { -- | Total elapsed milliseconds. The ES docs mark no top-level
+    -- response field as Required, so every field is decoded with
+    -- '.:?' and exposed as 'Maybe'; callers that previously read
+    -- these as 'Int' must now handle 'Maybe Int'.
+    reindexResponseTook :: Maybe Int,
+    reindexResponseUpdated :: Maybe Int,
+    reindexResponseCreated :: Maybe Int,
+    reindexResponseBatches :: Maybe Int,
+    reindexResponseVersionConflicts :: Maybe Int,
+    reindexResponseThrottledMillis :: Maybe Int,
+    -- | The fields below were silently discarded by the previous
+    -- decoder. They are documented on the reindex response body
+    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-response-body>);
+    -- see <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>
+    -- for the canonical field list.
+    reindexResponseTotal :: Maybe Int,
+    reindexResponseDeleted :: Maybe Int,
+    reindexResponseNoops :: Maybe Int,
+    reindexResponseTimedOut :: Maybe Bool,
+    reindexResponseRetries :: Maybe ReindexRetries,
+    reindexResponseThrottledUntilMillis :: Maybe Int
   }
   deriving stock (Eq, Show, Generic)
 
@@ -329,36 +353,96 @@ instance ToJSON ReindexResponse where
         "created" .= reindexResponseCreated,
         "batches" .= reindexResponseBatches,
         "version_conflicts" .= reindexResponseVersionConflicts,
-        "throttled_millis" .= reindexResponseThrottledMillis
+        "throttled_millis" .= reindexResponseThrottledMillis,
+        "total" .= reindexResponseTotal,
+        "deleted" .= reindexResponseDeleted,
+        "noops" .= reindexResponseNoops,
+        "timed_out" .= reindexResponseTimedOut,
+        "retries" .= reindexResponseRetries,
+        "throttled_until_millis" .= reindexResponseThrottledUntilMillis
       ]
 
 instance FromJSON ReindexResponse where
   parseJSON = withObject "ReindexResponse" $ \v ->
     ReindexResponse
       <$> v .:? "took"
-      <*> v .: "updated"
-      <*> v .: "created"
-      <*> v .: "batches"
-      <*> v .: "version_conflicts"
-      <*> v .: "throttled_millis"
+      <*> v .:? "updated"
+      <*> v .:? "created"
+      <*> v .:? "batches"
+      <*> v .:? "version_conflicts"
+      <*> v .:? "throttled_millis"
+      <*> v .:? "total"
+      <*> v .:? "deleted"
+      <*> v .:? "noops"
+      <*> v .:? "timed_out"
+      <*> v .:? "retries"
+      <*> v .:? "throttled_until_millis"
 
 reindexResponseTookLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseTookLens = lens reindexResponseTook (\x y -> x {reindexResponseTook = y})
 
-reindexResponseUpdatedLens :: Lens' ReindexResponse Int
+reindexResponseUpdatedLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseUpdatedLens = lens reindexResponseUpdated (\x y -> x {reindexResponseUpdated = y})
 
-reindexResponseCreatedLens :: Lens' ReindexResponse Int
+reindexResponseCreatedLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseCreatedLens = lens reindexResponseCreated (\x y -> x {reindexResponseCreated = y})
 
-reindexResponseBatchesLens :: Lens' ReindexResponse Int
+reindexResponseBatchesLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseBatchesLens = lens reindexResponseBatches (\x y -> x {reindexResponseBatches = y})
 
-reindexResponseVersionConflictsLens :: Lens' ReindexResponse Int
+reindexResponseVersionConflictsLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseVersionConflictsLens = lens reindexResponseVersionConflicts (\x y -> x {reindexResponseVersionConflicts = y})
 
-reindexResponseThrottledMillisLens :: Lens' ReindexResponse Int
+reindexResponseThrottledMillisLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseThrottledMillisLens = lens reindexResponseThrottledMillis (\x y -> x {reindexResponseThrottledMillis = y})
+
+reindexResponseTotalLens :: Lens' ReindexResponse (Maybe Int)
+reindexResponseTotalLens = lens reindexResponseTotal (\x y -> x {reindexResponseTotal = y})
+
+reindexResponseDeletedLens :: Lens' ReindexResponse (Maybe Int)
+reindexResponseDeletedLens = lens reindexResponseDeleted (\x y -> x {reindexResponseDeleted = y})
+
+reindexResponseNoopsLens :: Lens' ReindexResponse (Maybe Int)
+reindexResponseNoopsLens = lens reindexResponseNoops (\x y -> x {reindexResponseNoops = y})
+
+reindexResponseTimedOutLens :: Lens' ReindexResponse (Maybe Bool)
+reindexResponseTimedOutLens = lens reindexResponseTimedOut (\x y -> x {reindexResponseTimedOut = y})
+
+reindexResponseRetriesLens :: Lens' ReindexResponse (Maybe ReindexRetries)
+reindexResponseRetriesLens = lens reindexResponseRetries (\x y -> x {reindexResponseRetries = y})
+
+reindexResponseThrottledUntilMillisLens :: Lens' ReindexResponse (Maybe Int)
+reindexResponseThrottledUntilMillisLens = lens reindexResponseThrottledUntilMillis (\x y -> x {reindexResponseThrottledUntilMillis = y})
+
+-- | Nested @retries@ object returned in a 'ReindexResponse' (and per
+-- slice in 'ReindexSliceStatus'). Both fields are documented as
+-- Required inside the object, but are decoded leniently so partial
+-- payloads from any backend still round-trip. See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>.
+data ReindexRetries = ReindexRetries
+  { reindexRetriesBulk :: Maybe Int,
+    reindexRetriesSearch :: Maybe Int
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON ReindexRetries where
+  toJSON ReindexRetries {..} =
+    omitNulls
+      [ "bulk" .= reindexRetriesBulk,
+        "search" .= reindexRetriesSearch
+      ]
+
+instance FromJSON ReindexRetries where
+  parseJSON = withObject "ReindexRetries" $ \v ->
+    ReindexRetries
+      <$> v .:? "bulk"
+      <*> v .:? "search"
+
+reindexRetriesBulkLens :: Lens' ReindexRetries (Maybe Int)
+reindexRetriesBulkLens = lens reindexRetriesBulk (\x y -> x {reindexRetriesBulk = y})
+
+reindexRetriesSearchLens :: Lens' ReindexRetries (Maybe Int)
+reindexRetriesSearchLens = lens reindexRetriesSearch (\x y -> x {reindexRetriesSearch = y})
 
 -- | URI query parameters accepted by @POST /_reindex@. Mirrors the
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.Document.ByQueryOptions'

@@ -271,6 +271,7 @@ test-suite bloodhound-tests
       Test.SearchApplicationsSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec
+      Test.ReindexResponseSpec
       Test.ResizeSpec
       Test.RolloverSpec
       Test.ScanScrollSpec

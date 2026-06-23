@@ -655,3 +655,31 @@ instance Arbitrary UpdatableIndexSetting' where
   shrink (UpdatableIndexSetting' x) = map UpdatableIndexSetting' (shrink x)
 
 instance Arbitrary InnerHits where arbitrary = genericArbitraryU
+
+-- | Drives the ReindexResponse / ReindexRetries round-trip properties
+-- in "Test.ReindexResponseSpec". ReindexRetries has no recursion so a
+-- plain Applicative generator is enough.
+instance Arbitrary ReindexRetries where
+  arbitrary =
+    ReindexRetries
+      <$> arbitrary
+      <*> arbitrary
+
+-- | ReindexResponse in the commit-1 shape (twelve Maybe fields). The
+-- commit-2 expansion (failures/slices/task/slice_id/requests_per_second)
+-- extends this same instance rather than redefining it.
+instance Arbitrary ReindexResponse where
+  arbitrary =
+    ReindexResponse
+      <$> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
