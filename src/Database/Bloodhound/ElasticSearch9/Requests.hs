@@ -19,7 +19,6 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getESQLQuery,
     putInferenceEndpoint,
     updateInferenceEndpoint,
-    updateInferenceEndpointWithTaskType,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
@@ -245,29 +244,18 @@ putInferenceEndpoint ::
 putInferenceEndpoint = Requests8.putInferenceEndpoint
 
 -- | 'updateInferenceEndpoint' builds the 'BHRequest' for
--- @PUT \/_inference\/{inference_id}\/_update@ on Elasticsearch 9. The wire
--- format is identical to ES8, so the ES8 request builder is reused verbatim.
+-- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@ on Elasticsearch 9.
+-- The wire format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
 updateInferenceEndpoint ::
-  InferenceId ->
-  InferenceConfig ->
-  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpoint = Requests8.updateInferenceEndpoint
-
--- | 'updateInferenceEndpointWithTaskType' builds the 'BHRequest' for the
--- task-type-scoped update variant on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
-updateInferenceEndpointWithTaskType ::
   TaskType ->
   InferenceId ->
   InferenceConfig ->
-  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpointWithTaskType = Requests8.updateInferenceEndpointWithTaskType
+  BHRequest StatusDependant (ParsedEsResponse InferenceInfo)
+updateInferenceEndpoint = Requests8.updateInferenceEndpoint
 
 -- | 'getInferenceEndpoints' builds the 'BHRequest' for the
 -- @GET \/_inference@ family on Elasticsearch 9. The wire format is

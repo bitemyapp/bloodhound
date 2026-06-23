@@ -15,7 +15,6 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getESQLQuery,
     putInferenceEndpoint,
     updateInferenceEndpoint,
-    updateInferenceEndpointWithTaskType,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
@@ -213,7 +212,10 @@ getESQLQuery (AsyncESQLId queryId) =
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),
 -- which creates or updates an inference endpoint for a provider such as
--- OpenAI, Cohere or ELSER.
+-- OpenAI, Cohere or ELSER. The same PUT path is used for both create and
+-- full replacement; for a partial update use 'updateInferenceEndpoint'
+-- (the dedicated @\/_update@ endpoint), which does not require re-sending
+-- every required field.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
@@ -234,40 +236,24 @@ putInferenceEndpoint taskType' inferenceId config =
         ]
 
 -- | 'updateInferenceEndpoint' builds the 'BHRequest' for
--- @PUT \/_inference\/{inference_id}\/_update@ (Elasticsearch 8.17+), which
--- modifies @service_settings@, @task_settings@ or @chunking_settings@ of an
--- existing inference endpoint without recreating it. The request body has the
--- same shape as 'InferenceConfig'.
+-- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@
+-- (Elasticsearch 8.12+, @operation-inference-update@), which partially
+-- updates an existing inference endpoint. The request body has the same
+-- shape as 'InferenceConfig' (the @service@ + @service_settings@ +
+-- @task_settings@ + @chunking_settings@ envelope) but the server treats
+-- omitted fields as \"leave unchanged\" rather than requiring the full
+-- create payload. The response is the updated endpoint as a bare
+-- 'InferenceInfo' (the @InferenceEndpointInfo@ object, without the
+-- @<task_type>\/<inference_id>@ key wrapper used by the list APIs).
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
 updateInferenceEndpoint ::
-  InferenceId ->
-  InferenceConfig ->
-  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpoint inferenceId config =
-  withBHResponseParsedEsResponse $
-    put @StatusDependant endpoint (encode config)
-  where
-    endpoint =
-      mkEndpoint
-        [ "_inference",
-          unInferenceId inferenceId,
-          "_update"
-        ]
-
--- | 'updateInferenceEndpointWithTaskType' builds the 'BHRequest' for the
--- task-type-scoped variant
--- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
-updateInferenceEndpointWithTaskType ::
   TaskType ->
   InferenceId ->
   InferenceConfig ->
-  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpointWithTaskType taskType' inferenceId config =
+  BHRequest StatusDependant (ParsedEsResponse InferenceInfo)
+updateInferenceEndpoint taskType' inferenceId config =
   withBHResponseParsedEsResponse $
     put @StatusDependant endpoint (encode config)
   where

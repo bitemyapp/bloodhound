@@ -40,7 +40,6 @@ module Database.Bloodhound.ElasticSearch8.Client
     openPointInTimeWith,
     putInferenceEndpoint,
     updateInferenceEndpoint,
-    updateInferenceEndpointWithTaskType,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
@@ -296,35 +295,22 @@ putInferenceEndpoint ::
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests8.putInferenceEndpoint taskType' inferenceId config
 
--- | 'updateInferenceEndpoint' updates an existing inference endpoint via
--- @PUT \/_inference\/{inference_id}\/_update@ (Elasticsearch 8.17+).
--- Modifies @service_settings@, @task_settings@ or @chunking_settings@
--- without recreating the endpoint.
+-- | 'updateInferenceEndpoint' partially updates an existing inference
+-- endpoint via @PUT \/_inference\/{task_type}\/{inference_id}\/_update@
+-- (Elasticsearch 8.12+). Unlike 'putInferenceEndpoint', omitted fields in
+-- the 'InferenceConfig' are left unchanged rather than replaced. The
+-- updated endpoint is returned as an 'InferenceInfo'.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
 updateInferenceEndpoint ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
-  InferenceId ->
-  InferenceConfig ->
-  m (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpoint inferenceId config =
-  performBHRequest $ Requests8.updateInferenceEndpoint inferenceId config
-
--- | 'updateInferenceEndpointWithTaskType' updates an inference endpoint via
--- the task-type-scoped variant
--- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
-updateInferenceEndpointWithTaskType ::
-  (MonadBH m, WithBackend ElasticSearch8 m) =>
   TaskType ->
   InferenceId ->
   InferenceConfig ->
-  m (ParsedEsResponse InferencePutResponse)
-updateInferenceEndpointWithTaskType taskType' inferenceId config =
-  performBHRequest $ Requests8.updateInferenceEndpointWithTaskType taskType' inferenceId config
+  m (ParsedEsResponse InferenceInfo)
+updateInferenceEndpoint taskType' inferenceId config =
+  performBHRequest $ Requests8.updateInferenceEndpoint taskType' inferenceId config
 
 -- | 'getInferenceEndpoints' lists configured inference endpoints via the
 -- @GET \/_inference@ family (Elasticsearch 8.12+). Both filters are
