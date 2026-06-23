@@ -35,6 +35,14 @@ data ExpandWildcards
     -- combined with 'ExpandWildcardsOpen' and\/or 'ExpandWildcardsClosed'
     -- when sent to the server; on its own the server rejects it.
     ExpandWildcardsHidden
+  | -- | @aliases@ — match only alias-resolution targets (ES 8.0+;
+    -- rejected with an @illegal_argument_exception@ by ES 7.x and
+    -- OpenSearch).
+    ExpandWildcardsAliases
+  | -- | @foreign@ — match foreign indices, i.e. cross-cluster search
+    -- targets resolved via a remote cluster alias (ES 8.0+; rejected
+    -- by ES 7.x and OpenSearch).
+    ExpandWildcardsForeign
   | ExpandWildcardsNone
   deriving stock (Eq, Show)
 
@@ -46,6 +54,8 @@ expandWildcardsText ExpandWildcardsAll = "all"
 expandWildcardsText ExpandWildcardsOpen = "open"
 expandWildcardsText ExpandWildcardsClosed = "closed"
 expandWildcardsText ExpandWildcardsHidden = "hidden"
+expandWildcardsText ExpandWildcardsAliases = "aliases"
+expandWildcardsText ExpandWildcardsForeign = "foreign"
 expandWildcardsText ExpandWildcardsNone = "none"
 
 instance ToJSON ExpandWildcards where
@@ -56,5 +66,7 @@ instance FromJSON ExpandWildcards where
   parseJSON (String "open") = pure ExpandWildcardsOpen
   parseJSON (String "closed") = pure ExpandWildcardsClosed
   parseJSON (String "hidden") = pure ExpandWildcardsHidden
+  parseJSON (String "aliases") = pure ExpandWildcardsAliases
+  parseJSON (String "foreign") = pure ExpandWildcardsForeign
   parseJSON (String "none") = pure ExpandWildcardsNone
   parseJSON _ = empty

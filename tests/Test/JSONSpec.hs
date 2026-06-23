@@ -214,6 +214,26 @@ spec = do
     it "index.indexing.slowlog.threshold.index.trace" $
       roundTrips (IndexingSlowlogThresholdIndexTrace (EsDuration 10 TimeUnitSeconds)) (object ["index" .= object ["indexing" .= object ["slowlog" .= object ["threshold" .= object ["index" .= object ["trace" .= String "10s"]]]]]])
 
+  -- Golden + round-trip tests for the new 'ExpandWildcards'
+  -- constructors added in bloodhound-04f.21. Both the 'ToJSON'
+  -- instance and every URI-param renderer route through
+  -- 'expandWildcardsText', so pinning the wire string here guards the
+  -- single source of truth for every endpoint that takes the
+  -- @expand_wildcards@ parameter.
+  describe "ExpandWildcards wire shape (04f.21)" $ do
+    let roundTrip :: ExpandWildcards -> Value -> Expectation
+        roundTrip v expected = do
+          toJSON v `shouldBe` expected
+          parseEither parseJSON expected `shouldBe` Right v
+
+    it "all" $ roundTrip ExpandWildcardsAll (String "all")
+    it "open" $ roundTrip ExpandWildcardsOpen (String "open")
+    it "closed" $ roundTrip ExpandWildcardsClosed (String "closed")
+    it "hidden" $ roundTrip ExpandWildcardsHidden (String "hidden")
+    it "aliases" $ roundTrip ExpandWildcardsAliases (String "aliases")
+    it "foreign" $ roundTrip ExpandWildcardsForeign (String "foreign")
+    it "none" $ roundTrip ExpandWildcardsNone (String "none")
+
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
     propJSON (Proxy :: Proxy DocId)
