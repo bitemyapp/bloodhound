@@ -206,7 +206,7 @@ instance ToJSON PutISMPolicyResponse where
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#states>
 data ISMState = ISMState
   { ismStateName :: Text,
-    ismStateActions :: [ISMAction],
+    ismStateActions :: [ISMActionEntry],
     ismStateTransitions :: [ISMTransition]
   }
   deriving stock (Eq, Show)
@@ -419,15 +419,18 @@ newtype ISMUserVariables = ISMUserVariables {unISMUserVariables :: Map.Map Text 
 
 -- $actions
 --
--- OpenSearch encodes a state @actions@ entry as a single-key JSON object whose
--- key names the action and whose value carries that action's config (or
--- @{}@ when there is no config). For example:
+-- OpenSearch encodes a state @actions@ entry as a JSON object whose keys
+-- are the action name plus optional @timeout@ \/ @retry@ siblings. The
+-- action-name key carries that action's config (or @{}@ when there is
+-- none). For example:
 --
--- @{"rollover": {"min_size": "1gb"}}@, @{"delete": {}}@.
+-- @{"rollover": {"min_size": "1gb"}}@, @{"delete": {}}@, and (with meta)
+-- @{"rollover": {"min_size": "1gb"}, "timeout": "1d"}@.
 --
--- 'ISMAction' mirrors this with one constructor per known action plus an
--- 'ISMActionCustom' escape hatch that preserves unknown action types losslessly.
--- Only the three most common actions ('ISMActionRollover',
+-- 'ISMAction' models the action half (one constructor per known action
+-- plus an 'ISMActionCustom' escape hatch that preserves unknown action
+-- types losslessly); 'ISMActionEntry' pairs it with the optional
+-- per-action meta. Only the three most common actions ('ISMActionRollover',
 -- 'ISMActionForceMerge', 'ISMActionAllocation') carry typed configs today; the
 -- remaining constructors carry their config as an opaque 'Value' (typing them
 -- is tracked as follow-up work).
@@ -521,6 +524,144 @@ instance FromJSON ISMAction where
 
 instance ToJSON ISMAction where
   toJSON a = object [AKey.fromText (actionTagName a) .= actionConfigValue a]
+
+-- $actionMeta
+--
+-- Beyond the action-specific config, OS accepts two orthogonal parameters
+-- on every action entry: @timeout@ and @retry@
+-- (<https://docs.opensearch.org/latest/im-plugin/ism/policies/#actions>).
+-- These sit alongside the action key as siblings in the same JSON object,
+-- e.g.:
+--
+-- @
+-- { "rollover": {"min_size": "50gb"},
+-- , "timeout": "1d"
+-- , "retry":  {"count": 3, "backoff": "exponential", "delay": "1m"}
+-- }
+-- @
+--
+-- 'ISMActionEntry' pairs an 'ISMAction' with its optional meta so the
+-- per-action configuration stays orthogonal to the action type itself.
+-- 'mkISMActionEntry' produces an entry whose wire shape is byte-for-byte
+-- identical to the legacy bare 'ISMAction' for any *known* action (no
+-- @timeout@\/@retry@ keys emitted), preserving backwards compatibility
+-- with existing callers. The names @"timeout"@ and @"retry"@ are
+-- reserved: an 'ISMActionCustom' that reuses either as its tag would be
+-- shadowed by the meta merge — see the note on 'ISMActionEntry's
+-- 'ToJSON' instance.
+--
+-- /Maintainer note:/ 'ISMActionEntry's codecs strip exactly
+-- @["timeout", "retry"]@ before delegating to 'ISMAction'. If OS grows
+-- additional per-action meta siblings in a future release, extend that
+-- strip list in both 'FromJSON' and 'ToJSON' to keep the action parser
+-- from mis-reading the new sibling as an 'ISMActionCustom'.
+
+-- | Backoff strategy used by 'ISMRetryConfig'. OS accepts exactly these
+-- three values; the 'FromJSON' instance rejects anything else so a typo
+-- surfaces at decode time rather than being silently dropped.
+data ISMRetryBackoff
+  = ISMRetryBackoffExponential
+  | ISMRetryBackoffConstant
+  | ISMRetryBackoffLinear
+  deriving stock (Eq, Show)
+
+ismRetryBackoffText :: ISMRetryBackoff -> Text
+ismRetryBackoffText ISMRetryBackoffExponential = "exponential"
+ismRetryBackoffText ISMRetryBackoffConstant = "constant"
+ismRetryBackoffText ISMRetryBackoffLinear = "linear"
+
+instance FromJSON ISMRetryBackoff where
+  parseJSON = withText "ISMRetryBackoff" $ \case
+    "exponential" -> pure ISMRetryBackoffExponential
+    "constant" -> pure ISMRetryBackoffConstant
+    "linear" -> pure ISMRetryBackoffLinear
+    other -> fail ("unknown ISM retry backoff: " <> T.unpack other)
+
+instance ToJSON ISMRetryBackoff where
+  toJSON = String . ismRetryBackoffText
+
+-- | Per-action retry configuration. Every field is optional; OS fills in
+-- sensible defaults when omitted.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#retry>
+data ISMRetryConfig = ISMRetryConfig
+  { ismRetryConfigCount :: Maybe Int,
+    ismRetryConfigBackoff :: Maybe ISMRetryBackoff,
+    ismRetryConfigDelay :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMRetryConfig where
+  parseJSON = withObject "ISMRetryConfig" $ \v -> do
+    ismRetryConfigCount <- v .:? "count"
+    ismRetryConfigBackoff <- v .:? "backoff"
+    ismRetryConfigDelay <- v .:? "delay"
+    return ISMRetryConfig {..}
+
+instance ToJSON ISMRetryConfig where
+  toJSON ISMRetryConfig {..} =
+    omitNulls
+      [ "count" .= ismRetryConfigCount,
+        "backoff" .= ismRetryConfigBackoff,
+        "delay" .= ismRetryConfigDelay
+      ]
+
+-- | One entry in 'ismStateActions'. Pairs the action-specific config
+-- ('ISMAction') with the orthogonal per-action meta (@timeout@, @retry@).
+-- Use 'mkISMActionEntry' to construct an entry that decodes byte-for-byte
+-- like the legacy bare 'ISMAction'.
+data ISMActionEntry = ISMActionEntry
+  { ismActionEntryAction :: ISMAction,
+    -- | @timeout@ sibling. OS accepts time units for minutes, hours and
+    -- days (e.g. @"1d"@, @"60m"@). Kept as plain 'Text' so callers can
+    -- build any valid OS literal without the library having to model the
+    -- restricted grammar.
+    ismActionEntryTimeout :: Maybe Text,
+    ismActionEntryRetry :: Maybe ISMRetryConfig
+  }
+  deriving stock (Eq, Show)
+
+-- | Smart constructor that produces an entry with no meta. The resulting
+-- wire shape is byte-for-byte identical to the bare 'ISMAction', so
+-- callers migrating from the legacy @[ISMAction]@ shape can wrap each
+-- element mechanically.
+mkISMActionEntry :: ISMAction -> ISMActionEntry
+mkISMActionEntry a = ISMActionEntry a Nothing Nothing
+
+instance FromJSON ISMActionEntry where
+  parseJSON = withObject "ISMActionEntry" $ \o -> do
+    -- Strip the meta keys so the remaining single-key object parses as
+    -- the underlying 'ISMAction' via its existing instance.
+    let body = Object (deleteSeveral ["timeout", "retry"] o)
+    ismActionEntryAction <- parseJSON body
+    ismActionEntryTimeout <- o .:? "timeout"
+    ismActionEntryRetry <- o .:? "retry"
+    return ISMActionEntry {..}
+
+instance ToJSON ISMActionEntry where
+  toJSON ISMActionEntry {..} =
+    case toJSON ismActionEntryAction of
+      Object inner ->
+        Object (deleteSeveral ["timeout", "retry"] inner <> meta)
+        where
+          meta =
+            KM.fromList $
+              [ ("timeout", toJSON t) | Just t <- [ismActionEntryTimeout]
+              ]
+                <> [ ("retry", toJSON r) | Just r <- [ismActionEntryRetry]
+                   ]
+      -- Defensive: 'ISMAction' always renders to a single-key 'Object',
+      -- so this branch is unreachable in practice but keeps the instance
+      -- total.
+      other -> other
+
+ismActionEntryActionLens :: Lens' ISMActionEntry ISMAction
+ismActionEntryActionLens = lens ismActionEntryAction (\x y -> x {ismActionEntryAction = y})
+
+ismActionEntryTimeoutLens :: Lens' ISMActionEntry (Maybe Text)
+ismActionEntryTimeoutLens = lens ismActionEntryTimeout (\x y -> x {ismActionEntryTimeout = y})
+
+ismActionEntryRetryLens :: Lens' ISMActionEntry (Maybe ISMRetryConfig)
+ismActionEntryRetryLens = lens ismActionEntryRetry (\x y -> x {ismActionEntryRetry = y})
 
 -- | Config for 'ISMActionRollover'. OS requires at least one threshold; we keep
 -- all four 'Maybe' so callers can express any subset. Sizes/ages carry units

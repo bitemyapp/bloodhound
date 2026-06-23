@@ -55,21 +55,25 @@ sampleFullPolicyBody =
         [ OS1.Types.ISMState
             { OS1.Types.ismStateName = "hot",
               OS1.Types.ismStateActions =
-                [ OS1.Types.ISMActionRollover
-                    ( Just
-                        ( OS1.Types.ISMRolloverConfig
-                            { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
-                              OS1.Types.ismRolloverConfigMinDocCount = Nothing,
-                              OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
-                              OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
-                            }
+                [ OS1.Types.mkISMActionEntry
+                    ( OS1.Types.ISMActionRollover
+                        ( Just
+                            ( OS1.Types.ISMRolloverConfig
+                                { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                                  OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                                  OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
+                                  OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                                }
+                            )
                         )
                     ),
-                  OS1.Types.ISMActionForceMerge
-                    ( Just
-                        ( OS1.Types.ISMForceMergeConfig
-                            { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1
-                            }
+                  OS1.Types.mkISMActionEntry
+                    ( OS1.Types.ISMActionForceMerge
+                        ( Just
+                            ( OS1.Types.ISMForceMergeConfig
+                                { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1
+                                }
+                            )
                         )
                     )
                 ],
@@ -100,7 +104,7 @@ sampleFullPolicyBody =
             },
           OS1.Types.ISMState
             { OS1.Types.ismStateName = "delete",
-              OS1.Types.ismStateActions = [OS1.Types.ISMActionDelete],
+              OS1.Types.ismStateActions = [OS1.Types.mkISMActionEntry OS1.Types.ISMActionDelete],
               OS1.Types.ismStateTransitions = []
             }
         ],
@@ -393,7 +397,7 @@ spec = do
       let s =
             OS1.Types.ISMState
               { OS1.Types.ismStateName = "hot",
-                OS1.Types.ismStateActions = [OS1.Types.ISMActionDelete],
+                OS1.Types.ismStateActions = [OS1.Types.mkISMActionEntry OS1.Types.ISMActionDelete],
                 OS1.Types.ismStateTransitions = []
               }
       decode (encode s) `shouldBe` Just s
@@ -487,6 +491,222 @@ spec = do
       let body = LBS.pack "{}"
       let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMAction
       result `shouldSatisfy` isLeft
+
+  describe "ISM typed schema: ISMActionEntry meta (timeout/retry)" $ do
+    it "mkISMActionEntry encodes byte-for-byte like the bare action" $ do
+      let bareA = OS1.Types.ISMActionDelete
+      encode (OS1.Types.mkISMActionEntry bareA) `shouldBe` encode bareA
+
+    it "mkISMActionEntry preserves the bare action for a typed-config action" $ do
+      let rollover =
+            OS1.Types.ISMActionRollover
+              ( Just
+                  ( OS1.Types.ISMRolloverConfig
+                      { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                      }
+                  )
+              )
+      encode (OS1.Types.mkISMActionEntry rollover) `shouldBe` encode rollover
+
+    it "encodes timeout as a sibling of the action key (flat merge)" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction = OS1.Types.ISMActionDelete,
+                OS1.Types.ismActionEntryTimeout = Just "1d",
+                OS1.Types.ismActionEntryRetry = Nothing
+              }
+      encode entry
+        `shouldBe` encode
+          ( object
+              [ "delete" .= object [],
+                "timeout" .= String "1d"
+              ]
+          )
+
+    it "encodes retry as a sibling of the action key (flat merge)" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction = OS1.Types.ISMActionDelete,
+                OS1.Types.ismActionEntryTimeout = Nothing,
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 3,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                          OS1.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      encode entry
+        `shouldBe` encode
+          ( object
+              [ "delete" .= object [],
+                "retry"
+                  .= object
+                    [ "count" .= (3 :: Int),
+                      "backoff" .= String "exponential",
+                      "delay" .= String "1m"
+                    ]
+              ]
+          )
+
+    it "encodes a fully-populated entry with action+timeout+retry" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction =
+                  OS1.Types.ISMActionRollover
+                    ( Just
+                        ( OS1.Types.ISMRolloverConfig
+                            { OS1.Types.ismRolloverConfigMinSize = Just "50gb",
+                              OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                              OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
+                              OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                            }
+                        )
+                    ),
+                OS1.Types.ismActionEntryTimeout = Just "1d",
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 3,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                          OS1.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      encode entry
+        `shouldBe` encode
+          ( object
+              [ "rollover" .= object ["min_size" .= String "50gb"],
+                "timeout" .= String "1d",
+                "retry"
+                  .= object
+                    [ "count" .= (3 :: Int),
+                      "backoff" .= String "exponential",
+                      "delay" .= String "1m"
+                    ]
+              ]
+          )
+
+    it "decodes an action entry without meta (backwards compat)" $ do
+      let body = LBS.pack "{\"delete\":{}}"
+      let Just (e :: OS1.Types.ISMActionEntry) = decode body
+      OS1.Types.ismActionEntryAction e `shouldBe` OS1.Types.ISMActionDelete
+      OS1.Types.ismActionEntryTimeout e `shouldBe` Nothing
+      OS1.Types.ismActionEntryRetry e `shouldBe` Nothing
+
+    it "decodes timeout sibling" $ do
+      let body = LBS.pack "{\"delete\":{}, \"timeout\":\"1d\"}"
+      let Just (e :: OS1.Types.ISMActionEntry) = decode body
+      OS1.Types.ismActionEntryAction e `shouldBe` OS1.Types.ISMActionDelete
+      OS1.Types.ismActionEntryTimeout e `shouldBe` Just "1d"
+      OS1.Types.ismActionEntryRetry e `shouldBe` Nothing
+
+    it "decodes retry sibling" $ do
+      let body =
+            LBS.pack
+              "{\"delete\":{}, \"retry\":{\"count\":3,\"backoff\":\"exponential\",\"delay\":\"1m\"}}"
+      let Just (e :: OS1.Types.ISMActionEntry) = decode body
+      OS1.Types.ismActionEntryAction e `shouldBe` OS1.Types.ISMActionDelete
+      OS1.Types.ismActionEntryTimeout e `shouldBe` Nothing
+      OS1.Types.ismActionEntryRetry e
+        `shouldBe` Just
+          ( OS1.Types.ISMRetryConfig
+              { OS1.Types.ismRetryConfigCount = Just 3,
+                OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                OS1.Types.ismRetryConfigDelay = Just "1m"
+              }
+          )
+
+    it "decodes both timeout and retry siblings" $ do
+      let body =
+            LBS.pack
+              "{\"rollover\":{\"min_size\":\"50gb\"}, \"timeout\":\"1d\", \"retry\":{\"count\":3,\"backoff\":\"exponential\",\"delay\":\"1m\"}}"
+      let Just (e :: OS1.Types.ISMActionEntry) = decode body
+      OS1.Types.ismActionEntryTimeout e `shouldBe` Just "1d"
+      OS1.Types.ismActionEntryRetry e
+        `shouldBe` Just
+          ( OS1.Types.ISMRetryConfig
+              { OS1.Types.ismRetryConfigCount = Just 3,
+                OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                OS1.Types.ismRetryConfigDelay = Just "1m"
+              }
+          )
+      case OS1.Types.ismActionEntryAction e of
+        OS1.Types.ISMActionRollover (Just cfg) ->
+          OS1.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "50gb"
+        other ->
+          expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
+    it "round-trips a fully-populated entry through encode -> decode" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction = OS1.Types.ISMActionDelete,
+                OS1.Types.ismActionEntryTimeout = Just "1d",
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 3,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffExponential,
+                          OS1.Types.ismRetryConfigDelay = Just "1m"
+                        }
+                    )
+              }
+      decode (encode entry) `shouldBe` Just entry
+
+    it "round-trips an entry built with mkISMActionEntry (no meta)" $ do
+      let entry = OS1.Types.mkISMActionEntry OS1.Types.ISMActionDelete
+      decode (encode entry) `shouldBe` Just entry
+
+    it "ISMRetryBackoff renders all three strategies" $ do
+      OS1.Types.ismRetryBackoffText OS1.Types.ISMRetryBackoffExponential `shouldBe` "exponential"
+      OS1.Types.ismRetryBackoffText OS1.Types.ISMRetryBackoffConstant `shouldBe` "constant"
+      OS1.Types.ismRetryBackoffText OS1.Types.ISMRetryBackoffLinear `shouldBe` "linear"
+
+    it "ISMRetryBackoff decodes all three strategies" $ do
+      decode "\"exponential\"" `shouldBe` Just OS1.Types.ISMRetryBackoffExponential
+      decode "\"constant\"" `shouldBe` Just OS1.Types.ISMRetryBackoffConstant
+      decode "\"linear\"" `shouldBe` Just OS1.Types.ISMRetryBackoffLinear
+
+    it "ISMRetryBackoff rejects an unknown strategy" $ do
+      let result =
+            parseEither parseJSON =<< eitherDecode (LBS.pack "\"backoff\"") ::
+              Either String OS1.Types.ISMRetryBackoff
+      result `shouldSatisfy` isLeft
+
+    it "ISMRetryConfig omits null fields (partial config)" $ do
+      let cfg =
+            OS1.Types.ISMRetryConfig
+              { OS1.Types.ismRetryConfigCount = Just 3,
+                OS1.Types.ismRetryConfigBackoff = Nothing,
+                OS1.Types.ismRetryConfigDelay = Nothing
+              }
+      encode cfg `shouldBe` encode (object ["count" .= (3 :: Int)])
+
+    it "round-trips a state whose action carries timeout/retry meta" $ do
+      let entry =
+            OS1.Types.ISMActionEntry
+              { OS1.Types.ismActionEntryAction = OS1.Types.ISMActionDelete,
+                OS1.Types.ismActionEntryTimeout = Just "1d",
+                OS1.Types.ismActionEntryRetry =
+                  Just
+                    ( OS1.Types.ISMRetryConfig
+                        { OS1.Types.ismRetryConfigCount = Just 3,
+                          OS1.Types.ismRetryConfigBackoff = Just OS1.Types.ISMRetryBackoffConstant,
+                          OS1.Types.ismRetryConfigDelay = Just "30m"
+                        }
+                    )
+              }
+      let s =
+            OS1.Types.ISMState
+              { OS1.Types.ismStateName = "hot",
+                OS1.Types.ismStateActions = [entry],
+                OS1.Types.ismStateTransitions = []
+              }
+      decode (encode s) `shouldBe` Just s
 
   describe "ISM typed schema: ISMPolicyRequest" $ do
     it "round-trips the request through encode -> decode" $ do
