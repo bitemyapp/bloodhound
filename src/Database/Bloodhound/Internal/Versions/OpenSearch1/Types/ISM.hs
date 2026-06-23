@@ -452,6 +452,8 @@ data ISMAction
   | ISMActionFreeze
   | ISMActionUnfreeze
   | ISMActionWaitFor (Maybe Value)
+  | ISMActionReplicaCount (Maybe ISMReplicaCountConfig)
+  | ISMActionAlias (Maybe ISMAliasConfig)
   | ISMActionCustom Text (Maybe Value)
   deriving stock (Eq, Show)
 
@@ -475,6 +477,8 @@ actionTagName = \case
   ISMActionFreeze -> "freeze"
   ISMActionUnfreeze -> "unfreeze"
   ISMActionWaitFor _ -> "wait_for"
+  ISMActionReplicaCount _ -> "replica_count"
+  ISMActionAlias _ -> "alias"
   ISMActionCustom tag _ -> tag
 
 -- | Render the action's config as a 'Value'. For actions without a config this
@@ -498,6 +502,8 @@ actionConfigValue = \case
   ISMActionFreeze -> object []
   ISMActionUnfreeze -> object []
   ISMActionWaitFor cfg -> maybe (object []) toJSON cfg
+  ISMActionReplicaCount cfg -> maybe (object []) toJSON cfg
+  ISMActionAlias cfg -> maybe (object []) toJSON cfg
   ISMActionCustom _ cfg -> maybe (object []) toJSON cfg
 
 instance FromJSON ISMAction where
@@ -520,6 +526,8 @@ instance FromJSON ISMAction where
       "freeze" -> pure ISMActionFreeze
       "unfreeze" -> pure ISMActionUnfreeze
       "wait_for" -> ISMActionWaitFor <$> parseJSON v
+      "replica_count" -> ISMActionReplicaCount <$> parseJSON v
+      "alias" -> ISMActionAlias <$> parseJSON v
       other -> ISMActionCustom other <$> parseJSON v
 
 instance ToJSON ISMAction where
@@ -740,6 +748,102 @@ instance ToJSON ISMAllocationConfig where
         "exclude" .= ismAllocationConfigExclude,
         "wait_for" .= ismAllocationConfigWaitFor
       ]
+
+-- | Config for 'ISMActionReplicaCount'. OS requires @number_of_replicas@ to be
+-- present (it has no sensible default), so the field is a strict 'Int' rather
+-- than 'Maybe'. A caller who builds 'ISMActionReplicaCount' 'Nothing' encodes
+-- as @{"replica_count":{}}@ which the server will reject — that path is
+-- intended only for round-tripping malformed payloads.
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#replica-count>
+data ISMReplicaCountConfig = ISMReplicaCountConfig
+  { ismReplicaCountConfigNumberOfReplicas :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMReplicaCountConfig where
+  parseJSON = withObject "ISMReplicaCountConfig" $ \v -> do
+    ismReplicaCountConfigNumberOfReplicas <- v .: "number_of_replicas"
+    return ISMReplicaCountConfig {..}
+
+instance ToJSON ISMReplicaCountConfig where
+  toJSON ISMReplicaCountConfig {..} =
+    object ["number_of_replicas" .= ismReplicaCountConfigNumberOfReplicas]
+
+-- | One sub-action inside an 'ISMAliasConfig' @actions@ array. OS supports
+-- @add@ and @remove@; both carry at least the alias name. @add@ additionally
+-- accepts @index@ (which index to attach) and @is_write_index@. This is the
+-- minimal typed surface covering the documented example
+-- (<https://docs.opensearch.org/latest/im-plugin/ism/policies/#alias>); any
+-- more exotic sub-action can still be carried losslessly via
+-- 'ISMActionCustom' on the outer 'ISMAction'.
+data ISMAliasAction
+  = ISMAliasActionAdd
+      { ismAliasActionAddAlias :: Text,
+        ismAliasActionAddIndex :: Maybe Text,
+        ismAliasActionAddIsWriteIndex :: Maybe Bool
+      }
+  | ISMAliasActionRemove
+      { ismAliasActionRemoveAlias :: Text
+      }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMAliasAction where
+  parseJSON = withObject "ISMAliasAction" $ \o -> case KM.toList o of
+    [] -> fail "ISMAliasAction: empty object"
+    ((k, v) : _) -> case AKey.toText k of
+      "add" ->
+        withObject
+          "ISMAliasActionAdd"
+          ( \cfg -> do
+              ismAliasActionAddAlias <- cfg .: "alias"
+              ismAliasActionAddIndex <- cfg .:? "index"
+              ismAliasActionAddIsWriteIndex <- cfg .:? "is_write_index"
+              return ISMAliasActionAdd {..}
+          )
+          v
+      "remove" ->
+        withObject
+          "ISMAliasActionRemove"
+          ( \cfg -> do
+              ismAliasActionRemoveAlias <- cfg .: "alias"
+              return ISMAliasActionRemove {..}
+          )
+          v
+      other -> fail ("ISMAliasAction: unexpected key " <> T.unpack other)
+
+instance ToJSON ISMAliasAction where
+  toJSON = \case
+    ISMAliasActionAdd {..} ->
+      object
+        [ AKey.fromText "add"
+            .= omitNulls
+              [ "alias" .= ismAliasActionAddAlias,
+                "index" .= ismAliasActionAddIndex,
+                "is_write_index" .= ismAliasActionAddIsWriteIndex
+              ]
+        ]
+    ISMAliasActionRemove {..} ->
+      object
+        [ AKey.fromText "remove"
+            .= object ["alias" .= ismAliasActionRemoveAlias]
+        ]
+
+-- | Config for 'ISMActionAlias'. Wraps the @actions@ array of @add@ \/ @remove@
+-- sub-actions (see 'ISMAliasAction').
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#alias>
+newtype ISMAliasConfig = ISMAliasConfig
+  { ismAliasConfigActions :: [ISMAliasAction]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMAliasConfig where
+  parseJSON = withObject "ISMAliasConfig" $ \v -> do
+    ismAliasConfigActions <- v .:? "actions" .!= []
+    return ISMAliasConfig {..}
+
+instance ToJSON ISMAliasConfig where
+  toJSON ISMAliasConfig {..} =
+    object ["actions" .= ismAliasConfigActions]
 
 -- | One entry in the @failed_indices@ array of an 'ISMUpdatedIndicesResponse'.
 -- Carries the index that rejected an ISM policy operation along with the

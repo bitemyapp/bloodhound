@@ -516,6 +516,95 @@ spec = do
             `shouldBe` Just (Map.fromList [("box_type", "hot")])
         other -> expectationFailure ("Expected ISMActionAllocation, got " <> show other)
 
+    it "round-trips replica_count action with typed config" $ do
+      let a =
+            OS1.Types.ISMActionReplicaCount
+              ( Just
+                  ( OS1.Types.ISMReplicaCountConfig
+                      { OS1.Types.ismReplicaCountConfigNumberOfReplicas = 2
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "encodes ISMActionReplicaCount as {\"replica_count\":{\"number_of_replicas\":N}}" $ do
+      let a =
+            OS1.Types.ISMActionReplicaCount
+              ( Just
+                  ( OS1.Types.ISMReplicaCountConfig
+                      { OS1.Types.ismReplicaCountConfigNumberOfReplicas = 3
+                      }
+                  )
+              )
+      encode a `shouldBe` encode (object ["replica_count" .= object ["number_of_replicas" .= (3 :: Int)]])
+
+    it "encodes ISMActionReplicaCount Nothing as {\"replica_count\":{}}" $
+      encode (OS1.Types.ISMActionReplicaCount Nothing)
+        `shouldBe` encode (object ["replica_count" .= object []])
+
+    it "decodes a replica_count action payload into the typed constructor (not ISMActionCustom)" $ do
+      let body = LBS.pack "{\"replica_count\":{\"number_of_replicas\":2}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionReplicaCount (Just cfg) ->
+          OS1.Types.ismReplicaCountConfigNumberOfReplicas cfg `shouldBe` 2
+        other ->
+          expectationFailure ("Expected ISMActionReplicaCount, got " <> show other)
+
+    it "round-trips alias action with add and remove sub-actions" $ do
+      let a =
+            OS1.Types.ISMActionAlias
+              ( Just
+                  ( OS1.Types.ISMAliasConfig
+                      { OS1.Types.ismAliasConfigActions =
+                          [ OS1.Types.ISMAliasActionAdd
+                              { OS1.Types.ismAliasActionAddAlias = "log",
+                                OS1.Types.ismAliasActionAddIndex = Just "log-2024-01-01",
+                                OS1.Types.ismAliasActionAddIsWriteIndex = Just True
+                              },
+                            OS1.Types.ISMAliasActionRemove
+                              { OS1.Types.ismAliasActionRemoveAlias = "old-log"
+                              }
+                          ]
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "round-trips alias action with a minimal add (alias only)" $ do
+      let a =
+            OS1.Types.ISMActionAlias
+              ( Just
+                  ( OS1.Types.ISMAliasConfig
+                      { OS1.Types.ismAliasConfigActions =
+                          [ OS1.Types.ISMAliasActionAdd
+                              { OS1.Types.ismAliasActionAddAlias = "log",
+                                OS1.Types.ismAliasActionAddIndex = Nothing,
+                                OS1.Types.ismAliasActionAddIsWriteIndex = Nothing
+                              }
+                          ]
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "decodes the doc example alias payload (single remove) into the typed constructor" $ do
+      let body = LBS.pack "{\"alias\":{\"actions\":[{\"remove\":{\"alias\":\"log\"}}]}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionAlias (Just cfg) ->
+          OS1.Types.ismAliasConfigActions cfg
+            `shouldBe` [ OS1.Types.ISMAliasActionRemove
+                           { OS1.Types.ismAliasActionRemoveAlias = "log"
+                           }
+                       ]
+        other ->
+          expectationFailure ("Expected ISMActionAlias, got " <> show other)
+
+    it "encodes ISMActionAlias Nothing as {\"alias\":{}}" $
+      encode (OS1.Types.ISMActionAlias Nothing)
+        `shouldBe` encode (object ["alias" .= object []])
+
     it "encodes ISMActionDelete as {\"delete\":{}}" $
       encode OS1.Types.ISMActionDelete `shouldBe` encode (object ["delete" .= object []])
 
