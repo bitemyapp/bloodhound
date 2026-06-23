@@ -53,6 +53,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     deleteQueryRuleset,
     testQueryRuleset,
     putSearchApplication,
+    putSearchApplicationWith,
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
@@ -514,6 +515,24 @@ putSearchApplication ::
   m SearchApplicationPutResponse
 putSearchApplication appName app =
   performBHRequest $ Requests8.putSearchApplication appName app
+
+-- | 'putSearchApplicationWith' is the fully-parameterised form of
+-- 'putSearchApplication'. 'SearchApplicationPutOptions' carries the
+-- @create@ query parameter: @'Just' 'True'@ emits @?create=true@, which
+-- makes the request fail if the search application already exists.
+-- Passing 'defaultSearchApplicationPutOptions' is byte-for-byte
+-- identical to 'putSearchApplication'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-put>.
+putSearchApplicationWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  SearchApplicationPutOptions ->
+  SearchApplication ->
+  m SearchApplicationPutResponse
+putSearchApplicationWith appName opts app =
+  performBHRequest $ Requests8.putSearchApplicationWith appName opts app
 
 -- | 'getSearchApplication' fetches a search application by name via
 -- @GET \/_application\/search_application\/{name}@ (Elasticsearch 8.6+).

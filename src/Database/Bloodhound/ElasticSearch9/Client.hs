@@ -54,6 +54,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     deleteQueryRuleset,
     testQueryRuleset,
     putSearchApplication,
+    putSearchApplicationWith,
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
@@ -526,6 +527,22 @@ putSearchApplication ::
   m SearchApplicationPutResponse
 putSearchApplication appName app =
   performBHRequest $ Requests9.putSearchApplication appName app
+
+-- | 'putSearchApplicationWith' is the fully-parameterised form of
+-- 'putSearchApplication' on Elasticsearch 9. The wire format is
+-- identical to ES8. 'SearchApplicationPutOptions' carries the @create@
+-- query parameter: @'Just' 'True'@ emits @?create=true@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-put>.
+putSearchApplicationWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  SearchApplicationPutOptions ->
+  SearchApplication ->
+  m SearchApplicationPutResponse
+putSearchApplicationWith appName opts app =
+  performBHRequest $ Requests9.putSearchApplicationWith appName opts app
 
 -- | 'getSearchApplication' fetches a search application by name via
 -- @GET \/_application\/search_application\/{name}@ on Elasticsearch 9.

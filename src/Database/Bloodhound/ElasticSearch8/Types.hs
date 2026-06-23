@@ -284,6 +284,8 @@ module Database.Bloodhound.ElasticSearch8.Types
     SearchApplication (..),
     SearchApplicationInfo (..),
     SearchApplicationPutResponse (..),
+    SearchApplicationPutOptions (..),
+    defaultSearchApplicationPutOptions,
     SearchApplicationSearchParams (..),
     searchApplicationNameLens,
     searchApplicationTemplateScriptBodyLens,
@@ -302,6 +304,7 @@ module Database.Bloodhound.ElasticSearch8.Types
     searchApplicationInfoUpdatedAtMillisLens,
     searchApplicationSearchParamsParamsLens,
     searchApplicationPutResponseResultLens,
+    searchApplicationPutOptionsCreateLens,
 
     -- * Point in Time (PIT)
     ListPITsResponse (..),

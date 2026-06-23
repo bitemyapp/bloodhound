@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
@@ -26,6 +27,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteQueryRuleset,
     testQueryRuleset,
     putSearchApplication,
+    putSearchApplicationWith,
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
@@ -41,6 +43,7 @@ where
 
 import Data.Aeson (FromJSON, encode, object, (.=))
 import qualified Data.ByteString.Lazy as L
+import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
@@ -596,9 +599,34 @@ putSearchApplication ::
   SearchApplication ->
   BHRequest StatusDependant SearchApplicationPutResponse
 putSearchApplication appName app =
+  putSearchApplicationWith appName defaultSearchApplicationPutOptions app
+
+-- | 'putSearchApplicationWith' is the fully-parameterised form of
+-- 'putSearchApplication'. 'SearchApplicationPutOptions' carries the
+-- @create@ query parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-put>:
+-- passing @'Just' 'True'@ emits @?create=true@, which makes the request
+-- fail if the search application already exists. Passing
+-- 'defaultSearchApplicationPutOptions' yields a request byte-for-byte
+-- identical to 'putSearchApplication'.
+putSearchApplicationWith ::
+  SearchApplicationName ->
+  SearchApplicationPutOptions ->
+  SearchApplication ->
+  BHRequest StatusDependant SearchApplicationPutResponse
+putSearchApplicationWith appName opts app =
   put @StatusDependant endpoint (encode app)
   where
-    endpoint = mkEndpoint ["_application", "search_application", unSearchApplicationName appName]
+    endpoint =
+      mkEndpoint ["_application", "search_application", unSearchApplicationName appName]
+        `withQueries` queries
+    queries =
+      catMaybes
+        [ ("create",) . Just . boolText <$> sapoCreate opts
+        ]
+    boolText :: Bool -> Text
+    boolText True = "true"
+    boolText False = "false"
 
 -- | 'getSearchApplication' builds the 'BHRequest' for
 -- @GET \/_application\/search_application\/{name}@ (Elasticsearch 8.6+),

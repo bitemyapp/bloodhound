@@ -25,6 +25,11 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplicat
     SearchApplicationPutResponse (..),
     searchApplicationPutResponseResultLens,
 
+    -- * PUT query parameters
+    SearchApplicationPutOptions (..),
+    defaultSearchApplicationPutOptions,
+    searchApplicationPutOptionsCreateLens,
+
     -- * POST /_search request body
     SearchApplicationSearchParams (..),
 
@@ -328,6 +333,30 @@ instance FromJSON SearchApplicationPutResponse where
 searchApplicationPutResponseResultLens :: Lens' SearchApplicationPutResponse Text
 searchApplicationPutResponseResultLens =
   lens saprResult (\x y -> x {saprResult = y})
+
+-- | Optional URI query parameters for
+-- @PUT \/_application\/search_application\/{name}@.
+-- Currently carries only the @create@ flag documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-put>:
+-- when @'Just' 'True'@ the request is rejected if the search application
+-- already exists (i.e. it can only create, not replace or update).
+-- 'defaultSearchApplicationPutOptions' renders no query string, so
+-- 'putSearchApplicationWith' with it is byte-for-byte identical to
+-- 'putSearchApplication'.
+data SearchApplicationPutOptions = SearchApplicationPutOptions
+  { sapoCreate :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SearchApplicationPutOptions' with every field set to 'Nothing'.
+-- Renders no query parameters.
+defaultSearchApplicationPutOptions :: SearchApplicationPutOptions
+defaultSearchApplicationPutOptions =
+  SearchApplicationPutOptions {sapoCreate = Nothing}
+
+searchApplicationPutOptionsCreateLens :: Lens' SearchApplicationPutOptions (Maybe Bool)
+searchApplicationPutOptionsCreateLens =
+  lens sapoCreate (\x y -> x {sapoCreate = y})
 
 -- | Request body of @POST \/_application\/{name}\/_search@. The body is
 -- optional (an empty POST runs the search application's template with

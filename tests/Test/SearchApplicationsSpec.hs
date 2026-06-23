@@ -245,6 +245,36 @@ spec =
             `shouldBe` ["_application", "search_application", "my-app"]
           bhRequestBody req `shouldSatisfy` isJust
 
+        it "putSearchApplication emits no query params by default (ES8)" $ do
+          let req = RequestsES8.putSearchApplication "my-app" minimalApp
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+        it "putSearchApplicationWith default options emits no query params (ES8)" $ do
+          let req = RequestsES8.putSearchApplicationWith "my-app" Types.defaultSearchApplicationPutOptions minimalApp
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+        it "putSearchApplicationWith default opts is byte-for-byte identical to putSearchApplication (ES8)" $ do
+          let legacy = RequestsES8.putSearchApplication "my-app" minimalApp
+              withDef = RequestsES8.putSearchApplicationWith "my-app" Types.defaultSearchApplicationPutOptions minimalApp
+          getRawEndpoint (bhRequestEndpoint legacy) `shouldBe` getRawEndpoint (bhRequestEndpoint withDef)
+          getRawEndpointQueries (bhRequestEndpoint legacy) `shouldBe` getRawEndpointQueries (bhRequestEndpoint withDef)
+          bhRequestBody legacy `shouldBe` bhRequestBody withDef
+
+        it "putSearchApplicationWith emits ?create=true when sapoCreate is Just True (ES8)" $ do
+          let opts = Types.defaultSearchApplicationPutOptions {Types.sapoCreate = Just True}
+              req = RequestsES8.putSearchApplicationWith "my-app" opts minimalApp
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app"]
+          getRawEndpointQueries (bhRequestEndpoint req)
+            `shouldBe` [("create", Just "true")]
+
+        it "putSearchApplicationWith emits ?create=false when sapoCreate is Just False (ES8)" $ do
+          let opts = Types.defaultSearchApplicationPutOptions {Types.sapoCreate = Just False}
+              req = RequestsES8.putSearchApplicationWith "my-app" opts minimalApp
+          getRawEndpointQueries (bhRequestEndpoint req)
+            `shouldBe` [("create", Just "false")]
+          bhRequestBody req `shouldSatisfy` isJust
+
         it "GETs /_application/search_application/<name> with no body (ES8)" $ do
           let req = RequestsES8.getSearchApplication "my-app"
           getRawEndpoint (bhRequestEndpoint req)
@@ -284,6 +314,19 @@ spec =
           bhRequestBody putReq `shouldSatisfy` isJust
           bhRequestBody getReq `shouldSatisfy` isNothing
           bhRequestBody delReq `shouldSatisfy` isNothing
+
+        it "ES9 putSearchApplicationWith default opts emits no query params" $ do
+          let req = RequestsES9.putSearchApplicationWith "r" Types.defaultSearchApplicationPutOptions minimalApp
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+        it "ES9 putSearchApplicationWith emits ?create=true matching ES8" $ do
+          let opts = Types.defaultSearchApplicationPutOptions {Types.sapoCreate = Just True}
+              es9Req = RequestsES9.putSearchApplicationWith "r" opts minimalApp
+              es8Req = RequestsES8.putSearchApplicationWith "r" opts minimalApp
+          getRawEndpoint (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpoint (bhRequestEndpoint es8Req)
+          getRawEndpointQueries (bhRequestEndpoint es9Req)
+            `shouldBe` [("create", Just "true")]
 
       describe "live integration (requires ES8+ backend)" $
         backendSpecific [ElasticSearch8, ElasticSearch9] $ do
