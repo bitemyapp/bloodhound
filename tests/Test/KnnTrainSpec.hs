@@ -11,6 +11,28 @@ import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude
 
+-- | A representative @KnnTrainingRequest@ used by the endpoint-shape tests
+-- in both the 'trainKnnModel' and 'trainKnnModelWith' describe blocks.
+sampleReq :: KnnTrainingRequest
+sampleReq =
+  KnnTrainingRequest
+    { knnTrainingRequestIndex = [qqIndexName|train-index-name|],
+      knnTrainingRequestField = FieldName "train-field-name",
+      knnTrainingRequestDimension = 16,
+      knnTrainingRequestMethod =
+        KnnTrainingMethod
+          { knnTrainingMethodName = "ivf",
+            knnTrainingMethodEngine = KnnEngineFaiss,
+            knnTrainingMethodSpaceType = Just "l2",
+            knnTrainingMethodParameters =
+              Just (object ["nlist" .= (128 :: Int)])
+          },
+      knnTrainingRequestSpaceType = Nothing,
+      knnTrainingRequestMaxTrainingVectorCount = Nothing,
+      knnTrainingRequestSearchSize = Nothing,
+      knnTrainingRequestDescription = Just "My model"
+    }
+
 -- | A representative @method@ sub-object with full @parameters@, drawn from
 -- the OpenSearch vector-search train-model example. Only IVF-style methods
 -- (FAISS) require training; @parameters@ is deeply nested and
@@ -213,25 +235,6 @@ spec = describe "k-NN Train Model API" $ do
 
   describe "trainKnnModel endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    let sampleReq =
-          KnnTrainingRequest
-            { knnTrainingRequestIndex = [qqIndexName|train-index-name|],
-              knnTrainingRequestField = FieldName "train-field-name",
-              knnTrainingRequestDimension = 16,
-              knnTrainingRequestMethod =
-                KnnTrainingMethod
-                  { knnTrainingMethodName = "ivf",
-                    knnTrainingMethodEngine = KnnEngineFaiss,
-                    knnTrainingMethodSpaceType = Just "l2",
-                    knnTrainingMethodParameters =
-                      Just (object ["nlist" .= (128 :: Int)])
-                  },
-              knnTrainingRequestSpaceType = Nothing,
-              knnTrainingRequestMaxTrainingVectorCount = Nothing,
-              knnTrainingRequestSearchSize = Nothing,
-              knnTrainingRequestDescription = Just "My model"
-            }
-
     it "POSTs to /_plugins/_knn/models/{model_id}/_train for the given ModelId" $ do
       let req = OS3Requests.trainKnnModel (ModelId "test-model") sampleReq
       getRawEndpoint (bhRequestEndpoint req)
@@ -274,3 +277,38 @@ spec = describe "k-NN Train Model API" $ do
       encoded `shouldSatisfy` not . BS.isInfixOf "\"space_type\":null"
       encoded `shouldSatisfy` not . BS.isInfixOf "\"max_training_vector_count\":null"
       encoded `shouldSatisfy` not . BS.isInfixOf "\"search_size\":null"
+
+  describe "trainKnnModelWith endpoint shape" $ do
+    it "trainKnnModel is equivalent to trainKnnModelWith Nothing" $ do
+      let base = OS3Requests.trainKnnModel (ModelId "test-model") sampleReq
+          withNothing = OS3Requests.trainKnnModelWith Nothing (ModelId "test-model") sampleReq
+      getRawEndpoint (bhRequestEndpoint base)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withNothing)
+      getRawEndpointQueries (bhRequestEndpoint base)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint withNothing)
+      bhRequestMethod base `shouldBe` bhRequestMethod withNothing
+
+    it "trainKnnModelWith Nothing produces no query parameters" $ do
+      let req = OS3Requests.trainKnnModelWith Nothing (ModelId "test-model") sampleReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "test-model", "_train"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "trainKnnModelWith (Just node) attaches ?preference=<node_id>" $ do
+      let req = OS3Requests.trainKnnModelWith (Just (KnnNodeId "node-abc")) (ModelId "test-model") sampleReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "test-model", "_train"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("preference", Just "node-abc")]
+
+    it "trainKnnModelWith preserves the path for an opaque node id" $ do
+      let req = OS3Requests.trainKnnModelWith (Just (KnnNodeId "ZcRWj1BLTEq9OMxK3wEuwA")) (ModelId "faiss-ivf-pq_42") sampleReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "faiss-ivf-pq_42", "_train"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("preference", Just "ZcRWj1BLTEq9OMxK3wEuwA")]
+
+    it "trainKnnModelWith uses the POST method and attaches a JSON body" $ do
+      let req = OS3Requests.trainKnnModelWith (Just (KnnNodeId "node-1")) (ModelId "test-model") sampleReq
+      bhRequestMethod req `shouldBe` "POST"
+      bhRequestBody req `shouldSatisfy` isJust

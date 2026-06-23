@@ -21,6 +21,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     clearKnnCache,
     getKnnModel,
     trainKnnModel,
+    trainKnnModelWith,
     deleteKnnModel,
     getMLStats,
     getModel,
@@ -415,17 +416,39 @@ getKnnModel modelId =
 -- 'getKnnModel' to observe the transition to @created@ (success) or
 -- @failed@ (with the @error@ field populated).
 --
+-- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
+--
 -- For more information see
 -- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
 trainKnnModel ::
   ModelId ->
   KnnTrainingRequest ->
   BHRequest StatusDependant (ParsedEsResponse KnnTrainResponse)
-trainKnnModel modelId req =
+trainKnnModel = trainKnnModelWith Nothing
+
+-- | 'trainKnnModelWith' extends 'trainKnnModel' with an optional
+-- @?preference@ query parameter. Supplying 'Just' a 'KnnNodeId' pins the
+-- asynchronous training task to the specified data node (the documented
+-- @node_id@ query parameter, sent on the wire as @?preference={node_id}@);
+-- 'Nothing' lets OpenSearch choose the training node. The pinned node must
+-- already host a shard of the training index, otherwise OpenSearch rejects
+-- the request.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+trainKnnModelWith ::
+  Maybe KnnNodeId ->
+  ModelId ->
+  KnnTrainingRequest ->
+  BHRequest StatusDependant (ParsedEsResponse KnnTrainResponse)
+trainKnnModelWith mNodeId modelId req =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode req)
   where
-    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId, "_train"]
+    baseEndpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId, "_train"]
+    endpoint = case mNodeId of
+      Nothing -> baseEndpoint
+      Just nodeId -> withQueries baseEndpoint [("preference", Just (unKnnNodeId nodeId))]
 
 -- | 'deleteKnnModel' calls the k-NN plugin Delete Model API
 -- (@DELETE /_plugins/_knn/models/{model_id}@). Removes a trained model

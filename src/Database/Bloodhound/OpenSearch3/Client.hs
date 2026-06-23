@@ -21,6 +21,7 @@ module Database.Bloodhound.OpenSearch3.Client
     clearKnnCache,
     getKnnModel,
     trainKnnModel,
+    trainKnnModelWith,
     deleteKnnModel,
     getMLStats,
     getModel,
@@ -410,6 +411,8 @@ getKnnModel modelId = performBHRequest $ Requests.getKnnModel modelId
 -- 'knnModelState' transition from @training@ to @created@ (success) or
 -- @failed@ (consult 'knnModelError' for the cause).
 --
+-- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
+--
 -- For more information see
 -- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
 trainKnnModel ::
@@ -417,7 +420,26 @@ trainKnnModel ::
   ModelId ->
   KnnTrainingRequest ->
   m (ParsedEsResponse KnnTrainResponse)
-trainKnnModel modelId req = performBHRequest $ Requests.trainKnnModel modelId req
+trainKnnModel = trainKnnModelWith Nothing
+
+-- | 'trainKnnModelWith' extends 'trainKnnModel' with an optional
+-- @?preference@ query parameter. Supplying 'Just' a 'KnnNodeId' pins the
+-- asynchronous training task to the specified data node (the documented
+-- @node_id@ query parameter, sent on the wire as @?preference={node_id}@);
+-- 'Nothing' lets OpenSearch choose the training node. The pinned node must
+-- already host a shard of the training index, otherwise OpenSearch rejects
+-- the request.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+trainKnnModelWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe KnnNodeId ->
+  ModelId ->
+  KnnTrainingRequest ->
+  m (ParsedEsResponse KnnTrainResponse)
+trainKnnModelWith mNodeId modelId req =
+  performBHRequest $ Requests.trainKnnModelWith mNodeId modelId req
 
 -- | 'deleteKnnModel' removes a trained k-NN model by its 'ModelId'.
 -- Maps to @DELETE /_plugins/_knn/models/{model_id}@ and returns a
