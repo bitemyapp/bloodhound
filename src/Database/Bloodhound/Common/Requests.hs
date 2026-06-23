@@ -196,6 +196,7 @@ module Database.Bloodhound.Common.Requests
     rethrottleDeleteByQuery,
     getDocumentOptionsParams,
     getDocumentSourceOptionsParams,
+    multiGetOptionsParams,
     deleteDocumentOptionsParams,
     documentExistsOptionsParams,
     documentSourceExistsParams,
@@ -3863,41 +3864,41 @@ getDocuments ::
   IndexName ->
   [DocId] ->
   BHRequest StatusIndependant (MultiGetResponse a)
-getDocuments = getDocumentsWith defaultGetDocumentOptions
+getDocuments = getDocumentsWith defaultMultiGetOptions
 
--- | Like 'getDocuments' but accepts 'GetDocumentOptions' applied at the
+-- | Like 'getDocuments' but accepts 'MultiGetOptions' applied at the
 -- URI level to every requested document. For per-document source
 -- filtering, build the 'MultiGet' body directly (with
 -- 'multiGetDocSource'\/'multiGetDocStoredFields' on each 'MultiGetDoc')
 -- and use 'getDocumentsMultiWith'.
 getDocumentsWith ::
   (FromJSON a) =>
-  GetDocumentOptions ->
+  MultiGetOptions ->
   IndexName ->
   [DocId] ->
   BHRequest StatusIndependant (MultiGetResponse a)
 getDocumentsWith opts indexName docIds =
   post endpoint (encode body)
   where
-    endpoint = [unIndexName indexName, "_mget"] `withQueries` getDocumentOptionsParams opts
+    endpoint = [unIndexName indexName, "_mget"] `withQueries` multiGetOptionsParams opts
     body = MultiGet $ map mkMultiGetDoc docIds
 
 getDocumentsMulti ::
   (FromJSON a) =>
   MultiGet ->
   BHRequest StatusIndependant (MultiGetResponse a)
-getDocumentsMulti = getDocumentsMultiWith defaultGetDocumentOptions
+getDocumentsMulti = getDocumentsMultiWith defaultMultiGetOptions
 
--- | Like 'getDocumentsMulti' but accepts 'GetDocumentOptions' applied at
+-- | Like 'getDocumentsMulti' but accepts 'MultiGetOptions' applied at
 -- the URI level. Per-document @_source@\/@stored_fields@ filtering is
 -- carried by the 'MultiGetDoc' records inside the 'MultiGet' body.
 getDocumentsMultiWith ::
   (FromJSON a) =>
-  GetDocumentOptions ->
+  MultiGetOptions ->
   MultiGet ->
   BHRequest StatusIndependant (MultiGetResponse a)
 getDocumentsMultiWith opts body =
-  post (["_mget"] `withQueries` getDocumentOptionsParams opts) (encode body)
+  post (["_mget"] `withQueries` multiGetOptionsParams opts) (encode body)
 
 -- | 'getTermVectors' returns information and statistics about terms
 -- in the fields of a particular document. Maps to

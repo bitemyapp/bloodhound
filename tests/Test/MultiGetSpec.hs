@@ -80,11 +80,11 @@ spec =
               liftIO $ getSource firstDoc `shouldBe` Nothing
               liftIO $ getSource secondDoc `shouldBe` Just otherTweet
 
-      it "getDocumentsMultiWith applies GetDocumentOptions at URI level" $
+      it "getDocumentsMultiWith applies MultiGetOptions at URI level" $
         withTestEnv $ do
           _ <- insertData
           _ <- insertOther
-          let opts = defaultGetDocumentOptions {gdoSource = Just False}
+          let opts = defaultMultiGetOptions {mgoSource = Just False}
               doc i = (mkMultiGetDoc (DocId i)) {multiGetDocIndex = Just testIndex}
               body = MultiGet (map doc ["1", "2"])
           result <- tryPerformBHRequest $ getDocumentsMultiWith @Tweet opts body
@@ -97,11 +97,11 @@ spec =
               -- carry a source.
               liftIO $ all (isNothing . getSource) docs `shouldBe` True
 
-      it "getDocumentsWith applies GetDocumentOptions at URI level" $
+      it "getDocumentsWith applies MultiGetOptions at URI level" $
         withTestEnv $ do
           _ <- insertData
           _ <- insertOther
-          let opts = defaultGetDocumentOptions {gdoSourceIncludes = Just "user"}
+          let opts = defaultMultiGetOptions {mgoSourceIncludes = Just "user"}
           -- Parse as Value so we can inspect the partial source without
           -- requiring every Tweet field to be present.
           result <- tryPerformBHRequest $ getDocumentsWith @Value opts testIndex [DocId "1", DocId "2"]

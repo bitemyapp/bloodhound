@@ -249,6 +249,7 @@ test-suite bloodhound-tests
       Test.MLStatsSpec
       Test.MLModelSpec
       Test.MigrationSpec
+      Test.MultiGetOptionsSpec
       Test.MultiGetSpec
       Test.MultiSearchSpec
       Test.MultiSearchTemplateSpec

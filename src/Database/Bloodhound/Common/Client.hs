@@ -253,6 +253,8 @@ module Database.Bloodhound.Common.Client
     defaultGetDocumentOptions,
     GetDocumentSourceOptions (..),
     defaultGetDocumentSourceOptions,
+    MultiGetOptions (..),
+    defaultMultiGetOptions,
     DeleteDocumentOptions (..),
     defaultDeleteDocumentOptions,
     DocumentExistsOptions (..),
@@ -2313,12 +2315,12 @@ getDocuments ::
   m (MultiGetResponse a)
 getDocuments indexName docIds = performBHRequest $ Requests.getDocuments indexName docIds
 
--- | Like 'getDocuments' but accepts 'GetDocumentOptions' applied at the
+-- | Like 'getDocuments' but accepts 'MultiGetOptions' applied at the
 -- URI level.
 getDocumentsWith ::
   forall a m.
   (MonadBH m, FromJSON a) =>
-  GetDocumentOptions ->
+  MultiGetOptions ->
   IndexName ->
   [DocId] ->
   m (MultiGetResponse a)
@@ -2330,12 +2332,12 @@ getDocumentsMulti ::
   m (MultiGetResponse a)
 getDocumentsMulti body = performBHRequest $ Requests.getDocumentsMulti body
 
--- | Like 'getDocumentsMulti' but accepts 'GetDocumentOptions' applied at
+-- | Like 'getDocumentsMulti' but accepts 'MultiGetOptions' applied at
 -- the URI level. Per-document filtering is carried by the 'MultiGet' body.
 getDocumentsMultiWith ::
   forall a m.
   (MonadBH m, FromJSON a) =>
-  GetDocumentOptions ->
+  MultiGetOptions ->
   MultiGet ->
   m (MultiGetResponse a)
 getDocumentsMultiWith opts body = performBHRequest $ Requests.getDocumentsMultiWith opts body
