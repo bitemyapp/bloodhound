@@ -41,11 +41,11 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
     ruleTypeLens,
     ruleCriteriaLens,
     ruleActionsLens,
+    rulePriorityLens,
     pinnedDocIndexLens,
     pinnedDocIdLens,
     pinnedActionsDocsLens,
     pinnedActionsIdsLens,
-    pinnedActionsOrganicLens,
     queryRulesetInfoIdLens,
     queryRulesetInfoRulesLens,
     queryRulesetPutResponseResultLens,
@@ -112,8 +112,7 @@ queryRulesetRulesLens = lens qrRules (\x y -> x {qrRules = y})
 -- | The @type@ discriminant of a rule.
 --
 -- @pinned@: promote documents to the top of the result list (the
--- @docs@ action) and optionally exclude others from the organic
--- results (the @organic@ action).
+-- @docs@ and @ids@ actions).
 --
 -- @exclude@: exclude documents from the result list entirely
 -- (Elasticsearch 8.10+).
@@ -144,22 +143,31 @@ instance FromJSON RuleType where
   parseJSON = withText "RuleType" (pure . ruleTypeFromText)
 
 -- | A single rule within a 'QueryRuleset'.
+--
+-- 'rPriority' is the optional @priority@ field: when two rules both
+-- match, the lower-priority rule wins. It is omitted from the wire when
+-- 'Nothing' and decodes to 'Nothing' when the server omits it (older
+-- ES versions).
 data Rule = Rule
   { rRuleId :: RuleId,
     rType :: RuleType,
     rCriteria :: [Criterion],
-    rActions :: PinnedActions
+    rActions :: PinnedActions,
+    rPriority :: Maybe Int
   }
   deriving stock (Eq, Show)
 
 instance ToJSON Rule where
   toJSON Rule {..} =
-    object
+    object $
       [ "rule_id" .= rRuleId,
         "type" .= rType,
         "criteria" .= rCriteria,
         "actions" .= rActions
       ]
+        ++ [ "priority" .= p
+             | Just p <- [rPriority]
+           ]
 
 instance FromJSON Rule where
   parseJSON = withObject "Rule" $ \o ->
@@ -168,6 +176,7 @@ instance FromJSON Rule where
       <*> o .: "type"
       <*> o .: "criteria"
       <*> o .: "actions"
+      <*> o .:? "priority"
 
 ruleRuleIdLens :: Lens' Rule RuleId
 ruleRuleIdLens = lens rRuleId (\x y -> x {rRuleId = y})
@@ -181,17 +190,23 @@ ruleCriteriaLens = lens rCriteria (\x y -> x {rCriteria = y})
 ruleActionsLens :: Lens' Rule PinnedActions
 ruleActionsLens = lens rActions (\x y -> x {rActions = y})
 
+rulePriorityLens :: Lens' Rule (Maybe Int)
+rulePriorityLens = lens rPriority (\x y -> x {rPriority = y})
+
 -- | One entry in a rule's @criteria@ list. A rule matches when /all/
 -- of its criteria match the search request context.
 --
 -- The Elasticsearch wire shape is
 -- @{"type": <tag>, "metadata": <context_key>, "values": [...]}@, with
--- @always@ as the only variant that omits @metadata@ and @values@.
--- Each typed variant below maps directly to one @type@ tag; the
--- 'GenericCriterion' escape hatch preserves any future criterion
--- shape this binding does not yet model.
+-- @always@ and @global@ as the only variants that omit @metadata@ and
+-- @values@. (@global@ is the GA name for @always@; it is kept as a
+-- distinct constructor so that round-tripping preserves the exact tag
+-- the server sent.) Each typed variant below maps directly to one
+-- @type@ tag; the 'GenericCriterion' escape hatch preserves any future
+-- criterion shape this binding does not yet model.
 data Criterion
   = AlwaysCriterion
+  | GlobalCriterion
   | ExactCriterion Text (NonEmpty Value)
   | FuzzyCriterion Text (NonEmpty Value)
   | ContainsCriterion Text (NonEmpty Value)
@@ -208,6 +223,8 @@ instance ToJSON Criterion where
   toJSON = \case
     AlwaysCriterion ->
       object ["type" .= ("always" :: Text)]
+    GlobalCriterion ->
+      object ["type" .= ("global" :: Text)]
     ExactCriterion md vals ->
       criterionObject "exact" md (toList vals)
     FuzzyCriterion md vals ->
@@ -241,6 +258,7 @@ instance FromJSON Criterion where
     ty <- typeName o
     case ty of
       "always" -> pure AlwaysCriterion
+      "global" -> pure GlobalCriterion
       "exact" -> ExactCriterion <$> o .: "metadata" <*> valuesNE o
       "fuzzy" -> FuzzyCriterion <$> o .: "metadata" <*> valuesNE o
       "contains" -> ContainsCriterion <$> o .: "metadata" <*> valuesNE o
@@ -296,13 +314,10 @@ pinnedDocIdLens = lens pdId (\x y -> x {pdId = y})
 
 -- | @actions@ payload of a rule. Exactly one of @docs@ or @ids@
 -- should be non-empty for a valid rule (Elasticsearch validates this
--- server-side). The @organic@ list — only meaningful for
--- 'PinnedRuleType' — is the list of documents to exclude from the
--- organic results (they appear /only/ if pinned).
+-- server-side).
 data PinnedActions = PinnedActions
   { paDocs :: [PinnedDoc],
-    paIds :: [Text],
-    paOrganic :: Maybe [PinnedDoc]
+    paIds :: [Text]
   }
   deriving stock (Eq, Show)
 
@@ -310,8 +325,7 @@ instance ToJSON PinnedActions where
   toJSON PinnedActions {..} =
     omitNulls
       [ "docs" .= paDocs,
-        "ids" .= paIds,
-        "organic" .= paOrganic
+        "ids" .= paIds
       ]
 
 instance FromJSON PinnedActions where
@@ -319,16 +333,12 @@ instance FromJSON PinnedActions where
     PinnedActions
       <$> o .:? "docs" .!= []
       <*> o .:? "ids" .!= []
-      <*> o .:? "organic"
 
 pinnedActionsDocsLens :: Lens' PinnedActions [PinnedDoc]
 pinnedActionsDocsLens = lens paDocs (\x y -> x {paDocs = y})
 
 pinnedActionsIdsLens :: Lens' PinnedActions [Text]
 pinnedActionsIdsLens = lens paIds (\x y -> x {paIds = y})
-
-pinnedActionsOrganicLens :: Lens' PinnedActions (Maybe [PinnedDoc])
-pinnedActionsOrganicLens = lens paOrganic (\x y -> x {paOrganic = y})
 
 -- | Wrapper returned by @GET \/_query_rules\/{ruleset_id}@. The
 -- Elasticsearch response shape is the flat object

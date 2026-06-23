@@ -72,6 +72,15 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
       encode Types.AlwaysCriterion `shouldBe` "{\"type\":\"always\"}"
       decode (encode Types.AlwaysCriterion) `shouldBe` Just Types.AlwaysCriterion
 
+    it "encodes GlobalCriterion with no metadata/values" $ do
+      encode Types.GlobalCriterion `shouldBe` "{\"type\":\"global\"}"
+      decode (encode Types.GlobalCriterion) `shouldBe` Just Types.GlobalCriterion
+
+    it "parses \"global\" as GlobalCriterion (distinct from always)" $ do
+      let raw = LBS.pack "{\"type\":\"global\"}"
+      decode raw `shouldBe` Just Types.GlobalCriterion
+      encode Types.GlobalCriterion `shouldNotBe` encode Types.AlwaysCriterion
+
     it "encodes ExactCriterion with metadata + values array" $ do
       let c = Types.ExactCriterion "user_country" (String "FR" :| [])
       encode c
@@ -163,31 +172,26 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
       decode (encode d) `shouldBe` Just d
 
   describe "PinnedActions JSON" $ do
-    it "omits docs/ids/organic when not set" $ do
-      let pa = Types.PinnedActions [] [] Nothing
+    it "omits docs/ids when not set" $ do
+      let pa = Types.PinnedActions [] []
       encode pa `shouldBe` "{}"
 
     it "emits docs when set" $ do
-      let pa = Types.PinnedActions [Types.PinnedDoc Nothing "a"] [] Nothing
+      let pa = Types.PinnedActions [Types.PinnedDoc Nothing "a"] []
       let json = encode pa
       json `shouldSatisfy` hasKey "docs"
       json `shouldNotSatisfy` hasKey "ids"
       json `shouldNotSatisfy` hasKey "organic"
 
     it "emits ids when set" $ do
-      let pa = Types.PinnedActions [] ["a", "b"] Nothing
+      let pa = Types.PinnedActions [] ["a", "b"]
       let json = encode pa
       json `shouldSatisfy` hasKey "ids"
       json `shouldNotSatisfy` hasKey "docs"
 
-    it "emits organic when set" $ do
-      let pa =
-            Types.PinnedActions
-              [Types.PinnedDoc (Just "idx") "a"]
-              []
-              (Just [Types.PinnedDoc Nothing "b"])
-      let json = encode pa
-      json `shouldSatisfy` hasKey "organic"
+    it "never emits organic (field removed)" $ do
+      let pa = Types.PinnedActions [Types.PinnedDoc (Just "idx") "a"] []
+      encode pa `shouldNotSatisfy` hasKey "organic"
 
     it "decodes a missing docs/ids as empty lists" $ do
       let raw = LBS.pack "{}"
@@ -195,8 +199,14 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
         Just pa -> do
           Types.paDocs pa `shouldBe` []
           Types.paIds pa `shouldBe` []
-          Types.paOrganic pa `shouldBe` Nothing
         Nothing -> expectationFailure "failed to decode empty PinnedActions"
+
+    it "tolerates a stray organic key from an old server response" $ do
+      let raw = LBS.pack "{\"organic\":[{\"_id\":\"x\"}],\"ids\":[\"a\"]}"
+      case decode raw :: Maybe Types.PinnedActions of
+        Just pa -> Types.paIds pa `shouldBe` ["a"]
+        Nothing ->
+          expectationFailure "stray organic key should be ignored, not rejected"
 
   describe "Rule JSON" $ do
     it "round-trips a fully-populated pinned rule" $ do
@@ -213,8 +223,8 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                 Types.rActions =
                   Types.PinnedActions
                     [Types.PinnedDoc (Just "movies") "tt0114709"]
-                    []
-                    (Just [Types.PinnedDoc Nothing "tt0076759"])
+                    [],
+                Types.rPriority = Nothing
               }
       decode (encode rule) `shouldBe` Just rule
 
@@ -225,7 +235,8 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                 Types.rType = Types.ExcludeRuleType,
                 Types.rCriteria =
                   [Types.GreaterThanCriterion "age" (Number 65)],
-                Types.rActions = Types.PinnedActions [] ["1", "2"] Nothing
+                Types.rActions = Types.PinnedActions [] ["1", "2"],
+                Types.rPriority = Nothing
               }
       decode (encode rule) `shouldBe` Just rule
 
@@ -236,13 +247,48 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                 Types.rType = Types.PinnedRuleType,
                 Types.rCriteria = [Types.AlwaysCriterion],
                 Types.rActions =
-                  Types.PinnedActions [Types.PinnedDoc Nothing "x"] [] Nothing
+                  Types.PinnedActions [Types.PinnedDoc Nothing "x"] [],
+                Types.rPriority = Nothing
               }
       let json = encode rule
       json `shouldSatisfy` hasKey "rule_id"
       json `shouldSatisfy` hasKey "type"
       json `shouldSatisfy` hasKey "criteria"
       json `shouldSatisfy` hasKey "actions"
+
+    it "omits priority when it is Nothing" $ do
+      let rule =
+            Types.Rule
+              { Types.rRuleId = "r1",
+                Types.rType = Types.PinnedRuleType,
+                Types.rCriteria = [Types.AlwaysCriterion],
+                Types.rActions = Types.PinnedActions [] ["1"],
+                Types.rPriority = Nothing
+              }
+      encode rule `shouldNotSatisfy` hasKey "priority"
+
+    it "emits priority as a number when set" $ do
+      let rule =
+            Types.Rule
+              { Types.rRuleId = "r1",
+                Types.rType = Types.PinnedRuleType,
+                Types.rCriteria = [Types.GlobalCriterion],
+                Types.rActions = Types.PinnedActions [] ["1"],
+                Types.rPriority = Just 5
+              }
+      let json = encode rule
+      json `shouldSatisfy` hasKey "priority"
+      case decode json :: Maybe Types.Rule of
+        Just r -> Types.rPriority r `shouldBe` Just 5
+        Nothing -> expectationFailure "failed to round-trip rule with priority"
+
+    it "decodes a rule without priority as Nothing (backward compatible)" $ do
+      let raw =
+            LBS.pack
+              "{\"rule_id\":\"r1\",\"type\":\"pinned\",\"criteria\":[{\"type\":\"always\"}],\"actions\":{\"ids\":[\"1\"]}}"
+      case decode raw :: Maybe Types.Rule of
+        Just r -> Types.rPriority r `shouldBe` Nothing
+        Nothing -> expectationFailure "failed to decode rule without priority"
 
   describe "QueryRuleset JSON" $ do
     it "round-trips an empty ruleset" $ do
@@ -261,8 +307,8 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                     Types.rActions =
                       Types.PinnedActions
                         [Types.PinnedDoc (Just "i") "1"]
-                        []
-                        Nothing
+                        [],
+                    Types.rPriority = Nothing
                   }
               ]
       decode (encode rs) `shouldBe` Just rs
@@ -297,8 +343,8 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                         Types.rActions =
                           Types.PinnedActions
                             [Types.PinnedDoc Nothing "1"]
-                            []
-                            Nothing
+                            [],
+                        Types.rPriority = Nothing
                       }
                   ]
               }
@@ -501,8 +547,8 @@ spec = describe "Query Rules API (PUT/GET/DELETE/TEST /_query_rules/{ruleset_id}
                                 (Just "bloodhound-tests-twitter-1")
                                 "1"
                             ]
-                            []
-                            Nothing
+                            [],
+                        Types.rPriority = Nothing
                       }
                   ]
               rid = Types.RulesetId "bloodhound-test-query-rules"
