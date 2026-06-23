@@ -711,12 +711,16 @@ instance ToJSON ISMForceMergeConfig where
       ]
 
 -- | Config for 'ISMActionAllocation'. Each of @require@, @include@, @exclude@
--- maps allocation attribute names to (comma-separated) values.
+-- maps allocation attribute names to (comma-separated) values. @wait_for@
+-- gates whether the policy blocks until the reallocation completes
+-- (<https://github.com/opensearch-project/index-management/blob/main/src/main/kotlin/org/opensearch/indexmanagement/indexstatemanagement/action/AllocationAction.kt AllocationAction>:
+-- @val waitFor: Boolean = false@).
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#allocation>
 data ISMAllocationConfig = ISMAllocationConfig
   { ismAllocationConfigRequire :: Maybe (Map.Map Text Text),
     ismAllocationConfigInclude :: Maybe (Map.Map Text Text),
-    ismAllocationConfigExclude :: Maybe (Map.Map Text Text)
+    ismAllocationConfigExclude :: Maybe (Map.Map Text Text),
+    ismAllocationConfigWaitFor :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -725,6 +729,7 @@ instance FromJSON ISMAllocationConfig where
     ismAllocationConfigRequire <- v .:? "require"
     ismAllocationConfigInclude <- v .:? "include"
     ismAllocationConfigExclude <- v .:? "exclude"
+    ismAllocationConfigWaitFor <- v .:? "wait_for"
     return ISMAllocationConfig {..}
 
 instance ToJSON ISMAllocationConfig where
@@ -732,7 +737,8 @@ instance ToJSON ISMAllocationConfig where
     omitNulls
       [ "require" .= ismAllocationConfigRequire,
         "include" .= ismAllocationConfigInclude,
-        "exclude" .= ismAllocationConfigExclude
+        "exclude" .= ismAllocationConfigExclude,
+        "wait_for" .= ismAllocationConfigWaitFor
       ]
 
 -- | One entry in the @failed_indices@ array of an 'ISMUpdatedIndicesResponse'.

@@ -344,8 +344,9 @@ spec = do
   -- ========================================================================
   -- Typed schema: ISMPolicyBody, ISMState, ISMAction, ISMTransition,
   -- ISMCondition. Pure JSON round-trip and rejection tests for the typed
-  -- shapes added in bloodhound-04f.6.1.1. Only OS1 is exercised because the
-  -- OS2/OS3 ISM modules are byte-identical mirrors (the build verifies them).
+  -- shapes added in bloodhound-04f.6.1.1. Almost all cases exercise OS1 only
+  -- because the OS2/OS3 ISM modules are byte-identical mirrors (the build
+  -- verifies them); the allocation decode is spot-checked on OS3 as well.
   -- ========================================================================
 
   describe "ISM typed schema: ISMPolicyBody" $ do
@@ -502,6 +503,16 @@ spec = do
         OS1.Types.ISMActionAllocation (Just cfg) -> do
           OS1.Types.ismAllocationConfigWaitFor cfg `shouldBe` Just False
           OS1.Types.ismAllocationConfigRequire cfg
+            `shouldBe` Just (Map.fromList [("box_type", "hot")])
+        other -> expectationFailure ("Expected ISMActionAllocation, got " <> show other)
+
+    it "OS3 decodes an allocation action payload straight from OpenSearch" $ do
+      let body = LBS.pack "{\"allocation\":{\"require\":{\"box_type\":\"hot\"},\"wait_for\":false}}"
+      let Just (a :: OS3.Types.ISMAction) = decode body
+      case a of
+        OS3.Types.ISMActionAllocation (Just cfg) -> do
+          OS3.Types.ismAllocationConfigWaitFor cfg `shouldBe` Just False
+          OS3.Types.ismAllocationConfigRequire cfg
             `shouldBe` Just (Map.fromList [("box_type", "hot")])
         other -> expectationFailure ("Expected ISMActionAllocation, got " <> show other)
 
