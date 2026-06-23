@@ -443,6 +443,84 @@ spec = do
               )
       decode (encode a) `shouldBe` Just a
 
+    it "OS2 round-trips rollover action with copy_alias" $ do
+      let a =
+            OS2.Types.ISMActionRollover
+              ( Just
+                  ( OS2.Types.ISMRolloverConfig
+                      { OS2.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS2.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS2.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS2.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS2.Types.ismRolloverConfigCopyAlias = Just True
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS2 decodes rollover action with copy_alias from OpenSearch" $ do
+      let body = LBS.pack "{\"rollover\":{\"min_size\":\"1gb\",\"copy_alias\":true}}"
+      let Just (a :: OS2.Types.ISMAction) = decode body
+      case a of
+        OS2.Types.ISMActionRollover (Just cfg) -> do
+          OS2.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "1gb"
+          OS2.Types.ismRolloverConfigCopyAlias cfg `shouldBe` Just True
+        other -> expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
+    it "OS2 encodes copy_alias as a top-level rollover key" $ do
+      let a =
+            OS2.Types.ISMActionRollover
+              ( Just
+                  ( OS2.Types.ISMRolloverConfig
+                      { OS2.Types.ismRolloverConfigMinSize = Nothing,
+                        OS2.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS2.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS2.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS2.Types.ismRolloverConfigCopyAlias = Just True
+                      }
+                  )
+              )
+      encode a `shouldBe` encode (object ["rollover" .= object ["copy_alias" .= Bool True]])
+
+    it "OS3 round-trips rollover action with copy_alias" $ do
+      let a =
+            OS3.Types.ISMActionRollover
+              ( Just
+                  ( OS3.Types.ISMRolloverConfig
+                      { OS3.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS3.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS3.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS3.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS3.Types.ismRolloverConfigCopyAlias = Just True
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS3 decodes rollover action with copy_alias from OpenSearch" $ do
+      let body = LBS.pack "{\"rollover\":{\"min_size\":\"1gb\",\"copy_alias\":true}}"
+      let Just (a :: OS3.Types.ISMAction) = decode body
+      case a of
+        OS3.Types.ISMActionRollover (Just cfg) -> do
+          OS3.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "1gb"
+          OS3.Types.ismRolloverConfigCopyAlias cfg `shouldBe` Just True
+        other -> expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
+    it "OS2 round-trips rollover with copy_alias = Just False (not omitted)" $ do
+      let a =
+            OS2.Types.ISMActionRollover
+              ( Just
+                  ( OS2.Types.ISMRolloverConfig
+                      { OS2.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS2.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS2.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS2.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS2.Types.ismRolloverConfigCopyAlias = Just False
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
     it "round-trips force_merge action with typed config" $ do
       let a =
             OS1.Types.ISMActionForceMerge

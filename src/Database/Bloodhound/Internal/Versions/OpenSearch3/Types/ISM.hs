@@ -679,7 +679,8 @@ data ISMRolloverConfig = ISMRolloverConfig
   { ismRolloverConfigMinSize :: Maybe Text,
     ismRolloverConfigMinDocCount :: Maybe Int,
     ismRolloverConfigMinIndexAge :: Maybe Text,
-    ismRolloverConfigMinPrimaryShardSize :: Maybe Text
+    ismRolloverConfigMinPrimaryShardSize :: Maybe Text,
+    ismRolloverConfigCopyAlias :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -689,6 +690,7 @@ instance FromJSON ISMRolloverConfig where
     ismRolloverConfigMinDocCount <- v .:? "min_doc_count"
     ismRolloverConfigMinIndexAge <- v .:? "min_index_age"
     ismRolloverConfigMinPrimaryShardSize <- v .:? "min_primary_shard_size"
+    ismRolloverConfigCopyAlias <- v .:? "copy_alias"
     return ISMRolloverConfig {..}
 
 instance ToJSON ISMRolloverConfig where
@@ -697,7 +699,8 @@ instance ToJSON ISMRolloverConfig where
       [ "min_size" .= ismRolloverConfigMinSize,
         "min_doc_count" .= ismRolloverConfigMinDocCount,
         "min_index_age" .= ismRolloverConfigMinIndexAge,
-        "min_primary_shard_size" .= ismRolloverConfigMinPrimaryShardSize
+        "min_primary_shard_size" .= ismRolloverConfigMinPrimaryShardSize,
+        "copy_alias" .= ismRolloverConfigCopyAlias
       ]
 
 -- | Config for 'ISMActionForceMerge'.
