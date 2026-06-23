@@ -533,6 +533,272 @@ spec = describe "Alerting monitor CRUD API" $ do
           ]
 
   -- =========================================================== --
+  -- updateMonitorWith: optimistic-concurrency query params.       --
+  -- =========================================================== --
+  describe "updateMonitorWith endpoint shape (OpenSearch 3)" $ do
+    it "emits if_seq_no and if_primary_term query params when Just" $ do
+      let req = OS3Requests.updateMonitorWith (OS3A.MonitorId "mid") os3SampleMonitor (Just (3, 2))
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "mid"]
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("if_primary_term", Just "2"), ("if_seq_no", Just "3")]
+
+    it "omits query params when Nothing" $ do
+      let req = OS3Requests.updateMonitorWith (OS3A.MonitorId "mid") os3SampleMonitor Nothing
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "updateMonitor is the Nothing special-case (delegation regression)" $ do
+      let req = OS3Requests.updateMonitor (OS3A.MonitorId "mid") os3SampleMonitor
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestMethod req `shouldBe` "PUT"
+
+  -- =========================================================== --
+  -- searchMonitors / executeMonitor endpoint shape.               --
+  -- =========================================================== --
+  describe "searchMonitors endpoint shape (OpenSearch 3)" $ do
+    it "POSTs to /_plugins/_alerting/monitors/_search with {} body when Nothing" $ do
+      let req = OS3Requests.searchMonitors Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let Just body = bhRequestBody req
+      body `shouldBe` "{}"
+
+    it "forwards the encoded MonitorsSearchQuery body when Just" $ do
+      let q = OS3A.defaultMonitorsSearchQuery {OS3A.monitorsSearchQuerySize = Just 5}
+      let req = OS3Requests.searchMonitors (Just q)
+      bhRequestMethod req `shouldBe` "POST"
+      let Just body = bhRequestBody req
+      body `shouldBe` encode q
+
+  describe "executeMonitor endpoint shape (OpenSearch 3)" $ do
+    it "POSTs to /_plugins/_alerting/monitors/{id}/_execute with {} body when Nothing" $ do
+      let req = OS3Requests.executeMonitor (OS3A.MonitorId "my-monitor-id") Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "my-monitor-id", "_execute"]
+      let Just body = bhRequestBody req
+      body `shouldBe` "{}"
+
+    it "keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.executeMonitor (OS3A.MonitorId "my-monitor_42") Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "my-monitor_42", "_execute"]
+
+    it "forwards the dryrun body when Just" $ do
+      let r = OS3A.defaultExecuteMonitorRequest {OS3A.executeMonitorRequestDryrun = Just True}
+      let req = OS3Requests.executeMonitor (OS3A.MonitorId "mid") (Just r)
+      let Just body = bhRequestBody req
+      body `shouldBe` encode r
+
+  -- =========================================================== --
+  -- Destination lifecycle (create/update/delete) endpoint shape.  --
+  -- =========================================================== --
+  describe "destination lifecycle endpoint shape (OpenSearch 3)" $ do
+    it "createDestination POSTs to /_plugins/_alerting/destinations with the encoded body" $ do
+      let req = OS3Requests.createDestination os3SampleSlackDestination
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "updateDestination PUTs /_plugins/_alerting/destinations/{id} with the encoded body" $ do
+      let req = OS3Requests.updateDestination (OS3A.DestinationId "dest-1") os3SampleSlackDestination
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "dest-1"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "deleteDestination DELETEs /_plugins/_alerting/destinations/{id} with no body" $ do
+      let req = OS3Requests.deleteDestination (OS3A.DestinationId "dest-1")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "dest-1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+  -- =========================================================== --
+  -- Cross-backend parity for the new endpoints (OS1=OS2=OS3).     --
+  -- =========================================================== --
+  describe "cross-backend parity (new endpoints)" $ do
+    let mid1 = OS1A.MonitorId "shared-id"
+        mid2 = OS2A.MonitorId "shared-id"
+        mid3 = OS3A.MonitorId "shared-id"
+        did1 = OS1A.DestinationId "shared-dest"
+        did2 = OS2A.DestinationId "shared-dest"
+        did3 = OS3A.DestinationId "shared-dest"
+
+    it "searchMonitors: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchMonitors Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchMonitors Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchMonitors Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchMonitors Nothing))
+      bhRequestMethod (OS1Requests.searchMonitors Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.searchMonitors Nothing)
+
+    it "executeMonitor: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.executeMonitor mid1 Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.executeMonitor mid2 Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.executeMonitor mid2 Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.executeMonitor mid3 Nothing))
+      bhRequestMethod (OS1Requests.executeMonitor mid1 Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.executeMonitor mid3 Nothing)
+
+    it "deleteDestination: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteDestination did1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteDestination did2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteDestination did2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteDestination did3))
+      bhRequestMethod (OS1Requests.deleteDestination did1)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteDestination did3)
+
+    it "updateMonitorWith emits the same query params across backends" $ do
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint (OS1Requests.updateMonitorWith mid1 os1SampleMonitor (Just (7, 4)))))
+        `shouldBe` sortOn fst (getRawEndpointQueries (bhRequestEndpoint (OS3Requests.updateMonitorWith mid3 os3SampleMonitor (Just (7, 4)))))
+
+  -- =========================================================== --
+  -- Decoder tests for the new response/request types.             --
+  -- =========================================================== --
+  describe "MonitorsSearchQuery rendering" $ do
+    it "default query renders to {}" $
+      encode OS3A.defaultMonitorsSearchQuery `shouldBe` "{}"
+
+    it "renders size and query and round-trips through encode/decode" $ do
+      let q =
+            OS3A.defaultMonitorsSearchQuery
+              { OS3A.monitorsSearchQuerySize = Just 10,
+                OS3A.monitorsSearchQueryQuery =
+                  Just
+                    ( object
+                        [ "match"
+                            .= object
+                              ["monitor.name" .= object ["query" .= ("my" :: Text)]]
+                        ]
+                    )
+              }
+      -- aeson's KeyMap is hash-ordered, so compare by decoding rather than
+      -- asserting exact byte order.
+      decode (encode q) `shouldBe` Just q
+
+  describe "DestinationResponse decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"_id\":\"d1\",\"_version\":1,\"_seq_no\":0,\"_primary_term\":1,\"destination\":{\"id\":\"d1\",\"type\":\"slack\",\"name\":\"dest\",\"schema_version\":3,\"seq_no\":0,\"primary_term\":1,\"slack\":{\"url\":\"https://example.com\"}}}"
+
+    it "decodes the documented create-response fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DestinationResponse
+      OS3A.destinationResponseId decoded `shouldBe` "d1"
+      OS3A.destinationResponseVersion decoded `shouldBe` 1
+      OS3A.destinationResponseSeqNo decoded `shouldBe` 0
+      OS3A.destinationResponsePrimaryTerm decoded `shouldBe` 1
+      let d = OS3A.destinationResponseDestination decoded
+      OS3A.destinationType d `shouldBe` OS3A.DestinationTypeSlack
+      OS3A.destinationName d `shouldBe` "dest"
+
+    it "round-trips through encode/decode on the typed fields" $ do
+      let original =
+            OS3A.DestinationResponse
+              { OS3A.destinationResponseId = "d1",
+                OS3A.destinationResponseVersion = 1,
+                OS3A.destinationResponseSeqNo = 0,
+                OS3A.destinationResponsePrimaryTerm = 1,
+                OS3A.destinationResponseDestination = os3SampleSlackDestination
+              }
+          Just reDecoded = decode (encode original) :: Maybe OS3A.DestinationResponse
+      OS3A.destinationResponseId reDecoded `shouldBe` "d1"
+      OS3A.destinationResponseVersion reDecoded `shouldBe` 1
+
+  describe "DeleteDestinationResponse decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"_index\":\".opendistro-allocator-config\",\"_id\":\"d1\",\"_version\":2,\"result\":\"deleted\",\"forced_refresh\":false,\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0},\"_seq_no\":1,\"_primary_term\":1}"
+
+    it "decodes the bare delete-document fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteDestinationResponse
+      OS3A.deleteDestinationResponseIndex decoded `shouldBe` ".opendistro-allocator-config"
+      OS3A.deleteDestinationResponseId decoded `shouldBe` "d1"
+      OS3A.deleteDestinationResponseVersion decoded `shouldBe` 2
+      OS3A.deleteDestinationResponseResult decoded `shouldBe` "deleted"
+      OS3A.deleteDestinationResponseForcedRefresh decoded `shouldBe` False
+      let sh = OS3A.deleteDestinationResponseShards decoded
+      OS3A.alertingShardsTotal sh `shouldBe` 2
+      OS3A.alertingShardsSuccessful sh `shouldBe` 1
+      OS3A.deleteDestinationResponseSeqNo decoded `shouldBe` 1
+      OS3A.deleteDestinationResponsePrimaryTerm decoded `shouldBe` 1
+
+  describe "SearchMonitorsResponse decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"took\":5,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\".opendistro-allocator-config\",\"_id\":\"m1\",\"_version\":1,\"_seq_no\":0,\"_primary_term\":1,\"_score\":1.0,\"_source\":{\"name\":\"my-monitor\",\"type\":\"monitor\",\"monitor_type\":\"query_level_monitor\",\"schedule\":{\"period\":{\"interval\":1,\"unit\":\"MINUTES\"}}}}]}}"
+
+    it "decodes the search envelope" $ do
+      let Just resp = decode fixture :: Maybe OS3A.SearchMonitorsResponse
+      OS3A.searchMonitorsResponseTook resp `shouldBe` 5
+      OS3A.searchMonitorsResponseTimedOut resp `shouldBe` False
+      OS3A.monitorsTotalValue (OS3A.searchMonitorsResponseTotal resp) `shouldBe` 1
+      OS3A.monitorsTotalRelation (OS3A.searchMonitorsResponseTotal resp)
+        `shouldBe` OS3A.MonitorsTotalRelationEq
+      OS3A.searchMonitorsResponseMaxScore resp `shouldBe` Just 1.0
+      length (OS3A.searchMonitorsResponseHits resp) `shouldBe` 1
+
+    it "searchMonitorsResponseMonitors projects out the bare Monitor list" $ do
+      let Just resp = decode fixture :: Maybe OS3A.SearchMonitorsResponse
+      case OS3A.searchMonitorsResponseMonitors resp of
+        (m : _) -> OS3A.monitorName m `shouldBe` "my-monitor"
+        [] -> expectationFailure "expected at least one monitor hit"
+
+    it "tolerates a missing max_score (defaults to Nothing)" $ do
+      let fixture' =
+            LBS.pack
+              "{\"took\":1,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}"
+      let Just resp = decode fixture' :: Maybe OS3A.SearchMonitorsResponse
+      OS3A.searchMonitorsResponseMaxScore resp `shouldBe` Nothing
+      OS3A.searchMonitorsResponseHits resp `shouldBe` []
+
+  describe "ExecuteMonitorResponse decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"monitor_name\":\"my-monitor\",\"period_start\":1551466220455,\"period_end\":1551466280455,\"dry_run\":false,\"trigger_results\":{\"foo\":{\"action_id\":\"a1\"}},\"input_results\":{\"results\":[]},\"script_actions\":{}}"
+
+    it "decodes the typed shell and keeps the variable sub-objects opaque" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.ExecuteMonitorResponse
+      OS3A.executeMonitorResponseMonitorName decoded `shouldBe` Just "my-monitor"
+      OS3A.executeMonitorResponsePeriodStart decoded `shouldBe` Just 1551466220455
+      OS3A.executeMonitorResponsePeriodEnd decoded `shouldBe` Just 1551466280455
+      OS3A.executeMonitorResponseDryRun decoded `shouldBe` Just False
+      OS3A.executeMonitorResponseTriggerResults decoded `shouldSatisfy` isJust
+      OS3A.executeMonitorResponseInputResults decoded `shouldSatisfy` isJust
+
+    it "round-trips the typed fields through encode/decode" $ do
+      let original =
+            OS3A.ExecuteMonitorResponse
+              { OS3A.executeMonitorResponseMonitorName = Just "my-monitor",
+                OS3A.executeMonitorResponsePeriodStart = Just 1,
+                OS3A.executeMonitorResponsePeriodEnd = Just 2,
+                OS3A.executeMonitorResponseDryRun = Just True,
+                OS3A.executeMonitorResponseTriggerResults = Nothing,
+                OS3A.executeMonitorResponseInputResults = Nothing,
+                OS3A.executeMonitorResponseScriptActions = Nothing,
+                OS3A.executeMonitorResponseOther = Null
+              }
+          encoded = encode original
+          Just reDecoded = decode encoded :: Maybe OS3A.ExecuteMonitorResponse
+      OS3A.executeMonitorResponseMonitorName reDecoded `shouldBe` Just "my-monitor"
+      OS3A.executeMonitorResponseDryRun reDecoded `shouldBe` Just True
+      OS3A.executeMonitorResponsePeriodStart reDecoded `shouldBe` Just 1
+
+  describe "MonitorsTotalRelation discriminator" $ do
+    it "round-trips each documented value through monitorsTotalRelationText" $ do
+      OS3A.monitorsTotalRelationText OS3A.MonitorsTotalRelationEq `shouldBe` "eq"
+      OS3A.monitorsTotalRelationText OS3A.MonitorsTotalRelationGe `shouldBe` "ge"
+
+    it "falls through to MonitorsTotalRelationOther for an unknown value" $
+      decode "\"future\"" `shouldBe` Just (OS3A.MonitorsTotalRelationOther "future")
+
+  -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
   -- Elasticsearch clusters only; the Alerting plugin is          --

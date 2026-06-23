@@ -39,13 +39,19 @@ module Database.Bloodhound.OpenSearch1.Requests
     createMonitor,
     getMonitor,
     updateMonitor,
+    updateMonitorWith,
     deleteMonitor,
+    searchMonitors,
+    executeMonitor,
     createSADetector,
     getSADetector,
     searchSAPrePackagedRules,
     searchSACustomRules,
     getDestinations,
     getDestinationsWith,
+    createDestination,
+    updateDestination,
+    deleteDestination,
     createDetector,
     getDetector,
     previewDetector,
@@ -707,15 +713,11 @@ getMonitor (MonitorId mid) =
 -- @PUT /_plugins/_alerting/monitors/{monitor_id}@. The body is the
 -- encoded 'Monitor'; the response is the same 'MonitorResponse' wrapper
 -- as 'createMonitor' (with the incremented @_version@ and @_seq_no@).
+-- Equivalent to 'updateMonitorWith' with 'Nothing' (no
+-- optimistic-concurrency guard), so concurrent updates to the same
+-- monitor id silently clobber each other.
 --
--- The OpenSearch docs describe optional @?if_seq_no=&if_primary_term=@
--- query parameters for optimistic concurrency; this bead exposes the
--- simple unparameterised form matching the bead acceptance. A future
--- @updateMonitorWith@ variant can forward those parameters (mirroring
--- the @foo@\/@fooWith@ convention used by e.g. 'catAllocationWith').
---
--- Surfaced as 'StatusDependant' so a 404 for a missing monitor id (or a
--- 409 on a sequence-number mismatch, if the server enforces one)
+-- Surfaced as 'StatusDependant' so a 404 for a missing monitor id
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
@@ -724,8 +726,42 @@ updateMonitor ::
   MonitorId ->
   Monitor ->
   BHRequest StatusDependant MonitorResponse
-updateMonitor (MonitorId mid) monitor =
-  put (mkEndpoint ["_plugins", "_alerting", "monitors", mid]) (encode monitor)
+updateMonitor monitorId monitor = updateMonitorWith monitorId monitor Nothing
+
+-- | 'updateMonitorWith' replaces a monitor via
+-- @PUT /_plugins/_alerting/monitors/{monitor_id}@ with an optional
+-- optimistic-concurrency guard. Pass @'Just' (seqNo, primaryTerm)@ —
+-- both values read from a prior 'MonitorResponse' — to make the PUT
+-- conditional on the monitor being unchanged since you last read it; a
+-- stale pair causes OpenSearch to respond with HTTP 409 instead of
+-- silently overwriting. Pass 'Nothing' for the unconditional semantics
+-- of 'updateMonitor'. The two values must be supplied together:
+-- OpenSearch rejects a partial pair with HTTP 400 (mirroring the
+-- document-write @if_seq_no@ \/ @if_primary_term@ semantics). Mirrors
+-- the 'putISMPolicyWith' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing monitor id (or a
+-- 409 on a sequence-number mismatch) decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-monitor>.
+updateMonitorWith ::
+  MonitorId ->
+  Monitor ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant MonitorResponse
+updateMonitorWith (MonitorId mid) monitor mOcc =
+  put @StatusDependant endpoint (encode monitor)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_alerting", "monitors", mid]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries baseEndpoint $
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
 
 -- | 'deleteMonitor' deletes a monitor by id via
 -- @DELETE /_plugins/_alerting/monitors/{monitor_id}@.
@@ -749,6 +785,65 @@ deleteMonitor ::
   BHRequest StatusDependant DeleteMonitorResponse
 deleteMonitor (MonitorId mid) =
   delete (mkEndpoint ["_plugins", "_alerting", "monitors", mid])
+
+-- | 'searchMonitors' searches the monitor store via
+-- @POST /_plugins/_alerting/monitors/_search@. Pass 'Nothing' for the
+-- plain empty-body @{}@ POST that returns the first page of all
+-- monitors; pass @'Just' query@ to paginate (@from@\/@size@) or filter
+-- by name, type, enabled state, ... using the standard OpenSearch
+-- query DSL carried opaquely in 'monitorsSearchQueryQuery'.
+--
+-- Returns the full search envelope 'SearchMonitorsResponse' so callers
+-- can drive pagination and inspect @_shards@ health; use
+-- 'searchMonitorsResponseMonitors' to project out just the @['Monitor']@
+-- list. Mirrors the Security Analytics 'searchSAPrePackagedRules'
+-- precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-monitors>.
+searchMonitors ::
+  Maybe MonitorsSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SearchMonitorsResponse)
+searchMonitors mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "monitors", "_search"]
+    body = encode (maybe defaultMonitorsSearchQuery id mQuery)
+
+-- | 'executeMonitor' runs a monitor's inputs and triggers immediately
+-- (out of schedule) via
+-- @POST /_plugins/_alerting/monitors/{monitor_id}/_execute@. Pass
+-- 'Nothing' for the plain empty-body @{}@ POST (a real execution with
+-- action dispatch); pass @'Just' ('ExecuteMonitorRequest' {dryrun =
+-- Just True})@ for a dry run that exercises the triggers without
+-- dispatching actions to destinations.
+--
+-- Returns 'ExecuteMonitorResponse' (typed shell + opaque aeson
+-- 'Value's for the per-kind @trigger_results@ \/ @input_results@ \/
+-- @script_actions@ sub-objects). Mirrors the ML Commons @predict@
+-- pragmatic-typing precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid monitor id, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#execute-monitor>.
+executeMonitor ::
+  MonitorId ->
+  Maybe ExecuteMonitorRequest ->
+  BHRequest StatusDependant (ParsedEsResponse ExecuteMonitorResponse)
+executeMonitor (MonitorId mid) mRequest =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "monitors", mid, "_execute"]
+    body = encode (maybe defaultExecuteMonitorRequest id mRequest)
 
 -- =========================================================================
 -- Security Analytics plugin
@@ -907,6 +1002,64 @@ getDestinationsWith opts =
     endpoint =
       mkEndpoint ["_plugins", "_alerting", "destinations"]
         `withQueries` destinationListOptionsParams opts
+
+-- | 'createDestination' creates an alerting destination via the
+-- Alerting plugin (@POST /_plugins/_alerting/destinations@). The body
+-- is the encoded 'Destination' (the server assigns @id@,
+-- @schema_version@, @seq_no@, @primary_term@ on write); the response
+-- is the 'DestinationResponse' wrapper carrying the server-assigned
+-- indexing metadata and the persisted destination document.
+--
+-- Surfaced as 'StatusDependant' so a 4xx\/5xx (invalid destination
+-- body, plugin not installed, RBAC denial) decodes as an 'EsError'
+-- rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-destination>.
+createDestination ::
+  Destination ->
+  BHRequest StatusDependant DestinationResponse
+createDestination destination =
+  post (mkEndpoint ["_plugins", "_alerting", "destinations"]) (encode destination)
+
+-- | 'updateDestination' replaces a destination via
+-- @PUT /_plugins/_alerting/destinations/{destination_id}@. The body is
+-- the encoded 'Destination'; the response is the same
+-- 'DestinationResponse' wrapper as 'createDestination' (with the
+-- incremented @_version@ and @_seq_no@).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing destination id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-destination>.
+updateDestination ::
+  DestinationId ->
+  Destination ->
+  BHRequest StatusDependant DestinationResponse
+updateDestination (DestinationId did) destination =
+  put (mkEndpoint ["_plugins", "_alerting", "destinations", did]) (encode destination)
+
+-- | 'deleteDestination' deletes a destination by id via
+-- @DELETE /_plugins/_alerting/destinations/{destination_id}@.
+--
+-- The return type 'DeleteDestinationResponse' deviates from a naive
+-- @m 'Acknowledged'@ acceptance for the same reason as 'deleteMonitor':
+-- the OpenSearch alerting delete endpoint returns the standard
+-- Elasticsearch delete-document response (bare, with a @_shards@
+-- report, NO @acknowledged@ key), so an 'Acknowledged' decoder would
+-- raise 'EsProtocolException' at runtime.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing destination id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-destination>.
+deleteDestination ::
+  DestinationId ->
+  BHRequest StatusDependant DeleteDestinationResponse
+deleteDestination (DestinationId did) =
+  delete (mkEndpoint ["_plugins", "_alerting", "destinations", did])
 
 -- =========================================================================
 -- Anomaly Detection plugin

@@ -7,6 +7,7 @@
 module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
   ( -- * Identifiers
     MonitorId (..),
+    DestinationId (..),
 
     -- * Discriminators
     AlertType (..),
@@ -32,6 +33,21 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
     MonitorResponse (..),
     DeleteMonitorResponse (..),
 
+    -- * Monitor search (POST /_plugins/_alerting/monitors/_search)
+    MonitorsSearchQuery (..),
+    defaultMonitorsSearchQuery,
+    MonitorHit (..),
+    MonitorsTotal (..),
+    MonitorsTotalRelation (..),
+    monitorsTotalRelationText,
+    SearchMonitorsResponse (..),
+    searchMonitorsResponseMonitors,
+
+    -- * Execute monitor (POST /_plugins/_alerting/monitors/{id}/_execute)
+    ExecuteMonitorRequest (..),
+    defaultExecuteMonitorRequest,
+    ExecuteMonitorResponse (..),
+
     -- * Destinations (GET /_plugins/_alerting/destinations)
     DestinationType (..),
     destinationTypeText,
@@ -42,6 +58,10 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
     defaultDestinationListOptions,
     destinationListOptionsParams,
     GetDestinationsResponse (..),
+
+    -- * Destination lifecycle (POST/PUT/DELETE /_plugins/_alerting/destinations[/{id}])
+    DestinationResponse (..),
+    DeleteDestinationResponse (..),
 
     -- * Internal helpers (re-exported for the test suite)
     alertingTriggerWrapperKeys,
@@ -103,6 +123,15 @@ import Numeric.Natural (Natural)
 -- 'Database.Bloodhound.Common.Types.IndexName' and friends at the type
 -- level.
 newtype MonitorId = MonitorId {unMonitorId :: Text}
+  deriving stock (Eq, Ord, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+-- | The server-assigned identifier of an alerting destination. Wraps
+-- 'Text' so it round-trips as a bare JSON string but stays distinct
+-- from 'MonitorId' and 'Database.Bloodhound.Common.Types.IndexName' at
+-- the type level. Used by the update\/delete destination endpoints
+-- (@PUT@\/@DELETE /_plugins/_alerting/destinations/{id}@).
+newtype DestinationId = DestinationId {unDestinationId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
 
@@ -797,6 +826,370 @@ instance ToJSON GetDestinationsResponse where
     object
       [ "totalDestinations" .= getDestinationsResponseTotalDestinations,
         "destinations" .= getDestinationsResponseDestinations
+      ]
+
+-- =========================================================================
+-- Monitor search: POST /_plugins/_alerting/monitors/_search
+-- =========================================================================
+--
+-- The Alerting plugin exposes the monitor store as a regular
+-- OpenSearch index (@.opendistro-allocator-config@ \/
+-- @.opensearch-scheduled-jobs@, depending on version), so the search
+-- endpoint takes the standard OpenSearch query DSL and returns the
+-- standard search envelope. The 'MonitorsSearchQuery' body mirrors the
+-- 'SARulesQuery' shape (opaque @query@ DSL plus @from@ \/ @size@
+-- pagination); the 'SearchMonitorsResponse' envelope mirrors
+-- 'SARulesSearchResponse'. Each hit's @_source@ is a bare 'Monitor'
+-- (the indexed document source — no @monitor@ wrapper, unlike the
+-- create\/update response).
+
+-- | Optional query body for 'searchMonitors'. The @from@ \/ @size@
+-- pair is the standard OpenSearch pagination cursor; @query@ is the
+-- standard OpenSearch query DSL, kept opaque because its shape varies
+-- by use case (term match on @monitor.name@, range on
+-- @enabled_time@, ...). Pass 'Nothing' to 'searchMonitors' (or
+-- 'defaultMonitorsSearchQuery' to the body renderer) for the plain
+-- empty-body @{}@ POST that returns the first page of all monitors.
+data MonitorsSearchQuery = MonitorsSearchQuery
+  { monitorsSearchQueryFrom :: Maybe Int,
+    monitorsSearchQuerySize :: Maybe Int,
+    monitorsSearchQueryQuery :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty query: renders to @{}@ on the wire.
+defaultMonitorsSearchQuery :: MonitorsSearchQuery
+defaultMonitorsSearchQuery = MonitorsSearchQuery Nothing Nothing Nothing
+
+instance ToJSON MonitorsSearchQuery where
+  toJSON MonitorsSearchQuery {..} =
+    omitNulls
+      [ "from" .= monitorsSearchQueryFrom,
+        "size" .= monitorsSearchQuerySize,
+        "query" .= monitorsSearchQueryQuery
+      ]
+
+instance FromJSON MonitorsSearchQuery where
+  parseJSON = withObject "MonitorsSearchQuery" $ \o ->
+    MonitorsSearchQuery
+      <$> o .:? "from"
+      <*> o .:? "size"
+      <*> o .:? "query"
+
+-- | The @hits.total.relation@ discriminator on a monitor search
+-- response. OpenSearch documents @"eq"@ (exact count) and @"ge"@
+-- (lower bound, when @track_total_hits@ is false); any future value
+-- falls through to 'MonitorsTotalRelationOther' rather than
+-- parse-failing.
+data MonitorsTotalRelation
+  = MonitorsTotalRelationEq
+  | MonitorsTotalRelationGe
+  | MonitorsTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'MonitorsTotalRelation'.
+monitorsTotalRelationText :: MonitorsTotalRelation -> Text
+monitorsTotalRelationText = \case
+  MonitorsTotalRelationEq -> "eq"
+  MonitorsTotalRelationGe -> "ge"
+  MonitorsTotalRelationOther t -> t
+
+instance ToJSON MonitorsTotalRelation where
+  toJSON = toJSON . monitorsTotalRelationText
+
+instance FromJSON MonitorsTotalRelation where
+  parseJSON = withText "MonitorsTotalRelation" $ \t ->
+    pure $
+      case t of
+        "eq" -> MonitorsTotalRelationEq
+        "ge" -> MonitorsTotalRelationGe
+        other -> MonitorsTotalRelationOther other
+
+-- | The @hits.total@ sub-object on a monitor search response
+-- (@{value, relation}@).
+data MonitorsTotal = MonitorsTotal
+  { monitorsTotalValue :: Int64,
+    monitorsTotalRelation :: MonitorsTotalRelation
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON MonitorsTotal where
+  parseJSON = withObject "MonitorsTotal" $ \o ->
+    MonitorsTotal
+      <$> o .: "value"
+      <*> o .: "relation"
+
+instance ToJSON MonitorsTotal where
+  toJSON MonitorsTotal {..} =
+    object
+      [ "value" .= monitorsTotalValue,
+        "relation" .= monitorsTotalRelation
+      ]
+
+-- | A single hit in @hits.hits[]@ on a monitor search response. The
+-- typed fields mirror the standard search-hit envelope; the @_source@
+-- is decoded as a bare 'Monitor' (the indexed document source).
+data MonitorHit = MonitorHit
+  { monitorHitIndex :: Maybe Text,
+    monitorHitId :: Text,
+    monitorHitVersion :: Maybe Int64,
+    monitorHitSeqNo :: Maybe Int64,
+    monitorHitPrimaryTerm :: Maybe Int64,
+    monitorHitScore :: Maybe Double,
+    monitorHitSource :: Monitor
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON MonitorHit where
+  parseJSON = withObject "MonitorHit" $ \o ->
+    MonitorHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+
+instance ToJSON MonitorHit where
+  toJSON MonitorHit {..} =
+    omitNulls
+      [ "_index" .= monitorHitIndex,
+        "_id" .= monitorHitId,
+        "_version" .= monitorHitVersion,
+        "_seq_no" .= monitorHitSeqNo,
+        "_primary_term" .= monitorHitPrimaryTerm,
+        "_score" .= monitorHitScore,
+        "_source" .= monitorHitSource
+      ]
+
+-- | Response envelope for 'searchMonitors'. Decoded verbatim from the
+-- standard OpenSearch search-response shape; the paging metadata
+-- (@took@, @timed_out@, @_shards@, @hits.total@, @hits.max_score@) is
+-- preserved alongside the monitor list so callers can drive pagination
+-- and observe shard health. The @_shards@ sub-object reuses the local
+-- 'AlertingShards' (the standard @{total,successful,skipped,failed}@
+-- shape already modelled for 'DeleteMonitorResponse').
+data SearchMonitorsResponse = SearchMonitorsResponse
+  { searchMonitorsResponseTook :: Int64,
+    searchMonitorsResponseTimedOut :: Bool,
+    searchMonitorsResponseShards :: AlertingShards,
+    searchMonitorsResponseTotal :: MonitorsTotal,
+    searchMonitorsResponseMaxScore :: Maybe Double,
+    searchMonitorsResponseHits :: [MonitorHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SearchMonitorsResponse where
+  parseJSON = withObject "SearchMonitorsResponse" $ \o -> do
+    hits <- o .: "hits"
+    SearchMonitorsResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON SearchMonitorsResponse where
+  toJSON SearchMonitorsResponse {..} =
+    object
+      [ "took" .= searchMonitorsResponseTook,
+        "timed_out" .= searchMonitorsResponseTimedOut,
+        "_shards" .= searchMonitorsResponseShards,
+        "hits"
+          .= object
+            [ "total" .= searchMonitorsResponseTotal,
+              "max_score" .= searchMonitorsResponseMaxScore,
+              "hits" .= searchMonitorsResponseHits
+            ]
+      ]
+
+-- | Project the decoded 'Monitor' list out of a 'SearchMonitorsResponse'
+-- (convenience for callers who only want the monitors and not the
+-- paging envelope).
+searchMonitorsResponseMonitors :: SearchMonitorsResponse -> [Monitor]
+searchMonitorsResponseMonitors = map monitorHitSource . searchMonitorsResponseHits
+
+-- =========================================================================
+-- Execute monitor: POST /_plugins/_alerting/monitors/{id}/_execute
+-- =========================================================================
+--
+-- The execute endpoint runs a monitor's inputs and triggers immediately
+-- (out of schedule) and returns the per-trigger execution result. The
+-- response shape varies widely by monitor kind (@trigger_results@ is a
+-- map keyed by trigger name whose value differs for query-level,
+-- bucket-level, and document-level triggers; @input_results@ carries
+-- the search response the monitor ran against). Following the ML
+-- Commons @predict@ precedent, the stable shell fields
+-- (@monitor_name@, @period_start@, @period_end@, @dry_run@) are typed
+-- and the variable result sub-objects are kept as opaque aeson
+-- 'Value's so any monitor kind round-trips losslessly.
+
+-- | Optional request body for 'executeMonitor'. @dryrun@ (default
+-- 'False' on the server) skips dispatching actions to destinations;
+-- @params@ supplies template variables for parametrised monitors. Pass
+-- 'Nothing' to 'executeMonitor' (or 'defaultExecuteMonitorRequest' to
+-- the body renderer) for the plain empty-body @{}@ POST.
+data ExecuteMonitorRequest = ExecuteMonitorRequest
+  { executeMonitorRequestDryrun :: Maybe Bool,
+    executeMonitorRequestParams :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty request: renders to @{}@ on the wire (a real execution
+-- with action dispatch).
+defaultExecuteMonitorRequest :: ExecuteMonitorRequest
+defaultExecuteMonitorRequest = ExecuteMonitorRequest Nothing Nothing
+
+instance ToJSON ExecuteMonitorRequest where
+  toJSON ExecuteMonitorRequest {..} =
+    omitNulls
+      [ "dryrun" .= executeMonitorRequestDryrun,
+        "params" .= executeMonitorRequestParams
+      ]
+
+instance FromJSON ExecuteMonitorRequest where
+  parseJSON = withObject "ExecuteMonitorRequest" $ \o ->
+    ExecuteMonitorRequest
+      <$> o .:? "dryrun"
+      <*> o .:? "params"
+
+-- | Response shape for @POST /_plugins/_alerting/monitors/{id}/_execute@.
+-- The typed shell carries the stable fields every execution result
+-- shares; @trigger_results@, @input_results@, and @script_actions@ are
+-- kept as opaque aeson 'Value's because their shape varies by monitor
+-- kind and trigger type (mirrors the ML Commons @predict@ precedent).
+-- The full original object is captured in 'executeMonitorResponseOther'
+-- so any forward-compat key round-trips losslessly.
+data ExecuteMonitorResponse = ExecuteMonitorResponse
+  { executeMonitorResponseMonitorName :: Maybe Text,
+    executeMonitorResponsePeriodStart :: Maybe Int64,
+    executeMonitorResponsePeriodEnd :: Maybe Int64,
+    executeMonitorResponseDryRun :: Maybe Bool,
+    executeMonitorResponseTriggerResults :: Maybe Value,
+    executeMonitorResponseInputResults :: Maybe Value,
+    executeMonitorResponseScriptActions :: Maybe Value,
+    executeMonitorResponseOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteMonitorResponse where
+  parseJSON = withObject "ExecuteMonitorResponse" $ \o ->
+    ExecuteMonitorResponse
+      <$> o .:? "monitor_name"
+      <*> o .:? "period_start"
+      <*> o .:? "period_end"
+      <*> o .:? "dry_run"
+      <*> o .:? "trigger_results"
+      <*> o .:? "input_results"
+      <*> o .:? "script_actions"
+      <*> pure (Object o)
+
+instance ToJSON ExecuteMonitorResponse where
+  toJSON r =
+    case executeMonitorResponseOther r of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "monitor_name" .= executeMonitorResponseMonitorName r,
+          "period_start" .= executeMonitorResponsePeriodStart r,
+          "period_end" .= executeMonitorResponsePeriodEnd r,
+          "dry_run" .= executeMonitorResponseDryRun r,
+          "trigger_results" .= executeMonitorResponseTriggerResults r,
+          "input_results" .= executeMonitorResponseInputResults r,
+          "script_actions" .= executeMonitorResponseScriptActions r
+        ]
+
+-- =========================================================================
+-- Destination lifecycle: POST/PUT/DELETE /_plugins/_alerting/destinations[/{id}]
+-- =========================================================================
+--
+-- The create and update destination endpoints take a 'Destination' as
+-- the request body (the server assigns @id@, @schema_version@,
+-- @seq_no@, @primary_term@ on write) and return the
+-- 'DestinationResponse' wrapper (@{_id,_version,_seq_no,_primary_term,
+-- destination:{...}}@) — the destination analogue of 'MonitorResponse'.
+-- The delete endpoint returns the standard Elasticsearch
+-- delete-document response (bare, no @acknowledged@ key, with a
+-- @_shards@ report), modelled distinctly as 'DeleteDestinationResponse'
+-- for the same reason as 'DeleteMonitorResponse' (an 'Acknowledged'
+-- decoder would raise 'EsProtocolException' at runtime).
+
+-- | Response wrapper for @POST@ and @PUT@ on
+-- @/_plugins/_alerting/destinations[/{id}]@. Carries the indexing
+-- metadata alongside the persisted destination document. Mirrors
+-- 'MonitorResponse'.
+data DestinationResponse = DestinationResponse
+  { destinationResponseId :: Text,
+    destinationResponseVersion :: Int64,
+    destinationResponseSeqNo :: Int64,
+    destinationResponsePrimaryTerm :: Int64,
+    destinationResponseDestination :: Destination
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DestinationResponse where
+  parseJSON = withObject "DestinationResponse" $ \o ->
+    DestinationResponse
+      <$> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+      <*> o .: "destination"
+
+instance ToJSON DestinationResponse where
+  toJSON DestinationResponse {..} =
+    object
+      [ "_id" .= destinationResponseId,
+        "_version" .= destinationResponseVersion,
+        "_seq_no" .= destinationResponseSeqNo,
+        "_primary_term" .= destinationResponsePrimaryTerm,
+        "destination" .= destinationResponseDestination
+      ]
+
+-- | Response shape for @DELETE /_plugins/_alerting/destinations/{id}@.
+-- Wire-identical to 'DeleteMonitorResponse' (the standard Elasticsearch
+-- delete-document response — bare, no destination echo, no
+-- @acknowledged@ key, with a @_shards@ report) but modelled as a
+-- distinct type so the public API reads correctly at call sites.
+-- 'AlertingShards' is reused for the @_shards@ sub-object.
+data DeleteDestinationResponse = DeleteDestinationResponse
+  { deleteDestinationResponseIndex :: Text,
+    deleteDestinationResponseId :: Text,
+    deleteDestinationResponseVersion :: Int64,
+    deleteDestinationResponseResult :: Text,
+    deleteDestinationResponseForcedRefresh :: Bool,
+    deleteDestinationResponseShards :: AlertingShards,
+    deleteDestinationResponseSeqNo :: Int64,
+    deleteDestinationResponsePrimaryTerm :: Int64
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteDestinationResponse where
+  parseJSON = withObject "DeleteDestinationResponse" $ \o ->
+    DeleteDestinationResponse
+      <$> o .: "_index"
+      <*> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "result"
+      <*> o .:? "forced_refresh" .!= False
+      <*> o .: "_shards"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+
+instance ToJSON DeleteDestinationResponse where
+  toJSON DeleteDestinationResponse {..} =
+    object
+      [ "_index" .= deleteDestinationResponseIndex,
+        "_id" .= deleteDestinationResponseId,
+        "_version" .= deleteDestinationResponseVersion,
+        "result" .= deleteDestinationResponseResult,
+        "forced_refresh" .= deleteDestinationResponseForcedRefresh,
+        "_shards" .= deleteDestinationResponseShards,
+        "_seq_no" .= deleteDestinationResponseSeqNo,
+        "_primary_term" .= deleteDestinationResponsePrimaryTerm
       ]
 
 -- | Overlay the typed key-value pairs on top of a captured object,

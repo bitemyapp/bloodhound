@@ -38,13 +38,19 @@ module Database.Bloodhound.OpenSearch1.Client
     createMonitor,
     getMonitor,
     updateMonitor,
+    updateMonitorWith,
     deleteMonitor,
+    searchMonitors,
+    executeMonitor,
     createSADetector,
     getSADetector,
     searchSAPrePackagedRules,
     searchSACustomRules,
     getDestinations,
     getDestinationsWith,
+    createDestination,
+    updateDestination,
+    deleteDestination,
     createDetector,
     getDetector,
     previewDetector,
@@ -493,6 +499,18 @@ updateMonitor ::
   m MonitorResponse
 updateMonitor monitorId monitor = performBHRequest $ Requests.updateMonitor monitorId monitor
 
+-- | 'updateMonitorWith' replaces a monitor with an optional
+-- optimistic-concurrency guard (@if_seq_no@ \/ @if_primary_term@). See
+-- 'Database.Bloodhound.OpenSearch1.Requests.updateMonitorWith'.
+updateMonitorWith ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MonitorId ->
+  Monitor ->
+  Maybe (Word64, Word64) ->
+  m MonitorResponse
+updateMonitorWith monitorId monitor mOcc =
+  performBHRequest $ Requests.updateMonitorWith monitorId monitor mOcc
+
 -- | 'deleteMonitor' deletes a monitor by id. Returns the bare
 -- Elasticsearch delete-document response (see 'DeleteMonitorResponse' for
 -- why this deviates from @m 'Acknowledged'@).
@@ -501,6 +519,24 @@ deleteMonitor ::
   MonitorId ->
   m DeleteMonitorResponse
 deleteMonitor monitorId = performBHRequest $ Requests.deleteMonitor monitorId
+
+-- | 'searchMonitors' searches the monitor store. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.searchMonitors'.
+searchMonitors ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe MonitorsSearchQuery ->
+  m (ParsedEsResponse SearchMonitorsResponse)
+searchMonitors = performBHRequest . Requests.searchMonitors
+
+-- | 'executeMonitor' runs a monitor immediately (out of schedule). See
+-- 'Database.Bloodhound.OpenSearch1.Requests.executeMonitor'.
+executeMonitor ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  MonitorId ->
+  Maybe ExecuteMonitorRequest ->
+  m (ParsedEsResponse ExecuteMonitorResponse)
+executeMonitor monitorId mRequest =
+  performBHRequest $ Requests.executeMonitor monitorId mRequest
 
 -- =========================================================================
 -- Security Analytics plugin
@@ -561,6 +597,36 @@ getDestinationsWith ::
   m GetDestinationsResponse
 getDestinationsWith opts =
   performBHRequest $ Requests.getDestinationsWith opts
+
+-- | 'createDestination' creates an alerting destination. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.createDestination' for the
+-- underlying request and the wire-shape details.
+createDestination ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Destination ->
+  m DestinationResponse
+createDestination destination =
+  performBHRequest $ Requests.createDestination destination
+
+-- | 'updateDestination' replaces a destination. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.updateDestination'.
+updateDestination ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DestinationId ->
+  Destination ->
+  m DestinationResponse
+updateDestination destId destination =
+  performBHRequest $ Requests.updateDestination destId destination
+
+-- | 'deleteDestination' deletes a destination by id. Returns the bare
+-- Elasticsearch delete-document response (see 'DeleteDestinationResponse'
+-- for why this deviates from @m 'Acknowledged'@).
+deleteDestination ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DestinationId ->
+  m DeleteDestinationResponse
+deleteDestination destId =
+  performBHRequest $ Requests.deleteDestination destId
 
 -- =========================================================================
 -- Anomaly Detection plugin
