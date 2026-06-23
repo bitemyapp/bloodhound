@@ -1198,15 +1198,146 @@ spec = do
       let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotificationDestination
       result `shouldSatisfy` isLeft
 
+  describe "ISM typed schema: ISMMessageTemplate" $ do
+    it "round-trips a {source: ...} template (lang defaults to Nothing)" $ do
+      let t =
+            OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "policy failed: <ctx>",
+                OS1.Types.ismMessageTemplateLang = Nothing
+              }
+      decode (encode t) `shouldBe` Just t
+
+    it "encodes as {\"source\":\"...\"} with no lang key when lang is Nothing" $ do
+      let t =
+            OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "boom",
+                OS1.Types.ismMessageTemplateLang = Nothing
+              }
+      encode t `shouldBe` encode (object ["source" .= String "boom"])
+
+    it "round-trips a template carrying a server-injected lang" $ do
+      let t =
+            OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "boom",
+                OS1.Types.ismMessageTemplateLang = Just "mustache"
+              }
+      decode (encode t) `shouldBe` Just t
+
+    it "encodes lang when present" $ do
+      let t =
+            OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "boom",
+                OS1.Types.ismMessageTemplateLang = Just "mustache"
+              }
+      encode t
+        `shouldBe` encode (object ["source" .= String "boom", "lang" .= String "mustache"])
+
+    it "decodes a server object that omits lang" $ do
+      let body = LBS.pack "{\"source\":\"hi\"}"
+      decode body
+        `shouldBe` Just
+          ( OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "hi",
+                OS1.Types.ismMessageTemplateLang = Nothing
+              }
+          )
+
+    it "decodes a server object that includes lang" $ do
+      let body = LBS.pack "{\"source\":\"hi\",\"lang\":\"mustache\"}"
+      decode body
+        `shouldBe` Just
+          ( OS1.Types.ISMMessageTemplate
+              { OS1.Types.ismMessageTemplateSource = "hi",
+                OS1.Types.ismMessageTemplateLang = Just "mustache"
+              }
+          )
+
   describe "ISM typed schema: ISMErrorNotification" $ do
-    it "round-trips a complete error_notification block" $ do
+    it "round-trips a destination-based error_notification block" $ do
       let n =
             OS1.Types.ISMErrorNotification
               { OS1.Types.ismErrorNotificationDestination =
-                  OS1.Types.ISMErrorNotificationDestinationSlack (Just (object ["message" .= String "fire!"])),
-                OS1.Types.ismErrorNotificationMessageTemplate = "policy failed: <ctx>"
+                  Just (OS1.Types.ISMErrorNotificationDestinationSlack (Just (object ["message" .= String "fire!"]))),
+                OS1.Types.ismErrorNotificationChannelId = Nothing,
+                OS1.Types.ismErrorNotificationMessageTemplate =
+                  OS1.Types.ISMMessageTemplate {OS1.Types.ismMessageTemplateSource = "policy failed: <ctx>", OS1.Types.ismMessageTemplateLang = Nothing}
               }
       decode (encode n) `shouldBe` Just n
+
+    it "encodes a destination-based block with no channel key" $ do
+      let n =
+            OS1.Types.ISMErrorNotification
+              { OS1.Types.ismErrorNotificationDestination =
+                  Just (OS1.Types.ISMErrorNotificationDestinationSlack (Just (object ["message" .= String "fire!"]))),
+                OS1.Types.ismErrorNotificationChannelId = Nothing,
+                OS1.Types.ismErrorNotificationMessageTemplate =
+                  OS1.Types.ISMMessageTemplate {OS1.Types.ismMessageTemplateSource = "policy failed: <ctx>", OS1.Types.ismMessageTemplateLang = Nothing}
+              }
+      encode n
+        `shouldBe` encode
+          ( object
+              [ "destination" .= object ["slack" .= object ["message" .= String "fire!"]],
+                "message_template" .= object ["source" .= String "policy failed: <ctx>"]
+              ]
+          )
+
+    it "parses the documented Example 4 (channel-based) notification" $ do
+      let body =
+            LBS.pack
+              "{\"channel\":{\"id\":\"some-channel-config-id\"},\"message_template\":{\"source\":\"The index {{ctx.index}} failed.\"}}"
+      let Just (n :: OS1.Types.ISMErrorNotification) = decode body
+      OS1.Types.ismErrorNotificationChannelId n `shouldBe` Just "some-channel-config-id"
+      OS1.Types.ismErrorNotificationDestination n `shouldBe` Nothing
+
+    it "round-trips a channel-based error_notification block" $ do
+      let n =
+            OS1.Types.ISMErrorNotification
+              { OS1.Types.ismErrorNotificationDestination = Nothing,
+                OS1.Types.ismErrorNotificationChannelId = Just "some-channel-config-id",
+                OS1.Types.ismErrorNotificationMessageTemplate =
+                  OS1.Types.ISMMessageTemplate {OS1.Types.ismMessageTemplateSource = "The index {{ctx.index}} failed.", OS1.Types.ismMessageTemplateLang = Nothing}
+              }
+      decode (encode n) `shouldBe` Just n
+
+    it "encodes a channel-based block with no destination key" $ do
+      let n =
+            OS1.Types.ISMErrorNotification
+              { OS1.Types.ismErrorNotificationDestination = Nothing,
+                OS1.Types.ismErrorNotificationChannelId = Just "some-channel-config-id",
+                OS1.Types.ismErrorNotificationMessageTemplate =
+                  OS1.Types.ISMMessageTemplate {OS1.Types.ismMessageTemplateSource = "boom", OS1.Types.ismMessageTemplateLang = Nothing}
+              }
+      encode n
+        `shouldBe` encode
+          ( object
+              [ "channel" .= object ["id" .= String "some-channel-config-id"],
+                "message_template" .= object ["source" .= String "boom"]
+              ]
+          )
+
+    it "rejects an error_notification missing both destination and channel" $ do
+      let body = LBS.pack "{\"message_template\":{\"source\":\"s\"}}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotification
+      result `shouldSatisfy` isLeft
+
+    it "rejects an error_notification specifying both destination and channel" $ do
+      let body =
+            LBS.pack
+              "{\"destination\":{\"slack\":{\"url\":\"http://x\"}},\"channel\":{\"id\":\"c\"},\"message_template\":{\"source\":\"s\"}}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotification
+      result `shouldSatisfy` isLeft
+
+    it "rejects both keys present even when channel is malformed (empty)" $ do
+      let body =
+            LBS.pack
+              "{\"destination\":{\"slack\":{\"url\":\"http://x\"}},\"channel\":{},\"message_template\":{\"source\":\"s\"}}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotification
+      result `shouldSatisfy` isLeft
+
+    it "rejects a channel object missing its id" $ do
+      let body = LBS.pack "{\"channel\":{},\"message_template\":{\"source\":\"s\"}}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotification
+      result `shouldSatisfy` isLeft
 
   describe "ISM typed schema: ISMUserVariables" $ do
     it "round-trips a populated user_vars map" $ do

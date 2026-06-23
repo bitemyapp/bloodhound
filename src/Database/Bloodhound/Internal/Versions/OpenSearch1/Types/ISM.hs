@@ -387,27 +387,71 @@ instance ToJSON ISMErrorNotificationDestination where
           .= maybe (object []) id (destinationConfig d)
       ]
 
+-- | The Mustache template used to render an 'ISMErrorNotification' message.
+-- OpenSearch documents only the @source@ field, but the server injects @lang@
+-- (typically @"mustache"@) on responses; we carry it as 'Maybe' so a GET → PUT
+-- round-trip is lossless (mirrors the Alerting plugin's @MessageTemplate@). See
+-- the @message_template@ parameter at
+-- <https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification>.
+data ISMMessageTemplate = ISMMessageTemplate
+  { ismMessageTemplateSource :: Text,
+    ismMessageTemplateLang :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ISMMessageTemplate where
+  parseJSON = withObject "ISMMessageTemplate" $ \v -> do
+    ismMessageTemplateSource <- v .: "source"
+    ismMessageTemplateLang <- v .:? "lang"
+    pure ISMMessageTemplate {..}
+
+instance ToJSON ISMMessageTemplate where
+  toJSON ISMMessageTemplate {..} =
+    omitNulls
+      [ "source" .= ismMessageTemplateSource,
+        "lang" .= ismMessageTemplateLang
+      ]
+
 -- | Error-notification block attached to a policy: when an action fails, OS
--- sends the rendered @messageTemplate@ to @destination@.
+-- notifies either a @destination@ (Slack/Chime/webhook URL) or a Notifications
+-- plugin @channel@. Per the policies doc, exactly one of 'destination' /
+-- 'channel' must be present (they are mutually exclusive); the parser enforces
+-- that invariant.
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification>
 data ISMErrorNotification = ISMErrorNotification
-  { ismErrorNotificationDestination :: ISMErrorNotificationDestination,
-    ismErrorNotificationMessageTemplate :: Text
+  { ismErrorNotificationDestination :: Maybe ISMErrorNotificationDestination,
+    ismErrorNotificationChannelId :: Maybe Text,
+    ismErrorNotificationMessageTemplate :: ISMMessageTemplate
   }
   deriving stock (Eq, Show)
 
 instance FromJSON ISMErrorNotification where
   parseJSON = withObject "ISMErrorNotification" $ \v -> do
-    ismErrorNotificationDestination <- v .: "destination"
+    ismErrorNotificationDestination <- v .:? "destination"
+    mChannel <- v .:? "channel"
+    case (ismErrorNotificationDestination, mChannel) of
+      (Nothing, Nothing) ->
+        fail "ISMErrorNotification requires either 'destination' or 'channel'"
+      (Just _, Just _) ->
+        fail "ISMErrorNotification: 'destination' and 'channel' are mutually exclusive"
+      _ -> pure ()
+    ismErrorNotificationChannelId <- case mChannel of
+      Nothing -> pure Nothing
+      Just ch -> Just <$> withObject "ISMErrorNotification channel" (.: "id") ch
     ismErrorNotificationMessageTemplate <- v .: "message_template"
     return ISMErrorNotification {..}
 
 instance ToJSON ISMErrorNotification where
   toJSON ISMErrorNotification {..} =
-    object
+    omitNulls
       [ "destination" .= ismErrorNotificationDestination,
+        "channel" .= channelValue ismErrorNotificationChannelId,
         "message_template" .= ismErrorNotificationMessageTemplate
       ]
+    where
+      channelValue = \case
+        Nothing -> Null
+        Just cid -> object ["id" .= cid]
 
 -- | User-supplied variable substitutions, used inside Mustache templates
 -- (@{{{ctx.user_vars.<name>}}}@). OS allows arbitrary JSON here; we expose the
