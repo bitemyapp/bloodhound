@@ -17,6 +17,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotCleanupResult (..),
     SnapshotCloneSettings (..),
     SnapshotCreateSettings (..),
+    SnapshotFeatureState (..),
     SnapshotFileCounts (..),
     SnapshotInfo (..),
     SnapshotIndexStatus (..),
@@ -100,6 +101,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotInfoVersionLens,
     snapshotInfoIncludeGlobalStateLens,
     snapshotInfoMetadataLens,
+    snapshotInfoDataStreamsLens,
+    snapshotInfoFeatureStatesLens,
+    snapshotFeatureStateNameLens,
+    snapshotFeatureStateIndicesLens,
     snapshotShardFailureIndexLens,
     snapshotShardFailureNodeIdLens,
     snapshotShardFailureReasonLens,
@@ -581,10 +586,16 @@ data SnapshotPattern
 
 -- | General information about the state of a snapshot. Has some
 -- redundancies with 'SnapshotStatus'. The fields
--- 'snapInfoVersionId', 'snapInfoVersion', 'snapInfoIncludeGlobalState'
--- and 'snapInfoMetadata' are optional: they are present in modern
--- (ES 7+\/OS) responses but absent from older servers, so they are
--- parsed with '.:?' and default to 'Nothing'.
+-- 'snapInfoVersionId', 'snapInfoVersion', 'snapInfoIncludeGlobalState',
+-- 'snapInfoMetadata', 'snapInfoDataStreams' and 'snapInfoFeatureStates'
+-- are optional: they are present in modern (ES 7+\/OS) responses but
+-- absent from older servers, so they are parsed with '.:?' and default
+-- to 'Nothing' on older servers (where the keys are absent). On modern
+-- servers the keys are present (possibly as empty arrays, decoding to
+-- 'Just []') and parse to 'Just'. 'snapInfoDataStreams' (@data_streams@,
+-- ES 7.x+) is the list of data-stream names captured;
+-- 'snapInfoFeatureStates' (@feature_states@, ES 7.12+) is the list of
+-- 'SnapshotFeatureState' records (feature name + owned indices) captured.
 data SnapshotInfo = SnapshotInfo
   { snapInfoShards :: ShardResult,
     snapInfoFailures :: [SnapshotShardFailure],
@@ -609,7 +620,18 @@ data SnapshotInfo = SnapshotInfo
     -- | Arbitrary user-supplied metadata attached to the snapshot,
     -- preserved verbatim. Absent on older servers and on snapshots
     -- created without metadata.
-    snapInfoMetadata :: Maybe Object
+    snapInfoMetadata :: Maybe Object,
+    -- | Data-stream names captured by the snapshot (@data_streams@).
+    -- ES 7.x+; absent (and 'Nothing') on older servers, present
+    -- (possibly @[]@) on modern ones even when the snapshot captures
+    -- no data stream.
+    snapInfoDataStreams :: Maybe [Text],
+    -- | Feature states captured by the snapshot (@feature_states@).
+    -- ES 7.12+; absent (and 'Nothing') on older servers, present
+    -- (possibly @[]@) on modern ones even when no feature state is
+    -- captured. Each entry is a 'SnapshotFeatureState' (feature name
+    -- + owned indices).
+    snapInfoFeatureStates :: Maybe [SnapshotFeatureState]
   }
   deriving stock (Eq, Show)
 
@@ -639,6 +661,10 @@ instance FromJSON SnapshotInfo where
             .:? "include_global_state"
           <*> o
             .:? "metadata"
+          <*> o
+            .:? "data_streams"
+          <*> o
+            .:? "feature_states"
 
 snapshotInfoShardsLens :: Lens' SnapshotInfo ShardResult
 snapshotInfoShardsLens = lens snapInfoShards (\x y -> x {snapInfoShards = y})
@@ -675,6 +701,40 @@ snapshotInfoIncludeGlobalStateLens = lens snapInfoIncludeGlobalState (\x y -> x 
 
 snapshotInfoMetadataLens :: Lens' SnapshotInfo (Maybe Object)
 snapshotInfoMetadataLens = lens snapInfoMetadata (\x y -> x {snapInfoMetadata = y})
+
+snapshotInfoDataStreamsLens :: Lens' SnapshotInfo (Maybe [Text])
+snapshotInfoDataStreamsLens = lens snapInfoDataStreams (\x y -> x {snapInfoDataStreams = y})
+
+snapshotInfoFeatureStatesLens :: Lens' SnapshotInfo (Maybe [SnapshotFeatureState])
+snapshotInfoFeatureStatesLens = lens snapInfoFeatureStates (\x y -> x {snapInfoFeatureStates = y})
+
+-- | One feature state captured by a snapshot — an entry of the
+-- @feature_states@ array on 'SnapshotInfo' (ES 7.12+). The
+-- @feature_name@ identifies the feature (e.g. @"geoip"@,
+-- @"kibana"@, @"async_search"@); @indices@ lists the internal
+-- indices the feature owns that were included in the snapshot
+-- (e.g. @[".geoip_databases"]@).
+data SnapshotFeatureState = SnapshotFeatureState
+  { snapshotFeatureStateName :: Text,
+    snapshotFeatureStateIndices :: [IndexName]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotFeatureState where
+  parseJSON = withObject "SnapshotFeatureState" parse
+    where
+      parse o =
+        SnapshotFeatureState
+          <$> o
+            .: "feature_name"
+          <*> o
+            .: "indices"
+
+snapshotFeatureStateNameLens :: Lens' SnapshotFeatureState Text
+snapshotFeatureStateNameLens = lens snapshotFeatureStateName (\x y -> x {snapshotFeatureStateName = y})
+
+snapshotFeatureStateIndicesLens :: Lens' SnapshotFeatureState [IndexName]
+snapshotFeatureStateIndicesLens = lens snapshotFeatureStateIndices (\x y -> x {snapshotFeatureStateIndices = y})
 
 -- | Sort order for 'GET /_snapshot/{repo}/{snapshots}'. Matches the
 -- values documented by Elasticsearch and OpenSearch for the @sort@

@@ -67,14 +67,14 @@ spec = do
         Right v -> expectationFailure ("expected stage parsing failure, got " <> show v)
 
   describe "SnapshotInfo JSON parsing" $ do
-    let -- Realistic modern (ES 7+/OS) response carrying the four new
-        -- fields. The other fields mirror what the server returns for
-        -- a completed snapshot.
+    let -- Realistic modern (ES 7+/OS) response carrying the six
+        -- optional fields. The other fields mirror what the server
+        -- returns for a completed snapshot.
         fullBody =
-          "{\"snapshots\":[{\"snapshot\":\"snap-1\",\"repository\":\"repo-1\",\"uuid\":\"abc-123\",\"state\":\"SUCCESS\",\"version_id\":8170000,\"version\":\"8.17.0\",\"include_global_state\":true,\"metadata\":{\"created_by\":\"backup-job\"},\"shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":134,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674327,\"indices\":[\"index-1\"]}]}"
+          "{\"snapshots\":[{\"snapshot\":\"snap-1\",\"repository\":\"repo-1\",\"uuid\":\"abc-123\",\"state\":\"SUCCESS\",\"version_id\":8170000,\"version\":\"8.17.0\",\"include_global_state\":true,\"metadata\":{\"created_by\":\"backup-job\"},\"data_streams\":[\"logs-stream\",\"metrics-stream\"],\"feature_states\":[{\"feature_name\":\"kibana\",\"indices\":[\".kibana_1\"]},{\"feature_name\":\"transforms\",\"indices\":[\".transform-indices-000001\"]}],\"shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":134,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674327,\"indices\":[\"index-1\"]}]}"
 
-        -- Older server response (pre-ES 7) without any of the four
-        -- newly-added fields. Must still parse with all four lenses
+        -- Older server response (pre-ES 7) without any of the six
+        -- optional fields. Must still parse with all six accessors
         -- returning 'Nothing'.
         legacyBody =
           "{\"snapshots\":[{\"snapshot\":\"snap-2\",\"state\":\"SUCCESS\",\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":50,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674411,\"indices\":[]}]}"
@@ -91,6 +91,16 @@ spec = do
           case snapInfoMetadata info of
             Just o -> X.lookup "created_by" o `shouldBe` Just "backup-job"
             Nothing -> expectationFailure "expected metadata object, got Nothing"
+          snapInfoDataStreams info `shouldBe` Just ["logs-stream", "metrics-stream"]
+          case snapInfoFeatureStates info of
+            Just [fs1, fs2] -> do
+              snapshotFeatureStateName fs1 `shouldBe` "kibana"
+              map unIndexName (snapshotFeatureStateIndices fs1) `shouldBe` [".kibana_1"]
+              snapshotFeatureStateName fs2 `shouldBe` "transforms"
+              map unIndexName (snapshotFeatureStateIndices fs2)
+                `shouldBe` [".transform-indices-000001"]
+            other ->
+              expectationFailure ("expected two feature states, got " <> show other)
         other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
 
     it "leaves the new fields as Nothing when absent (legacy payloads)" $
@@ -101,6 +111,36 @@ spec = do
           snapInfoVersion info `shouldBe` Nothing
           snapInfoIncludeGlobalState info `shouldBe` Nothing
           snapInfoMetadata info `shouldBe` Nothing
+          snapInfoDataStreams info `shouldBe` Nothing
+          snapInfoFeatureStates info `shouldBe` Nothing
+        other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
+
+    it "parses data_streams and feature_states from a minimal body" $ do
+      let dataStreamsBody =
+            "{\"snapshots\":[{\"snapshot\":\"snap-ds\",\"state\":\"SUCCESS\",\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":10,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674451,\"indices\":[],\"data_streams\":[\"logs\",\"metrics\"],\"feature_states\":[{\"feature_name\":\"geoip\",\"indices\":[\".geoip_databases\"]}]}]}"
+      case parseEither parseJSON =<< eitherDecode dataStreamsBody :: Either String SIs of
+        Right (SIs [info]) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-ds"
+          snapInfoDataStreams info `shouldBe` Just ["logs", "metrics"]
+          case snapInfoFeatureStates info of
+            Just [fs] -> do
+              snapshotFeatureStateName fs `shouldBe` "geoip"
+              map unIndexName (snapshotFeatureStateIndices fs)
+                `shouldBe` [".geoip_databases"]
+            other ->
+              expectationFailure ("expected one feature state, got " <> show other)
+        other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
+
+    it "treats empty arrays as Just [] and supports field asymmetry" $ do
+      -- feature_states present but empty: Just [], NOT Nothing. And
+      -- the two fields are independent (data_streams populated here).
+      let asymBody =
+            "{\"snapshots\":[{\"snapshot\":\"snap-asym\",\"state\":\"SUCCESS\",\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"failures\":[],\"duration_in_millis\":10,\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674451,\"indices\":[],\"data_streams\":[\"logs\"],\"feature_states\":[]}]}"
+      case parseEither parseJSON =<< eitherDecode asymBody :: Either String SIs of
+        Right (SIs [info]) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-asym"
+          snapInfoDataStreams info `shouldBe` Just ["logs"]
+          snapInfoFeatureStates info `shouldBe` Just []
         other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
 
     it "parses an empty metadata object as Just (preserved verbatim)" $ do
