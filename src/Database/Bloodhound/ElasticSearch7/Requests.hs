@@ -680,7 +680,7 @@ deleteEQLSearch (EQLSearchId i) =
 -- for auto-complete use cases. The endpoint is @GET \/{index}\\/_terms_enum@
 -- and carries its parameters (the @field@ to inspect, an optional
 -- @string@ prefix, @size@, @timeout@, @case_insensitive@, @index_filter@,
--- @searchable@, @aggregatable@) in the request body despite the GET
+-- @search_after@) in the request body despite the GET
 -- method — see 'getWithBody'. The wire format is identical across
 -- ES 7.x, 8.x and 9.x, so the request builders live here and are
 -- re-exported by the ES8 and ES9 client modules.
@@ -696,8 +696,8 @@ deleteEQLSearch (EQLSearchId i) =
 --
 -- Equivalent to @'getTermsEnumWith' mIndices 'defaultTermsEnumOptions' req@
 -- with @req@ carrying only the @field@ and the optional @string@. For
--- @size@, @timeout@, @case_insensitive@, @index_filter@, @searchable@
--- or @aggregatable@, use 'getTermsEnumWith'.
+-- @size@, @timeout@, @case_insensitive@, @index_filter@ or
+-- @search_after@, use 'getTermsEnumWith'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.

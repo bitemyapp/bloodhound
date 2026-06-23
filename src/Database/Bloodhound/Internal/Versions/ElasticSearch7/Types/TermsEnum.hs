@@ -10,11 +10,12 @@
 -- wire format is identical across ES 7.x, 8.x and 9.x, so the types
 -- live here and are re-exported by the ES8 and ES9 type modules.
 --
--- The request carries the @field@ to inspect (required) and an optional
--- @string@ prefix; the server returns the matching @terms@ (capped at
--- @size@, default 10) together with a @_shards@ summary and a
--- @complete@ flag indicating whether the returned list is exhaustive or
--- truncated (e.g. on timeout).
+-- The request carries the @field@ to inspect (required), an optional
+-- @string@ prefix, and an optional @search_after@ cursor for paginating
+-- beyond the first @size@ terms; the server returns the matching
+-- @terms@ (capped at @size@, default 10) together with a @_shards@
+-- summary and a @complete@ flag indicating whether the returned list is
+-- exhaustive or truncated (e.g. on timeout).
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
@@ -41,8 +42,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
     termsEnumRequestTimeoutLens,
     termsEnumRequestCaseInsensitiveLens,
     termsEnumRequestIndexFilterLens,
-    termsEnumRequestSearchableLens,
-    termsEnumRequestAggregatableLens,
+    termsEnumRequestSearchAfterLens,
     teoAllowNoIndicesLens,
     teoExpandWildcardsLens,
     teoIgnoreUnavailableLens,
@@ -83,7 +83,9 @@ newtype TermValue = TermValue {unTermValue :: Text}
 -- 'Nothing'. The @string@ prefix distinguishes 'Nothing' (the key is
 -- omitted entirely) from @'Just' ""@ (the key is sent as
 -- @"string":""@); the server treats both identically and returns every
--- term up to @size@.
+-- term up to @size@. The @search_after@ cursor is the last term returned
+-- by a previous page; the server returns terms that sort strictly after
+-- it, enabling pagination beyond a single @size@-capped response.
 data TermsEnumRequest = TermsEnumRequest
   { termsEnumRequestField :: FieldName,
     termsEnumRequestString :: Maybe Text,
@@ -91,8 +93,7 @@ data TermsEnumRequest = TermsEnumRequest
     termsEnumRequestTimeout :: Maybe Text,
     termsEnumRequestCaseInsensitive :: Maybe Bool,
     termsEnumRequestIndexFilter :: Maybe Query,
-    termsEnumRequestSearchable :: Maybe Bool,
-    termsEnumRequestAggregatable :: Maybe Bool
+    termsEnumRequestSearchAfter :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -106,8 +107,7 @@ instance ToJSON TermsEnumRequest where
             ("timeout" .=) <$> termsEnumRequestTimeout req,
             ("case_insensitive" .=) <$> termsEnumRequestCaseInsensitive req,
             ("index_filter" .=) <$> termsEnumRequestIndexFilter req,
-            ("searchable" .=) <$> termsEnumRequestSearchable req,
-            ("aggregatable" .=) <$> termsEnumRequestAggregatable req
+            ("search_after" .=) <$> termsEnumRequestSearchAfter req
           ]
 
 termsEnumRequestFieldLens :: Lens' TermsEnumRequest FieldName
@@ -138,17 +138,11 @@ termsEnumRequestIndexFilterLens =
     termsEnumRequestIndexFilter
     (\x y -> x {termsEnumRequestIndexFilter = y})
 
-termsEnumRequestSearchableLens :: Lens' TermsEnumRequest (Maybe Bool)
-termsEnumRequestSearchableLens =
+termsEnumRequestSearchAfterLens :: Lens' TermsEnumRequest (Maybe Text)
+termsEnumRequestSearchAfterLens =
   lens
-    termsEnumRequestSearchable
-    (\x y -> x {termsEnumRequestSearchable = y})
-
-termsEnumRequestAggregatableLens :: Lens' TermsEnumRequest (Maybe Bool)
-termsEnumRequestAggregatableLens =
-  lens
-    termsEnumRequestAggregatable
-    (\x y -> x {termsEnumRequestAggregatable = y})
+    termsEnumRequestSearchAfter
+    (\x y -> x {termsEnumRequestSearchAfter = y})
 
 -- | 'TermsEnumRequest' carrying only the required @field@. Every
 -- optional body field is 'Nothing', so the encoded body is exactly
@@ -162,8 +156,7 @@ defaultTermsEnumRequest field =
       termsEnumRequestTimeout = Nothing,
       termsEnumRequestCaseInsensitive = Nothing,
       termsEnumRequestIndexFilter = Nothing,
-      termsEnumRequestSearchable = Nothing,
-      termsEnumRequestAggregatable = Nothing
+      termsEnumRequestSearchAfter = Nothing
     }
 
 -- | URI parameters accepted by @/{index}/_terms_enum@:

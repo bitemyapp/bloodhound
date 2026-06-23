@@ -33,8 +33,7 @@ spec = do
                 ES7Types.termsEnumRequestTimeout = Just "1s",
                 ES7Types.termsEnumRequestCaseInsensitive = Just True,
                 ES7Types.termsEnumRequestIndexFilter = Just (MatchAllQuery Nothing),
-                ES7Types.termsEnumRequestSearchable = Just True,
-                ES7Types.termsEnumRequestAggregatable = Just False
+                ES7Types.termsEnumRequestSearchAfter = Just "last-term"
               }
           Object o = toJSON req
        in do
@@ -45,8 +44,11 @@ spec = do
             KM.lookup (AK.fromString "case_insensitive") o `shouldBe` Just (Bool True)
             KM.member (AK.fromString "index_filter") o `shouldBe` True
             KM.lookup (AK.fromString "index_filter") o `shouldBe` Just (toJSON (MatchAllQuery Nothing))
-            KM.lookup (AK.fromString "searchable") o `shouldBe` Just (Bool True)
-            KM.lookup (AK.fromString "aggregatable") o `shouldBe` Just (Bool False)
+            KM.lookup (AK.fromString "search_after") o `shouldBe` Just (String "last-term")
+            -- Removed fields copied by mistake from _field_caps: the
+            -- server silently ignores them. Their absence is the fix.
+            KM.member (AK.fromString "searchable") o `shouldBe` False
+            KM.member (AK.fromString "aggregatable") o `shouldBe` False
 
   describe "TermsEnumOptions params" $ do
     it "renders nothing for defaultTermsEnumOptions" $
