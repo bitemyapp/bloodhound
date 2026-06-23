@@ -1867,10 +1867,6 @@ chunkingSettingsSeparatorsLens =
 chunkingSettingsStrategyLens :: Lens' ChunkingSettings (Maybe Text)
 chunkingSettingsStrategyLens = lens csStrategy (\x y -> x {csStrategy = y})
 
--- | Provider-specific configuration. The 'GenericProvider' constructor is an
--- escape hatch for the ~27 providers that are not individually typed
--- (Bedrock, Azure, Anthropic, Mistral, ...): supply the raw @service@ name
--- and the @service_settings@ \/ @task_settings@ payloads as opaque JSON.
 -- | Provider-specific configuration. Each constructor wraps the typed
 -- @service_settings@ (and, where the provider defines one, @task_settings@)
 -- for one of the inference services documented at
@@ -2491,10 +2487,14 @@ instance FromJSON InferenceInfo where
 
 -- | Internal decoder for a single @<task_type>\/<inference_id>@ entry.
 -- Splits the key on the first @\/@, parses the head with
--- 'taskTypeFromText' and treats the tail as the 'InferenceId'. The
--- inner object is decoded inline (rather than via a helper record) to
--- avoid reusing the @ii*@ field-name prefix already taken by
--- 'InferenceInput'.
+-- 'taskTypeFromText' and treats the tail as the 'InferenceId'.
+--
+-- The inner object is decoded for the 'InferenceEndpoint' body fields
+-- (@service@, @service_settings@, @task_settings@, @chunking_settings@)
+-- only — the list-envelope shape does NOT carry @task_type@ or
+-- @inference_id@ in the body (they come from the key), so this intentionally
+-- does /not/ reuse the direct 'FromJSON InferenceInfo' instance (whose
+-- bare-object form requires those two fields).
 parseInferenceInfoEntry :: Key -> Value -> Parser InferenceInfo
 parseInferenceInfoEntry k v = do
   case T.breakOn "/" (toText k) of
