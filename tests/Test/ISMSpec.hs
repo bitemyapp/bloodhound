@@ -460,11 +460,50 @@ spec = do
                   ( OS1.Types.ISMAllocationConfig
                       { OS1.Types.ismAllocationConfigRequire = Just (Map.fromList [("box_type", "hot")]),
                         OS1.Types.ismAllocationConfigInclude = Nothing,
-                        OS1.Types.ismAllocationConfigExclude = Nothing
+                        OS1.Types.ismAllocationConfigExclude = Nothing,
+                        OS1.Types.ismAllocationConfigWaitFor = Nothing
                       }
                   )
               )
       decode (encode a) `shouldBe` Just a
+
+    it "round-trips allocation action with wait_for" $ do
+      let a =
+            OS1.Types.ISMActionAllocation
+              ( Just
+                  ( OS1.Types.ISMAllocationConfig
+                      { OS1.Types.ismAllocationConfigRequire = Just (Map.fromList [("box_type", "hot")]),
+                        OS1.Types.ismAllocationConfigInclude = Nothing,
+                        OS1.Types.ismAllocationConfigExclude = Just (Map.fromList [("box_type", "warm")]),
+                        OS1.Types.ismAllocationConfigWaitFor = Just True
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "round-trips allocation action with wait_for = Just False" $ do
+      let a =
+            OS1.Types.ISMActionAllocation
+              ( Just
+                  ( OS1.Types.ISMAllocationConfig
+                      { OS1.Types.ismAllocationConfigRequire = Just (Map.fromList [("box_type", "hot")]),
+                        OS1.Types.ismAllocationConfigInclude = Nothing,
+                        OS1.Types.ismAllocationConfigExclude = Nothing,
+                        OS1.Types.ismAllocationConfigWaitFor = Just False
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "decodes an allocation action payload straight from OpenSearch" $ do
+      let body = LBS.pack "{\"allocation\":{\"require\":{\"box_type\":\"hot\"},\"wait_for\":false}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionAllocation (Just cfg) -> do
+          OS1.Types.ismAllocationConfigWaitFor cfg `shouldBe` Just False
+          OS1.Types.ismAllocationConfigRequire cfg
+            `shouldBe` Just (Map.fromList [("box_type", "hot")])
+        other -> expectationFailure ("Expected ISMActionAllocation, got " <> show other)
 
     it "encodes ISMActionDelete as {\"delete\":{}}" $
       encode OS1.Types.ISMActionDelete `shouldBe` encode (object ["delete" .= object []])
