@@ -279,7 +279,9 @@ clearNeuralCache indexName = performBHRequest $ Requests.clearNeuralCache indexN
 
 -- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
--- stat name returns every stat.
+-- stat name returns every stat. The response is a flat 'KnnStats' envelope
+-- (cluster-level scalars plus a @nodes@ per-node map); navigate it via
+-- 'knnStatsEntries'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#stats>.

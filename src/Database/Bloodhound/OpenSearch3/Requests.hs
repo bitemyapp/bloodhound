@@ -263,9 +263,13 @@ clearNeuralCache indexName =
 -- optional and select, respectively, which node(s) to query (defaults to all)
 -- and which stat(s) to return (defaults to all).
 --
--- The response body is a typed envelope ('KnnStats') around a single
--- @nodes@ section keyed by node ID; see the module docs of 'KnnStats' for why
--- the per-node bodies are kept as aeson 'Value's.
+-- The response body is a typed envelope ('KnnStats') — a flat
+-- 'Map.Map Text Value' whose top-level keys are either cluster-level
+-- stat names (mapping to scalars) or the literal @nodes@ key (mapping to
+-- a per-node map keyed by opaque node ID); see the module docs of
+-- 'KnnStats' for why the entries are kept as aeson 'Value's rather than
+-- modelled per-stat, and for how to navigate to a given node or cluster
+-- value.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/search-plugins/knn/api/#stats>.
