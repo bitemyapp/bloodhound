@@ -45,6 +45,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     asyncSearchStatusIsPartialLens,
     asyncSearchStatusStartTimeInMillisLens,
     asyncSearchStatusExpirationTimeInMillisLens,
+    asyncSearchStatusCompletionStatusLens,
     assoWaitForCompletionLens,
     assoKeepOnCompletionLens,
     assoKeepAliveLens,
@@ -158,18 +159,26 @@ asyncSearchResultAggregationsLens =
   lens asyncSearchAggregations (\x y -> x {asyncSearchAggregations = y})
 
 -- | The response shape returned by @GET /_async_search/status/{id}@. The
--- status endpoint reports only whether the search is running or partial
--- and the timing fields ES uses for retention — it omits the @id@,
--- @took@, @timed_out@, @num_reduce_phases@, @_shards@, @hits@ and
--- @aggregations@ fields that the full 'AsyncSearchResult' carries.
--- Reusing 'AsyncSearchResult' directly would mislead callers into
--- expecting @Nothing@ on fields ES never returns here, so the status
--- endpoint has its own narrower type.
+-- status endpoint reports only whether the search is running or partial,
+-- the timing fields ES uses for retention, and the HTTP
+-- @completion_status@ code (returned since ES 7.13 once the search has
+-- finished) — it omits the @id@, @took@, @timed_out@,
+-- @num_reduce_phases@, @_shards@, @hits@ and @aggregations@ fields that
+-- the full 'AsyncSearchResult' carries. Reusing 'AsyncSearchResult'
+-- directly would mislead callers into expecting @Nothing@ on fields ES
+-- never returns here, so the status endpoint has its own narrower type.
+--
+-- When 'asyncSearchStatusIsRunning' is @False@,
+-- 'asyncSearchStatusCompletionStatus' holds the HTTP status code of the
+-- completed search (@200@ on success; @4xx@\/@5xx@ when the search
+-- finished with an error). It stays absent (and decodes to @Nothing@)
+-- while the search is still running.
 data AsyncSearchStatus = AsyncSearchStatus
   { asyncSearchStatusIsRunning :: Bool,
     asyncSearchStatusIsPartial :: Bool,
     asyncSearchStatusStartTimeInMillis :: Maybe Int,
-    asyncSearchStatusExpirationTimeInMillis :: Maybe Int
+    asyncSearchStatusExpirationTimeInMillis :: Maybe Int,
+    asyncSearchStatusCompletionStatus :: Maybe Int
   }
   deriving stock (Eq, Show)
 
@@ -180,6 +189,7 @@ instance FromJSON AsyncSearchStatus where
       <*> v .:? "is_partial" .!= True
       <*> v .:? "start_time_in_millis"
       <*> v .:? "expiration_time_in_millis"
+      <*> v .:? "completion_status"
 
 -- Note: no 'ToJSON' instance, by precedent with 'AsyncSearchResult' —
 -- response types are decode-only.
@@ -199,6 +209,10 @@ asyncSearchStatusStartTimeInMillisLens =
 asyncSearchStatusExpirationTimeInMillisLens :: Lens' AsyncSearchStatus (Maybe Int)
 asyncSearchStatusExpirationTimeInMillisLens =
   lens asyncSearchStatusExpirationTimeInMillis (\x y -> x {asyncSearchStatusExpirationTimeInMillis = y})
+
+asyncSearchStatusCompletionStatusLens :: Lens' AsyncSearchStatus (Maybe Int)
+asyncSearchStatusCompletionStatusLens =
+  lens asyncSearchStatusCompletionStatus (\x y -> x {asyncSearchStatusCompletionStatus = y})
 
 -- =========================================================================
 -- Submit options (URI parameters for POST /_async_search)

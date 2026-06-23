@@ -72,7 +72,8 @@ sampleCompletedStatusResponse =
   \  \"is_running\": false,\
   \  \"is_partial\": false,\
   \  \"start_time_in_millis\": 1584726301000,\
-  \  \"expiration_time_in_millis\": 1584812701000\
+  \  \"expiration_time_in_millis\": 1584812701000,\
+  \  \"completion_status\": 200\
   \}"
 
 spec :: Spec
@@ -155,20 +156,39 @@ spec = describe "Async Search API" $ do
       asyncSearchStatusIsPartial decoded `shouldBe` True
       asyncSearchStatusStartTimeInMillis decoded `shouldBe` Just 1584726301000
       asyncSearchStatusExpirationTimeInMillis decoded `shouldBe` Just 1584812701000
+      -- A still-running search has not produced an HTTP completion code,
+      -- so completion_status is omitted by the server and decodes to Nothing.
+      asyncSearchStatusCompletionStatus decoded `shouldBe` Nothing
 
     it "decodes a completed status body" $ do
       let Just (decoded :: AsyncSearchStatus) = decode sampleCompletedStatusResponse
       asyncSearchStatusIsRunning decoded `shouldBe` False
       asyncSearchStatusIsPartial decoded `shouldBe` False
+      asyncSearchStatusCompletionStatus decoded `shouldBe` Just 200
+
+    it "decodes a non-2xx completion_status (search finished with an error)" $ do
+      -- completion_status is a plain HTTP code, so a failed-completion
+      -- body surfaces e.g. 404 verbatim rather than collapsing to Nothing.
+      let body =
+            "{\
+            \  \"is_running\": false,\
+            \  \"is_partial\": false,\
+            \  \"completion_status\": 404\
+            \}"
+          Just (decoded :: AsyncSearchStatus) = decode body
+      asyncSearchStatusCompletionStatus decoded `shouldBe` Just 404
 
     it "decodes an empty {} response with the documented defaults" $ do
       -- is_running defaults to False and is_partial to True, mirroring the
-      -- AsyncSearchResult FromJSON. The two timing fields stay at Nothing.
+      -- AsyncSearchResult FromJSON. The two timing fields and the
+      -- completion_status field (only present once the search completes,
+      -- since ES 7.13) all stay at Nothing.
       let Just (decoded :: AsyncSearchStatus) = decode "{}"
       asyncSearchStatusIsRunning decoded `shouldBe` False
       asyncSearchStatusIsPartial decoded `shouldBe` True
       asyncSearchStatusStartTimeInMillis decoded `shouldBe` Nothing
       asyncSearchStatusExpirationTimeInMillis decoded `shouldBe` Nothing
+      asyncSearchStatusCompletionStatus decoded `shouldBe` Nothing
 
     it "tolerates unknown extra fields in the body" $ do
       let Just (decoded :: AsyncSearchStatus) =
