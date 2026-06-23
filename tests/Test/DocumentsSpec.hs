@@ -87,6 +87,7 @@ spec =
               (Just (ScriptLanguage "painless"))
               (ScriptInline "ctx._source.age *= 2")
               Nothing
+              Nothing
       _ <- performBHRequest $ updateByQuery @Value testIndex query (Just script)
       _ <- performBHRequest $ refreshIndex testIndex
       let search = mkSearch (Just query) Nothing
@@ -361,6 +362,7 @@ spec =
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "ctx._source.age *= 2")
                   Nothing
+                  Nothing
               opts =
                 defaultByQueryOptions
                   { bqoConflicts = Just ConflictsProceed,
@@ -403,6 +405,7 @@ spec =
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "ctx._source.age = 99")
                   Nothing
+                  Nothing
           res <- tryPerformBHRequest $ updateByQueryWith @Value defaultByQueryOptions testIndex query (Just script)
           liftIO $ res `shouldSatisfy` isRight
 
@@ -424,6 +427,7 @@ spec =
                 Script
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "ctx._source.age = 99")
+                  Nothing
                   Nothing
               -- wait_for_completion=false so the request returns
               -- immediately with a TaskNodeId instead of blocking.
@@ -500,6 +504,7 @@ spec =
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "ctx._source.age += 10")
                   Nothing
+                  Nothing
               body = mkUpdateScript script
           _ <- performBHRequest $ updateDocumentWith testIndex defaultIndexDocumentSettings body (DocId "1")
           fetched <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
@@ -512,6 +517,7 @@ spec =
                 Script
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "ctx._source.counter = 0")
+                  Nothing
                   Nothing
               body =
                 UpdateScript

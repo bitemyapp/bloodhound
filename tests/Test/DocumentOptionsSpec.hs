@@ -459,7 +459,8 @@ spec = do
               Script
                 { scriptLanguage = Just (ScriptLanguage "painless"),
                   scriptSource = ScriptInline "ctx._source.counter += 1",
-                  scriptParams = Nothing
+                  scriptParams = Nothing,
+                  scriptOptions = Nothing
                 }
             body = mkUpdateScript script
         encode body
@@ -474,7 +475,7 @@ spec = do
             )
       it "includes upsert when set" $ do
         let script =
-              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing
+              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing Nothing
             body =
               UpdateScript
                 { ubScript = script,
@@ -490,7 +491,7 @@ spec = do
             )
       it "includes scripted_upsert when set to Just True" $ do
         let script =
-              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing
+              Script Nothing (ScriptInline "ctx._source.x = 1") Nothing Nothing
             body =
               UpdateScript
                 { ubScript = script,
@@ -506,7 +507,7 @@ spec = do
             )
       it "uses 'id' (not 'source') for stored scripts" $ do
         let script =
-              Script Nothing (ScriptId "my-stored-script") Nothing
+              Script Nothing (ScriptId "my-stored-script") Nothing Nothing
             body = mkUpdateScript script
         encode body
           `shouldBe` encode

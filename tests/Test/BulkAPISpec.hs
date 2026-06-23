@@ -249,7 +249,8 @@ spec =
               Script
                 { scriptLanguage = Just $ ScriptLanguage "painless",
                   scriptSource = ScriptInline "ctx._source.counter += params.count",
-                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)]
+                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)],
+                  scriptOptions = Nothing
                 }
 
         upsertDocs (UpsertScript False script) batch
@@ -265,7 +266,8 @@ spec =
               Script
                 { scriptLanguage = Just $ ScriptLanguage "painless",
                   scriptSource = ScriptInline "ctx._source.counter += params.count",
-                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)]
+                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)],
+                  scriptOptions = Nothing
                 }
 
         -- Without "script_upsert" flag new documents are simply inserted and are not handled by the script
@@ -282,7 +284,8 @@ spec =
               Script
                 { scriptLanguage = Just $ ScriptLanguage "painless",
                   scriptSource = ScriptInline "ctx._source.counter += params.count",
-                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)]
+                  scriptParams = Just $ ScriptParams $ X.fromList [("count", Number 2)],
+                  scriptOptions = Nothing
                 }
 
         -- Without "script_upsert" flag new documents are simply inserted and are not handled by the script

@@ -29,6 +29,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Script
     scriptLanguageLens,
     scriptSourceLens,
     scriptParamsLens,
+    scriptOptionsLens,
 
     -- * Helpers
     functionScoreFunctionPair,
@@ -55,7 +56,8 @@ data ScriptSource
 data Script = Script
   { scriptLanguage :: Maybe ScriptLanguage,
     scriptSource :: ScriptSource,
-    scriptParams :: Maybe ScriptParams
+    scriptParams :: Maybe ScriptParams,
+    scriptOptions :: Maybe Object
   }
   deriving stock (Eq, Show, Generic)
 
@@ -67,6 +69,9 @@ scriptSourceLens = lens scriptSource (\x y -> x {scriptSource = y})
 
 scriptParamsLens :: Lens' Script (Maybe ScriptParams)
 scriptParamsLens = lens scriptParams (\x y -> x {scriptParams = y})
+
+scriptOptionsLens :: Lens' Script (Maybe Object)
+scriptOptionsLens = lens scriptOptions (\x y -> x {scriptOptions = y})
 
 newtype ScriptLanguage
   = ScriptLanguage Text
@@ -223,10 +228,10 @@ scriptInnerValue :: Script -> Value
 scriptInnerValue script =
   omitNulls (base script)
   where
-    base (Script lang (ScriptInline source) params) =
-      ["lang" .= lang, "source" .= source, "params" .= params]
-    base (Script lang (ScriptId id_) params) =
-      ["lang" .= lang, "id" .= id_, "params" .= params]
+    base (Script lang (ScriptInline source) params options) =
+      ["lang" .= lang, "source" .= source, "params" .= params, "options" .= options]
+    base (Script lang (ScriptId id_) params options) =
+      ["lang" .= lang, "id" .= id_, "params" .= params, "options" .= options]
 
 instance FromJSON Script where
   parseJSON = withObject "Script" parse
@@ -245,6 +250,7 @@ instance FromJSON Script where
             <$> o' .:? "lang"
             <*> parseSource o'
             <*> o' .:? "params"
+            <*> o' .:? "options"
 
 instance ToJSON ScriptParams where
   toJSON (ScriptParams x) = Object x

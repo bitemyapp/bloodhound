@@ -9,8 +9,8 @@ import TestsUtils.Common
 import TestsUtils.Import
 
 spec :: Spec
-spec =
-  describe "Script" $
+spec = do
+  describe "Script" $ do
     it "returns a transformed document based on the script field" $
       withTestEnv $ do
         _ <- insertData
@@ -20,6 +20,7 @@ spec =
                 Script
                   (Just (ScriptLanguage "painless"))
                   (ScriptInline "doc['age'].value * 2")
+                  Nothing
                   Nothing
             sf =
               ScriptFields $
@@ -31,3 +32,24 @@ spec =
               hitFields (head (hits (searchHits sr)))
         liftIO $
           results `shouldBe` HitFields (M.fromList [("test1", [Number 20000.0])])
+
+    -- bloodhound-04f.22: the 'options' field (e.g. mustache
+    -- @{"content_type": "application/json"}@) must be emitted on the
+    -- script object and survive a FromJSON/ToJSON round-trip. Pure test —
+    -- no cluster required.
+    it "emits and round-trips the options field" $ do
+      let opts = X.fromList [("content_type", String "application/json")]
+          script =
+            Script
+              (Just (ScriptLanguage "mustache"))
+              (ScriptInline "{{query}}")
+              Nothing
+              (Just opts)
+          expectedInner =
+            object
+              [ "lang" .= String "mustache",
+                "source" .= String "{{query}}",
+                "options" .= object ["content_type" .= String "application/json"]
+              ]
+      toJSON script `shouldBe` object ["script" .= expectedInner]
+      decode (encode script) `shouldBe` (Just script :: Maybe Script)
