@@ -665,9 +665,84 @@ instance Arbitrary ReindexRetries where
       <$> arbitrary
       <*> arbitrary
 
--- | ReindexResponse in the commit-1 shape (twelve Maybe fields). The
--- commit-2 expansion (failures/slices/task/slice_id/requests_per_second)
--- extends this same instance rather than redefining it.
+-- | Recursive error-cause generator. Depth is hard-capped at 3
+-- (independent of QuickCheck's size parameter) and the @root_cause@ /
+-- @suppressed@ lists carry at most 2 entries, so generated trees stay
+-- small enough for 100 tests + shrinks to run in well under a second.
+-- A tighter bound than the obvious @sized (n -> ... n/2 ...)@, which
+-- blows up because @listOf1@ sizes its elements at the parent size.
+instance Arbitrary ReindexFailureCause where
+  arbitrary = go maxDepth
+    where
+      maxDepth = 3
+      go 0 =
+        pure
+          ReindexFailureCause
+            { reindexFailureCauseType = Nothing,
+              reindexFailureCauseReason = Nothing,
+              reindexFailureCauseStackTrace = Nothing,
+              reindexFailureCauseCausedBy = Nothing,
+              reindexFailureCauseRootCause = Nothing,
+              reindexFailureCauseSuppressed = Nothing
+            }
+      go n =
+        ReindexFailureCause
+          <$> arbitrary
+          <*> arbitrary
+          <*> arbitrary
+          <*> oneof [pure Nothing, Just <$> go (n - 1)]
+          <*> maybeShortList (go (n - 1))
+          <*> maybeShortList (go (n - 1))
+      maybeShortList g = do
+        k <- choose (0, 2)
+        if k == 0
+          then pure Nothing
+          else Just <$> replicateM k g
+
+instance Arbitrary ReindexFailure where
+  arbitrary =
+    ReindexFailure
+      <$> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+
+-- | Per-slice status. The bare-string 'throttled'/'throttled_until'
+-- fields are 'Text' so they reuse the existing 'Arbitrary Text'.
+-- 'requests_per_second' is 'Scientific' (no 'Arbitrary' in this
+-- codebase) so it is generated as 'Nothing' here; the golden tests
+-- exercise the 'Just' path.
+instance Arbitrary ReindexSliceStatus where
+  arbitrary =
+    ReindexSliceStatus
+      <$> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> pure Nothing
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+      <*> arbitrary
+
+-- | 'ReindexResponse' covering the full documented response surface
+-- (all seventeen top-level fields). 'Scientific' has no 'Arbitrary'
+-- instance in this codebase, so 'requests_per_second' is generated as
+-- 'Nothing' here; the explicit golden tests in
+-- 'Test.ReindexResponseSpec' exercise the 'Just' path.
+--
+-- @failures@ / @slices@ are generated as either 'Nothing' or a
+-- @Just@-non-empty list, because the 'omitNulls' encoder drops empty
+-- arrays (an empty @failures@ list is semantically identical to an
+-- absent @failures@ key). The explicit golden test
+-- "decodes an empty failures list as Just []" pins the decode side
+-- of that asymmetry.
 instance Arbitrary ReindexResponse where
   arbitrary =
     ReindexResponse
@@ -683,3 +758,11 @@ instance Arbitrary ReindexResponse where
       <*> arbitrary
       <*> arbitrary
       <*> arbitrary
+      <*> pure Nothing
+      <*> maybeNonEmpty arbitrary
+      <*> maybeNonEmpty arbitrary
+      <*> arbitrary
+      <*> arbitrary
+    where
+      maybeNonEmpty g =
+        oneof [pure Nothing, Just <$> listOf1 g]

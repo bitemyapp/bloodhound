@@ -21,6 +21,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reindex
     ReindexScript (..),
     ReindexResponse (..),
     ReindexRetries (..),
+    ReindexFailure (..),
+    ReindexFailureCause (..),
+    ReindexSliceStatus (..),
 
     -- * Rethrottle
     RethrottleRate (..),
@@ -59,8 +62,38 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reindex
     reindexResponseTimedOutLens,
     reindexResponseRetriesLens,
     reindexResponseThrottledUntilMillisLens,
+    reindexResponseRequestsPerSecondLens,
+    reindexResponseFailuresLens,
+    reindexResponseSlicesLens,
+    reindexResponseTaskLens,
+    reindexResponseSliceIdLens,
     reindexRetriesBulkLens,
     reindexRetriesSearchLens,
+    reindexFailureIndexLens,
+    reindexFailureIdLens,
+    reindexFailureStatusLens,
+    reindexFailureCauseLens,
+    reindexFailureCauseTypeLens,
+    reindexFailureCauseReasonLens,
+    reindexFailureCauseStackTraceLens,
+    reindexFailureCauseCausedByLens,
+    reindexFailureCauseRootCauseLens,
+    reindexFailureCauseSuppressedLens,
+    reindexSliceStatusSliceIdLens,
+    reindexSliceStatusBatchesLens,
+    reindexSliceStatusCreatedLens,
+    reindexSliceStatusDeletedLens,
+    reindexSliceStatusNoopsLens,
+    reindexSliceStatusRequestsPerSecondLens,
+    reindexSliceStatusRetriesLens,
+    reindexSliceStatusThrottledLens,
+    reindexSliceStatusThrottledMillisLens,
+    reindexSliceStatusThrottledUntilLens,
+    reindexSliceStatusThrottledUntilMillisLens,
+    reindexSliceStatusTotalLens,
+    reindexSliceStatusUpdatedLens,
+    reindexSliceStatusVersionConflictsLens,
+    reindexSliceStatusCancelledLens,
     rioConflictsLens,
     rioRefreshLens,
     rioTimeoutLens,
@@ -341,7 +374,23 @@ data ReindexResponse = ReindexResponse
     reindexResponseNoops :: Maybe Int,
     reindexResponseTimedOut :: Maybe Bool,
     reindexResponseRetries :: Maybe ReindexRetries,
-    reindexResponseThrottledUntilMillis :: Maybe Int
+    reindexResponseThrottledUntilMillis :: Maybe Int,
+    -- | The remaining fields below complete the documented response
+    -- surface. @requests_per_second@ is 'Scientific' because the docs
+    -- describe it as a (potentially fractional) number, distinct from
+    -- the request-side 'rioRequestsPerSecond' which is 'Natural'.
+    -- @failures@ carries unrecoverable errors collected in the final
+    -- batch (the reindex halts after the batch in which a failure
+    -- occurs); @slices@ mirrors the top-level fields per slice when
+    -- the reindex ran with @slices>1@; @task@ and @slice_id@ are
+    -- present when this response is itself the body of a task or a
+    -- slice-status entry. See
+    -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>.
+    reindexResponseRequestsPerSecond :: Maybe Scientific,
+    reindexResponseFailures :: Maybe [ReindexFailure],
+    reindexResponseSlices :: Maybe [ReindexSliceStatus],
+    reindexResponseTask :: Maybe Text,
+    reindexResponseSliceId :: Maybe Int
   }
   deriving stock (Eq, Show, Generic)
 
@@ -359,7 +408,12 @@ instance ToJSON ReindexResponse where
         "noops" .= reindexResponseNoops,
         "timed_out" .= reindexResponseTimedOut,
         "retries" .= reindexResponseRetries,
-        "throttled_until_millis" .= reindexResponseThrottledUntilMillis
+        "throttled_until_millis" .= reindexResponseThrottledUntilMillis,
+        "requests_per_second" .= reindexResponseRequestsPerSecond,
+        "failures" .= reindexResponseFailures,
+        "slices" .= reindexResponseSlices,
+        "task" .= reindexResponseTask,
+        "slice_id" .= reindexResponseSliceId
       ]
 
 instance FromJSON ReindexResponse where
@@ -377,6 +431,11 @@ instance FromJSON ReindexResponse where
       <*> v .:? "timed_out"
       <*> v .:? "retries"
       <*> v .:? "throttled_until_millis"
+      <*> v .:? "requests_per_second"
+      <*> v .:? "failures"
+      <*> v .:? "slices"
+      <*> v .:? "task"
+      <*> v .:? "slice_id"
 
 reindexResponseTookLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseTookLens = lens reindexResponseTook (\x y -> x {reindexResponseTook = y})
@@ -414,6 +473,21 @@ reindexResponseRetriesLens = lens reindexResponseRetries (\x y -> x {reindexResp
 reindexResponseThrottledUntilMillisLens :: Lens' ReindexResponse (Maybe Int)
 reindexResponseThrottledUntilMillisLens = lens reindexResponseThrottledUntilMillis (\x y -> x {reindexResponseThrottledUntilMillis = y})
 
+reindexResponseRequestsPerSecondLens :: Lens' ReindexResponse (Maybe Scientific)
+reindexResponseRequestsPerSecondLens = lens reindexResponseRequestsPerSecond (\x y -> x {reindexResponseRequestsPerSecond = y})
+
+reindexResponseFailuresLens :: Lens' ReindexResponse (Maybe [ReindexFailure])
+reindexResponseFailuresLens = lens reindexResponseFailures (\x y -> x {reindexResponseFailures = y})
+
+reindexResponseSlicesLens :: Lens' ReindexResponse (Maybe [ReindexSliceStatus])
+reindexResponseSlicesLens = lens reindexResponseSlices (\x y -> x {reindexResponseSlices = y})
+
+reindexResponseTaskLens :: Lens' ReindexResponse (Maybe Text)
+reindexResponseTaskLens = lens reindexResponseTask (\x y -> x {reindexResponseTask = y})
+
+reindexResponseSliceIdLens :: Lens' ReindexResponse (Maybe Int)
+reindexResponseSliceIdLens = lens reindexResponseSliceId (\x y -> x {reindexResponseSliceId = y})
+
 -- | Nested @retries@ object returned in a 'ReindexResponse' (and per
 -- slice in 'ReindexSliceStatus'). Both fields are documented as
 -- Required inside the object, but are decoded leniently so partial
@@ -443,6 +517,216 @@ reindexRetriesBulkLens = lens reindexRetriesBulk (\x y -> x {reindexRetriesBulk 
 
 reindexRetriesSearchLens :: Lens' ReindexRetries (Maybe Int)
 reindexRetriesSearchLens = lens reindexRetriesSearch (\x y -> x {reindexRetriesSearch = y})
+
+-- | One entry of the @failures@ array on a 'ReindexResponse'. Reindex
+-- is batched; any failure ends the run, but all failures observed in
+-- the final batch are collected here. The @cause@ sub-object reuses
+-- the recursive 'ReindexFailureCause' type. See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>.
+data ReindexFailure = ReindexFailure
+  { reindexFailureIndex :: Maybe Text,
+    reindexFailureId :: Maybe Text,
+    reindexFailureStatus :: Maybe Int,
+    reindexFailureCause :: Maybe ReindexFailureCause
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON ReindexFailure where
+  toJSON ReindexFailure {..} =
+    omitNulls
+      [ "index" .= reindexFailureIndex,
+        "id" .= reindexFailureId,
+        "status" .= reindexFailureStatus,
+        "cause" .= reindexFailureCause
+      ]
+
+instance FromJSON ReindexFailure where
+  parseJSON = withObject "ReindexFailure" $ \v ->
+    ReindexFailure
+      <$> v .:? "index"
+      <*> v .:? "id"
+      <*> v .:? "status"
+      <*> v .:? "cause"
+
+reindexFailureIndexLens :: Lens' ReindexFailure (Maybe Text)
+reindexFailureIndexLens = lens reindexFailureIndex (\x y -> x {reindexFailureIndex = y})
+
+reindexFailureIdLens :: Lens' ReindexFailure (Maybe Text)
+reindexFailureIdLens = lens reindexFailureId (\x y -> x {reindexFailureId = y})
+
+reindexFailureStatusLens :: Lens' ReindexFailure (Maybe Int)
+reindexFailureStatusLens = lens reindexFailureStatus (\x y -> x {reindexFailureStatus = y})
+
+reindexFailureCauseLens :: Lens' ReindexFailure (Maybe ReindexFailureCause)
+reindexFailureCauseLens = lens reindexFailureCause (\x y -> x {reindexFailureCause = y})
+
+-- | Error-cause object carried by each 'ReindexFailure'. The ES docs
+-- document @type@ and @reason@ as the always-present keys and
+-- @stack_trace@ / @caused_by@ / @root_cause@ / @suppressed@ as optional.
+-- The type is regular-through-'Maybe' recursive: @caused_by@ is a
+-- single nested 'ReindexFailureCause', @root_cause@ and @suppressed@
+-- are lists. All fields are 'Maybe' so partial payloads from any
+-- backend round-trip. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-response-body>.
+data ReindexFailureCause = ReindexFailureCause
+  { reindexFailureCauseType :: Maybe Text,
+    reindexFailureCauseReason :: Maybe Text,
+    reindexFailureCauseStackTrace :: Maybe Text,
+    reindexFailureCauseCausedBy :: Maybe ReindexFailureCause,
+    reindexFailureCauseRootCause :: Maybe [ReindexFailureCause],
+    reindexFailureCauseSuppressed :: Maybe [ReindexFailureCause]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON ReindexFailureCause where
+  toJSON ReindexFailureCause {..} =
+    omitNulls
+      [ "type" .= reindexFailureCauseType,
+        "reason" .= reindexFailureCauseReason,
+        "stack_trace" .= reindexFailureCauseStackTrace,
+        "caused_by" .= reindexFailureCauseCausedBy,
+        "root_cause" .= reindexFailureCauseRootCause,
+        "suppressed" .= reindexFailureCauseSuppressed
+      ]
+
+instance FromJSON ReindexFailureCause where
+  parseJSON = withObject "ReindexFailureCause" $ \v ->
+    ReindexFailureCause
+      <$> v .:? "type"
+      <*> v .:? "reason"
+      <*> v .:? "stack_trace"
+      <*> v .:? "caused_by"
+      <*> v .:? "root_cause"
+      <*> v .:? "suppressed"
+
+reindexFailureCauseTypeLens :: Lens' ReindexFailureCause (Maybe Text)
+reindexFailureCauseTypeLens = lens reindexFailureCauseType (\x y -> x {reindexFailureCauseType = y})
+
+reindexFailureCauseReasonLens :: Lens' ReindexFailureCause (Maybe Text)
+reindexFailureCauseReasonLens = lens reindexFailureCauseReason (\x y -> x {reindexFailureCauseReason = y})
+
+reindexFailureCauseStackTraceLens :: Lens' ReindexFailureCause (Maybe Text)
+reindexFailureCauseStackTraceLens = lens reindexFailureCauseStackTrace (\x y -> x {reindexFailureCauseStackTrace = y})
+
+reindexFailureCauseCausedByLens :: Lens' ReindexFailureCause (Maybe ReindexFailureCause)
+reindexFailureCauseCausedByLens = lens reindexFailureCauseCausedBy (\x y -> x {reindexFailureCauseCausedBy = y})
+
+reindexFailureCauseRootCauseLens :: Lens' ReindexFailureCause (Maybe [ReindexFailureCause])
+reindexFailureCauseRootCauseLens = lens reindexFailureCauseRootCause (\x y -> x {reindexFailureCauseRootCause = y})
+
+reindexFailureCauseSuppressedLens :: Lens' ReindexFailureCause (Maybe [ReindexFailureCause])
+reindexFailureCauseSuppressedLens = lens reindexFailureCauseSuppressed (\x y -> x {reindexFailureCauseSuppressed = y})
+
+-- | One entry of the @slices@ array on a 'ReindexResponse' (present
+-- when the reindex ran with @slices>1@). Named 'ReindexSliceStatus'
+-- to avoid clashing with the request-side 'ReindexSlice'. Carries the
+-- fifteen documented per-slice fields: the scalar counts plus the
+-- bare-string @throttled@ / @throttled_until@ duration variants
+-- alongside their @_millis@ counterparts, a nested 'ReindexRetries'
+-- object, and a @cancelled@ reason. See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>.
+data ReindexSliceStatus = ReindexSliceStatus
+  { reindexSliceStatusSliceId :: Maybe Int,
+    reindexSliceStatusBatches :: Maybe Int,
+    reindexSliceStatusCreated :: Maybe Int,
+    reindexSliceStatusDeleted :: Maybe Int,
+    reindexSliceStatusNoops :: Maybe Int,
+    reindexSliceStatusRequestsPerSecond :: Maybe Scientific,
+    reindexSliceStatusRetries :: Maybe ReindexRetries,
+    reindexSliceStatusThrottled :: Maybe Text,
+    reindexSliceStatusThrottledMillis :: Maybe Int,
+    reindexSliceStatusThrottledUntil :: Maybe Text,
+    reindexSliceStatusThrottledUntilMillis :: Maybe Int,
+    reindexSliceStatusTotal :: Maybe Int,
+    reindexSliceStatusUpdated :: Maybe Int,
+    reindexSliceStatusVersionConflicts :: Maybe Int,
+    reindexSliceStatusCancelled :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON ReindexSliceStatus where
+  toJSON ReindexSliceStatus {..} =
+    omitNulls
+      [ "slice_id" .= reindexSliceStatusSliceId,
+        "batches" .= reindexSliceStatusBatches,
+        "created" .= reindexSliceStatusCreated,
+        "deleted" .= reindexSliceStatusDeleted,
+        "noops" .= reindexSliceStatusNoops,
+        "requests_per_second" .= reindexSliceStatusRequestsPerSecond,
+        "retries" .= reindexSliceStatusRetries,
+        "throttled" .= reindexSliceStatusThrottled,
+        "throttled_millis" .= reindexSliceStatusThrottledMillis,
+        "throttled_until" .= reindexSliceStatusThrottledUntil,
+        "throttled_until_millis" .= reindexSliceStatusThrottledUntilMillis,
+        "total" .= reindexSliceStatusTotal,
+        "updated" .= reindexSliceStatusUpdated,
+        "version_conflicts" .= reindexSliceStatusVersionConflicts,
+        "cancelled" .= reindexSliceStatusCancelled
+      ]
+
+instance FromJSON ReindexSliceStatus where
+  parseJSON = withObject "ReindexSliceStatus" $ \v ->
+    ReindexSliceStatus
+      <$> v .:? "slice_id"
+      <*> v .:? "batches"
+      <*> v .:? "created"
+      <*> v .:? "deleted"
+      <*> v .:? "noops"
+      <*> v .:? "requests_per_second"
+      <*> v .:? "retries"
+      <*> v .:? "throttled"
+      <*> v .:? "throttled_millis"
+      <*> v .:? "throttled_until"
+      <*> v .:? "throttled_until_millis"
+      <*> v .:? "total"
+      <*> v .:? "updated"
+      <*> v .:? "version_conflicts"
+      <*> v .:? "cancelled"
+
+reindexSliceStatusSliceIdLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusSliceIdLens = lens reindexSliceStatusSliceId (\x y -> x {reindexSliceStatusSliceId = y})
+
+reindexSliceStatusBatchesLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusBatchesLens = lens reindexSliceStatusBatches (\x y -> x {reindexSliceStatusBatches = y})
+
+reindexSliceStatusCreatedLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusCreatedLens = lens reindexSliceStatusCreated (\x y -> x {reindexSliceStatusCreated = y})
+
+reindexSliceStatusDeletedLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusDeletedLens = lens reindexSliceStatusDeleted (\x y -> x {reindexSliceStatusDeleted = y})
+
+reindexSliceStatusNoopsLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusNoopsLens = lens reindexSliceStatusNoops (\x y -> x {reindexSliceStatusNoops = y})
+
+reindexSliceStatusRequestsPerSecondLens :: Lens' ReindexSliceStatus (Maybe Scientific)
+reindexSliceStatusRequestsPerSecondLens = lens reindexSliceStatusRequestsPerSecond (\x y -> x {reindexSliceStatusRequestsPerSecond = y})
+
+reindexSliceStatusRetriesLens :: Lens' ReindexSliceStatus (Maybe ReindexRetries)
+reindexSliceStatusRetriesLens = lens reindexSliceStatusRetries (\x y -> x {reindexSliceStatusRetries = y})
+
+reindexSliceStatusThrottledLens :: Lens' ReindexSliceStatus (Maybe Text)
+reindexSliceStatusThrottledLens = lens reindexSliceStatusThrottled (\x y -> x {reindexSliceStatusThrottled = y})
+
+reindexSliceStatusThrottledMillisLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusThrottledMillisLens = lens reindexSliceStatusThrottledMillis (\x y -> x {reindexSliceStatusThrottledMillis = y})
+
+reindexSliceStatusThrottledUntilLens :: Lens' ReindexSliceStatus (Maybe Text)
+reindexSliceStatusThrottledUntilLens = lens reindexSliceStatusThrottledUntil (\x y -> x {reindexSliceStatusThrottledUntil = y})
+
+reindexSliceStatusThrottledUntilMillisLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusThrottledUntilMillisLens = lens reindexSliceStatusThrottledUntilMillis (\x y -> x {reindexSliceStatusThrottledUntilMillis = y})
+
+reindexSliceStatusTotalLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusTotalLens = lens reindexSliceStatusTotal (\x y -> x {reindexSliceStatusTotal = y})
+
+reindexSliceStatusUpdatedLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusUpdatedLens = lens reindexSliceStatusUpdated (\x y -> x {reindexSliceStatusUpdated = y})
+
+reindexSliceStatusVersionConflictsLens :: Lens' ReindexSliceStatus (Maybe Int)
+reindexSliceStatusVersionConflictsLens = lens reindexSliceStatusVersionConflicts (\x y -> x {reindexSliceStatusVersionConflicts = y})
+
+reindexSliceStatusCancelledLens :: Lens' ReindexSliceStatus (Maybe Text)
+reindexSliceStatusCancelledLens = lens reindexSliceStatusCancelled (\x y -> x {reindexSliceStatusCancelled = y})
 
 -- | URI query parameters accepted by @POST /_reindex@. Mirrors the
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.Document.ByQueryOptions'
