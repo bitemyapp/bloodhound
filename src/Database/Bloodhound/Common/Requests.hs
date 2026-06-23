@@ -3496,6 +3496,7 @@ indexQueryString cfg (DocId docId) =
     <> waitForActiveShardsParams
     <> ifSeqNoParams
     <> requireAliasParams
+    <> timeoutParams
   where
     routeParams = case idsJoinRelation cfg of
       Nothing -> []
@@ -3516,6 +3517,10 @@ indexQueryString cfg (DocId docId) =
     requireAliasParams = case idsRequireAlias cfg of
       Just flag -> [("require_alias", Just (boolText flag))]
       Nothing -> []
+    timeoutParams = case idsTimeout cfg of
+      Just d -> [("timeout", Just (renderDuration d))]
+      Nothing -> []
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
     -- Sequence number and primary term: ES requires both to be set
     -- together for optimistic concurrency control. If the caller sets
     -- only one, we still emit it — the server will then respond with

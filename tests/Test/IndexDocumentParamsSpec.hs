@@ -154,6 +154,25 @@ spec =
         indexQueryString cfg (DocId "1")
           `shouldBe` [("require_alias", Just "false")]
 
+    describe "timeout" $ do
+      it "(TimeUnitSeconds, 30) renders as timeout=30s" $ do
+        let cfg = defaultIndexDocumentSettings {idsTimeout = Just (TimeUnitSeconds, 30)}
+        indexQueryString cfg (DocId "1")
+          `shouldBe` [("timeout", Just "30s")]
+      it "(TimeUnitMilliseconds, 200) renders as timeout=200ms" $ do
+        let cfg = defaultIndexDocumentSettings {idsTimeout = Just (TimeUnitMilliseconds, 200)}
+        indexQueryString cfg (DocId "1")
+          `shouldBe` [("timeout", Just "200ms")]
+      it "(TimeUnitMinutes, 1) renders as timeout=1m (matches server default shape)" $ do
+        let cfg = defaultIndexDocumentSettings {idsTimeout = Just (TimeUnitMinutes, 1)}
+        indexQueryString cfg (DocId "1")
+          `shouldBe` [("timeout", Just "1m")]
+      it "defaultIndexDocumentSettings has no timeout (Nothing)" $
+        idsTimeout defaultIndexDocumentSettings `shouldBe` Nothing
+      it "idsTimeout field round-trips set/get" $ do
+        let s = defaultIndexDocumentSettings {idsTimeout = Just (TimeUnitSeconds, 5)}
+        idsTimeout s `shouldBe` Just (TimeUnitSeconds, 5)
+
     it "renders every field together when all are populated" $ do
       let cfg =
             defaultIndexDocumentSettings
@@ -163,10 +182,11 @@ spec =
                 idsWaitForActiveShards = Just AllActiveShards,
                 idsIfSeqNo = Just 10,
                 idsIfPrimaryTerm = Just 1,
-                idsRequireAlias = Just True
+                idsRequireAlias = Just True,
+                idsTimeout = Just (TimeUnitSeconds, 5)
               }
       let rendered = indexQueryString cfg (DocId "1")
-      length rendered `shouldBe` 7
+      length rendered `shouldBe` 8
       -- every value is non-Nothing
       rendered `shouldSatisfy` all (isJust . snd)
       normalize rendered
@@ -177,6 +197,7 @@ spec =
             ("pipeline", Just "p"),
             ("refresh", Just "wait_for"),
             ("require_alias", Just "true"),
+            ("timeout", Just "5s"),
             ("wait_for_active_shards", Just "all")
           ]
 

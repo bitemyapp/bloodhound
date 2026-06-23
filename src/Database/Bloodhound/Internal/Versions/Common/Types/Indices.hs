@@ -178,6 +178,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     indexDocumentSettingsIfSeqNoLens,
     indexDocumentSettingsIfPrimaryTermLens,
     indexDocumentSettingsRequireAliasLens,
+    indexDocumentSettingsTimeoutLens,
 
     -- * CreateIndexOptions optics
     cioSettingsLens,
@@ -2499,6 +2500,9 @@ data JoinRelation
 --   * 'idsIfSeqNo' / 'idsIfPrimaryTerm' — @if_seq_no@ / @if_primary_term@
 --     (must be set together for optimistic concurrency)
 --   * 'idsRequireAlias' — @require_alias@
+--   * 'idsTimeout' — @timeout@ (also emitted by 'updateDocumentWith',
+--     which shares the index-document renderer; the Update API accepts
+--     the same parameter)
 data IndexDocumentSettings = IndexDocumentSettings
   { idsVersionControl :: VersionControl,
     idsJoinRelation :: Maybe JoinRelation,
@@ -2532,7 +2536,15 @@ data IndexDocumentSettings = IndexDocumentSettings
     -- index name must be an alias (used by data-stream write targets).
     -- @Nothing@ and @Just False@ are equivalent on the wire and allow
     -- both concrete indexes and aliases.
-    idsRequireAlias :: Maybe Bool
+    idsRequireAlias :: Maybe Bool,
+    -- | @timeout@ URI parameter — upper bound the server should wait
+    -- for the primary shard and (with @?wait_for_active_shards@) the
+    -- required active shard copies before failing the write. Encoded
+    -- as a magnitude paired with a 'TimeUnits' suffix (e.g.
+    -- @('TimeUnitSeconds', 30)@ renders as @30s@). 'Nothing' falls
+    -- back to the server default of @1m@. Lets callers bound per-call
+    -- write latency, which the legacy fields could not express.
+    idsTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
@@ -2564,10 +2576,13 @@ indexDocumentSettingsIfPrimaryTermLens = lens idsIfPrimaryTerm (\x y -> x {idsIf
 indexDocumentSettingsRequireAliasLens :: Lens' IndexDocumentSettings (Maybe Bool)
 indexDocumentSettingsRequireAliasLens = lens idsRequireAlias (\x y -> x {idsRequireAlias = y})
 
+indexDocumentSettingsTimeoutLens :: Lens' IndexDocumentSettings (Maybe (TimeUnits, Word32))
+indexDocumentSettingsTimeoutLens = lens idsTimeout (\x y -> x {idsTimeout = y})
+
 -- | Reasonable default settings. Chooses no version control, no parent,
 -- and omits every newer URI parameter (op_type, pipeline, refresh,
--- wait_for_active_shards, if_seq_no, if_primary_term, require_alias)
--- so that the resulting request is byte-for-byte identical to the
+-- wait_for_active_shards, if_seq_no, if_primary_term, require_alias,
+-- timeout) so that the resulting request is byte-for-byte identical to the
 -- pre-existing @indexDocument@ behaviour.
 defaultIndexDocumentSettings :: IndexDocumentSettings
 defaultIndexDocumentSettings =
@@ -2580,7 +2595,8 @@ defaultIndexDocumentSettings =
       idsWaitForActiveShards = Nothing,
       idsIfSeqNo = Nothing,
       idsIfPrimaryTerm = Nothing,
-      idsRequireAlias = Nothing
+      idsRequireAlias = Nothing,
+      idsTimeout = Nothing
     }
 
 -- | Number of shard copies that must be active before a create-index (or
