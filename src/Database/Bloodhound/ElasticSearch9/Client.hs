@@ -44,6 +44,8 @@ module Database.Bloodhound.ElasticSearch9.Client
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    streamCompletionInference,
+    streamChatCompletionInference,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -66,6 +68,7 @@ where
 
 import Control.Monad
 import Data.Aeson
+import qualified Data.ByteString.Lazy as L
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
@@ -375,6 +378,36 @@ runInference ::
   m (ParsedEsResponse InferenceResult)
 runInference taskType' inferenceId input =
   performBHRequest $ Requests9.runInference taskType' inferenceId input
+
+-- | 'streamCompletionInference' streams completion chunks from an existing
+-- completion endpoint via
+-- @POST \/_inference\/completion\/{inference_id}\/_stream@ on Elasticsearch 9.
+-- The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInference ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  InferenceId ->
+  InferenceInput ->
+  m L.ByteString
+streamCompletionInference inferenceId input =
+  performBHRequest $ Requests9.streamCompletionInference inferenceId input
+
+-- | 'streamChatCompletionInference' streams chat-completion chunks from an
+-- existing chat endpoint via
+-- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@ on
+-- Elasticsearch 9. The wire format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInference ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  InferenceId ->
+  ChatCompletionRequest ->
+  m L.ByteString
+streamChatCompletionInference inferenceId request =
+  performBHRequest $ Requests9.streamChatCompletionInference inferenceId request
 
 -- | 'putQueryRuleset' creates or updates a query ruleset via
 -- @PUT \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire

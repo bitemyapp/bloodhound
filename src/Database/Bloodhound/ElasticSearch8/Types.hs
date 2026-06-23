@@ -189,6 +189,8 @@ module Database.Bloodhound.ElasticSearch8.Types
     SparseEmbeddingItem (..),
     CompletionItem (..),
     RerankItem (..),
+    ChatMessage (..),
+    ChatCompletionRequest (..),
     InferenceInfo (..),
     InferenceEndpointsResponse (..),
     inferenceIdLens,

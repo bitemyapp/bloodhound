@@ -22,6 +22,8 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    streamCompletionInference,
+    streamChatCompletionInference,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -40,6 +42,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
 where
 
 import Data.Aeson
+import qualified Data.ByteString.Lazy as L
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
@@ -294,6 +297,32 @@ runInference ::
   InferenceInput ->
   BHRequest StatusDependant (ParsedEsResponse InferenceResult)
 runInference = Requests8.runInference
+
+-- | 'streamCompletionInference' builds the 'BHRequest' for
+-- @POST \/_inference\/completion\/{inference_id}\/_stream@ on Elasticsearch 9.
+-- The wire format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInference ::
+  InferenceId ->
+  InferenceInput ->
+  BHRequest StatusDependant L.ByteString
+streamCompletionInference = Requests8.streamCompletionInference
+
+-- | 'streamChatCompletionInference' builds the 'BHRequest' for
+-- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@ on
+-- Elasticsearch 9. The wire format is identical to ES8, so the ES8 request
+-- builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInference ::
+  InferenceId ->
+  ChatCompletionRequest ->
+  BHRequest StatusDependant L.ByteString
+streamChatCompletionInference = Requests8.streamChatCompletionInference
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
 -- @POST /{index}/_eql/search@ endpoint on Elasticsearch 9. The wire

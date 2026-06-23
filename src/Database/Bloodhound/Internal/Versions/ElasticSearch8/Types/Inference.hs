@@ -88,6 +88,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     CompletionItem (..),
     RerankItem (..),
 
+    -- * Streaming chat completion (POST body)
+    ChatMessage (..),
+    ChatCompletionRequest (..),
+
     -- * Get inference (GET response)
     InferenceInfo (..),
     InferenceEndpointsResponse (..),
@@ -2182,6 +2186,72 @@ inferenceInputInputTypeLens = lens iiInputType (\x y -> x {iiInputType = y})
 inferenceInputTaskSettingsLens :: Lens' InferenceInput (Maybe Value)
 inferenceInputTaskSettingsLens =
   lens iiTaskSettings (\x y -> x {iiTaskSettings = y})
+
+-- | A single chat message in a 'ChatCompletionRequest'. @content@ is
+-- deliberately opaque ('Value') because Elasticsearch accepts either a
+-- plain string or an array of typed content objects
+-- (e.g. @{"type":"text","text":"..."}@) depending on the model and task.
+data ChatMessage = ChatMessage
+  { cmRole :: Text,
+    cmContent :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ChatMessage where
+  toJSON ChatMessage {..} =
+    object ["role" .= cmRole, "content" .= cmContent]
+
+instance FromJSON ChatMessage where
+  parseJSON = withObject "ChatMessage" $ \o ->
+    ChatMessage
+      <$> o .: "role"
+      <*> o .: "content"
+
+chatMessageRoleLens :: Lens' ChatMessage Text
+chatMessageRoleLens = lens cmRole (\x y -> x {cmRole = y})
+
+chatMessageContentLens :: Lens' ChatMessage Value
+chatMessageContentLens = lens cmContent (\x y -> x {cmContent = y})
+
+-- | Request body for the streaming chat-completion endpoint
+-- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@. Mirrors
+-- the @RequestChatCompletion@ OpenAPI schema: a non-empty list of
+-- 'ChatMessage's, an optional @model@ override, and an opaque
+-- @task_settings@ catch-all for provider-specific fields (@tools@,
+-- @tool_choice@, @reasoning@, @max_tokens@, ...).
+data ChatCompletionRequest = ChatCompletionRequest
+  { ccrMessages :: [ChatMessage],
+    ccrModel :: Maybe Text,
+    ccrTaskSettings :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ChatCompletionRequest where
+  toJSON ChatCompletionRequest {..} =
+    omitNulls
+      [ "messages" .= ccrMessages,
+        "model" .= ccrModel,
+        "task_settings" .= ccrTaskSettings
+      ]
+
+instance FromJSON ChatCompletionRequest where
+  parseJSON = withObject "ChatCompletionRequest" $ \o ->
+    ChatCompletionRequest
+      <$> o .: "messages"
+      <*> o .:? "model"
+      <*> o .:? "task_settings"
+
+chatCompletionRequestMessagesLens :: Lens' ChatCompletionRequest [ChatMessage]
+chatCompletionRequestMessagesLens =
+  lens ccrMessages (\x y -> x {ccrMessages = y})
+
+chatCompletionRequestModelLens :: Lens' ChatCompletionRequest (Maybe Text)
+chatCompletionRequestModelLens =
+  lens ccrModel (\x y -> x {ccrModel = y})
+
+chatCompletionRequestTaskSettingsLens :: Lens' ChatCompletionRequest (Maybe Value)
+chatCompletionRequestTaskSettingsLens =
+  lens ccrTaskSettings (\x y -> x {ccrTaskSettings = y})
 
 -- | Which wire key a dense embedding result arrived under. The Elasticsearch
 -- inference response uses different top-level keys for the same logical

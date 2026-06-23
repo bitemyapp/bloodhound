@@ -144,6 +144,25 @@ getByteStringWithBody endpoint body =
       bhRequestParser = parseByteStringBody
     }
 
+-- | Like 'getByteStringWithBody', but a POST. The success response body is
+-- returned verbatim as a lazy 'L.ByteString'; non-2xx responses are routed
+-- through the standard 'EsError' path via 'parseByteStringBody'. Used by
+-- endpoints whose success body is a non-JSON stream — notably the inference
+-- streaming endpoints (@POST \/_inference\/...\/_stream@), which emit an
+-- opaque @_types.StreamResult@ stream that callers parse themselves.
+postRaw ::
+  Endpoint ->
+  L.ByteString ->
+  BHRequest StatusDependant L.ByteString
+postRaw endpoint body =
+  BHRequest
+    { bhRequestMethod = NHTM.methodPost,
+      bhRequestEndpoint = endpoint,
+      bhRequestBody = Just body,
+      bhRequestQueryStrings = [],
+      bhRequestParser = parseByteStringBody
+    }
+
 -- | Parser used by 'getByteStringWithBody'. Returns the raw response
 -- body on 2xx; on non-2xx, attempts to decode the body as a JSON
 -- 'EsError' (the server's standard error shape), falling back to a

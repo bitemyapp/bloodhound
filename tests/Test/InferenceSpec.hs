@@ -484,6 +484,40 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
       bhRequestBody req `shouldSatisfy` isNothing
 
+    it "POSTs to /_inference/completion/<inference_id>/_stream with a body (ES8)" $ do
+      let input = Types.InferenceInput ["What is Elastic?"] Nothing Nothing Nothing
+      let req = RequestsES8.streamCompletionInference "my-openai" input
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "completion", "my-openai", "_stream"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "POSTs to /_inference/chat_completion/<inference_id>/_stream with a body (ES8)" $ do
+      let chatReq =
+            Types.ChatCompletionRequest
+              { Types.ccrMessages =
+                  [Types.ChatMessage "user" (toJSON ("What is Elastic?" :: Text))],
+                Types.ccrModel = Just "gpt-4o",
+                Types.ccrTaskSettings = Nothing
+              }
+      let req = RequestsES8.streamChatCompletionInference "my-openai" chatReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "chat_completion", "my-openai", "_stream"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "ES9 streaming builders hit the same paths as ES8" $ do
+      let input = Types.InferenceInput ["q"] Nothing Nothing Nothing
+      getRawEndpoint
+        (bhRequestEndpoint $ RequestsES9.streamCompletionInference "c" input)
+        `shouldBe` ["_inference", "completion", "c", "_stream"]
+      let chatReq =
+            Types.ChatCompletionRequest
+              [Types.ChatMessage "user" (toJSON ("hi" :: Text))]
+              Nothing
+              Nothing
+      getRawEndpoint
+        (bhRequestEndpoint $ RequestsES9.streamChatCompletionInference "c" chatReq)
+        `shouldBe` ["_inference", "chat_completion", "c", "_stream"]
+
   describe "GET /_inference endpoint shape" $ do
     it "lists every endpoint when no filter is given (ES8)" $ do
       let req = RequestsES8.getInferenceEndpoints Nothing Nothing

@@ -18,6 +18,8 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
+    streamCompletionInference,
+    streamChatCompletionInference,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -344,6 +346,60 @@ runInference taskType' inferenceId input =
         [ "_inference",
           taskTypeToText taskType',
           unInferenceId inferenceId
+        ]
+
+-- | 'streamCompletionInference' builds the 'BHRequest' for
+-- @POST \/_inference\/completion\/{inference_id}\/_stream@
+-- (Elasticsearch 8.12+, @operation-inference-stream-completion@), which
+-- streams completion chunks (NDJSON, the opaque @_types.StreamResult@)
+-- from a previously-configured completion endpoint. The full buffered
+-- response body is returned as a lazy 'L.ByteString'; callers split it
+-- into newline-delimited JSON chunks and decode each. The request body
+-- reuses 'InferenceInput' (the @input@ \/ @task_settings@ envelope); the
+-- @query@ \/ @input_type@ fields are optional and omitted when 'Nothing'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInference ::
+  InferenceId ->
+  InferenceInput ->
+  BHRequest StatusDependant L.ByteString
+streamCompletionInference inferenceId input =
+  postRaw endpoint (encode input)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          "completion",
+          unInferenceId inferenceId,
+          "_stream"
+        ]
+
+-- | 'streamChatCompletionInference' builds the 'BHRequest' for
+-- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@
+-- (Elasticsearch 8.18+, @operation-inference-chat-completion-unified@),
+-- which streams chat-completion chunks (NDJSON, the opaque
+-- @_types.StreamResult@) from a previously-configured chat endpoint. The
+-- full buffered response body is returned as a lazy 'L.ByteString'; callers
+-- split it into newline-delimited JSON chunks and decode each. The request
+-- body is a 'ChatCompletionRequest' (messages + optional model +
+-- opaque task_settings for @tools@ \/ @reasoning@ \/ ...).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInference ::
+  InferenceId ->
+  ChatCompletionRequest ->
+  BHRequest StatusDependant L.ByteString
+streamChatCompletionInference inferenceId request =
+  postRaw endpoint (encode request)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          "chat_completion",
+          unInferenceId inferenceId,
+          "_stream"
         ]
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
