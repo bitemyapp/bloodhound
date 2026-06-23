@@ -229,6 +229,7 @@ test-suite bloodhound-tests
       Test.EsQueryViewsSpec
       Test.EventQueryLanguageSpec
       Test.ExplainSpec
+      Test.ExplainOptionsSpec
       Test.FieldCapsSpec
       Test.HighlightsSpec
       Test.HybridQuerySpec

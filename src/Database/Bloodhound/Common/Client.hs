@@ -301,6 +301,10 @@ module Database.Bloodhound.Common.Client
     searchByIndices,
     searchByIndicesWith,
     explainDocument,
+    explainDocumentWith,
+    ExplainOptions (..),
+    defaultExplainOptions,
+    explainOptionsParams,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     scanSearch,
@@ -2548,6 +2552,24 @@ explainDocument ::
   m ExplainResponse
 explainDocument indexName docId query =
   performBHRequest $ Requests.explainDocument indexName docId query
+
+-- | Like 'explainDocument' but accepts an 'ExplainOptions' record
+-- carrying the URI-level @_explain@ parameters (@routing@,
+-- @preference@, @stored_fields@, @_source@ filtering, and the
+-- query-parsing @default_operator@\/@analyzer@\/@df@\/
+-- @analyze_wildcard@\/@lenient@). 'defaultExplainOptions' makes this
+-- byte-for-byte equivalent to 'explainDocument'. See
+-- 'Requests.explainDocumentWith' for the full semantics.
+explainDocumentWith ::
+  forall m.
+  (MonadBH m) =>
+  ExplainOptions ->
+  IndexName ->
+  DocId ->
+  Query ->
+  m ExplainResponse
+explainDocumentWith opts indexName docId query =
+  performBHRequest $ Requests.explainDocumentWith opts indexName docId query
 
 multiSearch ::
   forall a m.

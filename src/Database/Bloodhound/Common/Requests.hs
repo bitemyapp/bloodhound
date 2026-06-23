@@ -205,6 +205,7 @@ module Database.Bloodhound.Common.Requests
     documentSourceExistsParams,
     byQueryOptionsParams,
     termVectorsOptionsParams,
+    explainOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
     DeletedDocumentsRetries (..),
@@ -226,6 +227,7 @@ module Database.Bloodhound.Common.Requests
     searchByIndices,
     searchByIndicesWith,
     explainDocument,
+    explainDocumentWith,
     searchByIndexTemplate,
     searchByIndicesTemplate,
     getInitialScroll,
@@ -4216,9 +4218,12 @@ searchByIndicesWith ixs opts =
 -- cannot be decoded as an 'ExplainResponse' so the wrapper falls
 -- back to a synthetic parse-error message).
 --
--- URI parameters accepted by @_explain@ (@routing@, @preference@,
--- @stored_fields@, ...) are not yet modelled; track as a follow-up
--- alongside a future @ExplainOptions@ record.
+-- Equivalent to @'explainDocumentWith' 'defaultExplainOptions'@: no
+-- URI parameters are emitted, preserving the legacy wire shape. Use
+-- 'explainDocumentWith' to set @routing@, @preference@,
+-- @stored_fields@, @_source@ filtering, or the query-parsing
+-- parameters (@default_operator@, @analyzer@, @df@,
+-- @analyze_wildcard@, @lenient@).
 --
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES docs>,
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch docs>.
@@ -4227,8 +4232,23 @@ explainDocument ::
   DocId ->
   Query ->
   BHRequest StatusIndependant ExplainResponse
-explainDocument indexName (DocId docId) query =
-  post [unIndexName indexName, "_explain", docId] (encode (ExplainQuery query))
+explainDocument = explainDocumentWith defaultExplainOptions
+
+-- | Like 'explainDocument' but accepts an 'ExplainOptions' record
+-- carrying the URI-level parameters documented for @_explain@
+-- (@routing@, @preference@, @stored_fields@, @_source@,
+-- @_source_includes@\/@_source_excludes@, @lenient@,
+-- @default_operator@, @df@, @analyzer@, @analyze_wildcard@).
+-- 'defaultExplainOptions' makes this byte-for-byte equivalent to
+-- 'explainDocument'.
+explainDocumentWith ::
+  ExplainOptions ->
+  IndexName ->
+  DocId ->
+  Query ->
+  BHRequest StatusIndependant ExplainResponse
+explainDocumentWith opts indexName (DocId docId) query =
+  post ([unIndexName indexName, "_explain", docId] `withQueries` explainOptionsParams opts) (encode (ExplainQuery query))
 
 dispatchMultiSearch ::
   (FromJSON a) =>

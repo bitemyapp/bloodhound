@@ -202,6 +202,25 @@ spec = do
       encode (ExplainQuery q)
         `shouldBe` "{\"query\":{\"term\":{\"user\":{\"value\":\"bitemyapp\"}}}}"
 
+    it "explainDocumentWith threads ExplainOptions onto the endpoint query string" $ do
+      let opts =
+            defaultExplainOptions
+              { eoRouting = Just "user-42",
+                eoPreference = Just "_local"
+              }
+          withReq = Common.explainDocumentWith opts testIndex (DocId "42") query
+      getRawEndpoint (bhRequestEndpoint withReq)
+        `shouldBe` [ unIndexName testIndex,
+                     "_explain",
+                     "42"
+                   ]
+      -- The renderer preserves field-declaration order; routing is
+      -- declared before preference in ExplainOptions.
+      getRawEndpointQueries (bhRequestEndpoint withReq)
+        `shouldBe` [ ("routing", Just "user-42"),
+                     ("preference", Just "_local")
+                   ]
+
   -- ----------------------------------------------------------------------
   -- Live integration: only meaningful when a backend is reachable.
   -- The bloodhound test suite as a whole requires ES/OS on
@@ -271,3 +290,23 @@ spec = do
               -- explanation field; the 'Maybe' type lets the caller
               -- distinguish "missing doc" from "doc exists, no match".
               explainResponseExplanation resp `shouldBe` Nothing
+
+    it "explainDocumentWith accepts URI parameters (preference) without error" $
+      withTestEnv $ do
+        _ <- insertData
+        result <-
+          tryPerformBHRequest $
+            Common.explainDocumentWith
+              defaultExplainOptions {eoPreference = Just "_local"}
+              testIndex
+              (DocId "1")
+              (TermQuery (Term "user" "bitemyapp") Nothing)
+        case result of
+          Left e ->
+            liftIO $
+              expectationFailure $
+                "expected a successful explain, got EsError: " <> show e
+          Right resp ->
+            liftIO $ do
+              explainResponseMatched resp `shouldBe` True
+              explainResponseExplanation resp `shouldSatisfy` isJust
