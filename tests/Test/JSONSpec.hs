@@ -363,6 +363,19 @@ spec = do
     propJSON (Proxy :: Proxy Suggest)
     propJSON (Proxy :: Proxy DirectGenerators)
     propJSON (Proxy :: Proxy DirectGeneratorSuggestModeTypes)
+    -- New suggester types (bloodhound-04f.10). 'SuggestType' itself is
+    -- not covered here because 'SuggestTypeContextSuggester' does not
+    -- round-trip at the 'SuggestType' level (it decodes as
+    -- 'SuggestTypeCompletionSuggester'); the 'Arbitrary SuggestType'
+    -- generator omits it so the @propJSON (Proxy :: Proxy Suggest)@
+    -- above stays sound. Each new field type is covered directly.
+    propJSON (Proxy :: Proxy TermSuggester)
+    propJSON (Proxy :: Proxy TermSuggesterSort)
+    propJSON (Proxy :: Proxy TermSuggesterStringDistance)
+    propJSON (Proxy :: Proxy ContextQueryValue)
+    propJSON (Proxy :: Proxy CompletionSuggesterFuzzy)
+    propJSON (Proxy :: Proxy CompletionSuggester)
+    propJSON (Proxy :: Proxy ContextSuggester)
     propJSON (Proxy :: Proxy RolloverConditions)
     propJSON (Proxy :: Proxy RolloverResponse)
 

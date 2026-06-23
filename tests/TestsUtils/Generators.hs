@@ -605,7 +605,34 @@ deriving newtype instance Arbitrary Size
 
 instance Arbitrary PhraseSuggester where arbitrary = genericArbitraryU
 
-instance Arbitrary SuggestType where arbitrary = genericArbitraryU
+-- | 'SuggestTypeContextSuggester' is intentionally absent from this
+-- generator: its 'ToJSON' (the @completion@ tag) decodes back as
+-- 'SuggestTypeCompletionSuggester' (see 'SuggestType' docs), so
+-- including it would violate the @propJSON (Proxy :: Proxy Suggest)@
+-- round-trip. 'SuggestTypeCustom' is also absent because there is no
+-- 'Arbitrary' instance for its 'Value' payload. Both variants are
+-- covered by the pinned wire-shape tests in "Test.SuggestSpec".
+instance Arbitrary SuggestType where
+  arbitrary =
+    oneof
+      [ SuggestTypePhraseSuggester <$> arbitrary,
+        SuggestTypeTermSuggester <$> arbitrary,
+        SuggestTypeCompletionSuggester <$> arbitrary
+      ]
+
+instance Arbitrary TermSuggesterSort where arbitrary = genericArbitraryU
+
+instance Arbitrary TermSuggesterStringDistance where arbitrary = genericArbitraryU
+
+instance Arbitrary TermSuggester where arbitrary = genericArbitraryU
+
+instance Arbitrary ContextQueryValue where arbitrary = genericArbitraryU
+
+instance Arbitrary CompletionSuggesterFuzzy where arbitrary = genericArbitraryU
+
+instance Arbitrary CompletionSuggester where arbitrary = genericArbitraryU
+
+deriving newtype instance Arbitrary ContextSuggester
 
 instance Arbitrary Suggest where arbitrary = genericArbitraryU
 
