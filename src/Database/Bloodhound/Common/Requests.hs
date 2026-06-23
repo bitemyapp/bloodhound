@@ -4110,7 +4110,10 @@ searchOptionsParams SearchOptions {..} st =
         boolParam "allow_partial_search_results" <$> soAllowPartialSearchResults,
         intParam "pre_filter_shard_size" <$> soPreFilterShardSize,
         ("cancel_after_time_interval",) . Just . renderDuration <$> soCancelAfterTimeInterval,
-        intParam "max_concurrent_searches" <$> soMaxConcurrentSearches
+        intParam "max_concurrent_searches" <$> soMaxConcurrentSearches,
+        ("_source",) . Just . boolQP <$> soSource,
+        ("_source_includes",) . Just <$> soSourceIncludes,
+        ("_source_excludes",) . Just <$> soSourceExcludes
       ]
   where
     -- 'SearchTypeQueryThenFetch' is the server default, so omit it to

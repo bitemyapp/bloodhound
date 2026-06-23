@@ -100,6 +100,22 @@ spec =
                      ("routing", Just "route1,route2")
                    ]
 
+    it "renders _source as a true/false string" $ do
+      let opts = defaultSearchOptions {soSource = Just False}
+      searchOptionsParams opts SearchTypeQueryThenFetch
+        `shouldBe` [("_source", Just "false")]
+
+    it "renders _source_includes and _source_excludes verbatim" $ do
+      let opts =
+            defaultSearchOptions
+              { soSourceIncludes = Just "metadata.*,name",
+                soSourceExcludes = Just "internal.*"
+              }
+      normalize (searchOptionsParams opts SearchTypeQueryThenFetch)
+        `shouldBe` [ ("_source_excludes", Just "internal.*"),
+                     ("_source_includes", Just "metadata.*,name")
+                   ]
+
     it "renders cancel_after_time_interval as <n><unit>" $ do
       let opts =
             defaultSearchOptions
@@ -135,17 +151,23 @@ spec =
                 soAllowPartialSearchResults = Just False,
                 soPreFilterShardSize = Just 128,
                 soCancelAfterTimeInterval = Just (TimeUnitSeconds, 3),
-                soMaxConcurrentSearches = Just 8
+                soMaxConcurrentSearches = Just 8,
+                soSource = Just True,
+                soSourceIncludes = Just "a,b",
+                soSourceExcludes = Just "c"
               }
       -- Use DfsQueryThenFetch to verify search_type is included exactly
-      -- once alongside the 15 SearchOptions keys, locking both the count
+      -- once alongside the 18 SearchOptions keys, locking both the count
       -- and the exact wire key set.
       let rendered = searchOptionsParams opts SearchTypeDfsQueryThenFetch
-      length rendered `shouldBe` 16
+      length rendered `shouldBe` 19
       rendered `shouldSatisfy` all (isJust . snd)
       sort (map fst rendered)
         `shouldBe` sort
-          [ "allow_no_indices",
+          [ "_source",
+            "_source_excludes",
+            "_source_includes",
+            "allow_no_indices",
             "allow_partial_search_results",
             "batched_reduce_size",
             "cancel_after_time_interval",

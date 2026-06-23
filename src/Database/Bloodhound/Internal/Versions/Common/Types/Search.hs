@@ -104,6 +104,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
     soPreFilterShardSizeLens,
     soCancelAfterTimeIntervalLens,
     soMaxConcurrentSearchesLens,
+    soSourceLens,
+    soSourceIncludesLens,
+    soSourceExcludesLens,
   )
 where
 
@@ -382,7 +385,28 @@ data SearchOptions = SearchOptions
     -- /Warning:/ meaningless on @searchByIndex*@. Included in the shared
     -- 'SearchOptions' record so the @*With@ msearch variants can reuse
     -- the same parameter plumbing.
-    soMaxConcurrentSearches :: Maybe Int
+    soMaxConcurrentSearches :: Maybe Int,
+    -- | Whether to include the @_source@ field in each hit. Rendered as
+    -- the @_source@ URI parameter. @Just False@ disables source
+    -- retrieval; @Just True@ emits @_source=true@ explicitly (the server
+    -- treats it the same as 'Nothing', which relies on the default of
+    -- returning the source).
+    --
+    -- This is the URI-level toggle, distinct from the body-level
+    -- 'source' field (which also supports pattern include\/exclude).
+    -- When both are set the URI parameter takes precedence server-side;
+    -- prefer setting only one. Mirrors 'gdoSource' on 'GetDocumentOptions'.
+    soSource :: Maybe Bool,
+    -- | Comma-separated field globs to include in @_source@. Rendered
+    -- verbatim as the @_source_includes@ URI parameter. Distinct from
+    -- the body-level 'source' field; when both are set the URI parameter
+    -- takes precedence server-side. Mirrors 'gdoSourceIncludes'.
+    soSourceIncludes :: Maybe Text,
+    -- | Comma-separated field globs to exclude from @_source@. Rendered
+    -- verbatim as the @_source_excludes@ URI parameter. Distinct from
+    -- the body-level 'source' field; when both are set the URI parameter
+    -- takes precedence server-side. Mirrors 'gdoSourceExcludes'.
+    soSourceExcludes :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -406,7 +430,10 @@ defaultSearchOptions =
       soAllowPartialSearchResults = Nothing,
       soPreFilterShardSize = Nothing,
       soCancelAfterTimeInterval = Nothing,
-      soMaxConcurrentSearches = Nothing
+      soMaxConcurrentSearches = Nothing,
+      soSource = Nothing,
+      soSourceIncludes = Nothing,
+      soSourceExcludes = Nothing
     }
 
 soAllowNoIndicesLens :: Lens' SearchOptions (Maybe Bool)
@@ -453,6 +480,15 @@ soCancelAfterTimeIntervalLens = lens soCancelAfterTimeInterval (\x y -> x {soCan
 
 soMaxConcurrentSearchesLens :: Lens' SearchOptions (Maybe Int)
 soMaxConcurrentSearchesLens = lens soMaxConcurrentSearches (\x y -> x {soMaxConcurrentSearches = y})
+
+soSourceLens :: Lens' SearchOptions (Maybe Bool)
+soSourceLens = lens soSource (\x y -> x {soSource = y})
+
+soSourceIncludesLens :: Lens' SearchOptions (Maybe Text)
+soSourceIncludesLens = lens soSourceIncludes (\x y -> x {soSourceIncludes = y})
+
+soSourceExcludesLens :: Lens' SearchOptions (Maybe Text)
+soSourceExcludesLens = lens soSourceExcludes (\x y -> x {soSourceExcludes = y})
 
 data Source
   = NoSource
