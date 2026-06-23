@@ -92,6 +92,50 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack body `shouldContain` "\"from\""
       LBS.unpack body `shouldContain` "\"size\""
 
+    it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id} with the encoded body" $ do
+      let req = OS3Requests.updateSADetector (OS3A.DetectorId "my-detector-id") os3SampleDetector
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "my-detector-id"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let body = fromJust (bhRequestBody req)
+      let decoded = (decode body :: Maybe OS3A.SADetector)
+      decoded `shouldSatisfy` \m -> isJust m && OS3A.saDetectorName (fromJust m) == "test-detector"
+
+    it "deleteSADetector DELETEs /_plugins/_security_analytics/detectors/{id} with no body" $ do
+      let req = OS3Requests.deleteSADetector (OS3A.DetectorId "my-detector-id")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "my-detector-id"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "deleteSADetector keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.deleteSADetector (OS3A.DetectorId "my-detector_42")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "my-detector_42"]
+
+    it "searchSADetectors POSTs to /_plugins/_security_analytics/detectors/_search with default {} body" $ do
+      let req = OS3Requests.searchSADetectors Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      -- Default empty-body POST renders to the literal "{}".
+      bhRequestBody req `shouldBe` Just (encode (object []))
+
+    it "searchSADetectors forwards the query body when supplied" $ do
+      let q =
+            OS3A.SADetectorsSearchQuery
+              { OS3A.saDetectorsSearchQueryFrom = Just 0,
+                OS3A.saDetectorsSearchQuerySize = Just 20,
+                OS3A.saDetectorsSearchQueryQuery = Nothing
+              }
+      let req = OS3Requests.searchSADetectors (Just q)
+      let body = fromJust (bhRequestBody req)
+      LBS.unpack body `shouldContain` "\"from\""
+      LBS.unpack body `shouldContain` "\"size\""
+
   -- =========================================================== --
   -- Endpoint shape: OpenSearch 1 and 2 (path/method parity)      --
   -- =========================================================== --
@@ -120,6 +164,25 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("pre_packaged", Just "false")]
 
+    it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS1Requests.updateSADetector (OS1A.DetectorId "os1-id") os1SampleDetector
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
+
+    it "deleteSADetector DELETEs /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS1Requests.deleteSADetector (OS1A.DetectorId "os1-id")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "searchSADetectors POSTs to /_plugins/_security_analytics/detectors/_search" $ do
+      let req = OS1Requests.searchSADetectors Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "_search"]
+
   describe "endpoint shape (OpenSearch 2)" $ do
     it "createSADetector POSTs to /_plugins/_security_analytics/detectors" $ do
       let req = OS2Requests.createSADetector os2SampleDetector
@@ -143,6 +206,25 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       let req = OS2Requests.searchSACustomRules Nothing
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("pre_packaged", Just "false")]
+
+    it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS2Requests.updateSADetector (OS2A.DetectorId "os2-id") os2SampleDetector
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os2-id"]
+
+    it "deleteSADetector DELETEs /_plugins/_security_analytics/detectors/{id}" $ do
+      let req = OS2Requests.deleteSADetector (OS2A.DetectorId "os2-id")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os2-id"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "searchSADetectors POSTs to /_plugins/_security_analytics/detectors/_search" $ do
+      let req = OS2Requests.searchSADetectors Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "_search"]
 
   -- =========================================================== --
   -- Cross-backend parity (OS1, OS2, OS3 emit identical requests) --
@@ -188,6 +270,37 @@ spec = describe "Security Analytics detector and rule APIs" $ do
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSACustomRules Nothing))
       getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
         `shouldNotBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSACustomRules Nothing))
+
+    it "updateSADetector: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSADetector did1 os1SampleDetector))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSADetector did2 os2SampleDetector))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSADetector did2 os2SampleDetector))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSADetector did3 os3SampleDetector))
+      bhRequestMethod (OS1Requests.updateSADetector did1 os1SampleDetector)
+        `shouldBe` bhRequestMethod (OS3Requests.updateSADetector did3 os3SampleDetector)
+
+    it "updateSADetector: OS1, OS2, OS3 attach identical body bytes" $ do
+      let b1 = bhRequestBody (OS1Requests.updateSADetector did1 os1SampleDetector)
+          b2 = bhRequestBody (OS2Requests.updateSADetector did2 os2SampleDetector)
+          b3 = bhRequestBody (OS3Requests.updateSADetector did3 os3SampleDetector)
+      b1 `shouldBe` b2
+      b2 `shouldBe` b3
+
+    it "deleteSADetector: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteSADetector did1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSADetector did2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSADetector did2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteSADetector did3))
+      bhRequestMethod (OS1Requests.deleteSADetector did1)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteSADetector did3)
+
+    it "searchSADetectors: OS1, OS2, OS3 produce the same path and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchSADetectors Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSADetectors Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSADetectors Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.searchSADetectors Nothing))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
 
   -- =========================================================== --
   -- Decoder tests (OS3 types — identical instances across OS1-3) --
@@ -356,6 +469,87 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack (encode q) `shouldContain` "\"from\""
       LBS.unpack (encode q) `shouldContain` "\"size\""
 
+  describe "SADetectorsSearchResponse decoding (search fixture)" $ do
+    -- A realistic search-detectors response: the standard OpenSearch
+    -- search envelope with one detector document in hits.hits[]._source.
+    -- The _source is the stored detector (the SADetector body), NOT the
+    -- {_id,_version,detector:{...}} GET wrapper.
+    let fixture =
+          LBS.pack
+            "{\"took\":5,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\".opendistro-security-analytics-detectors\",\"_id\":\"abc123\",\"_version\":1,\"_seq_no\":0,\"_primary_term\":1,\"_score\":1.0,\"_source\":{\"name\":\"my-detector\",\"detector_type\":\"windows\",\"type\":\"detector\",\"enabled\":true,\"schedule\":{\"period\":{\"interval\":1,\"unit\":\"MINUTES\"}},\"inputs\":[{\"detector_input\":{\"description\":\"test\",\"indices\":[\"windows\"],\"custom_rules\":[],\"pre_packaged_rules\":[{\"id\":\"rule-1\"}]}}],\"triggers\":[],\"last_update_time\":\"2023-01-01T00:00:00.000Z\",\"enabled_time\":\"2023-01-01T00:00:00.000Z\"}}]}}"
+
+    it "decodes the search-detectors envelope" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SADetectorsSearchResponse
+      OS3A.saDetectorsSearchResponseTook decoded `shouldBe` 5
+      OS3A.saDetectorsSearchResponseTimedOut decoded `shouldBe` False
+      OS3A.saDetectorsShardsTotal (OS3A.saDetectorsSearchResponseShards decoded) `shouldBe` 1
+      OS3A.saDetectorsShardsSuccessful (OS3A.saDetectorsSearchResponseShards decoded) `shouldBe` 1
+      OS3A.saDetectorsTotalValue (OS3A.saDetectorsSearchResponseTotal decoded) `shouldBe` 1
+      OS3A.saDetectorsTotalRelation (OS3A.saDetectorsSearchResponseTotal decoded)
+        `shouldBe` OS3A.SADetectorsTotalRelationEq
+      OS3A.saDetectorsSearchResponseMaxScore decoded `shouldBe` Just 1.0
+      length (OS3A.saDetectorsSearchResponseHits decoded) `shouldBe` 1
+      let hit = head (OS3A.saDetectorsSearchResponseHits decoded)
+      OS3A.saDetectorHitId hit `shouldBe` "abc123"
+      OS3A.saDetectorHitIndex hit `shouldBe` Just ".opendistro-security-analytics-detectors"
+      OS3A.saDetectorHitSeqNo hit `shouldBe` Just 0
+      let det = OS3A.saDetectorHitSource hit
+      OS3A.saDetectorName det `shouldBe` "my-detector"
+      OS3A.saDetectorType det `shouldBe` OS3A.SADetectorTypeWindows
+      OS3A.saDetectorEnabled det `shouldBe` Just True
+
+    it "saDetectorsSearchResponseDetectors projects the SADetector list out" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SADetectorsSearchResponse
+      let dets = OS3A.saDetectorsSearchResponseDetectors decoded
+      length dets `shouldBe` 1
+      OS3A.saDetectorName (head dets) `shouldBe` "my-detector"
+
+    it "tolerates a missing max_score (Nothing)" $ do
+      let Just decoded =
+            decode
+              (LBS.pack "{\"took\":1,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}") ::
+              Maybe OS3A.SADetectorsSearchResponse
+      OS3A.saDetectorsSearchResponseMaxScore decoded `shouldBe` Nothing
+      OS3A.saDetectorsSearchResponseHits decoded `shouldBe` []
+
+  describe "DeleteSADetectorResponse decoding (delete fixture)" $ do
+    -- The delete-detector response is the bare Elasticsearch
+    -- delete-document body (no `acknowledged` key), identical in shape
+    -- to DeleteMonitorResponse / DeleteDestinationResponse.
+    let fixture =
+          LBS.pack
+            "{\"_index\":\".opendistro-security-analytics-detectors\",\"_id\":\"abc123\",\"_version\":2,\"result\":\"deleted\",\"forced_refresh\":true,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"_seq_no\":3,\"_primary_term\":1}"
+
+    it "decodes the documented delete-detector fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteSADetectorResponse
+      OS3A.deleteSADetectorResponseIndex decoded `shouldBe` ".opendistro-security-analytics-detectors"
+      OS3A.deleteSADetectorResponseId decoded `shouldBe` "abc123"
+      OS3A.deleteSADetectorResponseVersion decoded `shouldBe` 2
+      OS3A.deleteSADetectorResponseResult decoded `shouldBe` "deleted"
+      OS3A.deleteSADetectorResponseForcedRefresh decoded `shouldBe` True
+      OS3A.saDetectorsShardsTotal (OS3A.deleteSADetectorResponseShards decoded) `shouldBe` 2
+      OS3A.saDetectorsShardsSuccessful (OS3A.deleteSADetectorResponseShards decoded) `shouldBe` 2
+      OS3A.deleteSADetectorResponseSeqNo decoded `shouldBe` 3
+      OS3A.deleteSADetectorResponsePrimaryTerm decoded `shouldBe` 1
+
+    it "round-trips through encode/decode" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteSADetectorResponse
+      decode (encode decoded) `shouldBe` Just decoded
+
+  describe "SADetectorsSearchQuery rendering" $ do
+    it "defaultSADetectorsSearchQuery renders to empty object" $
+      encode OS3A.defaultSADetectorsSearchQuery `shouldBe` "{}"
+
+    it "non-default fields are rendered" $ do
+      let q =
+            OS3A.SADetectorsSearchQuery
+              { OS3A.saDetectorsSearchQueryFrom = Just 0,
+                OS3A.saDetectorsSearchQuerySize = Just 20,
+                OS3A.saDetectorsSearchQueryQuery = Nothing
+              }
+      LBS.unpack (encode q) `shouldContain` "\"from\""
+      LBS.unpack (encode q) `shouldContain` "\"size\""
+
   -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
@@ -364,7 +558,7 @@ spec = describe "Security Analytics detector and rule APIs" $ do
   -- =========================================================== --
   describe "live round-trip" $
     backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "createSADetector -> getSADetector -> searchSAPrePackagedRules round-trips against a live OS cluster" $
+      it "createSADetector -> getSADetector -> updateSADetector -> searchSADetectors -> deleteSADetector round-trips against a live OS cluster" $
         pendingWith $
           "The CI docker-compose runs Elasticsearch clusters only; the \
           \Security Analytics plugin is OpenSearch-specific and is not \

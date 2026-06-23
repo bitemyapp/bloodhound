@@ -48,6 +48,9 @@ module Database.Bloodhound.OpenSearch1.Client
     executeMonitor,
     createSADetector,
     getSADetector,
+    updateSADetector,
+    deleteSADetector,
+    searchSADetectors,
     searchSAPrePackagedRules,
     searchSACustomRules,
     getDestinations,
@@ -597,6 +600,23 @@ getSADetector ::
   m SADetector
 getSADetector detectorId = performBHRequest $ Requests.getSADetector detectorId
 
+-- | 'updateSADetector' replaces a detector. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.updateSADetector'.
+updateSADetector ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DetectorId ->
+  SADetector ->
+  m SADetectorResponse
+updateSADetector detectorId detector = performBHRequest $ Requests.updateSADetector detectorId detector
+
+-- | 'deleteSADetector' deletes a detector by id. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.deleteSADetector'.
+deleteSADetector ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DetectorId ->
+  m DeleteSADetectorResponse
+deleteSADetector detectorId = performBHRequest $ Requests.deleteSADetector detectorId
+
 -- | 'searchSAPrePackagedRules' searches the pre-packaged Sigma rules
 -- index. See
 -- 'Database.Bloodhound.OpenSearch1.Requests.searchSAPrePackagedRules'
@@ -614,6 +634,14 @@ searchSACustomRules ::
   Maybe SARulesQuery ->
   m (ParsedEsResponse SARulesSearchResponse)
 searchSACustomRules = performBHRequest . Requests.searchSACustomRules
+
+-- | 'searchSADetectors' searches the detector store. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.searchSADetectors'.
+searchSADetectors ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe SADetectorsSearchQuery ->
+  m (ParsedEsResponse SADetectorsSearchResponse)
+searchSADetectors = performBHRequest . Requests.searchSADetectors
 
 -- | 'getDestinations' lists every configured alerting destination.
 -- Returns the bare 'Destination' list (the paging envelope is

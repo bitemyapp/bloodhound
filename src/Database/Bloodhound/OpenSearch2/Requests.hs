@@ -66,6 +66,9 @@ module Database.Bloodhound.OpenSearch2.Requests
     executeMonitor,
     createSADetector,
     getSADetector,
+    updateSADetector,
+    deleteSADetector,
+    searchSADetectors,
     searchSAPrePackagedRules,
     searchSACustomRules,
     getDestinations,
@@ -1262,6 +1265,44 @@ getSADetector (DetectorId did) =
   where
     endpoint = mkEndpoint ["_plugins", "_security_analytics", "detectors", did]
 
+-- | 'updateSADetector' replaces a Security Analytics detector via
+-- @PUT /_plugins/_security_analytics/detectors/{detector_id}@. The
+-- body is the encoded 'SADetector'; the response is the same
+-- 'SADetectorResponse' wrapper as 'createSADetector' (with the
+-- incremented @_version@ and a refreshed @last_update_time@).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id
+-- (or a 4xx for an invalid detector body) decodes as an 'EsError'
+-- rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#update-detector-api>.
+updateSADetector ::
+  DetectorId ->
+  SADetector ->
+  BHRequest StatusDependant SADetectorResponse
+updateSADetector (DetectorId did) detector =
+  put (mkEndpoint ["_plugins", "_security_analytics", "detectors", did]) (encode detector)
+
+-- | 'deleteSADetector' deletes a Security Analytics detector via
+-- @DELETE /_plugins/_security_analytics/detectors/{detector_id}@.
+-- Returns the bare Elasticsearch delete-document response
+-- ('DeleteSADetectorResponse', wire shape
+-- @{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
+-- — NOT an 'Acknowledged' ack, which would raise 'EsProtocolException'
+-- at runtime. Same deviation pattern as the Alerting 'deleteMonitor'.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#delete-detector-api>.
+deleteSADetector ::
+  DetectorId ->
+  BHRequest StatusDependant DeleteSADetectorResponse
+deleteSADetector (DetectorId did) =
+  delete (mkEndpoint ["_plugins", "_security_analytics", "detectors", did])
+
 -- | 'searchSAPrePackagedRules' searches the pre-packaged Sigma rules
 -- index (@POST /_plugins/_security_analytics/rules/_search?pre_packaged=true@)
 -- via the Security Analytics plugin. Pass 'Nothing' for the plain
@@ -1326,6 +1367,36 @@ searchSARules prePackaged mQuery =
         [ ("pre_packaged", Just (if prePackaged then "true" else "false"))
         ]
     body = encode (maybe defaultSARulesQuery id mQuery)
+
+-- | 'searchSADetectors' searches the detector store via
+-- @POST /_plugins/_security_analytics/detectors/_search@. Pass
+-- 'Nothing' for the plain empty-body @{}@ POST that returns the first
+-- page of all detectors; pass @'Just' query@ to paginate
+-- (@from@\/@size@) or filter by name, type, enabled state, ... using
+-- the standard OpenSearch query DSL carried opaquely in
+-- 'saDetectorsSearchQueryQuery'. Mirrors 'searchSAPrePackagedRules'
+-- (without the @pre_packaged@ query flag, which is rule-specific).
+--
+-- Returns the full search envelope 'SADetectorsSearchResponse' so
+-- callers can drive pagination and inspect @_shards@ health; use
+-- 'saDetectorsSearchResponseDetectors' to project out just the
+-- @['SADetector']@ list.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#search-detectors-api>.
+searchSADetectors ::
+  Maybe SADetectorsSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SADetectorsSearchResponse)
+searchSADetectors mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_security_analytics", "detectors", "_search"]
+    body = encode (maybe defaultSADetectorsSearchQuery id mQuery)
 
 -- | 'getDestinations' lists every configured alerting destination via
 -- @GET /_plugins/_alerting/destinations@. The endpoint returns a

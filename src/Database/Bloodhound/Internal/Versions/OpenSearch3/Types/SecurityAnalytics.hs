@@ -38,6 +38,17 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
     SARuleHit (..),
     SARulesSearchResponse (..),
     saRulesSearchResponseRules,
+
+    -- * Detector update, delete, and search
+    SADetectorsSearchQuery (..),
+    defaultSADetectorsSearchQuery,
+    SADetectorsSearchResponse (..),
+    SADetectorHit (..),
+    SADetectorsTotal (..),
+    SADetectorsTotalRelation (..),
+    SADetectorsShards (..),
+    saDetectorsSearchResponseDetectors,
+    DeleteSADetectorResponse (..),
   )
 where
 
@@ -755,6 +766,269 @@ instance ToJSON SARulesSearchResponse where
 -- paging envelope).
 saRulesSearchResponseRules :: SARulesSearchResponse -> [SARule]
 saRulesSearchResponseRules = map saRuleHitSource . saRulesSearchResponseHits
+
+-- =========================================================================
+-- Detector update, delete, and search
+-- =========================================================================
+
+-- | Optional query body for the detector search endpoint
+-- (@POST /_plugins/_security_analytics/detectors/_search@). The
+-- @from@ \/ @size@ pair is the standard OpenSearch pagination cursor;
+-- @query@ is the standard OpenSearch query DSL, kept opaque because
+-- its shape varies by use case. Pass 'Nothing' to the request
+-- builder (or 'defaultSADetectorsSearchQuery' to the body renderer)
+-- for the plain empty-body @{}@ POST. Mirrors 'SARulesQuery'.
+data SADetectorsSearchQuery = SADetectorsSearchQuery
+  { saDetectorsSearchQueryFrom :: Maybe Int,
+    saDetectorsSearchQuerySize :: Maybe Int,
+    saDetectorsSearchQueryQuery :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty query: renders to @{}@ on the wire.
+defaultSADetectorsSearchQuery :: SADetectorsSearchQuery
+defaultSADetectorsSearchQuery = SADetectorsSearchQuery Nothing Nothing Nothing
+
+instance ToJSON SADetectorsSearchQuery where
+  toJSON SADetectorsSearchQuery {..} =
+    omitNulls
+      [ "from" .= saDetectorsSearchQueryFrom,
+        "size" .= saDetectorsSearchQuerySize,
+        "query" .= saDetectorsSearchQueryQuery
+      ]
+
+instance FromJSON SADetectorsSearchQuery where
+  parseJSON = withObject "SADetectorsSearchQuery" $ \o ->
+    SADetectorsSearchQuery
+      <$> o .:? "from"
+      <*> o .:? "size"
+      <*> o .:? "query"
+
+-- | The @hits.total.relation@ discriminator on a detector search
+-- response. Mirrors 'SARulesTotalRelation'.
+data SADetectorsTotalRelation
+  = SADetectorsTotalRelationEq
+  | SADetectorsTotalRelationGe
+  | SADetectorsTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+saDetectorsTotalRelationText :: SADetectorsTotalRelation -> Text
+saDetectorsTotalRelationText = \case
+  SADetectorsTotalRelationEq -> "eq"
+  SADetectorsTotalRelationGe -> "ge"
+  SADetectorsTotalRelationOther t -> t
+
+instance ToJSON SADetectorsTotalRelation where
+  toJSON = toJSON . saDetectorsTotalRelationText
+
+instance FromJSON SADetectorsTotalRelation where
+  parseJSON = withText "SADetectorsTotalRelation" $ \t ->
+    pure $
+      case t of
+        "eq" -> SADetectorsTotalRelationEq
+        "ge" -> SADetectorsTotalRelationGe
+        other -> SADetectorsTotalRelationOther other
+
+-- | The @hits.total@ sub-object on a detector search response
+-- (@{value, relation}@). Mirrors 'SARulesTotal'.
+data SADetectorsTotal = SADetectorsTotal
+  { saDetectorsTotalValue :: Int64,
+    saDetectorsTotalRelation :: SADetectorsTotalRelation
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SADetectorsTotal where
+  parseJSON = withObject "SADetectorsTotal" $ \o ->
+    SADetectorsTotal
+      <$> o .: "value"
+      <*> o .: "relation"
+
+instance ToJSON SADetectorsTotal where
+  toJSON SADetectorsTotal {..} =
+    object
+      [ "value" .= saDetectorsTotalValue,
+        "relation" .= saDetectorsTotalRelation
+      ]
+
+-- | The @_shards@ sub-object on a detector search response and on
+-- 'DeleteSADetectorResponse'. Modelled locally (mirroring the
+-- 'SARulesShards' precedent for the rule search endpoints) rather
+-- than re-using the cluster-level 'ShardsResult' envelope, which
+-- wraps the outer @{\"_shards\": {...}}@ shape — one level too high
+-- for inline use here. Reused across detector search and detector
+-- delete (both are detector-plugin operations with the identical
+-- @{total, successful, skipped, failed}@ shape).
+data SADetectorsShards = SADetectorsShards
+  { saDetectorsShardsTotal :: Int,
+    saDetectorsShardsSuccessful :: Int,
+    saDetectorsShardsSkipped :: Int,
+    saDetectorsShardsFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SADetectorsShards where
+  parseJSON = withObject "SADetectorsShards" $ \o ->
+    SADetectorsShards
+      <$> o .:? "total" .!= 0
+      <*> o .:? "successful" .!= 0
+      <*> o .:? "skipped" .!= 0
+      <*> o .:? "failed" .!= 0
+
+instance ToJSON SADetectorsShards where
+  toJSON SADetectorsShards {..} =
+    object
+      [ "total" .= saDetectorsShardsTotal,
+        "successful" .= saDetectorsShardsSuccessful,
+        "skipped" .= saDetectorsShardsSkipped,
+        "failed" .= saDetectorsShardsFailed
+      ]
+
+-- | A single hit in @hits.hits[]@ on a detector search response. The
+-- @_source@ field is the stored detector document, modelled as
+-- 'SADetector' (its typed shell plus an opaque 'Value' catch-all for
+-- server-injected @last_update_time@ \/ @enabled_time@ and any
+-- forward-compat key). Mirrors 'SARuleHit'.
+data SADetectorHit = SADetectorHit
+  { saDetectorHitIndex :: Maybe Text,
+    saDetectorHitId :: Text,
+    saDetectorHitVersion :: Maybe Int64,
+    saDetectorHitSeqNo :: Maybe Int64,
+    saDetectorHitPrimaryTerm :: Maybe Int64,
+    saDetectorHitScore :: Maybe Double,
+    saDetectorHitSource :: SADetector
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SADetectorHit where
+  parseJSON = withObject "SADetectorHit" $ \o ->
+    SADetectorHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+
+instance ToJSON SADetectorHit where
+  toJSON SADetectorHit {..} =
+    omitNulls
+      [ "_index" .= saDetectorHitIndex,
+        "_id" .= saDetectorHitId,
+        "_version" .= saDetectorHitVersion,
+        "_seq_no" .= saDetectorHitSeqNo,
+        "_primary_term" .= saDetectorHitPrimaryTerm,
+        "_score" .= saDetectorHitScore,
+        "_source" .= saDetectorHitSource
+      ]
+
+-- | Response envelope for the detector search endpoint
+-- (@POST /_plugins/_security_analytics/detectors/_search@). Decoded
+-- verbatim from the standard OpenSearch search-response shape; the
+-- paging metadata (@took@, @timed_out@, @_shards@, @hits.total@,
+-- @hits.max_score@) is preserved alongside the detector list so
+-- callers can drive pagination and observe shard health. Mirrors
+-- 'SARulesSearchResponse'.
+--
+-- /Decode robustness/ (bloodhound-8o1): each hit's @_source@ is
+-- decoded as a fully-typed 'SADetector' whose @name@, @detector_type@,
+-- and @schedule@ are required. A single malformed stored detector
+-- document therefore fails the ENTIRE response decode (aeson does not
+-- skip bad hits). This is acceptable because the detector store is
+-- plugin-managed and always writes the full schema (the GET\/create
+-- paths share the same assumption); it is amplified only here because
+-- search returns many documents per response.
+data SADetectorsSearchResponse = SADetectorsSearchResponse
+  { saDetectorsSearchResponseTook :: Int64,
+    saDetectorsSearchResponseTimedOut :: Bool,
+    saDetectorsSearchResponseShards :: SADetectorsShards,
+    saDetectorsSearchResponseTotal :: SADetectorsTotal,
+    saDetectorsSearchResponseMaxScore :: Maybe Double,
+    saDetectorsSearchResponseHits :: [SADetectorHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SADetectorsSearchResponse where
+  parseJSON = withObject "SADetectorsSearchResponse" $ \o -> do
+    hits <- o .: "hits"
+    SADetectorsSearchResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON SADetectorsSearchResponse where
+  toJSON SADetectorsSearchResponse {..} =
+    object
+      [ "took" .= saDetectorsSearchResponseTook,
+        "timed_out" .= saDetectorsSearchResponseTimedOut,
+        "_shards" .= saDetectorsSearchResponseShards,
+        "hits"
+          .= object
+            [ "total" .= saDetectorsSearchResponseTotal,
+              "max_score" .= saDetectorsSearchResponseMaxScore,
+              "hits" .= saDetectorsSearchResponseHits
+            ]
+      ]
+
+-- | Project the decoded 'SADetector' list out of a
+-- 'SADetectorsSearchResponse' (convenience for callers who only want
+-- the detectors and not the paging envelope). Mirrors
+-- 'saRulesSearchResponseRules'.
+saDetectorsSearchResponseDetectors :: SADetectorsSearchResponse -> [SADetector]
+saDetectorsSearchResponseDetectors = map saDetectorHitSource . saDetectorsSearchResponseHits
+
+-- | Response body for
+-- @DELETE /_plugins/_security_analytics/detectors/{detector_id}@. The
+-- Security Analytics plugin delegates the delete to the standard
+-- OpenSearch delete-document operation, so the response is the bare
+-- Elasticsearch delete-document body
+-- (@{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
+-- with NO @acknowledged@ key. Modelled here verbatim — an
+-- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime
+-- (same deviation pattern as the Alerting 'DeleteMonitorResponse' and
+-- 'DeleteDestinationResponse', whose Haddock spells out the rationale,
+-- and bloodhound-04f.3.13 rethrottle). Wire-identical to those types;
+-- modelled distinctly under an @SA@-prefixed name so a
+-- plugin-specific response shape belongs to its own type.
+data DeleteSADetectorResponse = DeleteSADetectorResponse
+  { deleteSADetectorResponseIndex :: Text,
+    deleteSADetectorResponseId :: Text,
+    deleteSADetectorResponseVersion :: Int64,
+    deleteSADetectorResponseResult :: Text,
+    deleteSADetectorResponseForcedRefresh :: Bool,
+    deleteSADetectorResponseShards :: SADetectorsShards,
+    deleteSADetectorResponseSeqNo :: Int64,
+    deleteSADetectorResponsePrimaryTerm :: Int64
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteSADetectorResponse where
+  parseJSON = withObject "DeleteSADetectorResponse" $ \o ->
+    DeleteSADetectorResponse
+      <$> o .: "_index"
+      <*> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "result"
+      <*> o .:? "forced_refresh" .!= False
+      <*> o .: "_shards"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+
+instance ToJSON DeleteSADetectorResponse where
+  toJSON DeleteSADetectorResponse {..} =
+    object
+      [ "_index" .= deleteSADetectorResponseIndex,
+        "_id" .= deleteSADetectorResponseId,
+        "_version" .= deleteSADetectorResponseVersion,
+        "result" .= deleteSADetectorResponseResult,
+        "forced_refresh" .= deleteSADetectorResponseForcedRefresh,
+        "_shards" .= deleteSADetectorResponseShards,
+        "_seq_no" .= deleteSADetectorResponseSeqNo,
+        "_primary_term" .= deleteSADetectorResponsePrimaryTerm
+      ]
 
 -- | Overlay the typed key-value pairs on top of a captured object,
 -- dropping typed pairs whose value is @null@ (so optional fields
