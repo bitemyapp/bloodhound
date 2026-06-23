@@ -9,6 +9,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     openPointInTimeWith,
     closePointInTime,
     esql,
+    esqlWith,
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
@@ -142,6 +143,19 @@ esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
 esql = Requests8.esql
+
+-- | 'esqlWith' builds the 'BHRequest' for the ES|QL @POST /_query@
+-- endpoint on Elasticsearch 9 with the documented URI query parameters.
+-- The wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esqlWith ::
+  ESQLRequest ->
+  ESQLQueryOptions ->
+  BHRequest StatusDependant (ParsedEsResponse ESQLResult)
+esqlWith = Requests8.esqlWith
 
 -- | 'esqlAsync' builds the 'BHRequest' for the async ES|QL
 -- @POST /_query\/async@ endpoint on Elasticsearch 9. The wire format is

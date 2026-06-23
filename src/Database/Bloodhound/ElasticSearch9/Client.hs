@@ -12,6 +12,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     closePointInTime,
     listAllPITs,
     esql,
+    esqlWith,
     eqlSearch,
     getEQLSearch,
     getEQLStatus,
@@ -203,6 +204,20 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests9.esql
+
+-- | 'esqlWith' executes an ES|QL query synchronously via @POST /_query@
+-- (Elasticsearch 9.x) with the documented URI query parameters
+-- ('ESQLQueryOptions'). Pass 'defaultESQLQueryOptions' to behave
+-- identically to 'esql'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esqlWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ESQLRequest ->
+  ESQLQueryOptions ->
+  m (ParsedEsResponse ESQLResult)
+esqlWith req = performBHRequest . Requests9.esqlWith req
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 9.x). The result is

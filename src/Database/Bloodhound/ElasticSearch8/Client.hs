@@ -6,6 +6,7 @@
 module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,
+    esqlWith,
     eqlSearch,
     getEQLSearch,
     getEQLStatus,
@@ -226,6 +227,20 @@ esql ::
   ESQLRequest ->
   m (ParsedEsResponse ESQLResult)
 esql = performBHRequest . Requests8.esql
+
+-- | 'esqlWith' executes an ES|QL query synchronously via @POST /_query@
+-- (Elasticsearch 8.11+) with the documented URI query parameters
+-- ('ESQLQueryOptions'). Pass 'defaultESQLQueryOptions' to behave
+-- identically to 'esql'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esqlWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ESQLRequest ->
+  ESQLQueryOptions ->
+  m (ParsedEsResponse ESQLResult)
+esqlWith req = performBHRequest . Requests8.esqlWith req
 
 -- | 'esqlAsync' submits a long-running ES|QL query via @POST /_query/async@
 -- (Elasticsearch 8.11+). The 'AsyncESQLRequest' carries both the base

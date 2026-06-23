@@ -21,42 +21,89 @@ hasKey k bs = case decode bs of
   Just (Object obj) -> k `KM.member` obj
   _ -> False
 
+-- | A minimal 'ESQLRequest' with every optional field set to 'Nothing'.
+-- Produces a body containing only the @query@ key.
+minimalReq :: Text -> ES8Types.ESQLRequest
+minimalReq q =
+  ES8Types.ESQLRequest
+    { esqlQuery = q,
+      esqlLocale = Nothing,
+      esqlTimeZone = Nothing,
+      esqlFilter = Nothing,
+      esqlParams = Nothing,
+      esqlColumnar = Nothing,
+      esqlProfile = Nothing,
+      esqlTables = Nothing,
+      esqlIncludeCcsMetadata = Nothing,
+      esqlIncludeExecutionMetadata = Nothing
+    }
+
 spec :: Spec
 spec = describe "ES|QL Query API (POST /_query)" $ do
   describe "ESQLRequest JSON" $ do
     it "serializes the required query field" $ do
-      let req = ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
-      let json = encode req
+      let json = encode (minimalReq "FROM logs | LIMIT 10")
       json `shouldSatisfy` hasKey "query"
 
     it "omits all optional Nothing fields" $ do
-      let req = ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
-      let json = encode req
+      let json = encode (minimalReq "FROM logs | LIMIT 10")
       json `shouldNotSatisfy` hasKey "locale"
       json `shouldNotSatisfy` hasKey "time_zone"
-      json `shouldNotSatisfy` hasKey "field_multi_value_leniency"
       json `shouldNotSatisfy` hasKey "filter"
       json `shouldNotSatisfy` hasKey "params"
+      json `shouldNotSatisfy` hasKey "columnar"
+      json `shouldNotSatisfy` hasKey "profile"
+      json `shouldNotSatisfy` hasKey "tables"
+      json `shouldNotSatisfy` hasKey "include_ccs_metadata"
+      json `shouldNotSatisfy` hasKey "include_execution_metadata"
 
-    it "includes optional fields when set" $ do
+    it "never emits the removed field_multi_value_leniency key" $ do
+      let json = encode (minimalReq "FROM logs | LIMIT 10")
+      json `shouldNotSatisfy` hasKey "field_multi_value_leniency"
+
+    it "includes the original optional fields when set" $ do
       let req =
             ES8Types.ESQLRequest
               { esqlQuery = "FROM logs | LIMIT 10",
                 esqlLocale = Just "en-US",
                 esqlTimeZone = Just "UTC",
-                esqlFieldMultiValueLeniency = Just True,
                 esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
-                esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
+                esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
+                esqlColumnar = Nothing,
+                esqlProfile = Nothing,
+                esqlTables = Nothing,
+                esqlIncludeCcsMetadata = Nothing,
+                esqlIncludeExecutionMetadata = Nothing
               }
       let json = encode req
       json `shouldSatisfy` hasKey "locale"
       json `shouldSatisfy` hasKey "time_zone"
-      json `shouldSatisfy` hasKey "field_multi_value_leniency"
       json `shouldSatisfy` hasKey "filter"
       json `shouldSatisfy` hasKey "params"
 
+    it "includes the new body fields when set" $ do
+      let req =
+            ES8Types.ESQLRequest
+              { esqlQuery = "FROM logs | LIMIT 10",
+                esqlLocale = Nothing,
+                esqlTimeZone = Nothing,
+                esqlFilter = Nothing,
+                esqlParams = Nothing,
+                esqlColumnar = Just True,
+                esqlProfile = Just True,
+                esqlTables = Just (object ["colors" .= [object ["id" .= (1 :: Int), "name" .= ("red" :: Text)]]]),
+                esqlIncludeCcsMetadata = Just True,
+                esqlIncludeExecutionMetadata = Just True
+              }
+      let json = encode req
+      json `shouldSatisfy` hasKey "columnar"
+      json `shouldSatisfy` hasKey "profile"
+      json `shouldSatisfy` hasKey "tables"
+      json `shouldSatisfy` hasKey "include_ccs_metadata"
+      json `shouldSatisfy` hasKey "include_execution_metadata"
+
     it "round-trips a minimal request through ToJSON/FromJSON" $ do
-      let req = ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
+      let req = minimalReq "FROM logs | LIMIT 10"
       decode (encode req) `shouldBe` Just req
 
     it "round-trips a fully-populated request through ToJSON/FromJSON" $ do
@@ -65,9 +112,13 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
               { esqlQuery = "FROM logs | LIMIT 10",
                 esqlLocale = Just "en-US",
                 esqlTimeZone = Just "UTC",
-                esqlFieldMultiValueLeniency = Just True,
                 esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
-                esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
+                esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
+                esqlColumnar = Just True,
+                esqlProfile = Just False,
+                esqlTables = Just (object ["colors" .= [object ["id" .= (1 :: Int)]]]),
+                esqlIncludeCcsMetadata = Just True,
+                esqlIncludeExecutionMetadata = Just False
               }
       decode (encode req) `shouldBe` Just req
 
@@ -113,24 +164,54 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
       decode (encode col) `shouldBe` Just col
 
   describe "endpoint shape" $ do
-    it "POSTs to /_query with no query string" $ do
-      let req = RequestsES8.esql (ES8Types.ESQLRequest "FROM x" Nothing Nothing Nothing Nothing Nothing)
+    it "esql POSTs to /_query with no query string" $ do
+      let req = RequestsES8.esql (minimalReq "FROM x")
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "embeds the query field in the body" $ do
-      let req = RequestsES8.esql (ES8Types.ESQLRequest "FROM x | LIMIT 1" Nothing Nothing Nothing Nothing Nothing)
+    it "esql embeds the query field in the body" $ do
+      let req = RequestsES8.esql (minimalReq "FROM x | LIMIT 1")
       let body = bhRequestBody req
       body `shouldSatisfy` isJust
       let Just bodyBytes = body
       hasKey "query" bodyBytes `shouldBe` True
+
+    it "esqlWith with default options is byte-identical to esql (no query string)" $ do
+      let r1 = RequestsES8.esql (minimalReq "FROM x")
+      let r2 = RequestsES8.esqlWith (minimalReq "FROM x") ES8Types.defaultESQLQueryOptions
+      getRawEndpoint (bhRequestEndpoint r1) `shouldBe` getRawEndpoint (bhRequestEndpoint r2)
+      getRawEndpointQueries (bhRequestEndpoint r1)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint r2)
+      bhRequestBody r1 `shouldBe` bhRequestBody r2
+
+    it "esqlWith emits delimiter as a query parameter" $ do
+      let opts =
+            ES8Types.defaultESQLQueryOptions
+              { ES8Types.esqloDelimiter = Just "|"
+              }
+      let req = RequestsES8.esqlWith (minimalReq "FROM x") opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("delimiter", Just "|")]
+
+    it "esqlWith renders booleans as true/false strings" $ do
+      let opts =
+            ES8Types.defaultESQLQueryOptions
+              { ES8Types.esqloDropNullColumns = Just True,
+                ES8Types.esqloAllowPartialResults = Just False
+              }
+      let req = RequestsES8.esqlWith (minimalReq "FROM x") opts
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldContain` [("drop_null_columns", Just "true")]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldContain` [("allow_partial_results", Just "false")]
 
   describe "live integration (requires ES8+ backend)" $
     backendSpecific [ElasticSearch8, ElasticSearch9] $ do
       it "returns rows from an indexed document" $
         withTestEnv $ do
           _ <- insertData
-          let req = ES8Types.ESQLRequest ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5") Nothing Nothing Nothing Nothing Nothing
+          let req = minimalReq ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
           result <- do
             backend <- liftIO detectBackendType
             if backend == Just ElasticSearch9
@@ -157,10 +238,8 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
 
     describe "AsyncESQLRequest JSON" $ do
       it "merges async-only fields onto the base ESQLRequest body" $ do
-        let base =
-              ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
-            areq =
-              (ES8Types.mkAsyncESQLRequest base)
+        let areq =
+              (ES8Types.mkAsyncESQLRequest (minimalReq "FROM logs | LIMIT 10"))
                 { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
                   ES8Types.asyncESQLRequestKeepAlive = Just "10d",
                   ES8Types.asyncESQLRequestKeepOnCompletion = Just True
@@ -172,13 +251,31 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         json `shouldSatisfy` hasKey "keep_on_completion"
 
       it "omits async fields when they are Nothing" $ do
-        let base =
-              ES8Types.ESQLRequest "FROM logs | LIMIT 10" Nothing Nothing Nothing Nothing Nothing
-            areq = ES8Types.mkAsyncESQLRequest base
+        let areq = ES8Types.mkAsyncESQLRequest (minimalReq "FROM logs | LIMIT 10")
             json = encode areq
         json `shouldNotSatisfy` hasKey "wait_for_completion_timeout"
         json `shouldNotSatisfy` hasKey "keep_alive"
         json `shouldNotSatisfy` hasKey "keep_on_completion"
+
+      it "forwards base body fields (columnar/profile/ccs) onto the async body" $ do
+        let base =
+              ES8Types.ESQLRequest
+                { esqlQuery = "FROM logs | LIMIT 10",
+                  esqlLocale = Nothing,
+                  esqlTimeZone = Nothing,
+                  esqlFilter = Nothing,
+                  esqlParams = Nothing,
+                  esqlColumnar = Just True,
+                  esqlProfile = Just True,
+                  esqlTables = Nothing,
+                  esqlIncludeCcsMetadata = Just True,
+                  esqlIncludeExecutionMetadata = Nothing
+                }
+            areq = ES8Types.mkAsyncESQLRequest base
+            json = encode areq
+        json `shouldSatisfy` hasKey "columnar"
+        json `shouldSatisfy` hasKey "profile"
+        json `shouldSatisfy` hasKey "include_ccs_metadata"
 
       it "round-trips a fully-populated AsyncESQLRequest" $ do
         let base =
@@ -186,18 +283,19 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                 { esqlQuery = "FROM logs | LIMIT 10",
                   esqlLocale = Just "en-US",
                   esqlTimeZone = Just "UTC",
-                  esqlFieldMultiValueLeniency = Just True,
                   esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
-                  esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
+                  esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
+                  esqlColumnar = Just True,
+                  esqlProfile = Just True,
+                  esqlTables = Nothing,
+                  esqlIncludeCcsMetadata = Just True,
+                  esqlIncludeExecutionMetadata = Nothing
                 }
             areq =
               (ES8Types.mkAsyncESQLRequest base)
                 { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
                   ES8Types.asyncESQLRequestKeepAlive = Just "10d",
-                  ES8Types.asyncESQLRequestKeepOnCompletion = Just True,
-                  ES8Types.asyncESQLRequestColumnar = Just True,
-                  ES8Types.asyncESQLRequestProfile = Just True,
-                  ES8Types.asyncESQLRequestIncludeCcsMetadata = Just True
+                  ES8Types.asyncESQLRequestKeepOnCompletion = Just True
                 }
         decode (encode areq) `shouldBe` Just areq
 
@@ -262,14 +360,14 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         let req =
               RequestsES8.esqlAsync $
                 ES8Types.mkAsyncESQLRequest $
-                  ES8Types.ESQLRequest "FROM x" Nothing Nothing Nothing Nothing Nothing
+                  minimalReq "FROM x"
         getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async"]
         getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
       it "esqlAsync embeds wait_for_completion_timeout in the body when set" $ do
         let areq =
               ( ES8Types.mkAsyncESQLRequest $
-                  ES8Types.ESQLRequest "FROM x" Nothing Nothing Nothing Nothing Nothing
+                  minimalReq "FROM x"
               )
                 { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s"
                 }
@@ -283,7 +381,7 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         let req =
               RequestsES8.esqlAsync $
                 ES8Types.mkAsyncESQLRequest $
-                  ES8Types.ESQLRequest "FROM x | LIMIT 1" Nothing Nothing Nothing Nothing Nothing
+                  minimalReq "FROM x | LIMIT 1"
         let Just bodyBytes = bhRequestBody req
         hasKey "query" bodyBytes `shouldBe` True
 
@@ -314,14 +412,7 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
           withTestEnv $ do
             _ <- insertData
             backend <- liftIO detectBackendType
-            let base =
-                  ES8Types.ESQLRequest
-                    ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
-                    Nothing
-                    Nothing
-                    Nothing
-                    Nothing
-                    Nothing
+            let base = minimalReq ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
                 -- wait_for_completion_timeout=5s + keep_on_completion=true so
                 -- the POST returns a completed result *and* stores it under
                 -- an id we can poll and delete.
@@ -372,15 +463,7 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             -- Submit a long-running async query (wait_for_completion_timeout=0ms
             -- forces the server to defer; keep_alive=5m retains the result under
             -- an id we can stop and then clean up).
-            let base =
-                  ES8Types.ESQLRequest
-                    { esqlQuery = "ROW x = 1",
-                      esqlLocale = Nothing,
-                      esqlTimeZone = Nothing,
-                      esqlFieldMultiValueLeniency = Nothing,
-                      esqlFilter = Nothing,
-                      esqlParams = Nothing
-                    }
+            let base = minimalReq "ROW x = 1"
                 areq =
                   (ES8Types.mkAsyncESQLRequest base)
                     { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",

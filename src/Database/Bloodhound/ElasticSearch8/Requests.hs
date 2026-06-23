@@ -5,6 +5,7 @@
 module Database.Bloodhound.ElasticSearch8.Requests
   ( module Reexport,
     esql,
+    esqlWith,
     esqlAsync,
     getAsyncESQL,
     deleteAsyncESQL,
@@ -50,16 +51,37 @@ import Database.Bloodhound.Internal.Utils.Requests
 -- (Elasticsearch 8.11+). The body is the encoded 'ESQLRequest'; the response
 -- is parsed into 'ESQLResult'.
 --
+-- Equivalent to @'esqlWith' req 'defaultESQLQueryOptions'@ — emits no
+-- query string.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
 esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
-esql req =
+esql = flip esqlWith defaultESQLQueryOptions
+
+-- | 'esqlWith' builds the 'BHRequest' for the ES|QL @POST /_query@
+-- endpoint (Elasticsearch 8.11+) with the documented URI query
+-- parameters ('ESQLQueryOptions'). The body is the encoded
+-- 'ESQLRequest'; the response is parsed into 'ESQLResult'.
+--
+-- Pass 'defaultESQLQueryOptions' to emit no query string (identical
+-- wire shape to 'esql').
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+esqlWith ::
+  ESQLRequest ->
+  ESQLQueryOptions ->
+  BHRequest StatusDependant (ParsedEsResponse ESQLResult)
+esqlWith req opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode req)
   where
-    endpoint = mkEndpoint ["_query"]
+    endpoint =
+      mkEndpoint ["_query"]
+        `withQueries` esqlOptionsParams opts
 
 -- | 'esqlAsync' builds the 'BHRequest' for the async ES|QL
 -- @POST /_query\/async@ endpoint (Elasticsearch 8.11+, identical wire

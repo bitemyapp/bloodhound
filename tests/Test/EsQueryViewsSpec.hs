@@ -248,9 +248,13 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                   { esqlQuery = "ROW x = 1",
                     esqlLocale = Nothing,
                     esqlTimeZone = Nothing,
-                    esqlFieldMultiValueLeniency = Nothing,
                     esqlFilter = Nothing,
-                    esqlParams = Nothing
+                    esqlParams = Nothing,
+                    esqlColumnar = Nothing,
+                    esqlProfile = Nothing,
+                    esqlTables = Nothing,
+                    esqlIncludeCcsMetadata = Nothing,
+                    esqlIncludeExecutionMetadata = Nothing
                   }
               areq =
                 (ES8Types.mkAsyncESQLRequest base)

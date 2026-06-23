@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
   ( ESQLRequest (..),
@@ -9,12 +10,19 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     mkAsyncESQLRequest,
     AsyncESQLId (..),
     AsyncESQLResult (..),
+    ESQLQueryOptions (..),
+    defaultESQLQueryOptions,
+    esqlOptionsParams,
     esqlQueryLens,
     esqlLocaleLens,
     esqlTimeZoneLens,
-    esqlFieldMultiValueLeniencyLens,
     esqlFilterLens,
     esqlParamsLens,
+    esqlColumnarLens,
+    esqlProfileLens,
+    esqlTablesLens,
+    esqlIncludeCcsMetadataLens,
+    esqlIncludeExecutionMetadataLens,
     esqlIsRunningLens,
     esqlColumnsLens,
     esqlValuesLens,
@@ -26,9 +34,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     asyncESQLRequestWaitForCompletionTimeoutLens,
     asyncESQLRequestKeepAliveLens,
     asyncESQLRequestKeepOnCompletionLens,
-    asyncESQLRequestColumnarLens,
-    asyncESQLRequestProfileLens,
-    asyncESQLRequestIncludeCcsMetadataLens,
+    esqloDelimiterLens,
+    esqloDropNullColumnsLens,
+    esqloAllowPartialResultsLens,
     asyncESQLIdLens,
     asyncESQLResultIdLens,
     asyncESQLResultIsRunningLens,
@@ -55,15 +63,39 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 -- (e.g. @"FROM logs | LIMIT 10"@). Optional fields are forwarded verbatim
 -- to the server and rendered as JSON @null@-dropped keys.
 --
+-- The fields 'esqlColumnar', 'esqlProfile' and 'esqlIncludeCcsMetadata'
+-- are also accepted by the async @POST /_query/async@ endpoint; they live
+-- here (on the base request) rather than on 'AsyncESQLRequest' so the
+-- async builder can simply forward them via 'asyncESQLRequestBase'.
+--
+-- @field_multi_value_leniency@ was previously modelled here but is not
+-- present in the current ES docs (deprecated\/removed); it has been
+-- dropped. Callers that previously set it can simply omit it.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
 data ESQLRequest = ESQLRequest
   { esqlQuery :: Text,
     esqlLocale :: Maybe Text,
     esqlTimeZone :: Maybe Text,
-    esqlFieldMultiValueLeniency :: Maybe Bool,
     esqlFilter :: Maybe Filter,
-    esqlParams :: Maybe [Value]
+    esqlParams :: Maybe [Value],
+    -- | @columnar@ — request columnar rather than row-oriented @values@
+    -- in the response. Also honoured by the async endpoint.
+    esqlColumnar :: Maybe Bool,
+    -- | @profile@ — when @'Just' 'True'@ the response carries a @profile@
+    -- object (an opaque aeson 'Value' on the async result type). Also
+    -- honoured by the async endpoint.
+    esqlProfile :: Maybe Bool,
+    -- | @tables@ — LOOKUP join tables (ES 8.18+), an opaque JSON object
+    -- mapping table names to row arrays. Encoded verbatim.
+    esqlTables :: Maybe Value,
+    -- | @include_ccs_metadata@ — include cross-cluster search metadata in
+    -- the response when applicable. Also honoured by the async endpoint.
+    esqlIncludeCcsMetadata :: Maybe Bool,
+    -- | @include_execution_metadata@ — attach execution metadata to the
+    -- response.
+    esqlIncludeExecutionMetadata :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -73,9 +105,13 @@ instance ToJSON ESQLRequest where
       [ "query" .= esqlQuery,
         "locale" .= esqlLocale,
         "time_zone" .= esqlTimeZone,
-        "field_multi_value_leniency" .= esqlFieldMultiValueLeniency,
         "filter" .= esqlFilter,
-        "params" .= esqlParams
+        "params" .= esqlParams,
+        "columnar" .= esqlColumnar,
+        "profile" .= esqlProfile,
+        "tables" .= esqlTables,
+        "include_ccs_metadata" .= esqlIncludeCcsMetadata,
+        "include_execution_metadata" .= esqlIncludeExecutionMetadata
       ]
 
 instance FromJSON ESQLRequest where
@@ -84,9 +120,13 @@ instance FromJSON ESQLRequest where
       <$> o .: "query"
       <*> o .:? "locale"
       <*> o .:? "time_zone"
-      <*> o .:? "field_multi_value_leniency"
       <*> o .:? "filter"
       <*> o .:? "params"
+      <*> o .:? "columnar"
+      <*> o .:? "profile"
+      <*> o .:? "tables"
+      <*> o .:? "include_ccs_metadata"
+      <*> o .:? "include_execution_metadata"
   parseJSON x = typeMismatch "ESQLRequest" x
 
 esqlQueryLens :: Lens' ESQLRequest Text
@@ -98,15 +138,28 @@ esqlLocaleLens = lens esqlLocale (\x y -> x {esqlLocale = y})
 esqlTimeZoneLens :: Lens' ESQLRequest (Maybe Text)
 esqlTimeZoneLens = lens esqlTimeZone (\x y -> x {esqlTimeZone = y})
 
-esqlFieldMultiValueLeniencyLens :: Lens' ESQLRequest (Maybe Bool)
-esqlFieldMultiValueLeniencyLens =
-  lens esqlFieldMultiValueLeniency (\x y -> x {esqlFieldMultiValueLeniency = y})
-
 esqlFilterLens :: Lens' ESQLRequest (Maybe Filter)
 esqlFilterLens = lens esqlFilter (\x y -> x {esqlFilter = y})
 
 esqlParamsLens :: Lens' ESQLRequest (Maybe [Value])
 esqlParamsLens = lens esqlParams (\x y -> x {esqlParams = y})
+
+esqlColumnarLens :: Lens' ESQLRequest (Maybe Bool)
+esqlColumnarLens = lens esqlColumnar (\x y -> x {esqlColumnar = y})
+
+esqlProfileLens :: Lens' ESQLRequest (Maybe Bool)
+esqlProfileLens = lens esqlProfile (\x y -> x {esqlProfile = y})
+
+esqlTablesLens :: Lens' ESQLRequest (Maybe Value)
+esqlTablesLens = lens esqlTables (\x y -> x {esqlTables = y})
+
+esqlIncludeCcsMetadataLens :: Lens' ESQLRequest (Maybe Bool)
+esqlIncludeCcsMetadataLens =
+  lens esqlIncludeCcsMetadata (\x y -> x {esqlIncludeCcsMetadata = y})
+
+esqlIncludeExecutionMetadataLens :: Lens' ESQLRequest (Maybe Bool)
+esqlIncludeExecutionMetadataLens =
+  lens esqlIncludeExecutionMetadata (\x y -> x {esqlIncludeExecutionMetadata = y})
 
 -- | Column descriptor in an 'ESQLResult'. The server emits a @type@ string
 -- such as @"long"@, @"keyword"@, @"text"@, @"double"@, @"date"@, etc.
@@ -205,12 +258,14 @@ esqlTotalRowsLens = lens esqlTotalRows (\x y -> x {esqlTotalRows = y})
 -- * @keep_on_completion@ — when @'Just' 'True'@ the result is stored
 --   even if the query finished synchronously within
 --   @wait_for_completion_timeout@.
--- * @columnar@ — request columnar rather than row-oriented @values@.
--- * @profile@ — when @'Just' 'True'@ the response carries a @profile@
---   object (returned as an opaque aeson 'Value' via
---   'asyncESQLResultProfile').
--- * @include_ccs_metadata@ — include cross-cluster search metadata in
---   the response when applicable.
+--
+-- The @columnar@, @profile@ and @include_ccs_metadata@ parameters are
+-- accepted by /both/ endpoints and therefore live on the base
+-- 'ESQLRequest'; set them there and they are forwarded automatically
+-- when the async builder encodes the merged body. Note that the encoder
+-- forwards /every/ base field verbatim, so fields not documented for the
+-- async endpoint (e.g. 'esqlTables', 'esqlIncludeExecutionMetadata') are
+-- the caller's responsibility — leave them 'Nothing' for async use.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
@@ -218,10 +273,7 @@ data AsyncESQLRequest = AsyncESQLRequest
   { asyncESQLRequestBase :: ESQLRequest,
     asyncESQLRequestWaitForCompletionTimeout :: Maybe Text,
     asyncESQLRequestKeepAlive :: Maybe Text,
-    asyncESQLRequestKeepOnCompletion :: Maybe Bool,
-    asyncESQLRequestColumnar :: Maybe Bool,
-    asyncESQLRequestProfile :: Maybe Bool,
-    asyncESQLRequestIncludeCcsMetadata :: Maybe Bool
+    asyncESQLRequestKeepOnCompletion :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -235,10 +287,7 @@ mkAsyncESQLRequest base =
     { asyncESQLRequestBase = base,
       asyncESQLRequestWaitForCompletionTimeout = Nothing,
       asyncESQLRequestKeepAlive = Nothing,
-      asyncESQLRequestKeepOnCompletion = Nothing,
-      asyncESQLRequestColumnar = Nothing,
-      asyncESQLRequestProfile = Nothing,
-      asyncESQLRequestIncludeCcsMetadata = Nothing
+      asyncESQLRequestKeepOnCompletion = Nothing
     }
 
 instance ToJSON AsyncESQLRequest where
@@ -251,10 +300,7 @@ instance ToJSON AsyncESQLRequest where
         omitNullsKeyMap
           [ "wait_for_completion_timeout" .= asyncESQLRequestWaitForCompletionTimeout areq,
             "keep_alive" .= asyncESQLRequestKeepAlive areq,
-            "keep_on_completion" .= asyncESQLRequestKeepOnCompletion areq,
-            "columnar" .= asyncESQLRequestColumnar areq,
-            "profile" .= asyncESQLRequestProfile areq,
-            "include_ccs_metadata" .= asyncESQLRequestIncludeCcsMetadata areq
+            "keep_on_completion" .= asyncESQLRequestKeepOnCompletion areq
           ]
 
 instance FromJSON AsyncESQLRequest where
@@ -264,9 +310,6 @@ instance FromJSON AsyncESQLRequest where
       <*> o .:? "wait_for_completion_timeout"
       <*> o .:? "keep_alive"
       <*> o .:? "keep_on_completion"
-      <*> o .:? "columnar"
-      <*> o .:? "profile"
-      <*> o .:? "include_ccs_metadata"
   parseJSON x = typeMismatch "AsyncESQLRequest" x
 
 asyncESQLRequestBaseLens :: Lens' AsyncESQLRequest ESQLRequest
@@ -286,20 +329,6 @@ asyncESQLRequestKeepAliveLens =
 asyncESQLRequestKeepOnCompletionLens :: Lens' AsyncESQLRequest (Maybe Bool)
 asyncESQLRequestKeepOnCompletionLens =
   lens asyncESQLRequestKeepOnCompletion (\x y -> x {asyncESQLRequestKeepOnCompletion = y})
-
-asyncESQLRequestColumnarLens :: Lens' AsyncESQLRequest (Maybe Bool)
-asyncESQLRequestColumnarLens =
-  lens asyncESQLRequestColumnar (\x y -> x {asyncESQLRequestColumnar = y})
-
-asyncESQLRequestProfileLens :: Lens' AsyncESQLRequest (Maybe Bool)
-asyncESQLRequestProfileLens =
-  lens asyncESQLRequestProfile (\x y -> x {asyncESQLRequestProfile = y})
-
-asyncESQLRequestIncludeCcsMetadataLens :: Lens' AsyncESQLRequest (Maybe Bool)
-asyncESQLRequestIncludeCcsMetadataLens =
-  lens
-    asyncESQLRequestIncludeCcsMetadata
-    (\x y -> x {asyncESQLRequestIncludeCcsMetadata = y})
 
 -- | Identifies an async ES|QL query in the @\/_query\/async\/{id}@ URL
 -- path. Wraps 'Text' so it round-trips through JSON as a bare string.
@@ -408,6 +437,75 @@ asyncESQLResultColumnsLens =
 asyncESQLResultValuesLens :: Lens' AsyncESQLResult (Maybe [[Value]])
 asyncESQLResultValuesLens =
   lens asyncESQLResultValues (\x y -> x {asyncESQLResultValues = y})
+
+-- | URI query parameters accepted by the synchronous ES|QL
+-- @POST /_query@ endpoint. Each field maps 1:1 to a query-string
+-- parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-query>.
+--
+-- The @format@ parameter is deliberately /not/ modelled here: every
+-- non-JSON format (csv, tsv, txt, yaml, arrow, ...) would break the
+-- typed 'ESQLResult' decoder. Exposing it requires a raw-response
+-- variant and is tracked separately.
+--
+-- 'Nothing' fields are omitted, so 'defaultESQLQueryOptions' produces
+-- an empty query string and a call made with it is byte-identical to
+-- the legacy parameterless 'esql' wire shape. The shape mirrors
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.PITOptions'.
+data ESQLQueryOptions = ESQLQueryOptions
+  { -- | @delimiter@ — single character used as a field separator. Only
+    -- relevant when @format@ is a delimited text format (csv\/tsv); the
+    -- server ignores it otherwise. Kept as 'Text' so the caller can pass
+    -- any single character.
+    esqloDelimiter :: Maybe Text,
+    -- | @drop_null_columns@ — remove columns whose every value is @null@
+    -- from the result.
+    esqloDropNullColumns :: Maybe Bool,
+    -- | @allow_partial_results@ — when @'Just' 'True'@, return partial
+    -- results if the query fails on a data node (e.g. due to a shard
+    -- being unavailable) rather than failing the whole request.
+    esqloAllowPartialResults :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ESQLQueryOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so a call made with this value is byte-identical to
+-- a parameterless call.
+defaultESQLQueryOptions :: ESQLQueryOptions
+defaultESQLQueryOptions =
+  ESQLQueryOptions
+    { esqloDelimiter = Nothing,
+      esqloDropNullColumns = Nothing,
+      esqloAllowPartialResults = Nothing
+    }
+
+esqloDelimiterLens :: Lens' ESQLQueryOptions (Maybe Text)
+esqloDelimiterLens = lens esqloDelimiter (\x y -> x {esqloDelimiter = y})
+
+esqloDropNullColumnsLens :: Lens' ESQLQueryOptions (Maybe Bool)
+esqloDropNullColumnsLens =
+  lens esqloDropNullColumns (\x y -> x {esqloDropNullColumns = y})
+
+esqloAllowPartialResultsLens :: Lens' ESQLQueryOptions (Maybe Bool)
+esqloAllowPartialResultsLens =
+  lens esqloAllowPartialResults (\x y -> x {esqloAllowPartialResults = y})
+
+-- | Render 'ESQLQueryOptions' as a list of @(key, value)@ query
+-- parameters suitable for 'withQueries'. 'Nothing' fields are omitted,
+-- so 'defaultESQLQueryOptions' produces '[]'. Booleans render as the
+-- strings @"true"@\/@"false"@. The order of the returned list is
+-- stable but /unspecified/ — callers (including tests) should treat it
+-- as a set. The underlying 'withQueries' is order-insensitive.
+esqlOptionsParams :: ESQLQueryOptions -> [(Text, Maybe Text)]
+esqlOptionsParams opts =
+  catMaybes
+    [ ("delimiter",) . Just <$> esqloDelimiter opts,
+      ("drop_null_columns",) . Just . boolQP <$> esqloDropNullColumns opts,
+      ("allow_partial_results",) . Just . boolQP <$> esqloAllowPartialResults opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
 
 -- | Build a 'KM.KeyMap' from a list of @(key, value)@ pairs, dropping
 -- entries whose value encodes to JSON @null@. Mirrors the behaviour of
