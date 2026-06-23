@@ -280,6 +280,7 @@ test-suite bloodhound-tests
       Test.SearchBodySpec
       Test.SearchOptionsSpec
       Test.SearchIntegrationSpec
+      Test.SearchShardsSpec
       Test.SnapshotsSpec
       Test.SLMSpec
       Test.SortingSpec

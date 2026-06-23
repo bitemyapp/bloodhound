@@ -40,6 +40,8 @@ module Database.Bloodhound.ElasticSearch9.Client
     updateDataStreamOptions,
     deleteDataStreamOptions,
     putInferenceEndpoint,
+    updateInferenceEndpoint,
+    updateInferenceEndpointWithTaskType,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
@@ -314,6 +316,35 @@ putInferenceEndpoint ::
   m (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests9.putInferenceEndpoint taskType' inferenceId config
+
+-- | 'updateInferenceEndpoint' updates an existing inference endpoint via
+-- @PUT \/_inference\/{inference_id}\/_update@ on Elasticsearch 9. The wire
+-- format is identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
+updateInferenceEndpoint ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  InferenceId ->
+  InferenceConfig ->
+  m (ParsedEsResponse InferencePutResponse)
+updateInferenceEndpoint inferenceId config =
+  performBHRequest $ Requests9.updateInferenceEndpoint inferenceId config
+
+-- | 'updateInferenceEndpointWithTaskType' updates an inference endpoint via
+-- the task-type-scoped variant on Elasticsearch 9. The wire format is
+-- identical to ES8.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
+updateInferenceEndpointWithTaskType ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  m (ParsedEsResponse InferencePutResponse)
+updateInferenceEndpointWithTaskType taskType' inferenceId config =
+  performBHRequest $ Requests9.updateInferenceEndpointWithTaskType taskType' inferenceId config
 
 -- | 'getInferenceEndpoints' lists configured inference endpoints via the
 -- @GET \/_inference@ family on Elasticsearch 9. The wire format is

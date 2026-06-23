@@ -120,7 +120,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
           cfg =
             Types.InferenceConfig
               { Types.inferenceProvider =
-                  Types.GenericProvider "mistral" rawSettings Nothing,
+                  Types.GenericProvider "some_future_provider" rawSettings Nothing,
                 Types.inferenceChunkingSettings = Nothing
               }
       decode (encode cfg) `shouldBe` Just cfg
@@ -414,6 +414,301 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
     it "decodes an empty response as the empty list" $ do
       let raw = LBS.pack "{}"
       decodeInferenceList raw `shouldBe` Just []
+
+  describe "Mistral provider JSON" $ do
+    let minimalCfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.MistralProvider
+                  Types.MistralServiceSettings
+                    { Types.mssApiKey = "ms-key",
+                      Types.mssModel = "mistral-embed",
+                      Types.mssMaxInputTokens = Nothing,
+                      Types.mssRateLimit = Nothing
+                    },
+              Types.inferenceChunkingSettings = Nothing
+            }
+        fullCfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.MistralProvider
+                  Types.MistralServiceSettings
+                    { Types.mssApiKey = "ms-key",
+                      Types.mssModel = "mistral-embed",
+                      Types.mssMaxInputTokens = Just 8192,
+                      Types.mssRateLimit = Just (Types.RateLimit 60)
+                    },
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the mistral service name" $ do
+      let Just (Object o) = decode (encode minimalCfg)
+      KM.lookup "service" o `shouldBe` Just (String "mistral")
+
+    it "omits Nothing optional fields in minimal config" $ do
+      encode minimalCfg `shouldNotSatisfy` hasKey "task_settings"
+
+    it "round-trips a minimal Mistral config" $
+      decode (encode minimalCfg) `shouldBe` Just minimalCfg
+
+    it "round-trips a fully-populated Mistral config" $
+      decode (encode fullCfg) `shouldBe` Just fullCfg
+
+    it "decodes a Mistral config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"mistral\",\"service_settings\":{\"api_key\":\"k\",\"model\":\"mistral-embed\",\"max_input_tokens\":512}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.MistralProvider ss) _) -> do
+          Types.mssModel ss `shouldBe` "mistral-embed"
+          Types.mssMaxInputTokens ss `shouldBe` Just 512
+        other ->
+          expectationFailure $ "expected MistralProvider, got: " <> show other
+
+  describe "Anthropic provider JSON" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.AnthropicProvider
+                  Types.AnthropicServiceSettings
+                    { Types.assApiKey = "anthropic-key",
+                      Types.assModelId = "claude-3-opus",
+                      Types.assRateLimit = Nothing
+                    }
+                  ( Just
+                      Types.AnthropicTaskSettings
+                        { Types.atsMaxTokens = Just 4096,
+                          Types.atsTemperature = Just 0.7,
+                          Types.atsTopK = Nothing,
+                          Types.atsTopP = Nothing
+                        }
+                  ),
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the anthropic service name" $ do
+      let Just (Object o) = decode (encode cfg)
+      KM.lookup "service" o `shouldBe` Just (String "anthropic")
+
+    it "round-trips a fully-populated Anthropic config" $
+      decode (encode cfg) `shouldBe` Just cfg
+
+    it "decodes an Anthropic config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"anthropic\",\"service_settings\":{\"api_key\":\"k\",\"model_id\":\"claude-3\"},\"task_settings\":{\"max_tokens\":1024,\"temperature\":0.5}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.AnthropicProvider ss (Just ts)) _) -> do
+          Types.assModelId ss `shouldBe` "claude-3"
+          Types.atsMaxTokens ts `shouldBe` Just 1024
+        other ->
+          expectationFailure $ "expected AnthropicProvider, got: " <> show other
+
+  describe "DeepSeek provider JSON" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.DeepSeekProvider
+                  Types.DeepSeekServiceSettings
+                    { Types.dssApiKey = "ds-key",
+                      Types.dssModelId = "deepseek-chat",
+                      Types.dssUrl = Just "https://api.deepseek.com"
+                    },
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the deepseek service name" $ do
+      let Just (Object o) = decode (encode cfg)
+      KM.lookup "service" o `shouldBe` Just (String "deepseek")
+
+    it "round-trips a DeepSeek config" $
+      decode (encode cfg) `shouldBe` Just cfg
+
+    it "decodes a DeepSeek config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"deepseek\",\"service_settings\":{\"api_key\":\"k\",\"model_id\":\"deepseek-chat\"}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.DeepSeekProvider ss) _) ->
+          Types.dssModelId ss `shouldBe` "deepseek-chat"
+        other ->
+          expectationFailure $ "expected DeepSeekProvider, got: " <> show other
+
+  describe "Azure OpenAI provider JSON" $ do
+    let minimalCfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.AzureOpenAIProvider
+                  Types.AzureOpenAIServiceSettings
+                    { Types.aossApiVersion = "2024-02-15",
+                      Types.aossDeploymentId = "text-embedding-3",
+                      Types.aossResourceName = "my-resource",
+                      Types.aossApiKey = Nothing,
+                      Types.aossClientId = Nothing,
+                      Types.aossClientSecret = Nothing,
+                      Types.aossEntraId = Nothing,
+                      Types.aossRateLimit = Nothing,
+                      Types.aossScopes = Nothing,
+                      Types.aossTenantId = Nothing
+                    }
+                  Nothing,
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the azureopenai service name" $ do
+      let Just (Object o) = decode (encode minimalCfg)
+      KM.lookup "service" o `shouldBe` Just (String "azureopenai")
+
+    it "round-trips a minimal Azure OpenAI config" $
+      decode (encode minimalCfg) `shouldBe` Just minimalCfg
+
+    it "decodes an Azure OpenAI config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"azureopenai\",\"service_settings\":{\"api_version\":\"2024-02-15\",\"deployment_id\":\"dep\",\"resource_name\":\"res\"}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.AzureOpenAIProvider ss _) _) -> do
+          Types.aossDeploymentId ss `shouldBe` "dep"
+          Types.aossApiKey ss `shouldBe` Nothing
+        other ->
+          expectationFailure $ "expected AzureOpenAIProvider, got: " <> show other
+
+  describe "Google Vertex AI provider JSON" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.GoogleVertexAIProvider
+                  Types.GoogleVertexAIServiceSettings
+                    { Types.gvassServiceAccountJson = "{}",
+                      Types.gvassDimensions = Just 768,
+                      Types.gvassLocation = Just "us-central1",
+                      Types.gvassMaxBatchSize = Nothing,
+                      Types.gvassModelId = Just "textembedding-gecko",
+                      Types.gvassProvider = Nothing,
+                      Types.gvassRateLimit = Nothing,
+                      Types.gvassStreamingUrl = Nothing,
+                      Types.gvassUrl = Nothing
+                    }
+                  Nothing,
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the googlevertexai service name" $ do
+      let Just (Object o) = decode (encode cfg)
+      KM.lookup "service" o `shouldBe` Just (String "googlevertexai")
+
+    it "round-trips a Google Vertex AI config" $
+      decode (encode cfg) `shouldBe` Just cfg
+
+    it "decodes a Google Vertex AI config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"googlevertexai\",\"service_settings\":{\"service_account_json\":\"{}\",\"model_id\":\"textembedding-gecko\"}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.GoogleVertexAIProvider ss _) _) ->
+          Types.gvassModelId ss `shouldBe` Just "textembedding-gecko"
+        other ->
+          expectationFailure $ "expected GoogleVertexAIProvider, got: " <> show other
+
+  describe "Amazon Bedrock provider JSON" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.AmazonBedrockProvider
+                  Types.AmazonBedrockServiceSettings
+                    { Types.abssAccessKey = "AKIA...",
+                      Types.abssModel = "amazon.titan-embed-text-v1",
+                      Types.abssRegion = "us-east-1",
+                      Types.abssSecretKey = "secret",
+                      Types.abssProvider = Nothing,
+                      Types.abssRateLimit = Nothing
+                    }
+                  ( Just
+                      Types.AmazonBedrockTaskSettings
+                        { Types.abtsMaxNewTokens = Just 512,
+                          Types.abtsTemperature = Just 0.5,
+                          Types.abtsTopK = Nothing,
+                          Types.abtsTopP = Nothing
+                        }
+                  ),
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "writes the amazonbedrock service name" $ do
+      let Just (Object o) = decode (encode cfg)
+      KM.lookup "service" o `shouldBe` Just (String "amazonbedrock")
+
+    it "round-trips an Amazon Bedrock config" $
+      decode (encode cfg) `shouldBe` Just cfg
+
+    it "decodes an Amazon Bedrock config from raw JSON" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"amazonbedrock\",\"service_settings\":{\"access_key\":\"AK\",\"model\":\"titan\",\"region\":\"us-east-1\",\"secret_key\":\"SK\"}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.AmazonBedrockProvider ss _) _) ->
+          Types.abssModel ss `shouldBe` "titan"
+        other ->
+          expectationFailure $ "expected AmazonBedrockProvider, got: " <> show other
+
+  describe "Generic provider backward compat" $ do
+    it "unknown service still falls through to GenericProvider" $ do
+      let raw =
+            LBS.pack
+              "{\"service\":\"some-future-provider\",\"service_settings\":{\"api_key\":\"k\"},\"task_settings\":{\"foo\":1}}"
+      case decode raw :: Maybe Types.InferenceConfig of
+        Just (Types.InferenceConfig (Types.GenericProvider svc _ _) _) ->
+          svc `shouldBe` "some-future-provider"
+        other ->
+          expectationFailure $ "expected GenericProvider, got: " <> show other
+
+  describe "update endpoint shape" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.ElserProvider
+                  Types.ElserServiceSettings
+                    { Types.esserNumAllocations = 1,
+                      Types.esserNumThreads = 1,
+                      Types.esserAdaptiveAllocations = Nothing
+                    },
+              Types.inferenceChunkingSettings = Nothing
+            }
+
+    it "PUTs to /_inference/<id>/_update with a body (ES8)" $ do
+      let req = RequestsES8.updateInferenceEndpoint "my-elser" cfg
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "my-elser", "_update"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "PUTs to /_inference/<task_type>/<id>/_update with a body (ES8)" $ do
+      let req = RequestsES8.updateInferenceEndpointWithTaskType Types.SparseEmbeddingTaskType "my-elser" cfg
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "sparse_embedding", "my-elser", "_update"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "uses the PUT method" $ do
+      let req = RequestsES8.updateInferenceEndpoint "x" cfg
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "ES9 update reuses the ES8 path" $ do
+      let req = RequestsES9.updateInferenceEndpoint "r" cfg
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "r", "_update"]
+
+    it "ES9 updateWithTaskType reuses the ES8 path" $ do
+      let req = RequestsES9.updateInferenceEndpointWithTaskType Types.RerankTaskType "r" cfg
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "rerank", "r", "_update"]
+
+    it "update body round-trips through InferenceConfig" $ do
+      let req = RequestsES8.updateInferenceEndpoint "my-elser" cfg
+      case bhRequestBody req of
+        Just bodyLBS -> do
+          let decoded = decode bodyLBS :: Maybe Types.InferenceConfig
+          decoded `shouldBe` Just cfg
+        Nothing ->
+          expectationFailure "update request should have a body"
 
   describe "live integration (requires ES8+ backend)" $
     backendSpecific [ElasticSearch8, ElasticSearch9] $ do

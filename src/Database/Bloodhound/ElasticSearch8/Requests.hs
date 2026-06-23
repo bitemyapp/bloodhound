@@ -14,6 +14,8 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteESQLView,
     getESQLQuery,
     putInferenceEndpoint,
+    updateInferenceEndpoint,
+    updateInferenceEndpointWithTaskType,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     runInference,
@@ -229,6 +231,52 @@ putInferenceEndpoint taskType' inferenceId config =
         [ "_inference",
           taskTypeToText taskType',
           unInferenceId inferenceId
+        ]
+
+-- | 'updateInferenceEndpoint' builds the 'BHRequest' for
+-- @PUT \/_inference\/{inference_id}\/_update@ (Elasticsearch 8.17+), which
+-- modifies @service_settings@, @task_settings@ or @chunking_settings@ of an
+-- existing inference endpoint without recreating it. The request body has the
+-- same shape as 'InferenceConfig'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
+updateInferenceEndpoint ::
+  InferenceId ->
+  InferenceConfig ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+updateInferenceEndpoint inferenceId config =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode config)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          unInferenceId inferenceId,
+          "_update"
+        ]
+
+-- | 'updateInferenceEndpointWithTaskType' builds the 'BHRequest' for the
+-- task-type-scoped variant
+-- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update>.
+updateInferenceEndpointWithTaskType ::
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+updateInferenceEndpointWithTaskType taskType' inferenceId config =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode config)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          taskTypeToText taskType',
+          unInferenceId inferenceId,
+          "_update"
         ]
 
 -- | 'deleteInferenceEndpoint' builds the 'BHRequest' for

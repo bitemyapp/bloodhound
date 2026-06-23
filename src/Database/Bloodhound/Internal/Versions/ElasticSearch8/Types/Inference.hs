@@ -17,6 +17,16 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     CohereServiceSettings (..),
     CohereTaskSettings (..),
     ElserServiceSettings (..),
+    MistralServiceSettings (..),
+    AnthropicServiceSettings (..),
+    AnthropicTaskSettings (..),
+    DeepSeekServiceSettings (..),
+    AzureOpenAIServiceSettings (..),
+    AzureOpenAITaskSettings (..),
+    GoogleVertexAIServiceSettings (..),
+    GoogleVertexAITaskSettings (..),
+    AmazonBedrockServiceSettings (..),
+    AmazonBedrockTaskSettings (..),
     AdaptiveAllocations (..),
     RateLimit (..),
     Similarity (..),
@@ -67,6 +77,55 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     elserServiceSettingsNumAllocationsLens,
     elserServiceSettingsNumThreadsLens,
     elserServiceSettingsAdaptiveAllocationsLens,
+    mistralServiceSettingsApiKeyLens,
+    mistralServiceSettingsModelLens,
+    mistralServiceSettingsMaxInputTokensLens,
+    mistralServiceSettingsRateLimitLens,
+    anthropicServiceSettingsApiKeyLens,
+    anthropicServiceSettingsModelIdLens,
+    anthropicServiceSettingsRateLimitLens,
+    anthropicTaskSettingsMaxTokensLens,
+    anthropicTaskSettingsTemperatureLens,
+    anthropicTaskSettingsTopKLens,
+    anthropicTaskSettingsTopPLens,
+    deepSeekServiceSettingsApiKeyLens,
+    deepSeekServiceSettingsModelIdLens,
+    deepSeekServiceSettingsUrlLens,
+    azureOpenAIServiceSettingsApiVersionLens,
+    azureOpenAIServiceSettingsDeploymentIdLens,
+    azureOpenAIServiceSettingsResourceNameLens,
+    azureOpenAIServiceSettingsApiKeyLens,
+    azureOpenAIServiceSettingsClientIdLens,
+    azureOpenAIServiceSettingsClientSecretLens,
+    azureOpenAIServiceSettingsEntraIdLens,
+    azureOpenAIServiceSettingsRateLimitLens,
+    azureOpenAIServiceSettingsScopesLens,
+    azureOpenAIServiceSettingsTenantIdLens,
+    azureOpenAITaskSettingsHeadersLens,
+    azureOpenAITaskSettingsUserLens,
+    googleVertexAIServiceSettingsServiceAccountJsonLens,
+    googleVertexAIServiceSettingsDimensionsLens,
+    googleVertexAIServiceSettingsLocationLens,
+    googleVertexAIServiceSettingsMaxBatchSizeLens,
+    googleVertexAIServiceSettingsModelIdLens,
+    googleVertexAIServiceSettingsProviderLens,
+    googleVertexAIServiceSettingsRateLimitLens,
+    googleVertexAIServiceSettingsStreamingUrlLens,
+    googleVertexAIServiceSettingsUrlLens,
+    googleVertexAITaskSettingsAutoTruncateLens,
+    googleVertexAITaskSettingsMaxTokensLens,
+    googleVertexAITaskSettingsThinkingConfigLens,
+    googleVertexAITaskSettingsTopNLens,
+    amazonBedrockServiceSettingsAccessKeyLens,
+    amazonBedrockServiceSettingsModelLens,
+    amazonBedrockServiceSettingsRegionLens,
+    amazonBedrockServiceSettingsSecretKeyLens,
+    amazonBedrockServiceSettingsProviderLens,
+    amazonBedrockServiceSettingsRateLimitLens,
+    amazonBedrockTaskSettingsMaxNewTokensLens,
+    amazonBedrockTaskSettingsTemperatureLens,
+    amazonBedrockTaskSettingsTopKLens,
+    amazonBedrockTaskSettingsTopPLens,
     adaptiveAllocationsEnabledLens,
     adaptiveAllocationsMinNumberOfAllocationsLens,
     adaptiveAllocationsMaxNumberOfAllocationsLens,
@@ -527,6 +586,479 @@ elserServiceSettingsAdaptiveAllocationsLens :: Lens' ElserServiceSettings (Maybe
 elserServiceSettingsAdaptiveAllocationsLens =
   lens esserAdaptiveAllocations (\x y -> x {esserAdaptiveAllocations = y})
 
+-- | @service_settings@ for a Mistral inference endpoint. Note that Mistral
+-- uses the wire key @model@ (not @model_id@ like most other providers).
+data MistralServiceSettings = MistralServiceSettings
+  { mssApiKey :: Text,
+    mssModel :: Text,
+    mssMaxInputTokens :: Maybe Int,
+    mssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON MistralServiceSettings where
+  toJSON MistralServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= mssApiKey,
+        "model" .= mssModel,
+        "max_input_tokens" .= mssMaxInputTokens,
+        "rate_limit" .= mssRateLimit
+      ]
+
+instance FromJSON MistralServiceSettings where
+  parseJSON = withObject "MistralServiceSettings" $ \o ->
+    MistralServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model"
+      <*> o .:? "max_input_tokens"
+      <*> o .:? "rate_limit"
+
+mistralServiceSettingsApiKeyLens :: Lens' MistralServiceSettings Text
+mistralServiceSettingsApiKeyLens = lens mssApiKey (\x y -> x {mssApiKey = y})
+
+mistralServiceSettingsModelLens :: Lens' MistralServiceSettings Text
+mistralServiceSettingsModelLens = lens mssModel (\x y -> x {mssModel = y})
+
+mistralServiceSettingsMaxInputTokensLens :: Lens' MistralServiceSettings (Maybe Int)
+mistralServiceSettingsMaxInputTokensLens =
+  lens mssMaxInputTokens (\x y -> x {mssMaxInputTokens = y})
+
+mistralServiceSettingsRateLimitLens :: Lens' MistralServiceSettings (Maybe RateLimit)
+mistralServiceSettingsRateLimitLens =
+  lens mssRateLimit (\x y -> x {mssRateLimit = y})
+
+-- | @service_settings@ for an Anthropic inference endpoint.
+data AnthropicServiceSettings = AnthropicServiceSettings
+  { assApiKey :: Text,
+    assModelId :: Text,
+    assRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AnthropicServiceSettings where
+  toJSON AnthropicServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= assApiKey,
+        "model_id" .= assModelId,
+        "rate_limit" .= assRateLimit
+      ]
+
+instance FromJSON AnthropicServiceSettings where
+  parseJSON = withObject "AnthropicServiceSettings" $ \o ->
+    AnthropicServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "rate_limit"
+
+anthropicServiceSettingsApiKeyLens :: Lens' AnthropicServiceSettings Text
+anthropicServiceSettingsApiKeyLens = lens assApiKey (\x y -> x {assApiKey = y})
+
+anthropicServiceSettingsModelIdLens :: Lens' AnthropicServiceSettings Text
+anthropicServiceSettingsModelIdLens = lens assModelId (\x y -> x {assModelId = y})
+
+anthropicServiceSettingsRateLimitLens :: Lens' AnthropicServiceSettings (Maybe RateLimit)
+anthropicServiceSettingsRateLimitLens =
+  lens assRateLimit (\x y -> x {assRateLimit = y})
+
+-- | @task_settings@ for an Anthropic inference endpoint.
+data AnthropicTaskSettings = AnthropicTaskSettings
+  { atsMaxTokens :: Maybe Int,
+    atsTemperature :: Maybe Double,
+    atsTopK :: Maybe Int,
+    atsTopP :: Maybe Double
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AnthropicTaskSettings where
+  toJSON AnthropicTaskSettings {..} =
+    omitNulls
+      [ "max_tokens" .= atsMaxTokens,
+        "temperature" .= atsTemperature,
+        "top_k" .= atsTopK,
+        "top_p" .= atsTopP
+      ]
+
+instance FromJSON AnthropicTaskSettings where
+  parseJSON = withObject "AnthropicTaskSettings" $ \o ->
+    AnthropicTaskSettings
+      <$> o .:? "max_tokens"
+      <*> o .:? "temperature"
+      <*> o .:? "top_k"
+      <*> o .:? "top_p"
+
+anthropicTaskSettingsMaxTokensLens :: Lens' AnthropicTaskSettings (Maybe Int)
+anthropicTaskSettingsMaxTokensLens =
+  lens atsMaxTokens (\x y -> x {atsMaxTokens = y})
+
+anthropicTaskSettingsTemperatureLens :: Lens' AnthropicTaskSettings (Maybe Double)
+anthropicTaskSettingsTemperatureLens =
+  lens atsTemperature (\x y -> x {atsTemperature = y})
+
+anthropicTaskSettingsTopKLens :: Lens' AnthropicTaskSettings (Maybe Int)
+anthropicTaskSettingsTopKLens = lens atsTopK (\x y -> x {atsTopK = y})
+
+anthropicTaskSettingsTopPLens :: Lens' AnthropicTaskSettings (Maybe Double)
+anthropicTaskSettingsTopPLens = lens atsTopP (\x y -> x {atsTopP = y})
+
+-- | @service_settings@ for a DeepSeek inference endpoint.
+data DeepSeekServiceSettings = DeepSeekServiceSettings
+  { dssApiKey :: Text,
+    dssModelId :: Text,
+    dssUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON DeepSeekServiceSettings where
+  toJSON DeepSeekServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= dssApiKey,
+        "model_id" .= dssModelId,
+        "url" .= dssUrl
+      ]
+
+instance FromJSON DeepSeekServiceSettings where
+  parseJSON = withObject "DeepSeekServiceSettings" $ \o ->
+    DeepSeekServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "url"
+
+deepSeekServiceSettingsApiKeyLens :: Lens' DeepSeekServiceSettings Text
+deepSeekServiceSettingsApiKeyLens = lens dssApiKey (\x y -> x {dssApiKey = y})
+
+deepSeekServiceSettingsModelIdLens :: Lens' DeepSeekServiceSettings Text
+deepSeekServiceSettingsModelIdLens = lens dssModelId (\x y -> x {dssModelId = y})
+
+deepSeekServiceSettingsUrlLens :: Lens' DeepSeekServiceSettings (Maybe Text)
+deepSeekServiceSettingsUrlLens = lens dssUrl (\x y -> x {dssUrl = y})
+
+-- | @service_settings@ for an Azure OpenAI inference endpoint.
+data AzureOpenAIServiceSettings = AzureOpenAIServiceSettings
+  { aossApiVersion :: Text,
+    aossDeploymentId :: Text,
+    aossResourceName :: Text,
+    aossApiKey :: Maybe Text,
+    aossClientId :: Maybe Text,
+    aossClientSecret :: Maybe Text,
+    aossEntraId :: Maybe Text,
+    aossRateLimit :: Maybe RateLimit,
+    aossScopes :: Maybe [Text],
+    aossTenantId :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureOpenAIServiceSettings where
+  toJSON AzureOpenAIServiceSettings {..} =
+    omitNulls
+      [ "api_version" .= aossApiVersion,
+        "deployment_id" .= aossDeploymentId,
+        "resource_name" .= aossResourceName,
+        "api_key" .= aossApiKey,
+        "client_id" .= aossClientId,
+        "client_secret" .= aossClientSecret,
+        "entra_id" .= aossEntraId,
+        "rate_limit" .= aossRateLimit,
+        "scopes" .= aossScopes,
+        "tenant_id" .= aossTenantId
+      ]
+
+instance FromJSON AzureOpenAIServiceSettings where
+  parseJSON = withObject "AzureOpenAIServiceSettings" $ \o ->
+    AzureOpenAIServiceSettings
+      <$> o .: "api_version"
+      <*> o .: "deployment_id"
+      <*> o .: "resource_name"
+      <*> o .:? "api_key"
+      <*> o .:? "client_id"
+      <*> o .:? "client_secret"
+      <*> o .:? "entra_id"
+      <*> o .:? "rate_limit"
+      <*> o .:? "scopes"
+      <*> o .:? "tenant_id"
+
+azureOpenAIServiceSettingsApiVersionLens :: Lens' AzureOpenAIServiceSettings Text
+azureOpenAIServiceSettingsApiVersionLens =
+  lens aossApiVersion (\x y -> x {aossApiVersion = y})
+
+azureOpenAIServiceSettingsDeploymentIdLens :: Lens' AzureOpenAIServiceSettings Text
+azureOpenAIServiceSettingsDeploymentIdLens =
+  lens aossDeploymentId (\x y -> x {aossDeploymentId = y})
+
+azureOpenAIServiceSettingsResourceNameLens :: Lens' AzureOpenAIServiceSettings Text
+azureOpenAIServiceSettingsResourceNameLens =
+  lens aossResourceName (\x y -> x {aossResourceName = y})
+
+azureOpenAIServiceSettingsApiKeyLens :: Lens' AzureOpenAIServiceSettings (Maybe Text)
+azureOpenAIServiceSettingsApiKeyLens =
+  lens aossApiKey (\x y -> x {aossApiKey = y})
+
+azureOpenAIServiceSettingsClientIdLens :: Lens' AzureOpenAIServiceSettings (Maybe Text)
+azureOpenAIServiceSettingsClientIdLens =
+  lens aossClientId (\x y -> x {aossClientId = y})
+
+azureOpenAIServiceSettingsClientSecretLens :: Lens' AzureOpenAIServiceSettings (Maybe Text)
+azureOpenAIServiceSettingsClientSecretLens =
+  lens aossClientSecret (\x y -> x {aossClientSecret = y})
+
+azureOpenAIServiceSettingsEntraIdLens :: Lens' AzureOpenAIServiceSettings (Maybe Text)
+azureOpenAIServiceSettingsEntraIdLens =
+  lens aossEntraId (\x y -> x {aossEntraId = y})
+
+azureOpenAIServiceSettingsRateLimitLens :: Lens' AzureOpenAIServiceSettings (Maybe RateLimit)
+azureOpenAIServiceSettingsRateLimitLens =
+  lens aossRateLimit (\x y -> x {aossRateLimit = y})
+
+azureOpenAIServiceSettingsScopesLens :: Lens' AzureOpenAIServiceSettings (Maybe [Text])
+azureOpenAIServiceSettingsScopesLens =
+  lens aossScopes (\x y -> x {aossScopes = y})
+
+azureOpenAIServiceSettingsTenantIdLens :: Lens' AzureOpenAIServiceSettings (Maybe Text)
+azureOpenAIServiceSettingsTenantIdLens =
+  lens aossTenantId (\x y -> x {aossTenantId = y})
+
+-- | @task_settings@ for an Azure OpenAI inference endpoint.
+data AzureOpenAITaskSettings = AzureOpenAITaskSettings
+  { aoatsHeaders :: Maybe (M.Map Text Text),
+    aoatsUser :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureOpenAITaskSettings where
+  toJSON AzureOpenAITaskSettings {..} =
+    omitNulls
+      [ "headers" .= aoatsHeaders,
+        "user" .= aoatsUser
+      ]
+
+instance FromJSON AzureOpenAITaskSettings where
+  parseJSON = withObject "AzureOpenAITaskSettings" $ \o ->
+    AzureOpenAITaskSettings
+      <$> o .:? "headers"
+      <*> o .:? "user"
+
+azureOpenAITaskSettingsHeadersLens :: Lens' AzureOpenAITaskSettings (Maybe (M.Map Text Text))
+azureOpenAITaskSettingsHeadersLens =
+  lens aoatsHeaders (\x y -> x {aoatsHeaders = y})
+
+azureOpenAITaskSettingsUserLens :: Lens' AzureOpenAITaskSettings (Maybe Text)
+azureOpenAITaskSettingsUserLens =
+  lens aoatsUser (\x y -> x {aoatsUser = y})
+
+-- | @service_settings@ for a Google Vertex AI inference endpoint.
+data GoogleVertexAIServiceSettings = GoogleVertexAIServiceSettings
+  { gvassServiceAccountJson :: Text,
+    gvassDimensions :: Maybe Int,
+    gvassLocation :: Maybe Text,
+    gvassMaxBatchSize :: Maybe Int,
+    gvassModelId :: Maybe Text,
+    gvassProvider :: Maybe Text,
+    gvassRateLimit :: Maybe RateLimit,
+    gvassStreamingUrl :: Maybe Text,
+    gvassUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GoogleVertexAIServiceSettings where
+  toJSON GoogleVertexAIServiceSettings {..} =
+    omitNulls
+      [ "service_account_json" .= gvassServiceAccountJson,
+        "dimensions" .= gvassDimensions,
+        "location" .= gvassLocation,
+        "max_batch_size" .= gvassMaxBatchSize,
+        "model_id" .= gvassModelId,
+        "provider" .= gvassProvider,
+        "rate_limit" .= gvassRateLimit,
+        "streaming_url" .= gvassStreamingUrl,
+        "url" .= gvassUrl
+      ]
+
+instance FromJSON GoogleVertexAIServiceSettings where
+  parseJSON = withObject "GoogleVertexAIServiceSettings" $ \o ->
+    GoogleVertexAIServiceSettings
+      <$> o .: "service_account_json"
+      <*> o .:? "dimensions"
+      <*> o .:? "location"
+      <*> o .:? "max_batch_size"
+      <*> o .:? "model_id"
+      <*> o .:? "provider"
+      <*> o .:? "rate_limit"
+      <*> o .:? "streaming_url"
+      <*> o .:? "url"
+
+googleVertexAIServiceSettingsServiceAccountJsonLens :: Lens' GoogleVertexAIServiceSettings Text
+googleVertexAIServiceSettingsServiceAccountJsonLens =
+  lens gvassServiceAccountJson (\x y -> x {gvassServiceAccountJson = y})
+
+googleVertexAIServiceSettingsDimensionsLens :: Lens' GoogleVertexAIServiceSettings (Maybe Int)
+googleVertexAIServiceSettingsDimensionsLens =
+  lens gvassDimensions (\x y -> x {gvassDimensions = y})
+
+googleVertexAIServiceSettingsLocationLens :: Lens' GoogleVertexAIServiceSettings (Maybe Text)
+googleVertexAIServiceSettingsLocationLens =
+  lens gvassLocation (\x y -> x {gvassLocation = y})
+
+googleVertexAIServiceSettingsMaxBatchSizeLens :: Lens' GoogleVertexAIServiceSettings (Maybe Int)
+googleVertexAIServiceSettingsMaxBatchSizeLens =
+  lens gvassMaxBatchSize (\x y -> x {gvassMaxBatchSize = y})
+
+googleVertexAIServiceSettingsModelIdLens :: Lens' GoogleVertexAIServiceSettings (Maybe Text)
+googleVertexAIServiceSettingsModelIdLens =
+  lens gvassModelId (\x y -> x {gvassModelId = y})
+
+googleVertexAIServiceSettingsProviderLens :: Lens' GoogleVertexAIServiceSettings (Maybe Text)
+googleVertexAIServiceSettingsProviderLens =
+  lens gvassProvider (\x y -> x {gvassProvider = y})
+
+googleVertexAIServiceSettingsRateLimitLens :: Lens' GoogleVertexAIServiceSettings (Maybe RateLimit)
+googleVertexAIServiceSettingsRateLimitLens =
+  lens gvassRateLimit (\x y -> x {gvassRateLimit = y})
+
+googleVertexAIServiceSettingsStreamingUrlLens :: Lens' GoogleVertexAIServiceSettings (Maybe Text)
+googleVertexAIServiceSettingsStreamingUrlLens =
+  lens gvassStreamingUrl (\x y -> x {gvassStreamingUrl = y})
+
+googleVertexAIServiceSettingsUrlLens :: Lens' GoogleVertexAIServiceSettings (Maybe Text)
+googleVertexAIServiceSettingsUrlLens =
+  lens gvassUrl (\x y -> x {gvassUrl = y})
+
+-- | @task_settings@ for a Google Vertex AI inference endpoint.
+data GoogleVertexAITaskSettings = GoogleVertexAITaskSettings
+  { gvatsAutoTruncate :: Maybe Bool,
+    gvatsMaxTokens :: Maybe Int,
+    gvatsThinkingConfig :: Maybe Value,
+    gvatsTopN :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GoogleVertexAITaskSettings where
+  toJSON GoogleVertexAITaskSettings {..} =
+    omitNulls
+      [ "auto_truncate" .= gvatsAutoTruncate,
+        "max_tokens" .= gvatsMaxTokens,
+        "thinking_config" .= gvatsThinkingConfig,
+        "top_n" .= gvatsTopN
+      ]
+
+instance FromJSON GoogleVertexAITaskSettings where
+  parseJSON = withObject "GoogleVertexAITaskSettings" $ \o ->
+    GoogleVertexAITaskSettings
+      <$> o .:? "auto_truncate"
+      <*> o .:? "max_tokens"
+      <*> o .:? "thinking_config"
+      <*> o .:? "top_n"
+
+googleVertexAITaskSettingsAutoTruncateLens :: Lens' GoogleVertexAITaskSettings (Maybe Bool)
+googleVertexAITaskSettingsAutoTruncateLens =
+  lens gvatsAutoTruncate (\x y -> x {gvatsAutoTruncate = y})
+
+googleVertexAITaskSettingsMaxTokensLens :: Lens' GoogleVertexAITaskSettings (Maybe Int)
+googleVertexAITaskSettingsMaxTokensLens =
+  lens gvatsMaxTokens (\x y -> x {gvatsMaxTokens = y})
+
+googleVertexAITaskSettingsThinkingConfigLens :: Lens' GoogleVertexAITaskSettings (Maybe Value)
+googleVertexAITaskSettingsThinkingConfigLens =
+  lens gvatsThinkingConfig (\x y -> x {gvatsThinkingConfig = y})
+
+googleVertexAITaskSettingsTopNLens :: Lens' GoogleVertexAITaskSettings (Maybe Int)
+googleVertexAITaskSettingsTopNLens =
+  lens gvatsTopN (\x y -> x {gvatsTopN = y})
+
+-- | @service_settings@ for an Amazon Bedrock inference endpoint.
+data AmazonBedrockServiceSettings = AmazonBedrockServiceSettings
+  { abssAccessKey :: Text,
+    abssModel :: Text,
+    abssRegion :: Text,
+    abssSecretKey :: Text,
+    abssProvider :: Maybe Text,
+    abssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonBedrockServiceSettings where
+  toJSON AmazonBedrockServiceSettings {..} =
+    omitNulls
+      [ "access_key" .= abssAccessKey,
+        "model" .= abssModel,
+        "region" .= abssRegion,
+        "secret_key" .= abssSecretKey,
+        "provider" .= abssProvider,
+        "rate_limit" .= abssRateLimit
+      ]
+
+instance FromJSON AmazonBedrockServiceSettings where
+  parseJSON = withObject "AmazonBedrockServiceSettings" $ \o ->
+    AmazonBedrockServiceSettings
+      <$> o .: "access_key"
+      <*> o .: "model"
+      <*> o .: "region"
+      <*> o .: "secret_key"
+      <*> o .:? "provider"
+      <*> o .:? "rate_limit"
+
+amazonBedrockServiceSettingsAccessKeyLens :: Lens' AmazonBedrockServiceSettings Text
+amazonBedrockServiceSettingsAccessKeyLens =
+  lens abssAccessKey (\x y -> x {abssAccessKey = y})
+
+amazonBedrockServiceSettingsModelLens :: Lens' AmazonBedrockServiceSettings Text
+amazonBedrockServiceSettingsModelLens =
+  lens abssModel (\x y -> x {abssModel = y})
+
+amazonBedrockServiceSettingsRegionLens :: Lens' AmazonBedrockServiceSettings Text
+amazonBedrockServiceSettingsRegionLens =
+  lens abssRegion (\x y -> x {abssRegion = y})
+
+amazonBedrockServiceSettingsSecretKeyLens :: Lens' AmazonBedrockServiceSettings Text
+amazonBedrockServiceSettingsSecretKeyLens =
+  lens abssSecretKey (\x y -> x {abssSecretKey = y})
+
+amazonBedrockServiceSettingsProviderLens :: Lens' AmazonBedrockServiceSettings (Maybe Text)
+amazonBedrockServiceSettingsProviderLens =
+  lens abssProvider (\x y -> x {abssProvider = y})
+
+amazonBedrockServiceSettingsRateLimitLens :: Lens' AmazonBedrockServiceSettings (Maybe RateLimit)
+amazonBedrockServiceSettingsRateLimitLens =
+  lens abssRateLimit (\x y -> x {abssRateLimit = y})
+
+-- | @task_settings@ for an Amazon Bedrock inference endpoint.
+data AmazonBedrockTaskSettings = AmazonBedrockTaskSettings
+  { abtsMaxNewTokens :: Maybe Int,
+    abtsTemperature :: Maybe Double,
+    abtsTopK :: Maybe Int,
+    abtsTopP :: Maybe Double
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonBedrockTaskSettings where
+  toJSON AmazonBedrockTaskSettings {..} =
+    omitNulls
+      [ "max_new_tokens" .= abtsMaxNewTokens,
+        "temperature" .= abtsTemperature,
+        "top_k" .= abtsTopK,
+        "top_p" .= abtsTopP
+      ]
+
+instance FromJSON AmazonBedrockTaskSettings where
+  parseJSON = withObject "AmazonBedrockTaskSettings" $ \o ->
+    AmazonBedrockTaskSettings
+      <$> o .:? "max_new_tokens"
+      <*> o .:? "temperature"
+      <*> o .:? "top_k"
+      <*> o .:? "top_p"
+
+amazonBedrockTaskSettingsMaxNewTokensLens :: Lens' AmazonBedrockTaskSettings (Maybe Int)
+amazonBedrockTaskSettingsMaxNewTokensLens =
+  lens abtsMaxNewTokens (\x y -> x {abtsMaxNewTokens = y})
+
+amazonBedrockTaskSettingsTemperatureLens :: Lens' AmazonBedrockTaskSettings (Maybe Double)
+amazonBedrockTaskSettingsTemperatureLens =
+  lens abtsTemperature (\x y -> x {abtsTemperature = y})
+
+amazonBedrockTaskSettingsTopKLens :: Lens' AmazonBedrockTaskSettings (Maybe Int)
+amazonBedrockTaskSettingsTopKLens = lens abtsTopK (\x y -> x {abtsTopK = y})
+
+amazonBedrockTaskSettingsTopPLens :: Lens' AmazonBedrockTaskSettings (Maybe Double)
+amazonBedrockTaskSettingsTopPLens = lens abtsTopP (\x y -> x {abtsTopP = y})
+
 -- | @chunking_settings@ shared by every inference endpoint.
 data ChunkingSettings = ChunkingSettings
   { csMaxChunkSize :: Maybe Int,
@@ -582,13 +1114,20 @@ chunkingSettingsStrategyLens :: Lens' ChunkingSettings (Maybe Text)
 chunkingSettingsStrategyLens = lens csStrategy (\x y -> x {csStrategy = y})
 
 -- | Provider-specific configuration. The 'GenericProvider' constructor is an
--- escape hatch for the ~27 providers that are not individually typed
--- (Bedrock, Azure, Anthropic, Mistral, ...): supply the raw @service@ name
--- and the @service_settings@ \/ @task_settings@ payloads as opaque JSON.
+-- escape hatch for providers not yet individually typed in this binding
+-- (AI21, AlibabaCloud, Hugging Face, JinaAI, Groq, Nvidia, VoyageAI, Watsonx,
+-- ...): supply the raw @service@ name and the @service_settings@ \/
+-- @task_settings@ payloads as opaque JSON.
 data InferenceProvider
   = OpenAIProvider OpenAIServiceSettings (Maybe OpenAITaskSettings)
   | CohereProvider CohereServiceSettings (Maybe CohereTaskSettings)
   | ElserProvider ElserServiceSettings
+  | MistralProvider MistralServiceSettings
+  | AnthropicProvider AnthropicServiceSettings (Maybe AnthropicTaskSettings)
+  | DeepSeekProvider DeepSeekServiceSettings
+  | AzureOpenAIProvider AzureOpenAIServiceSettings (Maybe AzureOpenAITaskSettings)
+  | GoogleVertexAIProvider GoogleVertexAIServiceSettings (Maybe GoogleVertexAITaskSettings)
+  | AmazonBedrockProvider AmazonBedrockServiceSettings (Maybe AmazonBedrockTaskSettings)
   | GenericProvider Text Value (Maybe Value)
   deriving stock (Eq, Show)
 
@@ -597,6 +1136,12 @@ providerService = \case
   OpenAIProvider _ _ -> "openai"
   CohereProvider _ _ -> "cohere"
   ElserProvider _ -> "elser"
+  MistralProvider _ -> "mistral"
+  AnthropicProvider _ _ -> "anthropic"
+  DeepSeekProvider _ -> "deepseek"
+  AzureOpenAIProvider _ _ -> "azureopenai"
+  GoogleVertexAIProvider _ _ -> "googlevertexai"
+  AmazonBedrockProvider _ _ -> "amazonbedrock"
   GenericProvider svc _ _ -> svc
 
 providerServiceSettings :: InferenceProvider -> Value
@@ -604,6 +1149,12 @@ providerServiceSettings = \case
   OpenAIProvider ss _ -> toJSON ss
   CohereProvider ss _ -> toJSON ss
   ElserProvider ss -> toJSON ss
+  MistralProvider ss -> toJSON ss
+  AnthropicProvider ss _ -> toJSON ss
+  DeepSeekProvider ss -> toJSON ss
+  AzureOpenAIProvider ss _ -> toJSON ss
+  GoogleVertexAIProvider ss _ -> toJSON ss
+  AmazonBedrockProvider ss _ -> toJSON ss
   GenericProvider _ ss _ -> ss
 
 providerTaskSettings :: InferenceProvider -> Maybe Value
@@ -611,6 +1162,12 @@ providerTaskSettings = \case
   OpenAIProvider _ ts -> toJSON <$> ts
   CohereProvider _ ts -> toJSON <$> ts
   ElserProvider _ -> Nothing
+  MistralProvider _ -> Nothing
+  AnthropicProvider _ ts -> toJSON <$> ts
+  DeepSeekProvider _ -> Nothing
+  AzureOpenAIProvider _ ts -> toJSON <$> ts
+  GoogleVertexAIProvider _ ts -> toJSON <$> ts
+  AmazonBedrockProvider _ ts -> toJSON <$> ts
   GenericProvider _ _ ts -> ts
 
 -- | Request body for @PUT \/_inference\/{task_type}\/{inference_id}@
@@ -643,6 +1200,16 @@ instance FromJSON InferenceConfig where
       "cohere" ->
         CohereProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
       "elser" -> ElserProvider <$> parseJSON ssVal
+      "mistral" -> MistralProvider <$> parseJSON ssVal
+      "anthropic" ->
+        AnthropicProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "deepseek" -> DeepSeekProvider <$> parseJSON ssVal
+      "azureopenai" ->
+        AzureOpenAIProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "googlevertexai" ->
+        GoogleVertexAIProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "amazonbedrock" ->
+        AmazonBedrockProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
       other -> pure (GenericProvider other ssVal tsVal)
     pure $
       InferenceConfig
