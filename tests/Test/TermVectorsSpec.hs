@@ -260,6 +260,65 @@ spec = do
             -- Encode is stable: re-encoding the decoded JSON produces the same bytes.
             encode decoded `shouldBe` encode body
 
+  -- Pure endpoint-shape tests (no live backend required): pin the
+  -- request builders' path, method, and query-string surface so a
+  -- future refactor cannot silently change the wire shape or drop the
+  -- URI-level parameters introduced for the @...With@ variants.
+  describe "TermVectors request envelope shape" $ do
+    let idx = testIndex
+        docId = DocId "42"
+        body = defaultTermVectorsRequest
+        opts =
+          defaultTermVectorsOptions
+            { tvoPreference = Just "_local",
+              tvoRealtime = Just False,
+              tvoRouting = Just "user-42",
+              tvoVersion = Just 7,
+              tvoVersionType = Just VersionTypeExternalGTE
+            }
+
+    it "getTermVectors targets /{index}/_termvectors/{id} with no query params" $ do
+      let req = getTermVectors idx docId body
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName idx, "_termvectors", "42"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "getTermVectorsWith surfaces TermVectorsOptions as the query string" $ do
+      let req = getTermVectorsWith opts idx docId body
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName idx, "_termvectors", "42"]
+      -- Path is unchanged; the five URI params ride on the query string.
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` termVectorsOptionsParams opts
+
+    it "getMultiTermVectors targets /_mtermvectors with no query params" $ do
+      let req = getMultiTermVectors (MultiTermVectors [])
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_mtermvectors"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "getMultiTermVectorsWith surfaces TermVectorsOptions as the query string" $ do
+      let req = getMultiTermVectorsWith opts (MultiTermVectors [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_mtermvectors"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` termVectorsOptionsParams opts
+
+    it "getMultiTermVectorsByIndex targets /{index}/_mtermvectors with no query params" $ do
+      let req = getMultiTermVectorsByIndex idx [docId]
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName idx, "_mtermvectors"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "getMultiTermVectorsByIndexWith surfaces TermVectorsOptions as the query string" $ do
+      let req = getMultiTermVectorsByIndexWith opts idx [docId]
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName idx, "_mtermvectors"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` termVectorsOptionsParams opts
+
   describe "TermVectors endpoint" $ do
     -- The body of these tests needs a live ES/OpenSearch at the URL
     -- pointed to by ES_TEST_SERVER (default http://localhost:9200).

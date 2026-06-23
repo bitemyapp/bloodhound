@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 -- |
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
@@ -20,10 +21,15 @@
 -- The companion @POST \\_mtermvectors@ (multi term vectors) endpoint
 -- is also covered by this module — see 'MultiTermVectorsDoc',
 -- 'MultiTermVectors', and 'MultiTermVectorsResponse'. The
--- @per_field_analyzer@ request field and the
--- URI-level parameters (@routing@, @preference@, @realtime@,
--- @version@, @version_type@) are intentionally not exposed here —
--- callers can add a @...With@ variant in a follow-up if needed.
+-- @per_field_analyzer@ request field is the only documented body
+-- field not yet modelled here.
+--
+-- The URI-level parameters (@routing@, @preference@, @realtime@,
+-- @version@, @version_type@) are carried by 'TermVectorsOptions' and
+-- surfaced through the @...With@ request builders
+-- ('Database.Bloodhound.Common.Requests.getTermVectorsWith',
+-- 'Database.Bloodhound.Common.Requests.getMultiTermVectorsWith',
+-- 'Database.Bloodhound.Common.Requests.getMultiTermVectorsByIndexWith').
 module Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
   ( -- * Single-document request
     TermVectorsRequest (..),
@@ -44,6 +50,18 @@ module Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
     termVectorsFilterMaxTermFreqLens,
     termVectorsFilterMinDocFreqLens,
     termVectorsFilterMaxDocFreqLens,
+
+    -- * URI options
+    TermVectorsOptions (..),
+    defaultTermVectorsOptions,
+    termVectorsOptionsParams,
+
+    -- * URI options optics
+    tvoPreferenceLens,
+    tvoRealtimeLens,
+    tvoRoutingLens,
+    tvoVersionLens,
+    tvoVersionTypeLens,
 
     -- * Multi-document request
     MultiTermVectorsDoc (..),
@@ -99,10 +117,20 @@ import Data.Aeson.Types (Pair)
 import Data.HashMap.Strict (HashMap)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
+import Data.Word (Word64)
+import Database.Bloodhound.Internal.Utils.Imports
+  ( Lens',
+    lens,
+    showText,
+  )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( DocId (..),
     FieldName (..),
     IndexName (..),
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
+  ( VersionType,
+    renderVersionType,
   )
 import Optics.Lens
 
@@ -233,6 +261,103 @@ termVectorsFilterMinDocFreqLens =
 termVectorsFilterMaxDocFreqLens :: Lens' TermVectorsFilter (Maybe Int)
 termVectorsFilterMaxDocFreqLens =
   lens termVectorsFilterMaxDocFreq (\x y -> x {termVectorsFilterMaxDocFreq = y})
+
+-- * URI options
+
+--
+
+-- $termVectorsOptions
+--
+-- The @POST \/{index}\\/_termvectors\\/{id}@ and @POST \\_mtermvectors@
+-- endpoints accept a small set of URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>:
+-- @preference@, @realtime@, @routing@, @version@, and @version_type@.
+-- These select the shard, freshness window, and optimistic-concurrency
+-- contract for the lookup; they are distinct from the request-body
+-- fields modelled on 'TermVectorsRequest' / 'MultiTermVectorsDoc'
+-- (which shape the per-document term-vector output itself).
+
+-- | URI parameters of the @POST \/{index}\\/_termvectors\\/{id}@,
+-- @POST \\_mtermvectors@, and @POST \/{index}\\/_mtermvectors@
+-- endpoints. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>.
+--
+-- Every field is 'Maybe'; 'defaultTermVectorsOptions' leaves them all
+-- @Nothing@ so the legacy parameterless 'Database.Bloodhound.Common.Requests.getTermVectors'
+-- \/ 'Database.Bloodhound.Common.Requests.getMultiTermVectors' entry
+-- points remain byte-for-byte identical on the wire, and
+-- 'termVectorsOptionsParams' drops @Nothing@ fields via 'catMaybes'.
+data TermVectorsOptions = TermVectorsOptions
+  { -- | @preference@ — shard/route preference, e.g. @"_local"@.
+    tvoPreference :: Maybe Text,
+    -- | @realtime@ — when @Just False@, fetch term vectors from the
+    -- index rather than the translog (realtime). The server's default
+    -- is @true@ when the parameter is omitted (as
+    -- 'defaultTermVectorsOptions' does).
+    tvoRealtime :: Maybe Bool,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    tvoRouting :: Maybe Text,
+    -- | @version@ — report term vectors only if the document's current
+    -- version matches. Typically combined with
+    -- 'tvoVersionType' = external.
+    tvoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'tvoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    tvoVersionType :: Maybe VersionType
+  }
+  deriving stock (Eq, Show)
+
+-- | 'TermVectorsOptions' with every field @Nothing@. Emits an empty
+-- query string, preserving the wire behaviour of the legacy
+-- parameterless 'Database.Bloodhound.Common.Requests.getTermVectors'
+-- \/ 'Database.Bloodhound.Common.Requests.getMultiTermVectors' /
+-- 'Database.Bloodhound.Common.Requests.getMultiTermVectorsByIndex'.
+defaultTermVectorsOptions :: TermVectorsOptions
+defaultTermVectorsOptions =
+  TermVectorsOptions
+    { tvoPreference = Nothing,
+      tvoRealtime = Nothing,
+      tvoRouting = Nothing,
+      tvoVersion = Nothing,
+      tvoVersionType = Nothing
+    }
+
+-- | Render a 'TermVectorsOptions' record as a @key=value@ list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'.
+-- @Nothing@ fields are omitted; the order of the list is stable but
+-- unspecified.
+termVectorsOptionsParams :: TermVectorsOptions -> [(Text, Maybe Text)]
+termVectorsOptionsParams TermVectorsOptions {..} =
+  catMaybes
+    [ ("preference",) . Just <$> tvoPreference,
+      ("realtime",) . Just . boolText <$> tvoRealtime,
+      ("routing",) . Just <$> tvoRouting,
+      ("version",) . Just . showText <$> tvoVersion,
+      ("version_type",) . Just . renderVersionType <$> tvoVersionType
+    ]
+
+tvoPreferenceLens :: Lens' TermVectorsOptions (Maybe Text)
+tvoPreferenceLens = lens tvoPreference (\x y -> x {tvoPreference = y})
+
+tvoRealtimeLens :: Lens' TermVectorsOptions (Maybe Bool)
+tvoRealtimeLens = lens tvoRealtime (\x y -> x {tvoRealtime = y})
+
+tvoRoutingLens :: Lens' TermVectorsOptions (Maybe Text)
+tvoRoutingLens = lens tvoRouting (\x y -> x {tvoRouting = y})
+
+tvoVersionLens :: Lens' TermVectorsOptions (Maybe Word64)
+tvoVersionLens = lens tvoVersion (\x y -> x {tvoVersion = y})
+
+tvoVersionTypeLens :: Lens' TermVectorsOptions (Maybe VersionType)
+tvoVersionTypeLens = lens tvoVersionType (\x y -> x {tvoVersionType = y})
+
+-- | Render a 'Bool' as the wire @true@/@false@ string.
+boolText :: Bool -> Text
+boolText True = "true"
+boolText False = "false"
 
 -- * Multi-document request
 

@@ -183,8 +183,11 @@ module Database.Bloodhound.Common.Requests
     getDocumentsMulti,
     getDocumentsMultiWith,
     getTermVectors,
+    getTermVectorsWith,
     getMultiTermVectors,
+    getMultiTermVectorsWith,
     getMultiTermVectorsByIndex,
+    getMultiTermVectorsByIndexWith,
     documentExists,
     documentExistsWith,
     documentSourceExists,
@@ -201,6 +204,7 @@ module Database.Bloodhound.Common.Requests
     documentExistsOptionsParams,
     documentSourceExistsParams,
     byQueryOptionsParams,
+    termVectorsOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
     DeletedDocumentsRetries (..),
@@ -3917,8 +3921,24 @@ getTermVectors ::
   DocId ->
   TermVectorsRequest ->
   BHRequest StatusDependant TermVectors
-getTermVectors indexName (DocId docId) body =
-  post [unIndexName indexName, "_termvectors", docId] (encode body)
+getTermVectors = getTermVectorsWith defaultTermVectorsOptions
+
+-- | Like 'getTermVectors' but accepts 'TermVectorsOptions' carrying
+-- the URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>
+-- (@preference@, @realtime@, @routing@, @version@, @version_type@).
+-- 'defaultTermVectorsOptions' makes the wire output byte-identical to
+-- 'getTermVectors'.
+getTermVectorsWith ::
+  TermVectorsOptions ->
+  IndexName ->
+  DocId ->
+  TermVectorsRequest ->
+  BHRequest StatusDependant TermVectors
+getTermVectorsWith opts indexName (DocId docId) body =
+  post
+    ([unIndexName indexName, "_termvectors", docId] `withQueries` termVectorsOptionsParams opts)
+    (encode body)
 
 -- | 'getMultiTermVectors' returns information and statistics about
 -- terms in the fields of multiple documents in a single request.
@@ -3934,8 +3954,21 @@ getTermVectors indexName (DocId docId) body =
 getMultiTermVectors ::
   MultiTermVectors ->
   BHRequest StatusDependant MultiTermVectorsResponse
-getMultiTermVectors body =
-  post ["_mtermvectors"] (encode body)
+getMultiTermVectors = getMultiTermVectorsWith defaultTermVectorsOptions
+
+-- | Like 'getMultiTermVectors' but accepts 'TermVectorsOptions'
+-- carrying the URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>.
+-- 'defaultTermVectorsOptions' makes the wire output byte-identical to
+-- 'getMultiTermVectors'.
+getMultiTermVectorsWith ::
+  TermVectorsOptions ->
+  MultiTermVectors ->
+  BHRequest StatusDependant MultiTermVectorsResponse
+getMultiTermVectorsWith opts body =
+  post
+    (["_mtermvectors"] `withQueries` termVectorsOptionsParams opts)
+    (encode body)
 
 -- | 'getMultiTermVectorsByIndex' is the single-index form of
 -- 'getMultiTermVectors'. Maps to
@@ -3946,8 +3979,22 @@ getMultiTermVectorsByIndex ::
   IndexName ->
   [DocId] ->
   BHRequest StatusDependant MultiTermVectorsResponse
-getMultiTermVectorsByIndex indexName docIds =
-  post [unIndexName indexName, "_mtermvectors"] (encode body)
+getMultiTermVectorsByIndex = getMultiTermVectorsByIndexWith defaultTermVectorsOptions
+
+-- | Like 'getMultiTermVectorsByIndex' but accepts 'TermVectorsOptions'
+-- carrying the URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>.
+-- 'defaultTermVectorsOptions' makes the wire output byte-identical to
+-- 'getMultiTermVectorsByIndex'.
+getMultiTermVectorsByIndexWith ::
+  TermVectorsOptions ->
+  IndexName ->
+  [DocId] ->
+  BHRequest StatusDependant MultiTermVectorsResponse
+getMultiTermVectorsByIndexWith opts indexName docIds =
+  post
+    ([unIndexName indexName, "_mtermvectors"] `withQueries` termVectorsOptionsParams opts)
+    (encode body)
   where
     body = MultiTermVectors (map mkMultiTermVectorsDoc docIds)
 

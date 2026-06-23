@@ -242,13 +242,19 @@ module Database.Bloodhound.Common.Client
     TermVectorsFilter (..),
     defaultTermVectorsRequest,
     defaultTermVectorsFilter,
+    TermVectorsOptions (..),
+    defaultTermVectorsOptions,
+    termVectorsOptionsParams,
     getTermVectors,
+    getTermVectorsWith,
     MultiTermVectorsDoc (..),
     mkMultiTermVectorsDoc,
     MultiTermVectors (..),
     MultiTermVectorsResponse (..),
     getMultiTermVectors,
+    getMultiTermVectorsWith,
     getMultiTermVectorsByIndex,
+    getMultiTermVectorsByIndexWith,
     GetDocumentOptions (..),
     defaultGetDocumentOptions,
     GetDocumentSourceOptions (..),
@@ -2357,6 +2363,20 @@ getTermVectors ::
   m TermVectors
 getTermVectors indexName docId body = performBHRequest $ Requests.getTermVectors indexName docId body
 
+-- | Like 'getTermVectors' but accepts 'TermVectorsOptions' carrying
+-- the URI-level parameters (@preference@, @realtime@, @routing@,
+-- @version@, @version_type@). 'defaultTermVectorsOptions' makes the
+-- wire output byte-identical to 'getTermVectors'.
+getTermVectorsWith ::
+  (MonadBH m) =>
+  TermVectorsOptions ->
+  IndexName ->
+  DocId ->
+  TermVectorsRequest ->
+  m TermVectors
+getTermVectorsWith opts indexName docId body =
+  performBHRequest $ Requests.getTermVectorsWith opts indexName docId body
+
 -- | 'getMultiTermVectors' returns term vectors for multiple documents
 -- in a single request. Maps to @POST \/\\_mtermvectors@ (no index in
 -- the URL). Each 'MultiTermVectorsDoc' must carry its own @_index@.
@@ -2366,6 +2386,18 @@ getMultiTermVectors ::
   MultiTermVectors ->
   m MultiTermVectorsResponse
 getMultiTermVectors body = performBHRequest $ Requests.getMultiTermVectors body
+
+-- | Like 'getMultiTermVectors' but accepts 'TermVectorsOptions'
+-- carrying the URI-level parameters (@preference@, @realtime@,
+-- @routing@, @version@, @version_type@). 'defaultTermVectorsOptions'
+-- makes the wire output byte-identical to 'getMultiTermVectors'.
+getMultiTermVectorsWith ::
+  (MonadBH m) =>
+  TermVectorsOptions ->
+  MultiTermVectors ->
+  m MultiTermVectorsResponse
+getMultiTermVectorsWith opts body =
+  performBHRequest $ Requests.getMultiTermVectorsWith opts body
 
 -- | 'getMultiTermVectorsByIndex' is the single-index form of
 -- 'getMultiTermVectors'. Maps to
@@ -2380,6 +2412,19 @@ getMultiTermVectorsByIndex ::
   m MultiTermVectorsResponse
 getMultiTermVectorsByIndex indexName docIds =
   performBHRequest $ Requests.getMultiTermVectorsByIndex indexName docIds
+
+-- | Like 'getMultiTermVectorsByIndex' but accepts 'TermVectorsOptions'
+-- carrying the URI-level parameters (@preference@, @realtime@,
+-- @routing@, @version@, @version_type@). 'defaultTermVectorsOptions'
+-- makes the wire output byte-identical to 'getMultiTermVectorsByIndex'.
+getMultiTermVectorsByIndexWith ::
+  (MonadBH m) =>
+  TermVectorsOptions ->
+  IndexName ->
+  [DocId] ->
+  m MultiTermVectorsResponse
+getMultiTermVectorsByIndexWith opts indexName docIds =
+  performBHRequest $ Requests.getMultiTermVectorsByIndexWith opts indexName docIds
 
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId

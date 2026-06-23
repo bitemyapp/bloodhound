@@ -290,6 +290,7 @@ test-suite bloodhound-tests
       Test.SuggestSpec
       Test.TasksSpec
       Test.TemplatesSpec
+      Test.TermVectorsOptionsSpec
       Test.TermVectorsSpec
       Test.TermsEnumSpec
       Test.FlowFrameworkSpec
