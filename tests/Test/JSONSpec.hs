@@ -234,6 +234,25 @@ spec = do
     it "foreign" $ roundTrip ExpandWildcardsForeign (String "foreign")
     it "none" $ roundTrip ExpandWildcardsNone (String "none")
 
+  -- Golden encode tests for 'SortMode' (the @mode@ option on the
+  -- search sort DSL). The 'SortMode' type is encode-only (no
+  -- 'FromJSON'; the whole Sort module is deferred from round-tripping
+  -- per the note at 'CollapseInnerHits' in
+  -- 'Database.Bloodhound.Internal.Versions.Common.Types.Search'), so
+  -- this is a one-directional wire-shape guard, not a round-trip.
+  -- bloodhound-04f.9 added the missing @median@ value; pin all five
+  -- constructors here so the wire contract stays stable for every
+  -- endpoint that renders a 'DefaultSort'.
+  describe "SortMode wire shape (04f.9)" $ do
+    let encodes :: SortMode -> Value -> Expectation
+        encodes v expected = toJSON v `shouldBe` expected
+
+    it "min" $ encodes SortMin (String "min")
+    it "max" $ encodes SortMax (String "max")
+    it "sum" $ encodes SortSum (String "sum")
+    it "avg" $ encodes SortAvg (String "avg")
+    it "median" $ encodes SortMedian (String "median")
+
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
     propJSON (Proxy :: Proxy DocId)

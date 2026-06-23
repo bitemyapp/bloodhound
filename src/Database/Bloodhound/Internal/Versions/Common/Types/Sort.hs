@@ -14,6 +14,7 @@ data SortMode
   | SortMax
   | SortSum
   | SortAvg
+  | SortMedian
   deriving stock (Eq, Show)
 
 instance ToJSON SortMode where
@@ -21,6 +22,7 @@ instance ToJSON SortMode where
   toJSON SortMax = String "max"
   toJSON SortSum = String "sum"
   toJSON SortAvg = String "avg"
+  toJSON SortMedian = String "median"
 
 -- | 'mkSort' defaults everything but the 'FieldName' and the 'SortOrder' so
 --   that you can concisely describe the usual kind of 'SortSpec's you want.
