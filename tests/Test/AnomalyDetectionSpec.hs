@@ -17,10 +17,13 @@ import Data.Time.Clock (UTCTime (..))
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Data.Time.LocalTime (TimeOfDay (..), timeToTimeOfDay)
 import qualified Database.Bloodhound.OpenSearch1.Client as OS1Client
+import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch1.Types as OS1Types
 import qualified Database.Bloodhound.OpenSearch2.Client as OS2Client
+import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
 import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
 import TestsUtils.Common
   ( os1OnlyIT,
@@ -425,6 +428,211 @@ spec = do
         `shouldBe` "d"
 
   -- =======================================================================
+  -- Lifecycle response/request JSON: delete / job / validate / search /
+  -- top-anomalies. Fixtures drawn from the OS AD API reference.
+  -- =======================================================================
+  describe "AnomalyDetection DeleteDetectorResponse JSON" $ do
+    it "decodes the bare ES delete-document envelope (NOT acknowledged)" $ do
+      let body =
+            "{\
+            \  \"_index\": \".opensearch-anomaly-detectors\",\
+            \  \"_id\": \"70TxTXwBwf_U8gjUXY2s\",\
+            \  \"_version\": 2,\
+            \  \"result\": \"deleted\",\
+            \  \"forced_refresh\": true,\
+            \  \"_shards\": {\"total\": 2, \"successful\": 2, \"skipped\": 0, \"failed\": 0},\
+            \  \"_seq_no\": 9,\
+            \  \"_primary_term\": 1\
+            \}"
+          decoded = decode body :: Maybe OS1Types.DeleteDetectorResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.deleteDetectorResponseIndex r `shouldBe` ".opensearch-anomaly-detectors"
+      OS1Types.deleteDetectorResponseId r `shouldBe` "70TxTXwBwf_U8gjUXY2s"
+      OS1Types.deleteDetectorResponseResult r `shouldBe` "deleted"
+      OS1Types.deleteDetectorResponseForcedRefresh r `shouldBe` True
+      OS1Types.anomalyShardsFailed (OS1Types.deleteDetectorResponseShards r) `shouldBe` 0
+      OS1Types.deleteDetectorResponseSeqNo r `shouldBe` 9
+
+    it "round-trips through encode -> decode" $ do
+      let decoded = decode "{ \"_index\":\"i\", \"_id\":\"x\", \"_version\":1, \"result\":\"deleted\", \"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0}, \"_seq_no\":0, \"_primary_term\":1}" :: Maybe OS1Types.DeleteDetectorResponse
+      Just r <- pure decoded
+      (decode . encode) r `shouldBe` Just r
+
+  describe "AnomalyDetection DetectorJobResponse JSON" $ do
+    it "decodes a start-job envelope" $ do
+      let decoded = decode "{\"_id\":\"VEHKTXwBwf_U8gjUXY2s\",\"_version\":3,\"_seq_no\":6,\"_primary_term\":1}" :: Maybe OS1Types.DetectorJobResponse
+      Just r <- pure decoded
+      OS1Types.detectorJobResponseId r `shouldBe` "VEHKTXwBwf_U8gjUXY2s"
+      OS1Types.detectorJobResponseVersion r `shouldBe` 3
+
+    it "decodes a stop-job envelope (server-zeroed numerics)" $ do
+      let decoded = decode "{\"_id\":\"VEHKTXwBwf_U8gjUXY2s\",\"_version\":0,\"_seq_no\":0,\"_primary_term\":0}" :: Maybe OS1Types.DetectorJobResponse
+      Just r <- pure decoded
+      OS1Types.detectorJobResponseVersion r `shouldBe` 0
+      OS1Types.detectorJobResponseSeqNo r `shouldBe` 0
+
+  describe "AnomalyDetection StartHistoricalJobRequest JSON" $ do
+    it "encodes start_time / end_time with the documented field names" $ do
+      let req = OS1Types.StartHistoricalJobRequest 1604026300000 1604026394879
+          encoded = LBS.unpack (encode req)
+      encoded `shouldSatisfy` L.isInfixOf "\"start_time\":1604026300000"
+      encoded `shouldSatisfy` L.isInfixOf "\"end_time\":1604026394879"
+      (decode . encode) req `shouldBe` Just req
+
+  describe "AnomalyDetection ValidateDetectorResponse JSON" $ do
+    it "decodes the empty-object success body" $ do
+      let decoded = decode "{}" :: Maybe OS1Types.ValidateDetectorResponse
+      decoded `shouldSatisfy` isJust
+    it "decodes a detector-issue body losslessly as Value" $ do
+      let body = "{\"detector\":{\"feature_attributes\":{\"message\":\"bad\"}}}"
+          decoded = decode body :: Maybe OS1Types.ValidateDetectorResponse
+      decoded `shouldSatisfy` isJust
+
+  describe "AnomalyDetection TopAnomalies JSON" $ do
+    it "round-trips a TopAnomaliesRequest omitting nulls" $ do
+      let req =
+            ( OS1Types.defaultTopAnomaliesRequest
+                123456789000
+                987654321000
+            )
+              { OS1Types.topAnomaliesRequestSize = Just 3,
+                OS1Types.topAnomaliesRequestOrder = Just OS1Types.TopAnomaliesOrderSeverity
+              }
+          encoded = LBS.unpack (encode req)
+      encoded `shouldSatisfy` L.isInfixOf "\"start_time_ms\":123456789000"
+      encoded `shouldSatisfy` L.isInfixOf "\"end_time_ms\":987654321000"
+      encoded `shouldSatisfy` L.isInfixOf "\"order\":\"severity\""
+      -- category_field / task_id are Nothing → omitted.
+      encoded `shouldNotSatisfy` L.isInfixOf "\"task_id\""
+      (decode . encode) req `shouldBe` Just req
+
+    it "decodes the documented top-anomalies response buckets" $ do
+      let body =
+            "{\
+            \  \"buckets\": [\
+            \    {\"key\": {\"ip\": \"1.2.3.4\"}, \"doc_count\": 10, \"max_anomaly_grade\": 0.8},\
+            \    {\"key\": {\"ip\": \"5.6.7.8\"}, \"doc_count\": 12, \"max_anomaly_grade\": 0.6}\
+            \  ]\
+            \}"
+          decoded = decode body :: Maybe OS1Types.TopAnomaliesResponse
+      Just r <- pure decoded
+      length (OS1Types.topAnomaliesResponseBuckets r) `shouldBe` 2
+      let first = head (OS1Types.topAnomaliesResponseBuckets r)
+      OS1Types.topAnomalyBucketDocCount first `shouldBe` 10
+      OS1Types.topAnomalyBucketMaxAnomalyGrade first `shouldBe` 0.8
+
+  describe "AnomalyDetection SearchDetectorsResponse JSON" $ do
+    it "decodes a standard search envelope with a typed DetectorResponse _source" $ do
+      let body =
+            "{\
+            \  \"took\": 5,\
+            \  \"timed_out\": false,\
+            \  \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0},\
+            \  \"hits\": {\
+            \    \"total\": {\"value\": 1, \"relation\": \"eq\"},\
+            \    \"max_score\": 1.0,\
+            \    \"hits\": [\
+            \      {\
+            \        \"_index\": \".opensearch-anomaly-detectors\",\
+            \        \"_id\": \"det-1\",\
+            \        \"_score\": 1.0,\
+            \        \"_source\": {\
+            \          \"name\": \"test-detector\",\
+            \          \"time_field\": \"timestamp\",\
+            \          \"detection_interval\": {\"period\": {\"interval\": 1, \"unit\": \"Minutes\"}}\
+            \        }\
+            \      }\
+            \    ]\
+            \  }\
+            \}"
+          decoded = decode body :: Maybe OS1Types.SearchDetectorsResponse
+      Just r <- pure decoded
+      OS1Types.anomalySearchResponseTook r `shouldBe` 5
+      OS1Types.anomalySearchTotalValue (OS1Types.anomalySearchResponseTotal r) `shouldBe` 1
+      length (OS1Types.anomalySearchResponseHits r) `shouldBe` 1
+      let onlySource = head (OS1Types.anomalySearchResponseSources r)
+      OS1Types.detectorResponseName onlySource `shouldBe` "test-detector"
+
+  -- =======================================================================
+  -- Endpoint shape: verify the new AD lifecycle endpoints hit the
+  -- documented method/path across OS1/OS2/OS3 (the three backends are
+  -- wire-compatible mirrors — see the ISM mirror convention).
+  -- =======================================================================
+  describe "AnomalyDetection lifecycle endpoint shape" $ do
+    let did1 = OS1Types.DetectorId "d1"
+        did2 = OS2Types.DetectorId "d2"
+        did3 = OS3Types.DetectorId "d3"
+
+    it "deleteDetector DELETEs /_plugins/_anomaly_detection/detectors/{id} with no body" $ do
+      bhRequestMethod (OS1Requests.deleteDetector did1) `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteDetector did1))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1"]
+      bhRequestBody (OS1Requests.deleteDetector did1) `shouldBe` Nothing
+
+    it "updateDetector PUTs /detectors/{id} with the encoded body" $ do
+      bhRequestMethod (OS1Requests.updateDetector did1 os1SampleDetector) `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateDetector did1 os1SampleDetector))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1"]
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.updateDetector did1 os1SampleDetector))
+        `shouldBe` []
+
+    it "updateDetectorWith emits if_seq_no / if_primary_term query params" $ do
+      let req = OS1Requests.updateDetectorWith did1 os1SampleDetector (Just (7, 4))
+      L.sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("if_primary_term", Just "4"), ("if_seq_no", Just "7")]
+
+    it "startDetectorJob POSTs /detectors/{id}/_start; empty body for real-time" $ do
+      bhRequestMethod (OS1Requests.startDetectorJob did1 Nothing) `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetectorJob did1 Nothing))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "_start"]
+      bhRequestBody (OS1Requests.startDetectorJob did1 Nothing) `shouldBe` Just ""
+
+    it "stopDetectorJob POSTs /detectors/{id}/_stop; adds ?historical=true when historical" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 False))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "_stop"]
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 False)) `shouldBe` []
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 True))
+        `shouldBe` [("historical", Just "true")]
+
+    it "validateDetector POSTs /detectors/_validate (detector) or /_validate/model" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.validateDetector OS1Types.ValidateDetector os1SampleDetector))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "_validate"]
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.validateDetector OS1Types.ValidateModel os1SampleDetector))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "_validate", "model"]
+
+    it "topAnomalies GETs /detectors/{id}/results/_topAnomalies with ?historical=" $ do
+      let treq = OS1Types.defaultTopAnomaliesRequest 1 2
+      bhRequestMethod (OS1Requests.topAnomalies did1 False treq) `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.topAnomalies did1 False treq))
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "results", "_topAnomalies"]
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.topAnomalies did1 True treq))
+        `shouldBe` [("historical", Just "true")]
+
+    it "deleteDetector: OS1, OS2, OS3 produce the same path and method" $ do
+      let same = "same-id"
+          one = OS1Types.DetectorId same
+          two = OS2Types.DetectorId same
+          three = OS3Types.DetectorId same
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteDetector one))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteDetector two))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteDetector two))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteDetector three))
+      bhRequestMethod (OS1Requests.deleteDetector one)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteDetector three)
+
+    it "startDetectorJob / stopDetectorJob: OS1, OS2, OS3 produce the same path and method" $ do
+      let one = OS1Types.DetectorId "x"
+          two = OS2Types.DetectorId "x"
+          three = OS3Types.DetectorId "x"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetectorJob one Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetectorJob two Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetectorJob two Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.startDetectorJob three Nothing))
+      bhRequestMethod (OS1Requests.stopDetectorJob one False)
+        `shouldBe` bhRequestMethod (OS3Requests.stopDetectorJob three False)
+
+  -- =======================================================================
   -- Live integration: create → get → preview → run round-trip, gated per
   -- OS major version. The AD plugin ships with OS 1.0+. Each backend has
   -- its own Client/Types module (twin types), so we write one test per
@@ -504,6 +712,15 @@ spec = do
                       expectationFailure
                         ("runDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
+                -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
+                updateResp <- OS1Client.updateDetector detectorId detector
+                liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
+                startResp <- OS1Client.startDetectorJob detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
+                stopResp <- OS1Client.stopDetectorJob detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                delResp <- OS1Client.deleteDetector detectorId
+                liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os2It <- runIO os2OnlyIT
     os2It "create -> get -> preview -> run (OpenSearch 2)" $
@@ -576,6 +793,15 @@ spec = do
                       expectationFailure
                         ("runDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
+                -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
+                updateResp <- OS2Client.updateDetector detectorId detector
+                liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
+                startResp <- OS2Client.startDetectorJob detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
+                stopResp <- OS2Client.stopDetectorJob detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                delResp <- OS2Client.deleteDetector detectorId
+                liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os3It <- runIO os3OnlyIT
     os3It "create -> get -> preview -> run (OpenSearch 3)" $
@@ -648,6 +874,15 @@ spec = do
                       expectationFailure
                         ("runDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
+                -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
+                updateResp <- OS3Client.updateDetector detectorId detector
+                liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
+                startResp <- OS3Client.startDetectorJob detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
+                stopResp <- OS3Client.stopDetectorJob detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                delResp <- OS3Client.deleteDetector detectorId
+                liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
 -- | Create the target index, seed it with one document, and refresh.
 -- The AD plugin refuses to create a detector on an empty index
@@ -701,3 +936,12 @@ iso8601FromEpochMs ms =
         <> ":"
         <> pad2 (floor @Pico ss)
         <> "Z"
+
+-- | Fail the test (with a prefix and the cluster error message) when a
+-- 'ParsedEsResponse' is 'Left'. Used by the AD live lifecycle assertions
+-- so each new endpoint gets a uniform non-Left assertion.
+expectationFailureOnLeft :: Either EsError a -> String -> IO ()
+expectationFailureOnLeft r prefix =
+  case r of
+    Left e -> expectationFailure (prefix <> " " <> T.unpack (errorMessage e))
+    Right _ -> pure ()

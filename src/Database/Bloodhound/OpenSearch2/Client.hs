@@ -101,6 +101,18 @@ module Database.Bloodhound.OpenSearch2.Client
     getDetector,
     previewDetector,
     runDetector,
+    updateDetector,
+    updateDetectorWith,
+    deleteDetector,
+    startDetectorJob,
+    stopDetectorJob,
+    validateDetector,
+    searchDetectors,
+    profileDetector,
+    getDetectorStats,
+    searchDetectorResults,
+    searchDetectorTasks,
+    topAnomalies,
   )
 where
 
@@ -1231,3 +1243,133 @@ runDetector ::
   m (ParsedEsResponse RunDetectorResponse)
 runDetector detectorId req =
   performBHRequest $ Requests.runDetector detectorId req
+
+-- | 'updateDetector' replaces a detector. See
+-- 'Requests.updateDetector' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>
+updateDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Detector ->
+  m (ParsedEsResponse CreateDetectorResponse)
+updateDetector detectorId detector =
+  performBHRequest $ Requests.updateDetector detectorId detector
+
+-- | 'updateDetectorWith' replaces a detector with an optional
+-- optimistic-concurrency guard. See 'Requests.updateDetectorWith'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>
+updateDetectorWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Detector ->
+  Maybe (Word64, Word64) ->
+  m (ParsedEsResponse CreateDetectorResponse)
+updateDetectorWith detectorId detector mOcc =
+  performBHRequest $ Requests.updateDetectorWith detectorId detector mOcc
+
+-- | 'deleteDetector' deletes a detector by id. See 'Requests.deleteDetector'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>
+deleteDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  m (ParsedEsResponse DeleteDetectorResponse)
+deleteDetector detectorId =
+  performBHRequest $ Requests.deleteDetector detectorId
+
+-- | 'startDetectorJob' starts the detector's real-time or historical
+-- analysis job. See 'Requests.startDetectorJob'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>
+startDetectorJob ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Maybe StartHistoricalJobRequest ->
+  m (ParsedEsResponse DetectorJobResponse)
+startDetectorJob detectorId mReq =
+  performBHRequest $ Requests.startDetectorJob detectorId mReq
+
+-- | 'stopDetectorJob' stops the detector's job. See 'Requests.stopDetectorJob'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
+stopDetectorJob ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Bool ->
+  m (ParsedEsResponse DetectorJobResponse)
+stopDetectorJob detectorId historical =
+  performBHRequest $ Requests.stopDetectorJob detectorId historical
+
+-- | 'validateDetector' validates a detector configuration. See
+-- 'Requests.validateDetector'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>
+validateDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ValidateDetectorMode ->
+  Detector ->
+  m (ParsedEsResponse ValidateDetectorResponse)
+validateDetector mode detector =
+  performBHRequest $ Requests.validateDetector mode detector
+
+-- | 'searchDetectors' searches the detector-config index. See
+-- 'Requests.searchDetectors'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-detector>
+searchDetectors ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse SearchDetectorsResponse)
+searchDetectors mQuery =
+  performBHRequest $ Requests.searchDetectors mQuery
+
+-- | 'profileDetector' profiles a detector. See 'Requests.profileDetector'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>
+profileDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  [Text] ->
+  Bool ->
+  m (ParsedEsResponse DetectorProfileResponse)
+profileDetector detectorId types allFlag =
+  performBHRequest $ Requests.profileDetector detectorId types allFlag
+
+-- | 'getDetectorStats' fetches plugin statistics. See
+-- 'Requests.getDetectorStats'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>
+getDetectorStats ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Text ->
+  Maybe Text ->
+  m (ParsedEsResponse DetectorStatsResponse)
+getDetectorStats mNodeId mStat =
+  performBHRequest $ Requests.getDetectorStats mNodeId mStat
+
+-- | 'searchDetectorResults' searches the anomaly-result index. See
+-- 'Requests.searchDetectorResults'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-results>
+searchDetectorResults ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Text ->
+  Maybe Bool ->
+  Maybe Value ->
+  m (ParsedEsResponse SearchDetectorResultsResponse)
+searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
+  performBHRequest $ Requests.searchDetectorResults mCustomResultIndex mOnlyCustom mQuery
+
+-- | 'searchDetectorTasks' searches the detection-state index. See
+-- 'Requests.searchDetectorTasks'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-task>
+searchDetectorTasks ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse SearchDetectorTasksResponse)
+searchDetectorTasks mQuery =
+  performBHRequest $ Requests.searchDetectorTasks mQuery
+
+-- | 'topAnomalies' returns the top anomaly results for a
+-- high-cardinality detector. See 'Requests.topAnomalies'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+topAnomalies ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Bool ->
+  TopAnomaliesRequest ->
+  m (ParsedEsResponse TopAnomaliesResponse)
+topAnomalies detectorId historical req =
+  performBHRequest $ Requests.topAnomalies detectorId historical req

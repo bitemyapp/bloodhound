@@ -25,6 +25,35 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
     PreviewResponse (..),
     RunDetectorRequest (..),
     RunDetectorResponse (..),
+    -- | Update / Delete detector
+    AnomalyShards (..),
+    DeleteDetectorResponse (..),
+    -- | Start / Stop detector job
+    DetectorJobResponse (..),
+    StartHistoricalJobRequest (..),
+    -- | Validate detector
+    ValidateDetectorMode (..),
+    validateDetectorModeSegments,
+    ValidateDetectorResponse (..),
+    -- | Search envelope (detectors / results / tasks)
+    AnomalySearchTotalRelation (..),
+    AnomalySearchTotal (..),
+    AnomalySearchHit (..),
+    AnomalySearchResponse (..),
+    anomalySearchResponseSources,
+    SearchDetectorsResponse,
+    SearchDetectorResultsResponse,
+    SearchDetectorTasksResponse,
+    -- | Profile / Stats
+    DetectorProfileResponse (..),
+    DetectorStatsResponse (..),
+    -- | Top anomalies
+    TopAnomaliesOrder (..),
+    topAnomaliesOrderText,
+    TopAnomaliesRequest (..),
+    defaultTopAnomaliesRequest,
+    TopAnomalyBucket (..),
+    TopAnomaliesResponse (..),
   )
 where
 
@@ -714,3 +743,472 @@ parseRunResultInt o k = case KM.lookup k o of
   Just (String "Infinity") -> pure Nothing
   Just (String "-Infinity") -> pure Nothing
   Just v -> Just <$> parseJSON v
+
+-- =========================================================================
+-- Update / Delete detector
+-- =========================================================================
+
+-- | The standard @{total, successful, skipped, failed}@ shard-report
+-- sub-object carried by AD delete and search responses. Defined locally
+-- (mirroring the 'AlertingShards' pattern) rather than borrowing a
+-- Common type, to keep the AD module self-contained.
+data AnomalyShards = AnomalyShards
+  { anomalyShardsTotal :: Int,
+    anomalyShardsSuccessful :: Int,
+    anomalyShardsSkipped :: Int,
+    anomalyShardsFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AnomalyShards where
+  parseJSON = withObject "AnomalyShards" $ \v ->
+    AnomalyShards
+      <$> v .:? "total" .!= 0
+      <*> v .:? "successful" .!= 0
+      <*> v .:? "skipped" .!= 0
+      <*> v .:? "failed" .!= 0
+
+instance ToJSON AnomalyShards where
+  toJSON AnomalyShards {..} =
+    object
+      [ "total" .= anomalyShardsTotal,
+        "successful" .= anomalyShardsSuccessful,
+        "skipped" .= anomalyShardsSkipped,
+        "failed" .= anomalyShardsFailed
+      ]
+
+-- | Response body of @DELETE /_plugins/_anomaly_detection/detectors/{id}@.
+-- The AD delete endpoint returns the bare Elasticsearch delete-document
+-- envelope (@_index@, @_id@, @_version@, @result@, @forced_refresh@,
+-- @_shards@, @_seq_no@, @_primary_term@) — NOT an @{acknowledged: true}@
+-- ack, so an 'Acknowledged' decoder would raise 'EsProtocolException' at
+-- runtime. Modelled verbatim, mirroring the Alerting 'DeleteMonitorResponse'
+-- and Security Analytics 'DeleteSADetectorResponse' precedent.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>
+data DeleteDetectorResponse = DeleteDetectorResponse
+  { deleteDetectorResponseIndex :: Text,
+    deleteDetectorResponseId :: Text,
+    deleteDetectorResponseVersion :: Int,
+    deleteDetectorResponseResult :: Text,
+    deleteDetectorResponseForcedRefresh :: Bool,
+    deleteDetectorResponseShards :: AnomalyShards,
+    deleteDetectorResponseSeqNo :: Int,
+    deleteDetectorResponsePrimaryTerm :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteDetectorResponse where
+  parseJSON = withObject "DeleteDetectorResponse" $ \v ->
+    DeleteDetectorResponse
+      <$> v .: "_index"
+      <*> v .: "_id"
+      <*> v .: "_version"
+      <*> v .: "result"
+      <*> v .:? "forced_refresh" .!= False
+      <*> v .: "_shards"
+      <*> v .: "_seq_no"
+      <*> v .: "_primary_term"
+
+instance ToJSON DeleteDetectorResponse where
+  toJSON DeleteDetectorResponse {..} =
+    object
+      [ "_index" .= deleteDetectorResponseIndex,
+        "_id" .= deleteDetectorResponseId,
+        "_version" .= deleteDetectorResponseVersion,
+        "result" .= deleteDetectorResponseResult,
+        "forced_refresh" .= deleteDetectorResponseForcedRefresh,
+        "_shards" .= deleteDetectorResponseShards,
+        "_seq_no" .= deleteDetectorResponseSeqNo,
+        "_primary_term" .= deleteDetectorResponsePrimaryTerm
+      ]
+
+-- =========================================================================
+-- Start / Stop detector job
+-- =========================================================================
+
+-- | Response body of the Start / Stop detector-job endpoints
+-- (@POST .../{id}/_start@ and @POST .../{id}/_stop@). A tiny document-write
+-- envelope carrying @_id@ (the detector id for real-time jobs, a random
+-- task UUID for historical jobs), @_version@, @_seq_no@, @_primary_term@.
+-- The Stop endpoint returns all-zeros for the three numeric fields.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
+data DetectorJobResponse = DetectorJobResponse
+  { detectorJobResponseId :: Text,
+    detectorJobResponseVersion :: Int,
+    detectorJobResponseSeqNo :: Int,
+    detectorJobResponsePrimaryTerm :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectorJobResponse where
+  parseJSON = withObject "DetectorJobResponse" $ \v ->
+    DetectorJobResponse
+      <$> v .: "_id"
+      <*> v .: "_version"
+      <*> v .: "_seq_no"
+      <*> v .: "_primary_term"
+
+instance ToJSON DetectorJobResponse where
+  toJSON DetectorJobResponse {..} =
+    object
+      [ "_id" .= detectorJobResponseId,
+        "_version" .= detectorJobResponseVersion,
+        "_seq_no" .= detectorJobResponseSeqNo,
+        "_primary_term" .= detectorJobResponsePrimaryTerm
+      ]
+
+-- | Optional request body for 'startDetectorJob' in historical mode. Both
+-- @start_time@ and @end_time@ are epoch-ms timestamps bracketing the
+-- historical window; the server rejects a missing pair with HTTP 400. For
+-- real-time start, pass 'Nothing' (empty body).
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>
+data StartHistoricalJobRequest = StartHistoricalJobRequest
+  { startHistoricalJobRequestStartTime :: Integer,
+    startHistoricalJobRequestEndTime :: Integer
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON StartHistoricalJobRequest where
+  toJSON StartHistoricalJobRequest {..} =
+    object
+      [ "start_time" .= startHistoricalJobRequestStartTime,
+        "end_time" .= startHistoricalJobRequestEndTime
+      ]
+
+instance FromJSON StartHistoricalJobRequest where
+  parseJSON = withObject "StartHistoricalJobRequest" $ \v ->
+    StartHistoricalJobRequest
+      <$> v .: "start_time"
+      <*> v .: "end_time"
+
+-- =========================================================================
+-- Validate detector: POST /_plugins/_anomaly_detection/detectors/_validate[/mode]
+-- =========================================================================
+
+-- | Selects the validation mode (the trailing path segment). The bare
+-- @\/_validate@ form is a server-side alias for @\/_validate\/detector@;
+-- 'ValidateDetector' covers both. @\/_validate\/model@ validates against
+-- source data and is advisory only.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>
+data ValidateDetectorMode = ValidateDetector | ValidateModel
+  deriving stock (Eq, Show)
+
+-- | The trailing path segment(s) for 'ValidateDetectorMode' — empty for
+-- the detector default (bare @\/_validate@), @["model"]@ for the model
+-- advisory check.
+validateDetectorModeSegments :: ValidateDetectorMode -> [Text]
+validateDetectorModeSegments = \case
+  ValidateDetector -> []
+  ValidateModel -> ["model"]
+
+-- | Response body of the validate endpoint. Variable by outcome: an empty
+-- object @{}@ when no issues are found; @{"detector": {...}}@ for blocking
+-- issues from @\/_validate\/detector@; @{"model": {...}}@ for advisory
+-- issues from @\/_validate\/model@. Carried as an opaque aeson 'Value' so
+-- every shape round-trips losslessly (the pragmatic-typing precedent used
+-- for ML Commons @predict@).
+newtype ValidateDetectorResponse = ValidateDetectorResponse
+  { getValidateDetectorResponse :: Value
+  }
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON, ToJSON)
+
+-- =========================================================================
+-- Search envelope: detectors / results / tasks
+-- =========================================================================
+
+-- | The @hits.total.relation@ discriminator on an AD search response.
+data AnomalySearchTotalRelation
+  = AnomalySearchTotalRelationEq
+  | AnomalySearchTotalRelationGe
+  | AnomalySearchTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+instance FromJSON AnomalySearchTotalRelation where
+  parseJSON = withText "AnomalySearchTotalRelation" $ \case
+    "eq" -> pure AnomalySearchTotalRelationEq
+    "ge" -> pure AnomalySearchTotalRelationGe
+    other -> pure (AnomalySearchTotalRelationOther other)
+
+instance ToJSON AnomalySearchTotalRelation where
+  toJSON = \case
+    AnomalySearchTotalRelationEq -> "eq"
+    AnomalySearchTotalRelationGe -> "ge"
+    AnomalySearchTotalRelationOther t -> toJSON t
+
+-- | The @hits.total@ sub-object on an AD search response
+-- (@{value, relation}@).
+data AnomalySearchTotal = AnomalySearchTotal
+  { anomalySearchTotalValue :: Int,
+    anomalySearchTotalRelation :: AnomalySearchTotalRelation
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AnomalySearchTotal where
+  parseJSON = withObject "AnomalySearchTotal" $ \v ->
+    AnomalySearchTotal
+      <$> v .: "value"
+      <*> v .: "relation"
+
+instance ToJSON AnomalySearchTotal where
+  toJSON AnomalySearchTotal {..} =
+    object
+      [ "value" .= anomalySearchTotalValue,
+        "relation" .= anomalySearchTotalRelation
+      ]
+
+-- | A single hit in @hits.hits[]@ on an AD search response. The @_source@
+-- is decoded as the @source@ type parameter: 'DetectorResponse' for the
+-- detector-config index, 'Value' for the variable anomaly-result and task
+-- records (pragmatic typing — the full schema lives in the separate AD
+-- result-mapping doc page).
+data AnomalySearchHit source = AnomalySearchHit
+  { anomalySearchHitIndex :: Maybe Text,
+    anomalySearchHitId :: Text,
+    anomalySearchHitVersion :: Maybe Int,
+    anomalySearchHitSeqNo :: Maybe Int,
+    anomalySearchHitPrimaryTerm :: Maybe Int,
+    anomalySearchHitScore :: Maybe Double,
+    anomalySearchHitSource :: source
+  }
+  deriving stock (Eq, Show)
+
+instance (FromJSON source) => FromJSON (AnomalySearchHit source) where
+  parseJSON = withObject "AnomalySearchHit" $ \v ->
+    AnomalySearchHit
+      <$> v .:? "_index"
+      <*> v .: "_id"
+      <*> v .:? "_version"
+      <*> v .:? "_seq_no"
+      <*> v .:? "_primary_term"
+      <*> v .:? "_score"
+      <*> v .: "_source"
+
+instance (ToJSON source) => ToJSON (AnomalySearchHit source) where
+  toJSON AnomalySearchHit {..} =
+    omitNulls
+      [ "_index" .= anomalySearchHitIndex,
+        "_id" .= anomalySearchHitId,
+        "_version" .= anomalySearchHitVersion,
+        "_seq_no" .= anomalySearchHitSeqNo,
+        "_primary_term" .= anomalySearchHitPrimaryTerm,
+        "_score" .= anomalySearchHitScore,
+        "_source" .= anomalySearchHitSource
+      ]
+
+-- | The standard OpenSearch search-response envelope
+-- (@took@, @timed_out@, @_shards@, @hits.total@, @hits.max_score@,
+-- @hits.hits@) parametrised by the @_source@ type. Specialised by the AD
+-- search endpoints:
+--
+-- * 'SearchDetectorsResponse' — @_source@ is a typed 'DetectorResponse'.
+-- * 'SearchDetectorResultsResponse' / 'SearchDetectorTasksResponse' —
+--   @_source@ is an opaque 'Value' (the anomaly-result and task records
+--   carry many optional fields; the full mapping lives in a separate doc
+--   page).
+data AnomalySearchResponse source = AnomalySearchResponse
+  { anomalySearchResponseTook :: Int,
+    anomalySearchResponseTimedOut :: Bool,
+    anomalySearchResponseShards :: AnomalyShards,
+    anomalySearchResponseTotal :: AnomalySearchTotal,
+    anomalySearchResponseMaxScore :: Maybe Double,
+    anomalySearchResponseHits :: [AnomalySearchHit source]
+  }
+  deriving stock (Eq, Show)
+
+instance (FromJSON source) => FromJSON (AnomalySearchResponse source) where
+  parseJSON = withObject "AnomalySearchResponse" $ \v -> do
+    hits <- v .: "hits"
+    AnomalySearchResponse
+      <$> v .: "took"
+      <*> v .: "timed_out"
+      <*> v .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance (ToJSON source) => ToJSON (AnomalySearchResponse source) where
+  toJSON AnomalySearchResponse {..} =
+    object
+      [ "took" .= anomalySearchResponseTook,
+        "timed_out" .= anomalySearchResponseTimedOut,
+        "_shards" .= anomalySearchResponseShards,
+        "hits"
+          .= object
+            [ "total" .= anomalySearchResponseTotal,
+              "max_score" .= anomalySearchResponseMaxScore,
+              "hits" .= anomalySearchResponseHits
+            ]
+      ]
+
+-- | Project the @source@ values out of an 'AnomalySearchResponse'
+-- (convenience for callers who only want the hits).
+anomalySearchResponseSources :: AnomalySearchResponse source -> [source]
+anomalySearchResponseSources = map anomalySearchHitSource . anomalySearchResponseHits
+
+-- | Response of @POST /_plugins/_anomaly_detection/detectors/_search@ —
+-- a search over the detector-config index. @_source@ is a typed
+-- 'DetectorResponse'.
+type SearchDetectorsResponse = AnomalySearchResponse DetectorResponse
+
+-- | Response of @POST /_plugins/_anomaly_detection/detectors/results/_search@.
+-- @_source@ is an opaque 'Value' (the anomaly-result record).
+type SearchDetectorResultsResponse = AnomalySearchResponse Value
+
+-- | Response of @POST /_plugins/_anomaly_detection/detectors/tasks/_search@.
+-- @_source@ is an opaque 'Value' (the task record).
+type SearchDetectorTasksResponse = AnomalySearchResponse Value
+
+-- =========================================================================
+-- Profile detector: GET /_plugins/_anomaly_detection/detectors/{id}/_profile[/types|?_all=true]
+-- =========================================================================
+
+-- | Response body of the profile endpoint. The shape varies widely by
+-- requested profile kind (@_profile@, @_profile\/{type}@, @?_all=true@,
+-- entity-filtered) and by detector kind (single-entity vs
+-- high-cardinality); the docs enumerate many distinct sub-shapes.
+-- Carried as an opaque aeson 'Value' so every variant round-trips
+-- losslessly (pragmatic-typing precedent).
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>
+newtype DetectorProfileResponse = DetectorProfileResponse
+  { getDetectorProfileResponse :: Value
+  }
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON, ToJSON)
+
+-- =========================================================================
+-- Detector stats: GET /_plugins/_anomaly_detection/stats[/{stat}] etc.
+-- =========================================================================
+
+-- | Response body of the stats endpoint. The full form returns several
+-- top-level index-status keys plus a @nodes@ map; the filtered forms
+-- (@\/stats\/{stat}@, @\/{node_id}\/stats@) return only a subset.
+-- Carried as an opaque aeson 'Value' (pragmatic-typing precedent) so the
+-- variable top-level surface round-trips losslessly.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>
+newtype DetectorStatsResponse = DetectorStatsResponse
+  { getDetectorStatsResponse :: Value
+  }
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON, ToJSON)
+
+-- =========================================================================
+-- Top anomalies: GET /_plugins/_anomaly_detection/detectors/{id}/results/_topAnomalies
+-- =========================================================================
+
+-- | The @order@ enum for 'TopAnomaliesRequest' — @severity@ (default) or
+-- @occurrence@.
+data TopAnomaliesOrder
+  = TopAnomaliesOrderSeverity
+  | TopAnomaliesOrderOccurrence
+  deriving stock (Eq, Show)
+
+-- | Wire string for a 'TopAnomaliesOrder'.
+topAnomaliesOrderText :: TopAnomaliesOrder -> Text
+topAnomaliesOrderText = \case
+  TopAnomaliesOrderSeverity -> "severity"
+  TopAnomaliesOrderOccurrence -> "occurrence"
+
+instance ToJSON TopAnomaliesOrder where
+  toJSON = toJSON . topAnomaliesOrderText
+
+instance FromJSON TopAnomaliesOrder where
+  parseJSON = withText "TopAnomaliesOrder" $ \case
+    "severity" -> pure TopAnomaliesOrderSeverity
+    "occurrence" -> pure TopAnomaliesOrderOccurrence
+    other ->
+      fail ("unknown TopAnomaliesOrder: " <> T.unpack other)
+
+-- | Request body for the top-anomalies endpoint (sent with the GET).
+-- @start_time_ms@ and @end_time_ms@ are required epoch-ms; the rest are
+-- optional. 'Nothing' for @size@ leaves the server default (10, max
+-- 10000); 'Nothing' for @category_field@ defaults to all detector
+-- category fields; 'Nothing' for @task_id@ is only meaningful when the
+-- request is historical (ignored otherwise).
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+data TopAnomaliesRequest = TopAnomaliesRequest
+  { topAnomaliesRequestSize :: Maybe Int,
+    topAnomaliesRequestCategoryField :: Maybe [Text],
+    topAnomaliesRequestOrder :: Maybe TopAnomaliesOrder,
+    topAnomaliesRequestTaskId :: Maybe Text,
+    topAnomaliesRequestStartTimeMs :: Integer,
+    topAnomaliesRequestEndTimeMs :: Integer
+  }
+  deriving stock (Eq, Show)
+
+-- | The minimal 'TopAnomaliesRequest' carrying only the two required
+-- epoch-ms timestamps; every optional field is 'Nothing' (server
+-- defaults).
+defaultTopAnomaliesRequest :: Integer -> Integer -> TopAnomaliesRequest
+defaultTopAnomaliesRequest start end =
+  TopAnomaliesRequest
+    { topAnomaliesRequestSize = Nothing,
+      topAnomaliesRequestCategoryField = Nothing,
+      topAnomaliesRequestOrder = Nothing,
+      topAnomaliesRequestTaskId = Nothing,
+      topAnomaliesRequestStartTimeMs = start,
+      topAnomaliesRequestEndTimeMs = end
+    }
+
+instance ToJSON TopAnomaliesRequest where
+  toJSON TopAnomaliesRequest {..} =
+    omitNulls
+      [ "size" .= topAnomaliesRequestSize,
+        "category_field" .= topAnomaliesRequestCategoryField,
+        "order" .= topAnomaliesRequestOrder,
+        "task_id" .= topAnomaliesRequestTaskId,
+        "start_time_ms" .= topAnomaliesRequestStartTimeMs,
+        "end_time_ms" .= topAnomaliesRequestEndTimeMs
+      ]
+
+instance FromJSON TopAnomaliesRequest where
+  parseJSON = withObject "TopAnomaliesRequest" $ \v ->
+    TopAnomaliesRequest
+      <$> v .:? "size"
+      <*> v .:? "category_field"
+      <*> v .:? "order"
+      <*> v .:? "task_id"
+      <*> v .: "start_time_ms"
+      <*> v .: "end_time_ms"
+
+-- | One bucket in the top-anomalies response: a categorical @key@ (a map
+-- from category-field name to value), the @doc_count@ of anomalies in
+-- that bucket, and the @max_anomaly_grade@ observed.
+data TopAnomalyBucket = TopAnomalyBucket
+  { topAnomalyBucketKey :: Value,
+    topAnomalyBucketDocCount :: Int,
+    topAnomalyBucketMaxAnomalyGrade :: Double
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TopAnomalyBucket where
+  parseJSON = withObject "TopAnomalyBucket" $ \v ->
+    TopAnomalyBucket
+      <$> v .: "key"
+      <*> v .: "doc_count"
+      <*> v .: "max_anomaly_grade"
+
+instance ToJSON TopAnomalyBucket where
+  toJSON TopAnomalyBucket {..} =
+    object
+      [ "key" .= topAnomalyBucketKey,
+        "doc_count" .= topAnomalyBucketDocCount,
+        "max_anomaly_grade" .= topAnomalyBucketMaxAnomalyGrade
+      ]
+
+-- | Response body of the top-anomalies endpoint: a @buckets@ array of
+-- 'TopAnomalyBucket'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+data TopAnomaliesResponse = TopAnomaliesResponse
+  { topAnomaliesResponseBuckets :: [TopAnomalyBucket]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TopAnomaliesResponse where
+  parseJSON = withObject "TopAnomaliesResponse" $ \v ->
+    TopAnomaliesResponse
+      <$> v .:? "buckets" .!= []
+
+instance ToJSON TopAnomaliesResponse where
+  toJSON TopAnomaliesResponse {..} =
+    object ["buckets" .= topAnomaliesResponseBuckets]

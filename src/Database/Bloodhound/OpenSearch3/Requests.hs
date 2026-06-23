@@ -124,6 +124,18 @@ module Database.Bloodhound.OpenSearch3.Requests
     getDetector,
     previewDetector,
     runDetector,
+    updateDetector,
+    updateDetectorWith,
+    deleteDetector,
+    startDetectorJob,
+    stopDetectorJob,
+    validateDetector,
+    searchDetectors,
+    profileDetector,
+    getDetectorStats,
+    searchDetectorResults,
+    searchDetectorTasks,
+    topAnomalies,
   )
 where
 
@@ -2656,3 +2668,351 @@ runDetector detectorId req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_run"]
+
+-- | 'updateDetector' replaces a detector via
+-- @PUT /_plugins/_anomaly_detection/detectors/{detector_id}@. The body
+-- is the encoded 'Detector' (you cannot update @category_field@, and the
+-- server requires both the real-time and historical jobs to be stopped
+-- first); the response is the same 'CreateDetectorResponse' envelope as
+-- 'createDetector' (with the incremented @_version@ / @_seq_no@).
+-- Equivalent to 'updateDetectorWith' with 'Nothing' (no
+-- optimistic-concurrency guard), so concurrent updates to the same
+-- detector id silently clobber each other.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>.
+updateDetector ::
+  DetectorId ->
+  Detector ->
+  BHRequest StatusDependant (ParsedEsResponse CreateDetectorResponse)
+updateDetector detectorId detector = updateDetectorWith detectorId detector Nothing
+
+-- | 'updateDetectorWith' replaces a detector via
+-- @PUT /_plugins/_anomaly_detection/detectors/{detector_id}@ with an
+-- optional optimistic-concurrency guard. Pass @'Just' (seqNo, primaryTerm)@
+-- — both values read from a prior 'CreateDetectorResponse' — to make the
+-- PUT conditional on the detector being unchanged since you last read it;
+-- a stale pair causes OpenSearch to respond with HTTP 409 instead of
+-- silently overwriting. Pass 'Nothing' for the unconditional semantics of
+-- 'updateDetector'. The two values must be supplied together (mirroring
+-- the 'updateMonitorWith' / 'putISMPolicyWith' precedent).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or a
+-- 409 on a sequence-number mismatch) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>.
+updateDetectorWith ::
+  DetectorId ->
+  Detector ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant (ParsedEsResponse CreateDetectorResponse)
+updateDetectorWith detectorId detector mOcc =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode detector)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries
+          baseEndpoint
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
+
+-- | 'deleteDetector' deletes a detector by id via
+-- @DELETE /_plugins/_anomaly_detection/detectors/{detector_id}@.
+--
+-- The return type 'DeleteDetectorResponse' deviates from an
+-- @m 'Acknowledged'@ acceptance for the same reason as the Alerting
+-- 'deleteMonitor' and Security Analytics 'deleteSADetector': the AD
+-- delete endpoint returns the bare Elasticsearch delete-document response
+-- (@_index@, @_id@, @_version@, @result@, @forced_refresh@, @_shards@,
+-- @_seq_no@, @_primary_term@, NO @acknowledged@ key), so an
+-- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>.
+deleteDetector ::
+  DetectorId ->
+  BHRequest StatusDependant (ParsedEsResponse DeleteDetectorResponse)
+deleteDetector detectorId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
+
+-- | 'startDetectorJob' starts the detector's real-time or historical
+-- analysis job via @POST /_plugins/_anomaly_detection/detectors/{detector_id}/_start@.
+-- Pass 'Nothing' for a real-time start (empty body); pass
+-- @'Just' req@ (a 'StartHistoricalJobRequest' carrying @start_time@ /
+-- @end_time@) for a historical analysis. The response is a
+-- 'DetectorJobResponse' whose @_id@ is the detector id for real-time and
+-- a random task UUID for historical.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or a
+-- 409 if a job is already running) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>.
+startDetectorJob ::
+  DetectorId ->
+  Maybe StartHistoricalJobRequest ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorJobResponse)
+startDetectorJob detectorId mReq =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_start"]
+    body = maybe mempty encode mReq
+
+-- | 'stopDetectorJob' stops the detector's job via
+-- @POST /_plugins/_anomaly_detection/detectors/{detector_id}/_stop@. Pass
+-- 'True' to stop a @historical@ analysis (emits the @?historical=true@
+-- query flag); pass 'False' for the real-time job. The response is a
+-- 'DetectorJobResponse' whose numeric fields are server-zeroed.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or a
+-- 409 if no job is running) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>.
+stopDetectorJob ::
+  DetectorId ->
+  Bool ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorJobResponse)
+stopDetectorJob detectorId historical =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint mempty
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_stop"]
+    endpoint =
+      if historical
+        then withQueries baseEndpoint [("historical", Just "true")]
+        else baseEndpoint
+
+-- | 'validateDetector' validates a detector configuration via
+-- @POST /_plugins/_anomaly_detection/detectors/_validate[/mode]@. The
+-- 'ValidateDetectorMode' argument selects the validation mode:
+-- 'ValidateDetector' (the bare @\/_validate@ alias, which finds issues
+-- that would block creation) or 'ValidateModel' (the @\/_validate\/model@
+-- advisory check that estimates the likelihood of successful model
+-- training). The body is the encoded 'Detector'. The response is an
+-- opaque 'ValidateDetectorResponse' (@{}@ on success; a @detector@ /
+-- @model@ sub-object carrying the issues otherwise).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid detector body, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>.
+validateDetector ::
+  ValidateDetectorMode ->
+  Detector ->
+  BHRequest StatusDependant (ParsedEsResponse ValidateDetectorResponse)
+validateDetector mode detector =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode detector)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_plugins", "_anomaly_detection", "detectors", "_validate"]
+          <> validateDetectorModeSegments mode
+
+-- | 'searchDetectors' searches the detector-config index via
+-- @POST /_plugins/_anomaly_detection/detectors/_search@. Pass 'Nothing'
+-- for the plain empty-body @{}@ POST that returns the first page of all
+-- detectors; pass @'Just' query@ to paginate (@from@\/@size@) or filter
+-- using the standard OpenSearch query DSL carried opaquely as a 'Value'.
+--
+-- Returns the full 'SearchDetectorsResponse' search envelope so callers
+-- can drive pagination and inspect @_shards@ health; use
+-- 'anomalySearchResponseSources' to project out just the
+-- @['DetectorResponse']@ list. Mirrors the Alerting 'searchMonitors'
+-- precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-detector>.
+searchDetectors ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse SearchDetectorsResponse)
+searchDetectors mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'profileDetector' profiles a detector via
+-- @GET /_plugins/_anomaly_detection/detectors/{detector_id}/_profile[/{types}]@.
+-- Pass the profile-kind segments to select (e.g. @["ad_task"]@,
+-- @["total_size_in_bytes"]@, or multiple @["ad_task","models"]@ joined
+-- comma-separated); pass @[]@ for the bare profile. Pass 'True' to add
+-- the @?_all=true@ flag (every profile section — expensive for
+-- high-cardinality detectors).
+--
+-- The response shape varies widely by requested kind and detector kind;
+-- it is surfaced as an opaque 'DetectorProfileResponse' so every variant
+-- round-trips losslessly (pragmatic-typing precedent).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>.
+profileDetector ::
+  DetectorId ->
+  [Text] ->
+  Bool ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorProfileResponse)
+profileDetector detectorId types allFlag =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    baseEndpoint =
+      mkEndpoint $
+        ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_profile"]
+          <> (case types of [] -> []; xs -> [T.intercalate "," xs])
+    endpoint =
+      if allFlag
+        then withQueries baseEndpoint [("_all", Just "true")]
+        else baseEndpoint
+
+-- | 'getDetectorStats' fetches plugin statistics via
+-- @GET /_plugins/_anomaly_detection/stats@ (and its filtered forms).
+-- The OpenSearch path convention is asymmetric: when filtering by node,
+-- the path is @\/{node_id}\/stats@; when filtering by stat only, it is
+-- @\/stats\/{stat}@; both filters combine as
+-- @\/{node_id}\/stats\/{stat}@. Pass the node id first (or 'Nothing'),
+-- then the stat name (or 'Nothing').
+--
+-- The full response carries several top-level index-status keys plus a
+-- @nodes@ map; the filtered forms return a subset. It is surfaced as an
+-- opaque 'DetectorStatsResponse' so the variable top-level surface
+-- round-trips losslessly (pragmatic-typing precedent).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, unknown
+-- node id) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>.
+getDetectorStats ::
+  Maybe Text ->
+  Maybe Text ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorStatsResponse)
+getDetectorStats mNodeId mStat =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection"]
+    withNode = case mNodeId of
+      Nothing -> baseEndpoint
+      Just nodeId -> mkEndpoint (getRawEndpoint baseEndpoint <> [nodeId])
+    withStats = mkEndpoint (getRawEndpoint withNode <> ["stats"])
+    endpoint = case mStat of
+      Nothing -> withStats
+      Just stat -> mkEndpoint (getRawEndpoint withStats <> [stat])
+
+-- | 'searchDetectorResults' searches the anomaly-result index via
+-- @POST /_plugins/_anomaly_detection/detectors/results/_search[/{custom_result_index}]@.
+-- Pass a custom result-index name to search it alongside (or, with
+-- @'Just' True@ for @only_query_custom_result_index@, instead of) the
+-- default result index. Pass 'Nothing' for the query body to send the
+-- plain empty-body @{}@ POST.
+--
+-- Each hit's @_source@ is an anomaly-result record; the response is
+-- surfaced as a 'SearchDetectorResultsResponse' with opaque 'Value'
+-- sources (the full result schema carries many optional fields and lives
+-- in a separate mapping page).
+--
+-- Surfaced as 'StatusDependant' so a 4xx decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-results>.
+searchDetectorResults ::
+  Maybe Text ->
+  Maybe Bool ->
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse SearchDetectorResultsResponse)
+searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "results", "_search"]
+    endpointWithCustom = case mCustomResultIndex of
+      Nothing -> baseEndpoint
+      Just idx -> mkEndpoint (getRawEndpoint baseEndpoint <> [idx])
+    endpoint = case mOnlyCustom of
+      Nothing -> endpointWithCustom
+      Just b -> withQueries endpointWithCustom [("only_query_custom_result_index", Just (showText b))]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'searchDetectorTasks' searches the detection-state index via
+-- @POST /_plugins/_anomaly_detection/detectors/tasks/_search@ — the
+-- record store for real-time and historical task state. Pass 'Nothing'
+-- for the plain empty-body @{}@ POST; pass @'Just' query@ to filter
+-- (e.g. by @detector_id@, @task_type@, @is_latest@) using the standard
+-- query DSL.
+--
+-- Each hit's @_source@ is a task record; the response is surfaced as a
+-- 'SearchDetectorTasksResponse' with opaque 'Value' sources.
+--
+-- Surfaced as 'StatusDependant' so a 4xx decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-task>.
+searchDetectorTasks ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse SearchDetectorTasksResponse)
+searchDetectorTasks mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "tasks", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'topAnomalies' returns the top anomaly results for a
+-- high-cardinality detector via
+-- @GET /_plugins/_anomaly_detection/detectors/{detector_id}/results/_topAnomalies?historical={bool}@,
+-- bucketed by category-field values. Pass 'True' for historical results,
+-- 'False' for real-time. The 'TopAnomaliesRequest' body is sent with the
+-- GET (it carries @start_time_ms@ / @end_time_ms@ which are required).
+--
+-- The response is a 'TopAnomaliesResponse' whose @buckets@ each carry a
+-- categorical @key@, a @doc_count@, and the @max_anomaly_grade@.
+--
+-- Surfaced as 'StatusDependant' so a 4xx decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>.
+topAnomalies ::
+  DetectorId ->
+  Bool ->
+  TopAnomaliesRequest ->
+  BHRequest StatusDependant (ParsedEsResponse TopAnomaliesResponse)
+topAnomalies detectorId historical req =
+  withBHResponseParsedEsResponse $
+    getWithBody @StatusDependant endpoint (encode req)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "results", "_topAnomalies"]
+    endpoint =
+      if historical
+        then withQueries baseEndpoint [("historical", Just "true")]
+        else withQueries baseEndpoint [("historical", Just "false")]
