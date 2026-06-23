@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
   ( EQLRequest (..),
@@ -13,8 +14,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     EQLPit (..),
     EQLSearchId (..),
     EQLStatus (..),
+    EQLSearchOptions (..),
+    defaultEQLSearchOptions,
+    eqlSearchOptionsParams,
     eqlQueryLens,
-    eqlQueryIdLens,
     eqlWaitForCompletionTimeoutLens,
     eqlKeepOnCompletionLens,
     eqlKeepAliveLens,
@@ -26,7 +29,19 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlTiebreakerFieldLens,
     eqlEventCategoryFieldLens,
     eqlTimestampFieldLens,
-    eqlParamsLens,
+    eqlRuntimeMappingsLens,
+    eqlAllowPartialSearchResultsLens,
+    eqlAllowPartialSequenceResultsLens,
+    eqlCaseSensitiveLens,
+    esoAllowNoIndicesLens,
+    esoAllowPartialSearchResultsLens,
+    esoAllowPartialSequenceResultsLens,
+    esoExpandWildcardsLens,
+    esoIgnoreUnavailableLens,
+    esoCcsMinimizeRoundtripsLens,
+    esoKeepAliveLens,
+    esoKeepOnCompletionLens,
+    esoWaitForCompletionTimeoutLens,
     eqlIdLens,
     eqlIsRunningLens,
     eqlIsPartialLens,
@@ -66,9 +81,15 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
   )
 where
 
+import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (HitFields)
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
+import Database.Bloodhound.Internal.Versions.Common.Types.Search
+  ( ExpandWildcards,
+    RuntimeMappings,
+    expandWildcardsText,
+  )
 
 -- | Request body for the EQL @POST /{index}/_eql/search@ API
 -- (Elasticsearch >= 7.10).
@@ -77,11 +98,19 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 -- (e.g. @"process where process.name == \"cmd.exe\""@). Optional fields are
 -- forwarded verbatim to the server and rendered as JSON @null@-dropped keys.
 --
+-- 'eqlRuntimeMappings', 'eqlAllowPartialSearchResults',
+-- 'eqlAllowPartialSequenceResults' and 'eqlCaseSensitive' mirror the
+-- corresponding body fields documented under
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-search>.
+-- Note that @allow_partial_search_results@ (default @true@) and
+-- @allow_partial_sequence_results@ (default @false@) are also accepted as
+-- URI query parameters via 'EQLSearchOptions'; when both are supplied the
+-- query parameter takes precedence server-side.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
 data EQLRequest = EQLRequest
   { eqlQuery :: Text,
-    eqlQueryId :: Maybe Text,
     eqlWaitForCompletionTimeout :: Maybe Text,
     eqlKeepOnCompletion :: Maybe Bool,
     eqlKeepAlive :: Maybe Text,
@@ -93,7 +122,10 @@ data EQLRequest = EQLRequest
     eqlTiebreakerField :: Maybe Text,
     eqlEventCategoryField :: Maybe Text,
     eqlTimestampField :: Maybe Text,
-    eqlParams :: Maybe [Value]
+    eqlRuntimeMappings :: Maybe RuntimeMappings,
+    eqlAllowPartialSearchResults :: Maybe Bool,
+    eqlAllowPartialSequenceResults :: Maybe Bool,
+    eqlCaseSensitive :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -101,7 +133,6 @@ instance ToJSON EQLRequest where
   toJSON EQLRequest {..} =
     omitNulls
       [ "query" .= eqlQuery,
-        "query_id" .= eqlQueryId,
         "wait_for_completion_timeout" .= eqlWaitForCompletionTimeout,
         "keep_on_completion" .= eqlKeepOnCompletion,
         "keep_alive" .= eqlKeepAlive,
@@ -113,14 +144,16 @@ instance ToJSON EQLRequest where
         "tiebreaker_field" .= eqlTiebreakerField,
         "event_category_field" .= eqlEventCategoryField,
         "timestamp_field" .= eqlTimestampField,
-        "params" .= eqlParams
+        "runtime_mappings" .= eqlRuntimeMappings,
+        "allow_partial_search_results" .= eqlAllowPartialSearchResults,
+        "allow_partial_sequence_results" .= eqlAllowPartialSequenceResults,
+        "case_sensitive" .= eqlCaseSensitive
       ]
 
 instance FromJSON EQLRequest where
   parseJSON (Object o) =
     EQLRequest
       <$> o .: "query"
-      <*> o .:? "query_id"
       <*> o .:? "wait_for_completion_timeout"
       <*> o .:? "keep_on_completion"
       <*> o .:? "keep_alive"
@@ -132,14 +165,14 @@ instance FromJSON EQLRequest where
       <*> o .:? "tiebreaker_field"
       <*> o .:? "event_category_field"
       <*> o .:? "timestamp_field"
-      <*> o .:? "params"
+      <*> o .:? "runtime_mappings"
+      <*> o .:? "allow_partial_search_results"
+      <*> o .:? "allow_partial_sequence_results"
+      <*> o .:? "case_sensitive"
   parseJSON x = typeMismatch "EQLRequest" x
 
 eqlQueryLens :: Lens' EQLRequest Text
 eqlQueryLens = lens eqlQuery (\x y -> x {eqlQuery = y})
-
-eqlQueryIdLens :: Lens' EQLRequest (Maybe Text)
-eqlQueryIdLens = lens eqlQueryId (\x y -> x {eqlQueryId = y})
 
 eqlWaitForCompletionTimeoutLens :: Lens' EQLRequest (Maybe Text)
 eqlWaitForCompletionTimeoutLens =
@@ -180,8 +213,123 @@ eqlTimestampFieldLens :: Lens' EQLRequest (Maybe Text)
 eqlTimestampFieldLens =
   lens eqlTimestampField (\x y -> x {eqlTimestampField = y})
 
-eqlParamsLens :: Lens' EQLRequest (Maybe [Value])
-eqlParamsLens = lens eqlParams (\x y -> x {eqlParams = y})
+eqlRuntimeMappingsLens :: Lens' EQLRequest (Maybe RuntimeMappings)
+eqlRuntimeMappingsLens =
+  lens eqlRuntimeMappings (\x y -> x {eqlRuntimeMappings = y})
+
+eqlAllowPartialSearchResultsLens :: Lens' EQLRequest (Maybe Bool)
+eqlAllowPartialSearchResultsLens =
+  lens eqlAllowPartialSearchResults (\x y -> x {eqlAllowPartialSearchResults = y})
+
+eqlAllowPartialSequenceResultsLens :: Lens' EQLRequest (Maybe Bool)
+eqlAllowPartialSequenceResultsLens =
+  lens eqlAllowPartialSequenceResults (\x y -> x {eqlAllowPartialSequenceResults = y})
+
+eqlCaseSensitiveLens :: Lens' EQLRequest (Maybe Bool)
+eqlCaseSensitiveLens =
+  lens eqlCaseSensitive (\x y -> x {eqlCaseSensitive = y})
+
+-- | URI parameters accepted by @POST /{index}/_eql/search@:
+-- @allow_no_indices@, @allow_partial_search_results@,
+-- @allow_partial_sequence_results@, @expand_wildcards@ (comma-joined on
+-- the wire), @ignore_unavailable@, @ccs_minimize_roundtrips@,
+-- @keep_alive@, @keep_on_completion@ and @wait_for_completion_timeout@.
+--
+-- The last five mirror body fields of 'EQLRequest'; Elasticsearch accepts
+-- either form and, when both are supplied, the query parameter takes
+-- precedence. Every field is optional so 'defaultEQLSearchOptions' renders
+-- to no query string at all — byte-for-byte identical to a parameterless
+-- call, which is what 'eqlSearch' (the simple form) produces.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+data EQLSearchOptions = EQLSearchOptions
+  { esoAllowNoIndices :: Maybe Bool,
+    esoAllowPartialSearchResults :: Maybe Bool,
+    esoAllowPartialSequenceResults :: Maybe Bool,
+    esoExpandWildcards :: Maybe [ExpandWildcards],
+    esoIgnoreUnavailable :: Maybe Bool,
+    esoCcsMinimizeRoundtrips :: Maybe Bool,
+    esoKeepAlive :: Maybe Text,
+    esoKeepOnCompletion :: Maybe Bool,
+    esoWaitForCompletionTimeout :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | 'EQLSearchOptions' with every parameter set to 'Nothing'. Produces no
+-- query string, so a call made with this value is byte-identical to a
+-- parameterless call.
+defaultEQLSearchOptions :: EQLSearchOptions
+defaultEQLSearchOptions =
+  EQLSearchOptions
+    { esoAllowNoIndices = Nothing,
+      esoAllowPartialSearchResults = Nothing,
+      esoAllowPartialSequenceResults = Nothing,
+      esoExpandWildcards = Nothing,
+      esoIgnoreUnavailable = Nothing,
+      esoCcsMinimizeRoundtrips = Nothing,
+      esoKeepAlive = Nothing,
+      esoKeepOnCompletion = Nothing,
+      esoWaitForCompletionTimeout = Nothing
+    }
+
+esoAllowNoIndicesLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoAllowNoIndicesLens =
+  lens esoAllowNoIndices (\x y -> x {esoAllowNoIndices = y})
+
+esoAllowPartialSearchResultsLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoAllowPartialSearchResultsLens =
+  lens esoAllowPartialSearchResults (\x y -> x {esoAllowPartialSearchResults = y})
+
+esoAllowPartialSequenceResultsLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoAllowPartialSequenceResultsLens =
+  lens esoAllowPartialSequenceResults (\x y -> x {esoAllowPartialSequenceResults = y})
+
+esoExpandWildcardsLens :: Lens' EQLSearchOptions (Maybe [ExpandWildcards])
+esoExpandWildcardsLens =
+  lens esoExpandWildcards (\x y -> x {esoExpandWildcards = y})
+
+esoIgnoreUnavailableLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoIgnoreUnavailableLens =
+  lens esoIgnoreUnavailable (\x y -> x {esoIgnoreUnavailable = y})
+
+esoCcsMinimizeRoundtripsLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoCcsMinimizeRoundtripsLens =
+  lens esoCcsMinimizeRoundtrips (\x y -> x {esoCcsMinimizeRoundtrips = y})
+
+esoKeepAliveLens :: Lens' EQLSearchOptions (Maybe Text)
+esoKeepAliveLens =
+  lens esoKeepAlive (\x y -> x {esoKeepAlive = y})
+
+esoKeepOnCompletionLens :: Lens' EQLSearchOptions (Maybe Bool)
+esoKeepOnCompletionLens =
+  lens esoKeepOnCompletion (\x y -> x {esoKeepOnCompletion = y})
+
+esoWaitForCompletionTimeoutLens :: Lens' EQLSearchOptions (Maybe Text)
+esoWaitForCompletionTimeoutLens =
+  lens esoWaitForCompletionTimeout (\x y -> x {esoWaitForCompletionTimeout = y})
+
+-- | Render 'EQLSearchOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultEQLSearchOptions' produces an empty list (and therefore no
+-- query string).
+eqlSearchOptionsParams :: EQLSearchOptions -> [(Text, Maybe Text)]
+eqlSearchOptionsParams opts =
+  catMaybes
+    [ ("allow_no_indices",) . Just . boolText <$> esoAllowNoIndices opts,
+      ("allow_partial_search_results",) . Just . boolText <$> esoAllowPartialSearchResults opts,
+      ("allow_partial_sequence_results",) . Just . boolText <$> esoAllowPartialSequenceResults opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> esoExpandWildcards opts,
+      ("ignore_unavailable",) . Just . boolText <$> esoIgnoreUnavailable opts,
+      ("ccs_minimize_roundtrips",) . Just . boolText <$> esoCcsMinimizeRoundtrips opts,
+      ("keep_alive",) . Just <$> esoKeepAlive opts,
+      ("keep_on_completion",) . Just . boolText <$> esoKeepOnCompletion opts,
+      ("wait_for_completion_timeout",) . Just <$> esoWaitForCompletionTimeout opts
+    ]
+  where
+    boolText True = "true"
+    boolText False = "false"
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText
 
 -- | Position of the matched events in the result set. @EQLHead@ returns
 -- the oldest events first (default), @EQLTail@ returns the newest first.

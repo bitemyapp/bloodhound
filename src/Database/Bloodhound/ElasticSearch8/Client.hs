@@ -8,6 +8,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     esql,
     esqlWith,
     eqlSearch,
+    eqlSearchWith,
     getEQLSearch,
     getEQLStatus,
     deleteEQLSearch,
@@ -575,6 +576,19 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests8.eqlSearch indexName req
+
+-- | 'eqlSearchWith' is the fully-parameterised form of 'eqlSearch'. The
+-- wire format is identical to ES 7.10+, so the ES8 request builder
+-- delegates to the ES7 implementation. See 'EQLSearchOptions' for the
+-- available URI parameters.
+eqlSearchWith ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexName ->
+  EQLSearchOptions ->
+  EQLRequest ->
+  m (ParsedEsResponse (EQLResult a))
+eqlSearchWith indexName opts req =
+  performBHRequest $ Requests8.eqlSearchWith indexName opts req
 
 -- | 'getEQLSearch' fetches the deferred results of an async EQL search
 -- via @GET /_eql/search\/{id}@ (Elasticsearch 8.x). The result is

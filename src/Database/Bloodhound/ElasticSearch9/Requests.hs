@@ -35,6 +35,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     deleteSearchApplication,
     searchApplication,
     eqlSearch,
+    eqlSearchWith,
     getEQLSearch,
     getEQLStatus,
     deleteEQLSearch,
@@ -379,6 +380,21 @@ eqlSearch ::
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 eqlSearch = Requests8.eqlSearch
+
+-- | 'eqlSearchWith' is the fully-parameterised form of 'eqlSearch' on
+-- Elasticsearch 9. The wire format is identical to ES 7.10+\/8.x, so the
+-- ES8 request builder is reused verbatim. See 'Requests8.eqlSearchWith'
+-- for the parameter semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearchWith ::
+  (FromJSON a) =>
+  IndexName ->
+  EQLSearchOptions ->
+  EQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+eqlSearchWith = Requests8.eqlSearchWith
 
 -- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
 -- @GET /_eql/search\/{id}@ endpoint on Elasticsearch 9. The wire format

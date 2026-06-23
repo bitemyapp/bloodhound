@@ -27,6 +27,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     updateDataStreamOptions,
     deleteDataStreamOptions,
     eqlSearch,
+    eqlSearchWith,
     getEQLSearch,
     getEQLStatus,
     deleteEQLSearch,
@@ -442,6 +443,21 @@ eqlSearch ::
   EQLRequest ->
   m (ParsedEsResponse (EQLResult a))
 eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req
+
+-- | 'eqlSearchWith' is the fully-parameterised form of 'eqlSearch'. Every
+-- URI parameter accepted by @/{index}/_eql/search@ is exposed via
+-- 'EQLSearchOptions'; the 'EQLRequest' body carries the @query@ and every
+-- other body parameter. 'defaultEQLSearchOptions' makes this
+-- byte-for-byte identical to the simple form (modulo the extra body
+-- fields you set).
+eqlSearchWith ::
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  EQLSearchOptions ->
+  EQLRequest ->
+  m (ParsedEsResponse (EQLResult a))
+eqlSearchWith indexName opts req =
+  performBHRequest $ Requests.eqlSearchWith indexName opts req
 
 -- | 'getEQLSearch' fetches the deferred results of an async EQL search
 -- via @GET /_eql/search\/{id}@ (Elasticsearch >= 7.10). The result is

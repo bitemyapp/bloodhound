@@ -26,6 +26,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
     updateDataStreamOptions,
     deleteDataStreamOptions,
     eqlSearch,
+    eqlSearchWith,
     getEQLSearch,
     getEQLStatus,
     deleteEQLSearch,
@@ -553,6 +554,13 @@ deleteDataStreamOptions mDataStreamNames =
 -- concrete type you want @_source@ decoded into (e.g.
 -- @eqlSearch \@MyEvent ...@).
 --
+-- Equivalent to @'eqlSearchWith' indexName 'defaultEQLSearchOptions' req@.
+-- For URI query parameters (@allow_no_indices@, @expand_wildcards@,
+-- @ignore_unavailable@, @ccs_minimize_roundtrips@, @keep_alive@,
+-- @keep_on_completion@, @wait_for_completion_timeout@,
+-- @allow_partial_search_results@, @allow_partial_sequence_results@), use
+-- 'eqlSearchWith'.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
 eqlSearch ::
@@ -560,11 +568,34 @@ eqlSearch ::
   IndexName ->
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
-eqlSearch indexName req =
+eqlSearch indexName = eqlSearchWith indexName defaultEQLSearchOptions
+
+-- | 'eqlSearchWith' is the fully-parameterised form of 'eqlSearch'. Every
+-- URI parameter accepted by @/{index}/_eql/search@ is exposed via
+-- 'EQLSearchOptions'; the 'EQLRequest' body carries the @query@ and every
+-- other body parameter. 'defaultEQLSearchOptions' makes this
+-- byte-for-byte identical to the simple form (modulo the extra body
+-- fields you set).
+--
+-- The result is parameterized by the document-source type @a@: pass the
+-- concrete type you want @_source@ decoded into (e.g.
+-- @eqlSearchWith \@MyEvent ...@).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+eqlSearchWith ::
+  (FromJSON a) =>
+  IndexName ->
+  EQLSearchOptions ->
+  EQLRequest ->
+  BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
+eqlSearchWith indexName opts req =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode req)
   where
-    endpoint = mkEndpoint [unIndexName indexName, "_eql", "search"]
+    endpoint =
+      mkEndpoint [unIndexName indexName, "_eql", "search"]
+        `withQueries` eqlSearchOptionsParams opts
 
 -- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
 -- @GET /_eql/search\/{id}@ endpoint (Elasticsearch >= 7.10), which

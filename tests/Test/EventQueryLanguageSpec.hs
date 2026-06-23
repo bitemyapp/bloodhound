@@ -7,6 +7,7 @@ import Data.Aeson
 import Data.Aeson.Key (Key)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.HashMap.Strict (singleton)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
@@ -29,7 +30,6 @@ minimalRequest :: ES7Types.EQLRequest
 minimalRequest =
   ES7Types.EQLRequest
     { ES7Types.eqlQuery = "process where process.name == \"cmd.exe\"",
-      ES7Types.eqlQueryId = Nothing,
       ES7Types.eqlWaitForCompletionTimeout = Nothing,
       ES7Types.eqlKeepOnCompletion = Nothing,
       ES7Types.eqlKeepAlive = Nothing,
@@ -41,7 +41,10 @@ minimalRequest =
       ES7Types.eqlTiebreakerField = Nothing,
       ES7Types.eqlEventCategoryField = Nothing,
       ES7Types.eqlTimestampField = Nothing,
-      ES7Types.eqlParams = Nothing
+      ES7Types.eqlRuntimeMappings = Nothing,
+      ES7Types.eqlAllowPartialSearchResults = Nothing,
+      ES7Types.eqlAllowPartialSequenceResults = Nothing,
+      ES7Types.eqlCaseSensitive = Nothing
     }
 
 -- | Fully-populated request value with every optional field set.
@@ -49,7 +52,6 @@ fullRequest :: ES7Types.EQLRequest
 fullRequest =
   ES7Types.EQLRequest
     { ES7Types.eqlQuery = "process where process.name == \"cmd.exe\"",
-      ES7Types.eqlQueryId = Just "q-42",
       ES7Types.eqlWaitForCompletionTimeout = Just "5s",
       ES7Types.eqlKeepOnCompletion = Just True,
       ES7Types.eqlKeepAlive = Just "1m",
@@ -61,7 +63,17 @@ fullRequest =
       ES7Types.eqlTiebreakerField = Just "tiebreaker",
       ES7Types.eqlEventCategoryField = Just "event.category",
       ES7Types.eqlTimestampField = Just "@timestamp",
-      ES7Types.eqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)]
+      ES7Types.eqlRuntimeMappings =
+        Just
+          ( RuntimeMappings
+              ( singleton
+                  "day_of_week"
+                  (RuntimeMapping RuntimeTypeKeyword Nothing)
+              )
+          ),
+      ES7Types.eqlAllowPartialSearchResults = Just True,
+      ES7Types.eqlAllowPartialSequenceResults = Just False,
+      ES7Types.eqlCaseSensitive = Just True
     }
 
 -- | EQL async response body carrying an @id@: the search is still
@@ -80,7 +92,6 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
 
     it "omits all optional Nothing fields" $ do
       let json = encode minimalRequest
-      json `shouldNotSatisfy` hasKey "query_id"
       json `shouldNotSatisfy` hasKey "wait_for_completion_timeout"
       json `shouldNotSatisfy` hasKey "keep_on_completion"
       json `shouldNotSatisfy` hasKey "keep_alive"
@@ -92,11 +103,13 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       json `shouldNotSatisfy` hasKey "tiebreaker_field"
       json `shouldNotSatisfy` hasKey "event_category_field"
       json `shouldNotSatisfy` hasKey "timestamp_field"
-      json `shouldNotSatisfy` hasKey "params"
+      json `shouldNotSatisfy` hasKey "runtime_mappings"
+      json `shouldNotSatisfy` hasKey "allow_partial_search_results"
+      json `shouldNotSatisfy` hasKey "allow_partial_sequence_results"
+      json `shouldNotSatisfy` hasKey "case_sensitive"
 
     it "includes optional fields when set" $ do
       let json = encode fullRequest
-      json `shouldSatisfy` hasKey "query_id"
       json `shouldSatisfy` hasKey "wait_for_completion_timeout"
       json `shouldSatisfy` hasKey "keep_on_completion"
       json `shouldSatisfy` hasKey "keep_alive"
@@ -108,7 +121,26 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       json `shouldSatisfy` hasKey "tiebreaker_field"
       json `shouldSatisfy` hasKey "event_category_field"
       json `shouldSatisfy` hasKey "timestamp_field"
-      json `shouldSatisfy` hasKey "params"
+      json `shouldSatisfy` hasKey "runtime_mappings"
+      json `shouldSatisfy` hasKey "allow_partial_search_results"
+      json `shouldSatisfy` hasKey "allow_partial_sequence_results"
+      json `shouldSatisfy` hasKey "case_sensitive"
+
+    it "encodes runtime_mappings as a bare object keyed by field name" $ do
+      let json = encode fullRequest
+      let Just (Object o) = decode json
+      -- runtime_mappings renders as an object whose keys are the runtime
+      -- field names; here we declared "day_of_week" with type keyword.
+      KM.lookup "runtime_mappings" o `shouldSatisfy` isJust
+      let Just (Object rm) = KM.lookup "runtime_mappings" o
+      KM.lookup "day_of_week" rm `shouldSatisfy` isJust
+
+    it "encodes the new boolean body fields verbatim" $ do
+      let json = encode fullRequest
+      let Just (Object o) = decode json
+      KM.lookup "allow_partial_search_results" o `shouldBe` Just (Bool True)
+      KM.lookup "allow_partial_sequence_results" o `shouldBe` Just (Bool False)
+      KM.lookup "case_sensitive" o `shouldBe` Just (Bool True)
 
     it "encodes result_position as a bare string (\"head\"/\"tail\")" $ do
       let json = encode fullRequest
@@ -123,6 +155,54 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
 
     it "round-trips a fully-populated request through ToJSON/FromJSON" $
       decode (encode fullRequest) `shouldBe` Just fullRequest
+
+  describe "EQLSearchOptions params" $ do
+    it "renders nothing for defaultEQLSearchOptions" $
+      ES7Types.eqlSearchOptionsParams ES7Types.defaultEQLSearchOptions `shouldBe` []
+
+    it "renders allow_no_indices as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowNoIndices = Just False}
+       in lookup "allow_no_indices" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "false")
+
+    it "renders allow_partial_search_results as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSearchResults = Just True}
+       in lookup "allow_partial_search_results" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+
+    it "renders allow_partial_sequence_results as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSequenceResults = Just True}
+       in lookup "allow_partial_sequence_results" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+
+    it "renders ignore_unavailable as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
+       in lookup "ignore_unavailable" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+
+    it "renders ccs_minimize_roundtrips as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoCcsMinimizeRoundtrips = Just False}
+       in lookup "ccs_minimize_roundtrips" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "false")
+
+    it "renders keep_alive verbatim" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoKeepAlive = Just "1m"}
+       in lookup "keep_alive" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "1m")
+
+    it "renders keep_on_completion as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoKeepOnCompletion = Just True}
+       in lookup "keep_on_completion" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+
+    it "renders wait_for_completion_timeout verbatim" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoWaitForCompletionTimeout = Just "5s"}
+       in lookup "wait_for_completion_timeout" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "5s")
+
+    it "renders expand_wildcards comma-joined" $
+      let opts =
+            ES7Types.defaultEQLSearchOptions
+              { ES7Types.esoExpandWildcards = Just [ExpandWildcardsOpen, ExpandWildcardsClosed]
+              }
+       in lookup "expand_wildcards" (ES7Types.eqlSearchOptionsParams opts)
+            `shouldBe` Just (Just "open,closed")
+
+    it "omits Nothing fields entirely (only sets render)" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
+       in ES7Types.eqlSearchOptionsParams opts `shouldBe` [("ignore_unavailable", Just "true")]
 
   describe "EQLResult JSON" $ do
     it "decodes a complete synchronous response with one event" $ do
@@ -243,6 +323,45 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       getRawEndpoint (bhRequestEndpoint req9)
         `shouldBe` [unIndexName index, "_eql", "search"]
       getRawEndpointQueries (bhRequestEndpoint req9) `shouldBe` []
+
+    it "ES7 eqlSearchWith renders no query string for default options" $ do
+      let req = RequestsES7.eqlSearchWith @Value index ES7Types.defaultEQLSearchOptions minimalRequest
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName index, "_eql", "search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "ES7 eqlSearchWith surfaces options as query parameters" $ do
+      let opts =
+            ES7Types.defaultEQLSearchOptions
+              { ES7Types.esoAllowNoIndices = Just True,
+                ES7Types.esoExpandWildcards = Just [ExpandWildcardsOpen]
+              }
+      let req = RequestsES7.eqlSearchWith @Value index opts minimalRequest
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [unIndexName index, "_eql", "search"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("allow_no_indices", Just "true"), ("expand_wildcards", Just "open")]
+
+    it "ES7 eqlSearchWith still carries the body" $ do
+      let req = RequestsES7.eqlSearchWith @Value index ES7Types.defaultEQLSearchOptions minimalRequest
+      let Just bodyBytes = bhRequestBody req
+      hasKey "query" bodyBytes `shouldBe` True
+
+    it "ES8 eqlSearchWith reuses the ES7 request builder (identical query)" $ do
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
+      let req8 = RequestsES8.eqlSearchWith @Value index opts minimalRequest
+      getRawEndpoint (bhRequestEndpoint req8)
+        `shouldBe` [unIndexName index, "_eql", "search"]
+      getRawEndpointQueries (bhRequestEndpoint req8)
+        `shouldBe` [("ignore_unavailable", Just "true")]
+
+    it "ES9 eqlSearchWith reuses the ES8 request builder (identical query)" $ do
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoCcsMinimizeRoundtrips = Just False}
+      let req9 = RequestsES9.eqlSearchWith @Value index opts minimalRequest
+      getRawEndpoint (bhRequestEndpoint req9)
+        `shouldBe` [unIndexName index, "_eql", "search"]
+      getRawEndpointQueries (bhRequestEndpoint req9)
+        `shouldBe` [("ccs_minimize_roundtrips", Just "false")]
 
   describe "GET /_eql/search/{id} endpoint shape" $ do
     -- Async follow-up: once an EQL search returns an 'EQLSearchId',
