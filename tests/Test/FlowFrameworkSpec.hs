@@ -602,6 +602,88 @@ spec = describe "Flow Framework plugin" $ do
         defaultDeleteWorkflowOptions {deleteWorkflowOptionsClearStatus = Just True}
         `shouldBe` [("clear_status", Just "true")]
 
+  -- =======================================================================
+  -- DeprovisionWorkflowResponse (deprovision success body)
+  -- =======================================================================
+  describe "DeprovisionWorkflowResponse JSON" $ do
+    it "decodes the bare {workflow_id} success body" $
+      decode "{\"workflow_id\":\"8xL8bowB8y25Tqfenm50\"}"
+        `shouldBe` Just (DeprovisionWorkflowResponse (WorkflowId "8xL8bowB8y25Tqfenm50"))
+    it "round-trips" $
+      let resp = DeprovisionWorkflowResponse (WorkflowId "abc")
+       in (decode . encode) resp `shouldBe` Just resp
+    it "requires workflow_id" $
+      decode "{\"foo\":\"bar\"}"
+        `shouldBe` (Nothing :: Maybe DeprovisionWorkflowResponse)
+    it "silently ignores unexpected extra keys (forward-compat)" $ do
+      let resp = DeprovisionWorkflowResponse (WorkflowId "w")
+      decode "{\"workflow_id\":\"w\",\"unexpected\":\"x\",\"state\":\"COMPLETED\"}"
+        `shouldBe` Just resp
+
+  -- =======================================================================
+  -- WorkflowStateResponse (GET _status body)
+  -- =======================================================================
+  describe "WorkflowStateResponse JSON" $ do
+    it "decodes the minimal NOT_STARTED body" $ do
+      let lbs = "{\"workflow_id\":\"8xL8bowB8y25Tqfenm50\",\"state\":\"NOT_STARTED\"}" :: LBS.ByteString
+          decoded = decode lbs :: Maybe WorkflowStateResponse
+      workflowStateResponseWorkflowId <$> decoded `shouldBe` Just (WorkflowId "8xL8bowB8y25Tqfenm50")
+      workflowStateResponseState <$> decoded `shouldBe` Just WorkflowStateNotStarted
+      (decoded >>= workflowStateResponseResourcesCreated) `shouldBe` Nothing
+    it "decodes an in-progress body with resources_created" $ do
+      let lbs =
+            "{\"workflow_id\":\"w\",\"state\":\"PROVISIONING\",\
+            \ \"resources_created\":[{\"workflow_step_name\":\"create_connector\",\
+            \ \"workflow_step_id\":\"create_connector_1\",\"resource_type\":\"connector_id\",\
+            \ \"resource_id\":\"r1\"}]}" ::
+              LBS.ByteString
+          decoded = decode lbs :: Maybe WorkflowStateResponse
+      workflowStateResponseState <$> decoded `shouldBe` Just (WorkflowStateOther "PROVISIONING")
+      (length <$> (workflowStateResponseResourcesCreated =<< decoded)) `shouldBe` Just 1
+    it "decodes a FAILED body carrying an error field" $ do
+      let lbs = "{\"workflow_id\":\"w\",\"state\":\"FAILED\",\"error\":\"boom\"}" :: LBS.ByteString
+      workflowStateResponseError
+        <$> (decode lbs :: Maybe WorkflowStateResponse)
+          `shouldBe` Just (Just "boom")
+    it "decodes an unknown state via the forward-compat escape hatch" $
+      workflowStateResponseState
+        <$> (decode "{\"workflow_id\":\"w\",\"state\":\"QUEUED\"}" :: Maybe WorkflowStateResponse)
+          `shouldBe` Just (WorkflowStateOther "QUEUED")
+    it "captures the all=true extras verbatim in other (forward-compat)" $ do
+      let lbs =
+            "{\"workflow_id\":\"w\",\"state\":\"COMPLETED\",\
+            \ \"provisioning_progress\":{\"done\":3,\"total\":3},\
+            \ \"provision_start_time\":123,\"provision_end_time\":456,\
+            \ \"user_outputs\":{\"k\":\"v\"}}" ::
+              LBS.ByteString
+          other = workflowStateResponseOther <$> (decode lbs :: Maybe WorkflowStateResponse)
+      -- The catch-all is the whole original object, so the all=true
+      -- fields are preserved verbatim and reachable by re-decoding it.
+      other `shouldBe` (decode lbs :: Maybe Value)
+
+  -- =======================================================================
+  -- Options rendering (deprovisionWorkflowOptionsParams / workflowStateOptionsParams)
+  -- =======================================================================
+  describe "deprovisionWorkflowOptionsParams" $ do
+    it "renders nothing for the default options" $
+      deprovisionWorkflowOptionsParams defaultDeprovisionWorkflowOptions `shouldBe` []
+    it "renders allow_delete verbatim when set" $
+      deprovisionWorkflowOptionsParams
+        defaultDeprovisionWorkflowOptions {deprovisionWorkflowOptionsAllowDelete = Just "my-index,my-pipeline"}
+        `shouldBe` [("allow_delete", Just "my-index,my-pipeline")]
+
+  describe "workflowStateOptionsParams" $ do
+    it "renders nothing for the default options" $
+      workflowStateOptionsParams defaultWorkflowStateOptions `shouldBe` []
+    it "renders all=true when set" $
+      workflowStateOptionsParams
+        defaultWorkflowStateOptions {workflowStateOptionsAll = Just True}
+        `shouldBe` [("all", Just "true")]
+    it "renders all=false when explicitly set" $
+      workflowStateOptionsParams
+        defaultWorkflowStateOptions {workflowStateOptionsAll = Just False}
+        `shouldBe` [("all", Just "false")]
+
 -- QuickCheck instance: drives the WorkflowState round-trip property above.
 -- Includes the four documented states plus a generator for the Other
 -- escape hatch (so the property exercises forward-compat decode).

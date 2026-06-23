@@ -34,6 +34,14 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
     DeleteWorkflowOptions (..),
     defaultDeleteWorkflowOptions,
     deleteWorkflowOptionsParams,
+    DeprovisionWorkflowOptions (..),
+    defaultDeprovisionWorkflowOptions,
+    deprovisionWorkflowOptionsParams,
+    DeprovisionWorkflowResponse (..),
+    WorkflowStateOptions (..),
+    defaultWorkflowStateOptions,
+    workflowStateOptionsParams,
+    WorkflowStateResponse (..),
   )
 where
 
@@ -87,6 +95,12 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- * The @workflows@ map is documented as accepting only the
 --   @provision@ key today. We type it as a 'Map' 'Text' 'WorkflowEntry'
 --   so the wire shape is preserved when the plugin widens the surface.
+-- * The bead acceptance for bloodhound-egf named a @retryWorkflow@
+--   endpoint (@POST .../workflow/{id}/_retry@) that does not exist
+--   upstream: there is no @RestRetryWorkflowAction@ in
+--   @opensearch-project/flow-framework@ and the OS docs site documents
+--   no such endpoint. Intentionally not implemented; revisit if a
+--   future plugin release adds it.
 
 -- | A workflow ID for the
 -- @\/_plugins\/_flow_framework\/workflow\/{workflow_id}@ path segment
@@ -812,3 +826,135 @@ deleteWorkflowOptionsParams DeleteWorkflowOptions {..} =
   where
     boolText True = "true"
     boolText False = "false"
+
+-- =========================================================================
+-- Deprovision workflow options + response
+-- =========================================================================
+
+-- | Query-string parameters accepted by 'deprovisionWorkflowWith'. The
+-- single @allow_delete@ parameter is a comma-separated list of resource
+-- ids that the plugin refuses to delete without explicit
+-- acknowledgement — required only when the workflow provisioned
+-- resources of type @index_name@ or @pipeline_id@. Omitted from the
+-- query string otherwise.
+--
+-- Doc ambiguity: the OpenSearch docs page mislabels @allow-delete@ as a
+-- \"path parameter\"; the plugin source
+-- (@RestDeprovisionWorkflowAction@) reads it via @request.param@, i.e.
+-- it is a query parameter, modelled as such here.
+data DeprovisionWorkflowOptions = DeprovisionWorkflowOptions
+  { deprovisionWorkflowOptionsAllowDelete :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the plain
+-- @POST /_plugins/_flow_framework/workflow/{workflow_id}/_deprovision@
+-- when passed to 'deprovisionWorkflowWith'.
+defaultDeprovisionWorkflowOptions :: DeprovisionWorkflowOptions
+defaultDeprovisionWorkflowOptions =
+  DeprovisionWorkflowOptions
+    { deprovisionWorkflowOptionsAllowDelete = Nothing
+    }
+
+-- | Render a 'DeprovisionWorkflowOptions' to the query-string pairs
+-- accepted by the deprovision endpoint. Fields set to 'Nothing' are
+-- omitted.
+deprovisionWorkflowOptionsParams :: DeprovisionWorkflowOptions -> [(Text, Maybe Text)]
+deprovisionWorkflowOptionsParams DeprovisionWorkflowOptions {..} =
+  catMaybes
+    [ (("allow_delete",) . Just) <$> deprovisionWorkflowOptionsAllowDelete
+    ]
+
+-- | The success response of 'deprovisionWorkflow': echoes only the
+-- @workflow_id@ (the workflow returns to the @NOT_STARTED@ state). Two
+-- non-success paths surface as an 'EsError' via the 'StatusDependant'
+-- decoding rather than as this type:
+--
+-- * @403 FORBIDDEN@ when @allow_delete@ is required but missing — the
+--   body decodes directly as 'EsError' via the non-2xx branch of
+--   'parseEsResponse'.
+-- * @202 ACCEPTED@ on partial deprovisioning — the body carries an
+--   @error@ field instead of @workflow_id@, so the typed decode fails
+--   and 'parseEsResponse' falls back to decoding the body as 'EsError'
+--   (202 is a 2xx status, but its body is not this type).
+--
+-- Verify against a live cluster if you depend on the @202@ distinction.
+newtype DeprovisionWorkflowResponse = DeprovisionWorkflowResponse
+  { deprovisionWorkflowResponseWorkflowId :: WorkflowId
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeprovisionWorkflowResponse where
+  parseJSON = withObject "DeprovisionWorkflowResponse" $ \v -> do
+    deprovisionWorkflowResponseWorkflowId <- v .: "workflow_id"
+    pure DeprovisionWorkflowResponse {..}
+
+instance ToJSON DeprovisionWorkflowResponse where
+  toJSON DeprovisionWorkflowResponse {..} =
+    object
+      [ "workflow_id" .= deprovisionWorkflowResponseWorkflowId
+      ]
+
+-- =========================================================================
+-- Get workflow state options + response
+-- =========================================================================
+
+-- | Query-string parameters accepted by 'getWorkflowStateWith'. The
+-- single @all@ flag requests the full state document (adding
+-- @provisioning_progress@, @provision_start_time@,
+-- @provision_end_time@, @user@ and @user_outputs@); the default
+-- (@all = False@) returns only @workflow_id@, @state@, @error@ and
+-- @resources_created@.
+data WorkflowStateOptions = WorkflowStateOptions
+  { workflowStateOptionsAll :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the
+-- bare @GET /_plugins/_flow_framework/workflow/{workflow_id}/_status@
+-- when passed to 'getWorkflowStateWith'.
+defaultWorkflowStateOptions :: WorkflowStateOptions
+defaultWorkflowStateOptions =
+  WorkflowStateOptions
+    { workflowStateOptionsAll = Nothing
+    }
+
+-- | Render a 'WorkflowStateOptions' to the query-string pairs accepted
+-- by the Get Workflow State endpoint. Fields set to 'Nothing' are
+-- omitted.
+workflowStateOptionsParams :: WorkflowStateOptions -> [(Text, Maybe Text)]
+workflowStateOptionsParams WorkflowStateOptions {..} =
+  catMaybes
+    [ (("all",) . Just . boolText) <$> workflowStateOptionsAll
+    ]
+  where
+    boolText True = "true"
+    boolText False = "false"
+
+-- | The response of the Get Workflow State API
+-- (@GET /_plugins/_flow_framework/workflow/{workflow_id}/_status@).
+-- @workflow_id@ and @state@ are always present; @error@ and
+-- @resources_created@ appear conditionally. The remaining fields
+-- emitted only under @all = True@ (@provisioning_progress@,
+-- @provision_start_time@, @provision_end_time@, @user@,
+-- @user_outputs@) are preserved verbatim in
+-- 'workflowStateResponseOther' for forward compatibility. This is a
+-- read-only server response, so only a 'FromJSON' instance is
+-- provided (mirrors the cat-endpoint @*Other@ convention).
+data WorkflowStateResponse = WorkflowStateResponse
+  { workflowStateResponseWorkflowId :: WorkflowId,
+    workflowStateResponseState :: WorkflowState,
+    workflowStateResponseError :: Maybe Text,
+    workflowStateResponseResourcesCreated :: Maybe [ResourceCreated],
+    workflowStateResponseOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON WorkflowStateResponse where
+  parseJSON = withObject "WorkflowStateResponse" $ \v -> do
+    workflowStateResponseWorkflowId <- v .: "workflow_id"
+    workflowStateResponseState <- v .: "state"
+    workflowStateResponseError <- v .:? "error"
+    workflowStateResponseResourcesCreated <- v .:? "resources_created"
+    let workflowStateResponseOther = Object v
+    pure WorkflowStateResponse {..}

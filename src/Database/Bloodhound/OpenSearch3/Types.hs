@@ -161,6 +161,14 @@ module Database.Bloodhound.OpenSearch3.Types
     DeleteWorkflowOptions (..),
     defaultDeleteWorkflowOptions,
     deleteWorkflowOptionsParams,
+    DeprovisionWorkflowOptions (..),
+    defaultDeprovisionWorkflowOptions,
+    deprovisionWorkflowOptionsParams,
+    DeprovisionWorkflowResponse (..),
+    WorkflowStateOptions (..),
+    defaultWorkflowStateOptions,
+    workflowStateOptionsParams,
+    WorkflowStateResponse (..),
   )
 where
 

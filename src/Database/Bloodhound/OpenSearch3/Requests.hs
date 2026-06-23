@@ -77,6 +77,13 @@ module Database.Bloodhound.OpenSearch3.Requests
     provisionWorkflowWith,
     deleteWorkflow,
     deleteWorkflowWith,
+    searchWorkflows,
+    updateWorkflow,
+    updateWorkflowWith,
+    deprovisionWorkflow,
+    deprovisionWorkflowWith,
+    getWorkflowState,
+    getWorkflowStateWith,
     createSADetector,
     getSADetector,
     searchSAPrePackagedRules,
@@ -1484,13 +1491,13 @@ getWorkflow workflowId =
 -- with no optional query parameters and an empty body. Walks the
 -- @provision@ entry of the stored template and creates resources in
 -- dependency order. Returns immediately with the 'WorkflowId' in
--- 'createWorkflowResponseWorkflowId'; poll the separate Get Workflow
--- State API to observe progress, or use 'provisionWorkflowWith' with
--- a @wait_for_completion_timeout@ to block.
+-- 'createWorkflowResponseWorkflowId'; poll the separate
+-- 'getWorkflowState' API to observe progress, or use
+-- 'provisionWorkflowWith' with a @wait_for_completion_timeout@ to
+-- block.
 --
 -- A workflow can only be provisioned once. To re-provision, the
--- resources must first be deprovisioned via the separate Deprovision
--- API (not yet implemented).
+-- resources must first be deprovisioned via 'deprovisionWorkflow'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/automating-configurations/api/provision-workflow/>.
@@ -1527,8 +1534,8 @@ provisionWorkflowWith workflowId opts =
 -- | 'deleteWorkflow' calls the Flow Framework plugin Delete Workflow
 -- API (@DELETE /_plugins/_flow_framework/workflow/{workflow_id}@)
 -- with no optional query parameters. Removes the stored template.
--- Does /not/ deprovision resources — those must be removed via the
--- separate Deprovision API (not yet implemented) first.
+-- Does /not/ deprovision resources — those must be removed via
+-- 'deprovisionWorkflow' first.
 --
 -- The response is the raw index-delete envelope ('IndexedDocument',
 -- the same shape returned by 'deleteISMPolicy' and 'deleteModel'),
@@ -1569,6 +1576,167 @@ deleteWorkflowWith workflowId opts =
     endpoint =
       mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId]
         `withQueries` deleteWorkflowOptionsParams opts
+
+-- | 'searchWorkflows' calls the Flow Framework plugin Search Workflows
+-- API (@GET\/POST /_plugins/_flow_framework/workflow/_search@) with the
+-- supplied 'Search' body (the implementation uses @POST@ so a query
+-- body can be supplied). Returns a standard 'SearchResult' whose hits
+-- are the stored 'WorkflowTemplate' documents. Errors — notably a 403
+-- when the @plugins.flow_framework.enabled@ setting is off — are
+-- returned as a 'ParsedEsResponse' ('Left' 'EsError'), matching every
+-- other endpoint in this workflow family.
+--
+-- The response body shape is undocumented on the OpenSearch site, but
+-- the plugin (@RestSearchWorkflowAction@) builds a standard OpenSearch
+-- search response envelope, so the conventional 'SearchResult' decode
+-- applies. Verify against a live cluster if you depend on a field the
+-- search envelope does not normally carry.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/search-workflow/>.
+searchWorkflows ::
+  (FromJSON a) =>
+  Search ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchWorkflows search =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode search)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", "_search"]
+
+-- | 'updateWorkflow' calls the Flow Framework plugin Create-or-Update
+-- Workflow API with @PUT@
+-- (@PUT /_plugins/_flow_framework/workflow/{workflow_id}@) and no
+-- optional query parameters — the full 'WorkflowTemplate' body replaces
+-- the stored template (only allowed before the first provision).
+--
+-- Equivalent to 'updateWorkflowWith' with 'defaultCreateWorkflowOptions'.
+-- The update endpoint reuses the create endpoint's options record
+-- (the @update_fields@ and @reprovision@ flags only do anything on the
+-- PUT path).
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+updateWorkflow ::
+  WorkflowId ->
+  WorkflowTemplate ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+updateWorkflow workflowId = updateWorkflowWith workflowId defaultCreateWorkflowOptions
+
+-- | 'updateWorkflowWith' is the parameterized variant of
+-- 'updateWorkflow': the supplied 'CreateWorkflowOptions' are forwarded
+-- as query-string parameters. Pass @updateFields = Just True@ to patch
+-- only the body fields supplied (rather than replace the whole
+-- template); pass @reprovision = Just True@ with a full template to
+-- re-provision an already-provisioned workflow; pass
+-- @provision = Just True@ (with @waitForCompletionTimeout@) to chain a
+-- provision step. The plugin rejects combinations it does not allow
+-- (e.g. @provision@ and @update_fields@ together) with a 4xx that
+-- surfaces as an 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+updateWorkflowWith ::
+  WorkflowId ->
+  CreateWorkflowOptions ->
+  WorkflowTemplate ->
+  BHRequest StatusDependant (ParsedEsResponse CreateWorkflowResponse)
+updateWorkflowWith workflowId opts tmpl =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode tmpl)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId]
+        `withQueries` createWorkflowOptionsParams opts
+
+-- | 'deprovisionWorkflow' calls the Flow Framework plugin Deprovision
+-- Workflow API
+-- (@POST /_plugins/_flow_framework/workflow/{workflow_id}/_deprovision@)
+-- with no optional query parameters and an empty body. Walks the
+-- @provision@ entry in reverse order, deleting the resources the
+-- workflow created. On full success the workflow returns to the
+-- @NOT_STARTED@ state and can be re-provisioned via 'provisionWorkflow'.
+--
+-- Equivalent to 'deprovisionWorkflowWith' with
+-- 'defaultDeprovisionWorkflowOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/deprovision-workflow/>.
+deprovisionWorkflow ::
+  WorkflowId ->
+  BHRequest StatusDependant (ParsedEsResponse DeprovisionWorkflowResponse)
+deprovisionWorkflow workflowId =
+  deprovisionWorkflowWith workflowId defaultDeprovisionWorkflowOptions
+
+-- | 'deprovisionWorkflowWith' is the parameterized variant of
+-- 'deprovisionWorkflow': the supplied 'DeprovisionWorkflowOptions' are
+-- forwarded as query-string parameters. Pass
+-- @allowDelete = Just \"my-index,my-pipeline\"@ to acknowledge deletion
+-- of @index_name@ \/ @pipeline_id@ resources (the plugin returns 403
+-- without it when such resources are present).
+--
+-- Doc ambiguity: a partial deprovision answers @202 ACCEPTED@ with an
+-- @error@ field; that body does not decode as
+-- 'DeprovisionWorkflowResponse' and instead surfaces as an 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/deprovision-workflow/>.
+deprovisionWorkflowWith ::
+  WorkflowId ->
+  DeprovisionWorkflowOptions ->
+  BHRequest StatusDependant (ParsedEsResponse DeprovisionWorkflowResponse)
+deprovisionWorkflowWith workflowId opts =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId, "_deprovision"]
+        `withQueries` deprovisionWorkflowOptionsParams opts
+
+-- | 'getWorkflowState' calls the Flow Framework plugin Get Workflow
+-- State API
+-- (@GET /_plugins/_flow_framework/workflow/{workflow_id}/_status@)
+-- with no optional query parameters. Returns the provisioning state
+-- and, when present, the list of resources created so far. Poll this
+-- to observe the progress of a fire-and-forget 'provisionWorkflow'.
+--
+-- Note: the plugin's in-progress state is the wire value
+-- @PROVISIONING@, which decodes to 'WorkflowStateOther' (the typed
+-- 'WorkflowStateInProgress' constructor encodes a different wire value
+-- and is not emitted by this plugin). The 'WorkflowStateOther' escape
+-- hatch keeps decode total across plugin releases.
+--
+-- Equivalent to 'getWorkflowStateWith' with 'defaultWorkflowStateOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/get-workflow-status/>.
+getWorkflowState ::
+  WorkflowId ->
+  BHRequest StatusDependant (ParsedEsResponse WorkflowStateResponse)
+getWorkflowState workflowId =
+  getWorkflowStateWith workflowId defaultWorkflowStateOptions
+
+-- | 'getWorkflowStateWith' is the parameterized variant of
+-- 'getWorkflowState': the supplied 'WorkflowStateOptions' are forwarded
+-- as query-string parameters. Pass @all = Just True@ to additionally
+-- retrieve @provisioning_progress@, @provision_start_time@,
+-- @provision_end_time@, @user@ and @user_outputs@ (captured verbatim in
+-- 'workflowStateResponseOther').
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/get-workflow-status/>.
+getWorkflowStateWith ::
+  WorkflowId ->
+  WorkflowStateOptions ->
+  BHRequest StatusDependant (ParsedEsResponse WorkflowStateResponse)
+getWorkflowStateWith workflowId opts =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId, "_status"]
+        `withQueries` workflowStateOptionsParams opts
 
 -- =========================================================================
 -- Security Analytics plugin

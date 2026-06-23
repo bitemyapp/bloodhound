@@ -76,6 +76,20 @@ module Database.Bloodhound.OpenSearch3.Client
     createDestination,
     updateDestination,
     deleteDestination,
+    createWorkflow,
+    createWorkflowWith,
+    getWorkflow,
+    provisionWorkflow,
+    provisionWorkflowWith,
+    deleteWorkflow,
+    deleteWorkflowWith,
+    searchWorkflows,
+    updateWorkflow,
+    updateWorkflowWith,
+    deprovisionWorkflow,
+    deprovisionWorkflowWith,
+    getWorkflowState,
+    getWorkflowStateWith,
     createDetector,
     getDetector,
     previewDetector,
@@ -1061,3 +1075,135 @@ runDetector ::
   m (ParsedEsResponse RunDetectorResponse)
 runDetector detectorId req =
   performBHRequest $ Requests.runDetector detectorId req
+
+-- =========================================================================
+-- Flow Framework plugin
+-- =========================================================================
+
+-- | 'createWorkflow' persists a 'WorkflowTemplate'. See
+-- 'Requests.createWorkflow' for semantics.
+-- See <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+createWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowTemplate ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+createWorkflow = performBHRequest . Requests.createWorkflow
+
+-- | 'createWorkflowWith' is the parameterized variant of 'createWorkflow'.
+-- See 'Requests.createWorkflowWith'.
+createWorkflowWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  CreateWorkflowOptions ->
+  WorkflowTemplate ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+createWorkflowWith opts = performBHRequest . Requests.createWorkflowWith opts
+
+-- | 'getWorkflow' fetches a stored 'WorkflowTemplate' by id. See
+-- 'Requests.getWorkflow'.
+getWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  m (ParsedEsResponse WorkflowTemplate)
+getWorkflow = performBHRequest . Requests.getWorkflow
+
+-- | 'provisionWorkflow' provisions a workflow. See
+-- 'Requests.provisionWorkflow'.
+provisionWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+provisionWorkflow = performBHRequest . Requests.provisionWorkflow
+
+-- | 'provisionWorkflowWith' is the parameterized variant of
+-- 'provisionWorkflow'. See 'Requests.provisionWorkflowWith'.
+provisionWorkflowWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  ProvisionOptions ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+provisionWorkflowWith workflowId opts =
+  performBHRequest $ Requests.provisionWorkflowWith workflowId opts
+
+-- | 'deleteWorkflow' removes a stored template. See
+-- 'Requests.deleteWorkflow'.
+deleteWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  m (ParsedEsResponse IndexedDocument)
+deleteWorkflow = performBHRequest . Requests.deleteWorkflow
+
+-- | 'deleteWorkflowWith' is the parameterized variant of
+-- 'deleteWorkflow'. See 'Requests.deleteWorkflowWith'.
+deleteWorkflowWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  DeleteWorkflowOptions ->
+  m (ParsedEsResponse IndexedDocument)
+deleteWorkflowWith workflowId opts =
+  performBHRequest $ Requests.deleteWorkflowWith workflowId opts
+
+-- | 'searchWorkflows' searches the stored 'WorkflowTemplate' documents.
+-- See 'Requests.searchWorkflows'.
+searchWorkflows ::
+  forall a m.
+  (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
+  Search ->
+  m (ParsedEsResponse (SearchResult a))
+searchWorkflows = performBHRequest . Requests.searchWorkflows
+
+-- | 'updateWorkflow' replaces a stored template (PUT). See
+-- 'Requests.updateWorkflow'.
+updateWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  WorkflowTemplate ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+updateWorkflow workflowId tmpl =
+  performBHRequest $ Requests.updateWorkflow workflowId tmpl
+
+-- | 'updateWorkflowWith' is the parameterized variant of
+-- 'updateWorkflow'. See 'Requests.updateWorkflowWith'.
+updateWorkflowWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  CreateWorkflowOptions ->
+  WorkflowTemplate ->
+  m (ParsedEsResponse CreateWorkflowResponse)
+updateWorkflowWith workflowId opts tmpl =
+  performBHRequest $ Requests.updateWorkflowWith workflowId opts tmpl
+
+-- | 'deprovisionWorkflow' tears down a workflow's resources. See
+-- 'Requests.deprovisionWorkflow'.
+deprovisionWorkflow ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  m (ParsedEsResponse DeprovisionWorkflowResponse)
+deprovisionWorkflow = performBHRequest . Requests.deprovisionWorkflow
+
+-- | 'deprovisionWorkflowWith' is the parameterized variant of
+-- 'deprovisionWorkflow'. See 'Requests.deprovisionWorkflowWith'.
+deprovisionWorkflowWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  DeprovisionWorkflowOptions ->
+  m (ParsedEsResponse DeprovisionWorkflowResponse)
+deprovisionWorkflowWith workflowId opts =
+  performBHRequest $ Requests.deprovisionWorkflowWith workflowId opts
+
+-- | 'getWorkflowState' fetches a workflow's provisioning state. See
+-- 'Requests.getWorkflowState'.
+getWorkflowState ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  m (ParsedEsResponse WorkflowStateResponse)
+getWorkflowState = performBHRequest . Requests.getWorkflowState
+
+-- | 'getWorkflowStateWith' is the parameterized variant of
+-- 'getWorkflowState'. See 'Requests.getWorkflowStateWith'.
+getWorkflowStateWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowId ->
+  WorkflowStateOptions ->
+  m (ParsedEsResponse WorkflowStateResponse)
+getWorkflowStateWith workflowId opts =
+  performBHRequest $ Requests.getWorkflowStateWith workflowId opts
