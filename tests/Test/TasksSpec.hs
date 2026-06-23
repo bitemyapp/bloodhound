@@ -96,6 +96,66 @@ spec = do
         Nothing -> expectationFailure "expected TaskListResponse parse"
 
   -- ------------------------------------------------------------------ --
+  -- Task FromJSON (pure, no ES required)                                --
+  -- ------------------------------------------------------------------ --
+  describe "Task FromJSON" $ do
+    let fullTask =
+          "{\"node\":\"n1\","
+            <> "\"id\":42,"
+            <> "\"type\":\"transport\","
+            <> "\"action\":\"indices:data/write/reindex\","
+            <> "\"status\":{\"created\":0,\"batches\":1},"
+            <> "\"description\":\"reindex [bloodhound-tests-twitter-1]\","
+            <> "\"start_time_in_millis\":1700000000000,"
+            <> "\"running_time_in_nanos\":5000000000,"
+            <> "\"cancellable\":true,"
+            <> "\"parent_task_id\":\"n1:1\","
+            <> "\"headers\":{\"X-Opaque-Id\":\"abc\"}"
+            <> "}"
+
+    it "decodes parent_task_id and headers when present" $
+      case decode fullTask :: Maybe (Task Value) of
+        Just t -> do
+          taskParentTaskId t `shouldBe` Just "n1:1"
+          taskHeaders t `shouldSatisfy` isJust
+        Nothing -> expectationFailure "expected Task parse"
+
+    it "yields Nothing for parent_task_id and headers when absent" $ do
+      let payload =
+            "{\"node\":\"n1\","
+              <> "\"id\":42,"
+              <> "\"type\":\"transport\","
+              <> "\"action\":\"indices:data/write/reindex\","
+              <> "\"status\":{},"
+              <> "\"description\":\"reindex\","
+              <> "\"start_time_in_millis\":1700000000000,"
+              <> "\"running_time_in_nanos\":5000000000,"
+              <> "\"cancellable\":true"
+              <> "}"
+      case decode payload :: Maybe (Task Value) of
+        Just t -> do
+          taskParentTaskId t `shouldBe` Nothing
+          taskHeaders t `shouldBe` Nothing
+        Nothing -> expectationFailure "expected Task parse"
+
+    it "preserves the \"-1\" sentinel for parent_task_id verbatim" $ do
+      let payload =
+            "{\"node\":\"n1\","
+              <> "\"id\":42,"
+              <> "\"type\":\"transport\","
+              <> "\"action\":\"indices:data/write/reindex\","
+              <> "\"status\":{},"
+              <> "\"description\":\"reindex\","
+              <> "\"start_time_in_millis\":1700000000000,"
+              <> "\"running_time_in_nanos\":5000000000,"
+              <> "\"cancellable\":true,"
+              <> "\"parent_task_id\":\"-1\""
+              <> "}"
+      case decode payload :: Maybe (Task Value) of
+        Just t -> taskParentTaskId t `shouldBe` Just "-1"
+        Nothing -> expectationFailure "expected Task parse"
+
+  -- ------------------------------------------------------------------ --
   -- taskListOptionsParams: pure URI rendering (no ES required)          --
   -- ------------------------------------------------------------------ --
   describe "taskListOptionsParams URI rendering" $ do

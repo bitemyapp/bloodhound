@@ -49,7 +49,9 @@ data Task a = Task
     taskDescription :: Text,
     taskStartTimeInMillis :: Integer,
     taskRunningTimeInNanos :: Integer,
-    taskCancellable :: Bool
+    taskCancellable :: Bool,
+    taskParentTaskId :: Maybe Text,
+    taskHeaders :: Maybe Object
   }
   deriving stock (Eq, Show, Generic)
 
@@ -65,6 +67,8 @@ instance (FromJSON a) => FromJSON (Task a) where
       <*> v .: "start_time_in_millis"
       <*> v .: "running_time_in_nanos"
       <*> v .: "cancellable"
+      <*> v .:? "parent_task_id"
+      <*> v .:? "headers"
 
 newtype TaskNodeId = TaskNodeId Text
   deriving stock (Eq, Show)
@@ -98,6 +102,21 @@ taskRunningTimeInNanosLens = lens taskRunningTimeInNanos (\x y -> x {taskRunning
 
 taskCancellableLens :: Lens' (Task a) Bool
 taskCancellableLens = lens taskCancellable (\x y -> x {taskCancellable = y})
+
+taskParentTaskIdLens :: Lens' (Task a) (Maybe Text)
+taskParentTaskIdLens = lens taskParentTaskId (\x y -> x {taskParentTaskId = y})
+
+taskHeadersLens :: Lens' (Task a) (Maybe Object)
+taskHeadersLens = lens taskHeaders (\x y -> x {taskHeaders = y})
+
+-- $taskParentTaskIdSentinel
+--
+-- /Note/: like 'TaskInfo', Elasticsearch emits @"parent_task_id": "-1"@
+-- (present, not absent) for top-level tasks with no parent on the
+-- single-task GET endpoint. The decoder keeps this verbatim, so
+-- 'taskParentTaskId' is @'Just' "-1"@ — not 'Nothing' — for such
+-- tasks. Callers that want \"has no parent\" semantics should test for
+-- both 'Nothing' and @'Just' "-1"@.
 
 -- $taskList
 --
