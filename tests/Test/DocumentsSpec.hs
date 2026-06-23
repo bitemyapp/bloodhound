@@ -351,6 +351,57 @@ spec =
             Left e -> liftIO $ errorStatus e `shouldBe` Just 409
             Right resp -> liftIO $ isVersionConflict resp `shouldBe` True
 
+    describe "documentExistsWith (HEAD /{index}/_doc/{id} URI params)" $ do
+      it "refresh=Just True makes a just-indexed document immediately visible" $
+        withTestEnv $ do
+          resetIndex
+          -- Index without a manual refreshIndex: the refresh=True URI
+          -- param on the HEAD should force the shard to see the write.
+          _ <-
+            performBHRequest $
+              indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+          let opts = defaultDocumentExistsOptions {deoRefresh = Just True}
+          present <- performBHRequest $ documentExistsWith opts testIndex (DocId "1")
+          liftIO $ present `shouldBe` True
+
+      it "accepts a routing URI parameter and resolves the document" $
+        withTestEnv $ do
+          resetIndex
+          _ <- performBHRequest $ indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "rt-ex-1")
+          -- testIndex is single-shard, so this is a wire-acceptance
+          -- smoke test (routing param rendered and accepted, HEAD
+          -- resolves the document) rather than a shard-selection proof;
+          -- the routing renderer itself is pinned by the
+          -- DocumentExistsOptions unit tests.
+          let opts = defaultDocumentExistsOptions {deoRouting = Just "user-42"}
+          present <- performBHRequest $ documentExistsWith opts testIndex (DocId "rt-ex-1")
+          liftIO $ present `shouldBe` True
+
+      it "default options are byte-for-byte equivalent to documentExists" $
+        withTestEnv $ do
+          _ <- insertData
+          withOpts <- performBHRequest $ documentExistsWith defaultDocumentExistsOptions testIndex (DocId "1")
+          withoutOpts <- performBHRequest $ documentExists testIndex (DocId "1")
+          liftIO $ withOpts `shouldBe` withoutOpts
+
+    describe "documentSourceExistsWith (HEAD /{index}/_doc/{id}/_source URI params)" $ do
+      it "refresh=Just True makes a just-indexed document's source immediately visible" $
+        withTestEnv $ do
+          resetIndex
+          _ <-
+            performBHRequest $
+              indexDocument testIndex defaultIndexDocumentSettings exampleTweet (DocId "1")
+          let opts = defaultDocumentSourceExistsOptions {dseoRefresh = Just True}
+          present <- performBHRequest $ documentSourceExistsWith opts testIndex (DocId "1")
+          liftIO $ present `shouldBe` True
+
+      it "default options are byte-for-byte equivalent to documentSourceExists" $
+        withTestEnv $ do
+          _ <- insertData
+          withOpts <- performBHRequest $ documentSourceExistsWith defaultDocumentSourceExistsOptions testIndex (DocId "1")
+          withoutOpts <- performBHRequest $ documentSourceExists testIndex (DocId "1")
+          liftIO $ withOpts `shouldBe` withoutOpts
+
     describe "ByQueryOptions URI params" $ do
       it "updateByQueryWith accepts conflicts=proceed + slices=auto" $
         withTestEnv $ do

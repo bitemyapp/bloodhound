@@ -255,12 +255,18 @@ module Database.Bloodhound.Common.Client
     defaultGetDocumentSourceOptions,
     DeleteDocumentOptions (..),
     defaultDeleteDocumentOptions,
+    DocumentExistsOptions (..),
+    defaultDocumentExistsOptions,
+    DocumentSourceExistsOptions (..),
+    defaultDocumentSourceExistsOptions,
     ByQueryOptions (..),
     ConflictsPolicy (..),
     Slices (..),
     defaultByQueryOptions,
     documentExists,
+    documentExistsWith,
     documentSourceExists,
+    documentSourceExistsWith,
     deleteDocument,
     deleteDocumentWith,
     deleteByQuery,
@@ -2376,6 +2382,19 @@ getMultiTermVectorsByIndex indexName docIds =
 documentExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentExists indexName docId = performBHRequest $ Requests.documentExists indexName docId
 
+-- | Like 'documentExists' but accepts 'DocumentExistsOptions' for the
+-- URI-level parameters (@stored_fields@, @preference@, @realtime@,
+-- @refresh@, @routing@, @version@, @version_type@). See
+-- 'Requests.documentExistsWith' for the wire-level details.
+documentExistsWith ::
+  (MonadBH m) =>
+  DocumentExistsOptions ->
+  IndexName ->
+  DocId ->
+  m Bool
+documentExistsWith opts indexName docId =
+  performBHRequest $ Requests.documentExistsWith opts indexName docId
+
 -- | 'documentSourceExists' checks whether @_source@ is present for the
 -- given document, hitting @HEAD \/{index}\\/_doc\\/{id}\\/_source@.
 -- Returns 'False' on any non-2xx status (including 404); see
@@ -2383,6 +2402,20 @@ documentExists indexName docId = performBHRequest $ Requests.documentExists inde
 documentSourceExists :: (MonadBH m) => IndexName -> DocId -> m Bool
 documentSourceExists indexName docId =
   performBHRequest $ Requests.documentSourceExists indexName docId
+
+-- | Like 'documentSourceExists' but accepts
+-- 'DocumentSourceExistsOptions' for the URI-level parameters
+-- (@preference@, @realtime@, @refresh@, @routing@, @version@,
+-- @version_type@). See 'Requests.documentSourceExistsWith' for the
+-- wire-level details.
+documentSourceExistsWith ::
+  (MonadBH m) =>
+  DocumentSourceExistsOptions ->
+  IndexName ->
+  DocId ->
+  m Bool
+documentSourceExistsWith opts indexName docId =
+  performBHRequest $ Requests.documentSourceExistsWith opts indexName docId
 
 -- | 'searchAll', given a 'Search', will perform that search against all indexes
 --  on an Elasticsearch server. Try to avoid doing this if it can be helped.

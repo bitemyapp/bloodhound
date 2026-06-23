@@ -186,7 +186,9 @@ module Database.Bloodhound.Common.Requests
     getMultiTermVectors,
     getMultiTermVectorsByIndex,
     documentExists,
+    documentExistsWith,
     documentSourceExists,
+    documentSourceExistsWith,
     deleteDocument,
     deleteDocumentWith,
     deleteByQuery,
@@ -195,6 +197,8 @@ module Database.Bloodhound.Common.Requests
     getDocumentOptionsParams,
     getDocumentSourceOptionsParams,
     deleteDocumentOptionsParams,
+    documentExistsOptionsParams,
+    documentSourceExistsParams,
     byQueryOptionsParams,
     IndexedDocument (..),
     DeletedDocuments (..),
@@ -3947,8 +3951,21 @@ getMultiTermVectorsByIndex indexName docIds =
     body = MultiTermVectors (map mkMultiTermVectorsDoc docIds)
 
 documentExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
-documentExists indexName (DocId docId) =
-  doesExist [unIndexName indexName, "_doc", docId]
+documentExists = documentExistsWith defaultDocumentExistsOptions
+
+-- | Like 'documentExists' but accepts 'DocumentExistsOptions' carrying
+-- the URI-level parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get-api-query-params>
+-- (@stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
+-- @version@, @version_type@). 'defaultDocumentExistsOptions' makes
+-- this byte-for-byte equivalent to 'documentExists'.
+documentExistsWith ::
+  DocumentExistsOptions ->
+  IndexName ->
+  DocId ->
+  BHRequest StatusDependant Bool
+documentExistsWith opts indexName (DocId docId) =
+  doesExist ([unIndexName indexName, "_doc", docId] `withQueries` documentExistsOptionsParams opts)
 
 -- | 'documentSourceExists' checks whether the @_source@ field is
 -- present for a document, hitting
@@ -3965,8 +3982,25 @@ documentExists indexName (DocId docId) =
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api>,
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/get-documents/>)
 documentSourceExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
-documentSourceExists indexName (DocId docId) =
-  doesExist [unIndexName indexName, "_doc", docId, "_source"]
+documentSourceExists = documentSourceExistsWith defaultDocumentSourceExistsOptions
+
+-- | Like 'documentSourceExists' but accepts
+-- 'DocumentSourceExistsOptions' carrying the URI-level parameters
+-- documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>
+-- (@preference@, @realtime@, @refresh@, @routing@, @version@,
+-- @version_type@). Note that @stored_fields@ is not honoured by the
+-- source endpoint and is therefore absent from this record; use
+-- 'documentExistsWith' for the full parameter set.
+-- 'defaultDocumentSourceExistsOptions' makes this byte-for-byte
+-- equivalent to 'documentSourceExists'.
+documentSourceExistsWith ::
+  DocumentSourceExistsOptions ->
+  IndexName ->
+  DocId ->
+  BHRequest StatusDependant Bool
+documentSourceExistsWith opts indexName (DocId docId) =
+  doesExist ([unIndexName indexName, "_doc", docId, "_source"] `withQueries` documentSourceExistsParams opts)
 
 -- | Backward-compatible alias for @'dispatchSearchWith' 'defaultSearchOptions'@.
 -- Kept around so pre-existing callers (and the scroll helpers below) don't

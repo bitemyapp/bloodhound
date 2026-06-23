@@ -315,6 +315,155 @@ spec = do
             ("wait_for_active_shards", Just "all")
           ]
 
+  describe "DocumentExistsOptions URI param rendering" $ do
+    it "defaultDocumentExistsOptions emits no params" $
+      documentExistsOptionsParams defaultDocumentExistsOptions
+        `shouldBe` []
+
+    it "stored_fields renders verbatim" $ do
+      let opts = defaultDocumentExistsOptions {deoStoredFields = Just "user,location"}
+      documentExistsOptionsParams opts
+        `shouldBe` [("stored_fields", Just "user,location")]
+
+    it "preference renders verbatim" $ do
+      let opts = defaultDocumentExistsOptions {deoPreference = Just "_local"}
+      documentExistsOptionsParams opts
+        `shouldBe` [("preference", Just "_local")]
+
+    describe "realtime" $ do
+      it "Just True renders as realtime=true" $ do
+        let opts = defaultDocumentExistsOptions {deoRealtime = Just True}
+        documentExistsOptionsParams opts `shouldBe` [("realtime", boolTrue)]
+      it "Just False renders as realtime=false" $ do
+        let opts = defaultDocumentExistsOptions {deoRealtime = Just False}
+        documentExistsOptionsParams opts `shouldBe` [("realtime", boolFalse)]
+
+    describe "refresh" $ do
+      it "Just True renders as refresh=true" $ do
+        let opts = defaultDocumentExistsOptions {deoRefresh = Just True}
+        documentExistsOptionsParams opts `shouldBe` [("refresh", boolTrue)]
+      it "Just False renders as refresh=false" $ do
+        let opts = defaultDocumentExistsOptions {deoRefresh = Just False}
+        documentExistsOptionsParams opts `shouldBe` [("refresh", boolFalse)]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultDocumentExistsOptions {deoRouting = Just "user-42"}
+      documentExistsOptionsParams opts `shouldBe` [("routing", Just "user-42")]
+
+    it "version renders the Word64 as a decimal string" $ do
+      let opts = defaultDocumentExistsOptions {deoVersion = Just 7}
+      documentExistsOptionsParams opts `shouldBe` [("version", Just "7")]
+
+    describe "version_type" $ do
+      it "renders internal" $ do
+        let opts = defaultDocumentExistsOptions {deoVersionType = Just VersionTypeInternal}
+        documentExistsOptionsParams opts
+          `shouldBe` [("version_type", Just "internal")]
+      it "renders external" $ do
+        let opts = defaultDocumentExistsOptions {deoVersionType = Just VersionTypeExternal}
+        documentExistsOptionsParams opts
+          `shouldBe` [("version_type", Just "external")]
+      it "renders external_gte" $ do
+        let opts = defaultDocumentExistsOptions {deoVersionType = Just VersionTypeExternalGTE}
+        documentExistsOptionsParams opts
+          `shouldBe` [("version_type", Just "external_gte")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultDocumentExistsOptions
+              { deoStoredFields = Just "s",
+                deoPreference = Just "_local",
+                deoRealtime = Just True,
+                deoRefresh = Just False,
+                deoRouting = Just "r",
+                deoVersion = Just 9,
+                deoVersionType = Just VersionTypeExternal
+              }
+      let rendered = documentExistsOptionsParams opts
+      length rendered `shouldBe` 7
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("preference", Just "_local"),
+            ("realtime", Just "true"),
+            ("refresh", Just "false"),
+            ("routing", Just "r"),
+            ("stored_fields", Just "s"),
+            ("version", Just "9"),
+            ("version_type", Just "external")
+          ]
+
+  describe "DocumentSourceExistsOptions URI param rendering" $ do
+    it "defaultDocumentSourceExistsOptions emits no params" $
+      documentSourceExistsParams defaultDocumentSourceExistsOptions
+        `shouldBe` []
+
+    it "preference renders verbatim" $ do
+      let opts = defaultDocumentSourceExistsOptions {dseoPreference = Just "_local"}
+      documentSourceExistsParams opts
+        `shouldBe` [("preference", Just "_local")]
+
+    describe "realtime" $ do
+      it "Just True renders as realtime=true" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoRealtime = Just True}
+        documentSourceExistsParams opts `shouldBe` [("realtime", boolTrue)]
+      it "Just False renders as realtime=false" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoRealtime = Just False}
+        documentSourceExistsParams opts `shouldBe` [("realtime", boolFalse)]
+
+    describe "refresh" $ do
+      it "Just True renders as refresh=true" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoRefresh = Just True}
+        documentSourceExistsParams opts `shouldBe` [("refresh", boolTrue)]
+      it "Just False renders as refresh=false" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoRefresh = Just False}
+        documentSourceExistsParams opts `shouldBe` [("refresh", boolFalse)]
+
+    it "routing renders verbatim" $ do
+      let opts = defaultDocumentSourceExistsOptions {dseoRouting = Just "user-42"}
+      documentSourceExistsParams opts `shouldBe` [("routing", Just "user-42")]
+
+    it "version renders the Word64 as a decimal string" $ do
+      let opts = defaultDocumentSourceExistsOptions {dseoVersion = Just 7}
+      documentSourceExistsParams opts `shouldBe` [("version", Just "7")]
+
+    describe "version_type" $ do
+      it "renders internal" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeInternal}
+        documentSourceExistsParams opts
+          `shouldBe` [("version_type", Just "internal")]
+      it "renders external_gt" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeExternalGT}
+        documentSourceExistsParams opts
+          `shouldBe` [("version_type", Just "external_gt")]
+      it "renders external_gte" $ do
+        let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeExternalGTE}
+        documentSourceExistsParams opts
+          `shouldBe` [("version_type", Just "external_gte")]
+
+    it "renders every field together when all are populated" $ do
+      let opts =
+            defaultDocumentSourceExistsOptions
+              { dseoPreference = Just "_local",
+                dseoRealtime = Just True,
+                dseoRefresh = Just False,
+                dseoRouting = Just "r",
+                dseoVersion = Just 9,
+                dseoVersionType = Just VersionTypeExternal
+              }
+      let rendered = documentSourceExistsParams opts
+      length rendered `shouldBe` 6
+      rendered `shouldSatisfy` all (isJust . snd)
+      normalize rendered
+        `shouldBe` sort
+          [ ("preference", Just "_local"),
+            ("realtime", Just "true"),
+            ("refresh", Just "false"),
+            ("routing", Just "r"),
+            ("version", Just "9"),
+            ("version_type", Just "external")
+          ]
+
   describe "ByQueryOptions URI param rendering" $ do
     it "defaultByQueryOptions emits no params" $
       byQueryOptionsParams defaultByQueryOptions

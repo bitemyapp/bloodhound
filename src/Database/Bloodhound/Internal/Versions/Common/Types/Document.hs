@@ -11,10 +11,20 @@
 --     URI parameters (@_source@, @_source_includes@\/@_source_excludes@,
 --     @stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
 --     @version@, @version_type@).
+--   * 'GetDocumentSourceOptions' — the @GET \/{index}\/_doc\/{id}\/_source@
+--     URI parameters (a subset of 'GetDocumentOptions' that drops
+--     @stored_fields@ and the @_source@ toggle).
 --   * 'DeleteDocumentOptions' — the @DELETE \/{index}\/_doc\/{id}@
 --     URI parameters (@wait_for_active_shards@, @refresh@, @routing@,
 --     @timeout@, @version@, @version_type@, @if_seq_no@,
 --     @if_primary_term@).
+--   * 'DocumentExistsOptions' — the @HEAD \/{index}\/_doc\/{id}@
+--     existence-check URI parameters (@stored_fields@, @preference@,
+--     @realtime@, @refresh@, @routing@, @version@, @version_type@).
+--   * 'DocumentSourceExistsOptions' — the
+--     @HEAD \/{index}\/_doc\/{id}\/_source@ existence-check URI
+--     parameters (a subset of 'DocumentExistsOptions' that drops
+--     @stored_fields@).
 --   * 'ByQueryOptions' — the shared URI parameters of
 --     @POST \/{index}\/_update_by_query@ and
 --     @POST \/{index}\/_delete_by_query@ (@conflicts@,
@@ -26,7 +36,7 @@
 --     (@{\"doc\": …}@) or a script-driven update
 --     (@{\"script\": …, \"upsert\": …, \"scripted_upsert\": …}@).
 --
--- All four records follow the same convention established by
+-- All six options records follow the same convention established by
 -- "Database.Bloodhound.Internal.Versions.Common.Types.Bulk" and
 -- "Database.Bloodhound.Internal.Versions.Common.Types.Search": every
 -- field is 'Maybe', the @default…@ value leaves every field @Nothing@
@@ -48,6 +58,16 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     DeleteDocumentOptions (..),
     defaultDeleteDocumentOptions,
     deleteDocumentOptionsParams,
+
+    -- * DocumentExists options
+    DocumentExistsOptions (..),
+    defaultDocumentExistsOptions,
+    documentExistsOptionsParams,
+
+    -- * DocumentSourceExists options
+    DocumentSourceExistsOptions (..),
+    defaultDocumentSourceExistsOptions,
+    documentSourceExistsParams,
 
     -- * ByQuery options
     ByQueryOptions (..),
@@ -90,6 +110,19 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Document
     ddoVersionTypeLens,
     ddoIfSeqNoLens,
     ddoIfPrimaryTermLens,
+    deoStoredFieldsLens,
+    deoPreferenceLens,
+    deoRealtimeLens,
+    deoRefreshLens,
+    deoRoutingLens,
+    deoVersionLens,
+    deoVersionTypeLens,
+    dseoPreferenceLens,
+    dseoRealtimeLens,
+    dseoRefreshLens,
+    dseoRoutingLens,
+    dseoVersionLens,
+    dseoVersionTypeLens,
     bqoConflictsLens,
     bqoWaitForCompletionLens,
     bqoRefreshLens,
@@ -365,6 +398,141 @@ deleteDocumentOptionsParams DeleteDocumentOptions {..} =
       ("if_primary_term",) . Just . showText <$> ddoIfPrimaryTerm
     ]
 
+-- | URI parameters of the @HEAD \/{index}\/_doc\/{id}@ existence
+-- check. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get-api-query-params>.
+--
+-- This is the HEAD counterpart of 'GetDocumentOptions' restricted to
+-- the parameters that influence shard selection / freshness / OCC on
+-- a request that carries no body: the @_source@\/@_source_includes@\/
+-- @_source_excludes@ toggles are meaningless (a HEAD returns no body),
+-- but @stored_fields@ is still a documented parameter and is kept
+-- here for API-surface completeness. @refresh@ uses the read-side
+-- 'Bool' form (pre-check, like 'GetDocumentOptions'\'s 'gdoRefresh')
+-- rather than the write-side 'RefreshPolicy'.
+data DocumentExistsOptions = DocumentExistsOptions
+  { -- | @stored_fields@ — documented for the HEAD API though it has
+    -- no body to populate; kept for completeness. Comma-separated list
+    -- of stored fields.
+    deoStoredFields :: Maybe Text,
+    -- | @preference@ — shard/route preference, e.g. @"_local"@.
+    deoPreference :: Maybe Text,
+    -- | @realtime@ — when @Just False@, perform the existence check
+    -- against the index rather than the translog (realtime). Defaults
+    -- to @true@.
+    deoRealtime :: Maybe Bool,
+    -- | @refresh@ — when @Just True@, refresh the relevant shard
+    -- before the check so the HEAD sees the effect of the most recent
+    -- indexed document.
+    deoRefresh :: Maybe Bool,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    deoRouting :: Maybe Text,
+    -- | @version@ — report existence only if the document's current
+    -- version matches. Typically combined with
+    -- 'deoVersionType' = external.
+    deoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'deoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    deoVersionType :: Maybe VersionType
+  }
+  deriving stock (Eq, Show)
+
+-- | 'DocumentExistsOptions' with every field @Nothing@. Emits an
+-- empty query string, preserving the wire behaviour of the legacy
+-- parameterless
+-- 'Database.Bloodhound.Common.Requests.documentExists'.
+defaultDocumentExistsOptions :: DocumentExistsOptions
+defaultDocumentExistsOptions =
+  DocumentExistsOptions
+    { deoStoredFields = Nothing,
+      deoPreference = Nothing,
+      deoRealtime = Nothing,
+      deoRefresh = Nothing,
+      deoRouting = Nothing,
+      deoVersion = Nothing,
+      deoVersionType = Nothing
+    }
+
+-- | Render a 'DocumentExistsOptions' record as a @key=value@ list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'.
+-- @Nothing@ fields are omitted; the order of the list is stable but
+-- unspecified.
+documentExistsOptionsParams :: DocumentExistsOptions -> [(Text, Maybe Text)]
+documentExistsOptionsParams DocumentExistsOptions {..} =
+  catMaybes
+    [ ("stored_fields",) . Just <$> deoStoredFields,
+      ("preference",) . Just <$> deoPreference,
+      ("realtime",) . Just . boolText <$> deoRealtime,
+      ("refresh",) . Just . boolText <$> deoRefresh,
+      ("routing",) . Just <$> deoRouting,
+      ("version",) . Just . showText <$> deoVersion,
+      ("version_type",) . Just . renderVersionType <$> deoVersionType
+    ]
+
+-- | URI parameters of the @HEAD \/{index}\/_doc\/{id}\/_source@
+-- existence check. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>.
+--
+-- This is the HEAD counterpart of 'GetDocumentSourceOptions': a
+-- strict subset of 'DocumentExistsOptions' that drops @stored_fields@
+-- (the source API does not honour it). The @_source@ toggle is
+-- meaningless for a source-only endpoint and is also absent.
+data DocumentSourceExistsOptions = DocumentSourceExistsOptions
+  { -- | @preference@ — shard/route preference, e.g. @"_local"@.
+    dseoPreference :: Maybe Text,
+    -- | @realtime@ — when @Just False@, perform the existence check
+    -- against the index rather than the translog (realtime). Defaults
+    -- to @true@.
+    dseoRealtime :: Maybe Bool,
+    -- | @refresh@ — when @Just True@, refresh the relevant shard
+    -- before the check so the HEAD sees the effect of the most recent
+    -- indexed document.
+    dseoRefresh :: Maybe Bool,
+    -- | @routing@ — target shard routing value. Must match the value
+    -- used at index time for routed documents.
+    dseoRouting :: Maybe Text,
+    -- | @version@ — report existence only if the document's current
+    -- version matches. Typically combined with
+    -- 'dseoVersionType' = external.
+    dseoVersion :: Maybe Word64,
+    -- | @version_type@ — how to interpret 'dseoVersion'. See the
+    -- 'VersionType' renderer for the accepted values.
+    dseoVersionType :: Maybe VersionType
+  }
+  deriving stock (Eq, Show)
+
+-- | 'DocumentSourceExistsOptions' with every field @Nothing@. Emits
+-- an empty query string, preserving the wire behaviour of the legacy
+-- parameterless
+-- 'Database.Bloodhound.Common.Requests.documentSourceExists'.
+defaultDocumentSourceExistsOptions :: DocumentSourceExistsOptions
+defaultDocumentSourceExistsOptions =
+  DocumentSourceExistsOptions
+    { dseoPreference = Nothing,
+      dseoRealtime = Nothing,
+      dseoRefresh = Nothing,
+      dseoRouting = Nothing,
+      dseoVersion = Nothing,
+      dseoVersionType = Nothing
+    }
+
+-- | Render a 'DocumentSourceExistsOptions' record as a @key=value@
+-- list for
+-- 'Database.Bloodhound.Internal.Client.BHRequest.withQueries'.
+-- @Nothing@ fields are omitted; the order of the list is stable but
+-- unspecified.
+documentSourceExistsParams :: DocumentSourceExistsOptions -> [(Text, Maybe Text)]
+documentSourceExistsParams DocumentSourceExistsOptions {..} =
+  catMaybes
+    [ ("preference",) . Just <$> dseoPreference,
+      ("realtime",) . Just . boolText <$> dseoRealtime,
+      ("refresh",) . Just . boolText <$> dseoRefresh,
+      ("routing",) . Just <$> dseoRouting,
+      ("version",) . Just . showText <$> dseoVersion,
+      ("version_type",) . Just . renderVersionType <$> dseoVersionType
+    ]
+
 -- | How the @update_by_query@ \/ @delete_by_query@ @conflicts@ URI
 -- parameter should behave when a version conflict occurs. See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-query-params>.
@@ -623,6 +791,49 @@ ddoIfSeqNoLens = lens ddoIfSeqNo (\x y -> x {ddoIfSeqNo = y})
 
 ddoIfPrimaryTermLens :: Lens' DeleteDocumentOptions (Maybe Word64)
 ddoIfPrimaryTermLens = lens ddoIfPrimaryTerm (\x y -> x {ddoIfPrimaryTerm = y})
+
+-- Lenses for DocumentExistsOptions
+
+deoStoredFieldsLens :: Lens' DocumentExistsOptions (Maybe Text)
+deoStoredFieldsLens = lens deoStoredFields (\x y -> x {deoStoredFields = y})
+
+deoPreferenceLens :: Lens' DocumentExistsOptions (Maybe Text)
+deoPreferenceLens = lens deoPreference (\x y -> x {deoPreference = y})
+
+deoRealtimeLens :: Lens' DocumentExistsOptions (Maybe Bool)
+deoRealtimeLens = lens deoRealtime (\x y -> x {deoRealtime = y})
+
+deoRefreshLens :: Lens' DocumentExistsOptions (Maybe Bool)
+deoRefreshLens = lens deoRefresh (\x y -> x {deoRefresh = y})
+
+deoRoutingLens :: Lens' DocumentExistsOptions (Maybe Text)
+deoRoutingLens = lens deoRouting (\x y -> x {deoRouting = y})
+
+deoVersionLens :: Lens' DocumentExistsOptions (Maybe Word64)
+deoVersionLens = lens deoVersion (\x y -> x {deoVersion = y})
+
+deoVersionTypeLens :: Lens' DocumentExistsOptions (Maybe VersionType)
+deoVersionTypeLens = lens deoVersionType (\x y -> x {deoVersionType = y})
+
+-- Lenses for DocumentSourceExistsOptions
+
+dseoPreferenceLens :: Lens' DocumentSourceExistsOptions (Maybe Text)
+dseoPreferenceLens = lens dseoPreference (\x y -> x {dseoPreference = y})
+
+dseoRealtimeLens :: Lens' DocumentSourceExistsOptions (Maybe Bool)
+dseoRealtimeLens = lens dseoRealtime (\x y -> x {dseoRealtime = y})
+
+dseoRefreshLens :: Lens' DocumentSourceExistsOptions (Maybe Bool)
+dseoRefreshLens = lens dseoRefresh (\x y -> x {dseoRefresh = y})
+
+dseoRoutingLens :: Lens' DocumentSourceExistsOptions (Maybe Text)
+dseoRoutingLens = lens dseoRouting (\x y -> x {dseoRouting = y})
+
+dseoVersionLens :: Lens' DocumentSourceExistsOptions (Maybe Word64)
+dseoVersionLens = lens dseoVersion (\x y -> x {dseoVersion = y})
+
+dseoVersionTypeLens :: Lens' DocumentSourceExistsOptions (Maybe VersionType)
+dseoVersionTypeLens = lens dseoVersionType (\x y -> x {dseoVersionType = y})
 
 -- Lenses for ByQueryOptions
 
