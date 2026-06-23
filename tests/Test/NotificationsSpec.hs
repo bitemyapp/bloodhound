@@ -576,6 +576,50 @@ spec = describe "Notifications plugin" $ do
       decode "{}" `shouldBe` (Nothing :: Maybe CreateNotificationConfigResponse)
 
   -- =======================================================================
+  -- UpdateNotificationConfigRequest (PUT /_plugins/_notifications/configs/{id})
+  -- =======================================================================
+  describe "UpdateNotificationConfigRequest JSON" $ do
+    let slackConfig =
+          NotificationConfig
+            { notificationConfigName = "Sample Slack Channel",
+              notificationConfigDescription = Just "desc",
+              notificationConfigIsEnabled = Just True,
+              notificationConfigTransport =
+                NotificationTransportSlack (SlackTransport "https://x")
+            }
+
+    it "round-trips a wrapped config" $ do
+      let req = UpdateNotificationConfigRequest slackConfig
+      (decode . encode) req `shouldBe` Just req
+
+    it "encodes only the config key (no top-level config_id)" $ do
+      let req = UpdateNotificationConfigRequest slackConfig
+          bs = LBS.toStrict (encode req)
+      -- The update body identity is the URL path, not a body field;
+      -- a buggy encoder that emitted config_id would mislead callers
+      -- into thinking the update is idempotent on the body alone.
+      BS.isInfixOf "\"config\":" bs `shouldBe` True
+      BS.isInfixOf "\"config_id\"" bs `shouldBe` False
+
+    it "decodes the documented PUT body verbatim" $ do
+      let body =
+            "{\
+            \  \"config\": {\
+            \    \"name\": \"Slack Channel\",\
+            \    \"description\": \"This is an updated channel configuration\",\
+            \    \"config_type\": \"slack\",\
+            \    \"is_enabled\": true,\
+            \    \"slack\": {\"url\": \"https://hooks.slack.com/sample-url\"}\
+            \  }\
+            \}"
+          Just (decoded :: UpdateNotificationConfigRequest) = decode body
+      notificationConfigName (updateNotificationConfigRequestConfig decoded)
+        `shouldBe` "Slack Channel"
+
+    it "fails when the config key is absent" $
+      decode "{}" `shouldBe` (Nothing :: Maybe UpdateNotificationConfigRequest)
+
+  -- =======================================================================
   -- Endpoint shape
   -- =======================================================================
   describe "createNotificationConfig endpoint shape (OpenSearch 3)" $ do
@@ -1123,6 +1167,392 @@ spec = describe "Notifications plugin" $ do
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
 
   -- =======================================================================
+  -- NotificationFeaturesResponse (GET /_plugins/_notifications/features)
+  -- =======================================================================
+  describe "NotificationFeaturesResponse JSON" $ do
+    it "decodes the documented features body verbatim" $ do
+      let body =
+            "{\
+            \  \"allowed_config_type_list\": [\
+            \    \"slack\",\
+            \    \"chime\",\
+            \    \"webhook\",\
+            \    \"email\",\
+            \    \"sns\",\
+            \    \"ses_account\",\
+            \    \"smtp_account\",\
+            \    \"email_group\"\
+            \  ],\
+            \  \"plugin_features\": {\
+            \    \"tooltip_support\": \"true\"\
+            \  }\
+            \}"
+          Just (decoded :: NotificationFeaturesResponse) = decode body
+      notificationFeaturesResponseAllowedConfigTypeList decoded
+        `shouldBe` [ NotificationConfigTypeSlack,
+                     NotificationConfigTypeChime,
+                     NotificationConfigTypeWebhook,
+                     NotificationConfigTypeEmail,
+                     NotificationConfigTypeSns,
+                     NotificationConfigTypeSesAccount,
+                     NotificationConfigTypeSmtpAccount,
+                     NotificationConfigTypeEmailGroup
+                   ]
+      notificationFeaturesResponsePluginFeatures decoded
+        `shouldBe` Map.singleton "tooltip_support" "true"
+
+    it "decodes when plugin_features is absent (defensive .!=)" $ do
+      -- The docs always show plugin_features, but the server may omit
+      -- it on a stripped-down build; we decode such a body to the empty
+      -- map rather than parse-failing.
+      let body =
+            "{\"allowed_config_type_list\": [\"slack\"]}"
+          Just (decoded :: NotificationFeaturesResponse) = decode body
+      notificationFeaturesResponsePluginFeatures decoded `shouldBe` Map.empty
+
+    it "fails when allowed_config_type_list is absent" $
+      decode "{}" `shouldBe` (Nothing :: Maybe NotificationFeaturesResponse)
+
+    it "fails on an unknown config_type inside the list" $ do
+      -- Reuses the NotificationConfigType fail-loud policy: a future
+      -- plugin release adding a tenth config_type surfaces as a
+      -- deliberate decode error rather than a silent drop.
+      let body =
+            "{\"allowed_config_type_list\": [\"slack\", \"future_transport\"]}"
+      decode body `shouldBe` (Nothing :: Maybe NotificationFeaturesResponse)
+
+    it "round-trips through ToJSON/FromJSON" $
+      property $ \(resp :: NotificationFeaturesResponse) ->
+        (decode . encode) resp === Just resp
+
+    it "round-trips an empty allowed_config_type_list (no omitNulls stripping)" $ do
+      -- Pins the choice of `object` (not `omitNulls`) for the
+      -- ToJSON instance: a response type must round-trip every value
+      -- it can construct, including the empty list. omitNulls would
+      -- strip the empty Array, breaking the round-trip; the
+      -- QuickCheck property above does not catch this because the
+      -- Arbitrary instance uses listOf1 (non-empty), so this explicit
+      -- case closes the gap.
+      let resp =
+            NotificationFeaturesResponse
+              { notificationFeaturesResponseAllowedConfigTypeList = [],
+                notificationFeaturesResponsePluginFeatures = Map.empty
+              }
+      (decode . encode) resp `shouldBe` Just resp
+
+  -- =======================================================================
+  -- TestNotificationResponse + sub-types
+  -- (GET /_plugins/_notifications/feature/test/{config_id})
+  -- =======================================================================
+  describe "TestNotificationDeliveryStatus JSON" $ do
+    it "round-trips the documented shape" $ do
+      let s = TestNotificationDeliveryStatus "200" "<html>ok</html>"
+      (decode . encode) s `shouldBe` Just s
+    it "requires status_code and status_text" $
+      decode "{\"status_code\":\"200\"}"
+        `shouldBe` (Nothing :: Maybe TestNotificationDeliveryStatus)
+
+  describe "TestNotificationStatus JSON" $ do
+    it "decodes a slack status entry verbatim" $ do
+      let body =
+            "{\
+            \  \"config_id\": \"abc\",\
+            \  \"config_type\": \"slack\",\
+            \  \"config_name\": \"sample-id\",\
+            \  \"email_recipient_status\": [],\
+            \  \"delivery_status\": {\
+            \    \"status_code\": \"200\",\
+            \    \"status_text\": \"delivered\"\
+            \  }\
+            \}"
+          Just (decoded :: TestNotificationStatus) = decode body
+      testNotificationStatusConfigId decoded `shouldBe` "abc"
+      testNotificationStatusConfigType decoded `shouldBe` NotificationConfigTypeSlack
+      testNotificationStatusConfigName decoded `shouldBe` "sample-id"
+      testNotificationStatusEmailRecipientStatus decoded `shouldBe` []
+      testNotificationDeliveryStatusCode (testNotificationStatusDeliveryStatus decoded)
+        `shouldBe` "200"
+
+    it "decodes when email_recipient_status is absent (defensive .!=)" $ do
+      -- The docs only show email_recipient_status as the empty list;
+      -- a non-email channel (slack/chime/...) has no recipients and
+      -- the server may omit the field entirely.
+      let body =
+            "{\
+            \  \"config_id\": \"x\",\
+            \  \"config_type\": \"chime\",\
+            \  \"config_name\": \"n\",\
+            \  \"delivery_status\": {\"status_code\": \"200\", \"status_text\": \"\"}\
+            \}"
+          Just (decoded :: TestNotificationStatus) = decode body
+      testNotificationStatusEmailRecipientStatus decoded `shouldBe` []
+
+    it "fails when config_type is unknown" $ do
+      let body =
+            "{\
+            \  \"config_id\": \"x\",\
+            \  \"config_type\": \"future\",\
+            \  \"config_name\": \"n\",\
+            \  \"delivery_status\": {\"status_code\": \"200\", \"status_text\": \"\"}\
+            \}"
+      decode body `shouldBe` (Nothing :: Maybe TestNotificationStatus)
+
+    it "round-trips" $
+      property $ \(s :: TestNotificationStatus) ->
+        (decode . encode) s === Just s
+
+  describe "TestNotificationEventSource JSON" $ do
+    it "decodes the documented event_source verbatim" $ do
+      let body =
+            "{\
+            \  \"title\": \"Test Message Title-0Jnlh4ABa4TCWn5C5H2G\",\
+            \  \"reference_id\": \"0Jnlh4ABa4TCWn5C5H2G\",\
+            \  \"severity\": \"info\",\
+            \  \"tags\": []\
+            \}"
+          Just (decoded :: TestNotificationEventSource) = decode body
+      testNotificationEventSourceTitle decoded `shouldBe` "Test Message Title-0Jnlh4ABa4TCWn5C5H2G"
+      testNotificationEventSourceSeverity decoded `shouldBe` "info"
+      testNotificationEventSourceTags decoded `shouldBe` []
+
+    it "decodes when tags is absent (defensive .!= [])" $ do
+      let body =
+            "{\"title\":\"t\",\"reference_id\":\"r\",\"severity\":\"info\"}"
+          Just (decoded :: TestNotificationEventSource) = decode body
+      testNotificationEventSourceTags decoded `shouldBe` []
+
+    it "round-trips" $
+      property $ \(e :: TestNotificationEventSource) ->
+        (decode . encode) e === Just e
+
+  describe "TestNotificationResponse JSON" $ do
+    it "decodes the documented send-test body verbatim" $ do
+      let body =
+            "{\
+            \  \"event_source\": {\
+            \    \"title\": \"Test Message Title-0Jnlh4ABa4TCWn5C5H2G\",\
+            \    \"reference_id\": \"0Jnlh4ABa4TCWn5C5H2G\",\
+            \    \"severity\": \"info\",\
+            \    \"tags\": []\
+            \  },\
+            \  \"status_list\": [\
+            \    {\
+            \      \"config_id\": \"0Jnlh4ABa4TCWn5C5H2G\",\
+            \      \"config_type\": \"slack\",\
+            \      \"config_name\": \"sample-id\",\
+            \      \"email_recipient_status\": [],\
+            \      \"delivery_status\": {\
+            \        \"status_code\": \"200\",\
+            \        \"status_text\": \"delivered\"\
+            \      }\
+            \    }\
+            \  ]\
+            \}"
+          Just (decoded :: TestNotificationResponse) = decode body
+      testNotificationEventSourceSeverity (testNotificationResponseEventSource decoded)
+        `shouldBe` "info"
+      length (testNotificationResponseStatusList decoded) `shouldBe` 1
+
+    it "round-trips" $
+      property $ \(r :: TestNotificationResponse) ->
+        (decode . encode) r === Just r
+
+  -- =======================================================================
+  -- getNotificationConfig endpoint shape (GET configs/{config_id})
+  -- =======================================================================
+  describe "getNotificationConfig endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_notifications/configs/{config_id}" $ do
+      let req = OS3Requests.getNotificationConfig "abc-123"
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "carries no body" $
+      bhRequestBody (OS3Requests.getNotificationConfig "x") `shouldBe` Nothing
+
+  describe "getNotificationConfig endpoint shape (OpenSearch 2)" $ do
+    it "GETs /_plugins/_notifications/configs/{config_id}" $ do
+      let req = OS2Requests.getNotificationConfig "abc-123"
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+
+  describe "getNotificationConfig cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths/methods/queries for the same id" $ do
+      let r2 = OS2Requests.getNotificationConfig "shared-id"
+          r3 = OS3Requests.getNotificationConfig "shared-id"
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
+  -- =======================================================================
+  -- updateNotificationConfig endpoint shape (PUT configs/{config_id})
+  -- =======================================================================
+  describe "updateNotificationConfig endpoint shape (OpenSearch 3)" $ do
+    let cfg =
+          NotificationConfig
+            { notificationConfigName = "n",
+              notificationConfigDescription = Nothing,
+              notificationConfigIsEnabled = Nothing,
+              notificationConfigTransport = NotificationTransportSlack (SlackTransport "u")
+            }
+    it "PUTs to /_plugins/_notifications/configs/{config_id}" $ do
+      let req = OS3Requests.updateNotificationConfig "abc-123" cfg
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "wraps the config under the \"config\" key (not flat like create)" $ do
+      let req = OS3Requests.updateNotificationConfig "id" cfg
+          body = maybe (error "updateNotificationConfig must carry a body") id (bhRequestBody req)
+          bs = LBS.toStrict body
+      BS.isInfixOf "\"config\":" bs `shouldBe` True
+      -- A create-shaped body would carry a top-level config_id; the
+      -- update endpoint must NOT (identity is the URL path segment).
+      BS.isInfixOf "\"config_id\"" bs `shouldBe` False
+    it "attaches a non-empty body" $
+      bhRequestBody (OS3Requests.updateNotificationConfig "x" cfg) `shouldSatisfy` isJust
+
+  describe "updateNotificationConfig endpoint shape (OpenSearch 2)" $ do
+    it "PUTs to /_plugins/_notifications/configs/{config_id}" $ do
+      let cfg =
+            OS2Types.NotificationConfig
+              { OS2Types.notificationConfigName = "n",
+                OS2Types.notificationConfigDescription = Nothing,
+                OS2Types.notificationConfigIsEnabled = Nothing,
+                OS2Types.notificationConfigTransport =
+                  OS2Types.NotificationTransportSlack (OS2Types.SlackTransport "u")
+              }
+          req = OS2Requests.updateNotificationConfig "abc-123" cfg
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs", "abc-123"]
+
+  describe "updateNotificationConfig cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths/methods/bodies for the same id+config" $ do
+      let mkOS2 =
+            OS2Types.NotificationConfig
+              { OS2Types.notificationConfigName = "n",
+                OS2Types.notificationConfigDescription = Nothing,
+                OS2Types.notificationConfigIsEnabled = Nothing,
+                OS2Types.notificationConfigTransport =
+                  OS2Types.NotificationTransportSlack (OS2Types.SlackTransport "u")
+              }
+          mkOS3 =
+            NotificationConfig
+              { notificationConfigName = "n",
+                notificationConfigDescription = Nothing,
+                notificationConfigIsEnabled = Nothing,
+                notificationConfigTransport = NotificationTransportSlack (SlackTransport "u")
+              }
+          r2 = OS2Requests.updateNotificationConfig "id" mkOS2
+          r3 = OS3Requests.updateNotificationConfig "id" mkOS3
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+      let bodies =
+            catMaybes
+              [ bhRequestBody r2,
+                bhRequestBody r3
+              ]
+      length bodies `shouldBe` 2
+      length (L.nub (L.map LBS.toStrict bodies)) `shouldBe` 1
+
+  -- =======================================================================
+  -- deleteNotificationConfigs endpoint shape
+  -- (DELETE configs/?config_id_list=id1,id2,...)
+  -- =======================================================================
+  describe "deleteNotificationConfigs endpoint shape (OpenSearch 3)" $ do
+    it "DELETEs /_plugins/_notifications/configs with a config_id_list query" $ do
+      let req = OS3Requests.deleteNotificationConfigs ("a" :| ["b", "c"])
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("config_id_list", Just "a,b,c")]
+    it "serializes a single-id NonEmpty without trailing comma" $ do
+      let req = OS3Requests.deleteNotificationConfigs ("only" :| [])
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("config_id_list", Just "only")]
+    it "carries no body" $
+      bhRequestBody (OS3Requests.deleteNotificationConfigs ("a" :| [])) `shouldBe` Nothing
+
+  describe "deleteNotificationConfigs endpoint shape (OpenSearch 2)" $ do
+    it "DELETEs /_plugins/_notifications/configs with a config_id_list query" $ do
+      let req = OS2Requests.deleteNotificationConfigs ("a" :| ["b"])
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "configs"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("config_id_list", Just "a,b")]
+
+  describe "deleteNotificationConfigs cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths/methods/queries for the same id list" $ do
+      let ids = "x" :| ["y", "z"]
+          r2 = OS2Requests.deleteNotificationConfigs ids
+          r3 = OS3Requests.deleteNotificationConfigs ids
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
+  -- =======================================================================
+  -- getNotificationFeatures endpoint shape
+  -- (GET /_plugins/_notifications/features)
+  -- =======================================================================
+  describe "getNotificationFeatures endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_notifications/features with no query" $ do
+      let req = OS3Requests.getNotificationFeatures
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "features"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "carries no body" $
+      bhRequestBody OS3Requests.getNotificationFeatures `shouldBe` Nothing
+
+  describe "getNotificationFeatures endpoint shape (OpenSearch 2)" $ do
+    it "GETs /_plugins/_notifications/features with no query" $ do
+      let req = OS2Requests.getNotificationFeatures
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "features"]
+
+  describe "getNotificationFeatures cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths/methods/queries" $ do
+      let r2 = OS2Requests.getNotificationFeatures
+          r3 = OS3Requests.getNotificationFeatures
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
+  -- =======================================================================
+  -- sendTestNotification endpoint shape
+  -- (GET /_plugins/_notifications/feature/test/{config_id})
+  -- =======================================================================
+  describe "sendTestNotification endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_notifications/feature/test/{config_id}" $ do
+      let req = OS3Requests.sendTestNotification "abc-123"
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "feature", "test", "abc-123"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "carries no body" $
+      bhRequestBody (OS3Requests.sendTestNotification "x") `shouldBe` Nothing
+
+  describe "sendTestNotification endpoint shape (OpenSearch 2)" $ do
+    it "GETs /_plugins/_notifications/feature/test/{config_id}" $ do
+      let req = OS2Requests.sendTestNotification "abc-123"
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_notifications", "feature", "test", "abc-123"]
+
+  describe "sendTestNotification cross-backend parity (OS2 vs OS3)" $ do
+    it "emits identical paths/methods/queries for the same id" $ do
+      let r2 = OS2Requests.sendTestNotification "shared-id"
+          r3 = OS3Requests.sendTestNotification "shared-id"
+      getRawEndpoint (bhRequestEndpoint r2) `shouldBe` getRawEndpoint (bhRequestEndpoint r3)
+      bhRequestMethod r2 `shouldBe` bhRequestMethod r3
+      getRawEndpointQueries (bhRequestEndpoint r2) `shouldBe` getRawEndpointQueries (bhRequestEndpoint r3)
+
+  -- =======================================================================
   -- Live integration: create -> list configs -> list channels -> delete
   -- round-trip, gated to OpenSearch 2 and 3 (the Notifications plugin
   -- shipped in OS 2.0; no OS1 twin). Each backend has its own Client
@@ -1200,6 +1630,71 @@ spec = describe "Notifications plugin" $ do
                   expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
                 Left e ->
                   expectationFailure ("getNotificationChannels failed during polling: " <> show e)
+            -- getNotificationConfig (single): the per-id GET must
+            -- surface the same entry the list-all just found.
+            getConfigResult <-
+              waitFor $
+                do
+                  resp <- OS3Client.getNotificationConfig configId
+                  pure $ case resp of
+                    Right (Just entry)
+                      | notificationConfigEntryConfigId entry == configId -> Right True
+                      | otherwise -> Right False
+                    Right Nothing -> Right False
+                    Left e -> Left e
+            liftIO $
+              case getConfigResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("getNotificationConfig did not return the config_id " <> T.unpack configId)
+                Left e ->
+                  expectationFailure ("getNotificationConfig failed: " <> show e)
+            -- updateNotificationConfig: rename, then verify the new
+            -- name round-trips through getNotificationConfig.
+            let updatedConfig =
+                  webhookConfigOS3
+                    { notificationConfigName = "bloodhound test webhook (renamed)"
+                    }
+            updateResp <- OS3Client.updateNotificationConfig configId updatedConfig
+            liftIO $
+              case updateResp of
+                Left e ->
+                  expectationFailure ("updateNotificationConfig failed: " <> show e)
+                Right _ -> pure ()
+            updatedNameResult <-
+              waitFor $
+                do
+                  resp <- OS3Client.getNotificationConfig configId
+                  pure $ case resp of
+                    Right (Just entry) ->
+                      Right (notificationConfigName (notificationConfigEntryConfig entry) == "bloodhound test webhook (renamed)")
+                    Right Nothing -> Right False
+                    Left e -> Left e
+            liftIO $
+              case updatedNameResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("updateNotificationConfig rename did not round-trip through getNotificationConfig for " <> T.unpack configId)
+                Left e ->
+                  expectationFailure ("getNotificationConfig after update failed: " <> show e)
+            -- getNotificationFeatures: capability discovery. The test
+            -- cluster accepts webhook configs (we just created one), so
+            -- NotificationConfigTypeWebhook must be in the allowed list.
+            featuresResp <- OS3Client.getNotificationFeatures
+            liftIO $
+              case featuresResp of
+                Left e ->
+                  expectationFailure ("getNotificationFeatures failed: " <> show e)
+                Right feats ->
+                  NotificationConfigTypeWebhook
+                    `elem` notificationFeaturesResponseAllowedConfigTypeList feats
+                      `shouldBe` True
+    -- sendTestNotification is deliberately NOT exercised here:
+    -- it triggers a real delivery attempt to the config's
+    -- transport (a POST to https://example.invalid/hook for
+    -- our fixture), which would fail with a DNS error and
+    -- pollute CI logs without proving anything the pure
+    -- endpoint-shape tests don't already cover.
 
     os2It <- runIO os2OnlyIT
     os2It "create -> list configs -> list channels -> delete (OpenSearch 2)" $
@@ -1246,6 +1741,69 @@ spec = describe "Notifications plugin" $ do
                   expectationFailure ("config_id " <> T.unpack configId <> " not found in getNotificationChannels after polling")
                 Left e ->
                   expectationFailure ("getNotificationChannels failed during polling: " <> show e)
+            -- getNotificationConfig (single): the per-id GET must
+            -- surface the same entry the list-all just found.
+            getConfigResult <-
+              waitFor $
+                do
+                  resp <- OS2Client.getNotificationConfig configId
+                  pure $ case resp of
+                    Right (Just entry)
+                      | OS2Types.notificationConfigEntryConfigId entry == configId -> Right True
+                      | otherwise -> Right False
+                    Right Nothing -> Right False
+                    Left e -> Left e
+            liftIO $
+              case getConfigResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("getNotificationConfig did not return the config_id " <> T.unpack configId)
+                Left e ->
+                  expectationFailure ("getNotificationConfig failed: " <> show e)
+            -- updateNotificationConfig: rename, then verify the new
+            -- name round-trips through getNotificationConfig.
+            let updatedConfig =
+                  webhookConfigOS2
+                    { OS2Types.notificationConfigName = "bloodhound test webhook (renamed)"
+                    }
+            updateResp <- OS2Client.updateNotificationConfig configId updatedConfig
+            liftIO $
+              case updateResp of
+                Left e ->
+                  expectationFailure ("updateNotificationConfig failed: " <> show e)
+                Right _ -> pure ()
+            updatedNameResult <-
+              waitFor $
+                do
+                  resp <- OS2Client.getNotificationConfig configId
+                  pure $ case resp of
+                    Right (Just entry) ->
+                      Right
+                        ( OS2Types.notificationConfigName
+                            (OS2Types.notificationConfigEntryConfig entry)
+                            == "bloodhound test webhook (renamed)"
+                        )
+                    Right Nothing -> Right False
+                    Left e -> Left e
+            liftIO $
+              case updatedNameResult of
+                Right True -> pure ()
+                Right False ->
+                  expectationFailure ("updateNotificationConfig rename did not round-trip through getNotificationConfig for " <> T.unpack configId)
+                Left e ->
+                  expectationFailure ("getNotificationConfig after update failed: " <> show e)
+            -- getNotificationFeatures: capability discovery. The test
+            -- cluster accepts webhook configs (we just created one), so
+            -- NotificationConfigTypeWebhook must be in the allowed list.
+            featuresResp <- OS2Client.getNotificationFeatures
+            liftIO $
+              case featuresResp of
+                Left e ->
+                  expectationFailure ("getNotificationFeatures failed: " <> show e)
+                Right feats ->
+                  OS2Types.NotificationConfigTypeWebhook
+                    `elem` OS2Types.notificationFeaturesResponseAllowedConfigTypeList feats
+                      `shouldBe` True
 
 -- | Poll a query at 0.5s intervals until it returns @'Right' 'True'@ or
 -- 10 attempts (5s total) elapse. Returns the last result so the caller
@@ -1302,4 +1860,93 @@ instance Arbitrary DeleteNotificationConfigResponse where
     [ DeleteNotificationConfigResponse (Map.fromList smaller)
       | smaller <- shrinkList (const []) (Map.toList m),
         not (null smaller)
+    ]
+
+-- Drives the NotificationFeaturesResponse round-trip property. The
+-- allowed_config_type_list is a non-empty subset of the 9-variant enum
+-- (the docs example lists 8; real clusters vary), so we pick a random
+-- non-empty sublist rather than a fixed one. The plugin_features map
+-- reuses the DeleteNotificationConfigResponse hand-rolled Map pattern
+-- (short ASCII keys/values keep failure output readable).
+instance Arbitrary NotificationFeaturesResponse where
+  arbitrary = do
+    types <- listOf1 arbitrary
+    feats <-
+      Map.fromList
+        <$> listOf
+          ( (,)
+              <$> (T.pack <$> listOf1 (elements ['a' .. 'z']))
+              <*> (T.pack <$> listOf1 (elements ("truefalse01" :: String)))
+          )
+    pure
+      NotificationFeaturesResponse
+        { notificationFeaturesResponseAllowedConfigTypeList = types,
+          notificationFeaturesResponsePluginFeatures = feats
+        }
+  shrink (NotificationFeaturesResponse types feats) =
+    [ NotificationFeaturesResponse types' feats
+      | types' <- shrinkList (const []) types,
+        not (null types')
+    ]
+      ++ [ NotificationFeaturesResponse types (Map.fromList smaller)
+           | smaller <- shrinkList (const []) (Map.toList feats)
+         ]
+
+-- Drives the TestNotificationDeliveryStatus round-trip property.
+-- status_code is typed as Text (the plugin emits "200" not 200); we
+-- emit short numeric-looking strings to mirror the wire shape.
+instance Arbitrary TestNotificationDeliveryStatus where
+  arbitrary =
+    TestNotificationDeliveryStatus
+      <$> (T.pack <$> listOf1 (elements ("0123456789" :: String)))
+      <*> (T.pack <$> listOf (elements ('a' : ['A' .. 'Z'] ++ "<>/= ")))
+
+-- Drives the TestNotificationStatus round-trip property. The
+-- email_recipient_status field is opaque [Value]; the docs only ever
+-- show it empty and the per-recipient object shape is under-documented,
+-- so we generate the empty list rather than hand-roll a Value generator
+-- (which would pull in quickcheck-instances for an Arbitrary Value).
+-- No @shrink@ override: the property's job is to flag a round-trip
+-- failure, and the inline Text generators (@listOf1 ...@) are simple
+-- enough that a failure surfaces clearly without counterexample
+-- minimisation. The non-empty @[Value]@ case is therefore unverified
+-- by the property — the field is typed @[Value]@ for forward
+-- compatibility but the parser's behaviour on a populated list is not
+-- exercised here.
+instance Arbitrary TestNotificationStatus where
+  arbitrary =
+    TestNotificationStatus
+      <$> (T.pack <$> listOf1 (elements ('a' : ['0' .. '9'])))
+      <*> arbitrary
+      <*> (T.pack <$> listOf1 (elements ['a' .. 'z']))
+      <*> pure []
+      <*> arbitrary
+
+-- Drives the TestNotificationEventSource round-trip property. severity
+-- is typed as Text (the plugin emits "info"/"warning"/"critical" but
+-- the enum is not fully documented); we emit short alphabetic strings.
+instance Arbitrary TestNotificationEventSource where
+  arbitrary =
+    TestNotificationEventSource
+      <$> (T.pack <$> listOf1 (elements ['a' .. 'z']))
+      <*> (T.pack <$> listOf1 (elements ('a' : ['0' .. '9'])))
+      <*> (T.pack <$> listOf1 (elements ['a' .. 'z']))
+      <*> listOf (T.pack <$> listOf1 (elements ['a' .. 'z']))
+
+-- Drives the TestNotificationResponse round-trip property. Composes
+-- the event_source and a short status_list (capped at 2 entries to
+-- keep the property fast under 100 samples + shrinks).
+instance Arbitrary TestNotificationResponse where
+  arbitrary = do
+    src <- arbitrary
+    n <- choose (0, 2)
+    statuses <- replicateM n arbitrary
+    pure
+      TestNotificationResponse
+        { testNotificationResponseEventSource = src,
+          testNotificationResponseStatusList = statuses
+        }
+  shrink (TestNotificationResponse src statuses) =
+    [ TestNotificationResponse src smaller
+      | smaller <- shrinkList (const []) statuses
     ]

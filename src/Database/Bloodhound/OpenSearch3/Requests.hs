@@ -62,10 +62,15 @@ module Database.Bloodhound.OpenSearch3.Requests
     createNotificationConfig,
     createNotificationConfigWith,
     deleteNotificationConfig,
+    deleteNotificationConfigs,
+    getNotificationConfig,
     getNotificationConfigs,
     getNotificationConfigsWith,
+    getNotificationFeatures,
     getNotificationChannels,
     getNotificationChannelsWith,
+    updateNotificationConfig,
+    sendTestNotification,
     createMonitor,
     getMonitor,
     updateMonitor,
@@ -107,6 +112,8 @@ module Database.Bloodhound.OpenSearch3.Requests
 where
 
 import Data.Aeson
+import Data.List.NonEmpty (NonEmpty, toList)
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Word (Word64)
@@ -1197,8 +1204,8 @@ createNotificationConfigWith mConfigId config =
 -- Surfaced as 'StatusDependant' so a 404 (unknown @config_id@, or the
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
--- Note: this is the single-id variant. The sibling
--- @config_id_list=id1,id2,...@ batch delete is not yet implemented.
+-- This is the single-id variant; for batch deletion use
+-- 'deleteNotificationConfigs' with the @config_id_list@ query.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
@@ -1210,6 +1217,42 @@ deleteNotificationConfig configId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_notifications", "configs", configId]
+
+-- | 'deleteNotificationConfigs' is the batch variant of
+-- 'deleteNotificationConfig': it calls
+-- @DELETE /_plugins/_notifications/configs/?config_id_list=id1,id2,...@
+-- and removes every supplied channel configuration in a single
+-- round-trip. The plugin returns the same 'DeleteNotificationConfigResponse'
+-- shape as the single-id variant, mapping each requested id to its
+-- per-id deletion status (@"OK"@ on success, a failure tag otherwise);
+-- use 'deleteResponseStatus' to inspect a specific id or
+-- 'deleteResponseAllOK' to summarise the whole batch. The batch
+-- variant is preferred when sweeping many configs: it amortises the
+-- per-request RBAC and system-index refresh cost.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @config_id@, or the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+-- An empty id list is rejected by the plugin with HTTP 400; callers
+-- who want a no-op on empty should guard the call site. The
+-- @config_id_list@ value is rendered comma-separated by the underlying
+-- 'withQueries' without URL-encoding, so config ids must not contain
+-- @,@ (which would inject extra ids) or other URL-significant
+-- characters (@&@, @=@, @\/@). The plugin emits URL-safe server-assigned
+-- identifiers (e.g. @0Jnlh4ABa4TCWn5C5H2G@), so this only bites
+-- hand-rolled ids.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+deleteNotificationConfigs ::
+  NonEmpty Text ->
+  BHRequest StatusDependant (ParsedEsResponse DeleteNotificationConfigResponse)
+deleteNotificationConfigs configIds =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_notifications", "configs"]
+        `withQueries` [("config_id_list", Just (T.intercalate "," (toList configIds)))]
 
 -- | 'getNotificationConfigs' lists every notification channel
 -- configuration via the Notifications plugin
@@ -1292,6 +1335,116 @@ getNotificationChannelsWith opts =
     endpoint =
       mkEndpoint ["_plugins", "_notifications", "channels"]
         `withQueries` notificationListOptionsParams opts
+
+-- | 'getNotificationConfig' fetches a single notification channel
+-- configuration by id via the Notifications plugin
+-- (@GET /_plugins/_notifications/configs/{config_id}@). The endpoint
+-- returns the same @start_index@ \/ @total_hits@ \/ @total_hit_relation@
+-- \/ @config_list@ envelope as the list-all 'getNotificationConfigs',
+-- with @total_hits@ clamped to @1@ and a single-element @config_list@
+-- on hit; we decode the envelope and project out the lone entry as a
+-- 'Maybe' (using 'listToMaybe') so the public type reads as a plain
+-- per-id lookup. The 'Nothing' branch surfaces when the server returns
+-- HTTP 200 with an empty @config_list@ — a genuine miss is expected to
+-- come back as HTTP 404 (surfacing as @'Left' 'EsError'@ via
+-- 'StatusDependant' before the body decode runs), but the plugin
+-- version-dependent miss encoding is not pinned by a live test, so
+-- 'Nothing' is the total fallback rather than a partial head. Callers
+-- needing the paging metadata can build the underlying request
+-- directly.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @config_id@, or the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-channel-configuration>.
+getNotificationConfig ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse (Maybe NotificationConfigEntry))
+getNotificationConfig configId =
+  fmap (fmap (listToMaybe . getNotificationConfigsResponseConfigList))
+    . withBHResponseParsedEsResponse
+    $ get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "configs", configId]
+
+-- | 'updateNotificationConfig' replaces a notification channel
+-- configuration via the Notifications plugin
+-- (@PUT /_plugins/_notifications/configs/{config_id}@). The body is
+-- the 'NotificationConfig' wrapped under the @config@ key (see
+-- 'UpdateNotificationConfigRequest'); the @config_id@ identity is the
+-- URL path segment, not a body field, so a body shaped like
+-- 'CreateNotificationConfigRequest' would be rejected server-side.
+-- The response echoes the @config_id@ as a
+-- 'CreateNotificationConfigResponse' (the same shape the create
+-- endpoint returns).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing @config_id@
+-- (or a 409 on a concurrent modification) decodes as an 'EsError'
+-- rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#update-channel-configuration>.
+updateNotificationConfig ::
+  Text ->
+  NotificationConfig ->
+  BHRequest StatusDependant (ParsedEsResponse CreateNotificationConfigResponse)
+updateNotificationConfig configId config =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "configs", configId]
+    req = UpdateNotificationConfigRequest config
+
+-- | 'getNotificationFeatures' lists the channel configuration types
+-- this cluster's Notifications plugin supports via
+-- @GET /_plugins/_notifications/features@. The result is a
+-- 'NotificationFeaturesResponse' carrying the @allowed_config_type_list@
+-- (a subset of 'NotificationConfigType') and the @plugin_features@
+-- feature-flag map. Useful for capability discovery before creating a
+-- config — e.g. gate an SNS setup on @NotificationConfigTypeSns@
+-- being present in 'notificationFeaturesResponseAllowedConfigTypeList'.
+--
+-- Surfaced as 'StatusDependant' so a 404 (plugin not installed)
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-supported-channel-configurations>.
+getNotificationFeatures ::
+  BHRequest StatusDependant (ParsedEsResponse NotificationFeaturesResponse)
+getNotificationFeatures =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "features"]
+
+-- | 'sendTestNotification' triggers a one-shot probe delivery to the
+-- channel identified by @config_id@ via the Notifications plugin
+-- (@GET /_plugins/_notifications/feature/test/{config_id}@). The
+-- plugin synthesises an 'TestNotificationEventSource' (title,
+-- reference_id, severity, tags), attempts delivery through the
+-- config's transport, and returns a 'TestNotificationResponse'
+-- carrying a per-config 'TestNotificationStatus' with the upstream
+-- delivery result (HTTP code + raw response body in
+-- 'testNotificationDeliveryStatusText'). The probe is a real
+-- delivery attempt: a Slack config POSTs to its webhook, an email
+-- config sends mail, etc. — do not call this against production
+-- channels from a loop.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (unknown @config_id@,
+-- transport misconfiguration, plugin not installed) decodes as an
+-- 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#send-test-notification>.
+sendTestNotification ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse TestNotificationResponse)
+sendTestNotification configId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_notifications", "feature", "test", configId]
 
 -- =========================================================================
 -- Alerting plugin

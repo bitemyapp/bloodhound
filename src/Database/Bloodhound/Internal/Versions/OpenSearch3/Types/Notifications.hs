@@ -20,9 +20,15 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications
     notificationListOptionsParams,
     CreateNotificationConfigRequest (..),
     CreateNotificationConfigResponse (..),
+    UpdateNotificationConfigRequest (..),
     DeleteNotificationConfigResponse (..),
     deleteResponseStatus,
     deleteResponseAllOK,
+    NotificationFeaturesResponse (..),
+    TestNotificationResponse (..),
+    TestNotificationEventSource (..),
+    TestNotificationStatus (..),
+    TestNotificationDeliveryStatus (..),
     SlackTransport (..),
     ChimeTransport (..),
     WebhookTransport (..),
@@ -516,8 +522,8 @@ instance ToJSON CreateNotificationConfigRequest where
 
 -- | Response of @POST /_plugins/_notifications/configs@. Echoes the
 -- resulting @config_id@ — either the caller-supplied value or the
--- server-generated one. (The sibling PUT update endpoint, not yet
--- implemented in this library, returns the same shape.)
+-- server-generated one. The sibling PUT update endpoint
+-- ('updateNotificationConfig') returns the same shape.
 newtype CreateNotificationConfigResponse = CreateNotificationConfigResponse
   { createNotificationConfigResponseConfigId :: Text
   }
@@ -531,13 +537,38 @@ instance ToJSON CreateNotificationConfigResponse where
   toJSON CreateNotificationConfigResponse {..} =
     object ["config_id" .= createNotificationConfigResponseConfigId]
 
--- | Response of @DELETE /_plugins/_notifications/configs/{config_id}@.
--- The plugin returns a map from each requested @config_id@ to its
--- per-id deletion status. The documented success value is @"OK"@; the
--- sibling multi-id @config_id_list@ variant (not implemented in this
--- library) can carry per-id failures, so the status values are typed
--- as 'Text' rather than a closed enum — see the module docs for the
--- precedent on not prematurely closing under-documented enums.
+-- | Request body for @PUT /_plugins/_notifications/configs/{config_id}@
+-- (the update endpoint). Unlike 'CreateNotificationConfigRequest', the
+-- update body carries no top-level @config_id@: the identity is the
+-- @config_id@ path segment of the PUT URL, and the body is just the
+-- wrapped 'NotificationConfig' under the @config@ key. Wiring this as
+-- its own type (rather than reusing 'CreateNotificationConfigRequest'
+-- with @Nothing@) prevents a caller from accidentally round-tripping
+-- a create body through the update endpoint (or vice versa).
+newtype UpdateNotificationConfigRequest = UpdateNotificationConfigRequest
+  { updateNotificationConfigRequestConfig :: NotificationConfig
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON UpdateNotificationConfigRequest where
+  parseJSON = withObject "UpdateNotificationConfigRequest" $ \v ->
+    UpdateNotificationConfigRequest <$> v .: "config"
+
+instance ToJSON UpdateNotificationConfigRequest where
+  toJSON UpdateNotificationConfigRequest {..} =
+    object
+      [ "config" .= updateNotificationConfigRequestConfig
+      ]
+
+-- | Response of @DELETE /_plugins/_notifications/configs/{config_id}@
+-- (and of the sibling batch variant
+-- @DELETE /_plugins/_notifications/configs/?config_id_list=id1,id2,...@
+-- exposed by 'deleteNotificationConfigs'). The plugin returns a map
+-- from each requested @config_id@ to its per-id deletion status. The
+-- documented success value is @"OK"@; the batch variant can carry
+-- per-id failures, so the status values are typed as 'Text' rather
+-- than a closed enum — see the module docs for the precedent on not
+-- prematurely closing under-documented enums.
 newtype DeleteNotificationConfigResponse = DeleteNotificationConfigResponse
   { deleteResponseList :: Map Text Text
   }
@@ -561,9 +592,9 @@ deleteResponseStatus configId DeleteNotificationConfigResponse {..} =
 
 -- | True iff every per-id status in the response is @"OK"@ (the
 -- documented success value). Convenience for the single-id case, where
--- it reduces to "did this delete succeed?", and for the (not-yet
--- implemented) multi-id @config_id_list@ variant, where it summarises
--- the whole batch.
+-- it reduces to "did this delete succeed?", and for the multi-id
+-- @config_id_list@ variant ('deleteNotificationConfigs'), where it
+-- summarises the whole batch.
 deleteResponseAllOK :: DeleteNotificationConfigResponse -> Bool
 deleteResponseAllOK DeleteNotificationConfigResponse {..} =
   all (== "OK") deleteResponseList
@@ -775,4 +806,172 @@ instance ToJSON GetNotificationChannelsResponse where
         "total_hits" .= getNotificationChannelsResponseTotalHits,
         "total_hit_relation" .= getNotificationChannelsResponseTotalHitRelation,
         "channel_list" .= getNotificationChannelsResponseChannelList
+      ]
+
+-- =========================================================================
+-- Features response: GET /_plugins/_notifications/features
+-- =========================================================================
+
+-- | Response of @GET /_plugins/_notifications/features@
+-- ('getNotificationFeatures'). The @allowed_config_type_list@ field is
+-- the set of @config_type@ tags this cluster's Notifications plugin
+-- knows how to persist (a subset of 'NotificationConfigType'; the
+-- docs example for OS 2.18 lists eight of the nine variants —
+-- @microsoft_teams@ is omitted from the example, but the plugin
+-- accepts it on real clusters, so the list is typed as
+-- @['NotificationConfigType']@ and any unknown tag parse-fails per
+-- the 'NotificationConfigType' decoder's fail-loud policy).
+--
+-- The @plugin_features@ map is a free-form string→string feature
+-- flag set (the only documented entry is @tooltip_support@); typed
+-- as 'Map' 'Text' 'Text' so a future plugin release adding a new
+-- feature flag does not require a library release.
+data NotificationFeaturesResponse = NotificationFeaturesResponse
+  { notificationFeaturesResponseAllowedConfigTypeList :: [NotificationConfigType],
+    notificationFeaturesResponsePluginFeatures :: Map Text Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON NotificationFeaturesResponse where
+  parseJSON = withObject "NotificationFeaturesResponse" $ \v -> do
+    notificationFeaturesResponseAllowedConfigTypeList <- v .: "allowed_config_type_list"
+    notificationFeaturesResponsePluginFeatures <- v .:? "plugin_features" .!= Map.empty
+    pure NotificationFeaturesResponse {..}
+
+instance ToJSON NotificationFeaturesResponse where
+  toJSON NotificationFeaturesResponse {..} =
+    object
+      [ "allowed_config_type_list" .= notificationFeaturesResponseAllowedConfigTypeList,
+        "plugin_features" .= notificationFeaturesResponsePluginFeatures
+      ]
+
+-- =========================================================================
+-- Send test notification response: GET /_plugins/_notifications/feature/test/{config_id}
+-- =========================================================================
+
+-- | Response of @GET /_plugins/_notifications/feature/test/{config_id}@
+-- ('sendTestNotification'). The plugin constructs an 'EventSource'
+-- describing the probe it attempted, then a per-config
+-- 'TestNotificationStatus' entry for each channel it tried to deliver
+-- to (one entry for the requested @config_id@ in the common case).
+--
+-- The @status_list@.@delivery_status@.@status_text@ field is the raw
+-- upstream response body the transport returned (e.g. the HTML body
+-- for a webhook), so it is typed as 'Text' rather than a closed enum.
+data TestNotificationResponse = TestNotificationResponse
+  { testNotificationResponseEventSource :: TestNotificationEventSource,
+    testNotificationResponseStatusList :: [TestNotificationStatus]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TestNotificationResponse where
+  parseJSON = withObject "TestNotificationResponse" $ \v -> do
+    testNotificationResponseEventSource <- v .: "event_source"
+    testNotificationResponseStatusList <- v .: "status_list"
+    pure TestNotificationResponse {..}
+
+instance ToJSON TestNotificationResponse where
+  toJSON TestNotificationResponse {..} =
+    object
+      [ "event_source" .= testNotificationResponseEventSource,
+        "status_list" .= testNotificationResponseStatusList
+      ]
+
+-- | The @event_source@ object embedded in a 'TestNotificationResponse'.
+-- The plugin materialises a synthetic notification with these fields
+-- to drive the probe: @title@ and @reference_id@ are derived from the
+-- target @config_id@, @severity@ is the documented severity tag
+-- (@\"info\"@ in the docs example; the plugin also emits @\"warning\"@
+-- and @\"critical\"@, which are not fully enumerated, so the field is
+-- typed as 'Text'), and @tags@ is the (possibly empty) set of
+-- free-form string labels attached to the probe.
+data TestNotificationEventSource = TestNotificationEventSource
+  { testNotificationEventSourceTitle :: Text,
+    testNotificationEventSourceReferenceId :: Text,
+    testNotificationEventSourceSeverity :: Text,
+    testNotificationEventSourceTags :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TestNotificationEventSource where
+  parseJSON = withObject "TestNotificationEventSource" $ \v -> do
+    testNotificationEventSourceTitle <- v .: "title"
+    testNotificationEventSourceReferenceId <- v .: "reference_id"
+    testNotificationEventSourceSeverity <- v .: "severity"
+    testNotificationEventSourceTags <- v .:? "tags" .!= []
+    pure TestNotificationEventSource {..}
+
+instance ToJSON TestNotificationEventSource where
+  toJSON TestNotificationEventSource {..} =
+    omitNulls
+      [ "title" .= testNotificationEventSourceTitle,
+        "reference_id" .= testNotificationEventSourceReferenceId,
+        "severity" .= testNotificationEventSourceSeverity,
+        "tags" .= testNotificationEventSourceTags
+      ]
+
+-- | A single per-config delivery result inside a
+-- 'TestNotificationResponse'. The @config_type@ reuses
+-- 'NotificationConfigType' so the closed-enum invariant is preserved;
+-- an unknown @config_type@ parse-fails per the fail-loud policy
+-- documented for 'NotificationConfigType'.
+--
+-- The @email_recipient_status@ field is opaque
+-- (@['Data.Aeson.Value']@): the docs only show it as the empty list,
+-- and the Notifications plugin source does not document the
+-- per-recipient status object shape on this API page, so we preserve
+-- caller access to the raw JSON rather than commit to a structure we
+-- would have to guess. File a feature request if you need a typed
+-- projection.
+data TestNotificationStatus = TestNotificationStatus
+  { testNotificationStatusConfigId :: Text,
+    testNotificationStatusConfigType :: NotificationConfigType,
+    testNotificationStatusConfigName :: Text,
+    testNotificationStatusEmailRecipientStatus :: [Value],
+    testNotificationStatusDeliveryStatus :: TestNotificationDeliveryStatus
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TestNotificationStatus where
+  parseJSON = withObject "TestNotificationStatus" $ \v -> do
+    testNotificationStatusConfigId <- v .: "config_id"
+    testNotificationStatusConfigType <- v .: "config_type"
+    testNotificationStatusConfigName <- v .: "config_name"
+    testNotificationStatusEmailRecipientStatus <- v .:? "email_recipient_status" .!= []
+    testNotificationStatusDeliveryStatus <- v .: "delivery_status"
+    pure TestNotificationStatus {..}
+
+instance ToJSON TestNotificationStatus where
+  toJSON TestNotificationStatus {..} =
+    omitNulls
+      [ "config_id" .= testNotificationStatusConfigId,
+        "config_type" .= testNotificationStatusConfigType,
+        "config_name" .= testNotificationStatusConfigName,
+        "email_recipient_status" .= testNotificationStatusEmailRecipientStatus,
+        "delivery_status" .= testNotificationStatusDeliveryStatus
+      ]
+
+-- | The @delivery_status@ object inside a 'TestNotificationStatus'.
+-- @status_code@ is the HTTP-style code the upstream transport returned
+-- (@\"200\"@ on success — typed as 'Text' because the plugin emits it
+-- as a string, not a number) and @status_text@ is the raw upstream
+-- response body (free-form: HTML for webhooks, a JSON blob for SNS,
+-- an SMTP reply for email, ...).
+data TestNotificationDeliveryStatus = TestNotificationDeliveryStatus
+  { testNotificationDeliveryStatusCode :: Text,
+    testNotificationDeliveryStatusText :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TestNotificationDeliveryStatus where
+  parseJSON = withObject "TestNotificationDeliveryStatus" $ \v -> do
+    testNotificationDeliveryStatusCode <- v .: "status_code"
+    testNotificationDeliveryStatusText <- v .: "status_text"
+    pure TestNotificationDeliveryStatus {..}
+
+instance ToJSON TestNotificationDeliveryStatus where
+  toJSON TestNotificationDeliveryStatus {..} =
+    object
+      [ "status_code" .= testNotificationDeliveryStatusCode,
+        "status_text" .= testNotificationDeliveryStatusText
       ]

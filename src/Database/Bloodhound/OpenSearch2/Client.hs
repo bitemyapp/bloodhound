@@ -55,10 +55,15 @@ module Database.Bloodhound.OpenSearch2.Client
     createNotificationConfig,
     createNotificationConfigWith,
     deleteNotificationConfig,
+    deleteNotificationConfigs,
+    getNotificationConfig,
     getNotificationConfigs,
     getNotificationConfigsWith,
+    getNotificationFeatures,
     getNotificationChannels,
     getNotificationChannelsWith,
+    updateNotificationConfig,
+    sendTestNotification,
     createMonitor,
     getMonitor,
     updateMonitor,
@@ -87,6 +92,7 @@ where
 
 import Control.Monad
 import Data.Aeson
+import Data.List.NonEmpty (NonEmpty)
 import Data.Monoid
 import Data.Text (Text)
 import Data.Word (Word64)
@@ -798,6 +804,54 @@ getNotificationChannelsWith ::
   m (ParsedEsResponse [Channel])
 getNotificationChannelsWith opts =
   performBHRequest $ Requests.getNotificationChannelsWith opts
+
+-- | 'getNotificationConfig' fetches a single notification channel
+-- configuration by id. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getNotificationConfig'.
+getNotificationConfig ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Text ->
+  m (ParsedEsResponse (Maybe NotificationConfigEntry))
+getNotificationConfig = performBHRequest . Requests.getNotificationConfig
+
+-- | 'updateNotificationConfig' replaces a notification channel
+-- configuration by id. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.updateNotificationConfig'.
+updateNotificationConfig ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Text ->
+  NotificationConfig ->
+  m (ParsedEsResponse CreateNotificationConfigResponse)
+updateNotificationConfig configId config =
+  performBHRequest $ Requests.updateNotificationConfig configId config
+
+-- | 'deleteNotificationConfigs' is the batch variant of
+-- 'deleteNotificationConfig'. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.deleteNotificationConfigs'.
+deleteNotificationConfigs ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  NonEmpty Text ->
+  m (ParsedEsResponse DeleteNotificationConfigResponse)
+deleteNotificationConfigs =
+  performBHRequest . Requests.deleteNotificationConfigs
+
+-- | 'getNotificationFeatures' lists supported channel configuration
+-- types. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getNotificationFeatures'.
+getNotificationFeatures ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m (ParsedEsResponse NotificationFeaturesResponse)
+getNotificationFeatures = performBHRequest Requests.getNotificationFeatures
+
+-- | 'sendTestNotification' triggers a one-shot probe delivery to a
+-- channel. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.sendTestNotification'.
+sendTestNotification ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Text ->
+  m (ParsedEsResponse TestNotificationResponse)
+sendTestNotification =
+  performBHRequest . Requests.sendTestNotification
 
 -- =========================================================================
 -- Alerting plugin
