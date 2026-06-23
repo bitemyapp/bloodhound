@@ -76,12 +76,11 @@ module Database.Bloodhound.OpenSearch1.Requests
     createDetector,
     getDetector,
     previewDetector,
-    runDetector,
+    startDetector,
+    stopDetector,
     updateDetector,
     updateDetectorWith,
     deleteDetector,
-    startDetectorJob,
-    stopDetectorJob,
     validateDetector,
     searchDetectors,
     profileDetector,
@@ -96,6 +95,7 @@ import Data.Aeson (FromJSON, Value, encode, object, (.=))
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Word (Word64)
+import Database.Bloodhound.Client.Cluster (emptyBody)
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports (showText)
@@ -1568,38 +1568,57 @@ previewDetector detectorId req =
   where
     endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_preview"]
 
--- | 'runDetector' calls the Anomaly Detection plugin Run Detector API
--- (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_run@).
--- Triggers a one-shot historical analysis over the window bounded by
--- 'runDetectorRequestPeriodStart' / 'runDetectorRequestPeriodEnd' (epoch
--- milliseconds) and returns the most-recent 'RunDetectorResponse'.
+-- | 'startDetector' starts an Anomaly Detection detector job via the
+-- documented Start Detector Job API
+-- (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_start@).
 --
--- The legacy @_run@ endpoint has shipped with the plugin since OS 1.0;
--- the current public docs only describe the sibling @_start@ endpoint,
--- but @_run@ remains supported on OS1, OS2 and OS3. Numeric fields in
--- the response (@anomalyGrade@, @confidence@, @anomalyScore@,
--- @threshold@) serialize as the JSON string @"NaN"@ when the model has
--- no value for a window — see the 'RunDetectorResponse' docs for how
--- the decoder handles that.
---
--- The plugin requires both endpoints of the window; a missing field
--- surfaces as HTTP 400 with @Must set both period start and end date
--- with epoch of milliseconds@.
+-- Pass 'Nothing' to start the real-time detector job; pass @'Just' req@
+-- to kick off a one-shot historical backfill over the window bounded by
+-- 'startDetectorJobRequestStartTime' / 'startDetectorJobRequestEndTime'.
+-- The server returns a 'DetectorJobAcknowledgment' whose @_id@ is the
+-- real-time job id (= the detector id) for the no-body form, or the
+-- historical batch task id (a UUID) for the body form.
 --
 -- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/>.
-runDetector ::
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>.
+startDetector ::
   DetectorId ->
-  RunDetectorRequest ->
-  BHRequest StatusDependant (ParsedEsResponse RunDetectorResponse)
-runDetector detectorId req =
+  Maybe StartDetectorJobRequest ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorJobAcknowledgment)
+startDetector detectorId mReq =
   withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode req)
+    post @StatusDependant endpoint (maybe emptyBody encode mReq)
   where
-    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_run"]
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_start"]
+
+-- | 'stopDetector' stops an Anomaly Detection detector job via the
+-- documented Stop Detector Job API
+-- (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_stop@).
+--
+-- Pass 'False' to stop the real-time detector job; pass 'True' to stop
+-- the historical analysis, which adds the @?historical=true@ query
+-- parameter. The server returns a 'DetectorJobAcknowledgment' with
+-- zeroed @_version@ / @_seq_no@ / @_primary_term@ on success.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>.
+stopDetector ::
+  DetectorId ->
+  Bool ->
+  BHRequest StatusDependant (ParsedEsResponse DetectorJobAcknowledgment)
+stopDetector detectorId historical =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_stop"]
+        `withQueries` [("historical", Just "true") | historical]
 
 -- | 'updateDetector' replaces a detector via
 -- @PUT /_plugins/_anomaly_detection/detectors/{detector_id}@. The body
@@ -1681,56 +1700,6 @@ deleteDetector detectorId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
-
--- | 'startDetectorJob' starts the detector's real-time or historical
--- analysis job via @POST /_plugins/_anomaly_detection/detectors/{detector_id}/_start@.
--- Pass 'Nothing' for a real-time start (empty body); pass
--- @'Just' req@ (a 'StartHistoricalJobRequest' carrying @start_time@ /
--- @end_time@) for a historical analysis. The response is a
--- 'DetectorJobResponse' whose @_id@ is the detector id for real-time and
--- a random task UUID for historical.
---
--- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or a
--- 409 if a job is already running) decodes as an 'EsError' rather than
--- throwing.
---
--- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>.
-startDetectorJob ::
-  DetectorId ->
-  Maybe StartHistoricalJobRequest ->
-  BHRequest StatusDependant (ParsedEsResponse DetectorJobResponse)
-startDetectorJob detectorId mReq =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint body
-  where
-    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_start"]
-    body = maybe mempty encode mReq
-
--- | 'stopDetectorJob' stops the detector's job via
--- @POST /_plugins/_anomaly_detection/detectors/{detector_id}/_stop@. Pass
--- 'True' to stop a @historical@ analysis (emits the @?historical=true@
--- query flag); pass 'False' for the real-time job. The response is a
--- 'DetectorJobResponse' whose numeric fields are server-zeroed.
---
--- Surfaced as 'StatusDependant' so a 404 for a missing detector id (or a
--- 409 if no job is running) decodes as an 'EsError' rather than throwing.
---
--- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>.
-stopDetectorJob ::
-  DetectorId ->
-  Bool ->
-  BHRequest StatusDependant (ParsedEsResponse DetectorJobResponse)
-stopDetectorJob detectorId historical =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint mempty
-  where
-    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_stop"]
-    endpoint =
-      if historical
-        then withQueries baseEndpoint [("historical", Just "true")]
-        else baseEndpoint
 
 -- | 'validateDetector' validates a detector configuration via
 -- @POST /_plugins/_anomaly_detection/detectors/_validate[/mode]@. The

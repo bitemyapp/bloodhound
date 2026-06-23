@@ -104,12 +104,11 @@ module Database.Bloodhound.OpenSearch2.Client
     createDetector,
     getDetector,
     previewDetector,
-    runDetector,
+    startDetector,
+    stopDetector,
     updateDetector,
     updateDetectorWith,
     deleteDetector,
-    startDetectorJob,
-    stopDetectorJob,
     validateDetector,
     searchDetectors,
     profileDetector,
@@ -1280,16 +1279,27 @@ previewDetector ::
 previewDetector detectorId req =
   performBHRequest $ Requests.previewDetector detectorId req
 
--- | 'runDetector' runs a one-shot historical analysis. See
--- 'Requests.runDetector' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
-runDetector ::
+-- | 'startDetector' starts a detector job. See
+-- 'Requests.startDetector' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
+startDetector ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   DetectorId ->
-  RunDetectorRequest ->
-  m (ParsedEsResponse RunDetectorResponse)
-runDetector detectorId req =
-  performBHRequest $ Requests.runDetector detectorId req
+  Maybe StartDetectorJobRequest ->
+  m (ParsedEsResponse DetectorJobAcknowledgment)
+startDetector detectorId mReq =
+  performBHRequest $ Requests.startDetector detectorId mReq
+
+-- | 'stopDetector' stops a detector job. See 'Requests.stopDetector'
+-- for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
+stopDetector ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  DetectorId ->
+  Bool ->
+  m (ParsedEsResponse DetectorJobAcknowledgment)
+stopDetector detectorId historical =
+  performBHRequest $ Requests.stopDetector detectorId historical
 
 -- | 'updateDetector' replaces a detector. See
 -- 'Requests.updateDetector' for semantics.
@@ -1322,27 +1332,6 @@ deleteDetector ::
   m (ParsedEsResponse DeleteDetectorResponse)
 deleteDetector detectorId =
   performBHRequest $ Requests.deleteDetector detectorId
-
--- | 'startDetectorJob' starts the detector's real-time or historical
--- analysis job. See 'Requests.startDetectorJob'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>
-startDetectorJob ::
-  (MonadBH m, WithBackend OpenSearch2 m) =>
-  DetectorId ->
-  Maybe StartHistoricalJobRequest ->
-  m (ParsedEsResponse DetectorJobResponse)
-startDetectorJob detectorId mReq =
-  performBHRequest $ Requests.startDetectorJob detectorId mReq
-
--- | 'stopDetectorJob' stops the detector's job. See 'Requests.stopDetectorJob'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
-stopDetectorJob ::
-  (MonadBH m, WithBackend OpenSearch2 m) =>
-  DetectorId ->
-  Bool ->
-  m (ParsedEsResponse DetectorJobResponse)
-stopDetectorJob detectorId historical =
-  performBHRequest $ Requests.stopDetectorJob detectorId historical
 
 -- | 'validateDetector' validates a detector configuration. See
 -- 'Requests.validateDetector'.

@@ -23,14 +23,11 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
     Entity (..),
     AnomalyResult (..),
     PreviewResponse (..),
-    RunDetectorRequest (..),
-    RunDetectorResponse (..),
+    StartDetectorJobRequest (..),
+    DetectorJobAcknowledgment (..),
     -- | Update / Delete detector
     AnomalyShards (..),
     DeleteDetectorResponse (..),
-    -- | Start / Stop detector job
-    DetectorJobResponse (..),
-    StartHistoricalJobRequest (..),
     -- | Validate detector
     ValidateDetectorMode (..),
     validateDetectorModeSegments,
@@ -57,7 +54,6 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
   )
 where
 
-import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Utils.Imports
@@ -101,12 +97,12 @@ import Database.Bloodhound.Internal.Utils.Imports
 --   @IGNORE_ANOMALY@ rule (observed in live responses) but is not
 --   documented in the field table. We carry it as an opaque 'Value'
 --   until the typed schema lands (tracked separately).
--- * The @_run@ endpoint (legacy, present since 1.0; the current docs
---   describe only @_start@) returns numeric fields encoded as the JSON
---   string @"NaN"@ when no anomaly has been classified yet. JSON has no
---   @NaN@ literal, so the plugin serializes it as a string; the
---   'parseRunResultDouble' decoder accepts both shapes and maps @NaN@ /
---   @Infinity@ to 'Nothing' (no meaningful value).
+-- * The @_start@ endpoint serves double duty: with no body it starts the
+--   real-time detector job, and with a 'StartDetectorJobRequest' body it
+--   kicks off a one-shot historical backfill (the documented successor to
+--   the legacy @_run@). The two forms share one URL and one
+--   'DetectorJobAcknowledgment' response shape but return different
+--   @_id@ values (detector id vs historical batch task id).
 
 -- | Identifies an anomaly detector in the
 -- @\/_plugins\/_anomaly_detection\/detectors\/{id}@ URL path. Wraps
@@ -614,137 +610,6 @@ instance ToJSON PreviewResponse where
       ]
 
 -- =========================================================================
--- Run endpoint: POST /_plugins/_anomaly_detection/detectors/{id}/_run
--- =========================================================================
-
--- | Request body for @POST /_plugins/_anomaly_detection/detectors/{id}/_run@.
--- Like 'PreviewRequest', both @period_start@ and @period_end@ are
--- required epoch-ms timestamps; the server rejects a missing pair with
--- HTTP 400.
-data RunDetectorRequest = RunDetectorRequest
-  { runDetectorRequestPeriodStart :: Integer,
-    runDetectorRequestPeriodEnd :: Integer
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON RunDetectorRequest where
-  parseJSON = withObject "RunDetectorRequest" $ \v -> do
-    runDetectorRequestPeriodStart <- v .: "period_start"
-    runDetectorRequestPeriodEnd <- v .: "period_end"
-    pure RunDetectorRequest {..}
-
-instance ToJSON RunDetectorRequest where
-  toJSON RunDetectorRequest {..} =
-    object
-      [ "period_start" .= runDetectorRequestPeriodStart,
-        "period_end" .= runDetectorRequestPeriodEnd
-      ]
-
--- | Response body of @_run@. The legacy @_run@ endpoint (present since
--- OS 1.0; the current docs describe only the sibling @_start@) returns
--- the most-recent grade for the requested window. Numeric fields
--- (@anomalyGrade@, @confidence@, @anomalyScore@, @threshold@) are sent
--- as JSON numbers when the plugin has a value and as the JSON string
--- @"NaN"@ otherwise — JSON has no NaN literal, so the plugin emits the
--- string. The parser used here accepts both shapes and maps @NaN@ to
--- 'Nothing', so the Haskell surface stays total. The remaining fields
--- are opaque ('Value') or 'Maybe' because the docs do not enumerate
--- them; we round-trip them losslessly.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
-data RunDetectorResponse = RunDetectorResponse
-  { runDetectorResponseAnomalyGrade :: Maybe Double,
-    runDetectorResponseConfidence :: Maybe Double,
-    runDetectorResponseAnomalyScore :: Maybe Double,
-    runDetectorResponseError :: Maybe Text,
-    runDetectorResponseFeatures :: [Value],
-    runDetectorResponseRcfTotalUpdates :: Maybe Int,
-    runDetectorResponseDetectorIntervalInMinutes :: Maybe Int,
-    runDetectorResponseRelativeIndex :: Maybe Int,
-    runDetectorResponseRelevantAttribution :: Maybe Value,
-    runDetectorResponsePastValues :: Maybe Value,
-    runDetectorResponseExpectedValuesList :: Maybe Value,
-    runDetectorResponseLikelihoodOfValues :: Maybe Value,
-    runDetectorResponseThreshold :: Maybe Double,
-    runDetectorResponseTaskId :: Maybe Text
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON RunDetectorResponse where
-  parseJSON = withObject "RunDetectorResponse" $ \v -> do
-    runDetectorResponseAnomalyGrade <- parseRunResultDouble v "anomalyGrade"
-    runDetectorResponseConfidence <- parseRunResultDouble v "confidence"
-    runDetectorResponseAnomalyScore <- parseRunResultDouble v "anomalyScore"
-    runDetectorResponseError <- v .:? "error"
-    runDetectorResponseFeatures <- v .:? "features" .!= []
-    runDetectorResponseRcfTotalUpdates <- parseRunResultInt v "rcfTotalUpdates"
-    runDetectorResponseDetectorIntervalInMinutes <- v .:? "detectorIntervalInMinutes"
-    runDetectorResponseRelativeIndex <- parseRunResultInt v "relativeIndex"
-    runDetectorResponseRelevantAttribution <- v .:? "relevantAttribution"
-    runDetectorResponsePastValues <- v .:? "pastValues"
-    runDetectorResponseExpectedValuesList <- v .:? "expectedValuesList"
-    runDetectorResponseLikelihoodOfValues <- v .:? "likelihoodOfValues"
-    runDetectorResponseThreshold <- parseRunResultDouble v "threshold"
-    runDetectorResponseTaskId <- v .:? "task_id"
-    pure RunDetectorResponse {..}
-
-instance ToJSON RunDetectorResponse where
-  toJSON RunDetectorResponse {..} =
-    omitNulls
-      [ "anomalyGrade" .= runDetectorResponseAnomalyGrade,
-        "confidence" .= runDetectorResponseConfidence,
-        "anomalyScore" .= runDetectorResponseAnomalyScore,
-        "error" .= runDetectorResponseError,
-        "features" .= runDetectorResponseFeatures,
-        "rcfTotalUpdates" .= runDetectorResponseRcfTotalUpdates,
-        "detectorIntervalInMinutes" .= runDetectorResponseDetectorIntervalInMinutes,
-        "relativeIndex" .= runDetectorResponseRelativeIndex,
-        "relevantAttribution" .= runDetectorResponseRelevantAttribution,
-        "pastValues" .= runDetectorResponsePastValues,
-        "expectedValuesList" .= runDetectorResponseExpectedValuesList,
-        "likelihoodOfValues" .= runDetectorResponseLikelihoodOfValues,
-        "threshold" .= runDetectorResponseThreshold,
-        "task_id" .= runDetectorResponseTaskId
-      ]
-
--- $runResultHelpers
---
--- The @_run@ endpoint serializes doubles as JSON numbers when the plugin
--- has a value, and as the JSON string @"NaN"@ when it does not (JSON has
--- no @NaN@ literal, so the plugin emits the string). 'parseRunResultDouble'
--- accepts both shapes; a numeric value parses to 'Just' that value, a
--- @NaN@ \/ @Infinity@ \/ @-Infinity@ string parses to 'Nothing' (no
--- meaningful value), and any other string fails the parse — keeping the
--- surface total without hiding decode errors behind a silent default.
-
--- | Decode a 'Maybe Double' from a JSON value that may be either a
--- number or one of the strings @NaN@, @Infinity@, @-Infinity@. Missing
--- keys and @null@ both parse to 'Nothing'. Used by 'RunDetectorResponse'.
-parseRunResultDouble :: Object -> Key -> Parser (Maybe Double)
-parseRunResultDouble o k = case KM.lookup k o of
-  Nothing -> pure Nothing
-  Just Null -> pure Nothing
-  Just (String s)
-    | s == "NaN" -> pure Nothing
-    | s == "Infinity" -> pure Nothing
-    | s == "-Infinity" -> pure Nothing
-    | otherwise -> case readMay (T.unpack s) of
-        Just d -> pure (Just d)
-        Nothing -> fail ("parseRunResultDouble: unexpected string " <> T.unpack s)
-  Just v -> Just <$> parseJSON v
-
--- | Decode a 'Maybe Int' from a JSON value that may be a number, @null@,
--- or one of the strings @NaN@ \/ @Infinity@ \/ @-Infinity@ (the plugin
--- sometimes emits these for integer fields too).
-parseRunResultInt :: Object -> Key -> Parser (Maybe Int)
-parseRunResultInt o k = case KM.lookup k o of
-  Nothing -> pure Nothing
-  Just Null -> pure Nothing
-  Just (String "NaN") -> pure Nothing
-  Just (String "Infinity") -> pure Nothing
-  Just (String "-Infinity") -> pure Nothing
-  Just v -> Just <$> parseJSON v
-
--- =========================================================================
 -- Update / Delete detector
 -- =========================================================================
 
@@ -826,60 +691,72 @@ instance ToJSON DeleteDetectorResponse where
 -- Start / Stop detector job
 -- =========================================================================
 
--- | Response body of the Start / Stop detector-job endpoints
--- (@POST .../{id}/_start@ and @POST .../{id}/_stop@). A tiny document-write
--- envelope carrying @_id@ (the detector id for real-time jobs, a random
--- task UUID for historical jobs), @_version@, @_seq_no@, @_primary_term@.
--- The Stop endpoint returns all-zeros for the three numeric fields.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
-data DetectorJobResponse = DetectorJobResponse
-  { detectorJobResponseId :: Text,
-    detectorJobResponseVersion :: Int,
-    detectorJobResponseSeqNo :: Int,
-    detectorJobResponsePrimaryTerm :: Int
+-- | Request body for the historical-analysis form of
+-- @POST /_plugins/_anomaly_detection/detectors/{id}/_start@.
+--
+-- The @_start@ endpoint serves two roles: with no body it starts the
+-- real-time detector job, and with a body it kicks off a one-shot
+-- historical backfill over the window bounded by
+-- 'startDetectorJobRequestStartTime' / 'startDetectorJobRequestEndTime'
+-- (epoch milliseconds). Both @start_time@ and @end_time@ are required
+-- when a body is sent; the server returns a 'DetectorJobAcknowledgment'
+-- whose @_id@ is the historical batch task id (a UUID), distinct from
+-- the detector id returned by the real-time form.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
+data StartDetectorJobRequest = StartDetectorJobRequest
+  { startDetectorJobRequestStartTime :: Integer,
+    startDetectorJobRequestEndTime :: Integer
   }
   deriving stock (Eq, Show)
 
-instance FromJSON DetectorJobResponse where
-  parseJSON = withObject "DetectorJobResponse" $ \v ->
-    DetectorJobResponse
-      <$> v .: "_id"
-      <*> v .: "_version"
-      <*> v .: "_seq_no"
-      <*> v .: "_primary_term"
+instance FromJSON StartDetectorJobRequest where
+  parseJSON = withObject "StartDetectorJobRequest" $ \v -> do
+    startDetectorJobRequestStartTime <- v .: "start_time"
+    startDetectorJobRequestEndTime <- v .: "end_time"
+    pure StartDetectorJobRequest {..}
 
-instance ToJSON DetectorJobResponse where
-  toJSON DetectorJobResponse {..} =
+instance ToJSON StartDetectorJobRequest where
+  toJSON StartDetectorJobRequest {..} =
     object
-      [ "_id" .= detectorJobResponseId,
-        "_version" .= detectorJobResponseVersion,
-        "_seq_no" .= detectorJobResponseSeqNo,
-        "_primary_term" .= detectorJobResponsePrimaryTerm
+      [ "start_time" .= startDetectorJobRequestStartTime,
+        "end_time" .= startDetectorJobRequestEndTime
       ]
 
--- | Optional request body for 'startDetectorJob' in historical mode. Both
--- @start_time@ and @end_time@ are epoch-ms timestamps bracketing the
--- historical window; the server rejects a missing pair with HTTP 400. For
--- real-time start, pass 'Nothing' (empty body).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-jobs>
-data StartHistoricalJobRequest = StartHistoricalJobRequest
-  { startHistoricalJobRequestStartTime :: Integer,
-    startHistoricalJobRequestEndTime :: Integer
+-- | Response body of @_start@ and @_stop@. Both endpoints return the
+-- same small write-acknowledgment envelope (@_id@, @_version@,
+-- @_seq_no@, @_primary_term@). For @_start@, @_id@ is the real-time job
+-- id (= the detector id) when no body is sent, or the historical batch
+-- task id (a UUID) when a 'StartDetectorJobRequest' body is sent. For
+-- @_stop@, @_version@, @_seq_no@ and @_primary_term@ are zeroed on
+-- success. Note @_version@ is a plain 'Int' (not 'DocVersion') because
+-- the @_stop@ response legitimately carries @0@, which is below
+-- 'DocVersion'\'s @minBound@ of @1@.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
+-- and <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
+data DetectorJobAcknowledgment = DetectorJobAcknowledgment
+  { detectorJobAcknowledgmentId :: Text,
+    detectorJobAcknowledgmentVersion :: Int,
+    detectorJobAcknowledgmentSeqNo :: Int,
+    detectorJobAcknowledgmentPrimaryTerm :: Int
   }
   deriving stock (Eq, Show)
 
-instance ToJSON StartHistoricalJobRequest where
-  toJSON StartHistoricalJobRequest {..} =
-    object
-      [ "start_time" .= startHistoricalJobRequestStartTime,
-        "end_time" .= startHistoricalJobRequestEndTime
-      ]
+instance FromJSON DetectorJobAcknowledgment where
+  parseJSON = withObject "DetectorJobAcknowledgment" $ \v -> do
+    detectorJobAcknowledgmentId <- v .: "_id"
+    detectorJobAcknowledgmentVersion <- v .: "_version"
+    detectorJobAcknowledgmentSeqNo <- v .: "_seq_no"
+    detectorJobAcknowledgmentPrimaryTerm <- v .: "_primary_term"
+    pure DetectorJobAcknowledgment {..}
 
-instance FromJSON StartHistoricalJobRequest where
-  parseJSON = withObject "StartHistoricalJobRequest" $ \v ->
-    StartHistoricalJobRequest
-      <$> v .: "start_time"
-      <*> v .: "end_time"
+instance ToJSON DetectorJobAcknowledgment where
+  toJSON DetectorJobAcknowledgment {..} =
+    object
+      [ "_id" .= detectorJobAcknowledgmentId,
+        "_version" .= detectorJobAcknowledgmentVersion,
+        "_seq_no" .= detectorJobAcknowledgmentSeqNo,
+        "_primary_term" .= detectorJobAcknowledgmentPrimaryTerm
+      ]
 
 -- =========================================================================
 -- Validate detector: POST /_plugins/_anomaly_detection/detectors/_validate[/mode]

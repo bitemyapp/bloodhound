@@ -148,27 +148,18 @@ sampleMultiEntityDetectorJson =
   \  }\
   \}"
 
--- | The @_run@ response body. Numeric fields arrive as the JSON string
--- @"NaN"@ when the plugin has no value (JSON has no NaN literal). This
--- fixture exercises every parser branch: numeric-string, null, and
--- present number.
-sampleRunResponseJson :: LBS.ByteString
-sampleRunResponseJson =
+-- | The @_start@ / @_stop@ response body — the small
+-- write-acknowledgment envelope returned by the detector job lifecycle
+-- endpoints (@_id@, @_version@, @_seq_no@, @_primary_term@). Drawn
+-- verbatim from the Start Detector Job example response in the OS AD
+-- API docs.
+sampleDetectorJobAcknowledgmentJson :: LBS.ByteString
+sampleDetectorJobAcknowledgmentJson =
   "{\
-  \  \"anomalyGrade\": \"NaN\",\
-  \  \"confidence\": \"NaN\",\
-  \  \"anomalyScore\": \"NaN\",\
-  \  \"error\": null,\
-  \  \"features\": [],\
-  \  \"rcfTotalUpdates\": null,\
-  \  \"detectorIntervalInMinutes\": 1,\
-  \  \"relativeIndex\": null,\
-  \  \"relevantAttribution\": null,\
-  \  \"pastValues\": null,\
-  \  \"expectedValuesList\": null,\
-  \  \"likelihoodOfValues\": null,\
-  \  \"threshold\": \"NaN\",\
-  \  \"task_id\": null\
+  \  \"_id\": \"VEHKTXwBwf_U8gjUXY2s\",\
+  \  \"_version\": 3,\
+  \  \"_seq_no\": 6,\
+  \  \"_primary_term\": 1\
   \}"
 
 -- | A 'Value'-typed feature aggregation body, used by both the
@@ -353,37 +344,72 @@ spec = do
       (decode bad :: Maybe OS1Types.CreateDetectorResponse) `shouldBe` Nothing
 
   -- =======================================================================
-  -- RunDetectorResponse — the NaN-as-string parser
+  -- DetectorJobAcknowledgment — the _start/_stop job lifecycle response
   -- =======================================================================
-  describe "AnomalyDetection RunDetectorResponse JSON" $ do
-    it "decodes a @_run@ response carrying NaN strings into Nothing" $ do
-      let decoded = decode sampleRunResponseJson :: Maybe OS1Types.RunDetectorResponse
+  describe "AnomalyDetection DetectorJobAcknowledgment JSON" $ do
+    it "decodes the documented @_start@ / @_stop@ envelope" $ do
+      let decoded = decode sampleDetectorJobAcknowledgmentJson :: Maybe OS1Types.DetectorJobAcknowledgment
       decoded `shouldSatisfy` isJust
       let Just r = decoded
-      OS1Types.runDetectorResponseAnomalyGrade r `shouldBe` Nothing
-      OS1Types.runDetectorResponseConfidence r `shouldBe` Nothing
-      OS1Types.runDetectorResponseAnomalyScore r `shouldBe` Nothing
-      OS1Types.runDetectorResponseThreshold r `shouldBe` Nothing
-      OS1Types.runDetectorResponseDetectorIntervalInMinutes r `shouldBe` Just 1
-      OS1Types.runDetectorResponseFeatures r `shouldBe` []
-      OS1Types.runDetectorResponseTaskId r `shouldBe` Nothing
+      OS1Types.detectorJobAcknowledgmentId r `shouldBe` "VEHKTXwBwf_U8gjUXY2s"
+      OS1Types.detectorJobAcknowledgmentSeqNo r `shouldBe` 6
+      OS1Types.detectorJobAcknowledgmentPrimaryTerm r `shouldBe` 1
 
-    it "decodes numeric doubles alongside NaN strings" $ do
-      let mixed =
+    it "round-trips through ToJSON / FromJSON (covers @_version@)" $ do
+      let Just ack = decode sampleDetectorJobAcknowledgmentJson :: Maybe OS1Types.DetectorJobAcknowledgment
+      (decode . encode) ack `shouldBe` Just (ack :: OS1Types.DetectorJobAcknowledgment)
+
+    it "decodes the documented @_stop@ response with zeroed bookkeeping fields" $ do
+      -- @_version@ is @0@ here; this pins down why the field is 'Int'
+      -- rather than 'DocVersion' (whose minBound is 1).
+      let stopResp =
             "{\
-            \  \"anomalyGrade\": 0.75,\
-            \  \"confidence\": \"NaN\",\
-            \  \"anomalyScore\": 1.5,\
-            \  \"threshold\": 0.9,\
-            \  \"detectorIntervalInMinutes\": 5\
+            \  \"_id\": \"VEHKTXwBwf_U8gjUXY2s\",\
+            \  \"_version\": 0,\
+            \  \"_seq_no\": 0,\
+            \  \"_primary_term\": 0\
             \}"
-          decoded = decode mixed :: Maybe OS1Types.RunDetectorResponse
-      Just r <- pure decoded
-      OS1Types.runDetectorResponseAnomalyGrade r `shouldBe` Just 0.75
-      OS1Types.runDetectorResponseConfidence r `shouldBe` Nothing
-      OS1Types.runDetectorResponseAnomalyScore r `shouldBe` Just 1.5
-      OS1Types.runDetectorResponseThreshold r `shouldBe` Just 0.9
-      OS1Types.runDetectorResponseDetectorIntervalInMinutes r `shouldBe` Just 5
+          decoded = decode stopResp :: Maybe OS1Types.DetectorJobAcknowledgment
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.detectorJobAcknowledgmentId r `shouldBe` "VEHKTXwBwf_U8gjUXY2s"
+      OS1Types.detectorJobAcknowledgmentVersion r `shouldBe` 0
+      OS1Types.detectorJobAcknowledgmentSeqNo r `shouldBe` 0
+      OS1Types.detectorJobAcknowledgmentPrimaryTerm r `shouldBe` 0
+
+    it "rejects an envelope missing a required @_primary_term@ key" $ do
+      let bad = "{\"_id\":\"x\",\"_version\":0,\"_seq_no\":0}"
+      (decode bad :: Maybe OS1Types.DetectorJobAcknowledgment) `shouldBe` Nothing
+
+  -- =======================================================================
+  -- StartDetectorJobRequest JSON (historical-analysis body for _start)
+  -- =======================================================================
+  describe "AnomalyDetection StartDetectorJobRequest JSON" $ do
+    it "encodes the documented @start_time@ / @end_time@ field names" $ do
+      let req =
+            OS1Types.StartDetectorJobRequest
+              { OS1Types.startDetectorJobRequestStartTime = 1633048868000,
+                OS1Types.startDetectorJobRequestEndTime = 1633394468000
+              }
+          encoded = LBS.unpack (encode req)
+      encoded `shouldSatisfy` L.isInfixOf "\"start_time\":1633048868000"
+      encoded `shouldSatisfy` L.isInfixOf "\"end_time\":1633394468000"
+      (decode . encode) req `shouldBe` Just req
+
+    it "decodes the documented historical @_start@ body" $ do
+      let body =
+            "{\
+            \  \"start_time\": 1633048868000,\
+            \  \"end_time\": 1633394468000\
+            \}"
+          decoded = decode body :: Maybe OS1Types.StartDetectorJobRequest
+      decoded
+        `shouldBe` Just
+          ( OS1Types.StartDetectorJobRequest
+              { OS1Types.startDetectorJobRequestStartTime = 1633048868000,
+                OS1Types.startDetectorJobRequestEndTime = 1633394468000
+              }
+          )
 
   -- =======================================================================
   -- PreviewRequest / PreviewResponse JSON
@@ -458,27 +484,6 @@ spec = do
       let decoded = decode "{ \"_index\":\"i\", \"_id\":\"x\", \"_version\":1, \"result\":\"deleted\", \"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0}, \"_seq_no\":0, \"_primary_term\":1}" :: Maybe OS1Types.DeleteDetectorResponse
       Just r <- pure decoded
       (decode . encode) r `shouldBe` Just r
-
-  describe "AnomalyDetection DetectorJobResponse JSON" $ do
-    it "decodes a start-job envelope" $ do
-      let decoded = decode "{\"_id\":\"VEHKTXwBwf_U8gjUXY2s\",\"_version\":3,\"_seq_no\":6,\"_primary_term\":1}" :: Maybe OS1Types.DetectorJobResponse
-      Just r <- pure decoded
-      OS1Types.detectorJobResponseId r `shouldBe` "VEHKTXwBwf_U8gjUXY2s"
-      OS1Types.detectorJobResponseVersion r `shouldBe` 3
-
-    it "decodes a stop-job envelope (server-zeroed numerics)" $ do
-      let decoded = decode "{\"_id\":\"VEHKTXwBwf_U8gjUXY2s\",\"_version\":0,\"_seq_no\":0,\"_primary_term\":0}" :: Maybe OS1Types.DetectorJobResponse
-      Just r <- pure decoded
-      OS1Types.detectorJobResponseVersion r `shouldBe` 0
-      OS1Types.detectorJobResponseSeqNo r `shouldBe` 0
-
-  describe "AnomalyDetection StartHistoricalJobRequest JSON" $ do
-    it "encodes start_time / end_time with the documented field names" $ do
-      let req = OS1Types.StartHistoricalJobRequest 1604026300000 1604026394879
-          encoded = LBS.unpack (encode req)
-      encoded `shouldSatisfy` L.isInfixOf "\"start_time\":1604026300000"
-      encoded `shouldSatisfy` L.isInfixOf "\"end_time\":1604026394879"
-      (decode . encode) req `shouldBe` Just req
 
   describe "AnomalyDetection ValidateDetectorResponse JSON" $ do
     it "decodes the empty-object success body" $ do
@@ -582,17 +587,17 @@ spec = do
       L.sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
         `shouldBe` [("if_primary_term", Just "4"), ("if_seq_no", Just "7")]
 
-    it "startDetectorJob POSTs /detectors/{id}/_start; empty body for real-time" $ do
-      bhRequestMethod (OS1Requests.startDetectorJob did1 Nothing) `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetectorJob did1 Nothing))
+    it "startDetector POSTs /detectors/{id}/_start; empty body for real-time" $ do
+      bhRequestMethod (OS1Requests.startDetector did1 Nothing) `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetector did1 Nothing))
         `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "_start"]
-      bhRequestBody (OS1Requests.startDetectorJob did1 Nothing) `shouldBe` Just ""
+      bhRequestBody (OS1Requests.startDetector did1 Nothing) `shouldBe` Just ""
 
-    it "stopDetectorJob POSTs /detectors/{id}/_stop; adds ?historical=true when historical" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 False))
+    it "stopDetector POSTs /detectors/{id}/_stop; adds ?historical=true when historical" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.stopDetector did1 False))
         `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "_stop"]
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 False)) `shouldBe` []
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetectorJob did1 True))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetector did1 False)) `shouldBe` []
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.stopDetector did1 True))
         `shouldBe` [("historical", Just "true")]
 
     it "validateDetector POSTs /detectors/_validate (detector) or /_validate/model" $ do
@@ -621,16 +626,16 @@ spec = do
       bhRequestMethod (OS1Requests.deleteDetector one)
         `shouldBe` bhRequestMethod (OS3Requests.deleteDetector three)
 
-    it "startDetectorJob / stopDetectorJob: OS1, OS2, OS3 produce the same path and method" $ do
+    it "startDetector / stopDetector: OS1, OS2, OS3 produce the same path and method" $ do
       let one = OS1Types.DetectorId "x"
           two = OS2Types.DetectorId "x"
           three = OS3Types.DetectorId "x"
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetectorJob one Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetectorJob two Nothing))
-      getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetectorJob two Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.startDetectorJob three Nothing))
-      bhRequestMethod (OS1Requests.stopDetectorJob one False)
-        `shouldBe` bhRequestMethod (OS3Requests.stopDetectorJob three False)
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.startDetector one Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetector two Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.startDetector two Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.startDetector three Nothing))
+      bhRequestMethod (OS1Requests.stopDetector one False)
+        `shouldBe` bhRequestMethod (OS3Requests.stopDetector three False)
 
   -- =======================================================================
   -- Live integration: create → get → preview → run round-trip, gated per
@@ -642,7 +647,7 @@ spec = do
   -- =======================================================================
   describe "AnomalyDetection plugin live round-trip" $ do
     os1It <- runIO os1OnlyIT
-    os1It "create -> get -> preview -> run (OpenSearch 1)" $
+    os1It "create -> get -> preview -> start -> stop (OpenSearch 1)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let indexNameText = T.pack ("bloodhound_test_ad_index_os1_" <> suffix)
@@ -704,26 +709,32 @@ spec = do
                       expectationFailure
                         ("previewDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
-                let runReq = OS1Types.RunDetectorRequest (nowMs - 600000) nowMs
-                runResp <- OS1Client.runDetector detectorId runReq
+                startResp <- OS1Client.startDetector detectorId Nothing
                 liftIO $
-                  case runResp of
+                  case startResp of
                     Left e ->
                       expectationFailure
-                        ("runDetector failed: " <> T.unpack (errorMessage e))
+                        ("startDetector failed: " <> T.unpack (errorMessage e))
+                    Right _ -> pure ()
+                stopResp <- OS1Client.stopDetector detectorId False
+                liftIO $
+                  case stopResp of
+                    Left e ->
+                      expectationFailure
+                        ("stopDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
                 updateResp <- OS1Client.updateDetector detectorId detector
                 liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
-                startResp <- OS1Client.startDetectorJob detectorId Nothing
-                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
-                stopResp <- OS1Client.stopDetectorJob detectorId False
-                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                startResp <- OS1Client.startDetector detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
+                stopResp <- OS1Client.stopDetector detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
                 delResp <- OS1Client.deleteDetector detectorId
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os2It <- runIO os2OnlyIT
-    os2It "create -> get -> preview -> run (OpenSearch 2)" $
+    os2It "create -> get -> preview -> start -> stop (OpenSearch 2)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let indexNameText = T.pack ("bloodhound_test_ad_index_os2_" <> suffix)
@@ -785,26 +796,32 @@ spec = do
                       expectationFailure
                         ("previewDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
-                let runReq = OS2Types.RunDetectorRequest (nowMs - 600000) nowMs
-                runResp <- OS2Client.runDetector detectorId runReq
+                startResp <- OS2Client.startDetector detectorId Nothing
                 liftIO $
-                  case runResp of
+                  case startResp of
                     Left e ->
                       expectationFailure
-                        ("runDetector failed: " <> T.unpack (errorMessage e))
+                        ("startDetector failed: " <> T.unpack (errorMessage e))
+                    Right _ -> pure ()
+                stopResp <- OS2Client.stopDetector detectorId False
+                liftIO $
+                  case stopResp of
+                    Left e ->
+                      expectationFailure
+                        ("stopDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
                 updateResp <- OS2Client.updateDetector detectorId detector
                 liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
-                startResp <- OS2Client.startDetectorJob detectorId Nothing
-                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
-                stopResp <- OS2Client.stopDetectorJob detectorId False
-                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                startResp <- OS2Client.startDetector detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
+                stopResp <- OS2Client.stopDetector detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
                 delResp <- OS2Client.deleteDetector detectorId
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os3It <- runIO os3OnlyIT
-    os3It "create -> get -> preview -> run (OpenSearch 3)" $
+    os3It "create -> get -> preview -> start -> stop (OpenSearch 3)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let indexNameText = T.pack ("bloodhound_test_ad_index_os3_" <> suffix)
@@ -866,21 +883,27 @@ spec = do
                       expectationFailure
                         ("previewDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
-                let runReq = OS3Types.RunDetectorRequest (nowMs - 600000) nowMs
-                runResp <- OS3Client.runDetector detectorId runReq
+                startResp <- OS3Client.startDetector detectorId Nothing
                 liftIO $
-                  case runResp of
+                  case startResp of
                     Left e ->
                       expectationFailure
-                        ("runDetector failed: " <> T.unpack (errorMessage e))
+                        ("startDetector failed: " <> T.unpack (errorMessage e))
+                    Right _ -> pure ()
+                stopResp <- OS3Client.stopDetector detectorId False
+                liftIO $
+                  case stopResp of
+                    Left e ->
+                      expectationFailure
+                        ("stopDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 -- Lifecycle: update (no job running yet) -> start -> stop -> delete.
                 updateResp <- OS3Client.updateDetector detectorId detector
                 liftIO $ expectationFailureOnLeft updateResp "updateDetector failed:"
-                startResp <- OS3Client.startDetectorJob detectorId Nothing
-                liftIO $ expectationFailureOnLeft startResp "startDetectorJob failed:"
-                stopResp <- OS3Client.stopDetectorJob detectorId False
-                liftIO $ expectationFailureOnLeft stopResp "stopDetectorJob failed:"
+                startResp <- OS3Client.startDetector detectorId Nothing
+                liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
+                stopResp <- OS3Client.stopDetector detectorId False
+                liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
                 delResp <- OS3Client.deleteDetector detectorId
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
