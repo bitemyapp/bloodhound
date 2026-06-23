@@ -8,6 +8,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     pitSearch,
     openPointInTime,
     openPointInTimeWith,
+    openPointInTimeWithBody,
     closePointInTime,
     listAllPITs,
     getDataStreams,
@@ -140,6 +141,25 @@ openPointInTimeWith ::
   m (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTimeWith indexName keepAlive opts =
   performBHRequest $ Requests.openPointInTimeWith indexName keepAlive opts
+
+-- | 'openPointInTimeWithBody' is the body-carrying variant of
+-- 'openPointInTimeWith': it sends the supplied 'OpenPointInTimeBody' as
+-- the JSON request body (the only way to supply an @index_filter@
+-- query), in addition to the 'PITOptions' URI parameters and the
+-- mandatory @keep_alive@. See
+-- 'Database.Bloodhound.ElasticSearch7.Requests.openPointInTimeWithBody'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+openPointInTimeWithBody ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  KeepAlive ->
+  OpenPointInTimeBody ->
+  PITOptions ->
+  m (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWithBody indexName keepAlive body opts =
+  performBHRequest $ Requests.openPointInTimeWithBody indexName keepAlive body opts
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

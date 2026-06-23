@@ -326,6 +326,45 @@ spec = do
       let opts = set pitoAllowPartialPITCreationLens (Just True) defaultPITOptions
       view pitoAllowPartialPITCreationLens opts `shouldBe` Just True
 
+    it "pitOptionsParams renders the ES-only ignore_unavailable, allow_partial_search_results, max_concurrent_shard_requests" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just True,
+                pitoAllowPartialSearchResults = Just False,
+                pitoMaxConcurrentShardRequests = Just 16
+              }
+      sortPairs (pitOptionsParams opts)
+        `shouldBe` sortPairs
+          [ ("ignore_unavailable", Just "true"),
+            ("allow_partial_search_results", Just "false"),
+            ("max_concurrent_shard_requests", Just "16")
+          ]
+
+    it "pitOptionsParams emits a single ES-only param when only one is set" $
+      pitOptionsParams (defaultPITOptions {pitoIgnoreUnavailable = Just True})
+        `shouldBe` [("ignore_unavailable", Just "true")]
+
+    it "osPITOptionsParams does NOT emit the ES-only params" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just True,
+                pitoAllowPartialSearchResults = Just False,
+                pitoMaxConcurrentShardRequests = Just 16
+              }
+      osPITOptionsParams opts `shouldBe` []
+
+    it "pitoIgnoreUnavailableLens round-trips" $ do
+      let opts = set pitoIgnoreUnavailableLens (Just True) defaultPITOptions
+      view pitoIgnoreUnavailableLens opts `shouldBe` Just True
+
+    it "pitoAllowPartialSearchResultsLens round-trips" $ do
+      let opts = set pitoAllowPartialSearchResultsLens (Just False) defaultPITOptions
+      view pitoAllowPartialSearchResultsLens opts `shouldBe` Just False
+
+    it "pitoMaxConcurrentShardRequestsLens round-trips" $ do
+      let opts = set pitoMaxConcurrentShardRequestsLens (Just 5) defaultPITOptions
+      view pitoMaxConcurrentShardRequestsLens opts `shouldBe` Just 5
+
   describe "openPointInTimeWith endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
     it "ES7 with defaultPITOptions is byte-identical to openPointInTime" $ do
@@ -395,6 +434,55 @@ spec = do
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("keep_alive", Just "30s")]
 
+    it "ES7 forwards the ES-only ignore_unavailable, allow_partial_search_results, max_concurrent_shard_requests" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just True,
+                pitoAllowPartialSearchResults = Just False,
+                pitoMaxConcurrentShardRequests = Just 16
+              }
+          req = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "30s"),
+            ("ignore_unavailable", Just "true"),
+            ("allow_partial_search_results", Just "false"),
+            ("max_concurrent_shard_requests", Just "16")
+          ]
+
+    it "ES9 forwards the ES-only params" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just False,
+                pitoMaxConcurrentShardRequests = Just 8
+              }
+          req = ES9Requests.openPointInTimeWith testIndex (keepAliveMinutes 2) opts
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("keep_alive", Just "2m"),
+            ("ignore_unavailable", Just "false"),
+            ("max_concurrent_shard_requests", Just "8")
+          ]
+
+    it "OS2 does NOT emit the ES-only params" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just True,
+                pitoAllowPartialSearchResults = Just False,
+                pitoMaxConcurrentShardRequests = Just 16
+              }
+          req = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("keep_alive", Just "1m")]
+
+    it "OS3 does NOT emit the ES-only params" $ do
+      let opts =
+            defaultPITOptions
+              { pitoIgnoreUnavailable = Just True,
+                pitoMaxConcurrentShardRequests = Just 16
+              }
+          req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("keep_alive", Just "1m")]
+
     it "OS2 forwards all five params (including target, allow_partial_pit_creation)" $ do
       let opts =
             defaultPITOptions
@@ -454,6 +542,40 @@ spec = do
         `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
       getRawEndpointQueries (bhRequestEndpoint simpleReq)
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint withReq)
+
+  describe "OpenPointInTimeBody" $ do
+    it "defaultOpenPointInTimeBody encodes to {}" $
+      encode defaultOpenPointInTimeBody `shouldBe` "{}"
+
+    it "encodes an index_filter query and omits it when absent" $ do
+      let body = defaultOpenPointInTimeBody {pitBodyIndexFilter = Just (MatchAllQuery Nothing)}
+      decode (encode body)
+        `shouldBe` Just (object ["index_filter" .= MatchAllQuery Nothing])
+
+    it "pitBodyIndexFilterLens round-trips" $ do
+      let body = set pitBodyIndexFilterLens (Just (MatchAllQuery Nothing)) defaultOpenPointInTimeBody
+      view pitBodyIndexFilterLens body `shouldBe` Just (MatchAllQuery Nothing)
+
+    it "ES7 openPointInTimeWithBody sends the body and reuses the openPointInTimeWith endpoint/queries" $ do
+      let opts = defaultPITOptions {pitoIgnoreUnavailable = Just True}
+          body = defaultOpenPointInTimeBody {pitBodyIndexFilter = Just (MatchAllQuery Nothing)}
+          reqBody = ES7Requests.openPointInTimeWithBody testIndex (keepAliveSeconds 30) body opts
+          reqNoBody = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
+      bhRequestBody reqBody `shouldBe` Just (encode body)
+      getRawEndpoint (bhRequestEndpoint reqBody)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint reqNoBody)
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint reqBody))
+        `shouldBe` sortPairs (getRawEndpointQueries (bhRequestEndpoint reqNoBody))
+
+    it "ES7 openPointInTimeWithBody with defaultOpenPointInTimeBody sends {}" $ do
+      let req = ES7Requests.openPointInTimeWithBody testIndex (keepAliveMinutes 1) defaultOpenPointInTimeBody defaultPITOptions
+      bhRequestBody req `shouldBe` Just "{}"
+
+    it "ES9 openPointInTimeWithBody sends the body to the local ES9 endpoint" $ do
+      let body = defaultOpenPointInTimeBody {pitBodyIndexFilter = Just (MatchAllQuery Nothing)}
+          req = ES9Requests.openPointInTimeWithBody testIndex (keepAliveMinutes 1) body defaultPITOptions
+      bhRequestBody req `shouldBe` Just (encode body)
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` [unIndexName testIndex, "_pit"]
 
   describe "Point in time (PIT) API (ElasticSearch 7)" $ do
     it' <- runIO esOnlyIT

@@ -7,6 +7,7 @@ module Database.Bloodhound.ElasticSearch7.Requests
   ( module Reexport,
     openPointInTime,
     openPointInTimeWith,
+    openPointInTimeWithBody,
     closePointInTime,
     listAllPITs,
     getDataStreams,
@@ -64,13 +65,16 @@ openPointInTime indexName keepAlive =
 -- 'openPointInTime': it forwards the supplied 'PITOptions' as
 -- query-string parameters in addition to the mandatory @keep_alive@.
 -- Only the parameters accepted by the Elasticsearch PIT endpoint are
--- emitted (@routing@, @preference@, @expand_wildcards@); the
--- OpenSearch-only 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoTarget'
+-- emitted (@routing@, @preference@, @expand_wildcards@,
+-- @ignore_unavailable@, @allow_partial_search_results@,
+-- @max_concurrent_shard_requests@); the OpenSearch-only
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoTarget'
 -- and
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoAllowPartialPITCreation'
 -- fields are silently dropped by this builder. Pass
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
--- to reproduce the wire shape of 'openPointInTime'.
+-- to reproduce the wire shape of 'openPointInTime'. To send an
+-- @index_filter@ body, use 'openPointInTimeWithBody'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
@@ -82,6 +86,31 @@ openPointInTimeWith ::
 openPointInTimeWith indexName keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_pit"]
+        `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : pitOptionsParams opts)
+
+-- | 'openPointInTimeWithBody' is the body-carrying variant of
+-- 'openPointInTimeWith' on Elasticsearch 7: in addition to the
+-- 'PITOptions' URI parameters (forwarded exactly as in
+-- 'openPointInTimeWith') and the mandatory @keep_alive@, it sends the
+-- supplied 'OpenPointInTimeBody' as the JSON request body. This is the
+-- only way to supply an @index_filter@ query, which filters indices out
+-- of the PIT when it rewrites to @match_none@ on every shard. Pass
+-- 'defaultOpenPointInTimeBody' to send an empty (@{}@) body.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+openPointInTimeWithBody ::
+  IndexName ->
+  KeepAlive ->
+  OpenPointInTimeBody ->
+  PITOptions ->
+  BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
+openPointInTimeWithBody indexName keepAlive body opts =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode body)
   where
     endpoint =
       [unIndexName indexName, "_pit"]
