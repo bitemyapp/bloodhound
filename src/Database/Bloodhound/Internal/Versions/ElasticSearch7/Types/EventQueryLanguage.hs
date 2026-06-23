@@ -332,7 +332,8 @@ eqlSearchOptionsParams opts =
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText
 
 -- | Position of the matched events in the result set. @EQLHead@ returns
--- the oldest events first (default), @EQLTail@ returns the newest first.
+-- the earliest matches, @EQLTail@ returns the most recent matches
+-- (default).
 data EQLResultPosition = EQLHead | EQLTail
   deriving stock (Eq, Show)
 
