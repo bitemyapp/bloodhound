@@ -63,6 +63,39 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
     DestinationResponse (..),
     DeleteDestinationResponse (..),
 
+    -- * Get alerts (GET /_plugins/_alerting/monitors/alerts)
+    AlertSortOrder (..),
+    alertSortOrderText,
+    AlertState (..),
+    alertStateText,
+    GetAlertsOptions (..),
+    defaultGetAlertsOptions,
+    getAlertsOptionsParams,
+    Alert (..),
+    GetAlertsResponse (..),
+
+    -- * Acknowledge alert (POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts)
+    AcknowledgeAlertRequest (..),
+    defaultAcknowledgeAlertRequest,
+    AcknowledgeAlertResponse (..),
+
+    -- * Monitor stats (GET /_plugins/_alerting/stats[/...])
+    MonitorStats (..),
+    MonitorStatsNodesCount (..),
+
+    -- * Email account lifecycle (POST/PUT/GET/DELETE /_plugins/_alerting/destinations/email_accounts[/{id}])
+    EmailAccountId (..),
+    EmailAccount (..),
+    EmailAccountResponse (..),
+    DeleteEmailAccountResponse (..),
+
+    -- * Email group lifecycle (POST/PUT/GET/DELETE /_plugins/_alerting/destinations/email_groups[/{id}])
+    EmailGroupId (..),
+    EmailGroupRecipient (..),
+    EmailGroup (..),
+    EmailGroupResponse (..),
+    DeleteEmailGroupResponse (..),
+
     -- * Internal helpers (re-exported for the test suite)
     alertingTriggerWrapperKeys,
   )
@@ -1190,6 +1223,665 @@ instance ToJSON DeleteDestinationResponse where
         "_shards" .= deleteDestinationResponseShards,
         "_seq_no" .= deleteDestinationResponseSeqNo,
         "_primary_term" .= deleteDestinationResponsePrimaryTerm
+      ]
+
+-- =========================================================================
+-- Get alerts: GET /_plugins/_alerting/monitors/alerts
+-- =========================================================================
+--
+-- The get-alerts endpoint returns the active alert documents for the
+-- whole cluster (optionally filtered by a rich set of query-string
+-- parameters). An alert document carries a large, partly variable body
+-- (@monitor_user@, @alert_history@, @action_execution_results@ sub-objects
+-- whose shape tracks the monitor kind and action type). Following the
+-- pragmatic precedent used by 'Monitor' and 'ExecuteMonitorResponse',
+-- the stable shell fields are typed and the variable sub-objects are
+-- kept as opaque aeson 'Value's (captured together in 'alertOther') so
+-- any alert round-trips losslessly. The OpenSearch docs
+-- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-alerts>)
+-- document the wire shape.
+
+-- | Sort direction for @GET /_plugins/_alerting/monitors/alerts@. The
+-- plugin documents only @"asc"@ and @"desc"@. Modelled as a distinct
+-- type from 'DestinationSortOrder' so the call site reads correctly,
+-- even though the wire values coincide.
+data AlertSortOrder
+  = AlertSortOrderAsc
+  | AlertSortOrderDesc
+  deriving stock (Eq, Show)
+
+-- | Wire string for an 'AlertSortOrder'.
+alertSortOrderText :: AlertSortOrder -> Text
+alertSortOrderText = \case
+  AlertSortOrderAsc -> "asc"
+  AlertSortOrderDesc -> "desc"
+
+instance ToJSON AlertSortOrder where
+  toJSON = toJSON . alertSortOrderText
+
+-- | The @state@ field of an alert document, and the @alertState@ query
+-- parameter. The four documented states are given dedicated
+-- constructors; any future value falls through to 'AlertStateOther'
+-- rather than parse-failing, because the server is the authority.
+data AlertState
+  = AlertStateActive
+  | AlertStateCompleted
+  | AlertStateError
+  | AlertStateAcknowledged
+  | AlertStateOther Text
+  deriving stock (Eq, Show)
+
+-- | Wire string for an 'AlertState'.
+alertStateText :: AlertState -> Text
+alertStateText = \case
+  AlertStateActive -> "ACTIVE"
+  AlertStateCompleted -> "COMPLETED"
+  AlertStateError -> "ERROR"
+  AlertStateAcknowledged -> "ACKNOWLEDGED"
+  AlertStateOther t -> t
+
+instance ToJSON AlertState where
+  toJSON = toJSON . alertStateText
+
+instance FromJSON AlertState where
+  parseJSON = withText "AlertState" $ \t ->
+    pure $
+      case t of
+        "ACTIVE" -> AlertStateActive
+        "COMPLETED" -> AlertStateCompleted
+        "ERROR" -> AlertStateError
+        "ACKNOWLEDGED" -> AlertStateAcknowledged
+        other -> AlertStateOther other
+
+-- | Query-string parameters accepted by
+-- @GET /_plugins/_alerting/monitors/alerts@. Every field is optional;
+-- 'defaultGetAlertsOptions' produces an empty parameter list,
+-- reproducing the plain no-arg GET. The server-side defaults when a
+-- parameter is omitted are: @size=20@, @startIndex=0@,
+-- @sortString=monitor_name.keyword@, @sortOrder=asc@,
+-- @searchString=""@, @severityLevel=ALL@, @alertState=ALL@. The
+-- @severityLevel@ is kept as 'Text' because the wire values are
+-- string-encoded severities (@\"1\"@..@\"4\"@) plus the literal
+-- @\"ALL\"@, which is awkward to model as a closed enum. The
+-- @workflowIds@ parameter is documented for OpenSearch 2.9+ (comma-
+-- separated workflow ids for chained-alert dashboards); it is harmlessly
+-- ignored by older servers, so it is exposed uniformly across OS1\/2\/3.
+data GetAlertsOptions = GetAlertsOptions
+  { getAlertsOptionsSortString :: Maybe Text,
+    getAlertsOptionsSortOrder :: Maybe AlertSortOrder,
+    getAlertsOptionsMissing :: Maybe Text,
+    getAlertsOptionsSize :: Maybe Natural,
+    getAlertsOptionsStartIndex :: Maybe Natural,
+    getAlertsOptionsSearchString :: Maybe Text,
+    getAlertsOptionsSeverityLevel :: Maybe Text,
+    getAlertsOptionsAlertState :: Maybe AlertState,
+    getAlertsOptionsMonitorId :: Maybe Text,
+    getAlertsOptionsWorkflowIds :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the plain
+-- @GET /_plugins/_alerting/monitors/alerts@ (server defaults apply) when
+-- passed to 'getAlertsWith'.
+defaultGetAlertsOptions :: GetAlertsOptions
+defaultGetAlertsOptions =
+  GetAlertsOptions
+    { getAlertsOptionsSortString = Nothing,
+      getAlertsOptionsSortOrder = Nothing,
+      getAlertsOptionsMissing = Nothing,
+      getAlertsOptionsSize = Nothing,
+      getAlertsOptionsStartIndex = Nothing,
+      getAlertsOptionsSearchString = Nothing,
+      getAlertsOptionsSeverityLevel = Nothing,
+      getAlertsOptionsAlertState = Nothing,
+      getAlertsOptionsMonitorId = Nothing,
+      getAlertsOptionsWorkflowIds = Nothing
+    }
+
+-- | Render a 'GetAlertsOptions' to the query-string pairs accepted by
+-- the get-alerts endpoint. Fields set to 'Nothing' are omitted (not
+-- rendered with an empty value). The parameter names are camelCase,
+-- matching the alerting plugin's @RestGetAlertsAction@ (note:
+-- @startIndex@ is camelCase here, whereas the destinations GET uses
+-- snake_case @start_index@ — these are distinct plugin routes and the
+-- casings genuinely differ on the wire).
+getAlertsOptionsParams :: GetAlertsOptions -> [(Text, Maybe Text)]
+getAlertsOptionsParams GetAlertsOptions {..} =
+  catMaybes
+    [ ("sortString",) . Just <$> getAlertsOptionsSortString,
+      ("sortOrder",) . Just . alertSortOrderText <$> getAlertsOptionsSortOrder,
+      ("missing",) . Just <$> getAlertsOptionsMissing,
+      ("size",) . Just . tshow <$> getAlertsOptionsSize,
+      ("startIndex",) . Just . tshow <$> getAlertsOptionsStartIndex,
+      ("searchString",) . Just <$> getAlertsOptionsSearchString,
+      ("severityLevel",) . Just <$> getAlertsOptionsSeverityLevel,
+      ("alertState",) . Just . alertStateText <$> getAlertsOptionsAlertState,
+      ("monitorId",) . Just <$> getAlertsOptionsMonitorId,
+      ("workflowIds",) . Just <$> getAlertsOptionsWorkflowIds
+    ]
+
+-- | A single alert document returned by
+-- @GET /_plugins/_alerting/monitors/alerts@. The typed shell covers the
+-- stable fields every alert shares; @monitor_user@, @alert_history@, and
+-- @action_execution_results@ are kept as opaque aeson 'Value's (captured
+-- in 'alertOther') because their shape varies by monitor kind and action
+-- type. @alertSeverity@ is a 'Text' rather than an 'Int' because the
+-- wire emits a string-encoded integer (e.g. @\"1\"@) — the same
+-- deviation from the docs as 'triggerSeverity'. The full original
+-- object is captured in 'alertOther' so any forward-compat key
+-- round-trips losslessly (mirrors the 'monitorOther' precedent).
+data Alert = Alert
+  { alertId :: Text,
+    alertVersion :: Int64,
+    alertMonitorId :: Text,
+    alertSchemaVersion :: Maybe Int,
+    alertMonitorVersion :: Maybe Int64,
+    alertMonitorName :: Text,
+    alertTriggerId :: Text,
+    alertTriggerName :: Text,
+    alertState :: AlertState,
+    alertSeverity :: Text,
+    alertErrorMessage :: Maybe Text,
+    alertStartTime :: Maybe Int64,
+    alertLastNotificationTime :: Maybe Int64,
+    alertEndTime :: Maybe Int64,
+    alertAcknowledgedTime :: Maybe Int64,
+    alertOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON Alert where
+  parseJSON = withObject "Alert" $ \o ->
+    Alert
+      <$> o .: "id"
+      <*> o .:? "version" .!= 0
+      <*> o .: "monitor_id"
+      <*> o .:? "schema_version"
+      <*> o .:? "monitor_version"
+      <*> o .: "monitor_name"
+      <*> o .: "trigger_id"
+      <*> o .: "trigger_name"
+      <*> o .:? "state" .!= AlertStateOther ""
+      <*> o .:? "severity" .!= ""
+      <*> o .:? "error_message"
+      <*> o .:? "start_time"
+      <*> o .:? "last_notification_time"
+      <*> o .:? "end_time"
+      <*> o .:? "acknowledged_time"
+      <*> pure (Object o)
+
+instance ToJSON Alert where
+  toJSON a =
+    case alertOther a of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "id" .= alertId a,
+          "version" .= alertVersion a,
+          "monitor_id" .= alertMonitorId a,
+          "schema_version" .= alertSchemaVersion a,
+          "monitor_version" .= alertMonitorVersion a,
+          "monitor_name" .= alertMonitorName a,
+          "trigger_id" .= alertTriggerId a,
+          "trigger_name" .= alertTriggerName a,
+          "state" .= alertState a,
+          "severity" .= alertSeverity a,
+          "error_message" .= alertErrorMessage a,
+          "start_time" .= alertStartTime a,
+          "last_notification_time" .= alertLastNotificationTime a,
+          "end_time" .= alertEndTime a,
+          "acknowledged_time" .= alertAcknowledgedTime a
+        ]
+
+-- | Envelope returned by @GET /_plugins/_alerting/monitors/alerts@.
+-- @totalAlerts@ is the total hit count matching the query (not the size
+-- of @alerts@, which is the current page constrained by the @size@ \/
+-- @startIndex@ parameters); @alerts@ is the current page of records.
+data GetAlertsResponse = GetAlertsResponse
+  { getAlertsResponseAlerts :: [Alert],
+    getAlertsResponseTotalAlerts :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetAlertsResponse where
+  parseJSON = withObject "GetAlertsResponse" $ \o -> do
+    getAlertsResponseAlerts <- o .:? "alerts" .!= []
+    getAlertsResponseTotalAlerts <- o .:? "totalAlerts" .!= 0
+    pure GetAlertsResponse {..}
+
+instance ToJSON GetAlertsResponse where
+  toJSON GetAlertsResponse {..} =
+    object
+      [ "alerts" .= getAlertsResponseAlerts,
+        "totalAlerts" .= getAlertsResponseTotalAlerts
+      ]
+
+-- =========================================================================
+-- Acknowledge alert: POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts
+-- =========================================================================
+--
+-- The acknowledge endpoint takes a list of alert ids (belonging to the
+-- monitor in the path) and flips each to the @ACKNOWLEDGED@ state. Alerts
+-- already in an @ERROR@, @COMPLETED@, or @ACKNOWLEDGED@ state are not
+-- transitioned and are echoed back in the @failed@ array. See
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#acknowledge-alert>.
+
+-- | Request body for 'acknowledgeAlert'. @alerts@ is the list of alert
+-- ids to acknowledge. 'defaultAcknowledgeAlertRequest' renders to the
+-- empty-list body @{"alerts":[]}@.
+newtype AcknowledgeAlertRequest = AcknowledgeAlertRequest
+  { acknowledgeAlertRequestAlerts :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+defaultAcknowledgeAlertRequest :: AcknowledgeAlertRequest
+defaultAcknowledgeAlertRequest = AcknowledgeAlertRequest []
+
+instance ToJSON AcknowledgeAlertRequest where
+  toJSON AcknowledgeAlertRequest {..} =
+    object ["alerts" .= acknowledgeAlertRequestAlerts]
+
+instance FromJSON AcknowledgeAlertRequest where
+  parseJSON = withObject "AcknowledgeAlertRequest" $ \o ->
+    AcknowledgeAlertRequest
+      <$> o .:? "alerts" .!= []
+
+-- | Response shape for
+-- @POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts@. @success@
+-- lists the alert ids that were transitioned to @ACKNOWLEDGED@; @failed@
+-- lists the alert ids that were not (already in a terminal state).
+data AcknowledgeAlertResponse = AcknowledgeAlertResponse
+  { acknowledgeAlertResponseSuccess :: [Text],
+    acknowledgeAlertResponseFailed :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AcknowledgeAlertResponse where
+  parseJSON = withObject "AcknowledgeAlertResponse" $ \o -> do
+    acknowledgeAlertResponseSuccess <- o .:? "success" .!= []
+    acknowledgeAlertResponseFailed <- o .:? "failed" .!= []
+    pure AcknowledgeAlertResponse {..}
+
+instance ToJSON AcknowledgeAlertResponse where
+  toJSON AcknowledgeAlertResponse {..} =
+    object
+      [ "success" .= acknowledgeAlertResponseSuccess,
+        "failed" .= acknowledgeAlertResponseFailed
+      ]
+
+-- =========================================================================
+-- Monitor stats: GET /_plugins/_alerting/stats[/...]
+-- =========================================================================
+--
+-- The stats endpoint returns node-level alerting scheduler metrics. The
+-- response is a large, deeply-nested object: a stable shell
+-- (@_nodes@ count, @cluster_name@, scheduled-job index health booleans,
+-- @nodes_on_schedule@ \/ @nodes_not_on_schedule@ counts) wrapping a
+-- @nodes@ map keyed by node id whose value carries per-node roles,
+-- schedule status, job-scheduling metrics, and a per-job @jobs_info@
+-- map. The @nodes@ sub-object's shape grows across OpenSearch releases,
+-- so following the pragmatic precedent used by
+-- 'ExecuteMonitorResponse', the stable shell is typed and the variable
+-- @nodes@ map (plus any forward-compat key) is kept as an opaque aeson
+-- 'Value' in 'monitorStatsOther'. See
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#monitor-stats>.
+
+-- | The @_nodes@ sub-object of 'MonitorStats'
+-- (@{total, successful, failed}@). Modelled locally (rather than reusing
+-- 'AlertingShards') because the stats @_nodes@ object carries no
+-- @skipped@ field and the names describe cluster-node bookkeeping, not
+-- shard execution.
+data MonitorStatsNodesCount = MonitorStatsNodesCount
+  { monitorStatsNodesCountTotal :: Int,
+    monitorStatsNodesCountSuccessful :: Int,
+    monitorStatsNodesCountFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON MonitorStatsNodesCount where
+  parseJSON = withObject "MonitorStatsNodesCount" $ \o ->
+    MonitorStatsNodesCount
+      <$> o .:? "total" .!= 0
+      <*> o .:? "successful" .!= 0
+      <*> o .:? "failed" .!= 0
+
+instance ToJSON MonitorStatsNodesCount where
+  toJSON MonitorStatsNodesCount {..} =
+    object
+      [ "total" .= monitorStatsNodesCountTotal,
+        "successful" .= monitorStatsNodesCountSuccessful,
+        "failed" .= monitorStatsNodesCountFailed
+      ]
+
+-- | Response shape for @GET /_plugins/_alerting/stats[/...]@. The typed
+-- shell carries the stable, cluster-level fields every stats response
+-- shares; the deeply-nested @nodes@ map (and any forward-compat key) is
+-- captured in 'monitorStatsOther' as an opaque aeson 'Value'. Note the
+-- literal dotted key @plugins.scheduled_jobs.enabled@ on the wire.
+data MonitorStats = MonitorStats
+  { monitorStatsNodes :: Maybe MonitorStatsNodesCount,
+    monitorStatsClusterName :: Maybe Text,
+    monitorStatsScheduledJobsEnabled :: Maybe Bool,
+    monitorStatsScheduledJobIndexExists :: Maybe Bool,
+    monitorStatsScheduledJobIndexStatus :: Maybe Text,
+    monitorStatsNodesOnSchedule :: Maybe Int,
+    monitorStatsNodesNotOnSchedule :: Maybe Int,
+    monitorStatsOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON MonitorStats where
+  parseJSON = withObject "MonitorStats" $ \o ->
+    MonitorStats
+      <$> o .:? "_nodes"
+      <*> o .:? "cluster_name"
+      <*> o .:? "plugins.scheduled_jobs.enabled"
+      <*> o .:? "scheduled_job_index_exists"
+      <*> o .:? "scheduled_job_index_status"
+      <*> o .:? "nodes_on_schedule"
+      <*> o .:? "nodes_not_on_schedule"
+      <*> pure (Object o)
+
+instance ToJSON MonitorStats where
+  toJSON s =
+    case monitorStatsOther s of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "_nodes" .= monitorStatsNodes s,
+          "cluster_name" .= monitorStatsClusterName s,
+          "plugins.scheduled_jobs.enabled" .= monitorStatsScheduledJobsEnabled s,
+          "scheduled_job_index_exists" .= monitorStatsScheduledJobIndexExists s,
+          "scheduled_job_index_status" .= monitorStatsScheduledJobIndexStatus s,
+          "nodes_on_schedule" .= monitorStatsNodesOnSchedule s,
+          "nodes_not_on_schedule" .= monitorStatsNodesNotOnSchedule s
+        ]
+
+-- =========================================================================
+-- Email account lifecycle: POST/PUT/GET/DELETE /_plugins/_alerting/destinations/email_accounts[/{id}]
+-- =========================================================================
+--
+-- The legacy alerting email surface (predating the Notifications
+-- plugin). An email account is an SMTP sender (host, port, method,
+-- credentials) referenced by id from an email 'Destination'. The
+-- create\/update endpoints take an 'EmailAccount' body and return the
+-- 'EmailAccountResponse' wrapper
+-- (@{_id,_version,_seq_no,_primary_term, email_account:{...}}@) — the
+-- email-account analogue of 'MonitorResponse'. The delete endpoint
+-- returns the standard Elasticsearch delete-document response (bare, no
+-- @acknowledged@ key, with a @_shards@ report), modelled distinctly as
+-- 'DeleteEmailAccountResponse'. See
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-account>.
+
+-- | The server-assigned identifier of an alerting email account. Wraps
+-- 'Text' so it round-trips as a bare JSON string but stays distinct from
+-- 'MonitorId' and 'DestinationId' at the type level.
+newtype EmailAccountId = EmailAccountId {unEmailAccountId :: Text}
+  deriving stock (Eq, Ord, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+-- | An SMTP sender account. @method@ is typed as 'Text' (the docs
+-- enumerate @ssl@ \/ @none@ \/ @start_tls@ \/ @ssl_tls@ but the set is
+-- not pinned in the plugin schema, so a closed enum would risk a
+-- library release on the next addition — same reasoning as
+-- 'schedulePeriodUnit'). The full original object is captured in
+-- 'emailAccountOther' so any forward-compat key round-trips losslessly.
+data EmailAccount = EmailAccount
+  { emailAccountName :: Text,
+    emailAccountEmail :: Text,
+    emailAccountHost :: Text,
+    emailAccountPort :: Int,
+    emailAccountMethod :: Text,
+    emailAccountSchemaVersion :: Maybe Int,
+    emailAccountOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailAccount where
+  parseJSON = withObject "EmailAccount" $ \o -> do
+    emailAccountName <- o .: "name"
+    emailAccountEmail <- o .: "email"
+    emailAccountHost <- o .: "host"
+    emailAccountPort <- o .:? "port" .!= 0
+    emailAccountMethod <- o .:? "method" .!= ""
+    emailAccountSchemaVersion <- o .:? "schema_version"
+    pure EmailAccount {emailAccountOther = Object o, ..}
+
+instance ToJSON EmailAccount where
+  toJSON a =
+    case emailAccountOther a of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "name" .= emailAccountName a,
+          "email" .= emailAccountEmail a,
+          "host" .= emailAccountHost a,
+          "port" .= emailAccountPort a,
+          "method" .= emailAccountMethod a,
+          "schema_version" .= emailAccountSchemaVersion a
+        ]
+
+-- | Response wrapper for @POST@ and @PUT@ on
+-- @/_plugins/_alerting/destinations/email_accounts[/{id}]@. Carries the
+-- indexing metadata alongside the persisted email account. Mirrors
+-- 'MonitorResponse' \/ 'DestinationResponse'.
+data EmailAccountResponse = EmailAccountResponse
+  { emailAccountResponseId :: Text,
+    emailAccountResponseVersion :: Int64,
+    emailAccountResponseSeqNo :: Int64,
+    emailAccountResponsePrimaryTerm :: Int64,
+    emailAccountResponseEmailAccount :: EmailAccount
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailAccountResponse where
+  parseJSON = withObject "EmailAccountResponse" $ \o ->
+    EmailAccountResponse
+      <$> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+      <*> o .: "email_account"
+
+instance ToJSON EmailAccountResponse where
+  toJSON EmailAccountResponse {..} =
+    object
+      [ "_id" .= emailAccountResponseId,
+        "_version" .= emailAccountResponseVersion,
+        "_seq_no" .= emailAccountResponseSeqNo,
+        "_primary_term" .= emailAccountResponsePrimaryTerm,
+        "email_account" .= emailAccountResponseEmailAccount
+      ]
+
+-- | Response shape for
+-- @DELETE /_plugins/_alerting/destinations/email_accounts/{id}@.
+-- Wire-identical to 'DeleteDestinationResponse' (the standard
+-- Elasticsearch delete-document response) but modelled as a distinct
+-- type so the public API reads correctly at call sites. 'AlertingShards'
+-- is reused for the @_shards@ sub-object.
+data DeleteEmailAccountResponse = DeleteEmailAccountResponse
+  { deleteEmailAccountResponseIndex :: Text,
+    deleteEmailAccountResponseId :: Text,
+    deleteEmailAccountResponseVersion :: Int64,
+    deleteEmailAccountResponseResult :: Text,
+    deleteEmailAccountResponseForcedRefresh :: Bool,
+    deleteEmailAccountResponseShards :: AlertingShards,
+    deleteEmailAccountResponseSeqNo :: Int64,
+    deleteEmailAccountResponsePrimaryTerm :: Int64
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteEmailAccountResponse where
+  parseJSON = withObject "DeleteEmailAccountResponse" $ \o ->
+    DeleteEmailAccountResponse
+      <$> o .: "_index"
+      <*> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "result"
+      <*> o .:? "forced_refresh" .!= False
+      <*> o .: "_shards"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+
+instance ToJSON DeleteEmailAccountResponse where
+  toJSON DeleteEmailAccountResponse {..} =
+    object
+      [ "_index" .= deleteEmailAccountResponseIndex,
+        "_id" .= deleteEmailAccountResponseId,
+        "_version" .= deleteEmailAccountResponseVersion,
+        "result" .= deleteEmailAccountResponseResult,
+        "forced_refresh" .= deleteEmailAccountResponseForcedRefresh,
+        "_shards" .= deleteEmailAccountResponseShards,
+        "_seq_no" .= deleteEmailAccountResponseSeqNo,
+        "_primary_term" .= deleteEmailAccountResponsePrimaryTerm
+      ]
+
+-- =========================================================================
+-- Email group lifecycle: POST/PUT/GET/DELETE /_plugins/_alerting/destinations/email_groups[/{id}]
+-- =========================================================================
+--
+-- An email group is a named list of recipients (@emails@) referenced by
+-- id from an email 'Destination'. The create\/update endpoints take an
+-- 'EmailGroup' body and return the 'EmailGroupResponse' wrapper
+-- (@{_id,_version,_seq_no,_primary_term, email_group:{...}}@); the delete
+-- endpoint returns the standard Elasticsearch delete-document response,
+-- modelled as 'DeleteEmailGroupResponse'. See
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-group>.
+
+-- | The server-assigned identifier of an alerting email group. Wraps
+-- 'Text' so it round-trips as a bare JSON string but stays distinct from
+-- the other alerting ids at the type level.
+newtype EmailGroupId = EmailGroupId {unEmailGroupId :: Text}
+  deriving stock (Eq, Ord, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+-- | A single recipient within an 'EmailGroup'. The wire object is
+-- @{"email": "..."}@; any forward-compat key is captured in
+-- 'emailGroupRecipientOther'.
+data EmailGroupRecipient = EmailGroupRecipient
+  { emailGroupRecipientEmail :: Text,
+    emailGroupRecipientOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailGroupRecipient where
+  parseJSON = withObject "EmailGroupRecipient" $ \o -> do
+    emailGroupRecipientEmail <- o .: "email"
+    pure EmailGroupRecipient {emailGroupRecipientOther = Object o, ..}
+
+instance ToJSON EmailGroupRecipient where
+  toJSON r =
+    case emailGroupRecipientOther r of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed = ["email" .= emailGroupRecipientEmail r]
+
+-- | An email group document. The full original object is captured in
+-- 'emailGroupOther' so any forward-compat key round-trips losslessly.
+data EmailGroup = EmailGroup
+  { emailGroupName :: Text,
+    emailGroupEmails :: [EmailGroupRecipient],
+    emailGroupSchemaVersion :: Maybe Int,
+    emailGroupOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailGroup where
+  parseJSON = withObject "EmailGroup" $ \o -> do
+    emailGroupName <- o .: "name"
+    emailGroupEmails <- o .:? "emails" .!= []
+    emailGroupSchemaVersion <- o .:? "schema_version"
+    pure EmailGroup {emailGroupOther = Object o, ..}
+
+instance ToJSON EmailGroup where
+  toJSON g =
+    case emailGroupOther g of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "name" .= emailGroupName g,
+          "emails" .= emailGroupEmails g,
+          "schema_version" .= emailGroupSchemaVersion g
+        ]
+
+-- | Response wrapper for @POST@ and @PUT@ on
+-- @/_plugins/_alerting/destinations/email_groups[/{id}]@. Carries the
+-- indexing metadata alongside the persisted email group. Mirrors
+-- 'MonitorResponse' \/ 'DestinationResponse' \/ 'EmailAccountResponse'.
+data EmailGroupResponse = EmailGroupResponse
+  { emailGroupResponseId :: Text,
+    emailGroupResponseVersion :: Int64,
+    emailGroupResponseSeqNo :: Int64,
+    emailGroupResponsePrimaryTerm :: Int64,
+    emailGroupResponseEmailGroup :: EmailGroup
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailGroupResponse where
+  parseJSON = withObject "EmailGroupResponse" $ \o ->
+    EmailGroupResponse
+      <$> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+      <*> o .: "email_group"
+
+instance ToJSON EmailGroupResponse where
+  toJSON EmailGroupResponse {..} =
+    object
+      [ "_id" .= emailGroupResponseId,
+        "_version" .= emailGroupResponseVersion,
+        "_seq_no" .= emailGroupResponseSeqNo,
+        "_primary_term" .= emailGroupResponsePrimaryTerm,
+        "email_group" .= emailGroupResponseEmailGroup
+      ]
+
+-- | Response shape for
+-- @DELETE /_plugins/_alerting/destinations/email_groups/{id}@.
+-- Wire-identical to 'DeleteDestinationResponse' (the standard
+-- Elasticsearch delete-document response) but modelled as a distinct
+-- type so the public API reads correctly at call sites. 'AlertingShards'
+-- is reused for the @_shards@ sub-object.
+data DeleteEmailGroupResponse = DeleteEmailGroupResponse
+  { deleteEmailGroupResponseIndex :: Text,
+    deleteEmailGroupResponseId :: Text,
+    deleteEmailGroupResponseVersion :: Int64,
+    deleteEmailGroupResponseResult :: Text,
+    deleteEmailGroupResponseForcedRefresh :: Bool,
+    deleteEmailGroupResponseShards :: AlertingShards,
+    deleteEmailGroupResponseSeqNo :: Int64,
+    deleteEmailGroupResponsePrimaryTerm :: Int64
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteEmailGroupResponse where
+  parseJSON = withObject "DeleteEmailGroupResponse" $ \o ->
+    DeleteEmailGroupResponse
+      <$> o .: "_index"
+      <*> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "result"
+      <*> o .:? "forced_refresh" .!= False
+      <*> o .: "_shards"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+
+instance ToJSON DeleteEmailGroupResponse where
+  toJSON DeleteEmailGroupResponse {..} =
+    object
+      [ "_index" .= deleteEmailGroupResponseIndex,
+        "_id" .= deleteEmailGroupResponseId,
+        "_version" .= deleteEmailGroupResponseVersion,
+        "result" .= deleteEmailGroupResponseResult,
+        "forced_refresh" .= deleteEmailGroupResponseForcedRefresh,
+        "_shards" .= deleteEmailGroupResponseShards,
+        "_seq_no" .= deleteEmailGroupResponseSeqNo,
+        "_primary_term" .= deleteEmailGroupResponsePrimaryTerm
       ]
 
 -- | Overlay the typed key-value pairs on top of a captured object,

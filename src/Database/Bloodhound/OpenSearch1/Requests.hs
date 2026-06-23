@@ -59,6 +59,20 @@ module Database.Bloodhound.OpenSearch1.Requests
     createDestination,
     updateDestination,
     deleteDestination,
+    getAlertsWith,
+    getAlerts,
+    acknowledgeAlert,
+    getMonitorStats,
+    createEmailAccount,
+    getEmailAccount,
+    updateEmailAccount,
+    updateEmailAccountWith,
+    deleteEmailAccount,
+    createEmailGroup,
+    getEmailGroup,
+    updateEmailGroup,
+    updateEmailGroupWith,
+    deleteEmailGroup,
     createDetector,
     getDetector,
     previewDetector,
@@ -1197,6 +1211,250 @@ deleteDestination ::
   BHRequest StatusDependant DeleteDestinationResponse
 deleteDestination (DestinationId did) =
   delete (mkEndpoint ["_plugins", "_alerting", "destinations", did])
+
+-- =========================================================================
+-- Alerting plugin: alerts, acknowledge, stats, email accounts/groups
+-- =========================================================================
+
+-- | 'getAlertsWith' lists alert documents via
+-- @GET /_plugins/_alerting/monitors/alerts@, forwarding the supplied
+-- 'GetAlertsOptions' as query-string parameters (filtering by
+-- @alertState@ \/ @severityLevel@ \/ @monitorId@, pagination via
+-- @size@ \/ @startIndex@, sort via @sortString@ \/ @sortOrder@ \/
+-- @missing@, free-text @searchString@, and @workflowIds@ for chained
+-- alerts on OpenSearch 2.9+). Pass 'defaultGetAlertsOptions' for the
+-- plain no-arg GET. Returns the full 'GetAlertsResponse' envelope so
+-- callers can read @totalAlerts@ (the total hit count, which differs
+-- from the page size when @size@ truncates the result). Mirrors the
+-- 'getDestinationsWith' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-alerts>.
+getAlertsWith ::
+  GetAlertsOptions ->
+  BHRequest StatusDependant GetAlertsResponse
+getAlertsWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_alerting", "monitors", "alerts"]
+        `withQueries` getAlertsOptionsParams opts
+
+-- | 'getAlerts' lists every active alert. Equivalent to 'getAlertsWith'
+-- with 'defaultGetAlertsOptions' (server defaults apply) and projects
+-- out the bare @['Alert']@ list (the paging envelope is discarded).
+-- Callers needing @totalAlerts@ or custom filtering should use
+-- 'getAlertsWith'. Mirrors the 'getDestinations' precedent.
+getAlerts ::
+  BHRequest StatusDependant [Alert]
+getAlerts =
+  getAlertsResponseAlerts <$> getAlertsWith defaultGetAlertsOptions
+
+-- | 'acknowledgeAlert' acknowledges one or more active alerts of a
+-- monitor via
+-- @POST /_plugins/_alerting/monitors/{monitor_id}/_acknowledge/alerts@.
+-- Alerts already in an @ERROR@, @COMPLETED@, or @ACKNOWLEDGED@ state are
+-- not transitioned and are echoed in the @failed@ array of the
+-- 'AcknowledgeAlertResponse'. The request body is the encoded
+-- 'AcknowledgeAlertRequest' (@{"alerts":[ids]}@).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid monitor id, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#acknowledge-alert>.
+acknowledgeAlert ::
+  MonitorId ->
+  [Text] ->
+  BHRequest StatusDependant AcknowledgeAlertResponse
+acknowledgeAlert (MonitorId mid) alertIds =
+  post
+    (mkEndpoint ["_plugins", "_alerting", "monitors", mid, "_acknowledge", "alerts"])
+    (encode (AcknowledgeAlertRequest alertIds))
+
+-- | 'getMonitorStats' fetches alerting scheduler statistics via
+-- @GET /_plugins/_alerting/stats[/...]@. The four documented forms are
+-- selected by the two optional arguments:
+--
+-- * @Nothing Nothing@ — @GET /_plugins/_alerting/stats@ (cluster-wide)
+-- * @'Nothing' metric@ — @GET /_plugins/_alerting/stats/{metric}@
+-- * @nodeId 'Nothing'@ — @GET /_plugins/_alerting/{node-id}/stats@
+-- * @nodeId metric@ — @GET /_plugins/_alerting/{node-id}/stats/{metric}@
+--
+-- The response is large and partly node-specific; the stable shell is
+-- decoded into 'MonitorStats' and the variable @nodes@ map is kept as
+-- an opaque aeson 'Value' (see 'monitorStatsOther'). Mirrors the
+-- 'getSQLStats' pragmatic-typing precedent.
+--
+-- Surfaced as 'StatusDependant' so a 404 (SQL-style plugin not
+-- installed \/ unknown metric \/ unknown node id) decodes as an
+-- 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#monitor-stats>.
+getMonitorStats ::
+  Maybe Text ->
+  Maybe Text ->
+  BHRequest StatusDependant (ParsedEsResponse MonitorStats)
+getMonitorStats mNodeId mMetric =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = case mNodeId of
+      Nothing ->
+        case mMetric of
+          Nothing -> mkEndpoint ["_plugins", "_alerting", "stats"]
+          Just metric -> mkEndpoint ["_plugins", "_alerting", "stats", metric]
+      Just nodeId ->
+        case mMetric of
+          Nothing -> mkEndpoint ["_plugins", "_alerting", nodeId, "stats"]
+          Just metric -> mkEndpoint ["_plugins", "_alerting", nodeId, "stats", metric]
+
+-- | 'createEmailAccount' creates a legacy alerting email account via
+-- @POST /_plugins/_alerting/destinations/email_accounts@. The body is
+-- the encoded 'EmailAccount' (the server assigns @_id@, @_version@,
+-- @_seq_no@, @_primary_term@, and @schema_version@ on write); the
+-- response is the 'EmailAccountResponse' wrapper. Mirrors
+-- 'createDestination'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-account>.
+createEmailAccount ::
+  EmailAccount ->
+  BHRequest StatusDependant EmailAccountResponse
+createEmailAccount account =
+  post (mkEndpoint ["_plugins", "_alerting", "destinations", "email_accounts"]) (encode account)
+
+-- | 'getEmailAccount' fetches a single email account by id via
+-- @GET /_plugins/_alerting/destinations/email_accounts/{id}@. The
+-- endpoint returns the 'EmailAccountResponse' wrapper on the wire
+-- (@{_id,_version,_seq_no,_primary_term, email_account:{...}}@); the
+-- wrapper is decoded and the 'EmailAccount' is projected out so the
+-- public type matches the 'getMonitor' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing id decodes as
+-- an 'EsError' rather than throwing.
+getEmailAccount ::
+  EmailAccountId ->
+  BHRequest StatusDependant EmailAccount
+getEmailAccount (EmailAccountId eid) =
+  emailAccountResponseEmailAccount <$> get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", "email_accounts", eid]
+
+-- | 'updateEmailAccount' replaces an email account via
+-- @PUT /_plugins/_alerting/destinations/email_accounts/{id}@.
+-- Equivalent to 'updateEmailAccountWith' with 'Nothing' (no
+-- optimistic-concurrency guard). Mirrors 'updateDestination'.
+updateEmailAccount ::
+  EmailAccountId ->
+  EmailAccount ->
+  BHRequest StatusDependant EmailAccountResponse
+updateEmailAccount emailAccountId account =
+  updateEmailAccountWith emailAccountId account Nothing
+
+-- | 'updateEmailAccountWith' replaces an email account with an optional
+-- optimistic-concurrency guard (@if_seq_no@ \/ @if_primary_term@). See
+-- 'updateMonitorWith' for the guard semantics. Mirrors the
+-- 'updateMonitorWith' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 404 (or a 409 on a sequence-number
+-- mismatch) decodes as an 'EsError' rather than throwing.
+updateEmailAccountWith ::
+  EmailAccountId ->
+  EmailAccount ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant EmailAccountResponse
+updateEmailAccountWith (EmailAccountId eid) account mOcc =
+  put @StatusDependant endpoint (encode account)
+  where
+    baseEndpoint =
+      mkEndpoint ["_plugins", "_alerting", "destinations", "email_accounts", eid]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries
+          baseEndpoint
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
+
+-- | 'deleteEmailAccount' deletes an email account by id via
+-- @DELETE /_plugins/_alerting/destinations/email_accounts/{id}@. Returns
+-- the bare Elasticsearch delete-document response (see
+-- 'DeleteEmailAccountResponse' for why this deviates from
+-- @m 'Acknowledged'@). Mirrors 'deleteDestination'.
+deleteEmailAccount ::
+  EmailAccountId ->
+  BHRequest StatusDependant DeleteEmailAccountResponse
+deleteEmailAccount (EmailAccountId eid) =
+  delete (mkEndpoint ["_plugins", "_alerting", "destinations", "email_accounts", eid])
+
+-- | 'createEmailGroup' creates a legacy alerting email group via
+-- @POST /_plugins/_alerting/destinations/email_groups@. Mirrors
+-- 'createEmailAccount'.
+createEmailGroup ::
+  EmailGroup ->
+  BHRequest StatusDependant EmailGroupResponse
+createEmailGroup group =
+  post (mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups"]) (encode group)
+
+-- | 'getEmailGroup' fetches a single email group by id via
+-- @GET /_plugins/_alerting/destinations/email_groups/{id}@, projecting
+-- out the 'EmailGroup'. Mirrors 'getEmailAccount'.
+getEmailGroup ::
+  EmailGroupId ->
+  BHRequest StatusDependant EmailGroup
+getEmailGroup (EmailGroupId gid) =
+  emailGroupResponseEmailGroup <$> get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", gid]
+
+-- | 'updateEmailGroup' replaces an email group. Equivalent to
+-- 'updateEmailGroupWith' with 'Nothing'. Mirrors 'updateEmailAccount'.
+updateEmailGroup ::
+  EmailGroupId ->
+  EmailGroup ->
+  BHRequest StatusDependant EmailGroupResponse
+updateEmailGroup emailGroupId group =
+  updateEmailGroupWith emailGroupId group Nothing
+
+-- | 'updateEmailGroupWith' replaces an email group with an optional
+-- optimistic-concurrency guard. Mirrors 'updateEmailAccountWith'.
+updateEmailGroupWith ::
+  EmailGroupId ->
+  EmailGroup ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant EmailGroupResponse
+updateEmailGroupWith (EmailGroupId gid) group mOcc =
+  put @StatusDependant endpoint (encode group)
+  where
+    baseEndpoint =
+      mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", gid]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries
+          baseEndpoint
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
+
+-- | 'deleteEmailGroup' deletes an email group by id via
+-- @DELETE /_plugins/_alerting/destinations/email_groups/{id}@. Mirrors
+-- 'deleteEmailAccount'.
+deleteEmailGroup ::
+  EmailGroupId ->
+  BHRequest StatusDependant DeleteEmailGroupResponse
+deleteEmailGroup (EmailGroupId gid) =
+  delete (mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", gid])
 
 -- =========================================================================
 -- Anomaly Detection plugin

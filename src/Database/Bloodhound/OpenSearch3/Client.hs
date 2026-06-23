@@ -93,6 +93,20 @@ module Database.Bloodhound.OpenSearch3.Client
     createDestination,
     updateDestination,
     deleteDestination,
+    getAlertsWith,
+    getAlerts,
+    acknowledgeAlert,
+    getMonitorStats,
+    createEmailAccount,
+    getEmailAccount,
+    updateEmailAccount,
+    updateEmailAccountWith,
+    deleteEmailAccount,
+    createEmailGroup,
+    getEmailGroup,
+    updateEmailGroup,
+    updateEmailGroupWith,
+    deleteEmailGroup,
     createWorkflow,
     createWorkflowWith,
     getWorkflow,
@@ -1244,6 +1258,143 @@ deleteDestination ::
   m DeleteDestinationResponse
 deleteDestination destId =
   performBHRequest $ Requests.deleteDestination destId
+
+-- | 'getAlertsWith' lists alert documents, returning the full
+-- 'GetAlertsResponse' envelope (including @totalAlerts@). See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getAlertsWith'.
+getAlertsWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  GetAlertsOptions ->
+  m GetAlertsResponse
+getAlertsWith opts = performBHRequest $ Requests.getAlertsWith opts
+
+-- | 'getAlerts' lists every active alert, projecting out the bare
+-- @['Alert']@ list. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getAlerts'.
+getAlerts ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  m [Alert]
+getAlerts = performBHRequest Requests.getAlerts
+
+-- | 'acknowledgeAlert' acknowledges one or more active alerts of a
+-- monitor. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.acknowledgeAlert'.
+acknowledgeAlert ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  MonitorId ->
+  [Text] ->
+  m AcknowledgeAlertResponse
+acknowledgeAlert monitorId alertIds =
+  performBHRequest $ Requests.acknowledgeAlert monitorId alertIds
+
+-- | 'getMonitorStats' fetches alerting scheduler statistics. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getMonitorStats'.
+getMonitorStats ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe Text ->
+  Maybe Text ->
+  m (ParsedEsResponse MonitorStats)
+getMonitorStats mNodeId mMetric =
+  performBHRequest $ Requests.getMonitorStats mNodeId mMetric
+
+-- | 'createEmailAccount' creates a legacy alerting email account. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createEmailAccount'.
+createEmailAccount ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailAccount ->
+  m EmailAccountResponse
+createEmailAccount account =
+  performBHRequest $ Requests.createEmailAccount account
+
+-- | 'getEmailAccount' fetches an email account by id. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getEmailAccount'.
+getEmailAccount ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailAccountId ->
+  m EmailAccount
+getEmailAccount emailAccountId =
+  performBHRequest $ Requests.getEmailAccount emailAccountId
+
+-- | 'updateEmailAccount' replaces an email account. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateEmailAccount'.
+updateEmailAccount ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailAccountId ->
+  EmailAccount ->
+  m EmailAccountResponse
+updateEmailAccount emailAccountId account =
+  performBHRequest $ Requests.updateEmailAccount emailAccountId account
+
+-- | 'updateEmailAccountWith' replaces an email account with an optional
+-- optimistic-concurrency guard. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateEmailAccountWith'.
+updateEmailAccountWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailAccountId ->
+  EmailAccount ->
+  Maybe (Word64, Word64) ->
+  m EmailAccountResponse
+updateEmailAccountWith emailAccountId account mOcc =
+  performBHRequest $ Requests.updateEmailAccountWith emailAccountId account mOcc
+
+-- | 'deleteEmailAccount' deletes an email account by id. Returns the
+-- bare Elasticsearch delete-document response (see
+-- 'DeleteEmailAccountResponse').
+deleteEmailAccount ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailAccountId ->
+  m DeleteEmailAccountResponse
+deleteEmailAccount emailAccountId =
+  performBHRequest $ Requests.deleteEmailAccount emailAccountId
+
+-- | 'createEmailGroup' creates a legacy alerting email group. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createEmailGroup'.
+createEmailGroup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailGroup ->
+  m EmailGroupResponse
+createEmailGroup group =
+  performBHRequest $ Requests.createEmailGroup group
+
+-- | 'getEmailGroup' fetches an email group by id. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getEmailGroup'.
+getEmailGroup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailGroupId ->
+  m EmailGroup
+getEmailGroup emailGroupId =
+  performBHRequest $ Requests.getEmailGroup emailGroupId
+
+-- | 'updateEmailGroup' replaces an email group. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateEmailGroup'.
+updateEmailGroup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailGroupId ->
+  EmailGroup ->
+  m EmailGroupResponse
+updateEmailGroup emailGroupId group =
+  performBHRequest $ Requests.updateEmailGroup emailGroupId group
+
+-- | 'updateEmailGroupWith' replaces an email group with an optional
+-- optimistic-concurrency guard. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateEmailGroupWith'.
+updateEmailGroupWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailGroupId ->
+  EmailGroup ->
+  Maybe (Word64, Word64) ->
+  m EmailGroupResponse
+updateEmailGroupWith emailGroupId group mOcc =
+  performBHRequest $ Requests.updateEmailGroupWith emailGroupId group mOcc
+
+-- | 'deleteEmailGroup' deletes an email group by id. Returns the bare
+-- Elasticsearch delete-document response (see 'DeleteEmailGroupResponse').
+deleteEmailGroup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  EmailGroupId ->
+  m DeleteEmailGroupResponse
+deleteEmailGroup emailGroupId =
+  performBHRequest $ Requests.deleteEmailGroup emailGroupId
 
 -- =========================================================================
 -- Anomaly Detection plugin

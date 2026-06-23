@@ -799,6 +799,438 @@ spec = describe "Alerting monitor CRUD API" $ do
       decode "\"future\"" `shouldBe` Just (OS3A.MonitorsTotalRelationOther "future")
 
   -- =========================================================== --
+  -- Get alerts endpoint shape + decoders.                          --
+  -- =========================================================== --
+  describe "getAlerts endpoint shape (OpenSearch 3)" $ do
+    it "getAlerts GETs /_plugins/_alerting/monitors/alerts with no body" $ do
+      let req = OS3Requests.getAlerts
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "alerts"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "getAlertsWith with default options emits no query params" $ do
+      let req = OS3Requests.getAlertsWith OS3A.defaultGetAlertsOptions
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "getAlertsWith forwards options as camelCase query params (startIndex is camelCase, unlike destinations)" $ do
+      let opts =
+            OS3A.defaultGetAlertsOptions
+              { OS3A.getAlertsOptionsSize = Just 5,
+                OS3A.getAlertsOptionsStartIndex = Just 10,
+                OS3A.getAlertsOptionsSortString = Just "monitor_name.keyword",
+                OS3A.getAlertsOptionsSortOrder = Just OS3A.AlertSortOrderDesc,
+                OS3A.getAlertsOptionsMissing = Just "_last",
+                OS3A.getAlertsOptionsSearchString = Just "alert",
+                OS3A.getAlertsOptionsSeverityLevel = Just "1",
+                OS3A.getAlertsOptionsAlertState = Just OS3A.AlertStateActive,
+                OS3A.getAlertsOptionsMonitorId = Just "mon-1",
+                OS3A.getAlertsOptionsWorkflowIds = Just "wf-1,wf-2"
+              }
+      let req = OS3Requests.getAlertsWith opts
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortOn
+          fst
+          [ ("alertState", Just "ACTIVE"),
+            ("missing", Just "_last"),
+            ("monitorId", Just "mon-1"),
+            ("searchString", Just "alert"),
+            ("severityLevel", Just "1"),
+            ("size", Just "5"),
+            ("sortOrder", Just "desc"),
+            ("sortString", Just "monitor_name.keyword"),
+            ("startIndex", Just "10"),
+            ("workflowIds", Just "wf-1,wf-2")
+          ]
+
+    it "getAlertsWith omits fields set to Nothing" $ do
+      let opts = OS3A.defaultGetAlertsOptions {OS3A.getAlertsOptionsSize = Just 5}
+      let req = OS3Requests.getAlertsWith opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("size", Just "5")]
+
+  describe "AlertState discriminator" $ do
+    it "round-trips each documented value through alertStateText" $ do
+      OS3A.alertStateText OS3A.AlertStateActive `shouldBe` "ACTIVE"
+      OS3A.alertStateText OS3A.AlertStateCompleted `shouldBe` "COMPLETED"
+      OS3A.alertStateText OS3A.AlertStateError `shouldBe` "ERROR"
+      OS3A.alertStateText OS3A.AlertStateAcknowledged `shouldBe` "ACKNOWLEDGED"
+
+    it "decodes each documented wire value" $ do
+      decode "\"ACTIVE\"" `shouldBe` Just OS3A.AlertStateActive
+      decode "\"COMPLETED\"" `shouldBe` Just OS3A.AlertStateCompleted
+      decode "\"ERROR\"" `shouldBe` Just OS3A.AlertStateError
+      decode "\"ACKNOWLEDGED\"" `shouldBe` Just OS3A.AlertStateAcknowledged
+
+    it "falls through to AlertStateOther for an unknown value" $
+      decode "\"DUMMY\"" `shouldBe` Just (OS3A.AlertStateOther "DUMMY")
+
+  describe "Alert decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"id\":\"eQURa3gBKo1jAh6qUo49\",\"version\":300,\"monitor_id\":\"awUMa3gBKo1jAh6qu47E\",\"schema_version\":2,\"monitor_version\":2,\"monitor_name\":\"Example_monitor_name\",\"trigger_id\":\"bQUQa3gBKo1jAh6qnY6G\",\"trigger_name\":\"Example_trigger_name\",\"state\":\"ACTIVE\",\"error_message\":null,\"severity\":\"1\",\"action_execution_results\":[],\"start_time\":1616704000492,\"last_notification_time\":1617317979908,\"end_time\":null,\"acknowledged_time\":null}"
+
+    it "decodes the documented alert fixture" $ do
+      let Just a = decode fixture :: Maybe OS3A.Alert
+      OS3A.alertId a `shouldBe` "eQURa3gBKo1jAh6qUo49"
+      OS3A.alertVersion a `shouldBe` 300
+      OS3A.alertMonitorId a `shouldBe` "awUMa3gBKo1jAh6qu47E"
+      OS3A.alertSchemaVersion a `shouldBe` Just 2
+      OS3A.alertMonitorVersion a `shouldBe` Just 2
+      OS3A.alertMonitorName a `shouldBe` "Example_monitor_name"
+      OS3A.alertTriggerId a `shouldBe` "bQUQa3gBKo1jAh6qnY6G"
+      OS3A.alertTriggerName a `shouldBe` "Example_trigger_name"
+      OS3A.alertState a `shouldBe` OS3A.AlertStateActive
+      OS3A.alertSeverity a `shouldBe` "1"
+      OS3A.alertErrorMessage a `shouldBe` Nothing
+      OS3A.alertStartTime a `shouldBe` Just 1616704000492
+      OS3A.alertLastNotificationTime a `shouldBe` Just 1617317979908
+      OS3A.alertEndTime a `shouldBe` Nothing
+      OS3A.alertAcknowledgedTime a `shouldBe` Nothing
+
+    it "keeps the variable sub-objects captured (action_execution_results round-trips)" $ do
+      let Just a = decode fixture :: Maybe OS3A.Alert
+      encode a `shouldSatisfy` \bs -> "action_execution_results" `isInfixOf` LBS.unpack bs
+
+  describe "GetAlertsResponse envelope decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"alerts\":[{\"id\":\"a1\",\"version\":1,\"monitor_id\":\"m1\",\"monitor_name\":\"mn\",\"trigger_id\":\"t1\",\"trigger_name\":\"tn\",\"state\":\"ACTIVE\",\"severity\":\"1\"}],\"totalAlerts\":1}"
+
+    it "decodes the documented envelope" $ do
+      let Just resp = decode fixture :: Maybe OS3A.GetAlertsResponse
+      OS3A.getAlertsResponseTotalAlerts resp `shouldBe` 1
+      length (OS3A.getAlertsResponseAlerts resp) `shouldBe` 1
+
+    it "decodes an empty alerts list" $ do
+      let Just resp = decode "{\"alerts\":[],\"totalAlerts\":0}" :: Maybe OS3A.GetAlertsResponse
+      OS3A.getAlertsResponseTotalAlerts resp `shouldBe` 0
+      OS3A.getAlertsResponseAlerts resp `shouldBe` []
+
+    it "tolerates a missing totalAlerts field (defaults to 0)" $ do
+      let Just resp = decode "{\"alerts\":[]}" :: Maybe OS3A.GetAlertsResponse
+      OS3A.getAlertsResponseTotalAlerts resp `shouldBe` 0
+
+  -- =========================================================== --
+  -- Acknowledge alert endpoint shape + decoders.                   --
+  -- =========================================================== --
+  describe "acknowledgeAlert endpoint shape (OpenSearch 3)" $
+    it "POSTs to /_plugins/_alerting/monitors/{id}/_acknowledge/alerts with the alerts body" $ do
+      let req = OS3Requests.acknowledgeAlert (OS3A.MonitorId "my-monitor-id") ["a1", "a2"]
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "monitors", "my-monitor-id", "_acknowledge", "alerts"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let Just body = bhRequestBody req
+      body `shouldBe` "{\"alerts\":[\"a1\",\"a2\"]}"
+
+  describe "AcknowledgeAlertRequest / AcknowledgeAlertResponse" $ do
+    it "default request renders to {\"alerts\":[]}" $
+      encode OS3A.defaultAcknowledgeAlertRequest `shouldBe` "{\"alerts\":[]}"
+
+    it "decodes the documented acknowledge response (success + failed)" $ do
+      let Just resp = decode "{\"success\":[\"a1\"],\"failed\":[\"a2\"]}" :: Maybe OS3A.AcknowledgeAlertResponse
+      OS3A.acknowledgeAlertResponseSuccess resp `shouldBe` ["a1"]
+      OS3A.acknowledgeAlertResponseFailed resp `shouldBe` ["a2"]
+
+    it "tolerates a missing failed array (defaults to [])" $ do
+      let Just resp = decode "{\"success\":[\"a1\"]}" :: Maybe OS3A.AcknowledgeAlertResponse
+      OS3A.acknowledgeAlertResponseFailed resp `shouldBe` []
+
+  -- =========================================================== --
+  -- Monitor stats endpoint shape + decoders.                       --
+  -- =========================================================== --
+  describe "getMonitorStats endpoint shape (OpenSearch 3)" $ do
+    it "GETs /_plugins/_alerting/stats with no args" $ do
+      let req = OS3Requests.getMonitorStats Nothing Nothing
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "stats"]
+
+    it "GETs /_plugins/_alerting/stats/{metric} with a metric only" $ do
+      let req = OS3Requests.getMonitorStats Nothing (Just "job_scheduled_metrics")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "stats", "job_scheduled_metrics"]
+
+    it "GETs /_plugins/_alerting/{node-id}/stats with a node only" $ do
+      let req = OS3Requests.getMonitorStats (Just "node-1") Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "node-1", "stats"]
+
+    it "GETs /_plugins/_alerting/{node-id}/stats/{metric} with both" $ do
+      let req = OS3Requests.getMonitorStats (Just "node-1") (Just "job_scheduled_metrics")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "node-1", "stats", "job_scheduled_metrics"]
+
+  describe "MonitorStats decoding" $ do
+    let fixture =
+          LBS.pack
+            "{\"_nodes\":{\"total\":9,\"successful\":9,\"failed\":0},\"cluster_name\":\"alerting\",\"plugins.scheduled_jobs.enabled\":true,\"scheduled_job_index_exists\":true,\"scheduled_job_index_status\":\"green\",\"nodes_on_schedule\":9,\"nodes_not_on_schedule\":0,\"nodes\":{\"id1\":{\"name\":\"n\"}}}"
+
+    it "decodes the typed shell and keeps nodes opaque" $ do
+      let Just s = decode fixture :: Maybe OS3A.MonitorStats
+      let Just nodes = OS3A.monitorStatsNodes s
+      OS3A.monitorStatsNodesCountTotal nodes `shouldBe` 9
+      OS3A.monitorStatsNodesCountSuccessful nodes `shouldBe` 9
+      OS3A.monitorStatsNodesCountFailed nodes `shouldBe` 0
+      OS3A.monitorStatsClusterName s `shouldBe` Just "alerting"
+      OS3A.monitorStatsScheduledJobsEnabled s `shouldBe` Just True
+      OS3A.monitorStatsScheduledJobIndexExists s `shouldBe` Just True
+      OS3A.monitorStatsScheduledJobIndexStatus s `shouldBe` Just "green"
+      OS3A.monitorStatsNodesOnSchedule s `shouldBe` Just 9
+      OS3A.monitorStatsNodesNotOnSchedule s `shouldBe` Just 0
+      encode s `shouldSatisfy` \bs -> "\"nodes\"" `isInfixOf` LBS.unpack bs
+
+    it "tolerates a stats body with only the nodes map" $ do
+      let Just s = decode "{\"nodes\":{}}" :: Maybe OS3A.MonitorStats
+      OS3A.monitorStatsNodes s `shouldBe` Nothing
+      OS3A.monitorStatsClusterName s `shouldBe` Nothing
+
+  -- =========================================================== --
+  -- Email account lifecycle endpoint shape + decoders.             --
+  -- =========================================================== --
+  describe "email account lifecycle endpoint shape (OpenSearch 3)" $ do
+    it "createEmailAccount POSTs to .../email_accounts with the encoded body" $ do
+      let req = OS3Requests.createEmailAccount os3SampleEmailAccount
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_accounts"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "getEmailAccount GETs .../email_accounts/{id}" $ do
+      let req = OS3Requests.getEmailAccount (OS3A.EmailAccountId "ea-1")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_accounts", "ea-1"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "updateEmailAccount PUTs .../email_accounts/{id}" $ do
+      let req = OS3Requests.updateEmailAccount (OS3A.EmailAccountId "ea-1") os3SampleEmailAccount
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_accounts", "ea-1"]
+
+    it "updateEmailAccountWith emits if_seq_no and if_primary_term when Just" $ do
+      let req = OS3Requests.updateEmailAccountWith (OS3A.EmailAccountId "ea-1") os3SampleEmailAccount (Just (3, 2))
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("if_primary_term", Just "2"), ("if_seq_no", Just "3")]
+
+    it "updateEmailAccountWith omits query params when Nothing" $ do
+      let req = OS3Requests.updateEmailAccountWith (OS3A.EmailAccountId "ea-1") os3SampleEmailAccount Nothing
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "deleteEmailAccount DELETEs .../email_accounts/{id} with no body" $ do
+      let req = OS3Requests.deleteEmailAccount (OS3A.EmailAccountId "ea-1")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_accounts", "ea-1"]
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "EmailAccount decoding" $ do
+    it "decodes the documented email account fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"name\":\"example_account\",\"email\":\"example@email.com\",\"host\":\"smtp.email.com\",\"port\":465,\"method\":\"ssl\",\"schema_version\":2}"
+      let Just a = decode fixture :: Maybe OS3A.EmailAccount
+      OS3A.emailAccountName a `shouldBe` "example_account"
+      OS3A.emailAccountEmail a `shouldBe` "example@email.com"
+      OS3A.emailAccountHost a `shouldBe` "smtp.email.com"
+      OS3A.emailAccountPort a `shouldBe` 465
+      OS3A.emailAccountMethod a `shouldBe` "ssl"
+      OS3A.emailAccountSchemaVersion a `shouldBe` Just 2
+
+    it "round-trips through encode/decode on the typed fields" $ do
+      let encoded = encode os3SampleEmailAccount
+          Just reDecoded = decode encoded :: Maybe OS3A.EmailAccount
+      OS3A.emailAccountName reDecoded `shouldBe` OS3A.emailAccountName os3SampleEmailAccount
+      OS3A.emailAccountPort reDecoded `shouldBe` OS3A.emailAccountPort os3SampleEmailAccount
+      OS3A.emailAccountMethod reDecoded `shouldBe` OS3A.emailAccountMethod os3SampleEmailAccount
+
+  describe "EmailAccountResponse decoding" $
+    it "decodes the documented create-response fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"_id\":\"ea-id\",\"_version\":1,\"_seq_no\":7,\"_primary_term\":2,\"email_account\":{\"schema_version\":2,\"name\":\"example_account\",\"email\":\"example@email.com\",\"host\":\"smtp.email.com\",\"port\":465,\"method\":\"ssl\"}}"
+      let Just r = decode fixture :: Maybe OS3A.EmailAccountResponse
+      OS3A.emailAccountResponseId r `shouldBe` "ea-id"
+      OS3A.emailAccountResponseVersion r `shouldBe` 1
+      OS3A.emailAccountResponseSeqNo r `shouldBe` 7
+      OS3A.emailAccountResponsePrimaryTerm r `shouldBe` 2
+      let ea = OS3A.emailAccountResponseEmailAccount r
+      OS3A.emailAccountName ea `shouldBe` "example_account"
+      OS3A.emailAccountMethod ea `shouldBe` "ssl"
+
+  describe "DeleteEmailAccountResponse decoding" $
+    it "decodes the bare delete-document fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"_index\":\".opendistro-alerting-config\",\"_id\":\"ea-id\",\"_version\":1,\"result\":\"deleted\",\"forced_refresh\":true,\"_shards\":{\"total\":2,\"successful\":2,\"failed\":0},\"_seq_no\":12,\"_primary_term\":2}"
+      let Just r = decode fixture :: Maybe OS3A.DeleteEmailAccountResponse
+      OS3A.deleteEmailAccountResponseIndex r `shouldBe` ".opendistro-alerting-config"
+      OS3A.deleteEmailAccountResponseId r `shouldBe` "ea-id"
+      OS3A.deleteEmailAccountResponseResult r `shouldBe` "deleted"
+      OS3A.deleteEmailAccountResponseForcedRefresh r `shouldBe` True
+      OS3A.deleteEmailAccountResponseSeqNo r `shouldBe` 12
+
+  -- =========================================================== --
+  -- Email group lifecycle endpoint shape + decoders.               --
+  -- =========================================================== --
+  describe "email group lifecycle endpoint shape (OpenSearch 3)" $ do
+    it "createEmailGroup POSTs to .../email_groups with the encoded body" $ do
+      let req = OS3Requests.createEmailGroup os3SampleEmailGroup
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_groups"]
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "getEmailGroup GETs .../email_groups/{id}" $ do
+      let req = OS3Requests.getEmailGroup (OS3A.EmailGroupId "eg-1")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_groups", "eg-1"]
+
+    it "updateEmailGroup PUTs .../email_groups/{id}" $ do
+      let req = OS3Requests.updateEmailGroup (OS3A.EmailGroupId "eg-1") os3SampleEmailGroup
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_groups", "eg-1"]
+
+    it "updateEmailGroupWith emits if_seq_no and if_primary_term when Just" $ do
+      let req = OS3Requests.updateEmailGroupWith (OS3A.EmailGroupId "eg-1") os3SampleEmailGroup (Just (5, 3))
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("if_primary_term", Just "3"), ("if_seq_no", Just "5")]
+
+    it "updateEmailGroupWith omits query params when Nothing" $ do
+      let req = OS3Requests.updateEmailGroupWith (OS3A.EmailGroupId "eg-1") os3SampleEmailGroup Nothing
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "deleteEmailGroup DELETEs .../email_groups/{id} with no body" $ do
+      let req = OS3Requests.deleteEmailGroup (OS3A.EmailGroupId "eg-1")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_groups", "eg-1"]
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "EmailGroup decoding" $ do
+    it "decodes the documented email group fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"name\":\"example_email_group\",\"emails\":[{\"email\":\"example@email.com\"}],\"schema_version\":2}"
+      let Just g = decode fixture :: Maybe OS3A.EmailGroup
+      OS3A.emailGroupName g `shouldBe` "example_email_group"
+      OS3A.emailGroupSchemaVersion g `shouldBe` Just 2
+      case OS3A.emailGroupEmails g of
+        (r : _) -> OS3A.emailGroupRecipientEmail r `shouldBe` "example@email.com"
+        [] -> expectationFailure "expected at least one recipient"
+
+    it "tolerates a missing emails array (defaults to [])" $ do
+      let Just g = decode "{\"name\":\"empty_group\"}" :: Maybe OS3A.EmailGroup
+      OS3A.emailGroupName g `shouldBe` "empty_group"
+      OS3A.emailGroupEmails g `shouldBe` []
+
+    it "round-trips through encode/decode on the typed fields" $ do
+      let encoded = encode os3SampleEmailGroup
+          Just reDecoded = decode encoded :: Maybe OS3A.EmailGroup
+      OS3A.emailGroupName reDecoded `shouldBe` OS3A.emailGroupName os3SampleEmailGroup
+      length (OS3A.emailGroupEmails reDecoded)
+        `shouldBe` length (OS3A.emailGroupEmails os3SampleEmailGroup)
+
+  describe "EmailGroupResponse decoding" $
+    it "decodes the documented create-response fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"_id\":\"eg-id\",\"_version\":1,\"_seq_no\":9,\"_primary_term\":2,\"email_group\":{\"schema_version\":2,\"name\":\"example_email_group\",\"emails\":[{\"email\":\"example@email.com\"}]}}"
+      let Just r = decode fixture :: Maybe OS3A.EmailGroupResponse
+      OS3A.emailGroupResponseId r `shouldBe` "eg-id"
+      OS3A.emailGroupResponseVersion r `shouldBe` 1
+      OS3A.emailGroupResponseSeqNo r `shouldBe` 9
+      let eg = OS3A.emailGroupResponseEmailGroup r
+      OS3A.emailGroupName eg `shouldBe` "example_email_group"
+      length (OS3A.emailGroupEmails eg) `shouldBe` 1
+
+  describe "DeleteEmailGroupResponse decoding" $
+    it "decodes the bare delete-document fixture" $ do
+      let fixture =
+            LBS.pack
+              "{\"_index\":\".opendistro-alerting-config\",\"_id\":\"eg-id\",\"_version\":1,\"result\":\"deleted\",\"forced_refresh\":true,\"_shards\":{\"total\":2,\"successful\":2,\"failed\":0},\"_seq_no\":11,\"_primary_term\":2}"
+      let Just r = decode fixture :: Maybe OS3A.DeleteEmailGroupResponse
+      OS3A.deleteEmailGroupResponseId r `shouldBe` "eg-id"
+      OS3A.deleteEmailGroupResponseResult r `shouldBe` "deleted"
+      OS3A.deleteEmailGroupResponseForcedRefresh r `shouldBe` True
+
+  -- =========================================================== --
+  -- Cross-backend parity for the new endpoints (OS1=OS2=OS3).     --
+  -- =========================================================== --
+  describe "cross-backend parity (alerts/acknowledge/stats/email endpoints)" $ do
+    let mid1 = OS1A.MonitorId "shared-id"
+        mid2 = OS2A.MonitorId "shared-id"
+        mid3 = OS3A.MonitorId "shared-id"
+        ea1 = OS1A.EmailAccountId "shared-ea"
+        ea2 = OS2A.EmailAccountId "shared-ea"
+        ea3 = OS3A.EmailAccountId "shared-ea"
+        eg1 = OS1A.EmailGroupId "shared-eg"
+        eg2 = OS2A.EmailGroupId "shared-eg"
+        eg3 = OS3A.EmailGroupId "shared-eg"
+
+    it "getAlerts: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint OS1Requests.getAlerts)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS2Requests.getAlerts)
+      getRawEndpoint (bhRequestEndpoint OS2Requests.getAlerts)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS3Requests.getAlerts)
+      bhRequestMethod OS1Requests.getAlerts
+        `shouldBe` bhRequestMethod OS3Requests.getAlerts
+
+    it "acknowledgeAlert: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.acknowledgeAlert mid1 ["a"]))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.acknowledgeAlert mid2 ["a"]))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.acknowledgeAlert mid2 ["a"]))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.acknowledgeAlert mid3 ["a"]))
+      bhRequestMethod (OS1Requests.acknowledgeAlert mid1 ["a"])
+        `shouldBe` bhRequestMethod (OS3Requests.acknowledgeAlert mid3 ["a"])
+
+    it "getMonitorStats: OS1, OS2, OS3 produce the same path" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getMonitorStats Nothing Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getMonitorStats Nothing Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getMonitorStats Nothing Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getMonitorStats Nothing Nothing))
+
+    it "getMonitorStats: OS1, OS2, OS3 produce the same path with node + metric" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getMonitorStats (Just "n") (Just "m")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getMonitorStats (Just "n") (Just "m")))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getMonitorStats (Just "n") (Just "m")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getMonitorStats (Just "n") (Just "m")))
+
+    it "deleteEmailAccount: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteEmailAccount ea1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteEmailAccount ea2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteEmailAccount ea2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteEmailAccount ea3))
+      bhRequestMethod (OS1Requests.deleteEmailAccount ea1)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteEmailAccount ea3)
+
+    it "deleteEmailGroup: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteEmailGroup eg1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteEmailGroup eg2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteEmailGroup eg2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteEmailGroup eg3))
+      bhRequestMethod (OS1Requests.deleteEmailGroup eg1)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteEmailGroup eg3)
+
+    it "getAlertsWith emits identical query params across backends" $ do
+      let o1 =
+            OS1A.defaultGetAlertsOptions
+              { OS1A.getAlertsOptionsSize = Just 5,
+                OS1A.getAlertsOptionsAlertState = Just OS1A.AlertStateActive
+              }
+          o3 =
+            OS3A.defaultGetAlertsOptions
+              { OS3A.getAlertsOptionsSize = Just 5,
+                OS3A.getAlertsOptionsAlertState = Just OS3A.AlertStateActive
+              }
+      sortOn fst (getRawEndpointQueries (bhRequestEndpoint (OS1Requests.getAlertsWith o1)))
+        `shouldBe` sortOn fst (getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getAlertsWith o3)))
+
+  -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
   -- Elasticsearch clusters only; the Alerting plugin is          --
@@ -903,4 +1335,32 @@ os3SampleSlackDestination =
       OS3A.destinationUser = Nothing,
       OS3A.destinationBody = object ["url" .= ("https://example.com" :: Text)],
       OS3A.destinationOther = Null
+    }
+
+-- | Sample 'EmailAccount' for round-trip / endpoint-shape tests.
+os3SampleEmailAccount :: OS3A.EmailAccount
+os3SampleEmailAccount =
+  OS3A.EmailAccount
+    { OS3A.emailAccountName = "example_account",
+      OS3A.emailAccountEmail = "example@email.com",
+      OS3A.emailAccountHost = "smtp.email.com",
+      OS3A.emailAccountPort = 465,
+      OS3A.emailAccountMethod = "ssl",
+      OS3A.emailAccountSchemaVersion = Just 2,
+      OS3A.emailAccountOther = Null
+    }
+
+-- | Sample 'EmailGroup' for round-trip / endpoint-shape tests.
+os3SampleEmailGroup :: OS3A.EmailGroup
+os3SampleEmailGroup =
+  OS3A.EmailGroup
+    { OS3A.emailGroupName = "example_email_group",
+      OS3A.emailGroupEmails =
+        [ OS3A.EmailGroupRecipient
+            { OS3A.emailGroupRecipientEmail = "example@email.com",
+              OS3A.emailGroupRecipientOther = Null
+            }
+        ],
+      OS3A.emailGroupSchemaVersion = Just 2,
+      OS3A.emailGroupOther = Null
     }
