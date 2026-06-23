@@ -8,6 +8,7 @@ import qualified Data.Aeson.KeyMap as X
 import qualified Data.List as L
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map as M
+import Data.Scientific (Scientific)
 import qualified Data.Text as T
 import qualified Data.Versions as Versions
 import Database.Bloodhound
@@ -25,6 +26,17 @@ instance (Arbitrary k, Ord k, Arbitrary v) => Arbitrary (M.Map k v) where
 
 instance Arbitrary Text where
   arbitrary = T.pack <$> arbitrary
+
+-- | Used by the ReindexResponse / ReindexSliceStatus round-trip
+-- properties to exercise the @requests_per_second@ 'Scientific' field
+-- (documented as a potentially fractional "number"). QuickCheck-2.14.3
+-- ships no such instance; defined here as an orphan alongside the
+-- existing 'Text' / 'UTCTime' / 'NominalDiffTime' orphans in this
+-- module. Generates only integer values for round-trip safety —
+-- 'Data.Scientific' round-trips arbitrary precision, but integer-valued
+-- samples keep the property deterministic across aeson versions.
+instance Arbitrary Scientific where
+  arbitrary = fromInteger <$> arbitrary
 
 instance Arbitrary UTCTime where
   arbitrary =
@@ -709,9 +721,8 @@ instance Arbitrary ReindexFailure where
 
 -- | Per-slice status. The bare-string 'throttled'/'throttled_until'
 -- fields are 'Text' so they reuse the existing 'Arbitrary Text'.
--- 'requests_per_second' is 'Scientific' (no 'Arbitrary' in this
--- codebase) so it is generated as 'Nothing' here; the golden tests
--- exercise the 'Just' path.
+-- 'requests_per_second' is 'Scientific' (now with an 'Arbitrary'
+-- instance in this module — see the orphan at the top).
 instance Arbitrary ReindexSliceStatus where
   arbitrary =
     ReindexSliceStatus
@@ -720,7 +731,7 @@ instance Arbitrary ReindexSliceStatus where
       <*> arbitrary
       <*> arbitrary
       <*> arbitrary
-      <*> pure Nothing
+      <*> arbitrary
       <*> arbitrary
       <*> arbitrary
       <*> arbitrary
@@ -732,10 +743,9 @@ instance Arbitrary ReindexSliceStatus where
       <*> arbitrary
 
 -- | 'ReindexResponse' covering the full documented response surface
--- (all seventeen top-level fields). 'Scientific' has no 'Arbitrary'
--- instance in this codebase, so 'requests_per_second' is generated as
--- 'Nothing' here; the explicit golden tests in
--- 'Test.ReindexResponseSpec' exercise the 'Just' path.
+-- (all seventeen top-level fields). 'requests_per_second' is
+-- 'Scientific' (now with an 'Arbitrary' instance — see the orphan at
+-- the top of this module).
 --
 -- @failures@ / @slices@ are generated as either 'Nothing' or a
 -- @Just@-non-empty list, because the 'omitNulls' encoder drops empty
@@ -758,7 +768,7 @@ instance Arbitrary ReindexResponse where
       <*> arbitrary
       <*> arbitrary
       <*> arbitrary
-      <*> pure Nothing
+      <*> arbitrary
       <*> maybeNonEmpty arbitrary
       <*> maybeNonEmpty arbitrary
       <*> arbitrary
