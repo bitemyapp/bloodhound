@@ -12,9 +12,18 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
     ToolInlineConfig (..),
     RegisterAgentRequest (..),
     RegisterAgentResponse (..),
+    AgentInfo (..),
+    AgentShards (..),
+    AgentTotal (..),
+    AgentTotalRelation (..),
+    AgentHit (..),
+    AgentSearchResponse (..),
   )
 where
 
+import Data.Aeson.Key (Key)
+import qualified Data.Aeson.KeyMap as KM
+import Data.Int (Int64)
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
@@ -243,3 +252,237 @@ instance FromJSON RegisterAgentResponse where
 instance ToJSON RegisterAgentResponse where
   toJSON (RegisterAgentResponse agentId) =
     object ["agent_id" .= agentId]
+
+-- | Response of @GET /_plugins/_ml/agents/{agent_id}@. The body is
+-- the bare stored agent document (no envelope, no @_source@ wrapper).
+-- Every field is 'Maybe' because the agent kind determines which
+-- fields are present (a @flow@ agent carries @tools@, a
+-- @conversation@ agent carries @llm@ and optionally @memory@, a
+-- @template@ agent carries @app_type@). The @agent_id@ is not in the
+-- body for the GET-by-id endpoint; for search hits, the @agent_id@
+-- surfaces as the hit's @_id@ rather than as a body field.
+--
+-- The 'agentInfoOther' field captures the *entire* source object
+-- verbatim on decode (via @pure (Object o)@). On encode,
+-- 'mergeIgnoringNulls' overlays the typed fields on top of this
+-- captured object, dropping @null@ values, so typed fields are
+-- re-serialized under their typed form while any unknown key (forward
+-- compatibility: future plugin releases adding new fields) round-trips
+-- untouched. Callers constructing an 'AgentInfo' directly should set
+-- 'agentInfoOther' to @Object mempty@ (or @object []@) to opt into
+-- this merge behaviour; a non-'Object' value short-circuits the merge
+-- and falls back to 'omitNulls' over the typed fields alone.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>.
+data AgentInfo = AgentInfo
+  { agentInfoName :: Maybe Text,
+    agentInfoType :: Maybe AgentType,
+    agentInfoDescription :: Maybe Text,
+    agentInfoLlm :: Maybe LlmConfig,
+    agentInfoTools :: Maybe [ToolConfig],
+    agentInfoParameters :: Maybe Value,
+    agentInfoMemory :: Maybe MemoryConfig,
+    agentInfoAppType :: Maybe Text,
+    agentInfoCreatedTime :: Maybe Int64,
+    agentInfoLastUpdatedTime :: Maybe Int64,
+    agentInfoUser :: Maybe Value,
+    agentInfoOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AgentInfo where
+  parseJSON = withObject "AgentInfo" $ \o ->
+    AgentInfo
+      <$> o .:? "name"
+      <*> o .:? "type"
+      <*> o .:? "description"
+      <*> o .:? "llm"
+      <*> o .:? "tools"
+      <*> o .:? "parameters"
+      <*> o .:? "memory"
+      <*> o .:? "app_type"
+      <*> o .:? "created_time"
+      <*> o .:? "last_updated_time"
+      <*> o .:? "user"
+      <*> pure (Object o)
+
+instance ToJSON AgentInfo where
+  toJSON a =
+    case agentInfoOther a of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "name" .= agentInfoName a,
+          "type" .= agentInfoType a,
+          "description" .= agentInfoDescription a,
+          "llm" .= agentInfoLlm a,
+          "tools" .= agentInfoTools a,
+          "parameters" .= agentInfoParameters a,
+          "memory" .= agentInfoMemory a,
+          "app_type" .= agentInfoAppType a,
+          "created_time" .= agentInfoCreatedTime a,
+          "last_updated_time" .= agentInfoLastUpdatedTime a,
+          "user" .= agentInfoUser a
+        ]
+
+-- | Overlay the typed key-value pairs on top of a captured object,
+-- dropping any @null@ values so partial-update round-trips stay
+-- minimal. Mirrors the Security Analytics merge helper.
+mergeIgnoringNulls :: [(Key, Value)] -> Object -> Object
+mergeIgnoringNulls kvs o =
+  foldr (\(k, v) acc -> if v == Null then acc else KM.insert k v acc) o kvs
+
+-- | The @hits.total.relation@ discriminator on an agent search
+-- response. Mirrors the Security Analytics 'SARulesTotalRelation'
+-- precedent.
+data AgentTotalRelation
+  = AgentTotalRelationEq
+  | AgentTotalRelationGe
+  | AgentTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+agentTotalRelationText :: AgentTotalRelation -> Text
+agentTotalRelationText = \case
+  AgentTotalRelationEq -> "eq"
+  AgentTotalRelationGe -> "ge"
+  AgentTotalRelationOther t -> t
+
+instance ToJSON AgentTotalRelation where
+  toJSON = toJSON . agentTotalRelationText
+
+instance FromJSON AgentTotalRelation where
+  parseJSON = withText "AgentTotalRelation" $ \t ->
+    pure $
+      case t of
+        "eq" -> AgentTotalRelationEq
+        "ge" -> AgentTotalRelationGe
+        other -> AgentTotalRelationOther other
+
+-- | The @hits.total@ sub-object on an agent search response
+-- (@{value, relation}@).
+data AgentTotal = AgentTotal
+  { agentTotalValue :: Int64,
+    agentTotalRelation :: AgentTotalRelation
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AgentTotal where
+  parseJSON = withObject "AgentTotal" $ \o ->
+    AgentTotal
+      <$> o .: "value"
+      <*> o .: "relation"
+
+instance ToJSON AgentTotal where
+  toJSON AgentTotal {..} =
+    object
+      [ "value" .= agentTotalValue,
+        "relation" .= agentTotalRelation
+      ]
+
+-- | The @_shards@ sub-object on an agent search response. Defined
+-- locally under an @Agent@ prefix (mirroring the 'SARulesShards' and
+-- 'ModelShards' precedent) rather than re-using the cluster-level
+-- 'ShardsResult' envelope, which wraps the outer
+-- @{\"_shards\": {...}}@ shape — one level too high for inline use
+-- here.
+data AgentShards = AgentShards
+  { agentShardsTotal :: Int,
+    agentShardsSuccessful :: Int,
+    agentShardsSkipped :: Int,
+    agentShardsFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AgentShards where
+  parseJSON = withObject "AgentShards" $ \o ->
+    AgentShards
+      <$> o .:? "total" .!= 0
+      <*> o .:? "successful" .!= 0
+      <*> o .:? "skipped" .!= 0
+      <*> o .:? "failed" .!= 0
+
+instance ToJSON AgentShards where
+  toJSON AgentShards {..} =
+    object
+      [ "total" .= agentShardsTotal,
+        "successful" .= agentShardsSuccessful,
+        "skipped" .= agentShardsSkipped,
+        "failed" .= agentShardsFailed
+      ]
+
+-- | A single hit in @hits.hits[]@ on an agent search response. Note:
+-- the agent's @agent_id@ surfaces as the hit's @_id@, not as a field
+-- inside @_source@ (see 'AgentInfo').
+data AgentHit = AgentHit
+  { agentHitIndex :: Maybe Text,
+    agentHitId :: Text,
+    agentHitVersion :: Maybe Int64,
+    agentHitSeqNo :: Maybe Int64,
+    agentHitPrimaryTerm :: Maybe Int64,
+    agentHitScore :: Maybe Double,
+    agentHitSource :: AgentInfo
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AgentHit where
+  parseJSON = withObject "AgentHit" $ \o ->
+    AgentHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+
+instance ToJSON AgentHit where
+  toJSON AgentHit {..} =
+    omitNulls
+      [ "_index" .= agentHitIndex,
+        "_id" .= agentHitId,
+        "_version" .= agentHitVersion,
+        "_seq_no" .= agentHitSeqNo,
+        "_primary_term" .= agentHitPrimaryTerm,
+        "_score" .= agentHitScore,
+        "_source" .= agentHitSource
+      ]
+
+-- | Response envelope for @POST /_plugins/_ml/agents/_search@.
+-- Decoded verbatim from the standard OpenSearch search-response
+-- shape; the paging metadata (@took@, @timed_out@, @_shards@,
+-- @hits.total@, @hits.max_score@) is preserved alongside the agent
+-- list so callers can drive pagination and observe shard health.
+data AgentSearchResponse = AgentSearchResponse
+  { agentSearchResponseTook :: Int64,
+    agentSearchResponseTimedOut :: Bool,
+    agentSearchResponseShards :: AgentShards,
+    agentSearchResponseTotal :: AgentTotal,
+    agentSearchResponseMaxScore :: Maybe Double,
+    agentSearchResponseHits :: [AgentHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AgentSearchResponse where
+  parseJSON = withObject "AgentSearchResponse" $ \o -> do
+    hits <- o .: "hits"
+    AgentSearchResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON AgentSearchResponse where
+  toJSON AgentSearchResponse {..} =
+    object
+      [ "took" .= agentSearchResponseTook,
+        "timed_out" .= agentSearchResponseTimedOut,
+        "_shards" .= agentSearchResponseShards,
+        "hits"
+          .= object
+            [ "total" .= agentSearchResponseTotal,
+              "max_score" .= agentSearchResponseMaxScore,
+              "hits" .= agentSearchResponseHits
+            ]
+      ]

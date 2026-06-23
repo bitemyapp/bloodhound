@@ -10,6 +10,7 @@ import Data.Either (isLeft)
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HashMap
 import Data.Int (Int64)
+import qualified Data.Map.Strict as M
 import qualified Data.Text as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.Bloodhound.Client.Cluster (BH)
@@ -336,6 +337,201 @@ spec = do
                 Maybe IndexedDocument
         parsed `shouldBe` Nothing
 
+    describe "UndeployModelResponse JSON" $ do
+      let undeployResp =
+            "{\
+            \  \"K4uwY8Bi5E5jEzpvT7ha\": {\
+            \    \"stats\": {\
+            \      \"N3fQYoB0a2IPzwnEYE\": \"UNDEPLOYED\"\
+            \    }\
+            \  }\
+            \}"
+      it "decodes a node-keyed stats map" $ do
+        let Just decoded = decode undeployResp :: Maybe OS3Types.UndeployModelResponse
+        M.keys (OS3Types.undeployModelResponseNodes decoded)
+          `shouldBe` ["K4uwY8Bi5E5jEzpvT7ha"]
+      it "decodes the inner stats map" $ do
+        let Just decoded = decode undeployResp :: Maybe OS3Types.UndeployModelResponse
+        let Just nodeStats =
+              M.lookup
+                "K4uwY8Bi5E5jEzpvT7ha"
+                (OS3Types.undeployModelResponseNodes decoded)
+        M.toList (OS3Types.modelNodeUndeployStatsStats nodeStats)
+          `shouldBe` [("N3fQYoB0a2IPzwnEYE", "UNDEPLOYED")]
+      it "round-trips the full response" $ do
+        let Just decoded = decode undeployResp :: Maybe OS3Types.UndeployModelResponse
+        (decode . encode) decoded `shouldBe` Just decoded
+      it "decodes an empty response as an empty map" $ do
+        let Just decoded = decode "{}" :: Maybe OS3Types.UndeployModelResponse
+        OS3Types.undeployModelResponseNodes decoded `shouldBe` M.empty
+
+    describe "UpdateModelRequest JSON" $ do
+      it "encodes only the supplied fields (omitNulls)" $ do
+        let req =
+              OS3Types.UpdateModelRequest
+                { OS3Types.updateModelName = Just "renamed",
+                  OS3Types.updateModelDescription = Nothing,
+                  OS3Types.updateModelIsEnabled = Just False,
+                  OS3Types.updateModelGroupId = Nothing,
+                  OS3Types.updateModelConfig = Nothing,
+                  OS3Types.updateModelConnectorId = Nothing,
+                  OS3Types.updateModelConnector = Nothing,
+                  OS3Types.updateModelRateLimiter = Nothing,
+                  OS3Types.updateModelGuardrails = Nothing,
+                  OS3Types.updateModelInterface = Nothing
+                }
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"name\":\"renamed\""
+        encoded `shouldSatisfy` BS.isInfixOf "\"is_enabled\":false"
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"description\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"model_group_id\""
+      it "round-trips a partial update body" $ do
+        let original =
+              OS3Types.UpdateModelRequest
+                { OS3Types.updateModelName = Just "n",
+                  OS3Types.updateModelDescription = Just "d",
+                  OS3Types.updateModelIsEnabled = Nothing,
+                  OS3Types.updateModelGroupId = Just "g1",
+                  OS3Types.updateModelConfig = Nothing,
+                  OS3Types.updateModelConnectorId = Nothing,
+                  OS3Types.updateModelConnector = Nothing,
+                  OS3Types.updateModelRateLimiter =
+                    Just
+                      OS3Types.ModelRateLimiter
+                        { OS3Types.modelRateLimiterLimit = Just 10,
+                          OS3Types.modelRateLimiterUnit = Just "MINUTES"
+                        },
+                  OS3Types.updateModelGuardrails = Nothing,
+                  OS3Types.updateModelInterface = Nothing
+                }
+        (decode . encode) original `shouldBe` Just original
+      it "decodes the documented example" $ do
+        let parsed =
+              decode
+                "{ \"name\": \"new-name\",\
+                \ \"description\": \"updated desc\",\
+                \ \"is_enabled\": true,\
+                \ \"model_group_id\": \"Z1eQf4oB5Vm0Tdw8EIP2\"\
+                \ }" ::
+                Maybe OS3Types.UpdateModelRequest
+        OS3Types.updateModelName <$> parsed `shouldBe` Just (Just "new-name")
+        OS3Types.updateModelIsEnabled <$> parsed `shouldBe` Just (Just True)
+
+    describe "ModelRateLimiter JSON" $ do
+      it "round-trips a full limiter" $ do
+        let original =
+              OS3Types.ModelRateLimiter
+                { OS3Types.modelRateLimiterLimit = Just 5,
+                  OS3Types.modelRateLimiterUnit = Just "MINUTES"
+                }
+        (decode . encode) original `shouldBe` Just original
+      it "decodes the documented shape" $
+        decode "{\"limit\": 10, \"unit\": \"MINUTES\"}"
+          `shouldBe` Just
+            OS3Types.ModelRateLimiter
+              { OS3Types.modelRateLimiterLimit = Just 10,
+                OS3Types.modelRateLimiterUnit = Just "MINUTES"
+              }
+
+    describe "ModelShards / ModelTotal JSON" $ do
+      it "ModelShards decodes the standard shape" $
+        decode
+          "{ \"total\": 1\
+          \, \"successful\": 1\
+          \, \"skipped\": 0\
+          \, \"failed\": 0\
+          \ }"
+          `shouldBe` Just
+            OS3Types.ModelShards
+              { OS3Types.modelShardsTotal = 1,
+                OS3Types.modelShardsSuccessful = 1,
+                OS3Types.modelShardsSkipped = 0,
+                OS3Types.modelShardsFailed = 0
+              }
+      it "ModelShards tolerates missing fields (default 0)" $
+        decode "{}"
+          `shouldBe` Just
+            OS3Types.ModelShards
+              { OS3Types.modelShardsTotal = 0,
+                OS3Types.modelShardsSuccessful = 0,
+                OS3Types.modelShardsSkipped = 0,
+                OS3Types.modelShardsFailed = 0
+              }
+      it "ModelTotal decodes {value, relation}" $
+        decode "{ \"value\": 5, \"relation\": \"eq\" }"
+          `shouldBe` Just
+            OS3Types.ModelTotal
+              { OS3Types.modelTotalValue = 5,
+                OS3Types.modelTotalRelation = OS3Types.ModelTotalRelationEq
+              }
+      it "ModelTotalRelation round-trips unknown values" $ do
+        let Just decoded =
+              decode "\"weird\"" :: Maybe OS3Types.ModelTotalRelation
+        encode decoded `shouldBe` "\"weird\""
+
+    describe "ModelSearchResponse JSON" $ do
+      let searchResp =
+            "{\
+            \  \"took\": 8,\
+            \  \"timed_out\": false,\
+            \  \"_shards\": {\
+            \    \"total\": 1,\
+            \    \"successful\": 1,\
+            \    \"skipped\": 0,\
+            \    \"failed\": 0\
+            \  },\
+            \  \"hits\": {\
+            \    \"total\": {\
+            \      \"value\": 1,\
+            \      \"relation\": \"eq\"\
+            \    },\
+            \    \"max_score\": 1.0,\
+            \    \"hits\": [\
+            \      {\
+            \        \"_index\": \".plugins-ml-model\",\
+            \        \"_id\": \"m1\",\
+            \        \"_version\": 1,\
+            \        \"_seq_no\": 0,\
+            \        \"_primary_term\": 1,\
+            \        \"_score\": 1.0,\
+            \        \"_source\": {\
+            \          \"name\": \"all-MiniLM-L6-v2\",\
+            \          \"algorithm\": \"TEXT_EMBEDDING\",\
+            \          \"version\": \"1\"\
+            \        }\
+            \      }\
+            \    ]\
+            \  }\
+            \}"
+      it "decodes a full search response" $ do
+        let Just decoded = decode searchResp :: Maybe OS3Types.ModelSearchResponse
+        OS3Types.modelSearchResponseTook decoded `shouldBe` 8
+        OS3Types.modelSearchResponseTimedOut decoded `shouldBe` False
+        OS3Types.modelTotalValue (OS3Types.modelSearchResponseTotal decoded) `shouldBe` 1
+        length (OS3Types.modelSearchResponseHits decoded) `shouldBe` 1
+      it "extracts the inner ModelInfo via _source" $ do
+        let Just decoded = decode searchResp :: Maybe OS3Types.ModelSearchResponse
+        let hit = head (OS3Types.modelSearchResponseHits decoded)
+        OS3Types.modelHitId hit `shouldBe` "m1"
+        OS3Types.modelInfoName (OS3Types.modelHitSource hit) `shouldBe` "all-MiniLM-L6-v2"
+      it "round-trips the full response" $ do
+        let Just decoded = decode searchResp :: Maybe OS3Types.ModelSearchResponse
+        (decode . encode) decoded `shouldBe` Just decoded
+      it "decodes an empty-hits page" $ do
+        let resp =
+              "{\
+              \  \"took\": 1,\
+              \  \"timed_out\": false,\
+              \  \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0},\
+              \  \"hits\": {\
+              \    \"total\": {\"value\": 0, \"relation\": \"eq\"},\
+              \    \"max_score\": null,\
+              \    \"hits\": []\
+              \  }\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ModelSearchResponse
+        OS3Types.modelSearchResponseHits decoded `shouldBe` []
+
   -- =========================================================================
   -- ML Agent API types (pure round-trip; no live cluster)
   -- =========================================================================
@@ -508,6 +704,115 @@ spec = do
       let resp = OS3Types.RegisterAgentResponse (OS3Types.AgentId "abc")
       decode (encode resp) `shouldBe` Just resp
 
+    -- -----------------------------------------------------------------
+    -- AgentInfo, AgentHit, AgentSearchResponse (new in bloodhound-hv6)
+    -- -----------------------------------------------------------------
+    describe "AgentInfo JSON" $ do
+      let getAgentResp =
+            "{\
+            \  \"name\": \"my-flow-agent\",\
+            \  \"type\": \"flow\",\
+            \  \"description\": \"desc\",\
+            \  \"tools\": [\
+            \    {\"type\": \"CatIndexTool\"}\
+            \  ],\
+            \  \"created_time\": 1717000000000,\
+            \  \"last_updated_time\": 1717000100000\
+            \}"
+      it "decodes a documented get-agent response" $ do
+        let Just decoded = decode getAgentResp :: Maybe OS3Types.AgentInfo
+        OS3Types.agentInfoName decoded `shouldBe` Just "my-flow-agent"
+        OS3Types.agentInfoType decoded `shouldBe` Just OS3Types.AgentTypeFlow
+        OS3Types.agentInfoCreatedTime decoded `shouldBe` Just 1717000000000
+        OS3Types.agentInfoLastUpdatedTime decoded `shouldBe` Just 1717000100000
+        (length <$> OS3Types.agentInfoTools decoded) `shouldBe` Just 1
+      it "decodes an empty/minimal response" $ do
+        let Just decoded = decode "{}" :: Maybe OS3Types.AgentInfo
+        OS3Types.agentInfoName decoded `shouldBe` Nothing
+        OS3Types.agentInfoType decoded `shouldBe` Nothing
+      it "preserves unknown keys through round-trip" $ do
+        let Just decoded = decode getAgentResp :: Maybe OS3Types.AgentInfo
+        let reEncoded = LBS.toStrict (encode decoded)
+        reEncoded `shouldSatisfy` BS.isInfixOf "\"created_time\""
+        reEncoded `shouldSatisfy` BS.isInfixOf "\"name\":\"my-flow-agent\""
+      it "round-trips an unknown top-level key (forward-compat)" $ do
+        -- The agentInfoOther field must preserve any key the parser
+        -- does not statically know, so a future plugin release adding
+        -- fields round-trips safely rather than silently dropping.
+        let withUnknown =
+              "{\
+              \  \"name\": \"n\",\
+              \  \"type\": \"flow\",\
+              \  \"future_plugin_field\": {\"inner\": 42},\
+              \  \"stray_tag\": \"x\"\
+              \}"
+            Just decoded = decode withUnknown :: Maybe OS3Types.AgentInfo
+        let reEncoded = LBS.toStrict (encode decoded)
+        reEncoded `shouldSatisfy` BS.isInfixOf "\"future_plugin_field\""
+        reEncoded `shouldSatisfy` BS.isInfixOf "\"stray_tag\":\"x\""
+      it "decodes a conversation agent with llm + memory" $ do
+        let conversationResp =
+              "{\
+              \  \"name\": \"my-conversation-agent\",\
+              \  \"type\": \"conversation\",\
+              \  \"llm\": {\"model_id\": \"a1\"},\
+              \  \"memory\": {\"type\": \"conversation\"}\
+              \}"
+            Just decoded = decode conversationResp :: Maybe OS3Types.AgentInfo
+        OS3Types.agentInfoType decoded `shouldBe` Just OS3Types.AgentTypeConversation
+        (OS3Types.llmConfigModelId <$> OS3Types.agentInfoLlm decoded)
+          `shouldBe` Just "a1"
+
+    describe "AgentSearchResponse JSON" $ do
+      let agentSearchResp =
+            "{\
+            \  \"took\": 4,\
+            \  \"timed_out\": false,\
+            \  \"_shards\": {\
+            \    \"total\": 1,\
+            \    \"successful\": 1,\
+            \    \"skipped\": 0,\
+            \    \"failed\": 0\
+            \  },\
+            \  \"hits\": {\
+            \    \"total\": {\
+            \      \"value\": 1,\
+            \      \"relation\": \"eq\"\
+            \    },\
+            \    \"max_score\": 1.0,\
+            \    \"hits\": [\
+            \      {\
+            \        \"_index\": \".plugins-ml-agent\",\
+            \        \"_id\": \"8X7x9o8Bj7KqQ\",\
+            \        \"_version\": 1,\
+            \        \"_seq_no\": 0,\
+            \        \"_primary_term\": 1,\
+            \        \"_score\": 1.0,\
+            \        \"_source\": {\
+            \          \"name\": \"a-flow-agent\",\
+            \          \"type\": \"flow\",\
+            \          \"created_time\": 1717000000000\
+            \        }\
+            \      }\
+            \    ]\
+            \  }\
+            \}"
+      it "decodes a full agent search response" $ do
+        let Just decoded = decode agentSearchResp :: Maybe OS3Types.AgentSearchResponse
+        OS3Types.agentSearchResponseTook decoded `shouldBe` 4
+        length (OS3Types.agentSearchResponseHits decoded) `shouldBe` 1
+      it "extracts the agent_id from _id (not _source)" $ do
+        let Just decoded = decode agentSearchResp :: Maybe OS3Types.AgentSearchResponse
+        let hit = head (OS3Types.agentSearchResponseHits decoded)
+        OS3Types.agentHitId hit `shouldBe` "8X7x9o8Bj7KqQ"
+      it "extracts the inner AgentInfo via _source" $ do
+        let Just decoded = decode agentSearchResp :: Maybe OS3Types.AgentSearchResponse
+        let hit = head (OS3Types.agentSearchResponseHits decoded)
+        OS3Types.agentInfoName (OS3Types.agentHitSource hit) `shouldBe` Just "a-flow-agent"
+      it "round-trips the full response" $ do
+        let Just decoded = decode agentSearchResp :: Maybe OS3Types.AgentSearchResponse
+        (decode . encode) decoded `shouldBe` Just decoded
+
   -- =========================================================================
   -- Endpoint shape (pure checks against the BHRequest, no live backend)
   -- =========================================================================
@@ -622,6 +927,105 @@ spec = do
       let req = OS3Requests.registerAgent agentReq
       bhRequestBody req `shouldSatisfy` isJust
 
+  describe "undeployModel endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/models/{id}/_undeploy" $ do
+      let req = OS3Requests.undeployModel (OS3Types.ModelId "m1")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "m1", "_undeploy"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.undeployModel (OS3Types.ModelId "x"))
+        `shouldBe` "POST"
+    it "attaches an empty body" $
+      bhRequestBody (OS3Requests.undeployModel (OS3Types.ModelId "x"))
+        `shouldBe` Just "{}"
+
+  describe "updateModel endpoint shape (OS3)" $ do
+    let updReq =
+          OS3Types.UpdateModelRequest
+            { OS3Types.updateModelName = Just "n",
+              OS3Types.updateModelDescription = Nothing,
+              OS3Types.updateModelIsEnabled = Nothing,
+              OS3Types.updateModelGroupId = Nothing,
+              OS3Types.updateModelConfig = Nothing,
+              OS3Types.updateModelConnectorId = Nothing,
+              OS3Types.updateModelConnector = Nothing,
+              OS3Types.updateModelRateLimiter = Nothing,
+              OS3Types.updateModelGuardrails = Nothing,
+              OS3Types.updateModelInterface = Nothing
+            }
+    it "PUTs to /_plugins/_ml/models/{id}" $ do
+      let req = OS3Requests.updateModel (OS3Types.ModelId "m1") updReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "m1"]
+    it "uses the PUT method" $
+      bhRequestMethod (OS3Requests.updateModel (OS3Types.ModelId "x") updReq)
+        `shouldBe` "PUT"
+    it "attaches an encoded body" $
+      bhRequestBody (OS3Requests.updateModel (OS3Types.ModelId "x") updReq)
+        `shouldSatisfy` isJust
+
+  describe "searchModels endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/models/_search" $ do
+      let req = OS3Requests.searchModels Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.searchModels Nothing) `shouldBe` "POST"
+    it "sends {} when the query is Nothing" $
+      bhRequestBody (OS3Requests.searchModels Nothing) `shouldBe` Just "{}"
+    it "sends the encoded query when supplied" $ do
+      let req = OS3Requests.searchModels (Just (object ["size" .= (5 :: Int)]))
+      let body = LBS.toStrict <$> bhRequestBody req
+      body `shouldSatisfy` maybe False (BS.isInfixOf "\"size\":5")
+
+  describe "listModels endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/models/_list" $ do
+      let req = OS3Requests.listModels Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "models", "_list"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.listModels Nothing) `shouldBe` "POST"
+
+  describe "getAgent endpoint shape (OS3)" $ do
+    it "GETs /_plugins/_ml/agents/{id}" $ do
+      let req = OS3Requests.getAgent (OS3Types.AgentId "a1")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "a1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the GET method" $
+      bhRequestMethod (OS3Requests.getAgent (OS3Types.AgentId "x"))
+        `shouldBe` "GET"
+    it "does not attach a body" $
+      bhRequestBody (OS3Requests.getAgent (OS3Types.AgentId "x"))
+        `shouldBe` Nothing
+
+  describe "deleteAgent endpoint shape (OS3)" $ do
+    it "DELETEs /_plugins/_ml/agents/{id}" $ do
+      let req = OS3Requests.deleteAgent (OS3Types.AgentId "a1")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "a1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the DELETE method" $
+      bhRequestMethod (OS3Requests.deleteAgent (OS3Types.AgentId "x"))
+        `shouldBe` "DELETE"
+    it "does not attach a body" $
+      bhRequestBody (OS3Requests.deleteAgent (OS3Types.AgentId "x"))
+        `shouldBe` Nothing
+
+  describe "searchAgents endpoint shape (OS3)" $ do
+    it "POSTs to /_plugins/_ml/agents/_search" $ do
+      let req = OS3Requests.searchAgents Nothing
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.searchAgents Nothing) `shouldBe` "POST"
+    it "sends {} when the query is Nothing" $
+      bhRequestBody (OS3Requests.searchAgents Nothing) `shouldBe` Just "{}"
+
   -- =========================================================================
   -- Cross-version parity (OS1 = OS2 = OS3 path shapes)
   -- =========================================================================
@@ -657,6 +1061,95 @@ spec = do
       os1 `shouldBe` ["_plugins", "_ml", "models", "z"]
       os2 `shouldBe` os1
       os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same undeployModel path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.undeployModel (OS1Types.ModelId "z")))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.undeployModel (OS2Types.ModelId "z")))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.undeployModel (OS3Types.ModelId "z")))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "z", "_undeploy"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same updateModel path" $ do
+      let os1Req =
+            OS1Types.UpdateModelRequest
+              { OS1Types.updateModelName = Just "x",
+                OS1Types.updateModelDescription = Nothing,
+                OS1Types.updateModelIsEnabled = Nothing,
+                OS1Types.updateModelGroupId = Nothing,
+                OS1Types.updateModelConfig = Nothing,
+                OS1Types.updateModelConnectorId = Nothing,
+                OS1Types.updateModelConnector = Nothing,
+                OS1Types.updateModelRateLimiter = Nothing,
+                OS1Types.updateModelGuardrails = Nothing,
+                OS1Types.updateModelInterface = Nothing
+              }
+          os2Req =
+            OS2Types.UpdateModelRequest
+              { OS2Types.updateModelName = Just "x",
+                OS2Types.updateModelDescription = Nothing,
+                OS2Types.updateModelIsEnabled = Nothing,
+                OS2Types.updateModelGroupId = Nothing,
+                OS2Types.updateModelConfig = Nothing,
+                OS2Types.updateModelConnectorId = Nothing,
+                OS2Types.updateModelConnector = Nothing,
+                OS2Types.updateModelRateLimiter = Nothing,
+                OS2Types.updateModelGuardrails = Nothing,
+                OS2Types.updateModelInterface = Nothing
+              }
+          os3Req =
+            OS3Types.UpdateModelRequest
+              { OS3Types.updateModelName = Just "x",
+                OS3Types.updateModelDescription = Nothing,
+                OS3Types.updateModelIsEnabled = Nothing,
+                OS3Types.updateModelGroupId = Nothing,
+                OS3Types.updateModelConfig = Nothing,
+                OS3Types.updateModelConnectorId = Nothing,
+                OS3Types.updateModelConnector = Nothing,
+                OS3Types.updateModelRateLimiter = Nothing,
+                OS3Types.updateModelGuardrails = Nothing,
+                OS3Types.updateModelInterface = Nothing
+              }
+          path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.updateModel (OS1Types.ModelId "z") os1Req))
+          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.updateModel (OS2Types.ModelId "z") os2Req))
+          path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.updateModel (OS3Types.ModelId "z") os3Req))
+      path1 `shouldBe` ["_plugins", "_ml", "models", "z"]
+      path2 `shouldBe` path1
+      path3 `shouldBe` path1
+
+    it "OS1/OS2/OS3 build the same searchModels path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.searchModels Nothing))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.searchModels Nothing))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.searchModels Nothing))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "_search"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS1/OS2/OS3 build the same listModels path" $ do
+      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.listModels Nothing))
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.listModels Nothing))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.listModels Nothing))
+      os1 `shouldBe` ["_plugins", "_ml", "models", "_list"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
+
+    it "OS2/OS3 build the same getAgent path (OS1 excluded: no ML agents)" $ do
+      let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getAgent (OS2Types.AgentId "z")))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.getAgent (OS3Types.AgentId "z")))
+      os2 `shouldBe` ["_plugins", "_ml", "agents", "z"]
+      os3 `shouldBe` os2
+
+    it "OS2/OS3 build the same deleteAgent path (OS1 excluded: no ML agents)" $ do
+      let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteAgent (OS2Types.AgentId "z")))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteAgent (OS3Types.AgentId "z")))
+      os2 `shouldBe` ["_plugins", "_ml", "agents", "z"]
+      os3 `shouldBe` os2
+
+    it "OS2/OS3 build the same searchAgents path (OS1 excluded: no ML agents)" $ do
+      let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.searchAgents Nothing))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.searchAgents Nothing))
+      os2 `shouldBe` ["_plugins", "_ml", "agents", "_search"]
+      os3 `shouldBe` os2
 
     it "OS1/OS2/OS3 build the same registerModel path and ?deploy=true query" $ do
       let os1Req =
@@ -841,3 +1334,79 @@ spec = do
             Left _ -> pure ()
             Right r ->
               expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "undeployModel on a non-existent id returns Left" $
+      withTestEnv $ do
+        resp <- OS3Client.undeployModel (OS3Types.ModelId "bloodhound-nonexistent-model-id")
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "updateModel on a non-existent id returns Left (404)" $
+      withTestEnv $ do
+        let updReq =
+              OS3Types.UpdateModelRequest
+                { OS3Types.updateModelName = Just "bloodhound-test-updated",
+                  OS3Types.updateModelDescription = Nothing,
+                  OS3Types.updateModelIsEnabled = Nothing,
+                  OS3Types.updateModelGroupId = Nothing,
+                  OS3Types.updateModelConfig = Nothing,
+                  OS3Types.updateModelConnectorId = Nothing,
+                  OS3Types.updateModelConnector = Nothing,
+                  OS3Types.updateModelRateLimiter = Nothing,
+                  OS3Types.updateModelGuardrails = Nothing,
+                  OS3Types.updateModelInterface = Nothing
+                }
+        resp <- OS3Client.updateModel (OS3Types.ModelId "bloodhound-nonexistent-model-id") updReq
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "searchModels returns a Right envelope on an empty cluster" $
+      withTestEnv $ do
+        resp <- OS3Client.searchModels Nothing
+        liftIO $
+          case resp of
+            Left e ->
+              expectationFailure ("Expected Right ModelSearchResponse, got Left: " <> show e)
+            Right _ -> pure ()
+
+    os3It "listModels returns a Right envelope on an empty cluster" $
+      withTestEnv $ do
+        resp <- OS3Client.listModels Nothing
+        liftIO $
+          case resp of
+            Left e ->
+              expectationFailure ("Expected Right ModelSearchResponse, got Left: " <> show e)
+            Right _ -> pure ()
+
+    os3It "getAgent on a non-existent id returns Left (404)" $
+      withTestEnv $ do
+        resp <- OS3Client.getAgent (OS3Types.AgentId "bloodhound-nonexistent-agent-id")
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "deleteAgent on a non-existent id returns Left (404)" $
+      withTestEnv $ do
+        resp <- OS3Client.deleteAgent (OS3Types.AgentId "bloodhound-nonexistent-agent-id")
+        liftIO $
+          case resp of
+            Left _ -> pure ()
+            Right r ->
+              expectationFailure ("Expected Left for non-existent id, got Right: " <> show r)
+
+    os3It "searchAgents returns a Right envelope on an empty cluster" $
+      withTestEnv $ do
+        resp <- OS3Client.searchAgents Nothing
+        liftIO $
+          case resp of
+            Left e ->
+              expectationFailure ("Expected Right AgentSearchResponse, got Left: " <> show e)
+            Right _ -> pure ()

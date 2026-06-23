@@ -19,6 +19,10 @@ module Database.Bloodhound.OpenSearch1.Client
     registerModel,
     registerModelWith,
     deployModel,
+    undeployModel,
+    updateModel,
+    searchModels,
+    listModels,
     deleteModel,
     predict,
     warmupNeuralIndex,
@@ -227,6 +231,40 @@ deployModel ::
   Maybe DeployModelRequest ->
   m (ParsedEsResponse MLTaskAck)
 deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
+
+-- | 'undeployModel' unloads a deployed model from ML worker nodes.
+-- Synchronous; returns a node-keyed stats map.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+undeployModel ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  ModelId ->
+  m (ParsedEsResponse UndeployModelResponse)
+undeployModel modelId = performBHRequest $ Requests.undeployModel modelId
+
+-- | 'updateModel' updates a subset of a registered model's metadata.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+updateModel ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  ModelId ->
+  UpdateModelRequest ->
+  m (ParsedEsResponse IndexedDocument)
+updateModel modelId req = performBHRequest $ Requests.updateModel modelId req
+
+-- | 'searchModels' searches the model index.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+searchModels ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+searchModels = performBHRequest . Requests.searchModels
+
+-- | 'listModels' lists models via @/_list@. Shape-identical to 'searchModels'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+listModels ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+listModels = performBHRequest . Requests.listModels
 
 -- | 'deleteModel' deletes a registered model by id. OpenSearch stores
 -- models as documents in @.plugins-ml-model@, so the response is the

@@ -27,9 +27,16 @@ module Database.Bloodhound.OpenSearch3.Client
     registerModel,
     registerModelWith,
     deployModel,
+    undeployModel,
+    updateModel,
+    searchModels,
+    listModels,
     deleteModel,
     predict,
     registerAgent,
+    getAgent,
+    deleteAgent,
+    searchAgents,
     knnSearch,
     getMLTask,
     deleteISMPolicy,
@@ -479,6 +486,52 @@ deployModel ::
   m (ParsedEsResponse MLTaskAck)
 deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
 
+-- | 'undeployModel' unloads a deployed model from ML worker nodes
+-- (the inverse of 'deployModel'). Unlike deploy, undeploy is
+-- synchronous: the response is a node-keyed stats map
+-- ('UndeployModelResponse'), not a task ack.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+undeployModel ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  ModelId ->
+  m (ParsedEsResponse UndeployModelResponse)
+undeployModel modelId = performBHRequest $ Requests.undeployModel modelId
+
+-- | 'updateModel' updates a subset of a registered model's metadata
+-- via @PUT /_plugins/_ml/models/{model_id}@. The body is an
+-- 'UpdateModelRequest' whose every field is 'Maybe'; only the
+-- supplied fields are written. The response is the standard
+-- document-update envelope ('IndexedDocument' with
+-- @result = "updated"@).
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+updateModel ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  ModelId ->
+  UpdateModelRequest ->
+  m (ParsedEsResponse IndexedDocument)
+updateModel modelId req = performBHRequest $ Requests.updateModel modelId req
+
+-- | 'searchModels' searches the model index via
+-- @POST /_plugins/_ml/models/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST that returns the first page of all models;
+-- pass @'Just' query@ to filter, paginate, or sort using the
+-- standard OpenSearch query DSL carried opaquely as a 'Value'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+searchModels ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+searchModels = performBHRequest . Requests.searchModels
+
+-- | 'listModels' lists models via @POST /_plugins/_ml/models/_list@.
+-- Shape-identical to 'searchModels'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+listModels ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+listModels = performBHRequest . Requests.listModels
+
 -- | 'deleteModel' deletes a registered model by id. OpenSearch stores
 -- models as documents in @.plugins-ml-model@, so the response is the
 -- standard document-delete envelope (parsed here as 'IndexedDocument'),
@@ -517,6 +570,37 @@ registerAgent ::
   RegisterAgentRequest ->
   m (ParsedEsResponse RegisterAgentResponse)
 registerAgent = performBHRequest . Requests.registerAgent
+
+-- | 'getAgent' fetches a registered agent by id. The body is the bare
+-- stored agent document, decoded as 'AgentInfo'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>
+getAgent ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AgentId ->
+  m (ParsedEsResponse AgentInfo)
+getAgent agentId = performBHRequest $ Requests.getAgent agentId
+
+-- | 'deleteAgent' deletes a registered agent by id. The response is
+-- the standard document-delete envelope ('IndexedDocument'),
+-- identical to 'deleteModel'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/delete-agent/>
+deleteAgent ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AgentId ->
+  m (ParsedEsResponse IndexedDocument)
+deleteAgent agentId = performBHRequest $ Requests.deleteAgent agentId
+
+-- | 'searchAgents' searches the agent index via
+-- @POST /_plugins/_ml/agents/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST; pass @'Just' query@ to filter, paginate, or
+-- sort using the standard OpenSearch query DSL carried opaquely as a
+-- 'Value'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
+searchAgents ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse AgentSearchResponse)
+searchAgents = performBHRequest . Requests.searchAgents
 
 -- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+.
 --

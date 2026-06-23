@@ -13,10 +13,22 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
     RegisterModelRequest (..),
     MLTaskAck (..),
     DeployModelRequest (..),
+    UndeployModelResponse (..),
+    ModelNodeUndeployStats (..),
+    UpdateModelRequest (..),
+    ModelRateLimiter (..),
+    ModelSearchResponse (..),
+    ModelShards (..),
+    ModelTotal (..),
+    ModelTotalRelation (..),
+    ModelHit (..),
   )
 where
 
+import Data.Aeson.Key (fromText, toText)
+import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
+import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
@@ -329,3 +341,274 @@ instance FromJSON DeployModelRequest where
 instance ToJSON DeployModelRequest where
   toJSON (DeployModelRequest mNodeIds) =
     omitNulls ["node_ids" .= mNodeIds]
+
+-- | Response of @POST /_plugins/_ml/models/{model_id}/_undeploy@. Unlike
+-- the other model lifecycle endpoints, undeploy is /synchronous/ and
+-- returns a node-keyed stats map rather than a task ack: each ML
+-- worker node that hosted chunks of the model reports the resulting
+-- per-model state (typically @UNDEPLOYED@). The shape is therefore
+-- @{"<node_id>": {"stats": {"<model_id>": "UNDEPLOYED"}}}@.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>.
+newtype UndeployModelResponse = UndeployModelResponse
+  { undeployModelResponseNodes :: M.Map Text ModelNodeUndeployStats
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON UndeployModelResponse where
+  parseJSON = withObject "UndeployModelResponse" $ \o ->
+    UndeployModelResponse . M.fromList
+      <$> traverse parseNodeEntry (KM.toList o)
+    where
+      parseNodeEntry (k, v) = (\parsed -> (toText k, parsed)) <$> parseJSON v
+
+instance ToJSON UndeployModelResponse where
+  toJSON (UndeployModelResponse m) =
+    object [(fromText k .= toJSON v) | (k, v) <- M.toList m]
+
+-- | The per-node value of 'UndeployModelResponse':
+-- @{"stats": {"<model_id>": "UNDEPLOYED"}}@.
+newtype ModelNodeUndeployStats = ModelNodeUndeployStats
+  { modelNodeUndeployStatsStats :: M.Map Text Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelNodeUndeployStats where
+  parseJSON = withObject "ModelNodeUndeployStats" $ \v -> do
+    stats <- v .: "stats"
+    inner <- traverse parseModelEntry (KM.toList stats)
+    pure (ModelNodeUndeployStats (M.fromList inner))
+    where
+      parseModelEntry (k, v) = (\parsed -> (toText k, parsed)) <$> parseJSON v
+
+instance ToJSON ModelNodeUndeployStats where
+  toJSON (ModelNodeUndeployStats m) =
+    object [("stats" .= object [(fromText k .= toJSON v) | (k, v) <- M.toList m])]
+
+-- | Request body for @PUT /_plugins/_ml/models/{model_id}@. Every
+-- field is 'Maybe' because the update endpoint accepts a partial
+-- body: only the supplied keys are written. The documented updatable
+-- fields are @name@, @description@, @is_enabled@, @model_group_id@,
+-- @model_config@, @connector@, @connector_id@, @rate_limiter@,
+-- @guardrails@, and @interface@. The last four are opaque JSON
+-- objects whose sub-shape is plugin-defined and forward-compat, so
+-- they are typed as 'Value'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>.
+data UpdateModelRequest = UpdateModelRequest
+  { updateModelName :: Maybe Text,
+    updateModelDescription :: Maybe Text,
+    updateModelIsEnabled :: Maybe Bool,
+    updateModelGroupId :: Maybe Text,
+    updateModelConfig :: Maybe ModelConfig,
+    updateModelConnectorId :: Maybe Text,
+    updateModelConnector :: Maybe Value,
+    updateModelRateLimiter :: Maybe ModelRateLimiter,
+    updateModelGuardrails :: Maybe Value,
+    updateModelInterface :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON UpdateModelRequest where
+  parseJSON = withObject "UpdateModelRequest" $ \v -> do
+    updateModelName <- v .:? "name"
+    updateModelDescription <- v .:? "description"
+    updateModelIsEnabled <- v .:? "is_enabled"
+    updateModelGroupId <- v .:? "model_group_id"
+    updateModelConfig <- v .:? "model_config"
+    updateModelConnectorId <- v .:? "connector_id"
+    updateModelConnector <- v .:? "connector"
+    updateModelRateLimiter <- v .:? "rate_limiter"
+    updateModelGuardrails <- v .:? "guardrails"
+    updateModelInterface <- v .:? "interface"
+    pure UpdateModelRequest {..}
+
+instance ToJSON UpdateModelRequest where
+  toJSON UpdateModelRequest {..} =
+    omitNulls
+      [ "name" .= updateModelName,
+        "description" .= updateModelDescription,
+        "is_enabled" .= updateModelIsEnabled,
+        "model_group_id" .= updateModelGroupId,
+        "model_config" .= updateModelConfig,
+        "connector_id" .= updateModelConnectorId,
+        "connector" .= updateModelConnector,
+        "rate_limiter" .= updateModelRateLimiter,
+        "guardrails" .= updateModelGuardrails,
+        "interface" .= updateModelInterface
+      ]
+
+-- | The @rate_limiter@ sub-object on 'UpdateModelRequest'. Documented
+-- with two fields: @limit@ (number) and @unit@ (string). Both are
+-- 'Maybe' so partial updates of one field round-trip cleanly.
+data ModelRateLimiter = ModelRateLimiter
+  { modelRateLimiterLimit :: Maybe Int64,
+    modelRateLimiterUnit :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelRateLimiter where
+  parseJSON = withObject "ModelRateLimiter" $ \v -> do
+    modelRateLimiterLimit <- v .:? "limit"
+    modelRateLimiterUnit <- v .:? "unit"
+    pure ModelRateLimiter {..}
+
+instance ToJSON ModelRateLimiter where
+  toJSON ModelRateLimiter {..} =
+    omitNulls
+      [ "limit" .= modelRateLimiterLimit,
+        "unit" .= modelRateLimiterUnit
+      ]
+
+-- | The @hits.total.relation@ discriminator on a model search
+-- response. Mirrors the Security Analytics 'SARulesTotalRelation'
+-- precedent: known values are decoded to specific constructors, and
+-- any unknown value round-trips via 'ModelTotalRelationOther' so a
+-- future plugin release does not break decoding.
+data ModelTotalRelation
+  = ModelTotalRelationEq
+  | ModelTotalRelationGe
+  | ModelTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+modelTotalRelationText :: ModelTotalRelation -> Text
+modelTotalRelationText = \case
+  ModelTotalRelationEq -> "eq"
+  ModelTotalRelationGe -> "ge"
+  ModelTotalRelationOther t -> t
+
+instance ToJSON ModelTotalRelation where
+  toJSON = toJSON . modelTotalRelationText
+
+instance FromJSON ModelTotalRelation where
+  parseJSON = withText "ModelTotalRelation" $ \t ->
+    pure $
+      case t of
+        "eq" -> ModelTotalRelationEq
+        "ge" -> ModelTotalRelationGe
+        other -> ModelTotalRelationOther other
+
+-- | The @hits.total@ sub-object on a model search response
+-- (@{value, relation}@).
+data ModelTotal = ModelTotal
+  { modelTotalValue :: Int64,
+    modelTotalRelation :: ModelTotalRelation
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelTotal where
+  parseJSON = withObject "ModelTotal" $ \o ->
+    ModelTotal
+      <$> o .: "value"
+      <*> o .: "relation"
+
+instance ToJSON ModelTotal where
+  toJSON ModelTotal {..} =
+    object
+      [ "value" .= modelTotalValue,
+        "relation" .= modelTotalRelation
+      ]
+
+-- | The @_shards@ sub-object on a model search response. Defined
+-- locally under an @Model@ prefix (mirroring the 'SARulesShards'
+-- precedent) rather than re-using the cluster-level 'ShardsResult'
+-- envelope, which wraps the outer @{\"_shards\": {...}}@ shape — one
+-- level too high for inline use here.
+data ModelShards = ModelShards
+  { modelShardsTotal :: Int,
+    modelShardsSuccessful :: Int,
+    modelShardsSkipped :: Int,
+    modelShardsFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelShards where
+  parseJSON = withObject "ModelShards" $ \o ->
+    ModelShards
+      <$> o .:? "total" .!= 0
+      <*> o .:? "successful" .!= 0
+      <*> o .:? "skipped" .!= 0
+      <*> o .:? "failed" .!= 0
+
+instance ToJSON ModelShards where
+  toJSON ModelShards {..} =
+    object
+      [ "total" .= modelShardsTotal,
+        "successful" .= modelShardsSuccessful,
+        "skipped" .= modelShardsSkipped,
+        "failed" .= modelShardsFailed
+      ]
+
+-- | A single hit in @hits.hits[]@ on a model search response.
+data ModelHit = ModelHit
+  { modelHitIndex :: Maybe Text,
+    modelHitId :: Text,
+    modelHitVersion :: Maybe Int64,
+    modelHitSeqNo :: Maybe Int64,
+    modelHitPrimaryTerm :: Maybe Int64,
+    modelHitScore :: Maybe Double,
+    modelHitSource :: ModelInfo
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelHit where
+  parseJSON = withObject "ModelHit" $ \o ->
+    ModelHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+
+instance ToJSON ModelHit where
+  toJSON ModelHit {..} =
+    omitNulls
+      [ "_index" .= modelHitIndex,
+        "_id" .= modelHitId,
+        "_version" .= modelHitVersion,
+        "_seq_no" .= modelHitSeqNo,
+        "_primary_term" .= modelHitPrimaryTerm,
+        "_score" .= modelHitScore,
+        "_source" .= modelHitSource
+      ]
+
+-- | Response envelope for @POST /_plugins/_ml/models/_search@ and
+-- @POST /_plugins/_ml/models/_list@. Decoded verbatim from the
+-- standard OpenSearch search-response shape; the paging metadata
+-- (@took@, @timed_out@, @_shards@, @hits.total@, @hits.max_score@)
+-- is preserved alongside the model list so callers can drive
+-- pagination and observe shard health.
+data ModelSearchResponse = ModelSearchResponse
+  { modelSearchResponseTook :: Int64,
+    modelSearchResponseTimedOut :: Bool,
+    modelSearchResponseShards :: ModelShards,
+    modelSearchResponseTotal :: ModelTotal,
+    modelSearchResponseMaxScore :: Maybe Double,
+    modelSearchResponseHits :: [ModelHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelSearchResponse where
+  parseJSON = withObject "ModelSearchResponse" $ \o -> do
+    hits <- o .: "hits"
+    ModelSearchResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON ModelSearchResponse where
+  toJSON ModelSearchResponse {..} =
+    object
+      [ "took" .= modelSearchResponseTook,
+        "timed_out" .= modelSearchResponseTimedOut,
+        "_shards" .= modelSearchResponseShards,
+        "hits"
+          .= object
+            [ "total" .= modelSearchResponseTotal,
+              "max_score" .= modelSearchResponseMaxScore,
+              "hits" .= modelSearchResponseHits
+            ]
+      ]

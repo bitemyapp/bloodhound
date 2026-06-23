@@ -27,9 +27,16 @@ module Database.Bloodhound.OpenSearch2.Client
     registerModel,
     registerModelWith,
     deployModel,
+    undeployModel,
+    updateModel,
+    searchModels,
+    listModels,
     deleteModel,
     predict,
     registerAgent,
+    getAgent,
+    deleteAgent,
+    searchAgents,
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
@@ -372,6 +379,39 @@ deployModel ::
   m (ParsedEsResponse MLTaskAck)
 deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
 
+-- | 'undeployModel' unloads a deployed model from ML worker nodes.
+-- Synchronous; returns a node-keyed stats map.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+undeployModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  m (ParsedEsResponse UndeployModelResponse)
+undeployModel modelId = performBHRequest $ Requests.undeployModel modelId
+
+-- | 'updateModel' updates a subset of a registered model's metadata.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+updateModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  UpdateModelRequest ->
+  m (ParsedEsResponse IndexedDocument)
+updateModel modelId req = performBHRequest $ Requests.updateModel modelId req
+
+-- | 'searchModels' searches the model index.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+searchModels ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+searchModels = performBHRequest . Requests.searchModels
+
+-- | 'listModels' lists models via @/_list@. Shape-identical to 'searchModels'.
+listModels ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse ModelSearchResponse)
+listModels = performBHRequest . Requests.listModels
+
 -- | 'deleteModel' deletes a registered model by id. OpenSearch stores
 -- models as documents in @.plugins-ml-model@, so the response is the
 -- standard document-delete envelope (parsed here as 'IndexedDocument'),
@@ -409,6 +449,33 @@ registerAgent ::
   RegisterAgentRequest ->
   m (ParsedEsResponse RegisterAgentResponse)
 registerAgent = performBHRequest . Requests.registerAgent
+
+-- | 'getAgent' fetches a registered agent by id. The body is the bare
+-- stored agent document, decoded as 'AgentInfo'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>
+getAgent ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  AgentId ->
+  m (ParsedEsResponse AgentInfo)
+getAgent agentId = performBHRequest $ Requests.getAgent agentId
+
+-- | 'deleteAgent' deletes a registered agent by id. The response is
+-- the standard document-delete envelope ('IndexedDocument').
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/delete-agent/>
+deleteAgent ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  AgentId ->
+  m (ParsedEsResponse IndexedDocument)
+deleteAgent agentId = performBHRequest $ Requests.deleteAgent agentId
+
+-- | 'searchAgents' searches the agent index via
+-- @POST /_plugins/_ml/agents/_search@.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
+searchAgents ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe Value ->
+  m (ParsedEsResponse AgentSearchResponse)
+searchAgents = performBHRequest . Requests.searchAgents
 
 -- | 'warmupNeuralIndex' preloads the neural models backing the given
 -- index into native memory on the data nodes, so the first neural query

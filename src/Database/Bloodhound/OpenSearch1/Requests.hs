@@ -20,6 +20,10 @@ module Database.Bloodhound.OpenSearch1.Requests
     registerModel,
     registerModelWith,
     deployModel,
+    undeployModel,
+    updateModel,
+    searchModels,
+    listModels,
     deleteModel,
     predict,
     warmupNeuralIndex,
@@ -335,6 +339,68 @@ deleteModel modelId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- | 'undeployModel' unloads a deployed model from ML worker nodes
+-- (the inverse of 'deployModel'). Unlike deploy, undeploy is
+-- /synchronous/: the response is a node-keyed stats map
+-- ('UndeployModelResponse'), not a task ack.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+undeployModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse UndeployModelResponse)
+undeployModel modelId =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_undeploy"]
+
+-- | 'updateModel' updates a subset of a registered model's metadata
+-- via @PUT /_plugins/_ml/models/{model_id}@. The body is an
+-- 'UpdateModelRequest' whose every field is 'Maybe'; only the
+-- supplied fields are written. The response is the standard
+-- document-update envelope ('IndexedDocument' with
+-- @result = "updated"@).
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+updateModel ::
+  ModelId ->
+  UpdateModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateModel modelId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- | 'searchModels' searches the model index via
+-- @POST /_plugins/_ml/models/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST; pass @'Just' query@ to filter, paginate, or
+-- sort using the standard OpenSearch query DSL carried opaquely as a
+-- 'Value'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+searchModels ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+searchModels = searchModelsOn "_search"
+
+-- | 'listModels' lists models via @POST /_plugins/_ml/models/_list@.
+-- Shape-identical to 'searchModels'.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+listModels ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+listModels = searchModelsOn "_list"
+
+-- | Shared body of 'searchModels' and 'listModels'.
+searchModelsOn ::
+  Text ->
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+searchModelsOn suffix mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", suffix]
+    body = encode (maybe (object []) id mQuery)
 
 -- | 'predict' invokes a deployed model. The path carries an
 -- @algorithm_name@ and a @model_id@; the request body and the response are

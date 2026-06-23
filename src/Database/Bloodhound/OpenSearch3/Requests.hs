@@ -27,9 +27,16 @@ module Database.Bloodhound.OpenSearch3.Requests
     registerModel,
     registerModelWith,
     deployModel,
+    undeployModel,
+    updateModel,
+    searchModels,
+    listModels,
     deleteModel,
     predict,
     registerAgent,
+    getAgent,
+    deleteAgent,
+    searchAgents,
     knnSearch,
     getMLTask,
     putISMPolicy,
@@ -741,6 +748,82 @@ deleteModel modelId =
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
 
+-- | 'undeployModel' unloads a deployed model from ML worker nodes
+-- (the inverse of 'deployModel'). Unlike deploy, undeploy is
+-- /synchronous/: the response is a node-keyed stats map
+-- ('UndeployModelResponse') reporting per-node, per-model state
+-- (typically @UNDEPLOYED@), not a task ack. The {model_id}/_undeploy
+-- path form takes no request body; the @node_ids@-scoped variant
+-- (path @/_plugins/_ml/models/_undeploy@, body
+-- @{node_ids, model_ids}@) is a separate endpoint not exposed here.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+undeployModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse UndeployModelResponse)
+undeployModel modelId =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_undeploy"]
+
+-- | 'updateModel' updates a subset of a registered model's metadata
+-- via @PUT /_plugins/_ml/models/{model_id}@. The body is an
+-- 'UpdateModelRequest' whose every field is 'Maybe'; only the
+-- supplied fields are written (partial update). The response is the
+-- standard document-update envelope (parsed here as 'IndexedDocument'
+-- with @result = "updated"@), not an ack.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+updateModel ::
+  ModelId ->
+  UpdateModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateModel modelId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
+
+-- | 'searchModels' searches the model index via
+-- @POST /_plugins/_ml/models/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST that returns the first page of all models;
+-- pass @'Just' query@ to filter, paginate (@from@\/@size@), or sort
+-- using the standard OpenSearch query DSL carried opaquely as a
+-- 'Value'. Returns the full 'ModelSearchResponse' envelope so callers
+-- can drive pagination and inspect @_shards@ health; use
+-- 'modelSearchResponseHits' to project out just the @['ModelHit']@
+-- list.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+searchModels ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+searchModels = searchModelsOn "_search"
+
+-- | 'listModels' lists models via @POST /_plugins/_ml/models/_list@.
+-- Shape-identical to 'searchModels' (same request body, same response
+-- envelope); OpenSearch documents both endpoints side by side. Kept
+-- as a separate function rather than aliased to 'searchModels' so
+-- callers and telemetry can distinguish the two call sites.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+listModels ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+listModels = searchModelsOn "_list"
+
+-- | Shared body of 'searchModels' and 'listModels': POSTs the
+-- (possibly-empty) query body to either @/_plugins/_ml/models/_search@
+-- or @/_plugins/_ml/models/_list@. An empty 'Value' object is sent
+-- when the caller supplies 'Nothing'.
+searchModelsOn ::
+  Text ->
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
+searchModelsOn suffix mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "models", suffix]
+    body = encode (maybe (object []) id mQuery)
+
 -- =========================================================================
 -- ML Commons agent APIs
 -- =========================================================================
@@ -767,6 +850,57 @@ registerAgent req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "agents", "_register"]
+
+-- | 'getAgent' fetches a registered agent by id via
+-- @GET /_plugins/_ml/agents/{agent_id}@. The body is the bare stored
+-- agent document (no @_source@ wrapper, no envelope), decoded here as
+-- 'AgentInfo'. Agents are stored as documents in
+-- @.plugins-ml-agent@; an unknown id surfaces as an 'EsError' under
+-- 'StatusDependant' (HTTP 404).
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>
+getAgent ::
+  AgentId ->
+  BHRequest StatusDependant (ParsedEsResponse AgentInfo)
+getAgent agentId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId]
+
+-- | 'deleteAgent' deletes a registered agent by id via
+-- @DELETE /_plugins/_ml/agents/{agent_id}@. OpenSearch stores agents
+-- as documents in @.plugins-ml-agent@, so the response is the
+-- standard document-delete envelope (parsed here as 'IndexedDocument',
+-- identical to 'deleteModel'); an unknown id surfaces as an 'EsError'
+-- under 'StatusDependant' (HTTP 404).
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/delete-agent/>
+deleteAgent ::
+  AgentId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteAgent agentId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId]
+
+-- | 'searchAgents' searches the agent index via
+-- @POST /_plugins/_ml/agents/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST that returns the first page of all agents;
+-- pass @'Just' query@ to filter, paginate (@from@\/@size@), or sort
+-- using the standard OpenSearch query DSL carried opaquely as a
+-- 'Value'. Returns the full 'AgentSearchResponse' envelope; note
+-- that the @agent_id@ surfaces as each hit's @_id@, not as a field
+-- inside @_source@.
+-- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
+searchAgents ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse AgentSearchResponse)
+searchAgents mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", "_search"]
+    body = encode (maybe (object []) id mQuery)
 
 -- | 'predict' invokes a deployed or registered model. The path carries an
 -- @algorithm_name@ (e.g. @kmeans@, @text_embedding@, @remote@) and a
