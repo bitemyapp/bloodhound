@@ -191,8 +191,10 @@ spec = describe "Notifications plugin" $ do
       (decode . encode) r `shouldBe` Just r
     it "encodes to {\"recipient\":\"...\"}" $
       encode (EmailRecipient "x@y.com") `shouldBe` "{\"recipient\":\"x@y.com\"}"
-    it "deliberately rejects a bare-string variant (docs inconsistency)" $
-      decode "\"alice@example.com\"" `shouldBe` (Nothing :: Maybe EmailRecipient)
+    it "accepts the bare-string variant shown in docs (decode-only)" $
+      decode "\"alice@example.com\"" `shouldBe` Just (EmailRecipient "alice@example.com")
+    it "OS2: accepts the bare-string variant shown in docs (decode-only)" $
+      decode "\"alice@example.com\"" `shouldBe` Just (OS2Types.EmailRecipient "alice@example.com")
 
   describe "EmailGroupTransport JSON" $ do
     it "round-trips a non-empty recipient list" $ do

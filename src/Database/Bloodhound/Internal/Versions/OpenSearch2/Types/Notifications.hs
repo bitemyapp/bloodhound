@@ -90,9 +90,10 @@ import Numeric.Natural (Natural)
 --   ignores unknown fields), so the server will generate one regardless.
 -- * The @email.recipient_list@ example is shown both as
 --   @[\"a\@b.com\"]\@@ (bare strings) and @[{\"recipient\":\"a\@b.com\"}]\@@
---   (objects); the @email_group@ example is object-shaped and the
---   @email@ table documents the per-recipient object, so we type
---   'EmailRecipient' as an object. The bare-string variant parse-fails.
+--   (objects); the @email_group@ example is object-shaped. We accept
+--   both shapes on decode (see 'EmailRecipient'); 'ToJSON' always emits
+--   the object form, so a bare-string input round-trips to the object
+--   form.
 -- * @smtp_account.method@ values are not fully enumerated in the docs;
 --   the field is typed as 'Text' (not a closed enum) so adding a new
 --   method (e.g. @none@ vs @ssl@ vs @start_tls@) does not require a
@@ -368,17 +369,19 @@ instance ToJSON SmtpAccountTransport where
 
 -- | A single email recipient. The plugin serializes this as an object
 -- @{"recipient": "..."}@ in both @email.recipient_list@ and
--- @email_group.recipient_list@. The docs also show a bare-string variant
--- for @email.recipient_list@ which we deliberately reject (see module
--- docs).
+-- @email_group.recipient_list@. The @email.recipient_list@ docs also
+-- show a bare-string variant (@"a\@b.com"@); 'FromJSON' accepts both
+-- shapes, while 'ToJSON' always emits the object form. As a result a
+-- bare-string input round-trips to the object form.
 newtype EmailRecipient = EmailRecipient
   { emailRecipientRecipient :: Text
   }
   deriving stock (Eq, Show)
 
 instance FromJSON EmailRecipient where
-  parseJSON = withObject "EmailRecipient" $ \v ->
-    EmailRecipient <$> v .: "recipient"
+  parseJSON (String s) = pure (EmailRecipient s)
+  parseJSON v =
+    withObject "EmailRecipient" (\o -> EmailRecipient <$> o .: "recipient") v
 
 instance ToJSON EmailRecipient where
   toJSON EmailRecipient {..} =
