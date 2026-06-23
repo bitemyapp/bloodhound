@@ -704,21 +704,31 @@ instance ToJSON ISMRolloverConfig where
       ]
 
 -- | Config for 'ISMActionForceMerge'.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#force-merge>
+-- @max_num_segments@ is the only field documented for OS 1.3. OS 2.x added
+-- @wait_for_completion@ (default @true@) and @task_execution_timeout@ (default
+-- @1h@, only meaningful when @wait_for_completion@ is @false@); both are
+-- optional and rendered as duration strings (e.g. @"1h"@), hence 'Text'.
+-- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/policies/#force-merge>
 data ISMForceMergeConfig = ISMForceMergeConfig
-  { ismForceMergeConfigMaxNumSegments :: Maybe Int
+  { ismForceMergeConfigMaxNumSegments :: Maybe Int,
+    ismForceMergeConfigWaitForCompletion :: Maybe Bool,
+    ismForceMergeConfigTaskExecutionTimeout :: Maybe Text
   }
   deriving stock (Eq, Show)
 
 instance FromJSON ISMForceMergeConfig where
   parseJSON = withObject "ISMForceMergeConfig" $ \v -> do
     ismForceMergeConfigMaxNumSegments <- v .:? "max_num_segments"
+    ismForceMergeConfigWaitForCompletion <- v .:? "wait_for_completion"
+    ismForceMergeConfigTaskExecutionTimeout <- v .:? "task_execution_timeout"
     return ISMForceMergeConfig {..}
 
 instance ToJSON ISMForceMergeConfig where
   toJSON ISMForceMergeConfig {..} =
     omitNulls
-      [ "max_num_segments" .= ismForceMergeConfigMaxNumSegments
+      [ "max_num_segments" .= ismForceMergeConfigMaxNumSegments,
+        "wait_for_completion" .= ismForceMergeConfigWaitForCompletion,
+        "task_execution_timeout" .= ismForceMergeConfigTaskExecutionTimeout
       ]
 
 -- | Config for 'ISMActionAllocation'. Each of @require@, @include@, @exclude@

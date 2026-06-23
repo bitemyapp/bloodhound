@@ -532,6 +532,62 @@ spec = do
               )
       decode (encode a) `shouldBe` Just a
 
+    it "OS2 round-trips force_merge with wait_for_completion and task_execution_timeout" $ do
+      let a =
+            OS2.Types.ISMActionForceMerge
+              ( Just
+                  ( OS2.Types.ISMForceMergeConfig
+                      { OS2.Types.ismForceMergeConfigMaxNumSegments = Just 1,
+                        OS2.Types.ismForceMergeConfigWaitForCompletion = Just False,
+                        OS2.Types.ismForceMergeConfigTaskExecutionTimeout = Just "1h"
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS3 round-trips force_merge with wait_for_completion and task_execution_timeout" $ do
+      let a =
+            OS3.Types.ISMActionForceMerge
+              ( Just
+                  ( OS3.Types.ISMForceMergeConfig
+                      { OS3.Types.ismForceMergeConfigMaxNumSegments = Just 1,
+                        OS3.Types.ismForceMergeConfigWaitForCompletion = Just False,
+                        OS3.Types.ismForceMergeConfigTaskExecutionTimeout = Just "1h"
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS2 decodes force_merge payload straight from OpenSearch 2.18" $ do
+      let body =
+            LBS.pack
+              "{\"force_merge\":{\"max_num_segments\":1,\"wait_for_completion\":false,\"task_execution_timeout\":\"1h\"}}"
+      let Just (a :: OS2.Types.ISMAction) = decode body
+      case a of
+        OS2.Types.ISMActionForceMerge (Just cfg) -> do
+          OS2.Types.ismForceMergeConfigMaxNumSegments cfg `shouldBe` Just 1
+          OS2.Types.ismForceMergeConfigWaitForCompletion cfg `shouldBe` Just False
+          OS2.Types.ismForceMergeConfigTaskExecutionTimeout cfg `shouldBe` Just "1h"
+        other -> expectationFailure ("Expected ISMActionForceMerge, got " <> show other)
+
+    it "OS2 omits wait_for_completion/task_execution_timeout when Nothing" $ do
+      let a =
+            OS2.Types.ISMActionForceMerge
+              ( Just
+                  ( OS2.Types.ISMForceMergeConfig
+                      { OS2.Types.ismForceMergeConfigMaxNumSegments = Just 5,
+                        OS2.Types.ismForceMergeConfigWaitForCompletion = Nothing,
+                        OS2.Types.ismForceMergeConfigTaskExecutionTimeout = Nothing
+                      }
+                  )
+              )
+      case decode (encode a) :: Maybe (KM.KeyMap Value) of
+        Just outer
+          | Just (Object inner) <- KM.lookup "force_merge" outer -> do
+              KM.member "wait_for_completion" inner `shouldBe` False
+              KM.member "task_execution_timeout" inner `shouldBe` False
+        _ -> expectationFailure "expected force_merge object"
+
     it "round-trips allocation action with typed config" $ do
       let a =
             OS1.Types.ISMActionAllocation
