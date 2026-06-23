@@ -25,6 +25,54 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     CohereTruncate (..),
     ChunkingSettings (..),
 
+    -- ** Additional typed providers
+    NvidiaInputType (..),
+    JinaAiElementType (..),
+    JinaAiInputType (..),
+    AmazonSageMakerApi (..),
+    AmazonSageMakerElementType (..),
+    GoogleModelGardenProvider (..),
+    ThinkingConfig (..),
+    Ai21ServiceSettings (..),
+    MistralServiceSettings (..),
+    AnthropicServiceSettings (..),
+    AnthropicTaskSettings (..),
+    DeepSeekServiceSettings (..),
+    NvidiaServiceSettings (..),
+    NvidiaTaskSettings (..),
+    ContextualAiServiceSettings (..),
+    ContextualAiTaskSettings (..),
+    FireworksAiServiceSettings (..),
+    FireworksAiTaskSettings (..),
+    GoogleAiStudioServiceSettings (..),
+    GoogleVertexAiServiceSettings (..),
+    GoogleVertexAiTaskSettings (..),
+    GroqServiceSettings (..),
+    HuggingFaceServiceSettings (..),
+    HuggingFaceTaskSettings (..),
+    JinaAiServiceSettings (..),
+    JinaAiTaskSettings (..),
+    LlamaServiceSettings (..),
+    OpenShiftAiServiceSettings (..),
+    OpenShiftAiTaskSettings (..),
+    VoyageAiServiceSettings (..),
+    VoyageAiTaskSettings (..),
+    ElasticsearchServiceSettings (..),
+    ElasticsearchTaskSettings (..),
+    AlibabaCloudServiceSettings (..),
+    AlibabaCloudTaskSettings (..),
+    AmazonBedrockServiceSettings (..),
+    AmazonBedrockTaskSettings (..),
+    AmazonSageMakerServiceSettings (..),
+    AmazonSageMakerTaskSettings (..),
+    AzureAiStudioServiceSettings (..),
+    AzureAiStudioTaskSettings (..),
+    AzureOpenAiServiceSettings (..),
+    AzureOpenAiTaskSettings (..),
+    CustomServiceSettings (..),
+    CustomTaskSettings (..),
+    WatsonxServiceSettings (..),
+
     -- * Config (PUT body)
     InferenceConfig (..),
 
@@ -527,6 +575,1240 @@ elserServiceSettingsAdaptiveAllocationsLens :: Lens' ElserServiceSettings (Maybe
 elserServiceSettingsAdaptiveAllocationsLens =
   lens esserAdaptiveAllocations (\x y -> x {esserAdaptiveAllocations = y})
 
+-- $additional-providers
+--
+-- The records below model the @service_settings@ (and, where the provider
+-- defines them, @task_settings@) for the inference providers documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/group/endpoint-inference>.
+-- Every provider hits the same @PUT \/_inference\/{task_type}\/{inference_id}@
+-- path; only the shape of @service_settings@ differs. The shared 'RateLimit',
+-- 'AdaptiveAllocations' and 'Similarity' types are reused where the
+-- per-provider OpenAPI schemas delegate to them (they do, via @allOf@ $refs).
+
+-- | @input_type@ accepted by the Nvidia service.
+data NvidiaInputType
+  = NvidiaInputIngest
+  | NvidiaInputSearch
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON NvidiaInputType where
+  toJSON = \case
+    NvidiaInputIngest -> "ingest"
+    NvidiaInputSearch -> "search"
+
+instance FromJSON NvidiaInputType where
+  parseJSON = withText "NvidiaInputType" $ \case
+    "ingest" -> pure NvidiaInputIngest
+    "search" -> pure NvidiaInputSearch
+    other -> fail $ "Unknown NvidiaInputType: " <> T.unpack other
+
+-- | @embedding_type@ accepted by the JinaAI service.
+data JinaAiElementType
+  = JinaAiElementBinary
+  | JinaAiElementBit
+  | JinaAiElementFloat
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON JinaAiElementType where
+  toJSON = \case
+    JinaAiElementBinary -> "binary"
+    JinaAiElementBit -> "bit"
+    JinaAiElementFloat -> "float"
+
+instance FromJSON JinaAiElementType where
+  parseJSON = withText "JinaAiElementType" $ \case
+    "binary" -> pure JinaAiElementBinary
+    "bit" -> pure JinaAiElementBit
+    "float" -> pure JinaAiElementFloat
+    other -> fail $ "Unknown JinaAiElementType: " <> T.unpack other
+
+-- | @input_type@ accepted by the JinaAI service (same wire values as
+-- 'CohereInputType', exposed under its own type for clarity).
+data JinaAiInputType
+  = JinaAiInputClassification
+  | JinaAiInputClustering
+  | JinaAiInputIngest
+  | JinaAiInputSearch
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON JinaAiInputType where
+  toJSON = \case
+    JinaAiInputClassification -> "classification"
+    JinaAiInputClustering -> "clustering"
+    JinaAiInputIngest -> "ingest"
+    JinaAiInputSearch -> "search"
+
+instance FromJSON JinaAiInputType where
+  parseJSON = withText "JinaAiInputType" $ \case
+    "classification" -> pure JinaAiInputClassification
+    "clustering" -> pure JinaAiInputClustering
+    "ingest" -> pure JinaAiInputIngest
+    "search" -> pure JinaAiInputSearch
+    other -> fail $ "Unknown JinaAiInputType: " <> T.unpack other
+
+-- | @api@ format for the Amazon SageMaker service.
+data AmazonSageMakerApi
+  = AmazonSageMakerApiOpenAI
+  | AmazonSageMakerApiElastic
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON AmazonSageMakerApi where
+  toJSON = \case
+    AmazonSageMakerApiOpenAI -> "openai"
+    AmazonSageMakerApiElastic -> "elastic"
+
+instance FromJSON AmazonSageMakerApi where
+  parseJSON = withText "AmazonSageMakerApi" $ \case
+    "openai" -> pure AmazonSageMakerApiOpenAI
+    "elastic" -> pure AmazonSageMakerApiElastic
+    other -> fail $ "Unknown AmazonSageMakerApi: " <> T.unpack other
+
+-- | @element_type@ for the Amazon SageMaker service.
+data AmazonSageMakerElementType
+  = AmazonSageMakerElementByte
+  | AmazonSageMakerElementFloat
+  | AmazonSageMakerElementBit
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON AmazonSageMakerElementType where
+  toJSON = \case
+    AmazonSageMakerElementByte -> "byte"
+    AmazonSageMakerElementFloat -> "float"
+    AmazonSageMakerElementBit -> "bit"
+
+instance FromJSON AmazonSageMakerElementType where
+  parseJSON = withText "AmazonSageMakerElementType" $ \case
+    "byte" -> pure AmazonSageMakerElementByte
+    "float" -> pure AmazonSageMakerElementFloat
+    "bit" -> pure AmazonSageMakerElementBit
+    other -> fail $ "Unknown AmazonSageMakerElementType: " <> T.unpack other
+
+-- | @provider@ for the Google Vertex AI (Model Garden) service.
+data GoogleModelGardenProvider
+  = GoogleModelGardenGoogle
+  | GoogleModelGardenAnthropic
+  | GoogleModelGardenMeta
+  | GoogleModelGardenHuggingFace
+  | GoogleModelGardenMistral
+  | GoogleModelGardenAi21
+  deriving stock (Eq, Show, Ord, Bounded, Enum)
+
+instance ToJSON GoogleModelGardenProvider where
+  toJSON = \case
+    GoogleModelGardenGoogle -> "google"
+    GoogleModelGardenAnthropic -> "anthropic"
+    GoogleModelGardenMeta -> "meta"
+    GoogleModelGardenHuggingFace -> "hugging_face"
+    GoogleModelGardenMistral -> "mistral"
+    GoogleModelGardenAi21 -> "ai21"
+
+instance FromJSON GoogleModelGardenProvider where
+  parseJSON = withText "GoogleModelGardenProvider" $ \case
+    "google" -> pure GoogleModelGardenGoogle
+    "anthropic" -> pure GoogleModelGardenAnthropic
+    "meta" -> pure GoogleModelGardenMeta
+    "hugging_face" -> pure GoogleModelGardenHuggingFace
+    "mistral" -> pure GoogleModelGardenMistral
+    "ai21" -> pure GoogleModelGardenAi21
+    other -> fail $ "Unknown GoogleModelGardenProvider: " <> T.unpack other
+
+-- | @thinking_config@ for the Google Vertex AI service. Carries the
+-- @thinking_budget@ numeric field.
+newtype ThinkingConfig = ThinkingConfig
+  { tcThinkingBudget :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ThinkingConfig where
+  toJSON ThinkingConfig {..} =
+    omitNulls ["thinking_budget" .= tcThinkingBudget]
+
+instance FromJSON ThinkingConfig where
+  parseJSON = withObject "ThinkingConfig" $ \o ->
+    ThinkingConfig <$> o .:? "thinking_budget"
+
+-- | @service_settings@ for an AI21 inference endpoint.
+data Ai21ServiceSettings = Ai21ServiceSettings
+  { ai21ssModelId :: Text,
+    ai21ssApiKey :: Maybe Text,
+    ai21ssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON Ai21ServiceSettings where
+  toJSON Ai21ServiceSettings {..} =
+    omitNulls
+      [ "model_id" .= ai21ssModelId,
+        "api_key" .= ai21ssApiKey,
+        "rate_limit" .= ai21ssRateLimit
+      ]
+
+instance FromJSON Ai21ServiceSettings where
+  parseJSON = withObject "Ai21ServiceSettings" $ \o ->
+    Ai21ServiceSettings
+      <$> o .: "model_id"
+      <*> o .:? "api_key"
+      <*> o .:? "rate_limit"
+
+-- | @service_settings@ for a Mistral inference endpoint. Note Mistral uses
+-- @model@ (not @model_id@) as the model identifier field.
+data MistralServiceSettings = MistralServiceSettings
+  { mistralssApiKey :: Text,
+    mistralssModel :: Text,
+    mistralssMaxInputTokens :: Maybe Int,
+    mistralssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON MistralServiceSettings where
+  toJSON MistralServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= mistralssApiKey,
+        "model" .= mistralssModel,
+        "max_input_tokens" .= mistralssMaxInputTokens,
+        "rate_limit" .= mistralssRateLimit
+      ]
+
+instance FromJSON MistralServiceSettings where
+  parseJSON = withObject "MistralServiceSettings" $ \o ->
+    MistralServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model"
+      <*> o .:? "max_input_tokens"
+      <*> o .:? "rate_limit"
+
+-- | @service_settings@ for an Anthropic inference endpoint.
+data AnthropicServiceSettings = AnthropicServiceSettings
+  { anthropicssApiKey :: Text,
+    anthropicssModelId :: Text,
+    anthropicssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AnthropicServiceSettings where
+  toJSON AnthropicServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= anthropicssApiKey,
+        "model_id" .= anthropicssModelId,
+        "rate_limit" .= anthropicssRateLimit
+      ]
+
+instance FromJSON AnthropicServiceSettings where
+  parseJSON = withObject "AnthropicServiceSettings" $ \o ->
+    AnthropicServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for an Anthropic inference endpoint.
+data AnthropicTaskSettings = AnthropicTaskSettings
+  { anthropicMaxTokens :: Int,
+    anthropicTemperature :: Maybe Double,
+    anthropicTopK :: Maybe Int,
+    anthropicTopP :: Maybe Double
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AnthropicTaskSettings where
+  toJSON AnthropicTaskSettings {..} =
+    omitNulls
+      [ "max_tokens" .= anthropicMaxTokens,
+        "temperature" .= anthropicTemperature,
+        "top_k" .= anthropicTopK,
+        "top_p" .= anthropicTopP
+      ]
+
+instance FromJSON AnthropicTaskSettings where
+  parseJSON = withObject "AnthropicTaskSettings" $ \o ->
+    AnthropicTaskSettings
+      <$> o .: "max_tokens"
+      <*> o .:? "temperature"
+      <*> o .:? "top_k"
+      <*> o .:? "top_p"
+
+-- | @service_settings@ for a DeepSeek inference endpoint.
+data DeepSeekServiceSettings = DeepSeekServiceSettings
+  { deepseekssApiKey :: Text,
+    deepseekssModelId :: Text,
+    deepseekssUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON DeepSeekServiceSettings where
+  toJSON DeepSeekServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= deepseekssApiKey,
+        "model_id" .= deepseekssModelId,
+        "url" .= deepseekssUrl
+      ]
+
+instance FromJSON DeepSeekServiceSettings where
+  parseJSON = withObject "DeepSeekServiceSettings" $ \o ->
+    DeepSeekServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "url"
+
+-- | @service_settings@ for an Nvidia inference endpoint.
+data NvidiaServiceSettings = NvidiaServiceSettings
+  { nvidiassApiKey :: Text,
+    nvidiassModelId :: Text,
+    nvidiassMaxInputTokens :: Maybe Int,
+    nvidiassRateLimit :: Maybe RateLimit,
+    nvidiassSimilarity :: Maybe Similarity,
+    nvidiassUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON NvidiaServiceSettings where
+  toJSON NvidiaServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= nvidiassApiKey,
+        "model_id" .= nvidiassModelId,
+        "max_input_tokens" .= nvidiassMaxInputTokens,
+        "rate_limit" .= nvidiassRateLimit,
+        "similarity" .= nvidiassSimilarity,
+        "url" .= nvidiassUrl
+      ]
+
+instance FromJSON NvidiaServiceSettings where
+  parseJSON = withObject "NvidiaServiceSettings" $ \o ->
+    NvidiaServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "max_input_tokens"
+      <*> o .:? "rate_limit"
+      <*> o .:? "similarity"
+      <*> o .:? "url"
+
+-- | @task_settings@ for an Nvidia inference endpoint. Note @truncate@
+-- reuses the Cohere @truncate@ wire enum.
+data NvidiaTaskSettings = NvidiaTaskSettings
+  { nvidiaTsInputType :: Maybe NvidiaInputType,
+    nvidiaTsTruncate :: Maybe CohereTruncate
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON NvidiaTaskSettings where
+  toJSON NvidiaTaskSettings {..} =
+    omitNulls
+      [ "input_type" .= nvidiaTsInputType,
+        "truncate" .= nvidiaTsTruncate
+      ]
+
+instance FromJSON NvidiaTaskSettings where
+  parseJSON = withObject "NvidiaTaskSettings" $ \o ->
+    NvidiaTaskSettings
+      <$> o .:? "input_type"
+      <*> o .:? "truncate"
+
+-- | @service_settings@ for a Contextual AI inference endpoint.
+data ContextualAiServiceSettings = ContextualAiServiceSettings
+  { contextualaissApiKey :: Text,
+    contextualaissModelId :: Text,
+    contextualaissRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ContextualAiServiceSettings where
+  toJSON ContextualAiServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= contextualaissApiKey,
+        "model_id" .= contextualaissModelId,
+        "rate_limit" .= contextualaissRateLimit
+      ]
+
+instance FromJSON ContextualAiServiceSettings where
+  parseJSON = withObject "ContextualAiServiceSettings" $ \o ->
+    ContextualAiServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for a Contextual AI inference endpoint.
+data ContextualAiTaskSettings = ContextualAiTaskSettings
+  { contextualaiTsInstruction :: Maybe Text,
+    contextualaiTsTopK :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ContextualAiTaskSettings where
+  toJSON ContextualAiTaskSettings {..} =
+    omitNulls
+      [ "instruction" .= contextualaiTsInstruction,
+        "top_k" .= contextualaiTsTopK
+      ]
+
+instance FromJSON ContextualAiTaskSettings where
+  parseJSON = withObject "ContextualAiTaskSettings" $ \o ->
+    ContextualAiTaskSettings
+      <$> o .:? "instruction"
+      <*> o .:? "top_k"
+
+-- | @service_settings@ for a Fireworks AI inference endpoint.
+data FireworksAiServiceSettings = FireworksAiServiceSettings
+  { fireworksaissApiKey :: Text,
+    fireworksaissModelId :: Text,
+    fireworksaissDimensions :: Maybe Int,
+    fireworksaissRateLimit :: Maybe RateLimit,
+    fireworksaissSimilarity :: Maybe Similarity,
+    fireworksaissUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON FireworksAiServiceSettings where
+  toJSON FireworksAiServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= fireworksaissApiKey,
+        "model_id" .= fireworksaissModelId,
+        "dimensions" .= fireworksaissDimensions,
+        "rate_limit" .= fireworksaissRateLimit,
+        "similarity" .= fireworksaissSimilarity,
+        "url" .= fireworksaissUrl
+      ]
+
+instance FromJSON FireworksAiServiceSettings where
+  parseJSON = withObject "FireworksAiServiceSettings" $ \o ->
+    FireworksAiServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "dimensions"
+      <*> o .:? "rate_limit"
+      <*> o .:? "similarity"
+      <*> o .:? "url"
+
+-- | @task_settings@ for a Fireworks AI inference endpoint (OpenAI-style
+-- @user@ \/ @headers@).
+data FireworksAiTaskSettings = FireworksAiTaskSettings
+  { fireworksAiTsUser :: Maybe Text,
+    fireworksAiTsHeaders :: Maybe (M.Map Text Text)
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON FireworksAiTaskSettings where
+  toJSON FireworksAiTaskSettings {..} =
+    omitNulls
+      [ "user" .= fireworksAiTsUser,
+        "headers" .= fireworksAiTsHeaders
+      ]
+
+instance FromJSON FireworksAiTaskSettings where
+  parseJSON = withObject "FireworksAiTaskSettings" $ \o ->
+    FireworksAiTaskSettings
+      <$> o .:? "user"
+      <*> o .:? "headers"
+
+-- | @service_settings@ for a Google AI Studio inference endpoint.
+data GoogleAiStudioServiceSettings = GoogleAiStudioServiceSettings
+  { googleaistudiossApiKey :: Text,
+    googleaistudiossModelId :: Text,
+    googleaistudiossRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GoogleAiStudioServiceSettings where
+  toJSON GoogleAiStudioServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= googleaistudiossApiKey,
+        "model_id" .= googleaistudiossModelId,
+        "rate_limit" .= googleaistudiossRateLimit
+      ]
+
+instance FromJSON GoogleAiStudioServiceSettings where
+  parseJSON = withObject "GoogleAiStudioServiceSettings" $ \o ->
+    GoogleAiStudioServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "rate_limit"
+
+-- | @service_settings@ for a Google Vertex AI (Model Garden) inference
+-- endpoint. @service_account_json@ is required; @provider@ selects the
+-- underlying Model Garden backend.
+data GoogleVertexAiServiceSettings = GoogleVertexAiServiceSettings
+  { googlevertexaissServiceAccountJson :: Text,
+    googlevertexaissProvider :: Maybe GoogleModelGardenProvider,
+    googlevertexaissUrl :: Maybe Text,
+    googlevertexaissStreamingUrl :: Maybe Text,
+    googlevertexaissLocation :: Maybe Text,
+    googlevertexaissModelId :: Maybe Text,
+    googlevertexaissProjectId :: Maybe Text,
+    googlevertexaissRateLimit :: Maybe RateLimit,
+    googlevertexaissDimensions :: Maybe Int,
+    googlevertexaissMaxBatchSize :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GoogleVertexAiServiceSettings where
+  toJSON GoogleVertexAiServiceSettings {..} =
+    omitNulls
+      [ "service_account_json" .= googlevertexaissServiceAccountJson,
+        "provider" .= googlevertexaissProvider,
+        "url" .= googlevertexaissUrl,
+        "streaming_url" .= googlevertexaissStreamingUrl,
+        "location" .= googlevertexaissLocation,
+        "model_id" .= googlevertexaissModelId,
+        "project_id" .= googlevertexaissProjectId,
+        "rate_limit" .= googlevertexaissRateLimit,
+        "dimensions" .= googlevertexaissDimensions,
+        "max_batch_size" .= googlevertexaissMaxBatchSize
+      ]
+
+instance FromJSON GoogleVertexAiServiceSettings where
+  parseJSON = withObject "GoogleVertexAiServiceSettings" $ \o ->
+    GoogleVertexAiServiceSettings
+      <$> o .: "service_account_json"
+      <*> o .:? "provider"
+      <*> o .:? "url"
+      <*> o .:? "streaming_url"
+      <*> o .:? "location"
+      <*> o .:? "model_id"
+      <*> o .:? "project_id"
+      <*> o .:? "rate_limit"
+      <*> o .:? "dimensions"
+      <*> o .:? "max_batch_size"
+
+-- | @task_settings@ for a Google Vertex AI inference endpoint.
+data GoogleVertexAiTaskSettings = GoogleVertexAiTaskSettings
+  { googlevertexaiTsAutoTruncate :: Maybe Bool,
+    googlevertexaiTsMaxTokens :: Maybe Int,
+    googlevertexaiTsThinkingConfig :: Maybe ThinkingConfig,
+    googlevertexaiTsTopN :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GoogleVertexAiTaskSettings where
+  toJSON GoogleVertexAiTaskSettings {..} =
+    omitNulls
+      [ "auto_truncate" .= googlevertexaiTsAutoTruncate,
+        "max_tokens" .= googlevertexaiTsMaxTokens,
+        "thinking_config" .= googlevertexaiTsThinkingConfig,
+        "top_n" .= googlevertexaiTsTopN
+      ]
+
+instance FromJSON GoogleVertexAiTaskSettings where
+  parseJSON = withObject "GoogleVertexAiTaskSettings" $ \o ->
+    GoogleVertexAiTaskSettings
+      <$> o .:? "auto_truncate"
+      <*> o .:? "max_tokens"
+      <*> o .:? "thinking_config"
+      <*> o .:? "top_n"
+
+-- | @service_settings@ for a Groq inference endpoint.
+data GroqServiceSettings = GroqServiceSettings
+  { groqssModelId :: Text,
+    groqssApiKey :: Maybe Text,
+    groqssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON GroqServiceSettings where
+  toJSON GroqServiceSettings {..} =
+    omitNulls
+      [ "model_id" .= groqssModelId,
+        "api_key" .= groqssApiKey,
+        "rate_limit" .= groqssRateLimit
+      ]
+
+instance FromJSON GroqServiceSettings where
+  parseJSON = withObject "GroqServiceSettings" $ \o ->
+    GroqServiceSettings
+      <$> o .: "model_id"
+      <*> o .:? "api_key"
+      <*> o .:? "rate_limit"
+
+-- | @service_settings@ for a Hugging Face inference endpoint.
+data HuggingFaceServiceSettings = HuggingFaceServiceSettings
+  { huggingfacessApiKey :: Text,
+    huggingfacessUrl :: Text,
+    huggingfacessModelId :: Maybe Text,
+    huggingfacessRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON HuggingFaceServiceSettings where
+  toJSON HuggingFaceServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= huggingfacessApiKey,
+        "url" .= huggingfacessUrl,
+        "model_id" .= huggingfacessModelId,
+        "rate_limit" .= huggingfacessRateLimit
+      ]
+
+instance FromJSON HuggingFaceServiceSettings where
+  parseJSON = withObject "HuggingFaceServiceSettings" $ \o ->
+    HuggingFaceServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "url"
+      <*> o .:? "model_id"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for a Hugging Face inference endpoint.
+data HuggingFaceTaskSettings = HuggingFaceTaskSettings
+  { huggingFaceTsReturnDocuments :: Maybe Bool,
+    huggingFaceTsTopN :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON HuggingFaceTaskSettings where
+  toJSON HuggingFaceTaskSettings {..} =
+    omitNulls
+      [ "return_documents" .= huggingFaceTsReturnDocuments,
+        "top_n" .= huggingFaceTsTopN
+      ]
+
+instance FromJSON HuggingFaceTaskSettings where
+  parseJSON = withObject "HuggingFaceTaskSettings" $ \o ->
+    HuggingFaceTaskSettings
+      <$> o .:? "return_documents"
+      <*> o .:? "top_n"
+
+-- | @service_settings@ for a JinaAI inference endpoint.
+data JinaAiServiceSettings = JinaAiServiceSettings
+  { jinaaissApiKey :: Text,
+    jinaaissModelId :: Text,
+    jinaaissDimensions :: Maybe Int,
+    jinaaissEmbeddingType :: Maybe JinaAiElementType,
+    jinaaissMultimodalModel :: Maybe Bool,
+    jinaaissRateLimit :: Maybe RateLimit,
+    jinaaissSimilarity :: Maybe Similarity
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON JinaAiServiceSettings where
+  toJSON JinaAiServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= jinaaissApiKey,
+        "model_id" .= jinaaissModelId,
+        "dimensions" .= jinaaissDimensions,
+        "embedding_type" .= jinaaissEmbeddingType,
+        "multimodal_model" .= jinaaissMultimodalModel,
+        "rate_limit" .= jinaaissRateLimit,
+        "similarity" .= jinaaissSimilarity
+      ]
+
+instance FromJSON JinaAiServiceSettings where
+  parseJSON = withObject "JinaAiServiceSettings" $ \o ->
+    JinaAiServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "model_id"
+      <*> o .:? "dimensions"
+      <*> o .:? "embedding_type"
+      <*> o .:? "multimodal_model"
+      <*> o .:? "rate_limit"
+      <*> o .:? "similarity"
+
+-- | @task_settings@ for a JinaAI inference endpoint.
+data JinaAiTaskSettings = JinaAiTaskSettings
+  { jinaAiTsInputType :: Maybe JinaAiInputType,
+    jinaAiTsLateChunking :: Maybe Bool,
+    jinaAiTsReturnDocuments :: Maybe Bool,
+    jinaAiTsTopN :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON JinaAiTaskSettings where
+  toJSON JinaAiTaskSettings {..} =
+    omitNulls
+      [ "input_type" .= jinaAiTsInputType,
+        "late_chunking" .= jinaAiTsLateChunking,
+        "return_documents" .= jinaAiTsReturnDocuments,
+        "top_n" .= jinaAiTsTopN
+      ]
+
+instance FromJSON JinaAiTaskSettings where
+  parseJSON = withObject "JinaAiTaskSettings" $ \o ->
+    JinaAiTaskSettings
+      <$> o .:? "input_type"
+      <*> o .:? "late_chunking"
+      <*> o .:? "return_documents"
+      <*> o .:? "top_n"
+
+-- | @service_settings@ for a Llama inference endpoint.
+data LlamaServiceSettings = LlamaServiceSettings
+  { llamassUrl :: Text,
+    llamassModelId :: Text,
+    llamassMaxInputTokens :: Maybe Int,
+    llamassRateLimit :: Maybe RateLimit,
+    llamassSimilarity :: Maybe Similarity
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON LlamaServiceSettings where
+  toJSON LlamaServiceSettings {..} =
+    omitNulls
+      [ "url" .= llamassUrl,
+        "model_id" .= llamassModelId,
+        "max_input_tokens" .= llamassMaxInputTokens,
+        "rate_limit" .= llamassRateLimit,
+        "similarity" .= llamassSimilarity
+      ]
+
+instance FromJSON LlamaServiceSettings where
+  parseJSON = withObject "LlamaServiceSettings" $ \o ->
+    LlamaServiceSettings
+      <$> o .: "url"
+      <*> o .: "model_id"
+      <*> o .:? "max_input_tokens"
+      <*> o .:? "rate_limit"
+      <*> o .:? "similarity"
+
+-- | @service_settings@ for an OpenShift AI inference endpoint.
+data OpenShiftAiServiceSettings = OpenShiftAiServiceSettings
+  { openshiftaissApiKey :: Text,
+    openshiftaissUrl :: Text,
+    openshiftaissMaxInputTokens :: Maybe Int,
+    openshiftaissModelId :: Maybe Text,
+    openshiftaissRateLimit :: Maybe RateLimit,
+    openshiftaissSimilarity :: Maybe Similarity
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON OpenShiftAiServiceSettings where
+  toJSON OpenShiftAiServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= openshiftaissApiKey,
+        "url" .= openshiftaissUrl,
+        "max_input_tokens" .= openshiftaissMaxInputTokens,
+        "model_id" .= openshiftaissModelId,
+        "rate_limit" .= openshiftaissRateLimit,
+        "similarity" .= openshiftaissSimilarity
+      ]
+
+instance FromJSON OpenShiftAiServiceSettings where
+  parseJSON = withObject "OpenShiftAiServiceSettings" $ \o ->
+    OpenShiftAiServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "url"
+      <*> o .:? "max_input_tokens"
+      <*> o .:? "model_id"
+      <*> o .:? "rate_limit"
+      <*> o .:? "similarity"
+
+-- | @task_settings@ for an OpenShift AI inference endpoint.
+data OpenShiftAiTaskSettings = OpenShiftAiTaskSettings
+  { openshiftAiTsReturnDocuments :: Maybe Bool,
+    openshiftAiTsTopN :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON OpenShiftAiTaskSettings where
+  toJSON OpenShiftAiTaskSettings {..} =
+    omitNulls
+      [ "return_documents" .= openshiftAiTsReturnDocuments,
+        "top_n" .= openshiftAiTsTopN
+      ]
+
+instance FromJSON OpenShiftAiTaskSettings where
+  parseJSON = withObject "OpenShiftAiTaskSettings" $ \o ->
+    OpenShiftAiTaskSettings
+      <$> o .:? "return_documents"
+      <*> o .:? "top_n"
+
+-- | @service_settings@ for a VoyageAI inference endpoint.
+data VoyageAiServiceSettings = VoyageAiServiceSettings
+  { voyageaissModelId :: Text,
+    voyageaissDimensions :: Maybe Int,
+    voyageaissEmbeddingType :: Maybe JinaAiElementType,
+    voyageaissRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON VoyageAiServiceSettings where
+  toJSON VoyageAiServiceSettings {..} =
+    omitNulls
+      [ "model_id" .= voyageaissModelId,
+        "dimensions" .= voyageaissDimensions,
+        "embedding_type" .= voyageaissEmbeddingType,
+        "rate_limit" .= voyageaissRateLimit
+      ]
+
+instance FromJSON VoyageAiServiceSettings where
+  parseJSON = withObject "VoyageAiServiceSettings" $ \o ->
+    VoyageAiServiceSettings
+      <$> o .: "model_id"
+      <*> o .:? "dimensions"
+      <*> o .:? "embedding_type"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for a VoyageAI inference endpoint.
+data VoyageAiTaskSettings = VoyageAiTaskSettings
+  { voyageAiTsInputType :: Maybe Text,
+    voyageAiTsReturnDocuments :: Maybe Bool,
+    voyageAiTsTopK :: Maybe Int,
+    voyageAiTsTruncation :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON VoyageAiTaskSettings where
+  toJSON VoyageAiTaskSettings {..} =
+    omitNulls
+      [ "input_type" .= voyageAiTsInputType,
+        "return_documents" .= voyageAiTsReturnDocuments,
+        "top_k" .= voyageAiTsTopK,
+        "truncation" .= voyageAiTsTruncation
+      ]
+
+instance FromJSON VoyageAiTaskSettings where
+  parseJSON = withObject "VoyageAiTaskSettings" $ \o ->
+    VoyageAiTaskSettings
+      <$> o .:? "input_type"
+      <*> o .:? "return_documents"
+      <*> o .:? "top_k"
+      <*> o .:? "truncation"
+
+-- | @service_settings@ for an Elasticsearch-native inference endpoint.
+data ElasticsearchServiceSettings = ElasticsearchServiceSettings
+  { elasticsearchssModelId :: Text,
+    elasticsearchssNumThreads :: Int,
+    elasticsearchssAdaptiveAllocations :: Maybe AdaptiveAllocations,
+    elasticsearchssDeploymentId :: Maybe Text,
+    elasticsearchssNumAllocations :: Maybe Int,
+    elasticsearchssLongDocumentStrategy :: Maybe Text,
+    elasticsearchssMaxChunksPerDoc :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ElasticsearchServiceSettings where
+  toJSON ElasticsearchServiceSettings {..} =
+    omitNulls
+      [ "model_id" .= elasticsearchssModelId,
+        "num_threads" .= elasticsearchssNumThreads,
+        "adaptive_allocations" .= elasticsearchssAdaptiveAllocations,
+        "deployment_id" .= elasticsearchssDeploymentId,
+        "num_allocations" .= elasticsearchssNumAllocations,
+        "long_document_strategy" .= elasticsearchssLongDocumentStrategy,
+        "max_chunks_per_doc" .= elasticsearchssMaxChunksPerDoc
+      ]
+
+instance FromJSON ElasticsearchServiceSettings where
+  parseJSON = withObject "ElasticsearchServiceSettings" $ \o ->
+    ElasticsearchServiceSettings
+      <$> o .: "model_id"
+      <*> o .: "num_threads"
+      <*> o .:? "adaptive_allocations"
+      <*> o .:? "deployment_id"
+      <*> o .:? "num_allocations"
+      <*> o .:? "long_document_strategy"
+      <*> o .:? "max_chunks_per_doc"
+
+-- | @task_settings@ for an Elasticsearch-native inference endpoint.
+data ElasticsearchTaskSettings = ElasticsearchTaskSettings
+  { elasticsearchTsReturnDocuments :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ElasticsearchTaskSettings where
+  toJSON ElasticsearchTaskSettings {..} =
+    omitNulls ["return_documents" .= elasticsearchTsReturnDocuments]
+
+instance FromJSON ElasticsearchTaskSettings where
+  parseJSON = withObject "ElasticsearchTaskSettings" $ \o ->
+    ElasticsearchTaskSettings <$> o .:? "return_documents"
+
+-- | @service_settings@ for an AlibabaCloud AI Search inference endpoint.
+data AlibabaCloudServiceSettings = AlibabaCloudServiceSettings
+  { alibabacloudssApiKey :: Text,
+    alibabacloudssHost :: Text,
+    alibabacloudssServiceId :: Text,
+    alibabacloudssWorkspace :: Text,
+    alibabacloudssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AlibabaCloudServiceSettings where
+  toJSON AlibabaCloudServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= alibabacloudssApiKey,
+        "host" .= alibabacloudssHost,
+        "service_id" .= alibabacloudssServiceId,
+        "workspace" .= alibabacloudssWorkspace,
+        "rate_limit" .= alibabacloudssRateLimit
+      ]
+
+instance FromJSON AlibabaCloudServiceSettings where
+  parseJSON = withObject "AlibabaCloudServiceSettings" $ \o ->
+    AlibabaCloudServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "host"
+      <*> o .: "service_id"
+      <*> o .: "workspace"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for an AlibabaCloud AI Search inference endpoint.
+data AlibabaCloudTaskSettings = AlibabaCloudTaskSettings
+  { alibabaCloudTsInputType :: Maybe Text,
+    alibabaCloudTsReturnToken :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AlibabaCloudTaskSettings where
+  toJSON AlibabaCloudTaskSettings {..} =
+    omitNulls
+      [ "input_type" .= alibabaCloudTsInputType,
+        "return_token" .= alibabaCloudTsReturnToken
+      ]
+
+instance FromJSON AlibabaCloudTaskSettings where
+  parseJSON = withObject "AlibabaCloudTaskSettings" $ \o ->
+    AlibabaCloudTaskSettings
+      <$> o .:? "input_type"
+      <*> o .:? "return_token"
+
+-- | @service_settings@ for an Amazon Bedrock inference endpoint.
+data AmazonBedrockServiceSettings = AmazonBedrockServiceSettings
+  { amazonbedrockssAccessKey :: Text,
+    amazonbedrockssModel :: Text,
+    amazonbedrockssRegion :: Text,
+    amazonbedrockssSecretKey :: Text,
+    amazonbedrockssProvider :: Maybe Text,
+    amazonbedrockssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonBedrockServiceSettings where
+  toJSON AmazonBedrockServiceSettings {..} =
+    omitNulls
+      [ "access_key" .= amazonbedrockssAccessKey,
+        "model" .= amazonbedrockssModel,
+        "region" .= amazonbedrockssRegion,
+        "secret_key" .= amazonbedrockssSecretKey,
+        "provider" .= amazonbedrockssProvider,
+        "rate_limit" .= amazonbedrockssRateLimit
+      ]
+
+instance FromJSON AmazonBedrockServiceSettings where
+  parseJSON = withObject "AmazonBedrockServiceSettings" $ \o ->
+    AmazonBedrockServiceSettings
+      <$> o .: "access_key"
+      <*> o .: "model"
+      <*> o .: "region"
+      <*> o .: "secret_key"
+      <*> o .:? "provider"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for an Amazon Bedrock inference endpoint.
+data AmazonBedrockTaskSettings = AmazonBedrockTaskSettings
+  { amazonBedrockTsMaxNewTokens :: Maybe Int,
+    amazonBedrockTsTemperature :: Maybe Double,
+    amazonBedrockTsTopK :: Maybe Int,
+    amazonBedrockTsTopP :: Maybe Double
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonBedrockTaskSettings where
+  toJSON AmazonBedrockTaskSettings {..} =
+    omitNulls
+      [ "max_new_tokens" .= amazonBedrockTsMaxNewTokens,
+        "temperature" .= amazonBedrockTsTemperature,
+        "top_k" .= amazonBedrockTsTopK,
+        "top_p" .= amazonBedrockTsTopP
+      ]
+
+instance FromJSON AmazonBedrockTaskSettings where
+  parseJSON = withObject "AmazonBedrockTaskSettings" $ \o ->
+    AmazonBedrockTaskSettings
+      <$> o .:? "max_new_tokens"
+      <*> o .:? "temperature"
+      <*> o .:? "top_k"
+      <*> o .:? "top_p"
+
+-- | @service_settings@ for an Amazon SageMaker inference endpoint.
+data AmazonSageMakerServiceSettings = AmazonSageMakerServiceSettings
+  { amazonsagemakerssAccessKey :: Text,
+    amazonsagemakerssEndpointName :: Text,
+    amazonsagemakerssApi :: AmazonSageMakerApi,
+    amazonsagemakerssRegion :: Text,
+    amazonsagemakerssSecretKey :: Text,
+    amazonsagemakerssSimilarity :: Maybe Similarity,
+    amazonsagemakerssElementType :: Maybe AmazonSageMakerElementType,
+    amazonsagemakerssTargetModel :: Maybe Text,
+    amazonsagemakerssTargetContainerHostname :: Maybe Text,
+    amazonsagemakerssInferenceComponentName :: Maybe Text,
+    amazonsagemakerssBatchSize :: Maybe Int,
+    amazonsagemakerssDimensions :: Maybe Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonSageMakerServiceSettings where
+  toJSON AmazonSageMakerServiceSettings {..} =
+    omitNulls
+      [ "access_key" .= amazonsagemakerssAccessKey,
+        "endpoint_name" .= amazonsagemakerssEndpointName,
+        "api" .= amazonsagemakerssApi,
+        "region" .= amazonsagemakerssRegion,
+        "secret_key" .= amazonsagemakerssSecretKey,
+        "similarity" .= amazonsagemakerssSimilarity,
+        "element_type" .= amazonsagemakerssElementType,
+        "target_model" .= amazonsagemakerssTargetModel,
+        "target_container_hostname" .= amazonsagemakerssTargetContainerHostname,
+        "inference_component_name" .= amazonsagemakerssInferenceComponentName,
+        "batch_size" .= amazonsagemakerssBatchSize,
+        "dimensions" .= amazonsagemakerssDimensions
+      ]
+
+instance FromJSON AmazonSageMakerServiceSettings where
+  parseJSON = withObject "AmazonSageMakerServiceSettings" $ \o ->
+    AmazonSageMakerServiceSettings
+      <$> o .: "access_key"
+      <*> o .: "endpoint_name"
+      <*> o .: "api"
+      <*> o .: "region"
+      <*> o .: "secret_key"
+      <*> o .:? "similarity"
+      <*> o .:? "element_type"
+      <*> o .:? "target_model"
+      <*> o .:? "target_container_hostname"
+      <*> o .:? "inference_component_name"
+      <*> o .:? "batch_size"
+      <*> o .:? "dimensions"
+
+-- | @task_settings@ for an Amazon SageMaker inference endpoint.
+data AmazonSageMakerTaskSettings = AmazonSageMakerTaskSettings
+  { amazonSageMakerTsCustomAttributes :: Maybe Text,
+    amazonSageMakerTsEnableExplanations :: Maybe Text,
+    amazonSageMakerTsInferenceId :: Maybe Text,
+    amazonSageMakerTsSessionId :: Maybe Text,
+    amazonSageMakerTsTargetVariant :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AmazonSageMakerTaskSettings where
+  toJSON AmazonSageMakerTaskSettings {..} =
+    omitNulls
+      [ "custom_attributes" .= amazonSageMakerTsCustomAttributes,
+        "enable_explanations" .= amazonSageMakerTsEnableExplanations,
+        "inference_id" .= amazonSageMakerTsInferenceId,
+        "session_id" .= amazonSageMakerTsSessionId,
+        "target_variant" .= amazonSageMakerTsTargetVariant
+      ]
+
+instance FromJSON AmazonSageMakerTaskSettings where
+  parseJSON = withObject "AmazonSageMakerTaskSettings" $ \o ->
+    AmazonSageMakerTaskSettings
+      <$> o .:? "custom_attributes"
+      <*> o .:? "enable_explanations"
+      <*> o .:? "inference_id"
+      <*> o .:? "session_id"
+      <*> o .:? "target_variant"
+
+-- | @service_settings@ for an Azure AI studio inference endpoint.
+data AzureAiStudioServiceSettings = AzureAiStudioServiceSettings
+  { azureaistudiossApiKey :: Text,
+    azureaistudiossEndpointType :: Text,
+    azureaistudiossTarget :: Text,
+    azureaistudiossProvider :: Text,
+    azureaistudiossRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureAiStudioServiceSettings where
+  toJSON AzureAiStudioServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= azureaistudiossApiKey,
+        "endpoint_type" .= azureaistudiossEndpointType,
+        "target" .= azureaistudiossTarget,
+        "provider" .= azureaistudiossProvider,
+        "rate_limit" .= azureaistudiossRateLimit
+      ]
+
+instance FromJSON AzureAiStudioServiceSettings where
+  parseJSON = withObject "AzureAiStudioServiceSettings" $ \o ->
+    AzureAiStudioServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "endpoint_type"
+      <*> o .: "target"
+      <*> o .: "provider"
+      <*> o .:? "rate_limit"
+
+-- | @task_settings@ for an Azure AI studio inference endpoint.
+data AzureAiStudioTaskSettings = AzureAiStudioTaskSettings
+  { azureAiStudioTsDoSample :: Maybe Double,
+    azureAiStudioTsMaxNewTokens :: Maybe Int,
+    azureAiStudioTsReturnDocuments :: Maybe Bool,
+    azureAiStudioTsTemperature :: Maybe Double,
+    azureAiStudioTsTopN :: Maybe Int,
+    azureAiStudioTsTopP :: Maybe Double,
+    azureAiStudioTsUser :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureAiStudioTaskSettings where
+  toJSON AzureAiStudioTaskSettings {..} =
+    omitNulls
+      [ "do_sample" .= azureAiStudioTsDoSample,
+        "max_new_tokens" .= azureAiStudioTsMaxNewTokens,
+        "return_documents" .= azureAiStudioTsReturnDocuments,
+        "temperature" .= azureAiStudioTsTemperature,
+        "top_n" .= azureAiStudioTsTopN,
+        "top_p" .= azureAiStudioTsTopP,
+        "user" .= azureAiStudioTsUser
+      ]
+
+instance FromJSON AzureAiStudioTaskSettings where
+  parseJSON = withObject "AzureAiStudioTaskSettings" $ \o ->
+    AzureAiStudioTaskSettings
+      <$> o .:? "do_sample"
+      <*> o .:? "max_new_tokens"
+      <*> o .:? "return_documents"
+      <*> o .:? "temperature"
+      <*> o .:? "top_n"
+      <*> o .:? "top_p"
+      <*> o .:? "user"
+
+-- | @service_settings@ for an Azure OpenAI inference endpoint.
+data AzureOpenAiServiceSettings = AzureOpenAiServiceSettings
+  { azureopenaissApiVersion :: Text,
+    azureopenaissDeploymentId :: Text,
+    azureopenaissResourceName :: Text,
+    azureopenaissApiKey :: Maybe Text,
+    azureopenaissClientId :: Maybe Text,
+    azureopenaissClientSecret :: Maybe Text,
+    azureopenaissEntraId :: Maybe Text,
+    azureopenaissRateLimit :: Maybe RateLimit,
+    azureopenaissScopes :: Maybe [Text],
+    azureopenaissTenantId :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureOpenAiServiceSettings where
+  toJSON AzureOpenAiServiceSettings {..} =
+    omitNulls
+      [ "api_version" .= azureopenaissApiVersion,
+        "deployment_id" .= azureopenaissDeploymentId,
+        "resource_name" .= azureopenaissResourceName,
+        "api_key" .= azureopenaissApiKey,
+        "client_id" .= azureopenaissClientId,
+        "client_secret" .= azureopenaissClientSecret,
+        "entra_id" .= azureopenaissEntraId,
+        "rate_limit" .= azureopenaissRateLimit,
+        "scopes" .= azureopenaissScopes,
+        "tenant_id" .= azureopenaissTenantId
+      ]
+
+instance FromJSON AzureOpenAiServiceSettings where
+  parseJSON = withObject "AzureOpenAiServiceSettings" $ \o ->
+    AzureOpenAiServiceSettings
+      <$> o .: "api_version"
+      <*> o .: "deployment_id"
+      <*> o .: "resource_name"
+      <*> o .:? "api_key"
+      <*> o .:? "client_id"
+      <*> o .:? "client_secret"
+      <*> o .:? "entra_id"
+      <*> o .:? "rate_limit"
+      <*> o .:? "scopes"
+      <*> o .:? "tenant_id"
+
+-- | @task_settings@ for an Azure OpenAI inference endpoint (OpenAI-style
+-- @user@ \/ @headers@).
+data AzureOpenAiTaskSettings = AzureOpenAiTaskSettings
+  { azureOpenAiTsUser :: Maybe Text,
+    azureOpenAiTsHeaders :: Maybe (M.Map Text Text)
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON AzureOpenAiTaskSettings where
+  toJSON AzureOpenAiTaskSettings {..} =
+    omitNulls
+      [ "user" .= azureOpenAiTsUser,
+        "headers" .= azureOpenAiTsHeaders
+      ]
+
+instance FromJSON AzureOpenAiTaskSettings where
+  parseJSON = withObject "AzureOpenAiTaskSettings" $ \o ->
+    AzureOpenAiTaskSettings
+      <$> o .:? "user"
+      <*> o .:? "headers"
+
+-- | @service_settings@ for a custom (user-defined) inference endpoint. The
+-- @request@, @response@ and @secret_parameters@ sub-objects are deeply
+-- nested adapter configurations (@CustomRequestParams@ /
+-- @CustomResponseParams@ / a secret map in the OpenAPI spec); they are
+-- modelled here as opaque JSON 'Value's so callers can supply any valid
+-- adapter shape without a dedicated record per sub-field.
+data CustomServiceSettings = CustomServiceSettings
+  { customssRequest :: Value,
+    customssResponse :: Value,
+    customssSecretParameters :: Value,
+    customssBatchSize :: Maybe Int,
+    customssHeaders :: Maybe Value,
+    customssInputType :: Maybe Value,
+    customssQueryParameters :: Maybe Value,
+    customssUrl :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON CustomServiceSettings where
+  toJSON CustomServiceSettings {..} =
+    omitNulls
+      [ "request" .= customssRequest,
+        "response" .= customssResponse,
+        "secret_parameters" .= customssSecretParameters,
+        "batch_size" .= customssBatchSize,
+        "headers" .= customssHeaders,
+        "input_type" .= customssInputType,
+        "query_parameters" .= customssQueryParameters,
+        "url" .= customssUrl
+      ]
+
+instance FromJSON CustomServiceSettings where
+  parseJSON = withObject "CustomServiceSettings" $ \o ->
+    CustomServiceSettings
+      <$> o .: "request"
+      <*> o .: "response"
+      <*> o .: "secret_parameters"
+      <*> o .:? "batch_size"
+      <*> o .:? "headers"
+      <*> o .:? "input_type"
+      <*> o .:? "query_parameters"
+      <*> o .:? "url"
+
+-- | @task_settings@ for a custom inference endpoint.
+newtype CustomTaskSettings = CustomTaskSettings
+  { customTsParameters :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON CustomTaskSettings where
+  toJSON CustomTaskSettings {..} =
+    omitNulls ["parameters" .= customTsParameters]
+
+instance FromJSON CustomTaskSettings where
+  parseJSON = withObject "CustomTaskSettings" $ \o ->
+    CustomTaskSettings <$> o .:? "parameters"
+
+-- | @service_settings@ for a Watsonx inference endpoint.
+data WatsonxServiceSettings = WatsonxServiceSettings
+  { watsonxssApiKey :: Text,
+    watsonxssApiVersion :: Text,
+    watsonxssModelId :: Text,
+    watsonxssProjectId :: Text,
+    watsonxssUrl :: Text,
+    watsonxssRateLimit :: Maybe RateLimit
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON WatsonxServiceSettings where
+  toJSON WatsonxServiceSettings {..} =
+    omitNulls
+      [ "api_key" .= watsonxssApiKey,
+        "api_version" .= watsonxssApiVersion,
+        "model_id" .= watsonxssModelId,
+        "project_id" .= watsonxssProjectId,
+        "url" .= watsonxssUrl,
+        "rate_limit" .= watsonxssRateLimit
+      ]
+
+instance FromJSON WatsonxServiceSettings where
+  parseJSON = withObject "WatsonxServiceSettings" $ \o ->
+    WatsonxServiceSettings
+      <$> o .: "api_key"
+      <*> o .: "api_version"
+      <*> o .: "model_id"
+      <*> o .: "project_id"
+      <*> o .: "url"
+      <*> o .:? "rate_limit"
+
 -- | @chunking_settings@ shared by every inference endpoint.
 data ChunkingSettings = ChunkingSettings
   { csMaxChunkSize :: Maybe Int,
@@ -585,18 +1867,75 @@ chunkingSettingsStrategyLens = lens csStrategy (\x y -> x {csStrategy = y})
 -- escape hatch for the ~27 providers that are not individually typed
 -- (Bedrock, Azure, Anthropic, Mistral, ...): supply the raw @service@ name
 -- and the @service_settings@ \/ @task_settings@ payloads as opaque JSON.
+-- | Provider-specific configuration. Each constructor wraps the typed
+-- @service_settings@ (and, where the provider defines one, @task_settings@)
+-- for one of the inference services documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/group/endpoint-inference>.
+--
+-- The 'GenericProvider' constructor is an escape hatch for services not
+-- individually typed (or for forward compatibility with providers
+-- introduced after this binding was written): supply the raw @service@
+-- name and the @service_settings@ \/ @task_settings@ payloads as opaque
+-- JSON.
 data InferenceProvider
   = OpenAIProvider OpenAIServiceSettings (Maybe OpenAITaskSettings)
   | CohereProvider CohereServiceSettings (Maybe CohereTaskSettings)
   | ElserProvider ElserServiceSettings
+  | Ai21Provider Ai21ServiceSettings
+  | MistralProvider MistralServiceSettings
+  | AnthropicProvider AnthropicServiceSettings (Maybe AnthropicTaskSettings)
+  | DeepSeekProvider DeepSeekServiceSettings
+  | NvidiaProvider NvidiaServiceSettings (Maybe NvidiaTaskSettings)
+  | ContextualAiProvider ContextualAiServiceSettings (Maybe ContextualAiTaskSettings)
+  | FireworksAiProvider FireworksAiServiceSettings (Maybe FireworksAiTaskSettings)
+  | GoogleAiStudioProvider GoogleAiStudioServiceSettings
+  | GoogleVertexAiProvider GoogleVertexAiServiceSettings (Maybe GoogleVertexAiTaskSettings)
+  | GroqProvider GroqServiceSettings
+  | HuggingFaceProvider HuggingFaceServiceSettings (Maybe HuggingFaceTaskSettings)
+  | JinaAiProvider JinaAiServiceSettings (Maybe JinaAiTaskSettings)
+  | LlamaProvider LlamaServiceSettings
+  | OpenShiftAiProvider OpenShiftAiServiceSettings (Maybe OpenShiftAiTaskSettings)
+  | VoyageAiProvider VoyageAiServiceSettings (Maybe VoyageAiTaskSettings)
+  | ElasticsearchProvider ElasticsearchServiceSettings (Maybe ElasticsearchTaskSettings)
+  | AlibabaCloudProvider AlibabaCloudServiceSettings (Maybe AlibabaCloudTaskSettings)
+  | AmazonBedrockProvider AmazonBedrockServiceSettings (Maybe AmazonBedrockTaskSettings)
+  | AmazonSageMakerProvider AmazonSageMakerServiceSettings (Maybe AmazonSageMakerTaskSettings)
+  | AzureAiStudioProvider AzureAiStudioServiceSettings (Maybe AzureAiStudioTaskSettings)
+  | AzureOpenAiProvider AzureOpenAiServiceSettings (Maybe AzureOpenAiTaskSettings)
+  | CustomProvider CustomServiceSettings (Maybe CustomTaskSettings)
+  | WatsonxProvider WatsonxServiceSettings
   | GenericProvider Text Value (Maybe Value)
   deriving stock (Eq, Show)
 
+-- | The wire value of the @service@ field for a provider.
 providerService :: InferenceProvider -> Text
 providerService = \case
   OpenAIProvider _ _ -> "openai"
   CohereProvider _ _ -> "cohere"
   ElserProvider _ -> "elser"
+  Ai21Provider _ -> "ai21"
+  MistralProvider _ -> "mistral"
+  AnthropicProvider _ _ -> "anthropic"
+  DeepSeekProvider _ -> "deepseek"
+  NvidiaProvider _ _ -> "nvidia"
+  ContextualAiProvider _ _ -> "contextualai"
+  FireworksAiProvider _ _ -> "fireworksai"
+  GoogleAiStudioProvider _ -> "googleaistudio"
+  GoogleVertexAiProvider _ _ -> "googlevertexai"
+  GroqProvider _ -> "groq"
+  HuggingFaceProvider _ _ -> "hugging_face"
+  JinaAiProvider _ _ -> "jinaai"
+  LlamaProvider _ -> "llama"
+  OpenShiftAiProvider _ _ -> "openshift_ai"
+  VoyageAiProvider _ _ -> "voyageai"
+  ElasticsearchProvider _ _ -> "elasticsearch"
+  AlibabaCloudProvider _ _ -> "alibabacloud-ai-search"
+  AmazonBedrockProvider _ _ -> "amazonbedrock"
+  AmazonSageMakerProvider _ _ -> "amazon_sagemaker"
+  AzureAiStudioProvider _ _ -> "azureaistudio"
+  AzureOpenAiProvider _ _ -> "azureopenai"
+  CustomProvider _ _ -> "custom"
+  WatsonxProvider _ -> "watsonxai"
   GenericProvider svc _ _ -> svc
 
 providerServiceSettings :: InferenceProvider -> Value
@@ -604,6 +1943,29 @@ providerServiceSettings = \case
   OpenAIProvider ss _ -> toJSON ss
   CohereProvider ss _ -> toJSON ss
   ElserProvider ss -> toJSON ss
+  Ai21Provider ss -> toJSON ss
+  MistralProvider ss -> toJSON ss
+  AnthropicProvider ss _ -> toJSON ss
+  DeepSeekProvider ss -> toJSON ss
+  NvidiaProvider ss _ -> toJSON ss
+  ContextualAiProvider ss _ -> toJSON ss
+  FireworksAiProvider ss _ -> toJSON ss
+  GoogleAiStudioProvider ss -> toJSON ss
+  GoogleVertexAiProvider ss _ -> toJSON ss
+  GroqProvider ss -> toJSON ss
+  HuggingFaceProvider ss _ -> toJSON ss
+  JinaAiProvider ss _ -> toJSON ss
+  LlamaProvider ss -> toJSON ss
+  OpenShiftAiProvider ss _ -> toJSON ss
+  VoyageAiProvider ss _ -> toJSON ss
+  ElasticsearchProvider ss _ -> toJSON ss
+  AlibabaCloudProvider ss _ -> toJSON ss
+  AmazonBedrockProvider ss _ -> toJSON ss
+  AmazonSageMakerProvider ss _ -> toJSON ss
+  AzureAiStudioProvider ss _ -> toJSON ss
+  AzureOpenAiProvider ss _ -> toJSON ss
+  CustomProvider ss _ -> toJSON ss
+  WatsonxProvider ss -> toJSON ss
   GenericProvider _ ss _ -> ss
 
 providerTaskSettings :: InferenceProvider -> Maybe Value
@@ -611,6 +1973,29 @@ providerTaskSettings = \case
   OpenAIProvider _ ts -> toJSON <$> ts
   CohereProvider _ ts -> toJSON <$> ts
   ElserProvider _ -> Nothing
+  Ai21Provider _ -> Nothing
+  MistralProvider _ -> Nothing
+  AnthropicProvider _ ts -> toJSON <$> ts
+  DeepSeekProvider _ -> Nothing
+  NvidiaProvider _ ts -> toJSON <$> ts
+  ContextualAiProvider _ ts -> toJSON <$> ts
+  FireworksAiProvider _ ts -> toJSON <$> ts
+  GoogleAiStudioProvider _ -> Nothing
+  GoogleVertexAiProvider _ ts -> toJSON <$> ts
+  GroqProvider _ -> Nothing
+  HuggingFaceProvider _ ts -> toJSON <$> ts
+  JinaAiProvider _ ts -> toJSON <$> ts
+  LlamaProvider _ -> Nothing
+  OpenShiftAiProvider _ ts -> toJSON <$> ts
+  VoyageAiProvider _ ts -> toJSON <$> ts
+  ElasticsearchProvider _ ts -> toJSON <$> ts
+  AlibabaCloudProvider _ ts -> toJSON <$> ts
+  AmazonBedrockProvider _ ts -> toJSON <$> ts
+  AmazonSageMakerProvider _ ts -> toJSON <$> ts
+  AzureAiStudioProvider _ ts -> toJSON <$> ts
+  AzureOpenAiProvider _ ts -> toJSON <$> ts
+  CustomProvider _ ts -> toJSON <$> ts
+  WatsonxProvider _ -> Nothing
   GenericProvider _ _ ts -> ts
 
 -- | Request body for @PUT \/_inference\/{task_type}\/{inference_id}@
@@ -643,6 +2028,45 @@ instance FromJSON InferenceConfig where
       "cohere" ->
         CohereProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
       "elser" -> ElserProvider <$> parseJSON ssVal
+      "ai21" -> Ai21Provider <$> parseJSON ssVal
+      "mistral" -> MistralProvider <$> parseJSON ssVal
+      "anthropic" ->
+        AnthropicProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "deepseek" -> DeepSeekProvider <$> parseJSON ssVal
+      "nvidia" ->
+        NvidiaProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "contextualai" ->
+        ContextualAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "fireworksai" ->
+        FireworksAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "googleaistudio" -> GoogleAiStudioProvider <$> parseJSON ssVal
+      "googlevertexai" ->
+        GoogleVertexAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "groq" -> GroqProvider <$> parseJSON ssVal
+      "hugging_face" ->
+        HuggingFaceProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "jinaai" ->
+        JinaAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "llama" -> LlamaProvider <$> parseJSON ssVal
+      "openshift_ai" ->
+        OpenShiftAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "voyageai" ->
+        VoyageAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "elasticsearch" ->
+        ElasticsearchProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "alibabacloud-ai-search" ->
+        AlibabaCloudProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "amazonbedrock" ->
+        AmazonBedrockProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "amazon_sagemaker" ->
+        AmazonSageMakerProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "azureaistudio" ->
+        AzureAiStudioProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "azureopenai" ->
+        AzureOpenAiProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "custom" ->
+        CustomProvider <$> parseJSON ssVal <*> traverse parseJSON tsVal
+      "watsonxai" -> WatsonxProvider <$> parseJSON ssVal
       other -> pure (GenericProvider other ssVal tsVal)
     pure $
       InferenceConfig

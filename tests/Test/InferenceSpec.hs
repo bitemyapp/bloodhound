@@ -116,14 +116,161 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
       decode (encode cfg) `shouldBe` Just cfg
 
     it "round-trips the generic escape hatch" $ do
+      -- Use a service name not in the typed set so dispatch falls through
+      -- to GenericProvider on decode (typed names like "mistral" decode to
+      -- their typed constructor and would not round-trip via the generic).
       let rawSettings = object ["model_id" .= ("foo" :: Text), "api_key" .= ("bar" :: Text)]
           cfg =
             Types.InferenceConfig
               { Types.inferenceProvider =
-                  Types.GenericProvider "mistral" rawSettings Nothing,
+                  Types.GenericProvider "some-future-provider" rawSettings Nothing,
                 Types.inferenceChunkingSettings = Nothing
               }
       decode (encode cfg) `shouldBe` Just cfg
+
+    it "round-trips every typed provider and writes its service wire string" $ do
+      -- One minimal InferenceConfig per provider. Round-trips through
+      -- encode/decode and the emitted `service` field matches the wire name.
+      let rateLimit = Just (Types.RateLimit 100)
+          providers =
+            [ ( "openai",
+                Types.OpenAIProvider
+                  (Types.OpenAIServiceSettings "sk" "m" Nothing Nothing Nothing Nothing rateLimit)
+                  Nothing
+              ),
+              ( "cohere",
+                Types.CohereProvider
+                  (Types.CohereServiceSettings "sk" "m" Nothing Nothing rateLimit)
+                  Nothing
+              ),
+              ( "elser",
+                Types.ElserProvider $
+                  Types.ElserServiceSettings 1 1 Nothing
+              ),
+              ( "ai21",
+                Types.Ai21Provider $
+                  Types.Ai21ServiceSettings "m" (Just "sk") rateLimit
+              ),
+              ( "mistral",
+                Types.MistralProvider $
+                  Types.MistralServiceSettings "sk" "m" (Just 1024) rateLimit
+              ),
+              ( "anthropic",
+                Types.AnthropicProvider
+                  (Types.AnthropicServiceSettings "sk" "m" rateLimit)
+                  (Just (Types.AnthropicTaskSettings 128 (Just 0.5) (Just 4) Nothing))
+              ),
+              ( "deepseek",
+                Types.DeepSeekProvider $
+                  Types.DeepSeekServiceSettings "sk" "m" (Just "https://api.deepseek.com")
+              ),
+              ( "nvidia",
+                Types.NvidiaProvider
+                  (Types.NvidiaServiceSettings "sk" "m" (Just 2048) rateLimit (Just Types.SimilarityCosine) Nothing)
+                  (Just (Types.NvidiaTaskSettings (Just Types.NvidiaInputSearch) (Just Types.CohereTruncateEnd)))
+              ),
+              ( "contextualai",
+                Types.ContextualAiProvider
+                  (Types.ContextualAiServiceSettings "sk" "m" rateLimit)
+                  (Just (Types.ContextualAiTaskSettings (Just "ctx") (Just 5)))
+              ),
+              ( "fireworksai",
+                Types.FireworksAiProvider
+                  (Types.FireworksAiServiceSettings "sk" "m" (Just 768) rateLimit (Just Types.SimilarityDotProduct) (Just "https://api.fireworks.ai"))
+                  (Just (Types.FireworksAiTaskSettings (Just "u") Nothing))
+              ),
+              ( "googleaistudio",
+                Types.GoogleAiStudioProvider $
+                  Types.GoogleAiStudioServiceSettings "sk" "m" rateLimit
+              ),
+              ( "googlevertexai",
+                Types.GoogleVertexAiProvider
+                  (Types.GoogleVertexAiServiceSettings "acct-json" (Just Types.GoogleModelGardenGoogle) Nothing Nothing (Just "us") (Just "m") (Just "proj") rateLimit (Just 768) (Just 10))
+                  (Just (Types.GoogleVertexAiTaskSettings (Just True) (Just 1024) (Just (Types.ThinkingConfig (Just 64))) (Just 3)))
+              ),
+              ( "groq",
+                Types.GroqProvider $
+                  Types.GroqServiceSettings "m" (Just "sk") rateLimit
+              ),
+              ( "hugging_face",
+                Types.HuggingFaceProvider
+                  (Types.HuggingFaceServiceSettings "sk" "https://api.hf.co" (Just "m") rateLimit)
+                  (Just (Types.HuggingFaceTaskSettings (Just True) (Just 2)))
+              ),
+              ( "jinaai",
+                Types.JinaAiProvider
+                  (Types.JinaAiServiceSettings "sk" "m" (Just 512) (Just Types.JinaAiElementFloat) (Just False) rateLimit (Just Types.SimilarityL2Norm))
+                  (Just (Types.JinaAiTaskSettings (Just Types.JinaAiInputSearch) (Just True) (Just False) (Just 3)))
+              ),
+              ( "llama",
+                Types.LlamaProvider $
+                  Types.LlamaServiceSettings "https://llama" "m" (Just 512) rateLimit (Just Types.SimilarityCosine)
+              ),
+              ( "openshift_ai",
+                Types.OpenShiftAiProvider
+                  (Types.OpenShiftAiServiceSettings "sk" "https://osh" (Just 512) (Just "m") rateLimit (Just Types.SimilarityCosine))
+                  (Just (Types.OpenShiftAiTaskSettings (Just True) (Just 2)))
+              ),
+              ( "voyageai",
+                Types.VoyageAiProvider
+                  (Types.VoyageAiServiceSettings "m" (Just 512) (Just Types.JinaAiElementBit) rateLimit)
+                  (Just (Types.VoyageAiTaskSettings (Just "search") (Just True) (Just 3) (Just False)))
+              ),
+              ( "elasticsearch",
+                Types.ElasticsearchProvider
+                  (Types.ElasticsearchServiceSettings "m" 1 Nothing Nothing (Just 1) Nothing Nothing)
+                  (Just (Types.ElasticsearchTaskSettings (Just True)))
+              ),
+              ( "alibabacloud-ai-search",
+                Types.AlibabaCloudProvider
+                  (Types.AlibabaCloudServiceSettings "sk" "host" "sid" "ws" rateLimit)
+                  (Just (Types.AlibabaCloudTaskSettings (Just "search") (Just True)))
+              ),
+              ( "amazonbedrock",
+                Types.AmazonBedrockProvider
+                  (Types.AmazonBedrockServiceSettings "ak" "m" "us-east-1" "sk" (Just "anthropic") rateLimit)
+                  (Just (Types.AmazonBedrockTaskSettings (Just 128) (Just 0.5) (Just 4) Nothing))
+              ),
+              ( "amazon_sagemaker",
+                Types.AmazonSageMakerProvider
+                  (Types.AmazonSageMakerServiceSettings "ak" "ep" Types.AmazonSageMakerApiElastic "us-east-1" "sk" (Just Types.SimilarityCosine) (Just Types.AmazonSageMakerElementFloat) Nothing Nothing Nothing (Just 8) (Just 256))
+                  (Just (Types.AmazonSageMakerTaskSettings (Just "attr") Nothing Nothing Nothing Nothing))
+              ),
+              ( "azureaistudio",
+                Types.AzureAiStudioProvider
+                  (Types.AzureAiStudioServiceSettings "sk" "openai" "t" "microsoft" rateLimit)
+                  (Just (Types.AzureAiStudioTaskSettings (Just 0.5) (Just 128) (Just True) (Just 0.7) (Just 3) Nothing (Just "u")))
+              ),
+              ( "azureopenai",
+                Types.AzureOpenAiProvider
+                  (Types.AzureOpenAiServiceSettings "2024-02-15" "dep" "res" (Just "sk") Nothing Nothing Nothing rateLimit (Just ["s"]) Nothing)
+                  (Just (Types.AzureOpenAiTaskSettings (Just "u") Nothing))
+              ),
+              ( "custom",
+                Types.CustomProvider
+                  (Types.CustomServiceSettings (object ["a" .= (1 :: Int)]) (object ["b" .= (2 :: Int)]) (object []) (Just 4) Nothing Nothing Nothing (Just "https://custom"))
+                  (Just (Types.CustomTaskSettings (Just (object ["x" .= (1 :: Int)]))))
+              ),
+              ( "watsonxai",
+                Types.WatsonxProvider $
+                  Types.WatsonxServiceSettings "sk" "2023-05-29" "m" "proj" "https://us-south.ml.cloud.ibm.com" rateLimit
+              )
+            ]
+      mapM_
+        ( \(svc, provider) -> do
+            let cfg =
+                  Types.InferenceConfig
+                    { Types.inferenceProvider = provider,
+                      Types.inferenceChunkingSettings = Nothing
+                    }
+                json = encode cfg
+            json `shouldSatisfy` hasKey "service"
+            case decode json :: Maybe Value of
+              Just (Object o) -> KM.lookup "service" o `shouldBe` Just (String svc)
+              _ -> expectationFailure "expected a JSON object"
+            (decode json :: Maybe Types.InferenceConfig) `shouldBe` Just cfg
+        )
+        providers
 
   describe "InferencePutResponse JSON" $ do
     it "decodes a complete response" $ do
