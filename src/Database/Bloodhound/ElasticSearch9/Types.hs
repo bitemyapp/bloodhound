@@ -4,6 +4,7 @@ module Database.Bloodhound.ElasticSearch9.Types
     ClosePointInTime (..),
     ClosePointInTimeResponse (..),
     openPointInTimeIdLens,
+    openPointInTimeShardsLens,
     closePointInTimeIdLens,
     closePointInTimeSucceededLens,
     closePointInTimeNumFreedLens,

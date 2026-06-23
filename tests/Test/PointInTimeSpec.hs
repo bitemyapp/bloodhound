@@ -526,8 +526,32 @@ spec = do
 
   describe "Point in time (PIT) API (ElasticSearch 9)" $ do
     it "round-trips OpenPointInTimeResponse through ToJSON/FromJSON" $ do
-      let resp = ES9Types.OpenPointInTimeResponse "pit-id-xyz"
+      let resp =
+            ES9Types.OpenPointInTimeResponse
+              "pit-id-xyz"
+              (Just (ShardResult 2 2 0 0))
       decode (encode resp) `shouldBe` Just resp
+
+    it "OpenPointInTimeResponse omits _shards from the wire when absent" $ do
+      let resp = ES9Types.OpenPointInTimeResponse "pit-id-xyz" Nothing
+      encode resp `shouldBe` encode (object ["id" .= ("pit-id-xyz" :: Text)])
+
+    it "decodes an OpenPointInTimeResponse with a _shards summary" $ do
+      decode
+        "{\"id\":\"pit-1\",\"_shards\":{\"total\":3,\"successful\":2,\"skipped\":1,\"failed\":0}}"
+        `shouldBe` Just
+          ( ES9Types.OpenPointInTimeResponse
+              "pit-1"
+              (Just (ShardResult 3 2 1 0))
+          )
+
+    it "decodes an OpenPointInTimeResponse that omits _shards (older patch levels)" $ do
+      decode "{\"id\":\"pit-1\"}"
+        `shouldBe` Just (ES9Types.OpenPointInTimeResponse "pit-1" Nothing)
+
+    it "rejects a malformed _shards value in OpenPointInTimeResponse" $
+      decode "{\"id\":\"pit-1\",\"_shards\":\"not-an-object\"}"
+        `shouldBe` (Nothing :: Maybe ES9Types.OpenPointInTimeResponse)
 
     it "round-trips ClosePointInTime through ToJSON/FromJSON" $ do
       let cpit = ES9Types.ClosePointInTime "pit-id-xyz"
