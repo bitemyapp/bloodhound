@@ -23,6 +23,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     trainKnnModel,
     trainKnnModelWith,
     deleteKnnModel,
+    searchKnnModels,
     getMLStats,
     getModel,
     registerModel,
@@ -484,6 +485,40 @@ deleteKnnModel modelId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
+
+-- | 'searchKnnModels' searches the @.opensearch-knn-models@ system index
+-- via @POST /_plugins/_knn/models/_search@ (k-NN plugin Search Models
+-- API). The caller drives the query entirely through the standard
+-- bloodhound 'Search' DSL — pagination (@from@\/@size@), filtering,
+-- sorting, and @_source@ projection (use 'source' to exclude the large
+-- 'knnModelModelBlob', mirroring the docs'
+-- @_source_excludes=model_blob@ example).
+--
+-- The response is the standard OpenSearch search envelope, decoded as
+-- 'SearchResult' whose hits carry a 'KnnModel' in each @_source@. The
+-- 'KnnModel' parser tolerates any field except @model_id@ being absent,
+-- so a blob-excluding @_source@ projection decodes cleanly.
+--
+-- Mirrors 'knnSearch' (same 'Search' body, same 'SearchResult' return
+-- shape, same bare-'post' dispatch) rather than the sibling ML Commons
+-- 'searchModels': k-NN's response is the vanilla search envelope, so no
+-- dedicated response type is needed.
+--
+-- Surfaced as 'StatusDependant' so a non-2xx response is parsed as an
+-- 'EsError' and thrown by 'performBHRequest' — matching 'knnSearch'
+-- (the function this mirrors), rather than 'getKnnModel' and
+-- 'deleteKnnModel', which capture the error as a value via
+-- 'ParsedEsResponse'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/docs/latest/vector-search/api/knn/#search-for-a-model>.
+searchKnnModels ::
+  Search ->
+  BHRequest StatusDependant (SearchResult KnnModel)
+searchKnnModels search =
+  post @StatusDependant endpoint (encode search)
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", "_search"]
 
 -- | 'getMLStats' calls the ML Commons plugin Stats API
 -- (@GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]@). Both arguments are

@@ -23,6 +23,7 @@ module Database.Bloodhound.OpenSearch3.Client
     trainKnnModel,
     trainKnnModelWith,
     deleteKnnModel,
+    searchKnnModels,
     getMLStats,
     getModel,
     registerModel,
@@ -471,6 +472,25 @@ deleteKnnModel ::
   ModelId ->
   m (ParsedEsResponse KnnDeleteModelResponse)
 deleteKnnModel modelId = performBHRequest $ Requests.deleteKnnModel modelId
+
+-- | 'searchKnnModels' searches the @.opensearch-knn-models@ system index
+-- via @POST /_plugins/_knn/models/_search@. The caller drives the query
+-- through the standard 'Search' DSL (paginate with @from@\/@size@, filter
+-- with 'queryBody', and exclude the large 'knnModelModelBlob' via the
+-- 'source' projection). Returns the standard search envelope as a
+-- 'SearchResult' whose hits carry a 'KnnModel' in each @_source@.
+--
+-- Mirrors 'knnSearch' in shape; see
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchKnnModels' for the
+-- request-level details.
+--
+-- For more information see
+-- <https://docs.opensearch.org/docs/latest/vector-search/api/knn/#search-for-a-model>.
+searchKnnModels ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Search ->
+  m (SearchResult KnnModel)
+searchKnnModels search = performBHRequest $ Requests.searchKnnModels search
 
 -- | 'getMLStats' fetches ML Commons plugin statistics. Both arguments are
 -- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the

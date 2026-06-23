@@ -46,6 +46,47 @@ sampleTrainingResponse =
   \  \"state\" : \"training\"\
   \}"
 
+-- | A representative @POST /_plugins/_knn/models/_search@ response: the
+-- standard OpenSearch search envelope wrapping hits from
+-- @.opensearch-knn-models@. The first hit carries a full @_source@; the
+-- second is metadata-only, mirroring the documented
+-- @_source_excludes=model_blob@ read. Both must decode into 'KnnModel'
+-- under 'SearchResult'.
+sampleSearchModelsResponse :: LBS.ByteString
+sampleSearchModelsResponse =
+  "{\
+  \  \"took\" : 3,\
+  \  \"timed_out\" : false,\
+  \  \"_shards\" : {\"total\" : 1, \"successful\" : 1, \"skipped\" : 0, \"failed\" : 0},\
+  \  \"hits\" : {\
+  \    \"total\" : {\"value\" : 2, \"relation\" : \"eq\"},\
+  \    \"max_score\" : 1.0,\
+  \    \"hits\" : [\
+  \      {\
+  \        \"_index\" : \".opensearch-knn-models\",\
+  \        \"_id\" : \"test-model\",\
+  \        \"_score\" : 1.0,\
+  \        \"_source\" : {\
+  \          \"model_id\" : \"test-model\",\
+  \          \"state\" : \"created\",\
+  \          \"space_type\" : \"l2\",\
+  \          \"dimension\" : 128,\
+  \          \"engine\" : \"faiss\"\
+  \        }\
+  \      },\
+  \      {\
+  \        \"_index\" : \".opensearch-knn-models\",\
+  \        \"_id\" : \"meta-only\",\
+  \        \"_score\" : 1.0,\
+  \        \"_source\" : {\
+  \          \"model_id\" : \"meta-only\",\
+  \          \"state\" : \"training\"\
+  \        }\
+  \      }\
+  \    ]\
+  \  }\
+  \}"
+
 spec :: Spec
 spec = describe "k-NN Get Model API" $ do
   describe "KnnModelState JSON" $ do
@@ -253,3 +294,54 @@ spec = describe "k-NN Get Model API" $ do
       bhRequestMethod delReq `shouldBe` "DELETE"
       bhRequestMethod getReq `shouldBe` "GET"
       bhRequestMethod delReq `shouldNotBe` bhRequestMethod getReq
+
+  describe "searchKnnModels endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    -- Mirrors the submitOSAsyncSearch body-forwarding tests and the
+    -- searchModels (ML Commons) path test.
+    it "POSTs to /_plugins/_knn/models/_search with no query string" $ do
+      let req = OS3Requests.searchKnnModels (mkSearch (Just (MatchAllQuery Nothing)) Nothing)
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_knn", "models", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "attaches the encoded Search as the JSON body" $ do
+      let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
+          req = OS3Requests.searchKnnModels search
+      bhRequestBody req `shouldBe` Just (encode search)
+
+    it "tracks the input Search: a different query yields a different body" $ do
+      let reqA = OS3Requests.searchKnnModels (mkSearch (Just (MatchAllQuery Nothing)) Nothing)
+          reqB = OS3Requests.searchKnnModels (mkSearch (Just (TermQuery (Term "user" "bob") Nothing)) Nothing)
+      bhRequestBody reqA `shouldNotBe` bhRequestBody reqB
+
+  describe "searchKnnModels SearchResult KnnModel JSON" $ do
+    it "decodes the standard search envelope into SearchResult KnnModel" $ do
+      let Just decoded = decode sampleSearchModelsResponse :: Maybe (SearchResult KnnModel)
+      took decoded `shouldBe` 3
+      timedOut decoded `shouldBe` False
+      let modelHits = hits (searchHits decoded)
+      length modelHits `shouldBe` 2
+
+    it "decodes a fully-populated _source as KnnModel" $ do
+      let Just decoded = decode sampleSearchModelsResponse :: Maybe (SearchResult KnnModel)
+          firstHit = head (hits (searchHits decoded))
+          Just model = hitSource firstHit
+      knnModelModelId model `shouldBe` "test-model"
+      knnModelState model `shouldBe` Just KnnModelStateCreated
+      knnModelDimension model `shouldBe` Just 128
+      knnModelEngine model `shouldBe` Just KnnEngineFaiss
+
+    it "decodes a metadata-only _source (model_blob excluded) as KnnModel" $ do
+      let Just decoded = decode sampleSearchModelsResponse :: Maybe (SearchResult KnnModel)
+          secondHit = hits (searchHits decoded) !! 1
+          Just model = hitSource secondHit
+      knnModelModelId model `shouldBe` "meta-only"
+      knnModelState model `shouldBe` Just KnnModelStateTraining
+      knnModelModelBlob model `shouldBe` Nothing
+      knnModelDimension model `shouldBe` Nothing
+
+    it "rejects a response missing the hits envelope" $ do
+      let decoded = decode "{\"took\":1,\"timed_out\":false,\"_shards\":{}}" :: Maybe (SearchResult KnnModel)
+      decoded `shouldBe` Nothing
