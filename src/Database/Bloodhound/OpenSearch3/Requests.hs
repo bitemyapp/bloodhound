@@ -13,6 +13,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     listAllPITs,
     neuralSearch,
     getNeuralStats,
+    getNeuralStatsWith,
     warmupNeuralIndex,
     clearNeuralCache,
     getKnnStats,
@@ -203,6 +204,11 @@ neuralSearch indices search =
 -- dynamic JSON sections (@info@, @all_nodes@, @nodes@); see the module docs
 -- of 'NeuralStats' for why the section bodies are kept as aeson 'Value's.
 --
+-- Equivalent to 'getNeuralStatsWith' with 'defaultNeuralStatsOptions' (no
+-- @include_*@ query parameters, so the server chooses which sections to
+-- emit). See 'getNeuralStatsWith' for the parameterized variant that lets
+-- the caller toggle each section on or off.
+--
 -- For more information see
 -- <https://github.com/opensearch-project/neural-search>.
 getNeuralStats ::
@@ -210,10 +216,30 @@ getNeuralStats ::
   Maybe NeuralStatName ->
   BHRequest StatusDependant (ParsedEsResponse NeuralStats)
 getNeuralStats mNodeId mStatName =
+  getNeuralStatsWith mNodeId mStatName defaultNeuralStatsOptions
+
+-- | 'getNeuralStatsWith' is the parameterized variant of 'getNeuralStats':
+-- it forwards the supplied 'NeuralStatsOptions' as the three documented
+-- @include_*@ query parameters (@include_info@, @include_all_nodes@,
+-- @include_individual_nodes@), each of which toggles whether the server
+-- emits the corresponding top-level section of the 'NeuralStats' response.
+-- Fields set to 'Nothing' are omitted; with 'defaultNeuralStatsOptions' this
+-- yields no query string, so the call is byte-identical to 'getNeuralStats'.
+--
+-- For more information see
+-- <https://github.com/opensearch-project/neural-search>.
+getNeuralStatsWith ::
+  Maybe NeuralNodeId ->
+  Maybe NeuralStatName ->
+  NeuralStatsOptions ->
+  BHRequest StatusDependant (ParsedEsResponse NeuralStats)
+getNeuralStatsWith mNodeId mStatName opts =
   withBHResponseParsedEsResponse $
     get @StatusDependant endpoint
   where
-    endpoint = mkEndpoint segments
+    endpoint =
+      mkEndpoint segments
+        `withQueries` neuralStatsOptionsParams opts
     segments =
       ["_plugins", "_neural"]
         <> foldMap (pure . unNeuralNodeId) mNodeId

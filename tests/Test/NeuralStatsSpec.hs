@@ -4,7 +4,9 @@ module Test.NeuralStatsSpec (spec) where
 
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Text as Text
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
@@ -187,3 +189,128 @@ spec = describe "Neural Stats API" $ do
     it "does not attach a body (GET semantics)" $ do
       let req = OS3Requests.getNeuralStats Nothing Nothing
       bhRequestBody req `shouldBe` Nothing
+
+  describe "getNeuralStatsWith endpoint shape" $ do
+    -- 'defaultNeuralStatsOptions' must reproduce the legacy wire shape
+    -- exactly: same path segments and no query string.
+    it "defaultNeuralStatsOptions is byte-identical to getNeuralStats" $ do
+      let legacy = OS3Requests.getNeuralStats Nothing Nothing
+          withDef = OS3Requests.getNeuralStatsWith Nothing Nothing defaultNeuralStatsOptions
+      getRawEndpoint (bhRequestEndpoint legacy)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withDef)
+      getRawEndpointQueries (bhRequestEndpoint legacy)
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint withDef)
+
+    it "defaultNeuralStatsOptions produces no query string" $ do
+      let req = OS3Requests.getNeuralStatsWith Nothing Nothing defaultNeuralStatsOptions
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "keeps the same path segments regardless of options" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              (Just (NeuralNodeId "node-id-22-chars-000"))
+              (Just (NeuralStatName "hybrid_query_requests"))
+              ( defaultNeuralStatsOptions
+                  { nsoIncludeInfo = Just True,
+                    nsoIncludeAllNodes = Just True,
+                    nsoIncludeIndividualNodes = Just True
+                  }
+              )
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` [ "_plugins",
+                     "_neural",
+                     "node-id-22-chars-000",
+                     "stats",
+                     "hybrid_query_requests"
+                   ]
+
+    it "renders all three flags as =true when all set to Just True" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              ( defaultNeuralStatsOptions
+                  { nsoIncludeInfo = Just True,
+                    nsoIncludeAllNodes = Just True,
+                    nsoIncludeIndividualNodes = Just True
+                  }
+              )
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("include_info", Just "true"),
+            ("include_all_nodes", Just "true"),
+            ("include_individual_nodes", Just "true")
+          ]
+
+    it "renders a single flag and omits the rest" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              defaultNeuralStatsOptions {nsoIncludeAllNodes = Just True}
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` [("include_all_nodes", Just "true")]
+
+    it "renders Just False as include_*=false (tri-state)" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              ( defaultNeuralStatsOptions
+                  { nsoIncludeInfo = Just False,
+                    nsoIncludeIndividualNodes = Just False
+                  }
+              )
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("include_info", Just "false"),
+            ("include_individual_nodes", Just "false")
+          ]
+
+    it "handles a mixed Just True / Just False / Nothing combination" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              ( defaultNeuralStatsOptions
+                  { nsoIncludeInfo = Just True,
+                    nsoIncludeAllNodes = Just False,
+                    nsoIncludeIndividualNodes = Nothing
+                  }
+              )
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sortPairs
+          [ ("include_info", Just "true"),
+            ("include_all_nodes", Just "false")
+          ]
+
+    it "Nothing and Just False produce distinct wire shapes" $ do
+      let omissions =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              defaultNeuralStatsOptions {nsoIncludeInfo = Nothing}
+          explicitFalse =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              defaultNeuralStatsOptions {nsoIncludeInfo = Just False}
+      getRawEndpointQueries (bhRequestEndpoint omissions) `shouldBe` []
+      getRawEndpointQueries (bhRequestEndpoint explicitFalse)
+        `shouldBe` [("include_info", Just "false")]
+
+    it "still uses the GET method and no body" $ do
+      let req =
+            OS3Requests.getNeuralStatsWith
+              Nothing
+              Nothing
+              defaultNeuralStatsOptions {nsoIncludeInfo = Just True}
+      bhRequestMethod req `shouldBe` "GET"
+      bhRequestBody req `shouldBe` Nothing
+
+-- | Order-insensitive comparison for @(key, value)@ query-param pairs.
+-- 'withQueries' is order-insensitive, but the test-suite's @shouldBe@
+-- is not; this helper sorts both sides so a stable but unspecified
+-- ordering does not cause spurious failures.
+sortPairs :: [(Text.Text, Maybe Text.Text)] -> [(Text.Text, Maybe Text.Text)]
+sortPairs = sortOn fst

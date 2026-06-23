@@ -7,6 +7,16 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
   ( NeuralNodeId (..),
     NeuralStatName (..),
     NeuralStats (..),
+
+    -- * URI parameters
+    NeuralStatsOptions (..),
+    defaultNeuralStatsOptions,
+    neuralStatsOptionsParams,
+
+    -- * Optics
+    nsoIncludeInfoLens,
+    nsoIncludeAllNodesLens,
+    nsoIncludeIndividualNodesLens,
   )
 where
 
@@ -83,3 +93,63 @@ instance ToJSON NeuralStats where
         "all_nodes" .= neuralStatsAllNodes,
         "nodes" .= neuralStatsNodes
       ]
+
+-- | URI parameters accepted by the Neural Search plugin Stats API
+-- (@GET /_plugins/_neural\/[\/{nodeId}]\/stats[\/{stat}]@). Each field maps
+-- 1:1 to one of the three documented @include_*@ query parameters that
+-- toggle which top-level sections (@info@, @all_nodes@, @nodes@) the server
+-- emits in the response.
+--
+-- The fields are tri-state: 'Nothing' (the default) omits the parameter so
+-- the server applies its own defaults; 'Just' 'True' emits
+-- @include_X=true@ and 'Just' 'False' emits @include_X=false@, letting the
+-- caller explicitly request or suppress each section. See
+-- <https://github.com/opensearch-project/neural-search> (RestNeuralStatsAction).
+data NeuralStatsOptions = NeuralStatsOptions
+  { -- | @include_info@ — toggles the cluster-wide @info@ section.
+    nsoIncludeInfo :: Maybe Bool,
+    -- | @include_all_nodes@ — toggles the aggregated @all_nodes@ section.
+    nsoIncludeAllNodes :: Maybe Bool,
+    -- | @include_individual_nodes@ — toggles the per-node @nodes@ map.
+    nsoIncludeIndividualNodes :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'NeuralStatsOptions' with every parameter set to 'Nothing'. Produces no
+-- query string, so a call made with this value is byte-identical to the
+-- legacy 'Database.Bloodhound.OpenSearch3.Requests.getNeuralStats' wire
+-- shape (no @include_*@ parameters).
+defaultNeuralStatsOptions :: NeuralStatsOptions
+defaultNeuralStatsOptions =
+  NeuralStatsOptions
+    { nsoIncludeInfo = Nothing,
+      nsoIncludeAllNodes = Nothing,
+      nsoIncludeIndividualNodes = Nothing
+    }
+
+nsoIncludeInfoLens :: Lens' NeuralStatsOptions (Maybe Bool)
+nsoIncludeInfoLens = lens nsoIncludeInfo (\x y -> x {nsoIncludeInfo = y})
+
+nsoIncludeAllNodesLens :: Lens' NeuralStatsOptions (Maybe Bool)
+nsoIncludeAllNodesLens = lens nsoIncludeAllNodes (\x y -> x {nsoIncludeAllNodes = y})
+
+nsoIncludeIndividualNodesLens :: Lens' NeuralStatsOptions (Maybe Bool)
+nsoIncludeIndividualNodesLens =
+  lens nsoIncludeIndividualNodes (\x y -> x {nsoIncludeIndividualNodes = y})
+
+-- | Render a 'NeuralStatsOptions' as the query-string pairs accepted by the
+-- Neural Search Stats API. 'Nothing' fields are omitted, so
+-- 'defaultNeuralStatsOptions' produces an empty list. The order of the
+-- returned list is stable but /unspecified/ — callers (including tests)
+-- should treat it as a set and not pattern-match on the head. The
+-- underlying 'withQueries' is order-insensitive.
+neuralStatsOptionsParams :: NeuralStatsOptions -> [(Text, Maybe Text)]
+neuralStatsOptionsParams NeuralStatsOptions {..} =
+  catMaybes
+    [ flag "include_info" nsoIncludeInfo,
+      flag "include_all_nodes" nsoIncludeAllNodes,
+      flag "include_individual_nodes" nsoIncludeIndividualNodes
+    ]
+  where
+    flag k (Just b) = Just (k, Just (if b then "true" else "false"))
+    flag _ Nothing = Nothing

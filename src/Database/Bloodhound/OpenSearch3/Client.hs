@@ -13,6 +13,7 @@ module Database.Bloodhound.OpenSearch3.Client
     neuralSearchByIndices,
     neuralSearchByIndex,
     getNeuralStats,
+    getNeuralStatsWith,
     warmupNeuralIndex,
     clearNeuralCache,
     getKnnStats,
@@ -249,6 +250,10 @@ neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
 -- must be enabled with the @plugins.neural_search.neural_stats_enabled@
 -- cluster setting before it will respond.
 --
+-- Equivalent to 'getNeuralStatsWith' with 'defaultNeuralStatsOptions'; see
+-- 'getNeuralStatsWith' to toggle individual response sections via the
+-- @include_*@ query parameters.
+--
 -- For more information see
 -- <https://github.com/opensearch-project/neural-search>.
 getNeuralStats ::
@@ -257,6 +262,26 @@ getNeuralStats ::
   Maybe NeuralStatName ->
   m (ParsedEsResponse NeuralStats)
 getNeuralStats mNodeId mStatName = performBHRequest $ Requests.getNeuralStats mNodeId mStatName
+
+-- | 'getNeuralStatsWith' is the parameterized variant of 'getNeuralStats':
+-- it forwards the supplied 'NeuralStatsOptions' as the three documented
+-- @include_*@ query parameters (@include_info@, @include_all_nodes@,
+-- @include_individual_nodes@), each toggling whether the server emits the
+-- corresponding top-level section of the 'NeuralStats' response. Fields set
+-- to 'Nothing' are omitted; with 'defaultNeuralStatsOptions' this yields no
+-- query string, reproducing the wire shape of 'getNeuralStats'. Pass
+-- 'defaultNeuralStatsOptions' to reproduce the wire shape of 'getNeuralStats'.
+--
+-- For more information see
+-- <https://github.com/opensearch-project/neural-search>.
+getNeuralStatsWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe NeuralNodeId ->
+  Maybe NeuralStatName ->
+  NeuralStatsOptions ->
+  m (ParsedEsResponse NeuralStats)
+getNeuralStatsWith mNodeId mStatName opts =
+  performBHRequest $ Requests.getNeuralStatsWith mNodeId mStatName opts
 
 -- | 'warmupNeuralIndex' preloads the neural models backing the given
 -- index into native memory on the data nodes, so the first neural query
