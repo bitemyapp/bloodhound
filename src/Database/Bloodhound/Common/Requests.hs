@@ -464,7 +464,7 @@ import Data.Coerce (coerce)
 import Data.Foldable (toList)
 import qualified Data.List as LS (foldl')
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Monoid
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -474,6 +474,7 @@ import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Types
 import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Database.Bloodhound.Internal.Utils.Requests
+import Network.HTTP.Client (responseBody)
 import qualified Network.HTTP.Types.Method as NHTM
 import Prelude hiding (filter, head)
 
@@ -5753,6 +5754,14 @@ putIngestPipeline (PipelineId pid) pipeline =
 -- 'IngestPipelineInfo' (overriding the placeholder id set by its own
 -- 'FromJSON' instance — the same trick 'getILMPolicy' uses).
 --
+-- /Empty-cluster handling:/ OpenSearch (and a fresh Elasticsearch
+-- cluster with no built-in pipelines) responds to the list-all form
+-- with HTTP 404 and an empty @{}@ body when no pipelines exist,
+-- rather than a 200 with @{}@. The parser for the @'Nothing'@ branch
+-- treats such a 404 as an empty list so callers see a uniform @Right
+-- []@; the @'Just' pid@ branch still surfaces 404 as 'EsError' (an
+-- unknown id is genuinely an error there).
+--
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-pipeline-api.html>
 -- and
@@ -5760,12 +5769,18 @@ putIngestPipeline (PipelineId pid) pipeline =
 getIngestPipeline ::
   Maybe PipelineId ->
   BHRequest StatusDependant [IngestPipelineInfo]
-getIngestPipeline mPipelineId =
-  unIngestPipelines <$> get @StatusDependant endpoint
+getIngestPipeline mPipelineId = baseReq {bhRequestParser = parser}
   where
+    baseReq = unIngestPipelines <$> get @StatusDependant endpoint
     endpoint = case mPipelineId of
       Nothing -> ["_ingest", "pipeline"]
       Just (PipelineId pid) -> ["_ingest", "pipeline", pid]
+    parser resp
+      | isNothing mPipelineId && statusCodeIs (404, 404) resp =
+          case decode (responseBody (getResponse resp)) of
+            Just ips -> Right (Right (unIngestPipelines ips))
+            Nothing -> bhRequestParser baseReq resp
+      | otherwise = bhRequestParser baseReq resp
 
 -- | 'deleteIngestPipeline' deletes a single ingest pipeline by id. Maps to
 -- @DELETE /_ingest/pipeline/{id}@ and returns 'Acknowledged' on success.
