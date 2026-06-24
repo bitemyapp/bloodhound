@@ -118,9 +118,9 @@ spec =
                 CommonTermsQuery
                   (FieldName "user")
                   (QueryString "bitemyapp")
-                  (CutoffFrequency 0.0001)
-                  Or
-                  Or
+                  (Just (CutoffFrequency 0.0001))
+                  (Just Or)
+                  (Just Or)
                   Nothing
                   Nothing
                   Nothing
@@ -229,7 +229,7 @@ spec =
     it "returns document for wildcard query" $
       withTestEnv $ do
         _ <- insertData
-        let query = QueryWildcardQuery $ WildcardQuery (FieldName "user") "bitemy*" Nothing
+        let query = QueryWildcardQuery $ WildcardQuery (FieldName "user") (Just "bitemy*") Nothing Nothing Nothing Nothing
         let search = mkSearch (Just query) Nothing
         myTweet <- searchTweet search
         liftIO $

@@ -132,6 +132,8 @@ data Query
   = TermQuery Term (Maybe Boost)
   | TermsQuery Key (NonEmpty Text)
   | QueryMatchQuery MatchQuery
+  | QueryMatchPhraseQuery MatchPhraseQuery
+  | QueryMatchPhrasePrefixQuery MatchPhrasePrefixQuery
   | QueryMultiMatchQuery MultiMatchQuery
   | QueryNeuralQuery NeuralQuery
   | QueryNeuralSparseQuery NeuralSparseQuery
@@ -142,8 +144,6 @@ data Query
   | ConstantScoreQuery Query Boost
   | QueryFunctionScoreQuery FunctionScoreQuery
   | QueryDisMaxQuery DisMaxQuery
-  | QueryFuzzyLikeThisQuery FuzzyLikeThisQuery
-  | QueryFuzzyLikeFieldQuery FuzzyLikeFieldQuery
   | QueryFuzzyQuery FuzzyQuery
   | QueryHasChildQuery HasChildQuery
   | QueryHasParentQuery HasParentQuery
@@ -185,6 +185,10 @@ instance ToJSON Query where
     object ["query_string" .= qQueryStringQuery]
   toJSON (QueryMatchQuery matchQuery) =
     object ["match" .= matchQuery]
+  toJSON (QueryMatchPhraseQuery matchPhraseQuery) =
+    object ["match_phrase" .= matchPhraseQuery]
+  toJSON (QueryMatchPhrasePrefixQuery matchPhrasePrefixQuery) =
+    object ["match_phrase_prefix" .= matchPhrasePrefixQuery]
   toJSON (QueryMultiMatchQuery multiMatchQuery) =
     toJSON multiMatchQuery
   -- The neural / neural_sparse leaf types already emit their outer clause
@@ -216,10 +220,6 @@ instance ToJSON Query where
     object ["function_score" .= functionScoreQuery']
   toJSON (QueryDisMaxQuery disMaxQuery) =
     object ["dis_max" .= disMaxQuery]
-  toJSON (QueryFuzzyLikeThisQuery fuzzyQuery) =
-    object ["fuzzy_like_this" .= fuzzyQuery]
-  toJSON (QueryFuzzyLikeFieldQuery fuzzyFieldQuery) =
-    object ["fuzzy_like_this_field" .= fuzzyFieldQuery]
   toJSON (QueryFuzzyQuery fuzzyQuery) =
     object ["fuzzy" .= fuzzyQuery]
   toJSON (QueryHasChildQuery childQuery) =
@@ -269,6 +269,10 @@ instance FromJSON Query where
           `taggedWith` "query_string"
           <|> queryMatchQuery
           `taggedWith` "match"
+          <|> queryMatchPhraseQuery
+          `taggedWith` "match_phrase"
+          <|> queryMatchPhrasePrefixQuery
+          `taggedWith` "match_phrase_prefix"
           <|> queryMultiMatchQuery
           <|> queryNeuralQuery
           <|> queryNeuralSparseQuery
@@ -286,10 +290,6 @@ instance FromJSON Query where
           `taggedWith` "function_score"
           <|> queryDisMaxQuery
           `taggedWith` "dis_max"
-          <|> queryFuzzyLikeThisQuery
-          `taggedWith` "fuzzy_like_this"
-          <|> queryFuzzyLikeFieldQuery
-          `taggedWith` "fuzzy_like_this_field"
           <|> queryFuzzyQuery
           `taggedWith` "fuzzy"
           <|> queryHasChildQuery
@@ -330,6 +330,8 @@ instance FromJSON Query where
       idsQuery o = IdsQuery <$> o .: "values"
       queryQueryStringQuery = pure . QueryQueryStringQuery
       queryMatchQuery = pure . QueryMatchQuery
+      queryMatchPhraseQuery = pure . QueryMatchPhraseQuery
+      queryMatchPhrasePrefixQuery = pure . QueryMatchPhrasePrefixQuery
       queryMultiMatchQuery = QueryMultiMatchQuery <$> parseJSON v
       queryNeuralQuery = QueryNeuralQuery <$> parseJSON v
       queryNeuralSparseQuery = QueryNeuralSparseQuery <$> parseJSON v
@@ -345,8 +347,6 @@ instance FromJSON Query where
         _ -> fail "Does not appear to be a ConstantScoreQuery"
       queryFunctionScoreQuery = pure . QueryFunctionScoreQuery
       queryDisMaxQuery = pure . QueryDisMaxQuery
-      queryFuzzyLikeThisQuery = pure . QueryFuzzyLikeThisQuery
-      queryFuzzyLikeFieldQuery = pure . QueryFuzzyLikeFieldQuery
       queryFuzzyQuery = pure . QueryFuzzyQuery
       queryHasChildQuery = pure . QueryHasChildQuery
       queryHasParentQuery = pure . QueryHasParentQuery

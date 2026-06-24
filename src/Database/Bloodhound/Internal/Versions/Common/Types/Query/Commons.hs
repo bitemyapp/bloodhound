@@ -41,7 +41,9 @@ instance FromJSON BooleanOperator where
   parseJSON = withText "BooleanOperator" parse
     where
       parse "and" = pure And
+      parse "AND" = pure And
       parse "or" = pure Or
+      parse "OR" = pure Or
       parse o = fail ("Unexpected BooleanOperator: " <> show o)
 
 -- | Fuzziness value as a number or 'AUTO'.

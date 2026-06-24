@@ -2,7 +2,8 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
   ( MatchQuery (..),
-    MatchQueryType (..),
+    MatchPhraseQuery (..),
+    MatchPhrasePrefixQuery (..),
     MultiMatchQuery (..),
     MultiMatchQueryType (..),
     mkMatchQuery,
@@ -14,13 +15,25 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
     matchQueryOperatorLens,
     matchQueryZeroTermsLens,
     matchQueryCutoffFrequencyLens,
-    matchQueryMatchTypeLens,
     matchQueryAnalyzerLens,
     matchQueryMaxExpansionsLens,
     matchQueryLenientLens,
     matchQueryBoostLens,
     matchQueryMinimumShouldMatchLens,
     matchQueryFuzzinessLens,
+    matchPhraseQueryFieldLens,
+    matchPhraseQueryQueryStringLens,
+    matchPhraseQueryBoostLens,
+    matchPhraseQueryAnalyzerLens,
+    matchPhraseQuerySlopLens,
+    matchPhraseQueryZeroTermsLens,
+    matchPhrasePrefixQueryFieldLens,
+    matchPhrasePrefixQueryQueryStringLens,
+    matchPhrasePrefixQueryBoostLens,
+    matchPhrasePrefixQueryAnalyzerLens,
+    matchPhrasePrefixQuerySlopLens,
+    matchPhrasePrefixQueryMaxExpansionsLens,
+    matchPhrasePrefixQueryZeroTermsLens,
     multiMatchQueryFieldsLens,
     multiMatchQueryStringLens,
     multiMatchQueryOperatorLens,
@@ -42,10 +55,9 @@ import GHC.Generics
 data MatchQuery = MatchQuery
   { matchQueryField :: FieldName,
     matchQueryQueryString :: QueryString,
-    matchQueryOperator :: BooleanOperator,
-    matchQueryZeroTerms :: ZeroTermsQuery,
+    matchQueryOperator :: Maybe BooleanOperator,
+    matchQueryZeroTerms :: Maybe ZeroTermsQuery,
     matchQueryCutoffFrequency :: Maybe CutoffFrequency,
-    matchQueryMatchType :: Maybe MatchQueryType,
     matchQueryAnalyzer :: Maybe Analyzer,
     matchQueryMaxExpansions :: Maybe MaxExpansions,
     matchQueryLenient :: Maybe Lenient,
@@ -61,17 +73,14 @@ matchQueryFieldLens = lens matchQueryField (\x y -> x {matchQueryField = y})
 matchQueryQueryStringLens :: Lens' MatchQuery QueryString
 matchQueryQueryStringLens = lens matchQueryQueryString (\x y -> x {matchQueryQueryString = y})
 
-matchQueryOperatorLens :: Lens' MatchQuery BooleanOperator
+matchQueryOperatorLens :: Lens' MatchQuery (Maybe BooleanOperator)
 matchQueryOperatorLens = lens matchQueryOperator (\x y -> x {matchQueryOperator = y})
 
-matchQueryZeroTermsLens :: Lens' MatchQuery ZeroTermsQuery
+matchQueryZeroTermsLens :: Lens' MatchQuery (Maybe ZeroTermsQuery)
 matchQueryZeroTermsLens = lens matchQueryZeroTerms (\x y -> x {matchQueryZeroTerms = y})
 
 matchQueryCutoffFrequencyLens :: Lens' MatchQuery (Maybe CutoffFrequency)
 matchQueryCutoffFrequencyLens = lens matchQueryCutoffFrequency (\x y -> x {matchQueryCutoffFrequency = y})
-
-matchQueryMatchTypeLens :: Lens' MatchQuery (Maybe MatchQueryType)
-matchQueryMatchTypeLens = lens matchQueryMatchType (\x y -> x {matchQueryMatchType = y})
 
 matchQueryAnalyzerLens :: Lens' MatchQuery (Maybe Analyzer)
 matchQueryAnalyzerLens = lens matchQueryAnalyzer (\x y -> x {matchQueryAnalyzer = y})
@@ -99,7 +108,6 @@ instance ToJSON MatchQuery where
         booleanOperator
         zeroTermsQuery
         cutoffFrequency
-        matchQueryType
         analyzer
         maxExpansions
         lenient
@@ -114,7 +122,6 @@ instance ToJSON MatchQuery where
             "operator" .= booleanOperator,
             "zero_terms_query" .= zeroTermsQuery,
             "cutoff_frequency" .= cutoffFrequency,
-            "type" .= matchQueryType,
             "analyzer" .= analyzer,
             "max_expansions" .= maxExpansions,
             "lenient" .= lenient,
@@ -129,10 +136,9 @@ instance FromJSON MatchQuery where
       parse = fieldTagged $ \fn o ->
         MatchQuery fn
           <$> o .: "query"
-          <*> o .: "operator"
-          <*> o .: "zero_terms_query"
+          <*> o .:? "operator"
+          <*> o .:? "zero_terms_query"
           <*> o .:? "cutoff_frequency"
-          <*> o .:? "type"
           <*> o .:? "analyzer"
           <*> o .:? "max_expansions"
           <*> o .:? "lenient"
@@ -143,29 +149,142 @@ instance FromJSON MatchQuery where
 -- | 'mkMatchQuery' is a convenience function that defaults the less common parameters,
 --   enabling you to provide only the 'FieldName' and 'QueryString' to make a 'MatchQuery'
 mkMatchQuery :: FieldName -> QueryString -> MatchQuery
-mkMatchQuery field query = MatchQuery field query Or ZeroTermsNone Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+mkMatchQuery field query = MatchQuery field query Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
-data MatchQueryType
-  = MatchPhrase
-  | MatchPhrasePrefix
+-- | A @match_phrase@ query. Distinct from 'MatchQuery' (which has no
+--   @type@ field): the ES spec models @match_phrase@ as its own
+--   container rather than a @match@ clause tagged with a type.
+data MatchPhraseQuery = MatchPhraseQuery
+  { matchPhraseQueryField :: FieldName,
+    matchPhraseQueryQueryString :: QueryString,
+    matchPhraseQueryBoost :: Maybe Boost,
+    matchPhraseQueryAnalyzer :: Maybe Analyzer,
+    matchPhraseQuerySlop :: Maybe PhraseSlop,
+    matchPhraseQueryZeroTerms :: Maybe ZeroTermsQuery
+  }
   deriving stock (Eq, Show, Generic)
 
-instance ToJSON MatchQueryType where
-  toJSON MatchPhrase = "phrase"
-  toJSON MatchPhrasePrefix = "phrase_prefix"
+matchPhraseQueryFieldLens :: Lens' MatchPhraseQuery FieldName
+matchPhraseQueryFieldLens = lens matchPhraseQueryField (\x y -> x {matchPhraseQueryField = y})
 
-instance FromJSON MatchQueryType where
-  parseJSON = withText "MatchQueryType" parse
+matchPhraseQueryQueryStringLens :: Lens' MatchPhraseQuery QueryString
+matchPhraseQueryQueryStringLens = lens matchPhraseQueryQueryString (\x y -> x {matchPhraseQueryQueryString = y})
+
+matchPhraseQueryBoostLens :: Lens' MatchPhraseQuery (Maybe Boost)
+matchPhraseQueryBoostLens = lens matchPhraseQueryBoost (\x y -> x {matchPhraseQueryBoost = y})
+
+matchPhraseQueryAnalyzerLens :: Lens' MatchPhraseQuery (Maybe Analyzer)
+matchPhraseQueryAnalyzerLens = lens matchPhraseQueryAnalyzer (\x y -> x {matchPhraseQueryAnalyzer = y})
+
+matchPhraseQuerySlopLens :: Lens' MatchPhraseQuery (Maybe PhraseSlop)
+matchPhraseQuerySlopLens = lens matchPhraseQuerySlop (\x y -> x {matchPhraseQuerySlop = y})
+
+matchPhraseQueryZeroTermsLens :: Lens' MatchPhraseQuery (Maybe ZeroTermsQuery)
+matchPhraseQueryZeroTermsLens = lens matchPhraseQueryZeroTerms (\x y -> x {matchPhraseQueryZeroTerms = y})
+
+instance ToJSON MatchPhraseQuery where
+  toJSON
+    ( MatchPhraseQuery
+        (FieldName fieldName)
+        (QueryString query)
+        boost
+        analyzer
+        slop
+        zeroTerms
+      ) =
+      object [fromText fieldName .= omitNulls base]
+      where
+        base =
+          [ "query" .= query,
+            "boost" .= boost,
+            "analyzer" .= analyzer,
+            "slop" .= slop,
+            "zero_terms_query" .= zeroTerms
+          ]
+
+instance FromJSON MatchPhraseQuery where
+  parseJSON = withObject "MatchPhraseQuery" parse
     where
-      parse "phrase" = pure MatchPhrase
-      parse "phrase_prefix" = pure MatchPhrasePrefix
-      parse t = fail ("Unexpected MatchQueryType: " <> show t)
+      parse = fieldTagged $ \fn o ->
+        MatchPhraseQuery fn
+          <$> o .: "query"
+          <*> o .:? "boost"
+          <*> o .:? "analyzer"
+          <*> o .:? "slop"
+          <*> o .:? "zero_terms_query"
+
+-- | A @match_phrase_prefix@ query.
+data MatchPhrasePrefixQuery = MatchPhrasePrefixQuery
+  { matchPhrasePrefixQueryField :: FieldName,
+    matchPhrasePrefixQueryQueryString :: QueryString,
+    matchPhrasePrefixQueryBoost :: Maybe Boost,
+    matchPhrasePrefixQueryAnalyzer :: Maybe Analyzer,
+    matchPhrasePrefixQuerySlop :: Maybe PhraseSlop,
+    matchPhrasePrefixQueryMaxExpansions :: Maybe MaxExpansions,
+    matchPhrasePrefixQueryZeroTerms :: Maybe ZeroTermsQuery
+  }
+  deriving stock (Eq, Show, Generic)
+
+matchPhrasePrefixQueryFieldLens :: Lens' MatchPhrasePrefixQuery FieldName
+matchPhrasePrefixQueryFieldLens = lens matchPhrasePrefixQueryField (\x y -> x {matchPhrasePrefixQueryField = y})
+
+matchPhrasePrefixQueryQueryStringLens :: Lens' MatchPhrasePrefixQuery QueryString
+matchPhrasePrefixQueryQueryStringLens = lens matchPhrasePrefixQueryQueryString (\x y -> x {matchPhrasePrefixQueryQueryString = y})
+
+matchPhrasePrefixQueryBoostLens :: Lens' MatchPhrasePrefixQuery (Maybe Boost)
+matchPhrasePrefixQueryBoostLens = lens matchPhrasePrefixQueryBoost (\x y -> x {matchPhrasePrefixQueryBoost = y})
+
+matchPhrasePrefixQueryAnalyzerLens :: Lens' MatchPhrasePrefixQuery (Maybe Analyzer)
+matchPhrasePrefixQueryAnalyzerLens = lens matchPhrasePrefixQueryAnalyzer (\x y -> x {matchPhrasePrefixQueryAnalyzer = y})
+
+matchPhrasePrefixQuerySlopLens :: Lens' MatchPhrasePrefixQuery (Maybe PhraseSlop)
+matchPhrasePrefixQuerySlopLens = lens matchPhrasePrefixQuerySlop (\x y -> x {matchPhrasePrefixQuerySlop = y})
+
+matchPhrasePrefixQueryMaxExpansionsLens :: Lens' MatchPhrasePrefixQuery (Maybe MaxExpansions)
+matchPhrasePrefixQueryMaxExpansionsLens = lens matchPhrasePrefixQueryMaxExpansions (\x y -> x {matchPhrasePrefixQueryMaxExpansions = y})
+
+matchPhrasePrefixQueryZeroTermsLens :: Lens' MatchPhrasePrefixQuery (Maybe ZeroTermsQuery)
+matchPhrasePrefixQueryZeroTermsLens = lens matchPhrasePrefixQueryZeroTerms (\x y -> x {matchPhrasePrefixQueryZeroTerms = y})
+
+instance ToJSON MatchPhrasePrefixQuery where
+  toJSON
+    ( MatchPhrasePrefixQuery
+        (FieldName fieldName)
+        (QueryString query)
+        boost
+        analyzer
+        slop
+        maxExpansions
+        zeroTerms
+      ) =
+      object [fromText fieldName .= omitNulls base]
+      where
+        base =
+          [ "query" .= query,
+            "boost" .= boost,
+            "analyzer" .= analyzer,
+            "slop" .= slop,
+            "max_expansions" .= maxExpansions,
+            "zero_terms_query" .= zeroTerms
+          ]
+
+instance FromJSON MatchPhrasePrefixQuery where
+  parseJSON = withObject "MatchPhrasePrefixQuery" parse
+    where
+      parse = fieldTagged $ \fn o ->
+        MatchPhrasePrefixQuery fn
+          <$> o .: "query"
+          <*> o .:? "boost"
+          <*> o .:? "analyzer"
+          <*> o .:? "slop"
+          <*> o .:? "max_expansions"
+          <*> o .:? "zero_terms_query"
 
 data MultiMatchQuery = MultiMatchQuery
   { multiMatchQueryFields :: [FieldName],
     multiMatchQueryString :: QueryString,
-    multiMatchQueryOperator :: BooleanOperator,
-    multiMatchQueryZeroTerms :: ZeroTermsQuery,
+    multiMatchQueryOperator :: Maybe BooleanOperator,
+    multiMatchQueryZeroTerms :: Maybe ZeroTermsQuery,
     multiMatchQueryTiebreaker :: Maybe Tiebreaker,
     multiMatchQueryType :: Maybe MultiMatchQueryType,
     multiMatchQueryCutoffFrequency :: Maybe CutoffFrequency,
@@ -181,10 +300,10 @@ multiMatchQueryFieldsLens = lens multiMatchQueryFields (\x y -> x {multiMatchQue
 multiMatchQueryStringLens :: Lens' MultiMatchQuery QueryString
 multiMatchQueryStringLens = lens multiMatchQueryString (\x y -> x {multiMatchQueryString = y})
 
-multiMatchQueryOperatorLens :: Lens' MultiMatchQuery BooleanOperator
+multiMatchQueryOperatorLens :: Lens' MultiMatchQuery (Maybe BooleanOperator)
 multiMatchQueryOperatorLens = lens multiMatchQueryOperator (\x y -> x {multiMatchQueryOperator = y})
 
-multiMatchQueryZeroTermsLens :: Lens' MultiMatchQuery ZeroTermsQuery
+multiMatchQueryZeroTermsLens :: Lens' MultiMatchQuery (Maybe ZeroTermsQuery)
 multiMatchQueryZeroTermsLens = lens multiMatchQueryZeroTerms (\x y -> x {multiMatchQueryZeroTerms = y})
 
 multiMatchQueryTiebreakerLens :: Lens' MultiMatchQuery (Maybe Tiebreaker)
@@ -242,8 +361,8 @@ instance FromJSON MultiMatchQuery where
         MultiMatchQuery
           <$> o .:? "fields" .!= []
           <*> o .: "query"
-          <*> o .: "operator"
-          <*> o .: "zero_terms_query"
+          <*> o .:? "operator"
+          <*> o .:? "zero_terms_query"
           <*> o .:? "tie_breaker"
           <*> o .:? "type"
           <*> o .:? "cutoff_frequency"
@@ -259,8 +378,8 @@ mkMultiMatchQuery matchFields query =
   MultiMatchQuery
     matchFields
     query
-    Or
-    ZeroTermsNone
+    Nothing
+    Nothing
     Nothing
     Nothing
     Nothing

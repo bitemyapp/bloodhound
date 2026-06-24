@@ -10,6 +10,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
     LessThanEq (..),
     LessThanEqD (..),
     RangeQuery (..),
+    RangeRelation (..),
     RangeValue (..),
     mkRangeQuery,
 
@@ -17,6 +18,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
     rangeQueryFieldLens,
     rangeQueryRangeLens,
     rangeQueryBoostLens,
+    rangeQueryRelationLens,
+    rangeQueryFormatLens,
+    rangeQueryTimeZoneLens,
   )
 where
 
@@ -28,7 +32,10 @@ import GHC.Generics
 data RangeQuery = RangeQuery
   { rangeQueryField :: FieldName,
     rangeQueryRange :: RangeValue,
-    rangeQueryBoost :: Boost
+    rangeQueryBoost :: Maybe Boost,
+    rangeQueryRelation :: Maybe RangeRelation,
+    rangeQueryFormat :: Maybe Format,
+    rangeQueryTimeZone :: Maybe RangeTimeZone
   }
   deriving stock (Eq, Show, Generic)
 
@@ -38,14 +45,30 @@ rangeQueryFieldLens = lens rangeQueryField (\x y -> x {rangeQueryField = y})
 rangeQueryRangeLens :: Lens' RangeQuery RangeValue
 rangeQueryRangeLens = lens rangeQueryRange (\x y -> x {rangeQueryRange = y})
 
-rangeQueryBoostLens :: Lens' RangeQuery Boost
+rangeQueryBoostLens :: Lens' RangeQuery (Maybe Boost)
 rangeQueryBoostLens = lens rangeQueryBoost (\x y -> x {rangeQueryBoost = y})
 
+rangeQueryRelationLens :: Lens' RangeQuery (Maybe RangeRelation)
+rangeQueryRelationLens = lens rangeQueryRelation (\x y -> x {rangeQueryRelation = y})
+
+rangeQueryFormatLens :: Lens' RangeQuery (Maybe Format)
+rangeQueryFormatLens = lens rangeQueryFormat (\x y -> x {rangeQueryFormat = y})
+
+rangeQueryTimeZoneLens :: Lens' RangeQuery (Maybe RangeTimeZone)
+rangeQueryTimeZoneLens = lens rangeQueryTimeZone (\x y -> x {rangeQueryTimeZone = y})
+
 instance ToJSON RangeQuery where
-  toJSON (RangeQuery (FieldName fieldName) range boost) =
+  toJSON (RangeQuery (FieldName fieldName) range boost relation format timeZone) =
     object [fromText fieldName .= object conjoined]
     where
-      conjoined = ("boost" .= boost) : rangeValueToPair range
+      conjoined =
+        rangeValueToPair range
+          <> catMaybes
+            [ ("boost" .=) <$> boost,
+              ("relation" .=) <$> relation,
+              ("format" .=) <$> format,
+              ("time_zone" .=) <$> timeZone
+            ]
 
 instance FromJSON RangeQuery where
   parseJSON = withObject "RangeQuery" parse
@@ -53,10 +76,34 @@ instance FromJSON RangeQuery where
       parse = fieldTagged $ \fn o ->
         RangeQuery fn
           <$> parseJSON (Object o)
-          <*> o .: "boost"
+          <*> o .:? "boost"
+          <*> o .:? "relation"
+          <*> o .:? "format"
+          <*> o .:? "time_zone"
 
 mkRangeQuery :: FieldName -> RangeValue -> RangeQuery
-mkRangeQuery f r = RangeQuery f r (Boost 1.0)
+mkRangeQuery f r = RangeQuery f r Nothing Nothing Nothing Nothing
+
+-- | Indicates how a range query matches range terms for search. See the
+--   @relation@ field of @range@ queries in the ES query DSL.
+data RangeRelation
+  = RangeRelationContains
+  | RangeRelationWithin
+  | RangeRelationIntersects
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON RangeRelation where
+  toJSON RangeRelationContains = String "CONTAINS"
+  toJSON RangeRelationWithin = String "WITHIN"
+  toJSON RangeRelationIntersects = String "INTERSECTS"
+
+instance FromJSON RangeRelation where
+  parseJSON = withText "RangeRelation" parse
+    where
+      parse "CONTAINS" = pure RangeRelationContains
+      parse "WITHIN" = pure RangeRelationWithin
+      parse "INTERSECTS" = pure RangeRelationIntersects
+      parse t = fail ("Unexpected RangeRelation: " <> show t)
 
 newtype LessThan = LessThan Double deriving stock (Eq, Show, Generic)
 

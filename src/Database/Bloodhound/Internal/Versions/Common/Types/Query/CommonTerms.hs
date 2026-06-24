@@ -30,9 +30,9 @@ import GHC.Generics
 data CommonTermsQuery = CommonTermsQuery
   { commonField :: FieldName,
     commonQuery :: QueryString,
-    commonCutoffFrequency :: CutoffFrequency,
-    commonLowFreqOperator :: BooleanOperator,
-    commonHighFreqOperator :: BooleanOperator,
+    commonCutoffFrequency :: Maybe CutoffFrequency,
+    commonLowFreqOperator :: Maybe BooleanOperator,
+    commonHighFreqOperator :: Maybe BooleanOperator,
     commonMinimumShouldMatch :: Maybe CommonMinimumMatch,
     commonBoost :: Maybe Boost,
     commonAnalyzer :: Maybe Analyzer,
@@ -46,13 +46,13 @@ commonTermsQueryFieldLens = lens commonField (\x y -> x {commonField = y})
 commonTermsQueryQueryLens :: Lens' CommonTermsQuery QueryString
 commonTermsQueryQueryLens = lens commonQuery (\x y -> x {commonQuery = y})
 
-commonTermsQueryCutoffFrequencyLens :: Lens' CommonTermsQuery CutoffFrequency
+commonTermsQueryCutoffFrequencyLens :: Lens' CommonTermsQuery (Maybe CutoffFrequency)
 commonTermsQueryCutoffFrequencyLens = lens commonCutoffFrequency (\x y -> x {commonCutoffFrequency = y})
 
-commonTermsQueryLowFreqOperatorLens :: Lens' CommonTermsQuery BooleanOperator
+commonTermsQueryLowFreqOperatorLens :: Lens' CommonTermsQuery (Maybe BooleanOperator)
 commonTermsQueryLowFreqOperatorLens = lens commonLowFreqOperator (\x y -> x {commonLowFreqOperator = y})
 
-commonTermsQueryHighFreqOperatorLens :: Lens' CommonTermsQuery BooleanOperator
+commonTermsQueryHighFreqOperatorLens :: Lens' CommonTermsQuery (Maybe BooleanOperator)
 commonTermsQueryHighFreqOperatorLens = lens commonHighFreqOperator (\x y -> x {commonHighFreqOperator = y})
 
 commonTermsQueryMinimumShouldMatchLens :: Lens' CommonTermsQuery (Maybe CommonMinimumMatch)
@@ -99,9 +99,9 @@ instance FromJSON CommonTermsQuery where
       parse = fieldTagged $ \fn o ->
         CommonTermsQuery fn
           <$> o .: "query"
-          <*> o .: "cutoff_frequency"
-          <*> o .: "low_freq_operator"
-          <*> o .: "high_freq_operator"
+          <*> o .:? "cutoff_frequency"
+          <*> o .:? "low_freq_operator"
+          <*> o .:? "high_freq_operator"
           <*> o .:? "minimum_should_match"
           <*> o .:? "boost"
           <*> o .:? "analyzer"

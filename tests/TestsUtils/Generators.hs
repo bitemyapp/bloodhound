@@ -197,8 +197,6 @@ instance Arbitrary Query where
           QueryCommonTermsQuery <$> arbitrary,
           ConstantScoreQuery <$> arbitrary <*> arbitrary,
           QueryDisMaxQuery <$> arbitrary,
-          QueryFuzzyLikeThisQuery <$> arbitrary,
-          QueryFuzzyLikeFieldQuery <$> arbitrary,
           QueryFuzzyQuery <$> arbitrary,
           QueryHasChildQuery <$> arbitrary,
           QueryHasParentQuery <$> arbitrary,
@@ -388,6 +386,22 @@ deriving newtype instance Arbitrary MaxDocFrequency
 
 deriving newtype instance Arbitrary Regexp
 
+deriving newtype instance Arbitrary Rewrite
+
+deriving newtype instance Arbitrary QueryName
+
+deriving newtype instance Arbitrary Format
+
+deriving newtype instance Arbitrary RangeTimeZone
+
+deriving newtype instance Arbitrary CaseInsensitive
+
+deriving newtype instance Arbitrary Transpositions
+
+deriving newtype instance Arbitrary MaxDeterminizedStates
+
+instance Arbitrary RangeRelation where arbitrary = genericArbitraryU
+
 instance Arbitrary SimpleQueryStringQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary FieldOrFields where arbitrary = genericArbitraryU
@@ -425,10 +439,6 @@ instance Arbitrary HasParentQuery where arbitrary = genericArbitraryU
 instance Arbitrary HasChildQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary FuzzyQuery where arbitrary = genericArbitraryU
-
-instance Arbitrary FuzzyLikeFieldQuery where arbitrary = genericArbitraryU
-
-instance Arbitrary FuzzyLikeThisQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary DisMaxQuery where arbitrary = genericArbitraryU
 
@@ -468,13 +478,15 @@ instance Arbitrary BoolQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary MatchQuery where arbitrary = genericArbitraryU
 
+instance Arbitrary MatchPhraseQuery where arbitrary = genericArbitraryU
+
+instance Arbitrary MatchPhrasePrefixQuery where arbitrary = genericArbitraryU
+
 instance Arbitrary MultiMatchQueryType where arbitrary = genericArbitraryU
 
 instance Arbitrary BooleanOperator where arbitrary = genericArbitraryU
 
 instance Arbitrary ZeroTermsQuery where arbitrary = genericArbitraryU
-
-instance Arbitrary MatchQueryType where arbitrary = genericArbitraryU
 
 instance Arbitrary SearchAliasRouting where arbitrary = genericArbitraryU
 

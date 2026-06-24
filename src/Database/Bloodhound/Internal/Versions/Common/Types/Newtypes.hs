@@ -68,6 +68,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     PrecisionThreshold (..),
     OnMissingValue (..),
     Keyed (..),
+    Rewrite (..),
+    QueryName (..),
+    Format (..),
+    RangeTimeZone (..),
+    CaseInsensitive (..),
+    Transpositions (..),
+    MaxDeterminizedStates (..),
   )
 where
 
@@ -461,4 +468,39 @@ newtype OnMissingValue
 
 newtype Keyed
   = Keyed Bool
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Multi-term query rewrite strategy for fuzzy/regexp/prefix/wildcard
+--   queries (e.g. @constant_score@, @scoring_boolean@,
+--   @top_terms_N@, @top_terms_boost_N@,
+--   @top_terms_blended_freqs_N@).
+newtype Rewrite = Rewrite Text
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Name used to identify a query in the search response (the @_name@
+--   field in the ES query DSL).
+newtype QueryName = QueryName Text
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Date format pattern for range queries (e.g. @"yyyy-MM-dd"@).
+newtype Format = Format Text
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Time zone (e.g. @"UTC"@ or @"+01:00"@) for date range queries. Named
+--   'RangeTimeZone' to avoid clashing with 'Data.Time.LocalTime.TimeZone'.
+newtype RangeTimeZone = RangeTimeZone Text
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Case-insensitive flag for term-level queries (regexp/wildcard/prefix).
+newtype CaseInsensitive = CaseInsensitive Bool
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Whether edit-distance calculations include transpositions for fuzzy
+--   queries.
+newtype Transpositions = Transpositions Bool
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | Maximum number of automaton states that a regexp query is allowed
+--   to compile.
+newtype MaxDeterminizedStates = MaxDeterminizedStates Int
   deriving newtype (Eq, Show, FromJSON, ToJSON)
