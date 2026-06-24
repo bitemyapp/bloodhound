@@ -102,7 +102,7 @@ spec = describe "Flow Framework plugin" $ do
   describe "WorkflowState JSON" $ do
     let cases =
           [ (WorkflowStateNotStarted, "NOT_STARTED"),
-            (WorkflowStateInProgress, "IN_PROGRESS"),
+            (WorkflowStateProvisioning, "PROVISIONING"),
             (WorkflowStateCompleted, "COMPLETED"),
             (WorkflowStateFailed, "FAILED")
           ]
@@ -114,7 +114,7 @@ spec = describe "Flow Framework plugin" $ do
           `shouldBe` Just s
 
     it "decodes an unknown state into WorkflowStateOther (forward-compat)" $
-      decode "\"PROVISIONING\"" `shouldBe` Just (WorkflowStateOther "PROVISIONING")
+      decode "\"QUEUED\"" `shouldBe` Just (WorkflowStateOther "QUEUED")
 
     it "round-trips an unknown state through Other" $ do
       let s = WorkflowStateOther "WEIRD"
@@ -630,7 +630,7 @@ spec = describe "Flow Framework plugin" $ do
       workflowStateResponseWorkflowId <$> decoded `shouldBe` Just (WorkflowId "8xL8bowB8y25Tqfenm50")
       workflowStateResponseState <$> decoded `shouldBe` Just WorkflowStateNotStarted
       (decoded >>= workflowStateResponseResourcesCreated) `shouldBe` Nothing
-    it "decodes an in-progress body with resources_created" $ do
+    it "decodes a provisioning body with resources_created" $ do
       let lbs =
             "{\"workflow_id\":\"w\",\"state\":\"PROVISIONING\",\
             \ \"resources_created\":[{\"workflow_step_name\":\"create_connector\",\
@@ -638,7 +638,7 @@ spec = describe "Flow Framework plugin" $ do
             \ \"resource_id\":\"r1\"}]}" ::
               LBS.ByteString
           decoded = decode lbs :: Maybe WorkflowStateResponse
-      workflowStateResponseState <$> decoded `shouldBe` Just (WorkflowStateOther "PROVISIONING")
+      workflowStateResponseState <$> decoded `shouldBe` Just WorkflowStateProvisioning
       (length <$> (workflowStateResponseResourcesCreated =<< decoded)) `shouldBe` Just 1
     it "decodes a FAILED body carrying an error field" $ do
       let lbs = "{\"workflow_id\":\"w\",\"state\":\"FAILED\",\"error\":\"boom\"}" :: LBS.ByteString
@@ -691,7 +691,7 @@ instance Arbitrary WorkflowState where
   arbitrary =
     oneof
       [ pure WorkflowStateNotStarted,
-        pure WorkflowStateInProgress,
+        pure WorkflowStateProvisioning,
         pure WorkflowStateCompleted,
         pure WorkflowStateFailed,
         WorkflowStateOther . T.pack <$> listOf1 (elements (['A' .. 'Z'] <> "_"))

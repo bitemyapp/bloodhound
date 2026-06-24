@@ -2241,7 +2241,7 @@ provisionWorkflowWith workflowId opts =
 -- the same shape returned by 'deleteISMPolicy' and 'deleteModel'),
 -- not 'Acknowledged'. Pass 'deleteWorkflowWith' with
 -- @clearStatus = Just True@ to also delete the workflow state when
--- provisioning is not @IN_PROGRESS@.
+-- provisioning is not @PROVISIONING@.
 --
 -- Surfaced as 'StatusDependant' so a 404 (unknown workflow id, or the
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
@@ -2261,7 +2261,7 @@ deleteWorkflow workflowId = deleteWorkflowWith workflowId defaultDeleteWorkflowO
 -- forwarded as query-string parameters. Pass
 -- @clearStatus = Just True@ to also delete the workflow state
 -- document alongside the template (the plugin only honors the flag
--- when the provisioning state is not @IN_PROGRESS@).
+-- when the provisioning state is not @PROVISIONING@).
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/automating-configurations/api/delete-workflow/>.
@@ -2400,12 +2400,10 @@ deprovisionWorkflowWith workflowId opts =
 -- with no optional query parameters. Returns the provisioning state
 -- and, when present, the list of resources created so far. Poll this
 -- to observe the progress of a fire-and-forget 'provisionWorkflow'.
---
--- Note: the plugin's in-progress state is the wire value
--- @PROVISIONING@, which decodes to 'WorkflowStateOther' (the typed
--- 'WorkflowStateInProgress' constructor encodes a different wire value
--- and is not emitted by this plugin). The 'WorkflowStateOther' escape
--- hatch keeps decode total across plugin releases.
+-- The in-flight state is the wire value @PROVISIONING@, decoded to
+-- the typed 'WorkflowStateProvisioning' constructor; unknown values
+-- parse into 'WorkflowStateOther' so decode stays total across plugin
+-- releases.
 --
 -- Equivalent to 'getWorkflowStateWith' with 'defaultWorkflowStateOptions'.
 --

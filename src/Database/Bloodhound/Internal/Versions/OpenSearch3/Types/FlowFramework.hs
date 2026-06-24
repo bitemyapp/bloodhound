@@ -88,7 +88,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 --   'Acknowledged'. We reuse 'IndexedDocument' (matching the
 --   'deleteISMPolicy' / 'deleteModel' precedent).
 -- * The @WorkflowState@ enum is under-documented (only @COMPLETED@
---   and @IN_PROGRESS@ appear in the four endpoint pages). The known
+--   and @PROVISIONING@ appear in the four endpoint pages). The known
 --   values are modelled here as a sum type; unknown values parse into
 --   the 'WorkflowStateOther' escape hatch so a future plugin release
 --   adding a new state does not break decode.
@@ -178,14 +178,13 @@ instance ToJSON WorkflowVersion where
 -- | The lifecycle state of a provision operation, as reported in the
 -- @state@ field of 'CreateWorkflowResponse' (when a
 -- @wait_for_completion_timeout@ is supplied) and by the separate Get
--- Workflow State API. The four endpoint pages here only document
--- @COMPLETED@ and @IN_PROGRESS@; @NOT_STARTED@ and @FAILED@ are
--- inferred from the plugin source. Unknown values parse into
--- 'WorkflowStateOther' so a future plugin release adding a state does
--- not break decode.
+-- Workflow State API. The spec enum is @COMPLETED@, @FAILED@,
+-- @NOT_STARTED@, @PROVISIONING@ (the in-flight state). Unknown values
+-- parse into 'WorkflowStateOther' so a future plugin release adding a
+-- state does not break decode.
 data WorkflowState
   = WorkflowStateNotStarted
-  | WorkflowStateInProgress
+  | WorkflowStateProvisioning
   | WorkflowStateCompleted
   | WorkflowStateFailed
   | WorkflowStateOther Text
@@ -194,7 +193,7 @@ data WorkflowState
 workflowStateText :: WorkflowState -> Text
 workflowStateText = \case
   WorkflowStateNotStarted -> "NOT_STARTED"
-  WorkflowStateInProgress -> "IN_PROGRESS"
+  WorkflowStateProvisioning -> "PROVISIONING"
   WorkflowStateCompleted -> "COMPLETED"
   WorkflowStateFailed -> "FAILED"
   WorkflowStateOther t -> t
@@ -205,7 +204,7 @@ instance ToJSON WorkflowState where
 instance FromJSON WorkflowState where
   parseJSON = withText "WorkflowState" $ \case
     "NOT_STARTED" -> pure WorkflowStateNotStarted
-    "IN_PROGRESS" -> pure WorkflowStateInProgress
+    "PROVISIONING" -> pure WorkflowStateProvisioning
     "COMPLETED" -> pure WorkflowStateCompleted
     "FAILED" -> pure WorkflowStateFailed
     other -> pure (WorkflowStateOther other)
@@ -800,7 +799,7 @@ provisionOptionsParams ProvisionOptions {..} =
 -- deletes the workflow state (the separate Workflow State API
 -- document) alongside the template. The plugin only honors
 -- @clear_status = True@ when the provisioning state is not
--- @IN_PROGRESS@.
+-- @PROVISIONING@.
 data DeleteWorkflowOptions = DeleteWorkflowOptions
   { deleteWorkflowOptionsClearStatus :: Maybe Bool
   }
