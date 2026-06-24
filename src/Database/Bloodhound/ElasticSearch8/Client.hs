@@ -3,6 +3,14 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+-- |
+-- Module      : Database.Bloodhound.ElasticSearch8.Client
+-- Description : Elasticsearch 8 client (re-exports Common + ES8-specific APIs)
+--
+-- The Elasticsearch 8 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds ES8-specific features: k-NN search, point in time (PIT), ES|QL
+-- and EQL (sync and async, plus ES|QL views), data streams and lifecycles, query
+-- rulesets, search applications, inference endpoints, and the terms enum API.
 module Database.Bloodhound.ElasticSearch8.Client
   ( module Reexport,
     esql,

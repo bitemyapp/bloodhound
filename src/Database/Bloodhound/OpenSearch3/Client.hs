@@ -3,6 +3,15 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+-- |
+-- Module      : Database.Bloodhound.OpenSearch3.Client
+-- Description : OpenSearch 3 client (re-exports Common + OpenSearch 3 plugins)
+--
+-- The OpenSearch 3 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds OpenSearch 3 plugins: neural and k-NN search/stats (incl. k-NN
+-- model training), Index State Management (ISM), ML commons models and agents,
+-- point in time (PIT), asynchronous search, SQL and PPL, the notifications
+-- framework, and the alerting/monitors framework.
 module Database.Bloodhound.OpenSearch3.Client
   ( module Reexport,
     pitSearch,

@@ -1,5 +1,14 @@
 {-# LANGUAGE RankNTypes #-}
 
+-- |
+-- Module      : Database.Bloodhound.OpenSearch1.Client
+-- Description : OpenSearch 1 client (re-exports Common + OpenSearch 1 plugins)
+--
+-- The OpenSearch 1 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds OpenSearch 1 plugins: Index State Management (ISM), ML commons
+-- models, neural/kNN cache warmup, asynchronous search, SQL and PPL, and the
+-- alerting/monitors framework with destinations and notification email
+-- accounts/groups.
 module Database.Bloodhound.OpenSearch1.Client
   ( module Reexport,
     deleteISMPolicy,

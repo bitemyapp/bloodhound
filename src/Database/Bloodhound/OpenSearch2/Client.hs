@@ -3,6 +3,15 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+-- |
+-- Module      : Database.Bloodhound.OpenSearch2.Client
+-- Description : OpenSearch 2 client (re-exports Common + OpenSearch 2 plugins)
+--
+-- The OpenSearch 2 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds OpenSearch 2 plugins: Index State Management (ISM), ML commons
+-- models and agents, neural/kNN cache warmup and clearing, point in time (PIT),
+-- asynchronous search, SQL and PPL, the notifications framework, and the
+-- alerting/monitors framework.
 module Database.Bloodhound.OpenSearch2.Client
   ( module Reexport,
     pitSearch,

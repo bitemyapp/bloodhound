@@ -3,6 +3,13 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+-- |
+-- Module      : Database.Bloodhound.ElasticSearch7.Client
+-- Description : Elasticsearch 7 client (re-exports Common + ES7-specific APIs)
+--
+-- The Elasticsearch 7 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds ES7-specific features: point in time (PIT), data streams and
+-- lifecycles, EQL search, and the terms enum API.
 module Database.Bloodhound.ElasticSearch7.Client
   ( module Reexport,
     pitSearch,

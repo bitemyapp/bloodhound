@@ -3,6 +3,14 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+-- |
+-- Module      : Database.Bloodhound.ElasticSearch9.Client
+-- Description : Elasticsearch 9 client (re-exports Common + ES9-specific APIs)
+--
+-- The Elasticsearch 9 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
+-- surface and adds ES9-specific features: k-NN search, point in time (PIT), ES|QL
+-- and EQL (sync and async, plus ES|QL views), data streams and lifecycles, query
+-- rulesets, search applications, inference endpoints, and the terms enum API.
 module Database.Bloodhound.ElasticSearch9.Client
   ( module Reexport,
     knnSearch,
@@ -576,15 +584,6 @@ searchApplication ::
   m (ParsedEsResponse (SearchResult a))
 searchApplication appName mParams =
   performBHRequest $ Requests9.searchApplication appName mParams
-
--- | Elasticsearch 9 client module.
--- Currently re-exports all Common functionality.
--- ES9-specific features will be added here.
---
--- ES9-specific notes:
--- - Enhanced vector search capabilities
--- - New query types
--- - New aggregation types
 
 -- | knnSearch executes a k-NN vector search request for Elasticsearch 9.
 --
