@@ -739,6 +739,80 @@ spec = do
       encode (OS1.Types.ISMActionAlias Nothing)
         `shouldBe` encode (object ["alias" .= object []])
 
+    it "OS2 round-trips replica_count action with typed config" $ do
+      let a =
+            OS2.Types.ISMActionReplicaCount
+              ( Just
+                  ( OS2.Types.ISMReplicaCountConfig
+                      { OS2.Types.ismReplicaCountConfigNumberOfReplicas = 2
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS3 round-trips replica_count action with typed config" $ do
+      let a =
+            OS3.Types.ISMActionReplicaCount
+              ( Just
+                  ( OS3.Types.ISMReplicaCountConfig
+                      { OS3.Types.ismReplicaCountConfigNumberOfReplicas = 2
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS2 round-trips alias action with add and remove sub-actions" $ do
+      let a =
+            OS2.Types.ISMActionAlias
+              ( Just
+                  ( OS2.Types.ISMAliasConfig
+                      { OS2.Types.ismAliasConfigActions =
+                          [ OS2.Types.ISMAliasActionAdd
+                              { OS2.Types.ismAliasActionAddAlias = "log",
+                                OS2.Types.ismAliasActionAddIndex = Just "log-2024-01-01",
+                                OS2.Types.ismAliasActionAddIsWriteIndex = Just True
+                              },
+                            OS2.Types.ISMAliasActionRemove
+                              { OS2.Types.ismAliasActionRemoveAlias = "old-log"
+                              }
+                          ]
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS3 round-trips alias action with add and remove sub-actions" $ do
+      let a =
+            OS3.Types.ISMActionAlias
+              ( Just
+                  ( OS3.Types.ISMAliasConfig
+                      { OS3.Types.ismAliasConfigActions =
+                          [ OS3.Types.ISMAliasActionAdd
+                              { OS3.Types.ismAliasActionAddAlias = "log",
+                                OS3.Types.ismAliasActionAddIndex = Just "log-2024-01-01",
+                                OS3.Types.ismAliasActionAddIsWriteIndex = Just True
+                              },
+                            OS3.Types.ISMAliasActionRemove
+                              { OS3.Types.ismAliasActionRemoveAlias = "old-log"
+                              }
+                          ]
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS2 actionTagName yields the wire name for replica_count and alias" $ do
+      OS2.Types.actionTagName (OS2.Types.ISMActionReplicaCount Nothing)
+        `shouldBe` "replica_count"
+      OS2.Types.actionTagName (OS2.Types.ISMActionAlias Nothing)
+        `shouldBe` "alias"
+
+    it "OS3 actionTagName yields the wire name for replica_count and alias" $ do
+      OS3.Types.actionTagName (OS3.Types.ISMActionReplicaCount Nothing)
+        `shouldBe` "replica_count"
+      OS3.Types.actionTagName (OS3.Types.ISMActionAlias Nothing)
+        `shouldBe` "alias"
+
     it "encodes ISMActionDelete as {\"delete\":{}}" $
       encode OS1.Types.ISMActionDelete `shouldBe` encode (object ["delete" .= object []])
 
