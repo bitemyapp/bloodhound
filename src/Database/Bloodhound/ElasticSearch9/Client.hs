@@ -257,6 +257,9 @@ eqlSearch indexName req = performBHRequest $ Requests9.eqlSearch indexName req
 -- wire format is identical to ES 7.10+\/8.x, so the ES9 request builder
 -- delegates to the ES8 implementation. See 'EQLSearchOptions' for the
 -- available URI parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch9 m) =>
   IndexName ->
@@ -937,6 +940,9 @@ getTermsEnum mIndices field mString =
 -- | 'getTermsEnumWith' is the fully-parameterised form of
 -- 'getTermsEnum' on Elasticsearch 9. Forwards 'TermsEnumOptions' (URI
 -- parameters) and a full 'TermsEnumRequest' body.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
 getTermsEnumWith ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   Maybe [IndexName] ->

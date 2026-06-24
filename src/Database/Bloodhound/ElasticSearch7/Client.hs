@@ -459,6 +459,9 @@ eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req
 -- other body parameter. 'defaultEQLSearchOptions' makes this
 -- byte-for-byte identical to the simple form (modulo the extra body
 -- fields you set).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -542,6 +545,9 @@ getTermsEnum mIndices field mString =
 -- prefix and every other body parameter. 'defaultTermsEnumOptions'
 -- makes this byte-for-byte identical to the simple form (modulo the
 -- extra body fields you set).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
 getTermsEnumWith ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   Maybe [IndexName] ->
