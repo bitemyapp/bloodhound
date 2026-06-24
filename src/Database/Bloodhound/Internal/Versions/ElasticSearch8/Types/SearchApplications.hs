@@ -60,7 +60,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)
 
--- | The @{name}@ path segment of @\/_application\/{name}@. Plain opaque
+-- | The @{name}@ path segment of @\/_application\/search_application\/{name}@. Plain opaque
 -- identifier with no validation rules.
 newtype SearchApplicationName = SearchApplicationName Text
   deriving stock (Eq, Show, Ord)
@@ -218,7 +218,7 @@ searchApplicationTemplateDictionaryLens :: Lens' SearchApplicationTemplate (Mayb
 searchApplicationTemplateDictionaryLens =
   lens satDictionary (\x y -> x {satDictionary = y})
 
--- | The request body of @PUT \/_application\/{name}@. @indices@ is
+-- | The request body of @PUT \/_application\/search_application\/{name}@. @indices@ is
 -- required by Elasticsearch (the search application targets one or more
 -- indices); the analytics collection name and template are optional.
 data SearchApplication = SearchApplication
@@ -258,7 +258,7 @@ searchApplicationTemplateLens :: Lens' SearchApplication (Maybe SearchApplicatio
 searchApplicationTemplateLens =
   lens saTemplate (\x y -> x {saTemplate = y})
 
--- | Wrapper returned by @GET \/_application\/{name}@. The shape mirrors
+-- | Wrapper returned by @GET \/_application\/search_application\/{name}@. The shape mirrors
 -- 'SearchApplication' plus the path-echoed @name@ and an optional
 -- @updated_at_millis@ timestamp.
 data SearchApplicationInfo = SearchApplicationInfo
@@ -309,7 +309,7 @@ searchApplicationInfoUpdatedAtMillisLens :: Lens' SearchApplicationInfo (Maybe W
 searchApplicationInfoUpdatedAtMillisLens =
   lens saiUpdatedAtMillis (\x y -> x {saiUpdatedAtMillis = y})
 
--- | Response body of @PUT \/_application\/{name}@. Mirrors the
+-- | Response body of @PUT \/_application\/search_application\/{name}@. Mirrors the
 -- 'Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules.QueryRulesetPutResponse'
 -- shape: the server echoes @{\"result\": \"created\"}@ or
 -- @{\"result\": \"updated\"}@ depending on whether the search
@@ -358,7 +358,7 @@ searchApplicationPutOptionsCreateLens :: Lens' SearchApplicationPutOptions (Mayb
 searchApplicationPutOptionsCreateLens =
   lens sapoCreate (\x y -> x {sapoCreate = y})
 
--- | Request body of @POST \/_application\/{name}\/_search@. The body is
+-- | Request body of @POST \/_application\/search_application\/{name}\/_search@. The body is
 -- optional (an empty POST runs the search application's template with
 -- its default params); when present, it carries a single @params@
 -- object whose keys override the template's defaults for this request.
