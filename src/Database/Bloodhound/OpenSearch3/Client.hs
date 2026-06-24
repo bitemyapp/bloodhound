@@ -199,7 +199,7 @@ pitSearch indexName keepAlive search = do
   case openResp of
     Left e -> throwEsError e
     Right OpenPointInTimeResponse {..} -> do
-      let searchPIT = search {pointInTime = Just (PointInTime oos3PitId keepAlive)}
+      let searchPIT = search {pointInTime = Just (PointInTime oos3PitId (Just keepAlive))}
       hits <- pitAccumulator searchPIT []
       closeResp <- closePointInTime (ClosePointInTime [oos3PitId])
       case closeResp of
@@ -223,7 +223,7 @@ pitSearch indexName keepAlive search = do
             (Just lastSort, Just pitId') -> do
               let newSearch =
                     search'
-                      { pointInTime = Just (PointInTime pitId' keepAlive),
+                      { pointInTime = Just (PointInTime pitId' (Just keepAlive)),
                         searchAfterKey = Just lastSort
                       }
               pitAccumulator newSearch (oldHits <> newHits)

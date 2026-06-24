@@ -126,12 +126,12 @@ main = runBH' $ do
             }
       , searchHits =
           SearchHits
-            { hitsTotal = HitsTotal { value = 2 , relation = HTR_EQ }
+            { hitsTotal = Just (HitsTotal { value = 2 , relation = HTR_EQ })
             , maxScore = Just 0.18232156
             , hits =
                 [ Hit
                     { hitIndex = [qqIndexName|twitter|]
-                    , hitDocId = DocId "1"
+                    , hitDocId = Just (DocId "1")
                     , hitScore = Just 0.18232156
                     , hitSource =
                         Just
@@ -149,7 +149,7 @@ main = runBH' $ do
                     }
                 , Hit
                     { hitIndex = [qqIndexName|twitter|]
-                    , hitDocId = DocId "2"
+                    , hitDocId = Just (DocId "2")
                     , hitScore = Just 0.18232156
                     , hitSource =
                         Just

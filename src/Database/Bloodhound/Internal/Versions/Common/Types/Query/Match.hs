@@ -67,6 +67,8 @@ data MatchQuery = MatchQuery
   }
   deriving stock (Eq, Show, Generic)
 
+{-# DEPRECATED matchQueryCutoffFrequency, matchQueryCutoffFrequencyLens "cutoff_frequency is marked deprecated:true in the ES/OpenSearch spec; avoid it in new queries." #-}
+
 matchQueryFieldLens :: Lens' MatchQuery FieldName
 matchQueryFieldLens = lens matchQueryField (\x y -> x {matchQueryField = y})
 
@@ -293,6 +295,8 @@ data MultiMatchQuery = MultiMatchQuery
     multiMatchQueryLenient :: Maybe Lenient
   }
   deriving stock (Eq, Show, Generic)
+
+{-# DEPRECATED multiMatchQueryCutoffFrequency, multiMatchQueryCutoffFrequencyLens "cutoff_frequency is marked deprecated:true in the ES/OpenSearch spec; avoid it in new queries." #-}
 
 multiMatchQueryFieldsLens :: Lens' MultiMatchQuery [FieldName]
 multiMatchQueryFieldsLens = lens multiMatchQueryFields (\x y -> x {multiMatchQueryFields = y})

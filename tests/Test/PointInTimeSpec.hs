@@ -78,17 +78,17 @@ spec = do
 
   describe "PointInTime JSON" $ do
     it "encodes to the wire object {\"id\",\"keep_alive\"} with KeepAlive rendered as <n><unit>" $
-      encode (PointInTime "pit-id" (keepAliveMinutes 1))
+      encode (PointInTime "pit-id" (Just (keepAliveMinutes 1)))
         `shouldBe` "{\"id\":\"pit-id\",\"keep_alive\":\"1m\"}"
 
     it "round-trips a PointInTime through ToJSON/FromJSON" $ do
-      let pit = PointInTime "pit-id" (keepAliveMinutes 1)
+      let pit = PointInTime "pit-id" (Just (keepAliveMinutes 1))
       (decode . encode) pit `shouldBe` Just pit
 
     it "round-trips through ToJSON/FromJSON for every KeepAlive unit" $
       mapM_
         ( \ka -> do
-            let pit = PointInTime "pit-id" ka
+            let pit = PointInTime "pit-id" (Just ka)
             (decode . encode) pit `shouldBe` Just pit
         )
         [ keepAliveDays 2,
@@ -102,20 +102,20 @@ spec = do
 
     it "decodes a well-formed wire object into PointInTime" $
       decode "{\"id\":\"pit-id\",\"keep_alive\":\"1m\"}"
-        `shouldBe` Just (PointInTime "pit-id" (keepAliveMinutes 1))
+        `shouldBe` Just (PointInTime "pit-id" (Just (keepAliveMinutes 1)))
 
     it "rejects malformed keep_alive values in the wire object" $
       decode "{\"id\":\"pit-id\",\"keep_alive\":\"1x\"}"
         `shouldBe` (Nothing :: Maybe PointInTime)
 
-    it "rejects a missing keep_alive field" $
+    it "decodes a payload missing keep_alive (optional per spec) as Nothing" $
       decode "{\"id\":\"pit-id\"}"
-        `shouldBe` (Nothing :: Maybe PointInTime)
+        `shouldBe` Just (PointInTime "pit-id" Nothing)
 
     it "pointInTimeKeepAliveLens round-trips a KeepAlive" $ do
-      let pit = PointInTime "pit-id" (keepAliveMinutes 1)
-          pit' = set pointInTimeKeepAliveLens (keepAliveSeconds 30) pit
-      view pointInTimeKeepAliveLens pit' `shouldBe` keepAliveSeconds 30
+      let pit = PointInTime "pit-id" (Just (keepAliveMinutes 1))
+          pit' = set pointInTimeKeepAliveLens (Just (keepAliveSeconds 30)) pit
+      view pointInTimeKeepAliveLens pit' `shouldBe` Just (keepAliveSeconds 30)
 
   describe "openPointInTime endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
@@ -156,16 +156,16 @@ spec = do
       decode "{\"pits\":[{\"id\":\"pit-1\",\"keep_alive\":\"1m\"},{\"id\":\"pit-2\",\"keep_alive\":\"30s\"}]}"
         `shouldBe` Just
           ( ES7Types.ListPITsResponse
-              [ PointInTime "pit-1" (keepAliveMinutes 1),
-                PointInTime "pit-2" (keepAliveSeconds 30)
+              [ PointInTime "pit-1" (Just (keepAliveMinutes 1)),
+                PointInTime "pit-2" (Just (keepAliveSeconds 30))
               ]
           )
 
     it "round-trips a ListPITsResponse through ToJSON/FromJSON" $ do
       let resp =
             ES7Types.ListPITsResponse
-              [ PointInTime "pit-1" (keepAliveMinutes 1),
-                PointInTime "pit-2" (keepAliveSeconds 30)
+              [ PointInTime "pit-1" (Just (keepAliveMinutes 1)),
+                PointInTime "pit-2" (Just (keepAliveSeconds 30))
               ]
       (decode . encode) resp `shouldBe` Just resp
 

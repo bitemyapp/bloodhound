@@ -307,7 +307,7 @@ baiItemLens = lens baiItem (\x y -> x {baiItem = y})
 
 data BulkItem = BulkItem
   { biIndex :: Text,
-    biId :: Text,
+    biId :: Maybe Text,
     biStatus :: Maybe Int,
     biError :: Maybe BulkError,
     -- | The following fields are only present on successful writes.
@@ -324,7 +324,7 @@ data BulkItem = BulkItem
 biIndexLens :: Lens' BulkItem Text
 biIndexLens = lens biIndex (\x y -> x {biIndex = y})
 
-biIdLens :: Lens' BulkItem Text
+biIdLens :: Lens' BulkItem (Maybe Text)
 biIdLens = lens biId (\x y -> x {biId = y})
 
 biStatusLens :: Lens' BulkItem (Maybe Int)
@@ -394,7 +394,7 @@ instance FromJSON BulkItem where
       <$> o
         .: "_index"
       <*> o
-        .: "_id"
+        .:? "_id"
       <*> o
         .:? "status" -- allegedly present but ES example shows a case where it is missing.. so..
       <*> o

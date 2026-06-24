@@ -49,44 +49,48 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query (Query)
 
 data PointInTime = PointInTime
   { pointInTimeId :: Text,
-    pointInTimeKeepAlive :: KeepAlive
+    pointInTimeKeepAlive :: Maybe KeepAlive
   }
   deriving stock (Eq, Show)
 
 instance ToJSON PointInTime where
   toJSON PointInTime {..} =
-    object
-      [ "id" .= pointInTimeId,
-        "keep_alive" .= pointInTimeKeepAlive
-      ]
+    object $
+      ("id" .= pointInTimeId)
+        : catMaybes
+          [ ("keep_alive" .=) <$> pointInTimeKeepAlive
+          ]
 
 instance FromJSON PointInTime where
-  parseJSON (Object o) = PointInTime <$> o .: "id" <*> o .: "keep_alive"
+  parseJSON (Object o) = PointInTime <$> o .: "id" <*> o .:? "keep_alive"
   parseJSON x = typeMismatch "PointInTime" x
 
 pointInTimeIdLens :: Lens' PointInTime Text
 pointInTimeIdLens = lens pointInTimeId (\x y -> x {pointInTimeId = y})
 
-pointInTimeKeepAliveLens :: Lens' PointInTime KeepAlive
+pointInTimeKeepAliveLens :: Lens' PointInTime (Maybe KeepAlive)
 pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeepAlive = y})
 
 -- | /Point-in-time summary/ returned by the dynamic 'listAllPITs'
 -- dispatcher. Elasticsearch 7\/8 (@GET /_pit@, rendering @keep_alive@ as
 -- a @<n><unit>@ string) and OpenSearch 2\/3
 -- (@GET /_search/point_in_time/_all@, reporting @keep_alive@ as a
--- millisecond count) surface the id and the remaining @keep_alive@; the
--- latter is parsed into a 'KeepAlive', so the keep-alive field is kept
--- 'Maybe' for forward-compatibility rather than backend variation.
+-- millisecond count) surface the id and, when the server emits it, the
+-- remaining @keep_alive@; the latter is parsed into a 'KeepAlive', so
+-- the keep-alive field is 'Maybe' (the spec only requires @id@ on a
+-- 'PointInTimeReference'; @keep_alive@ is optional and may be absent).
 --
 -- Per-backend guarantees:
 --
 -- * For the ElasticSearch backends that expose a list operation
---   (7.16+, 8.x) 'pitSummaryKeepAlive' is always 'Just' — callers can
---   safely pattern-match on the 'Just' constructor without defending
---   against 'Nothing'. Elasticsearch 9 removed @GET /_pit@ (the server
---   returns @405@ with @Allow: POST,DELETE@), so the dynamic dispatcher
---   throws for ES9 rather than returning a 'PITSummary'.
--- * For OpenSearch 2 and 3 it is likewise always 'Just'.
+--   (7.16+, 8.x) 'pitSummaryKeepAlive' is 'Just' when the server
+--   reports the remaining keep-alive and 'Nothing' when it omits the
+--   field — callers must defend against 'Nothing'. Elasticsearch 9
+--   removed @GET /_pit@ (the server returns @405@ with
+--   @Allow: POST,DELETE@), so the dynamic dispatcher throws for ES9
+--   rather than returning a 'PITSummary'.
+-- * For OpenSearch 2 and 3 it is always 'Just' (the list-all-PITs
+--   response reports @keep_alive@ as a millisecond count).
 data PITSummary = PITSummary
   { pitSummaryId :: Text,
     pitSummaryKeepAlive :: Maybe KeepAlive

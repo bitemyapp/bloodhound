@@ -46,14 +46,14 @@ spec =
       indexQueryString cfg (DocId "child-2")
         `shouldBe` [("routing", Just "parent-1")]
 
-    it "ExternalGT version control emits version + version_type" $ do
+    it "ExternalGTE version control emits version + version_type" $ do
       let cfg =
             defaultIndexDocumentSettings
-              { idsVersionControl = ExternalGT (ExternalDocVersion minBound)
+              { idsVersionControl = ExternalGTE (ExternalDocVersion minBound)
               }
       normalize (indexQueryString cfg (DocId "1"))
         `shouldBe` [ ("version", Just "1"),
-                     ("version_type", Just "external_gt")
+                     ("version_type", Just "external_gte")
                    ]
 
     describe "op_type" $ do
@@ -204,14 +204,14 @@ spec =
     it "preserves backwards compatibility: legacy version + join emit only the old params" $ do
       let cfg =
             defaultIndexDocumentSettings
-              { idsVersionControl = ExternalGT (ExternalDocVersion minBound),
+              { idsVersionControl = ExternalGTE (ExternalDocVersion minBound),
                 idsJoinRelation =
                   Just (ParentDocument (FieldName "j") (RelationName "message"))
               }
       normalize (indexQueryString cfg (DocId "abc"))
         `shouldBe` [ ("routing", Just "abc"),
                      ("version", Just "1"),
-                     ("version_type", Just "external_gt")
+                     ("version_type", Just "external_gte")
                    ]
   where
     isJust (Just _) = True

@@ -533,7 +533,9 @@ instance FromJSON MultiTermVectorsResponse where
 -- rather than parsed into 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.IndexName',
 -- so that unusual system-index names that fail the
 -- 'IndexName' validator do not cause the whole response to be
--- rejected.
+-- rejected. The spec marks @_id@ as optional on this response;
+-- 'termVectorsId' therefore defaults to @'DocId' ""@ when the server
+-- omits it (rather than failing the decode or exposing a 'Maybe').
 data TermVectors = TermVectors
   { termVectorsIndex :: Text,
     termVectorsId :: DocId,
@@ -548,7 +550,7 @@ instance FromJSON TermVectors where
   parseJSON =
     withObject "TermVectors" $ \o -> do
       termVectorsIndex <- o .: "_index"
-      termVectorsId <- o .: "_id"
+      termVectorsId <- o .:? "_id" .!= DocId ""
       termVectorsVersion <- o .:? "_version"
       termVectorsFound <- o .:? "found" .!= False
       termVectorsTook <- o .:? "took"

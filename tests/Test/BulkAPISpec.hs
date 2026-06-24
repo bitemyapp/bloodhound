@@ -102,7 +102,7 @@ spec =
           expectedMinimal =
             BulkItem
               { biIndex = "test-idx",
-                biId = "1",
+                biId = Just "1",
                 biStatus = Just 404,
                 biError =
                   Just $
@@ -121,7 +121,7 @@ spec =
           expectedFull =
             BulkItem
               { biIndex = "test-idx",
-                biId = "1",
+                biId = Just "1",
                 biStatus = Just 201,
                 biError = Nothing,
                 biSeqNo = Just 0,
@@ -211,7 +211,7 @@ spec =
           `shouldBe` Just
             BulkItem
               { biIndex = "test-idx",
-                biId = "1",
+                biId = Just "1",
                 biStatus = Just 200,
                 biError = Nothing,
                 biSeqNo = Nothing,
@@ -347,7 +347,7 @@ spec =
         let search = mkSearch (Just query) Nothing
         sr <- performBHRequest $ searchByIndex @Value testIndex search
         liftIO $
-          hitsTotal (searchHits sr) `shouldBe` HitsTotal 6 HTR_EQ
+          hitsTotal (searchHits sr) `shouldBe` Just (HitsTotal 6 HTR_EQ)
         let nameList :: [Text]
             nameList =
               hits (searchHits sr)

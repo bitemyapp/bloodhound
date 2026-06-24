@@ -121,11 +121,11 @@ listAllPITs backend =
     SOpenSearch3 -> summarizeOS3 <$> (unsafePerformBH @'OpenSearch3 ClientOS3.listAllPITs)
 
 -- | Collapse an ElasticSearch 'PointInTime' (id + keep_alive) into the
--- backend-agnostic 'PITSummary'. The keep-alive is always 'Just' on the
--- ES wire format.
+-- backend-agnostic 'PITSummary'. The keep-alive passes through as the
+-- 'Maybe' the ES wire format carries (absent when the server omits it).
 summarizeES :: [PointInTime] -> [PITSummary]
 summarizeES pits =
-  [PITSummary (pointInTimeId p) (Just (pointInTimeKeepAlive p)) | p <- pits]
+  [PITSummary (pointInTimeId p) (pointInTimeKeepAlive p) | p <- pits]
 
 -- | Collapse an OpenSearch 2 'PITInfo' into the backend-agnostic
 -- 'PITSummary'. The OS list-all-PITs response surfaces @keep_alive@ (as a

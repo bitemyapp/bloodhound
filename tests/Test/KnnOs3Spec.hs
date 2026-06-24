@@ -236,7 +236,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
               clause = mkOpenSearchKnnQuery vectorField queryVector 3
           searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
           let topHit = headMay $ hits $ searchHits searchResult
-          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (Just (DocId "a"))
 
       it "supports optional filter and boost fields" $
         withTestEnv $ do
@@ -249,7 +249,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
                   }
           searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
           let topHit = headMay $ hits $ searchHits searchResult
-          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (Just (DocId "a"))
 
       it "radial search by max_distance returns the nearest neighbour" $
         withTestEnv $ do
@@ -258,7 +258,7 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
               clause = mkOpenSearchKnnQueryByMaxDistance vectorField queryVector 2.0
           searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
           let topHit = headMay $ hits $ searchHits searchResult
-          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (Just (DocId "a"))
 
       it "radial search by min_score returns the nearest neighbour" $
         withTestEnv $ do
@@ -267,4 +267,4 @@ spec = describe "k-NN Search API - OpenSearch 3" $ do
               clause = mkOpenSearchKnnQueryByMinScore vectorField queryVector 0.5
           searchResult <- knnSearch osKnnTestIndex clause search :: BH IO (SearchResult KnnDoc)
           let topHit = headMay $ hits $ searchHits searchResult
-          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+          liftIO $ (hitDocId <$> topHit) `shouldBe` Just (Just (DocId "a"))

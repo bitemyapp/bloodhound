@@ -1555,7 +1555,7 @@ hitsTotalRelationLens :: Lens' HitsTotal HitsTotalRelation
 hitsTotalRelationLens = lens relation (\x y -> x {relation = y})
 
 data SearchHits a = SearchHits
-  { hitsTotal :: HitsTotal,
+  { hitsTotal :: Maybe HitsTotal,
     maxScore :: Score,
     hits :: [Hit a]
   }
@@ -1564,8 +1564,8 @@ data SearchHits a = SearchHits
 instance (FromJSON a) => FromJSON (SearchHits a) where
   parseJSON (Object v) =
     SearchHits
-      <$> v .: "total"
-      <*> v .: "max_score"
+      <$> v .:? "total"
+      <*> v .:? "max_score"
       <*> v .: "hits"
   parseJSON _ = empty
 
@@ -1574,10 +1574,10 @@ instance Semigroup (SearchHits a) where
     SearchHits (ta <> tb) (max ma mb) (ha <> hb)
 
 instance Monoid (SearchHits a) where
-  mempty = SearchHits (HitsTotal 0 HTR_EQ) Nothing mempty
+  mempty = SearchHits Nothing Nothing mempty
   mappend = (<>)
 
-searchHitsHitsTotalLens :: Lens' (SearchHits a) HitsTotal
+searchHitsHitsTotalLens :: Lens' (SearchHits a) (Maybe HitsTotal)
 searchHitsHitsTotalLens = lens hitsTotal (\x y -> x {hitsTotal = y})
 
 searchHitsMaxScoreLens :: Lens' (SearchHits a) Score
@@ -1627,7 +1627,7 @@ type SearchAfterKey = [Aeson.Value]
 
 data Hit a = Hit
   { hitIndex :: IndexName,
-    hitDocId :: DocId,
+    hitDocId :: Maybe DocId,
     hitScore :: Score,
     hitSource :: Maybe a,
     hitSort :: Maybe SearchAfterKey,
@@ -1641,8 +1641,8 @@ instance (FromJSON a) => FromJSON (Hit a) where
   parseJSON (Object v) =
     Hit
       <$> v .: "_index"
-      <*> v .: "_id"
-      <*> v .: "_score"
+      <*> v .:? "_id"
+      <*> v .:? "_score"
       <*> v .:? "_source"
       <*> v .:? "sort"
       <*> v .:? "fields"
@@ -1653,7 +1653,7 @@ instance (FromJSON a) => FromJSON (Hit a) where
 hitIndexLens :: Lens' (Hit a) IndexName
 hitIndexLens = lens hitIndex (\x y -> x {hitIndex = y})
 
-hitDocIdLens :: Lens' (Hit a) DocId
+hitDocIdLens :: Lens' (Hit a) (Maybe DocId)
 hitDocIdLens = lens hitDocId (\x y -> x {hitDocId = y})
 
 hitScoreLens :: Lens' (Hit a) Score

@@ -84,10 +84,6 @@ spec = do
         let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeInternal}
         getDocumentOptionsParams opts
           `shouldBe` [("version_type", Just "internal")]
-      it "renders external_gt" $ do
-        let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeExternalGT}
-        getDocumentOptionsParams opts
-          `shouldBe` [("version_type", Just "external_gt")]
       it "renders external_gte" $ do
         let opts = defaultGetDocumentOptions {gdoVersionType = Just VersionTypeExternalGTE}
         getDocumentOptionsParams opts
@@ -173,10 +169,6 @@ spec = do
         let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeInternal}
         getDocumentSourceOptionsParams opts
           `shouldBe` [("version_type", Just "internal")]
-      it "renders external_gt" $ do
-        let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeExternalGT}
-        getDocumentSourceOptionsParams opts
-          `shouldBe` [("version_type", Just "external_gt")]
       it "renders external_gte" $ do
         let opts = defaultGetDocumentSourceOptions {gdsoVersionType = Just VersionTypeExternalGTE}
         getDocumentSourceOptionsParams opts
@@ -256,10 +248,6 @@ spec = do
         let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternal}
         deleteDocumentOptionsParams opts
           `shouldBe` [("version_type", Just "external")]
-      it "renders external_gt" $ do
-        let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternalGT}
-        deleteDocumentOptionsParams opts
-          `shouldBe` [("version_type", Just "external_gt")]
       it "renders external_gte" $ do
         let opts = defaultDeleteDocumentOptions {ddoVersionType = Just VersionTypeExternalGTE}
         deleteDocumentOptionsParams opts
@@ -432,10 +420,6 @@ spec = do
         let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeInternal}
         documentSourceExistsParams opts
           `shouldBe` [("version_type", Just "internal")]
-      it "renders external_gt" $ do
-        let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeExternalGT}
-        documentSourceExistsParams opts
-          `shouldBe` [("version_type", Just "external_gt")]
       it "renders external_gte" $ do
         let opts = defaultDocumentSourceExistsOptions {dseoVersionType = Just VersionTypeExternalGTE}
         documentSourceExistsParams opts

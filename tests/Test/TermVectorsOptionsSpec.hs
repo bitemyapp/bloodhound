@@ -59,9 +59,6 @@ spec =
       it "external renders as version_type=external" $ do
         let opts = defaultTermVectorsOptions {tvoVersionType = Just VersionTypeExternal}
         termVectorsOptionsParams opts `shouldBe` [("version_type", Just "external")]
-      it "external_gt renders as version_type=external_gt" $ do
-        let opts = defaultTermVectorsOptions {tvoVersionType = Just VersionTypeExternalGT}
-        termVectorsOptionsParams opts `shouldBe` [("version_type", Just "external_gt")]
       it "external_gte renders as version_type=external_gte" $ do
         let opts = defaultTermVectorsOptions {tvoVersionType = Just VersionTypeExternalGTE}
         termVectorsOptionsParams opts `shouldBe` [("version_type", Just "external_gte")]

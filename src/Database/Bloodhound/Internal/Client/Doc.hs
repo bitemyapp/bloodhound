@@ -65,20 +65,12 @@ data VersionControl
     -- a search result.
     InternalVersion DocVersion
   | -- | Use your own version numbering. Only index
-    -- the document if the version is strictly higher
-    -- OR the document doesn't exist. The given
-    -- version will be used as the new version number
-    -- for the stored document. N.B. All updates must
-    -- increment this number, meaning there is some
-    -- global, external ordering of updates.
-    ExternalGT ExternalDocVersion
-  | -- | Use your own version numbering. Only index
     -- the document if the version is equal or higher
     -- than the stored version. Will succeed if there
     -- is no existing document. The given version will
-    -- be used as the new version number for the
-    -- stored document. Use with care, as this could
-    -- result in data loss.
+    -- be used as the new version number
+    -- for the stored document. Use with care, as this
+    -- could result in data loss.
     ExternalGTE ExternalDocVersion
   | -- | The document will always be indexed and the
     -- given version will be the new version. This is

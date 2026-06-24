@@ -126,8 +126,11 @@ data ClusterHealthStatus
 instance FromJSON ClusterHealthStatus where
   parseJSON = withText "ClusterHealthStatus" $ \case
     "green" -> pure ClusterHealthGreen
+    "GREEN" -> pure ClusterHealthGreen
     "yellow" -> pure ClusterHealthYellow
+    "YELLOW" -> pure ClusterHealthYellow
     "red" -> pure ClusterHealthRed
+    "RED" -> pure ClusterHealthRed
     _ -> fail "Invalid cluster health status"
 
 instance ToJSON ClusterHealthStatus where

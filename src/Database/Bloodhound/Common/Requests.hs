@@ -3341,7 +3341,6 @@ versionCtlParams cfg =
   case idsVersionControl cfg of
     NoVersionControl -> []
     InternalVersion v -> versionParams v "internal"
-    ExternalGT (ExternalDocVersion v) -> versionParams v "external_gt"
     ExternalGTE (ExternalDocVersion v) -> versionParams v "external_gte"
     ForceVersion (ExternalDocVersion v) -> versionParams v "force"
   where

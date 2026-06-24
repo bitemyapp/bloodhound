@@ -230,9 +230,70 @@ spec = do
     it "open" $ roundTrip ExpandWildcardsOpen (String "open")
     it "closed" $ roundTrip ExpandWildcardsClosed (String "closed")
     it "hidden" $ roundTrip ExpandWildcardsHidden (String "hidden")
-    it "aliases" $ roundTrip ExpandWildcardsAliases (String "aliases")
-    it "foreign" $ roundTrip ExpandWildcardsForeign (String "foreign")
     it "none" $ roundTrip ExpandWildcardsNone (String "none")
+
+  -- bloodhound-41e: enum boundaries. 'VersionType' dropped the
+  -- spec-absent @external_gt@; 'ExpandWildcards' dropped the
+  -- OS-spec-absent @aliases@/@foreign@. Pin both the surviving wire
+  -- strings and the rejection of the removed values so a regression is
+  -- caught.
+  describe "VersionType wire shape (41e)" $ do
+    let roundTrip v expected = do
+          toJSON v `shouldBe` expected
+          parseEither parseJSON expected `shouldBe` Right v
+    it "internal" $ roundTrip VersionTypeInternal (String "internal")
+    it "external" $ roundTrip VersionTypeExternal (String "external")
+    it "external_gte" $ roundTrip VersionTypeExternalGTE (String "external_gte")
+    it "rejects the removed external_gt" $
+      (decode "\"external_gt\"" :: Maybe VersionType) `shouldBe` Nothing
+
+  describe "ExpandWildcards rejects the removed aliases/foreign (41e)" $ do
+    it "rejects aliases" $
+      (decode "\"aliases\"" :: Maybe ExpandWildcards) `shouldBe` Nothing
+    it "rejects foreign" $
+      (decode "\"foreign\"" :: Maybe ExpandWildcards) `shouldBe` Nothing
+
+  -- bloodhound-41e: response-shape requiredness relaxed to match the
+  -- spec — HitsMetadata required=[hits], Hit required=[_index], bulk
+  -- ResponseItem._id nullable, PointInTimeReference required=[id].
+  -- Pin the decode side so a regression to strict .: is caught.
+  describe "Response-shape optional fields (41e)" $ do
+    it "SearchHits decodes without 'total' (track_total_hits:false) as hitsTotal=Nothing" $
+      (hitsTotal <$> (decode "{\"hits\":[]}" :: Maybe (SearchHits Value)))
+        `shouldBe` (Just Nothing :: Maybe (Maybe HitsTotal))
+
+    it "SearchHits decodes without 'max_score' as maxScore=Nothing" $
+      (maxScore <$> (decode "{\"hits\":[]}" :: Maybe (SearchHits Value)))
+        `shouldBe` (Just Nothing :: Maybe (Maybe Double))
+
+    it "Hit decodes with only _index (spec-required); _id/_score absent -> Nothing" $ do
+      let h = decode "{\"_index\":\"twitter\"}" :: Maybe (Hit Value)
+      (unIndexName . hitIndex <$> h, hitDocId <$> h, hitScore <$> h)
+        `shouldBe` (Just "twitter", Just Nothing, Just Nothing)
+
+    it "BulkItem decodes _id=null as Nothing (nullable per spec)" $
+      (biId <$> (decode "{\"_index\":\"i\",\"_id\":null}" :: Maybe BulkItem))
+        `shouldBe` (Just Nothing :: Maybe (Maybe Text))
+
+    it "BulkItem decodes a missing _id as Nothing" $
+      (biId <$> (decode "{\"_index\":\"i\"}" :: Maybe BulkItem))
+        `shouldBe` (Just Nothing :: Maybe (Maybe Text))
+
+    it "TermVectors defaults a missing _id to empty DocId" $
+      (termVectorsId <$> (decode "{\"_index\":\"i\"}" :: Maybe TermVectors))
+        `shouldBe` Just (DocId "")
+
+  describe "ClusterHealthStatus accepts both casings (41e)" $ do
+    it "decodes uppercase GREEN/YELLOW/RED" $ do
+      decode "\"GREEN\"" `shouldBe` (Just ClusterHealthGreen :: Maybe ClusterHealthStatus)
+      decode "\"YELLOW\"" `shouldBe` (Just ClusterHealthYellow :: Maybe ClusterHealthStatus)
+      decode "\"RED\"" `shouldBe` (Just ClusterHealthRed :: Maybe ClusterHealthStatus)
+    it "still decodes lowercase green/yellow/red" $ do
+      decode "\"green\"" `shouldBe` (Just ClusterHealthGreen :: Maybe ClusterHealthStatus)
+      decode "\"yellow\"" `shouldBe` (Just ClusterHealthYellow :: Maybe ClusterHealthStatus)
+      decode "\"red\"" `shouldBe` (Just ClusterHealthRed :: Maybe ClusterHealthStatus)
+    it "rejects an unknown status" $
+      (decode "\"purple\"" :: Maybe ClusterHealthStatus) `shouldBe` Nothing
 
   -- Golden encode tests for 'SortMode' (the @mode@ option on the
   -- search sort DSL). The 'SortMode' type is encode-only (no

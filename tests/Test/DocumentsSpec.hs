@@ -33,27 +33,32 @@ spec =
 
     it "can use optimistic concurrency control" $
       withTestEnv $ do
-        let ev = ExternalDocVersion minBound
-        let cfg = defaultIndexDocumentSettings {idsVersionControl = ExternalGT ev}
+        -- ExternalGTE only conflicts when the supplied version is
+        -- strictly lower than the stored one (@external_gt@, which
+        -- conflicted on equality, was removed in bloodhound-41e), so
+        -- seed the doc with a higher version then re-index a stale
+        -- (lower) one to trigger the 409.
+        let cfg = defaultIndexDocumentSettings {idsVersionControl = ExternalGTE (ExternalDocVersion (succ minBound))}
+        let cfgStale = defaultIndexDocumentSettings {idsVersionControl = ExternalGTE (ExternalDocVersion minBound)}
         resetIndex
         (res, _) <- insertData' cfg
         liftIO $ isCreated res `shouldBe` True
-        insertedConflict <- tryEsError $ insertData' cfg
+        insertedConflict <- tryEsError $ insertData' cfgStale
         case insertedConflict of
           Right (res', _) -> liftIO $ isVersionConflict res' `shouldBe` True
           Left e -> liftIO $ errorStatus e `shouldBe` Just 409
 
     it "can use predicates on the response" $
       withTestEnv $ do
-        let ev = ExternalDocVersion minBound
-        let cfg = defaultIndexDocumentSettings {idsVersionControl = ExternalGT ev}
+        let cfg = defaultIndexDocumentSettings {idsVersionControl = ExternalGTE (ExternalDocVersion (succ minBound))}
+        let cfgStale = defaultIndexDocumentSettings {idsVersionControl = ExternalGTE (ExternalDocVersion minBound)}
         resetIndex
         (res, _) <- insertData' cfg
         liftIO $ isCreated res `shouldBe` True
         liftIO $ isSuccess res `shouldBe` True
         liftIO $ isVersionConflict res `shouldBe` False
 
-        res' <- insertData'' cfg
+        res' <- insertData'' cfgStale
         liftIO $ isCreated res' `shouldBe` False
         liftIO $ isSuccess res' `shouldBe` False
         liftIO $ isVersionConflict res' `shouldBe` True
@@ -75,7 +80,8 @@ spec =
         let search = mkSearch (Just query) Nothing
 
         response <- performBHRequest $ searchByIndex @Value testIndex search
-        liftIO $ hitsTotal (searchHits response) `shouldBe` HitsTotal 1 HTR_EQ
+        liftIO $
+          hitsTotal (searchHits response) `shouldBe` Just (HitsTotal 1 HTR_EQ)
 
     it "updates documents by query" $ withTestEnv $ do
       _ <- insertData
@@ -134,7 +140,7 @@ spec =
             Left e ->
               liftIO $ expectationFailure ("Search failed after refresh=wait_for: " <> show e)
             Right sr ->
-              liftIO $ hitsTotal (searchHits sr) `shouldBe` HitsTotal 1 HTR_EQ
+              liftIO $ hitsTotal (searchHits sr) `shouldBe` Just (HitsTotal 1 HTR_EQ)
 
       it "wait_for_active_shards=all succeeds on a single-shard index" $
         withTestEnv $ do
@@ -445,7 +451,7 @@ spec =
             Left e ->
               liftIO $ expectationFailure ("search after deleteByQueryWith failed: " <> show e)
             Right sr ->
-              liftIO $ hitsTotal (searchHits sr) `shouldBe` HitsTotal 1 HTR_EQ
+              liftIO $ hitsTotal (searchHits sr) `shouldBe` Just (HitsTotal 1 HTR_EQ)
 
       it "updateByQueryWith defaultByQueryOptions succeeds (equivalent to updateByQuery)" $
         withTestEnv $ do
@@ -521,7 +527,7 @@ spec =
           _ <- performBHRequest $ refreshIndex idx
           let search = mkSearch (Just query) Nothing
           searchResult <- assertRight =<< tryPerformBHRequest (searchByIndex @Tweet idx search)
-          liftIO $ hitsTotal (searchHits searchResult) `shouldBe` HitsTotal 0 HTR_EQ
+          liftIO $ hitsTotal (searchHits searchResult) `shouldBe` Just (HitsTotal 0 HTR_EQ)
 
     describe "UpdateBody (updateDocumentWith)" $ do
       it "UpdateDoc with doc_as_upsert=true creates a missing document" $

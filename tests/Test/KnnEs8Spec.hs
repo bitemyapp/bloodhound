@@ -133,7 +133,7 @@ spec = describe "k-NN Search API - Elasticsearch 8" $ do
             Left e -> liftIO $ expectationFailure $ "knnSearch failed: " <> show e
             Right searchResult -> do
               let topHit = headMay $ hits $ searchHits searchResult
-              liftIO $ (hitDocId <$> topHit) `shouldBe` Just (DocId "a")
+              liftIO $ (hitDocId <$> topHit) `shouldBe` Just (Just (DocId "a"))
 
       it "supports optional filter and similarity fields" $
         withTestEnv $ do

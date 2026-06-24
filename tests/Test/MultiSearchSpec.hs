@@ -174,7 +174,7 @@ spec = do
             liftIO $ responses `shouldSatisfy` all (either (const False) (const True))
             liftIO $ length responses `shouldBe` 2
             let firstResult = head (rights responses)
-            let hitsCount = value . hitsTotal . searchHits $ firstResult
+            let hitsCount = maybe 0 value (hitsTotal (searchHits firstResult))
             liftIO $ hitsCount `shouldSatisfy` (> 0)
 
     it "handles searches on different indices" $
