@@ -148,7 +148,7 @@ import Prelude hiding (filter, head)
 -- PIT will expire on its own once the @keep_alive@ elapses.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend OpenSearch2 m) =>
@@ -200,7 +200,7 @@ pitSearch indexName keepAlive search = do
 -- (no optional URI parameters).
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   IndexName ->
@@ -215,7 +215,7 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTim
 -- for which parameters are emitted.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   IndexName ->
@@ -228,7 +228,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   ClosePointInTime ->
@@ -241,7 +241,7 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- not surface @keep_alive@ in the list response.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   m [PITInfo]
@@ -597,7 +597,7 @@ clearNeuralCache indexName = clearNeuralCaches [indexName]
 -- scheduled.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndices ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->
@@ -624,7 +624,7 @@ warmupKnnIndex indexName = warmupKnnIndices [indexName]
 -- 3.7.0) on success.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCaches ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->

@@ -141,7 +141,7 @@ import Prelude hiding (filter, head)
 -- allow_partial_pit_creation).
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   IndexName ->
   KeepAlive ->
@@ -160,7 +160,7 @@ openPointInTime indexName keepAlive =
 -- to reproduce the wire shape of 'openPointInTime'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   IndexName ->
   KeepAlive ->
@@ -177,7 +177,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   ClosePointInTime ->
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
@@ -190,7 +190,7 @@ closePointInTime q = do
 -- surface @keep_alive@ in the list response.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
@@ -732,7 +732,7 @@ clearNeuralCache indexNames =
 -- load is scheduled, not when it completes.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndex ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -758,7 +758,7 @@ warmupKnnIndex indexNames =
 -- segment and the server will respond with an error.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCache ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult

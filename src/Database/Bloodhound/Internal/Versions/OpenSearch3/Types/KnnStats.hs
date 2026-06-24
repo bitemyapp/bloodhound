@@ -22,7 +22,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- @
 --
 -- The @GET /_plugins/_knn/stats@ endpoint
--- (<https://docs.opensearch.org/docs/latest/vector-search/api/knn/#stats>)
+-- (<https://docs.opensearch.org/latest/vector-search/api/knn/#stats>)
 -- returns both cluster-level statistics (a single value for the entire
 -- cluster, e.g. @total_load_time@, @hit_count@, @circuit_breaker_triggered@)
 -- and node-level statistics (a single value per node, nested under the

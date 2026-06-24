@@ -163,7 +163,7 @@ import Prelude hiding (filter, head)
 -- allow_partial_pit_creation).
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   IndexName ->
   KeepAlive ->
@@ -182,7 +182,7 @@ openPointInTime indexName keepAlive =
 -- to reproduce the wire shape of 'openPointInTime'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   IndexName ->
   KeepAlive ->
@@ -199,7 +199,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   ClosePointInTime ->
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
@@ -212,7 +212,7 @@ closePointInTime q = do
 -- surface @keep_alive@ in the list response.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
@@ -384,7 +384,7 @@ clearNeuralCache indexNames =
 -- value.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#stats>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#stats>.
 getKnnStats ::
   Maybe KnnNodeId ->
   Maybe KnnStatName ->
@@ -418,7 +418,7 @@ getKnnStats mNodeId mStatName =
 -- observe progress.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndex ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -444,7 +444,7 @@ warmupKnnIndex indexNames =
 -- segment and the server will respond with an error.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCache ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -462,7 +462,7 @@ clearKnnCache indexNames =
 -- bare object (no envelope), decoded into 'KnnModel'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#get-a-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#get-a-model>.
 getKnnModel ::
   ModelId ->
   BHRequest StatusDependant (ParsedEsResponse KnnModel)
@@ -484,7 +484,7 @@ getKnnModel modelId =
 -- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
 trainKnnModel ::
   ModelId ->
   KnnTrainingRequest ->
@@ -499,7 +499,7 @@ trainKnnModel = trainKnnModelWith Nothing
 -- otherwise OpenSearch rejects the request.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
 trainKnnModelWith ::
   Maybe KnnNodeId ->
   ModelId ->
@@ -525,7 +525,7 @@ trainKnnModelWith mNodeId modelId req =
 -- Commons 'deleteModel' precedent.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#delete-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#delete-a-model>.
 deleteKnnModel ::
   ModelId ->
   BHRequest StatusDependant (ParsedEsResponse KnnDeleteModelResponse)
@@ -560,7 +560,7 @@ deleteKnnModel modelId =
 -- 'ParsedEsResponse'.
 --
 -- For more information see
--- <https://docs.opensearch.org/docs/latest/vector-search/api/knn/#search-for-a-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#search-for-a-model>.
 searchKnnModels ::
   Search ->
   BHRequest StatusDependant (SearchResult KnnModel)
@@ -610,7 +610,7 @@ getMLStats mNodeId mStatName =
 -- (which 'Search.toJSON' renders at the @query@ slot) and POSTs to @\/_search@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/search/>.
+-- <https://docs.opensearch.org/latest/query-dsl/specialized/k-nn/index/>.
 knnSearch ::
   (FromJSON a) =>
   IndexName ->

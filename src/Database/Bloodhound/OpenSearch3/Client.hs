@@ -177,7 +177,7 @@ import Prelude hiding (filter, head)
 -- PIT will expire on its own once the @keep_alive@ elapses.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
@@ -229,7 +229,7 @@ pitSearch indexName keepAlive search = do
 -- (no optional URI parameters).
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -244,7 +244,7 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTim
 -- for which parameters are emitted.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -257,7 +257,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ClosePointInTime ->
@@ -270,7 +270,7 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- not surface @keep_alive@ in the list response.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m [PITInfo]
@@ -403,7 +403,7 @@ clearNeuralCache indexName = clearNeuralCaches [indexName]
 -- 'knnStatsEntries'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#stats>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#stats>.
 getKnnStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe KnnNodeId ->
@@ -422,7 +422,7 @@ getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId 
 -- scheduled; poll 'getKnnStats' to observe progress.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#warmup>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndices ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -450,7 +450,7 @@ warmupKnnIndex indexName = warmupKnnIndices [indexName]
 -- in 'getKnnStats'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#clear-cache>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCaches ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -473,7 +473,7 @@ clearKnnCache indexName = clearKnnCaches [indexName]
 -- excluded it via @?filter_path@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#get-a-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#get-a-model>.
 getKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -492,7 +492,7 @@ getKnnModel modelId = performBHRequest $ Requests.getKnnModel modelId
 -- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
 trainKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -508,7 +508,7 @@ trainKnnModel = trainKnnModelWith Nothing
 -- otherwise OpenSearch rejects the request.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
 trainKnnModelWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe KnnNodeId ->
@@ -528,7 +528,7 @@ trainKnnModelWith mNodeId modelId req =
 -- 'deleteModel' precedent.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/knn/api/#delete-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#delete-a-model>.
 deleteKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -547,7 +547,7 @@ deleteKnnModel modelId = performBHRequest $ Requests.deleteKnnModel modelId
 -- request-level details.
 --
 -- For more information see
--- <https://docs.opensearch.org/docs/latest/vector-search/api/knn/#search-for-a-model>.
+-- <https://docs.opensearch.org/latest/vector-search/api/knn/#search-for-a-model>.
 searchKnnModels ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Search ->
@@ -739,7 +739,7 @@ searchAgents = performBHRequest . Requests.searchAgents
 -- OpenSearch kNN uses the standard @POST \/{index}\/_search@ body with a knn
 -- clause nested inside @query@ (different shape from ES8+ which uses a
 -- top-level knn array). See 'OpenSearchKnnQuery' for the body shape and
--- <https://docs.opensearch.org/latest/search-plugins/knn/search/> for the spec.
+-- <https://docs.opensearch.org/latest/query-dsl/specialized/k-nn/index/> for the spec.
 knnSearch ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   IndexName ->

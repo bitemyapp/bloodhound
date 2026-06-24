@@ -17,7 +17,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Knn (OpenSearchKnnEngi
 -- $schema
 --
 -- The k-NN plugin Get Model API
--- (<https://docs.opensearch.org/latest/search-plugins/knn/api/#get-a-model>,
+-- (<https://docs.opensearch.org/latest/vector-search/api/knn/#get-a-model>,
 -- @GET /_plugins/_knn/models/{model_id}@) returns a bare object describing a
 -- trained model. Some native library index configurations (notably FAISS IVF
 -- and HNSW with PQ) require a training step before indexing can begin; the
@@ -121,7 +121,7 @@ instance ToJSON KnnModel where
 -- that case.
 --
 -- /Note on the public docs:/ the k-NN API docs page
--- (<https://docs.opensearch.org/docs/latest/vector-search/api/knn/#delete-a-model>)
+-- (<https://docs.opensearch.org/latest/vector-search/api/knn/#delete-a-model>)
 -- shows the response as @{"model_id": ..., "acknowledged": true}@, which is
 -- incorrect. The authoritative shape is the one emitted by the plugin's
 -- @DeleteModelResponse@ serializer
