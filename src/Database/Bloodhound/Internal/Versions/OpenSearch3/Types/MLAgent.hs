@@ -18,6 +18,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
     AgentTotalRelation (..),
     AgentHit (..),
     AgentSearchResponse (..),
+    emptyAgentSearchResponse,
   )
 where
 
@@ -486,3 +487,32 @@ instance ToJSON AgentSearchResponse where
               "hits" .= agentSearchResponseHits
             ]
       ]
+
+-- | An 'AgentSearchResponse' with zero hits and neutral metadata, used
+-- as the synthetic result when the @.plugins-ml-agent@ system index
+-- does not yet exist (OpenSearch returns HTTP 404
+-- @index_not_found_exception@ in that case rather than an empty search
+-- result). 'Database.Bloodhound.OpenSearch3.Requests.searchAgents'
+-- substitutes this for such 404 responses so callers see a uniform
+-- @Right emptyResult@ regardless of whether any agent has ever been
+-- registered.
+emptyAgentSearchResponse :: AgentSearchResponse
+emptyAgentSearchResponse =
+  AgentSearchResponse
+    { agentSearchResponseTook = 0,
+      agentSearchResponseTimedOut = False,
+      agentSearchResponseShards =
+        AgentShards
+          { agentShardsTotal = 0,
+            agentShardsSuccessful = 0,
+            agentShardsSkipped = 0,
+            agentShardsFailed = 0
+          },
+      agentSearchResponseTotal =
+        AgentTotal
+          { agentTotalValue = 0,
+            agentTotalRelation = AgentTotalRelationEq
+          },
+      agentSearchResponseMaxScore = Nothing,
+      agentSearchResponseHits = []
+    }

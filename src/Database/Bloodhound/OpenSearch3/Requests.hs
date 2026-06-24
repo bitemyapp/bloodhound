@@ -151,6 +151,7 @@ import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
 import Database.Bloodhound.OpenSearch3.Types
+import Network.HTTP.Client (responseBody)
 import Prelude hiding (filter, head)
 
 -- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
@@ -1001,16 +1002,31 @@ deleteAgent agentId =
 -- 'Value'. Returns the full 'AgentSearchResponse' envelope; note
 -- that the @agent_id@ surfaces as each hit's @_id@, not as a field
 -- inside @_source@.
+--
+-- /Empty-cluster handling:/ when no agent has ever been registered
+-- the @.plugins-ml-agent@ system index does not exist, and OpenSearch
+-- responds with HTTP 404 @index_not_found_exception@ instead of an
+-- empty search result. This wrapper detects that 404 and substitutes
+-- 'emptyAgentSearchResponse', so callers see a uniform @Right empty@
+-- regardless of whether any agent has been registered.
 -- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
 searchAgents ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse AgentSearchResponse)
-searchAgents mQuery =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint body
+searchAgents mQuery = withBHResponseParsedEsResponse innerReq
   where
+    innerReq = baseInner {bhRequestParser = innerParser}
+    baseInner = post @StatusDependant @AgentSearchResponse endpoint body
     endpoint = mkEndpoint ["_plugins", "_ml", "agents", "_search"]
     body = encode (maybe (object []) id mQuery)
+    innerParser resp
+      | isAgentsIndexMissing404 resp = Right (Right emptyAgentSearchResponse)
+      | otherwise = bhRequestParser baseInner resp
+    isAgentsIndexMissing404 resp =
+      statusCodeIs (404, 404) resp
+        && case eitherDecode (responseBody (getResponse resp)) of
+          Right es -> "no such index" `T.isInfixOf` errorMessage (es :: EsError)
+          Left _ -> False
 
 -- | 'predict' invokes a deployed or registered model. The path carries an
 -- @algorithm_name@ (e.g. @kmeans@, @text_embedding@, @remote@) and a
