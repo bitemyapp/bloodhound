@@ -119,12 +119,12 @@ instance FromJSON ClosePointInTimeResponse where
 closePointInTimesLens :: Lens' ClosePointInTimeResponse [ClosePointInTimeResult]
 closePointInTimesLens = lens closePITs (\x y -> x {closePITs = y})
 
--- | Element type for the @GET /_search/point_in_time@ list-all-PITs
+-- | Element type for the @GET /_search/point_in_time/_all@ list-all-PITs
 -- response. The wire shape (@{\"pit_id\",\"_shards\",\"creation_time\"}@)
 -- matches 'OpenPointInTimeResponse', so 'PITInfo' is just an alias.
 type PITInfo = OpenPointInTimeResponse
 
--- | Envelope of the @GET /_search/point_in_time@ response
+-- | Envelope of the @GET /_search/point_in_time/_all@ response
 -- (@{\"pits\":[...] }@). OpenSearch does not surface @keep_alive@ in the
 -- list-all-PITs response, so each 'PITInfo' carries only the pit id
 -- (plus @_shards@ and @creation_time@).

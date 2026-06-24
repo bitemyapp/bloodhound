@@ -265,7 +265,7 @@ closePointInTime ::
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
 
 -- | 'listAllPITs' returns every currently-open point in time on the
--- cluster via @GET /_search/point_in_time@. Each 'PITInfo' carries the
+-- cluster via @GET /_search/point_in_time/_all@. Each 'PITInfo' carries the
 -- pit id, the @_shards@ summary and the @creation_time@; OpenSearch does
 -- not surface @keep_alive@ in the list response.
 --

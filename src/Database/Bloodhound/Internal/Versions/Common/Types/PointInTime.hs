@@ -72,7 +72,7 @@ pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeep
 
 -- | /Point-in-time summary/ returned by the dynamic 'listAllPITs'
 -- dispatcher. ES's @GET /_pit@ surfaces both the id and the configured
--- @keep_alive@; OpenSearch's @GET /_search/point_in_time@ surfaces only
+-- @keep_alive@; OpenSearch's @GET /_search/point_in_time/_all@ surfaces only
 -- the pit id (plus @_shards@ and @creation_time@, dropped here), so the
 -- keep-alive field is 'Maybe'.
 --

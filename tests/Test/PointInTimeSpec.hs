@@ -139,16 +139,16 @@ spec = do
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_pit"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "OS2 emits GET /_search/point_in_time with no query params" $ do
+    it "OS2 emits GET /_search/point_in_time/_all with no query params" $ do
       let req = OS2Requests.listAllPITs
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_search", "point_in_time"]
+        `shouldBe` ["_search", "point_in_time", "_all"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "OS3 emits GET /_search/point_in_time with no query params" $ do
+    it "OS3 emits GET /_search/point_in_time/_all with no query params" $ do
       let req = OS3Requests.listAllPITs
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_search", "point_in_time"]
+        `shouldBe` ["_search", "point_in_time", "_all"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
   describe "listAllPITs JSON (ElasticSearch)" $ do

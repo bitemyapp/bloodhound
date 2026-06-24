@@ -207,7 +207,7 @@ closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_search", "point_in_time"] (encode q)
 
 -- | 'listAllPITs' returns every currently-open point in time on the cluster
--- via @GET /_search/point_in_time@. Each 'PITInfo' carries the pit id,
+-- via @GET /_search/point_in_time/_all@. Each 'PITInfo' carries the pit id,
 -- the @_shards@ summary and the @creation_time@; OpenSearch does not
 -- surface @keep_alive@ in the list response.
 --
@@ -216,7 +216,7 @@ closePointInTime q = do
 listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
-  listPITs <$> get @StatusDependant ["_search", "point_in_time"]
+  listPITs <$> get @StatusDependant ["_search", "point_in_time", "_all"]
 
 -- | 'neuralSearch' executes a neural search request.
 --
