@@ -16,7 +16,7 @@ jobs:
             readyCondition: GREEN
           - versionTitle: ElasticSearch 8.19.16
             dockerCommand: |
-              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" -e "xpack.security.enabled=false" -e "xpack.ml.enabled=false" -e "xpack.watcher.enabled=false" docker.elastic.co/elasticsearch/elasticsearch:8.19.16
+              docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" -e "xpack.security.enabled=false" -e "xpack.ml.enabled=false" -e "xpack.watcher.enabled=false" -e "ES_JAVA_OPTS=-Xms2g -Xmx2g" docker.elastic.co/elasticsearch/elasticsearch:8.19.16
             readyCondition: GREEN
           - versionTitle: ElasticSearch 9.4.2
             dockerCommand: |
@@ -25,15 +25,15 @@ jobs:
           - versionTitle: OpenSearch 1.3.19
             dockerCommand: |
               docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:1.3.19
-            readyCondition: Init AD version hash ring successfully
+            readyCondition: version hash ring successfully
           - versionTitle: OpenSearch 2.19.5
             dockerCommand: |
               docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:2.19.5
-            readyCondition: Init AD version hash ring successfully
+            readyCondition: version hash ring successfully
           - versionTitle: OpenSearch 3.7.0
             dockerCommand: |
               docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9600 -e "discovery.type=single-node" -e DISABLE_SECURITY_PLUGIN="true" -e DISABLE_INSTALL_DEMO_CONFIG="true" opensearchproject/opensearch:3.7.0
-            readyCondition: Init AD version hash ring successfully
+            readyCondition: version hash ring successfully
       fail-fast: false
     steps:
       - name: git checkout
@@ -48,10 +48,12 @@ jobs:
       - name: Launch docker
         run: |
           ${{ matrix.dockerCommand }}
-          until docker logs es | grep '${{ matrix.readyCondition }}'
-          do
-            sleep 1
-          done
+          timeout 300 bash -c "until docker logs es | grep '${{ matrix.readyCondition }}'; do sleep 2; done"
+          # Relax disk watermarks: GHA runners have limited disk and ES/OS
+          # block writes (cluster RED) once the high watermark (90%) is crossed.
+          curl -s -X PUT "http://localhost:9200/_cluster/settings" \
+            -H 'Content-Type: application/json' \
+            -d '{"transient":{"cluster.routing.allocation.disk.threshold_enabled":false}}' >/dev/null || true
       - id: code-hash
         name: Compute code directory hash
         run: |
