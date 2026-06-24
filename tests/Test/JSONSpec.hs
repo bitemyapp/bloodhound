@@ -122,6 +122,68 @@ spec = do
                 "require_field_match" .= True
               ]
 
+    -- bloodhound-ajt: the spec highlighter type enum is [plain, fvh, unified];
+    -- 'postings' was removed pre-7.x and is server-rejected, so the
+    -- PostingsHighlight arm is replaced by the modern 'unified' highlighter.
+    it "UnifiedHighlight emits type unified" $
+      let ch =
+            CommonHighlight
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              (Just True)
+          uh = UnifiedHighlight (Just ch)
+       in toJSON (Unified uh)
+            `shouldBe` object
+              [ "type" .= String "unified",
+                "require_field_match" .= True
+              ]
+
+    -- bloodhound-ajt: HighlightTag.TagSchema previously emitted the wrong key
+    -- ('scheme') with the wrong value ('default'); the spec key is tags_schema
+    -- and its only enum value is 'styled'. TagSchema is now a nullary
+    -- constructor (the old Text arg was ignored).
+    it "CommonHighlight with TagSchema emits tags_schema styled" $
+      let ch =
+            CommonHighlight
+              Nothing
+              Nothing
+              (Just TagSchema)
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+          pl = PlainHighlight (Just ch) Nothing
+       in toJSON (Plain pl)
+            `shouldBe` object
+              [ "type" .= String "plain",
+                "tags_schema" .= String "styled"
+              ]
+
+    -- bloodhound-ajt: force_source is marked deprecated:true in the spec
+    -- (no replacement); the field now carries a DEPRECATED pragma but is
+    -- still emitted so existing requests keep working. Positional
+    -- construction avoids triggering the pragma at this call site.
+    it "CommonHighlight force_source is still emitted (deprecated)" $
+      let ch =
+            CommonHighlight
+              Nothing
+              (Just True) -- forceSource (positional: no field-name use)
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+              Nothing
+          pl = PlainHighlight (Just ch) Nothing
+       in toJSON (Plain pl)
+            `shouldBe` object
+              [ "type" .= String "plain",
+                "force_source" .= True
+              ]
+
   describe "FromJSON EsError" $ do
     it "should parse ElasticSearch 7 responses (status & error)" $ do
       let mbJson = decode "{\"status\": 209, \"error\": \"Error message\"}"

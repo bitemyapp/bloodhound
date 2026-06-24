@@ -48,7 +48,7 @@ instance ToJSON FieldHighlight where
 
 data HighlightSettings
   = Plain PlainHighlight
-  | Postings PostingsHighlight
+  | Unified UnifiedHighlight
   | FastVector FastVectorHighlight
   deriving stock (Eq, Show)
 
@@ -60,12 +60,12 @@ highlightSettingsPlainPrism = prism Plain extract
         Plain x -> Right x
         _ -> Left hs
 
-highlightSettingsPostingsPrism :: Prism' HighlightSettings PostingsHighlight
-highlightSettingsPostingsPrism = prism Postings extract
+highlightSettingsUnifiedPrism :: Prism' HighlightSettings UnifiedHighlight
+highlightSettingsUnifiedPrism = prism Unified extract
   where
     extract hs =
       case hs of
-        Postings x -> Right x
+        Unified x -> Right x
         _ -> Left hs
 
 highlightSettingsFastVectorPrism :: Prism' HighlightSettings FastVectorHighlight
@@ -91,12 +91,13 @@ plainHighlightCommonLens = lens plainCommon (\x y -> x {plainCommon = y})
 plainHighlightNonPostLens :: Lens' PlainHighlight (Maybe NonPostings)
 plainHighlightNonPostLens = lens plainNonPost (\x y -> x {plainNonPost = y})
 
--- This requires that index_options are set to 'offset' in the mapping.
-newtype PostingsHighlight = PostingsHighlight {getPostingsHighlight :: Maybe CommonHighlight}
+-- The 'unified' highlighter is the modern default; it picks its term-vector
+-- source automatically from the mapping, falling back to re-analyzing _source.
+newtype UnifiedHighlight = UnifiedHighlight {getUnifiedHighlight :: Maybe CommonHighlight}
   deriving stock (Eq, Show)
 
-postingsHighlightLens :: Lens' PostingsHighlight (Maybe CommonHighlight)
-postingsHighlightLens = lens getPostingsHighlight (\x y -> x {getPostingsHighlight = y})
+unifiedHighlightLens :: Lens' UnifiedHighlight (Maybe CommonHighlight)
+unifiedHighlightLens = lens getUnifiedHighlight (\x y -> x {getUnifiedHighlight = y})
 
 -- This requires that term_vector is set to 'with_positions_offsets' in the mapping.
 data FastVectorHighlight = FastVectorHighlight
@@ -141,6 +142,8 @@ data CommonHighlight = CommonHighlight
     requireFieldMatch :: Maybe Bool
   }
   deriving stock (Eq, Show)
+
+{-# DEPRECATED forceSource, commonHighlightForceSourceLens "force_source is marked deprecated:true in the ES/OpenSearch spec; avoid it in new highlight settings." #-}
 
 commonHighlightOrderLens :: Lens' CommonHighlight (Maybe Text)
 commonHighlightOrderLens = lens order (\x y -> x {order = y})
@@ -187,7 +190,7 @@ instance ToJSON HighlightEncoder where
 
 -- NOTE: Should the tags use some kind of HTML type, rather than Text?
 data HighlightTag
-  = TagSchema Text
+  = TagSchema
   | -- Only uses more than the first value in the lists if fvh
     CustomTags ([Text], [Text])
   deriving stock (Eq, Show)
@@ -195,7 +198,7 @@ data HighlightTag
 highlightSettingsPairs :: Maybe HighlightSettings -> [Pair]
 highlightSettingsPairs Nothing = []
 highlightSettingsPairs (Just (Plain plh)) = plainHighPairs (Just plh)
-highlightSettingsPairs (Just (Postings ph)) = postHighPairs (Just ph)
+highlightSettingsPairs (Just (Unified uh)) = unifiedHighPairs (Just uh)
 highlightSettingsPairs (Just (FastVector fvh)) = fastVectorHighPairs (Just fvh)
 
 plainHighPairs :: Maybe PlainHighlight -> [Pair]
@@ -205,11 +208,11 @@ plainHighPairs (Just (PlainHighlight plCom plNonPost)) =
     ++ commonHighlightPairs plCom
     ++ nonPostingsToPairs plNonPost
 
-postHighPairs :: Maybe PostingsHighlight -> [Pair]
-postHighPairs Nothing = []
-postHighPairs (Just (PostingsHighlight pCom)) =
-  ("type" .= String "postings")
-    : commonHighlightPairs pCom
+unifiedHighPairs :: Maybe UnifiedHighlight -> [Pair]
+unifiedHighPairs Nothing = []
+unifiedHighPairs (Just (UnifiedHighlight uCom)) =
+  ("type" .= String "unified")
+    : commonHighlightPairs uCom
 
 fastVectorHighPairs :: Maybe FastVectorHighlight -> [Pair]
 fastVectorHighPairs Nothing = []
@@ -266,8 +269,8 @@ nonPostingsToPairs (Just (NonPostings npFragSize npNumOfFrags)) =
   ]
 
 highlightTagToPairs :: Maybe HighlightTag -> [Pair]
-highlightTagToPairs (Just (TagSchema _)) =
-  [ "scheme" .= String "default"
+highlightTagToPairs (Just TagSchema) =
+  [ "tags_schema" .= String "styled"
   ]
 highlightTagToPairs (Just (CustomTags (pre, post))) =
   [ "pre_tags" .= pre,
