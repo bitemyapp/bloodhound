@@ -500,11 +500,10 @@ trainKnnModel = trainKnnModelWith Nothing
 
 -- | 'trainKnnModelWith' extends 'trainKnnModel' with an optional
 -- @?preference@ query parameter. Supplying 'Just' a 'KnnNodeId' pins the
--- asynchronous training task to the specified data node (the documented
--- @node_id@ query parameter, sent on the wire as @?preference={node_id}@);
--- 'Nothing' lets OpenSearch choose the training node. The pinned node must
--- already host a shard of the training index, otherwise OpenSearch rejects
--- the request.
+-- asynchronous training task to the specified data node, sent on the wire
+-- as @?preference={node_id}@; 'Nothing' lets OpenSearch choose the training
+-- node. The pinned node must already host a shard of the training index,
+-- otherwise OpenSearch rejects the request.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/vector-search/api/#train-model>.
