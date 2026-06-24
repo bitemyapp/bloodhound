@@ -747,11 +747,15 @@ instance ToJSON ISMRolloverConfig where
         "copy_alias" .= ismRolloverConfigCopyAlias
       ]
 
--- | Config for 'ISMActionForceMerge'.
--- @max_num_segments@ is the only field documented for OS 1.3. OS 2.x added
--- @wait_for_completion@ (default @true@) and @task_execution_timeout@ (default
--- @1h@, only meaningful when @wait_for_completion@ is @false@); both are
--- optional and rendered as duration strings (e.g. @"1h"@), hence 'Text'.
+-- | Config for 'ISMActionForceMerge'. Of the three fields, only
+-- @max_num_segments@ appears in the official OpenSearch ISM @force_merge@
+-- documentation; @wait_for_completion@ and @task_execution_timeout@ are
+-- accepted by the server but undocumented on the policies page.
+-- @wait_for_completion@ (default @true@) is a 'Bool' gating whether the
+-- action blocks until the merge finishes; @task_execution_timeout@ (default
+-- @1h@, only meaningful when @wait_for_completion@ is @false@) is a duration
+-- string (e.g. @"1h"@), hence 'Text'. All three are 'Maybe' so minimal
+-- payloads round-trip byte-stable.
 -- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/policies/#force-merge>
 data ISMForceMergeConfig = ISMForceMergeConfig
   { ismForceMergeConfigMaxNumSegments :: Maybe Int,
