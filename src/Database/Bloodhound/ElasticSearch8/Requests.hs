@@ -509,7 +509,7 @@ deleteEQLSearch ::
 deleteEQLSearch = Requests7.deleteEQLSearch
 
 -- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
--- @GET \/{index}\\/_terms_enum@ endpoint (Elasticsearch >= 7.10). The
+-- @POST \/{index}\\/_terms_enum@ endpoint (Elasticsearch >= 7.10). The
 -- wire format is identical to ES 7.10+, so the ES7 request builder is
 -- reused verbatim.
 --

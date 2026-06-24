@@ -948,7 +948,7 @@ getESQLQuery ::
 getESQLQuery = performBHRequest . Requests8.getESQLQuery
 
 -- | 'getTermsEnum' returns a list of terms in a field for auto-complete
--- use cases via @GET \/{index}\\/_terms_enum@ (Elasticsearch >= 7.10).
+-- use cases via @POST \/{index}\\/_terms_enum@ (Elasticsearch >= 7.10).
 -- The wire format is identical to ES 7.10+, so the ES7 request builder
 -- is reused via the ES8 requests module.
 --
