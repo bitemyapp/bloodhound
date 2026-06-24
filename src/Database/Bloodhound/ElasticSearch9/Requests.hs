@@ -19,6 +19,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getESQLView,
     deleteESQLView,
     getESQLQuery,
+    getESQLQueries,
     putInferenceEndpoint,
     updateInferenceEndpoint,
     getInferenceEndpoints,
@@ -280,6 +281,16 @@ getESQLQuery ::
   AsyncESQLId ->
   BHRequest StatusDependant ESQLQueryInfo
 getESQLQuery = Requests8.getESQLQuery
+
+-- | 'getESQLQueries' builds the 'BHRequest' for
+-- @GET \/_query\/queries@ on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries>.
+getESQLQueries ::
+  BHRequest StatusDependant [(AsyncESQLId, ESQLQueryInfo)]
+getESQLQueries = Requests8.getESQLQueries
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The wire

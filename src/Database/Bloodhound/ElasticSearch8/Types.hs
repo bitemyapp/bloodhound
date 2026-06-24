@@ -126,6 +126,8 @@ module Database.Bloodhound.ElasticSearch8.Types
     ESQLViewName (..),
     ESQLView (..),
     ESQLQueryInfo (..),
+    ESQLQueryListResponse (..),
+    unESQLQueryListResponse,
     esqlViewNameLens,
     esqlViewQueryLens,
     esqlQueryInfoIdLens,

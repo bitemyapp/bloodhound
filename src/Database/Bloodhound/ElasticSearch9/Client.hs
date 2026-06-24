@@ -26,6 +26,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     getESQLView,
     deleteESQLView,
     getESQLQuery,
+    getESQLQueries,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -902,6 +903,21 @@ getESQLQuery ::
   AsyncESQLId ->
   m ESQLQueryInfo
 getESQLQuery = performBHRequest . Requests9.getESQLQuery
+
+-- | 'getESQLQueries' lists every currently-running ES|QL query via
+-- @GET \/_query\/queries@ on Elasticsearch 9 (9.1+, experimental). The
+-- wire format is identical to ES8, so the ES8 request builder is reused
+-- verbatim (which itself delegates to the same builder as
+-- 'getESQLQuery'). The response is keyed on the wire by each query's
+-- encoded async-id; this wrapper flattens it into
+-- @[(AsyncESQLId, ESQLQueryInfo)]@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries>.
+getESQLQueries ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m [(AsyncESQLId, ESQLQueryInfo)]
+getESQLQueries = performBHRequest Requests9.getESQLQueries
 
 -- | 'getTermsEnum' returns a list of terms in a field for auto-complete
 -- use cases via @POST \/{index}\\/_terms_enum@ on Elasticsearch 9. The

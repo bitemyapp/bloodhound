@@ -165,6 +165,68 @@ spec = describe "ES|QL Views and running-query APIs" $ do
     it "rejects malformed input (non-object)" $
       decode (LBS.pack "42") `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryInfo -> Bool)
 
+  describe "ESQLQueryListResponse JSON" $ do
+    -- The live endpoint returns {"queries": {"<encoded-async-id>": {...}}}
+    -- — an object keyed by async-id, NOT a bare array. The decoder
+    -- flattens it into [(AsyncESQLId, ESQLQueryInfo)] so callers keep the
+    -- id they need to act on a listed query.
+    let observedInfo =
+          ES8Types.ESQLQueryInfo
+            { esqlQueryInfoId = Nothing,
+              esqlQueryInfoNode = Nothing,
+              esqlQueryInfoStartTimeMillis = Just 1782072118262,
+              esqlQueryInfoRunningTimeNanos = Just 1032189,
+              esqlQueryInfoQuery = "ROW x = 1",
+              esqlQueryInfoCoordinatingNode = Nothing,
+              esqlQueryInfoDataNodes = Nothing,
+              esqlQueryInfoDocumentsFound = Just 0,
+              esqlQueryInfoValuesLoaded = Just 0
+            }
+        specInfo =
+          ES8Types.ESQLQueryInfo
+            { esqlQueryInfoId = Just 223601,
+              esqlQueryInfoNode = Just "node-1",
+              esqlQueryInfoStartTimeMillis = Just 1782071481880,
+              esqlQueryInfoRunningTimeNanos = Just 1500000,
+              esqlQueryInfoQuery = "FROM logs | LIMIT 10",
+              esqlQueryInfoCoordinatingNode = Just "coord-1",
+              esqlQueryInfoDataNodes = Just ["data-1", "data-2"],
+              esqlQueryInfoDocumentsFound = Just 42,
+              esqlQueryInfoValuesLoaded = Just 84
+            }
+        observedJson =
+          "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"documents_found\":0,\"values_loaded\":0,\"query\":\"ROW x = 1\"}"
+        specJson =
+          "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"],\"documents_found\":42,\"values_loaded\":84}"
+        liveAsyncId = "FmpYLUxnNVZyVE5pZ0gzNXZOdXpHYUEdZGhxczRoSWpUSWU5WEJrQ2ZaTzM0dzoxMjg1Nzc="
+    it "decodes the live {\"queries\":{id:{...}}} keyed-map shape" $
+      let raw = LBS.pack $ "{\"queries\":{\"" <> liveAsyncId <> "\":" <> observedJson <> "}}"
+       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+            `shouldBe` Just [(ES8Types.AsyncESQLId (T.pack liveAsyncId), observedInfo)]
+
+    it "decodes a bare keyed map (no queries wrapper)" $
+      let raw = LBS.pack $ "{\"query-1\":" <> specJson <> "}"
+       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+            `shouldBe` Just [(ES8Types.AsyncESQLId "query-1", specInfo)]
+
+    it "decodes multiple entries under queries" $
+      let raw =
+            LBS.pack $
+              "{\"queries\":{\"a\":" <> observedJson <> ",\"b\":" <> specJson <> "}}"
+       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+            `shouldBe` Just [(ES8Types.AsyncESQLId "a", observedInfo), (ES8Types.AsyncESQLId "b", specInfo)]
+
+    it "decodes an empty queries object as []" $
+      fmap ES8Types.unESQLQueryListResponse (decode (LBS.pack "{\"queries\":{}}")) `shouldBe` Just []
+
+    it "rejects a {\"queries\":[...]} array value" $
+      let raw = LBS.pack "{\"queries\":[{\"query\":\"x\"}]}"
+       in decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryListResponse -> Bool)
+
+    it "rejects a non-object top-level payload" $
+      decode (LBS.pack "\"just a string\"")
+        `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryListResponse -> Bool)
+
   describe "endpoint shape" $ do
     it "putESQLView PUTs to /_query/view/{name} with a query body (ES8)" $ do
       let req = RequestsES8.putESQLView "my-view" "FROM logs | LIMIT 10"
@@ -197,15 +259,24 @@ spec = describe "ES|QL Views and running-query APIs" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isNothing
 
+    it "getESQLQueries GETs /_query/queries with no body (ES8)" $ do
+      let req = RequestsES8.getESQLQueries
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_query", "queries"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isNothing
+
     it "ES9 request builders hit the same paths as ES8" $ do
       let putReq = RequestsES9.putESQLView "r" "FROM x"
           getReq = RequestsES9.getESQLView "r"
           delReq = RequestsES9.deleteESQLView "r"
           queryReq = RequestsES9.getESQLQuery (ES8Types.AsyncESQLId "qid")
+          queriesReq = RequestsES9.getESQLQueries
       getRawEndpoint (bhRequestEndpoint putReq) `shouldBe` ["_query", "view", "r"]
       getRawEndpoint (bhRequestEndpoint getReq) `shouldBe` ["_query", "view", "r"]
       getRawEndpoint (bhRequestEndpoint delReq) `shouldBe` ["_query", "view", "r"]
       getRawEndpoint (bhRequestEndpoint queryReq) `shouldBe` ["_query", "queries", "qid"]
+      getRawEndpoint (bhRequestEndpoint queriesReq) `shouldBe` ["_query", "queries"]
 
   describe "live integration (requires ES9.4+ for views; ES9.1+ for queries)" $ do
     -- ES|QL views are experimental, added in 9.4.0. The current
@@ -282,6 +353,52 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                     ES8Types.esqlQueryInfoQuery info `shouldBe` "ROW x = 1"
                     ES8Types.esqlQueryInfoStartTimeMillis info `shouldSatisfy` isJust
                     ES8Types.esqlQueryInfoRunningTimeNanos info `shouldSatisfy` isJust
+                -- Clean up.
+                void $ tryEsError $ ClientES9.deleteAsyncESQL aid
+
+      it "lists a running ES|QL query via GET /_query/queries" $
+        withTestEnv $ do
+          -- Submit a long-running async query, then list /_query/queries
+          -- and confirm the submitted query is among the running ones.
+          let base =
+                ES8Types.ESQLRequest
+                  { esqlQuery = "ROW x = 1",
+                    esqlLocale = Nothing,
+                    esqlTimeZone = Nothing,
+                    esqlFilter = Nothing,
+                    esqlParams = Nothing,
+                    esqlColumnar = Nothing,
+                    esqlProfile = Nothing,
+                    esqlTables = Nothing,
+                    esqlIncludeCcsMetadata = Nothing,
+                    esqlIncludeExecutionMetadata = Nothing
+                  }
+              areq =
+                (ES8Types.mkAsyncESQLRequest base)
+                  { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                    ES8Types.asyncESQLRequestKeepAlive = Just "5m"
+                  }
+          submitted <- ClientES9.esqlAsync areq
+          case submitted of
+            Left e
+              | queryNotRunning e ->
+                  liftIO $ pendingWith "Query completed before we could introspect it"
+              | otherwise ->
+                  liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
+            Right r -> case ES8Types.asyncESQLResultId r of
+              Nothing -> liftIO $ pendingWith "Async submission did not return an id to poll"
+              Just aid -> do
+                listResp <- tryEsError $ ClientES9.getESQLQueries
+                case listResp of
+                  Left e ->
+                    liftIO $ expectationFailure $ "getESQLQueries failed: " <> show e
+                  Right infos ->
+                    liftIO $
+                      if any (("ROW x = 1" ==) . ES8Types.esqlQueryInfoQuery . snd) infos
+                        then pure ()
+                        else
+                          pendingWith
+                            "Submitted query completed before appearing in GET /_query/queries"
                 -- Clean up.
                 void $ tryEsError $ ClientES9.deleteAsyncESQL aid
 

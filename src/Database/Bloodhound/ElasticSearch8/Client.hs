@@ -20,6 +20,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     getESQLView,
     deleteESQLView,
     getESQLQuery,
+    getESQLQueries,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -946,6 +947,19 @@ getESQLQuery ::
   AsyncESQLId ->
   m ESQLQueryInfo
 getESQLQuery = performBHRequest . Requests8.getESQLQuery
+
+-- | 'getESQLQueries' lists every currently-running ES|QL query via
+-- @GET \/_query\/queries@ (Elasticsearch 9.1+, experimental). The response
+-- is keyed on the wire by each query's encoded async-id; this wrapper
+-- flattens it into @[(AsyncESQLId, ESQLQueryInfo)]@ so callers retain the
+-- id needed to act on a listed query.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries>.
+getESQLQueries ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  m [(AsyncESQLId, ESQLQueryInfo)]
+getESQLQueries = performBHRequest Requests8.getESQLQueries
 
 -- | 'getTermsEnum' returns a list of terms in a field for auto-complete
 -- use cases via @POST \/{index}\\/_terms_enum@ (Elasticsearch >= 7.10).

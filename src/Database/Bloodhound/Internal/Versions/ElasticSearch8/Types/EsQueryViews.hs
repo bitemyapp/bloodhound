@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
   ( -- * View identity
@@ -10,6 +11,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 
     -- * Running-query info
     ESQLQueryInfo (..),
+
+    -- * Running-query list response
+    ESQLQueryListResponse (..),
+    unESQLQueryListResponse,
 
     -- * Lenses
     esqlViewNameLens,
@@ -27,8 +32,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 where
 
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
 import Data.String (IsString)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage (AsyncESQLId (..))
 
 -- | The @{name}@ path segment of @\/_query\/view\/{name}@. Plain opaque
 -- identifier (no validation rules), mirroring the shape of
@@ -176,3 +183,49 @@ esqlQueryInfoDocumentsFoundLens =
 esqlQueryInfoValuesLoadedLens :: Lens' ESQLQueryInfo (Maybe Int)
 esqlQueryInfoValuesLoadedLens =
   lens esqlQueryInfoValuesLoaded (\x y -> x {esqlQueryInfoValuesLoaded = y})
+
+-- | Body returned by @GET \/_query\/queries@ — the list-all sibling of
+-- 'getESQLQuery'. The endpoint returns information about every
+-- currently-running ES|QL query, as a JSON object keyed by the encoded
+-- async-id of each query (the same string 'AsyncESQLId' wraps on the
+-- @\/_query\/queries\/{id}@ path), each value carrying the per-query
+-- 'ESQLQueryInfo'.
+--
+-- On the wire ES emits @{"queries": {\"<id>\": {...}, ...}}@; the decoder
+-- also tolerates a bare keyed object (no @queries@ wrapper) for
+-- robustness. The result is flattened into @[(AsyncESQLId,
+-- ESQLQueryInfo)]@ so callers retain the id they need to subsequently
+-- 'getESQLQuery', 'stopAsyncESQL' or 'deleteAsyncESQL' a listed query —
+-- mirroring how
+-- 'Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference.InferenceEndpointsResponse'
+-- preserves each entry's identity rather than discarding its key.
+--
+-- A newtype wrapper (rather than aeson's generic @FromJSON [a]@) gives the
+-- keyed-map decoder a dedicated home and avoids instance overlap.
+--
+-- ES|QL running-query introspection is @Experimental; Added in 9.1.0@
+-- per the OpenAPI spec.
+newtype ESQLQueryListResponse = ESQLQueryListResponse
+  { esqlQueryListResponse :: [(AsyncESQLId, ESQLQueryInfo)]
+  }
+  deriving stock (Eq, Show)
+
+unESQLQueryListResponse :: ESQLQueryListResponse -> [(AsyncESQLId, ESQLQueryInfo)]
+unESQLQueryListResponse = esqlQueryListResponse
+
+instance FromJSON ESQLQueryListResponse where
+  parseJSON = withObject "ESQLQueryListResponse" $ \o -> do
+    queriesMap <-
+      case KM.lookup "queries" o of
+        Just (Object inner) -> pure inner
+        Just _ ->
+          -- "queries" present but not an object (e.g. an array) — the
+          -- keyed-id correlation would be lost, so reject explicitly.
+          fail "ESQLQueryListResponse: \"queries\" must be an object keyed by async query id"
+        Nothing ->
+          -- Bare keyed object, no "queries" wrapper.
+          pure o
+    ESQLQueryListResponse
+      <$> traverse parseEntry (KM.toList queriesMap)
+    where
+      parseEntry (k, v) = (AsyncESQLId (toText k),) <$> parseJSON v
