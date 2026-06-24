@@ -166,7 +166,7 @@ import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
-import Database.Bloodhound.Internal.Utils.Imports (showText)
+import Database.Bloodhound.Internal.Utils.Imports (deleteSeveral, showText)
 import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
 import Database.Bloodhound.OpenSearch3.Types
@@ -1747,11 +1747,15 @@ deleteMonitor (MonitorId mid) =
   delete (mkEndpoint ["_plugins", "_alerting", "monitors", mid])
 
 -- | 'searchMonitors' searches the monitor store via
--- @POST /_plugins/_alerting/monitors/_search@. Pass 'Nothing' for the
--- plain empty-body @{}@ POST that returns the first page of all
+-- @GET /_plugins/_alerting/monitors/_search@. Pass 'Nothing' for the
+-- plain empty-body @{}@ request that returns the first page of all
 -- monitors; pass @'Just' query@ to paginate (@from@\/@size@) or filter
 -- by name, type, enabled state, ... using the standard OpenSearch
 -- query DSL carried opaquely in 'monitorsSearchQueryQuery'.
+--
+-- The endpoint is documented as GET but, like the core search API,
+-- carries the query DSL in the request body; 'getWithBody' sends a
+-- GET with a body (mirrors the @GET /_render/template@ precedent).
 --
 -- Returns the full search envelope 'SearchMonitorsResponse' so callers
 -- can drive pagination and inspect @_shards@ health; use
@@ -1770,18 +1774,19 @@ searchMonitors ::
   BHRequest StatusDependant (ParsedEsResponse SearchMonitorsResponse)
 searchMonitors mQuery =
   withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint body
+    getWithBody @StatusDependant endpoint body
   where
     endpoint = mkEndpoint ["_plugins", "_alerting", "monitors", "_search"]
     body = encode (maybe defaultMonitorsSearchQuery id mQuery)
 
 -- | 'executeMonitor' runs a monitor's inputs and triggers immediately
 -- (out of schedule) via
--- @POST /_plugins/_alerting/monitors/{monitor_id}/_execute@. Pass
--- 'Nothing' for the plain empty-body @{}@ POST (a real execution with
--- action dispatch); pass @'Just' ('ExecuteMonitorRequest' {dryrun =
--- Just True})@ for a dry run that exercises the triggers without
--- dispatching actions to destinations.
+-- @POST /_plugins/_alerting/monitors/{monitor_id}/_execute@. The
+-- endpoint takes no request body; a dry run (which exercises the
+-- triggers without dispatching actions to destinations) is requested
+-- with the @?dryrun=true@ query parameter, so pass @'Just'
+-- ('ExecuteMonitorRequest' {dryrun = Just True})@ to set it. Pass
+-- 'Nothing' for a real execution with action dispatch.
 --
 -- Returns 'ExecuteMonitorResponse' (typed shell + opaque aeson
 -- 'Value's for the per-kind @trigger_results@ \/ @input_results@ \/
@@ -1800,10 +1805,15 @@ executeMonitor ::
   BHRequest StatusDependant (ParsedEsResponse ExecuteMonitorResponse)
 executeMonitor (MonitorId mid) mRequest =
   withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint body
+    postNoBody @StatusDependant endpoint
   where
-    endpoint = mkEndpoint ["_plugins", "_alerting", "monitors", mid, "_execute"]
-    body = encode (maybe defaultExecuteMonitorRequest id mRequest)
+    endpoint =
+      mkEndpoint ["_plugins", "_alerting", "monitors", mid, "_execute"]
+        `withQueries` dryrunQuery
+    dryrunQuery =
+      case mRequest >>= executeMonitorRequestDryrun of
+        Just True -> [("dryrun", Just "true")]
+        _ -> []
 
 -- | 'getDestinations' lists every configured alerting destination via
 -- @GET /_plugins/_alerting/destinations@. The endpoint returns a
@@ -1854,12 +1864,27 @@ getDestinationsWith opts =
       mkEndpoint ["_plugins", "_alerting", "destinations"]
         `withQueries` destinationListOptionsParams opts
 
+-- | The Alerting server assigns @id@, @schema_version@, @seq_no@, and
+-- @primary_term@ when a destination is first written, so the documented
+-- 'createDestination' request body omits them (a caller-supplied @id@
+-- is ignored; @seq_no@\/@primary_term@ are meaningless on a create).
+-- This drops those keys from the encoded 'Destination' so the create
+-- body matches the documented shape. It is local to the create path:
+-- 'updateDestination' and the 'Destination' round-trip keep the full
+-- document (server-assigned fields and all).
+stripDestinationCreateKeys :: Value -> Value
+stripDestinationCreateKeys (Object o) =
+  Object (deleteSeveral ["id", "schema_version", "seq_no", "primary_term"] o)
+stripDestinationCreateKeys v = v
+
 -- | 'createDestination' creates an alerting destination via the
 -- Alerting plugin (@POST /_plugins/_alerting/destinations@). The body
--- is the encoded 'Destination' (the server assigns @id@,
--- @schema_version@, @seq_no@, @primary_term@ on write); the response
--- is the 'DestinationResponse' wrapper carrying the server-assigned
--- indexing metadata and the persisted destination document.
+-- is the encoded 'Destination' with the server-assigned @id@,
+-- @schema_version@, @seq_no@, and @primary_term@ stripped
+-- ('stripDestinationCreateKeys') so it matches the documented
+-- create-request shape; the response is the 'DestinationResponse'
+-- wrapper carrying the server-assigned indexing metadata and the
+-- persisted destination document.
 --
 -- Surfaced as 'StatusDependant' so a 4xx\/5xx (invalid destination
 -- body, plugin not installed, RBAC denial) decodes as an 'EsError'
@@ -1871,7 +1896,9 @@ createDestination ::
   Destination ->
   BHRequest StatusDependant DestinationResponse
 createDestination destination =
-  post (mkEndpoint ["_plugins", "_alerting", "destinations"]) (encode destination)
+  post (mkEndpoint ["_plugins", "_alerting", "destinations"]) body
+  where
+    body = encode (stripDestinationCreateKeys (toJSON destination))
 
 -- | 'updateDestination' replaces a destination via
 -- @PUT /_plugins/_alerting/destinations/{destination_id}@. The body is

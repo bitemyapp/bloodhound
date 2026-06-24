@@ -1089,34 +1089,29 @@ searchMonitorsResponseMonitors = map monitorHitSource . searchMonitorsResponseHi
 -- and the variable result sub-objects are kept as opaque aeson
 -- 'Value's so any monitor kind round-trips losslessly.
 
--- | Optional request body for 'executeMonitor'. @dryrun@ (default
--- 'False' on the server) skips dispatching actions to destinations;
--- @params@ supplies template variables for parametrised monitors. Pass
--- 'Nothing' to 'executeMonitor' (or 'defaultExecuteMonitorRequest' to
--- the body renderer) for the plain empty-body @{}@ POST.
+-- | Optional request parameters for 'executeMonitor'. @dryrun@ (default
+-- 'False' on the server) skips dispatching actions to destinations; it
+-- is sent as the @?dryrun=true@ query parameter (the @_execute@
+-- endpoint takes no request body). Pass 'Nothing' to 'executeMonitor'
+-- (or 'defaultExecuteMonitorRequest') for a real execution with action
+-- dispatch.
 data ExecuteMonitorRequest = ExecuteMonitorRequest
-  { executeMonitorRequestDryrun :: Maybe Bool,
-    executeMonitorRequestParams :: Maybe Value
+  { executeMonitorRequestDryrun :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
--- | The empty request: renders to @{}@ on the wire (a real execution
--- with action dispatch).
+-- | The empty request: a real execution with action dispatch (no
+-- @?dryrun@ query parameter).
 defaultExecuteMonitorRequest :: ExecuteMonitorRequest
-defaultExecuteMonitorRequest = ExecuteMonitorRequest Nothing Nothing
+defaultExecuteMonitorRequest = ExecuteMonitorRequest Nothing
 
 instance ToJSON ExecuteMonitorRequest where
   toJSON ExecuteMonitorRequest {..} =
-    omitNulls
-      [ "dryrun" .= executeMonitorRequestDryrun,
-        "params" .= executeMonitorRequestParams
-      ]
+    omitNulls ["dryrun" .= executeMonitorRequestDryrun]
 
 instance FromJSON ExecuteMonitorRequest where
   parseJSON = withObject "ExecuteMonitorRequest" $ \o ->
-    ExecuteMonitorRequest
-      <$> o .:? "dryrun"
-      <*> o .:? "params"
+    ExecuteMonitorRequest <$> o .:? "dryrun"
 
 -- | Response shape for @POST /_plugins/_alerting/monitors/{id}/_execute@.
 -- The typed shell carries the stable fields every execution result

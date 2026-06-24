@@ -3,6 +3,7 @@
 
 module Test.AlertingSpec (spec) where
 
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List (isInfixOf, sortOn)
 import Data.Maybe (fromJust)
@@ -557,9 +558,9 @@ spec = describe "Alerting monitor CRUD API" $ do
   -- searchMonitors / executeMonitor endpoint shape.               --
   -- =========================================================== --
   describe "searchMonitors endpoint shape (OpenSearch 3)" $ do
-    it "POSTs to /_plugins/_alerting/monitors/_search with {} body when Nothing" $ do
+    it "GETs /_plugins/_alerting/monitors/_search with {} body when Nothing" $ do
       let req = OS3Requests.searchMonitors Nothing
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_alerting", "monitors", "_search"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
@@ -569,29 +570,35 @@ spec = describe "Alerting monitor CRUD API" $ do
     it "forwards the encoded MonitorsSearchQuery body when Just" $ do
       let q = OS3A.defaultMonitorsSearchQuery {OS3A.monitorsSearchQuerySize = Just 5}
       let req = OS3Requests.searchMonitors (Just q)
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       let Just body = bhRequestBody req
       body `shouldBe` encode q
 
   describe "executeMonitor endpoint shape (OpenSearch 3)" $ do
-    it "POSTs to /_plugins/_alerting/monitors/{id}/_execute with {} body when Nothing" $ do
+    it "POSTs to /_plugins/_alerting/monitors/{id}/_execute with no body and no query when Nothing" $ do
       let req = OS3Requests.executeMonitor (OS3A.MonitorId "my-monitor-id") Nothing
       bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_alerting", "monitors", "my-monitor-id", "_execute"]
-      let Just body = bhRequestBody req
-      body `shouldBe` "{}"
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
 
     it "keeps the id as a single opaque path segment" $ do
       let req = OS3Requests.executeMonitor (OS3A.MonitorId "my-monitor_42") Nothing
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_alerting", "monitors", "my-monitor_42", "_execute"]
 
-    it "forwards the dryrun body when Just" $ do
+    it "emits the ?dryrun=true query param and no body when dryrun is Just True" $ do
       let r = OS3A.defaultExecuteMonitorRequest {OS3A.executeMonitorRequestDryrun = Just True}
       let req = OS3Requests.executeMonitor (OS3A.MonitorId "mid") (Just r)
-      let Just body = bhRequestBody req
-      body `shouldBe` encode r
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("dryrun", Just "true")]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "omits the dryrun query param when dryrun is Just False" $ do
+      let r = OS3A.defaultExecuteMonitorRequest {OS3A.executeMonitorRequestDryrun = Just False}
+      let req = OS3Requests.executeMonitor (OS3A.MonitorId "mid") (Just r)
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
 
   -- =========================================================== --
   -- Destination lifecycle (create/update/delete) endpoint shape.  --
@@ -605,12 +612,31 @@ spec = describe "Alerting monitor CRUD API" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isJust
 
+    it "createDestination strips the server-assigned keys (id, schema_version, seq_no, primary_term)" $ do
+      let req = OS3Requests.createDestination os3SampleSlackDestination
+          Just body = bhRequestBody req
+          Just (Object o) = decode body :: Maybe Value
+      KM.lookup "id" o `shouldBe` Nothing
+      KM.lookup "schema_version" o `shouldBe` Nothing
+      KM.lookup "seq_no" o `shouldBe` Nothing
+      KM.lookup "primary_term" o `shouldBe` Nothing
+      KM.lookup "name" o `shouldNotBe` Nothing
+      KM.lookup "type" o `shouldNotBe` Nothing
+      KM.lookup "slack" o `shouldNotBe` Nothing
+
     it "updateDestination PUTs /_plugins/_alerting/destinations/{id} with the encoded body" $ do
       let req = OS3Requests.updateDestination (OS3A.DestinationId "dest-1") os3SampleSlackDestination
       bhRequestMethod req `shouldBe` "PUT"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_alerting", "destinations", "dest-1"]
       bhRequestBody req `shouldSatisfy` isJust
+
+    it "updateDestination keeps the server-assigned keys (only create strips them)" $ do
+      let req = OS3Requests.updateDestination (OS3A.DestinationId "dest-1") os3SampleSlackDestination
+          Just body = bhRequestBody req
+          Just (Object o) = decode body :: Maybe Value
+      KM.lookup "id" o `shouldNotBe` Nothing
+      KM.lookup "schema_version" o `shouldNotBe` Nothing
 
     it "deleteDestination DELETEs /_plugins/_alerting/destinations/{id} with no body" $ do
       let req = OS3Requests.deleteDestination (OS3A.DestinationId "dest-1")
@@ -646,6 +672,17 @@ spec = describe "Alerting monitor CRUD API" $ do
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.executeMonitor mid3 Nothing))
       bhRequestMethod (OS1Requests.executeMonitor mid1 Nothing)
         `shouldBe` bhRequestMethod (OS3Requests.executeMonitor mid3 Nothing)
+
+    it "executeMonitor: OS1, OS2, OS3 emit the same ?dryrun=true query param" $ do
+      let d1 = OS1A.defaultExecuteMonitorRequest {OS1A.executeMonitorRequestDryrun = Just True}
+          d2 = OS2A.defaultExecuteMonitorRequest {OS2A.executeMonitorRequestDryrun = Just True}
+          d3 = OS3A.defaultExecuteMonitorRequest {OS3A.executeMonitorRequestDryrun = Just True}
+          q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.executeMonitor mid1 (Just d1)))
+          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.executeMonitor mid2 (Just d2)))
+          q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.executeMonitor mid3 (Just d3)))
+      q1 `shouldBe` [("dryrun", Just "true")]
+      q2 `shouldBe` q1
+      q3 `shouldBe` q1
 
     it "deleteDestination: OS1, OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteDestination did1))

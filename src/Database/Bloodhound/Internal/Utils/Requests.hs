@@ -69,6 +69,20 @@ post ::
   BHRequest contextualized body
 post = mkFullRequest NHTM.methodPost
 
+-- | 'postNoBody' is a POST request that carries no request body. Most
+-- Elasticsearch\/OpenSearch POST endpoints expect a body (and 'post' for
+-- those), but a handful — notably the Alerting plugin
+-- @POST /_plugins/_alerting/monitors/{monitor_id}/_execute@ — take their
+-- arguments as query-string parameters and document an empty body. Use
+-- 'post' for body-bearing POSTs and 'postNoBody' for these; for
+-- symmetry with the other verb helpers it is a thin specialisation of
+-- 'mkSimpleRequest'.
+postNoBody ::
+  (ParseBHResponse contextualized, FromJSON body) =>
+  Endpoint ->
+  BHRequest contextualized body
+postNoBody = mkSimpleRequest NHTM.methodPost
+
 -- | Like 'get', but for endpoints that return a non-JSON, plain-text body
 -- (e.g. @GET /_nodes/hot_threads@). The response body is decoded as
 -- UTF-8 'Text'. Unlike 'get', this helper is pinned to 'StatusDependant'
