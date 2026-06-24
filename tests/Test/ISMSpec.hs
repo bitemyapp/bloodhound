@@ -38,7 +38,7 @@ samplePolicyBody =
               OS1.Types.ismStateTransitions = []
             }
         ],
-      OS1.Types.ismPolicyBodyIsmTemplate = Nothing,
+      OS1.Types.ismPolicyBodyIsmTemplate = [],
       OS1.Types.ismPolicyBodyErrorNotification = Nothing,
       OS1.Types.ismPolicyBodyUserVariables = Nothing
     }
@@ -62,7 +62,8 @@ sampleFullPolicyBody =
                                 { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
                                   OS1.Types.ismRolloverConfigMinDocCount = Nothing,
                                   OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
-                                  OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                                  OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                                  OS1.Types.ismRolloverConfigCopyAlias = Nothing
                                 }
                             )
                         )
@@ -71,7 +72,9 @@ sampleFullPolicyBody =
                     ( OS1.Types.ISMActionForceMerge
                         ( Just
                             ( OS1.Types.ISMForceMergeConfig
-                                { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1
+                                { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1,
+                                  OS1.Types.ismForceMergeConfigWaitForCompletion = Nothing,
+                                  OS1.Types.ismForceMergeConfigTaskExecutionTimeout = Nothing
                                 }
                             )
                         )
@@ -109,12 +112,11 @@ sampleFullPolicyBody =
             }
         ],
       OS1.Types.ismPolicyBodyIsmTemplate =
-        Just
-          ( OS1.Types.ISMTemplate
-              { OS1.Types.ismTemplateIndexPatterns = ["log-*"],
-                OS1.Types.ismTemplatePriority = Just 50
-              }
-          ),
+        [ OS1.Types.ISMTemplate
+            { OS1.Types.ismTemplateIndexPatterns = ["log-*"],
+              OS1.Types.ismTemplatePriority = Just 50
+            }
+        ],
       OS1.Types.ismPolicyBodyErrorNotification = Nothing,
       OS1.Types.ismPolicyBodyUserVariables =
         Just (OS1.Types.ISMUserVariables (Map.fromList [("role", "data")]))
@@ -150,7 +152,7 @@ os2SamplePolicy =
                   OS2.Types.ismStateTransitions = []
                 }
             ],
-          OS2.Types.ismPolicyBodyIsmTemplate = Nothing,
+          OS2.Types.ismPolicyBodyIsmTemplate = [],
           OS2.Types.ismPolicyBodyErrorNotification = Nothing,
           OS2.Types.ismPolicyBodyUserVariables = Nothing
         }
@@ -173,7 +175,7 @@ os2ExpectedResponsePolicy =
                     OS2.Types.ismStateTransitions = []
                   }
               ],
-            OS2.Types.ismPolicyBodyIsmTemplate = Nothing,
+            OS2.Types.ismPolicyBodyIsmTemplate = [],
             OS2.Types.ismPolicyBodyErrorNotification = Nothing,
             OS2.Types.ismPolicyBodyUserVariables = Nothing
           }
@@ -192,7 +194,7 @@ os3SamplePolicy =
                   OS3.Types.ismStateTransitions = []
                 }
             ],
-          OS3.Types.ismPolicyBodyIsmTemplate = Nothing,
+          OS3.Types.ismPolicyBodyIsmTemplate = [],
           OS3.Types.ismPolicyBodyErrorNotification = Nothing,
           OS3.Types.ismPolicyBodyUserVariables = Nothing
         }
@@ -215,7 +217,7 @@ os3ExpectedResponsePolicy =
                     OS3.Types.ismStateTransitions = []
                   }
               ],
-            OS3.Types.ismPolicyBodyIsmTemplate = Nothing,
+            OS3.Types.ismPolicyBodyIsmTemplate = [],
             OS3.Types.ismPolicyBodyErrorNotification = Nothing,
             OS3.Types.ismPolicyBodyUserVariables = Nothing
           }
@@ -393,6 +395,112 @@ spec = do
       OS1.Types.ismPolicyBodyDefaultState parsed `shouldBe` "hot"
       OS1.Types.ismPolicyBodyStates parsed `shouldSatisfy` (not . null)
 
+  -- ========================================================================
+  -- ism_template list form + fractional priority. The OpenSearch spec allows
+  -- ism_template as a single object, null, or an array of IsmTemplate, and
+  -- types priority as a generic number. These pin the normalisation
+  -- (single/array/null/missing -> list) and the Scientific priority decoder
+  -- that previously rejected fractional values. OS1, OS2 and OS3 share the
+  -- codec, so each is exercised.
+  -- ========================================================================
+  describe "ISM typed schema: ism_template list form" $ do
+    let os1Tpl =
+          OS1.Types.ISMTemplate
+            { OS1.Types.ismTemplateIndexPatterns = ["log-*"],
+              OS1.Types.ismTemplatePriority = Just 50
+            }
+        os2Tpl =
+          OS2.Types.ISMTemplate
+            { OS2.Types.ismTemplateIndexPatterns = ["log-*"],
+              OS2.Types.ismTemplatePriority = Just 50
+            }
+        os3Tpl =
+          OS3.Types.ISMTemplate
+            { OS3.Types.ismTemplateIndexPatterns = ["log-*"],
+              OS3.Types.ismTemplatePriority = Just 50
+            }
+
+    it "OS1 decodes a single-object ism_template into a one-element list" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[],\"ism_template\":{\"index_patterns\":[\"log-*\"],\"priority\":50}}"
+      let Just (p :: OS1.Types.ISMPolicyBody) = decode body
+      OS1.Types.ismPolicyBodyIsmTemplate p `shouldBe` [os1Tpl]
+
+    it "OS1 decodes an array ism_template into a multi-element list" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[],\"ism_template\":[{\"index_patterns\":[\"log-*\"],\"priority\":50},{\"index_patterns\":[\"audit-*\"],\"priority\":10}]}"
+      let Just (p :: OS1.Types.ISMPolicyBody) = decode body
+      OS1.Types.ismPolicyBodyIsmTemplate p `shouldSatisfy` (\l -> length l == 2)
+      OS1.Types.ismTemplateIndexPatterns (head (OS1.Types.ismPolicyBodyIsmTemplate p))
+        `shouldBe` ["log-*"]
+
+    it "OS1 decodes a null ism_template into the empty list" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[],\"ism_template\":null}"
+      let Just (p :: OS1.Types.ISMPolicyBody) = decode body
+      OS1.Types.ismPolicyBodyIsmTemplate p `shouldBe` []
+
+    it "OS1 decodes a missing ism_template into the empty list" $ do
+      let body = LBS.pack "{\"default_state\":\"hot\",\"states\":[]}"
+      let Just (p :: OS1.Types.ISMPolicyBody) = decode body
+      OS1.Types.ismPolicyBodyIsmTemplate p `shouldBe` []
+
+    it "OS1 encodes a non-empty ism_template as a JSON array" $ do
+      let b = samplePolicyBody {OS1.Types.ismPolicyBodyIsmTemplate = [os1Tpl]}
+      let Just (parsed :: Value) = decode (encode b)
+      case parsed of
+        Object o -> case KM.lookup "ism_template" o of
+          Just (Array _) -> pure ()
+          other -> expectationFailure ("Expected Array, got " <> show other)
+        other -> expectationFailure ("Expected Object, got " <> show other)
+
+    it "OS1 omits ism_template when the list is empty" $ do
+      let Just (parsed :: Value) = decode (encode samplePolicyBody)
+      case parsed of
+        Object o -> KM.lookup "ism_template" o `shouldBe` Nothing
+        other -> expectationFailure ("Expected Object, got " <> show other)
+
+    it "OS2 decodes a single-object ism_template into a one-element list" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[],\"ism_template\":{\"index_patterns\":[\"log-*\"],\"priority\":50}}"
+      let Just (p :: OS2.Types.ISMPolicyBody) = decode body
+      OS2.Types.ismPolicyBodyIsmTemplate p `shouldBe` [os2Tpl]
+
+    it "OS3 decodes a single-object ism_template into a one-element list" $ do
+      let body =
+            LBS.pack
+              "{\"default_state\":\"hot\",\"states\":[],\"ism_template\":{\"index_patterns\":[\"log-*\"],\"priority\":50}}"
+      let Just (p :: OS3.Types.ISMPolicyBody) = decode body
+      OS3.Types.ismPolicyBodyIsmTemplate p `shouldBe` [os3Tpl]
+
+  describe "ISM typed schema: ISMTemplate priority (Scientific)" $ do
+    it "OS1 decodes a fractional priority" $ do
+      let body = LBS.pack "{\"index_patterns\":[\"log-*\"],\"priority\":1.5}"
+      let Just (t :: OS1.Types.ISMTemplate) = decode body
+      OS1.Types.ismTemplatePriority t `shouldBe` Just 1.5
+
+    it "OS1 round-trips a fractional priority" $ do
+      let t =
+            OS1.Types.ISMTemplate
+              { OS1.Types.ismTemplateIndexPatterns = ["log-*"],
+                OS1.Types.ismTemplatePriority = Just 1.5
+              }
+      decode (encode t) `shouldBe` Just t
+
+    it "OS2 decodes a fractional priority" $ do
+      let body = LBS.pack "{\"index_patterns\":[\"log-*\"],\"priority\":2.5}"
+      let Just (t :: OS2.Types.ISMTemplate) = decode body
+      OS2.Types.ismTemplatePriority t `shouldBe` Just 2.5
+
+    it "OS3 decodes a fractional priority" $ do
+      let body = LBS.pack "{\"index_patterns\":[\"log-*\"],\"priority\":3.5}"
+      let Just (t :: OS3.Types.ISMTemplate) = decode body
+      OS3.Types.ismTemplatePriority t `shouldBe` Just 3.5
+
   describe "ISM typed schema: ISMState" $ do
     it "round-trips a state with actions and transitions" $ do
       let s =
@@ -423,7 +531,8 @@ spec = do
                       { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
                         OS1.Types.ismRolloverConfigMinDocCount = Nothing,
                         OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
-                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS1.Types.ismRolloverConfigCopyAlias = Nothing
                       }
                   )
               )
@@ -437,7 +546,8 @@ spec = do
                       { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
                         OS1.Types.ismRolloverConfigMinDocCount = Just 1000,
                         OS1.Types.ismRolloverConfigMinIndexAge = Just "1d",
-                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS1.Types.ismRolloverConfigCopyAlias = Nothing
                       }
                   )
               )
@@ -526,11 +636,95 @@ spec = do
             OS1.Types.ISMActionForceMerge
               ( Just
                   ( OS1.Types.ISMForceMergeConfig
-                      { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 5
+                      { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 5,
+                        OS1.Types.ismForceMergeConfigWaitForCompletion = Nothing,
+                        OS1.Types.ismForceMergeConfigTaskExecutionTimeout = Nothing
                       }
                   )
               )
       decode (encode a) `shouldBe` Just a
+
+    it "OS1 round-trips rollover action with copy_alias" $ do
+      let a =
+            OS1.Types.ISMActionRollover
+              ( Just
+                  ( OS1.Types.ISMRolloverConfig
+                      { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
+                        OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS1.Types.ismRolloverConfigCopyAlias = Just True
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS1 decodes rollover action with copy_alias from OpenSearch" $ do
+      let body = LBS.pack "{\"rollover\":{\"min_size\":\"1gb\",\"copy_alias\":true}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionRollover (Just cfg) -> do
+          OS1.Types.ismRolloverConfigMinSize cfg `shouldBe` Just "1gb"
+          OS1.Types.ismRolloverConfigCopyAlias cfg `shouldBe` Just True
+        other -> expectationFailure ("Expected ISMActionRollover, got " <> show other)
+
+    it "OS1 encodes copy_alias as a top-level rollover key" $ do
+      let a =
+            OS1.Types.ISMActionRollover
+              ( Just
+                  ( OS1.Types.ISMRolloverConfig
+                      { OS1.Types.ismRolloverConfigMinSize = Nothing,
+                        OS1.Types.ismRolloverConfigMinDocCount = Nothing,
+                        OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS1.Types.ismRolloverConfigCopyAlias = Just True
+                      }
+                  )
+              )
+      encode a `shouldBe` encode (object ["rollover" .= object ["copy_alias" .= Bool True]])
+
+    it "OS1 round-trips force_merge with wait_for_completion and task_execution_timeout" $ do
+      let a =
+            OS1.Types.ISMActionForceMerge
+              ( Just
+                  ( OS1.Types.ISMForceMergeConfig
+                      { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 1,
+                        OS1.Types.ismForceMergeConfigWaitForCompletion = Just False,
+                        OS1.Types.ismForceMergeConfigTaskExecutionTimeout = Just "1h"
+                      }
+                  )
+              )
+      decode (encode a) `shouldBe` Just a
+
+    it "OS1 decodes force_merge payload straight from OpenSearch" $ do
+      let body =
+            LBS.pack
+              "{\"force_merge\":{\"max_num_segments\":1,\"wait_for_completion\":false,\"task_execution_timeout\":\"1h\"}}"
+      let Just (a :: OS1.Types.ISMAction) = decode body
+      case a of
+        OS1.Types.ISMActionForceMerge (Just cfg) -> do
+          OS1.Types.ismForceMergeConfigMaxNumSegments cfg `shouldBe` Just 1
+          OS1.Types.ismForceMergeConfigWaitForCompletion cfg `shouldBe` Just False
+          OS1.Types.ismForceMergeConfigTaskExecutionTimeout cfg `shouldBe` Just "1h"
+        other -> expectationFailure ("Expected ISMActionForceMerge, got " <> show other)
+
+    it "OS1 omits wait_for_completion/task_execution_timeout when Nothing" $ do
+      let a =
+            OS1.Types.ISMActionForceMerge
+              ( Just
+                  ( OS1.Types.ISMForceMergeConfig
+                      { OS1.Types.ismForceMergeConfigMaxNumSegments = Just 5,
+                        OS1.Types.ismForceMergeConfigWaitForCompletion = Nothing,
+                        OS1.Types.ismForceMergeConfigTaskExecutionTimeout = Nothing
+                      }
+                  )
+              )
+      case decode (encode a) :: Maybe (KM.KeyMap Value) of
+        Just outer
+          | Just (Object inner) <- KM.lookup "force_merge" outer -> do
+              KM.member "wait_for_completion" inner `shouldBe` False
+              KM.member "task_execution_timeout" inner `shouldBe` False
+        _ -> expectationFailure "expected force_merge object"
 
     it "OS2 round-trips force_merge with wait_for_completion and task_execution_timeout" $ do
       let a =
@@ -852,7 +1046,8 @@ spec = do
                       { OS1.Types.ismRolloverConfigMinSize = Just "1gb",
                         OS1.Types.ismRolloverConfigMinDocCount = Nothing,
                         OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
-                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                        OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                        OS1.Types.ismRolloverConfigCopyAlias = Nothing
                       }
                   )
               )
@@ -910,7 +1105,8 @@ spec = do
                             { OS1.Types.ismRolloverConfigMinSize = Just "50gb",
                               OS1.Types.ismRolloverConfigMinDocCount = Nothing,
                               OS1.Types.ismRolloverConfigMinIndexAge = Nothing,
-                              OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing
+                              OS1.Types.ismRolloverConfigMinPrimaryShardSize = Nothing,
+                              OS1.Types.ismRolloverConfigCopyAlias = Nothing
                             }
                         )
                     ),

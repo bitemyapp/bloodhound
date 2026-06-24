@@ -42,7 +42,7 @@ data ISMPolicyBody = ISMPolicyBody
   { ismPolicyBodyDescription :: Maybe Text,
     ismPolicyBodyDefaultState :: Text,
     ismPolicyBodyStates :: [ISMState],
-    ismPolicyBodyIsmTemplate :: Maybe ISMTemplate,
+    ismPolicyBodyIsmTemplate :: [ISMTemplate],
     ismPolicyBodyErrorNotification :: Maybe ISMErrorNotification,
     ismPolicyBodyUserVariables :: Maybe ISMUserVariables
   }
@@ -56,7 +56,16 @@ instance FromJSON ISMPolicyBody where
     -- strictly so malformed bodies missing the key fail-fast instead of
     -- silently producing a policy whose 'default_state' points at nothing.
     ismPolicyBodyStates <- v .: "states"
-    ismPolicyBodyIsmTemplate <- v .:? "ism_template"
+    -- The spec allows @ism_template@ as a single object, @null@, or an array
+    -- of objects; a policy may carry one or more templates. Normalise all
+    -- three forms into a list: missing/null -> [], a bare object -> [obj],
+    -- an array -> its elements.
+    rawTemplate <- v .:? "ism_template"
+    ismPolicyBodyIsmTemplate <- case rawTemplate of
+      Nothing -> pure []
+      Just Null -> pure []
+      Just arr@(Array _) -> parseJSON arr
+      Just other -> (: []) <$> parseJSON other
     ismPolicyBodyErrorNotification <- v .:? "error_notification"
     ismPolicyBodyUserVariables <- v .:? "user_vars"
     return ISMPolicyBody {..}
@@ -329,7 +338,7 @@ instance ToJSON ISMCron where
 -- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#ism-template>
 data ISMTemplate = ISMTemplate
   { ismTemplateIndexPatterns :: [Text],
-    ismTemplatePriority :: Maybe Int
+    ismTemplatePriority :: Maybe Scientific
   }
   deriving stock (Eq, Show)
 
