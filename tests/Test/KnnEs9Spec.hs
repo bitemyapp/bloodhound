@@ -35,7 +35,7 @@ spec = describe "k-NN Search API - Elasticsearch 9" $ do
   describe "request body shape" $ do
     it "serializes a KnnQuery as a bare ES clause (no index wrapper, no nested knn key)" $ do
       let clause =
-            (mkKnnQuery vectorField queryVector 3)
+            (mkKnnQuery vectorField queryVector (Just 3))
               { knnNumCandidates = Just 100
               }
       let json = encode clause
@@ -48,13 +48,13 @@ spec = describe "k-NN Search API - Elasticsearch 9" $ do
 
     it "round-trips a KnnQuery through ToJSON/FromJSON" $ do
       let clause =
-            (mkKnnQuery vectorField queryVector 3)
+            (mkKnnQuery vectorField queryVector (Just 3))
               { knnNumCandidates = Just 100
               }
       decode (encode clause) `shouldBe` Just clause
 
     it "serializes a Search with knnBody as a top-level knn array" $ do
-      let clause = mkKnnQuery vectorField queryVector 3
+      let clause = mkKnnQuery vectorField queryVector (Just 3)
       let search = (mkSearch Nothing Nothing) {knnBody = Just [clause]}
       let json = encode search
       json `shouldSatisfy` hasKey "knn"
@@ -63,18 +63,38 @@ spec = describe "k-NN Search API - Elasticsearch 9" $ do
       let Just (Array knnArr) = KM.lookup "knn" obj
       length knnArr `shouldBe` 1
 
+  describe "spec compliance (bloodhound-bqe)" $ do
+    it "never emits the non-spec window_bytes key" $ do
+      let clause = (mkKnnQuery vectorField queryVector (Just 5)) {knnNumCandidates = Just 100}
+      let json = encode clause
+      json `shouldNotSatisfy` hasKey "window_bytes"
+
+    it "omits k when knnK = Nothing (k is optional per _types.KnnSearch)" $ do
+      let clause = (mkKnnQuery vectorField queryVector Nothing) {knnNumCandidates = Just 100}
+      let json = encode clause
+      json `shouldNotSatisfy` hasKey "k"
+      json `shouldSatisfy` hasKey "field"
+
+    it "round-trips a KnnQuery with knnK = Nothing" $ do
+      let clause = (mkKnnQuery vectorField queryVector Nothing) {knnNumCandidates = Just 100}
+      decode (encode clause) `shouldBe` Just clause
+
+    it "decodes a clause body that omits the optional k" $ do
+      let bare = "{\"field\":\"vector\",\"query_vector\":[0.1,0.2,0.3,0.4,0.5]}"
+      decode bare `shouldBe` Just (mkKnnQuery vectorField queryVector Nothing)
+
   describe "endpoint shape" $ do
     it "POSTs to /{index}/_search (not /_knn_search)" $ do
-      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector (Just 3)) (mkSearch Nothing Nothing)
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` [unIndexName knnTestIndex, "_search"]
 
     it "carries no query string (the old bug shoved knn JSON into ?index=)" $ do
-      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector (Just 3)) (mkSearch Nothing Nothing)
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "embeds the knn clause in the request body, not as a query param" $ do
-      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector 3) (mkSearch Nothing Nothing)
+      let req = knnSearch @KnnDoc knnTestIndex (mkKnnQuery vectorField queryVector (Just 3)) (mkSearch Nothing Nothing)
       let body = bhRequestBody req
       body `shouldSatisfy` isJust
       let Just bodyBytes = body
@@ -86,7 +106,7 @@ spec = describe "k-NN Search API - Elasticsearch 9" $ do
         withTestEnv $ do
           insertKnnData
           let search = mkSearch Nothing Nothing
-              clause = mkKnnQuery vectorField queryVector 3
+              clause = mkKnnQuery vectorField queryVector (Just 3)
           result <- tryPerformBHRequest $ knnSearch @KnnDoc knnTestIndex clause search
           case result of
             Left e -> liftIO $ expectationFailure $ "knnSearch failed: " <> show e
@@ -99,7 +119,7 @@ spec = describe "k-NN Search API - Elasticsearch 9" $ do
           insertKnnData
           let search = mkSearch Nothing Nothing
               clause =
-                (mkKnnQuery vectorField queryVector 5)
+                (mkKnnQuery vectorField queryVector (Just 5))
                   { knnNumCandidates = Just 50,
                     knnSimilarity = Just 0.0,
                     knnFilter = Just (Filter (TermQuery (Term "label" "alpha") Nothing))

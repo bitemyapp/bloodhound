@@ -87,9 +87,10 @@ newtype KnnInnerHits = KnnInnerHits {getKnnInnerHits :: Value}
 data KnnQuery = KnnQuery
   { knnField :: FieldName,
     knnQueryVector :: [Double],
-    knnK :: Int,
+    -- | Top-k count. Optional per the ES @_types.KnnSearch@ spec (only
+    -- @field@ is required); 'Nothing' lets the server apply its default.
+    knnK :: Maybe Int,
     knnNumCandidates :: Maybe Int,
-    knnWindowBytes :: Maybe Int,
     knnFilter :: Maybe Filter,
     knnSimilarity :: Maybe Double,
     knnBoost :: Maybe Double,
@@ -103,7 +104,7 @@ data KnnQuery = KnnQuery
 mkKnnQuery ::
   FieldName ->
   [Double] ->
-  Int ->
+  Maybe Int ->
   KnnQuery
 mkKnnQuery field queryVector k =
   KnnQuery
@@ -111,7 +112,6 @@ mkKnnQuery field queryVector k =
       knnQueryVector = queryVector,
       knnK = k,
       knnNumCandidates = Nothing,
-      knnWindowBytes = Nothing,
       knnFilter = Nothing,
       knnSimilarity = Nothing,
       knnBoost = Nothing,
@@ -126,7 +126,6 @@ instance ToJSON KnnQuery where
         "query_vector" .= knnQueryVector,
         "k" .= knnK,
         "num_candidates" .= knnNumCandidates,
-        "window_bytes" .= knnWindowBytes,
         "filter" .= knnFilter,
         "similarity" .= knnSimilarity,
         "boost" .= knnBoost,
@@ -143,11 +142,9 @@ instance FromJSON KnnQuery where
         .:? "query_vector"
         .!= []
       <*> obj
-        .: "k"
+        .:? "k"
       <*> obj
         .:? "num_candidates"
-      <*> obj
-        .:? "window_bytes"
       <*> obj
         .:? "filter"
       <*> obj

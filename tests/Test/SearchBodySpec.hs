@@ -630,7 +630,7 @@ specRetriever = do
             RrfRetriever
               { rrfRetrievers =
                   RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-                    :| [RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] 5)],
+                    :| [RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] (Just 5))],
                 rrfRankWindowSize = Just 100,
                 rrfRankConstant = Just 60
               }
@@ -673,7 +673,7 @@ specRetriever = do
                   { rrfRetrievers =
                       RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
                         :| [ RetrieverKnn
-                               ( mkKnnQuery (FieldName "my-vector") [0.1, 0.2] 10
+                               ( mkKnnQuery (FieldName "my-vector") [0.1, 0.2] (Just 10)
                                )
                            ],
                     rrfRankWindowSize = Just 50,
@@ -735,7 +735,7 @@ specRetriever = do
 
     it "round-trips every constructor through ToJSON/FromJSON" $ do
       let standard = RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-          knn = RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] 5)
+          knn = RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] (Just 5))
           rrf = RetrieverRRF (RrfRetriever (standard :| [knn]) (Just 100) (Just 60))
           ts = RetrieverTextSimilarity (TextSimilarityRetriever standard (FieldName "sem") "query text" (Just ".rerank") (Just 100))
       decode (encode standard) `shouldBe` Just standard

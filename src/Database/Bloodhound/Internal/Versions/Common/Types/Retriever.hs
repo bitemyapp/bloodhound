@@ -76,12 +76,12 @@ data Retriever
     -- clause but lives under @retriever.knn@ instead of at the top level.
     --
     -- /Field-set divergence/: the ES knn retriever requires @num_candidates@
-    -- (no default) and does not accept @window_bytes@, @boost@, or
-    -- @inner_hits@. 'KnnQuery' carries all four as optional fields.
-    -- Setting @knnWindowBytes@, @knnBoost@, or @knnInnerHits@ will be
-    -- silently dropped or rejected by ES at query time, and leaving
-    -- @knnNumCandidates = Nothing@ will be rejected as missing-required.
-    -- A future bead may split this into a dedicated knn-retriever record.
+    -- (no default) and does not accept @boost@ or @inner_hits@.
+    -- 'KnnQuery' carries both as optional fields; setting @knnBoost@ or
+    -- @knnInnerHits@ will be silently dropped or rejected by ES at query
+    -- time, and leaving @knnNumCandidates = Nothing@ will be rejected as
+    -- missing-required. A future bead may split this into a dedicated
+    -- knn-retriever record.
     RetrieverKnn KnnQuery
   | -- | @rrf@ — reciprocal rank fusion of two or more sub-retrievers.
     RetrieverRRF RrfRetriever
