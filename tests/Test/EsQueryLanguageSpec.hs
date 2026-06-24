@@ -123,45 +123,83 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
       decode (encode req) `shouldBe` Just req
 
   describe "ESQLResult JSON" $ do
-    it "decodes a complete response with columns and values" $ do
+    it "decodes a complete synchronous response with all spec fields" $ do
       let raw =
             LBS.pack
-              "{\"is_running\":false,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"},{\"name\":\"age\",\"type\":\"long\"}],\"values\":[[\"alice\",30],[\"bob\",40]],\"took\":5,\"total_rows\":2}"
+              "{\"is_partial\":false,\"all_columns\":true,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"},{\"name\":\"age\",\"type\":\"long\"}],\"values\":[[\"alice\",30],[\"bob\",40]],\"took\":5}"
       let expected =
             ES8Types.ESQLResult
-              { esqlIsRunning = Just False,
+              { esqlIsPartial = False,
+                esqlAllColumns = Just True,
                 esqlColumns =
-                  Just
-                    [ ES8Types.ESQLColumn "user" "keyword",
-                      ES8Types.ESQLColumn "age" "long"
-                    ],
-                esqlValues = Just [[String "alice", Number 30], [String "bob", Number 40]],
-                esqlTook = Just 5,
-                esqlTotalRows = Just 2
+                  [ ES8Types.ESQLColumn "user" "keyword",
+                    ES8Types.ESQLColumn "age" "long"
+                  ],
+                esqlValues = [[String "alice", Number 30], [String "bob", Number 40]],
+                esqlClusters = Nothing,
+                esqlProfileValue = Nothing,
+                esqlTook = Just 5
               }
       decode raw `shouldBe` Just expected
 
-    it "decodes a still-running response (no columns/values)" $ do
-      let raw = LBS.pack "{\"is_running\":true,\"took\":1}"
-      let Just result = decode raw
-      ES8Types.esqlIsRunning result `shouldBe` Just True
-      ES8Types.esqlColumns result `shouldSatisfy` isNothing
-      ES8Types.esqlValues result `shouldSatisfy` isNothing
-      ES8Types.esqlTook result `shouldBe` Just 1
-
-    it "decodes a synchronous response (no is_running/total_rows keys)" $ do
+    it "decodes a response carrying _clusters and profile" $ do
       let raw =
             LBS.pack
-              "{\"took\":305,\"columns\":[{\"name\":\"user\",\"type\":\"text\"}],\"values\":[[\"bitemyapp\"]]}"
+              "{\"is_partial\":false,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"}],\"values\":[[\"alice\"]],\"_clusters\":{\"total\":1,\"successful\":1,\"skipped\":0},\"profile\":{\"parsed\":{}},\"took\":7}"
       let Just result = decode raw
-      ES8Types.esqlIsRunning result `shouldSatisfy` isNothing
-      ES8Types.esqlTotalRows result `shouldSatisfy` isNothing
-      ES8Types.esqlColumns result `shouldSatisfy` isJust
-      ES8Types.esqlTook result `shouldBe` Just 305
+      ES8Types.esqlIsPartial result `shouldBe` False
+      ES8Types.esqlClusters result `shouldSatisfy` isJust
+      ES8Types.esqlProfileValue result `shouldSatisfy` isJust
+      ES8Types.esqlTook result `shouldBe` Just 7
+
+    it "rejects a response missing the required is_partial key" $ do
+      let raw =
+            LBS.pack
+              "{\"columns\":[{\"name\":\"user\",\"type\":\"text\"}],\"values\":[[\"bitemyapp\"]]}"
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLResult -> Bool)
+
+    it "rejects a response missing the required columns key" $ do
+      let raw =
+            LBS.pack "{\"is_partial\":false,\"values\":[]}"
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLResult -> Bool)
+
+    it "rejects a response missing the required values key" $ do
+      let raw =
+            LBS.pack
+              "{\"is_partial\":false,\"columns\":[{\"name\":\"user\",\"type\":\"text\"}]}"
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLResult -> Bool)
 
     it "round-trips ESQLColumn through ToJSON/FromJSON" $ do
       let col = ES8Types.ESQLColumn "user" "keyword"
       decode (encode col) `shouldBe` Just col
+
+    it "never emits the removed total_rows or is_running keys" $ do
+      let r =
+            ES8Types.ESQLResult
+              { esqlIsPartial = False,
+                esqlAllColumns = Nothing,
+                esqlColumns = [ES8Types.ESQLColumn "user" "keyword"],
+                esqlValues = [[String "alice"]],
+                esqlClusters = Nothing,
+                esqlProfileValue = Nothing,
+                esqlTook = Just 5
+              }
+          json = encode r
+      json `shouldNotSatisfy` hasKey "total_rows"
+      json `shouldNotSatisfy` hasKey "is_running"
+
+    it "round-trips a fully-populated ESQLResult through ToJSON/FromJSON" $ do
+      let r =
+            ES8Types.ESQLResult
+              { esqlIsPartial = False,
+                esqlAllColumns = Just True,
+                esqlColumns = [ES8Types.ESQLColumn "user" "keyword"],
+                esqlValues = [[String "alice", Number 30]],
+                esqlClusters = Just (object ["total" .= (1 :: Int)]),
+                esqlProfileValue = Just (object ["parsed" .= object []]),
+                esqlTook = Just 5
+              }
+      decode (encode r) `shouldBe` Just r
 
   describe "endpoint shape" $ do
     it "esql POSTs to /_query with no query string" $ do
@@ -220,10 +258,9 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
           case result of
             Left e -> liftIO $ expectationFailure $ "esql failed: " <> show e
             Right esqlResult -> liftIO $ do
-              ES8Types.esqlIsRunning esqlResult `shouldSatisfy` (\x -> x == Just False || isNothing x)
-              ES8Types.esqlColumns esqlResult `shouldSatisfy` isJust
-              ES8Types.esqlValues esqlResult `shouldSatisfy` isJust
-              let Just values = ES8Types.esqlValues esqlResult
+              ES8Types.esqlIsPartial esqlResult `shouldBe` False
+              ES8Types.esqlColumns esqlResult `shouldNotBe` []
+              let values = ES8Types.esqlValues esqlResult
               values `shouldNotBe` []
               -- Canned tweet is `user = "bitemyapp"`; assert it appears in the rows
               let flattened = concat values

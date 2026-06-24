@@ -5,7 +5,9 @@ module Test.SearchApplicationsSpec (spec) where
 
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import Data.Maybe (isNothing)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
@@ -124,9 +126,9 @@ spec =
           decode (encode s) `shouldBe` Just s
 
       describe "SearchApplicationTemplate wire shape" $ do
-        it "omits dictionary when not set" $ do
+        it "encodes a bare template (script only, no dictionary)" $ do
           let t =
-                Types.mkSearchApplicationTemplate $
+                Types.SearchApplicationTemplate $
                   Types.SearchApplicationTemplateScript
                     (Types.InlineStringSource "q")
                     Nothing
@@ -135,19 +137,25 @@ spec =
           encode t `shouldBe` "{\"script\":{\"source\":\"q\"}}"
           decode (encode t) `shouldBe` Just t
 
-        it "includes dictionary when set" $ do
-          let dict = object ["properties" .= object []]
-              t =
-                Types.SearchApplicationTemplate
-                  { Types.satScript =
-                      Types.SearchApplicationTemplateScript
-                        (Types.InlineStringSource "q")
-                        Nothing
-                        Nothing
-                        Nothing,
-                    Types.satDictionary = Just dict
-                  }
-          decode (encode t) `shouldBe` Just t
+        it "never emits the removed dictionary key" $ do
+          let t =
+                Types.SearchApplicationTemplate $
+                  Types.SearchApplicationTemplateScript
+                    (Types.StoredScriptId "sid")
+                    Nothing
+                    Nothing
+                    Nothing
+              json = encode t
+              hasKey k bs = case decode bs :: Maybe Object of
+                Just o -> k `KM.member` o
+                Nothing -> False
+          hasKey "dictionary" json `shouldBe` False
+
+        it "rejects a template object missing the required script key" $
+          decode "{}" `shouldSatisfy` (isNothing :: Maybe Types.SearchApplicationTemplate -> Bool)
+
+        it "rejects malformed input (non-object)" $
+          decode (LBS.pack "42") `shouldSatisfy` (isNothing :: Maybe Types.SearchApplicationTemplate -> Bool)
 
       describe "SearchApplication wire shape" $ do
         it "encodes minimal app (indices only)" $ do
@@ -167,7 +175,7 @@ spec =
                     Types.saAnalyticsCollectionName = Just "my-analytics",
                     Types.saTemplate =
                       Just $
-                        Types.mkSearchApplicationTemplate $
+                        Types.SearchApplicationTemplate $
                           Types.SearchApplicationTemplateScript
                             (Types.InlineStringSource "q")
                             Nothing

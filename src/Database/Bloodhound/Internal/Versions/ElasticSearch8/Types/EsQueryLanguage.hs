@@ -23,11 +23,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     esqlTablesLens,
     esqlIncludeCcsMetadataLens,
     esqlIncludeExecutionMetadataLens,
-    esqlIsRunningLens,
+    esqlIsPartialLens,
+    esqlAllColumnsLens,
+    esqlClustersLens,
+    esqlProfileValueLens,
     esqlColumnsLens,
     esqlValuesLens,
     esqlTookLens,
-    esqlTotalRowsLens,
     esqlColumnNameLens,
     esqlColumnTypeLens,
     asyncESQLRequestBaseLens,
@@ -191,54 +193,81 @@ esqlColumnTypeLens = lens esqlColumnType (\x y -> x {esqlColumnType = y})
 
 -- | Response body for the ES|QL @POST /_query@ API.
 --
--- The synchronous endpoint omits 'esqlIsRunning' and 'esqlTotalRows' (the
--- query is already complete and counted). The same record shape is reused by
--- the async @/_query/async@ endpoints (tracked in sibling beads), where
--- 'esqlIsRunning' may be @true@ and 'esqlColumns'/'esqlValues' absent until
--- completion.
+-- Mirrors the Elasticsearch @esql._types.EsqlResult@ spec, whose required
+-- keys are @columns@ and @values@; the remaining fields are present on
+-- every observed synchronous response but are decoded leniently where the
+-- spec allows absence. The phantom @total_rows@ and @is_running@ keys the
+-- binding previously carried are gone: ES never emits @total_rows@ on this
+-- endpoint, and @is_running@ is meaningful only on the async
+-- 'AsyncESQLResult' shape (it is always @false@ on a completed synchronous
+-- response, so modelling it just hid a constant).
+--
+-- * @is_partial@ — @true@ when the query returned a partial result set
+--   (e.g. a shard was unavailable and @allow_partial_results@ was set).
+--   Strict: the server always emits it on the synchronous endpoint.
+-- * @all_columns@ — @true@ when the @columns@ array reflects every column
+--   the query produced (no @drop_null_columns@ pruning was applied).
+-- * @_clusters@ — cross-cluster search summary; opaque because the binding
+--   does not model the per-cluster sub-document.
+-- * @profile@ — execution profile; present only when the request set
+--   'esqlProfile' to @'Just' 'True'@. Kept as the field name
+--   @esqlProfileValue@ (and lens 'esqlProfileValueLens') to avoid clashing
+--   with 'esqlProfile' / 'esqlProfileLens' (the request-side flag) in this module.
 data ESQLResult = ESQLResult
-  { esqlIsRunning :: Maybe Bool,
-    esqlColumns :: Maybe [ESQLColumn],
-    esqlValues :: Maybe [[Value]],
-    esqlTook :: Maybe Int,
-    esqlTotalRows :: Maybe Int
+  { esqlIsPartial :: Bool,
+    esqlAllColumns :: Maybe Bool,
+    esqlColumns :: [ESQLColumn],
+    esqlValues :: [[Value]],
+    esqlClusters :: Maybe Value,
+    esqlProfileValue :: Maybe Value,
+    esqlTook :: Maybe Int
   }
   deriving stock (Eq, Show)
 
 instance ToJSON ESQLResult where
   toJSON ESQLResult {..} =
     omitNulls
-      [ "is_running" .= esqlIsRunning,
+      [ "is_partial" .= esqlIsPartial,
+        "all_columns" .= esqlAllColumns,
         "columns" .= esqlColumns,
         "values" .= esqlValues,
-        "took" .= esqlTook,
-        "total_rows" .= esqlTotalRows
+        "_clusters" .= esqlClusters,
+        "profile" .= esqlProfileValue,
+        "took" .= esqlTook
       ]
 
 instance FromJSON ESQLResult where
   parseJSON (Object o) =
     ESQLResult
-      <$> o .:? "is_running"
-      <*> o .:? "columns"
-      <*> o .:? "values"
+      <$> o .: "is_partial"
+      <*> o .:? "all_columns"
+      <*> o .: "columns"
+      <*> o .: "values"
+      <*> o .:? "_clusters"
+      <*> o .:? "profile"
       <*> o .:? "took"
-      <*> o .:? "total_rows"
   parseJSON x = typeMismatch "ESQLResult" x
 
-esqlIsRunningLens :: Lens' ESQLResult (Maybe Bool)
-esqlIsRunningLens = lens esqlIsRunning (\x y -> x {esqlIsRunning = y})
+esqlIsPartialLens :: Lens' ESQLResult Bool
+esqlIsPartialLens = lens esqlIsPartial (\x y -> x {esqlIsPartial = y})
 
-esqlColumnsLens :: Lens' ESQLResult (Maybe [ESQLColumn])
+esqlAllColumnsLens :: Lens' ESQLResult (Maybe Bool)
+esqlAllColumnsLens = lens esqlAllColumns (\x y -> x {esqlAllColumns = y})
+
+esqlColumnsLens :: Lens' ESQLResult [ESQLColumn]
 esqlColumnsLens = lens esqlColumns (\x y -> x {esqlColumns = y})
 
-esqlValuesLens :: Lens' ESQLResult (Maybe [[Value]])
+esqlValuesLens :: Lens' ESQLResult [[Value]]
 esqlValuesLens = lens esqlValues (\x y -> x {esqlValues = y})
+
+esqlClustersLens :: Lens' ESQLResult (Maybe Value)
+esqlClustersLens = lens esqlClusters (\x y -> x {esqlClusters = y})
+
+esqlProfileValueLens :: Lens' ESQLResult (Maybe Value)
+esqlProfileValueLens = lens esqlProfileValue (\x y -> x {esqlProfileValue = y})
 
 esqlTookLens :: Lens' ESQLResult (Maybe Int)
 esqlTookLens = lens esqlTook (\x y -> x {esqlTook = y})
-
-esqlTotalRowsLens :: Lens' ESQLResult (Maybe Int)
-esqlTotalRowsLens = lens esqlTotalRows (\x y -> x {esqlTotalRows = y})
 
 -- | Request body for the async ES|QL @POST /_query/async@ API
 -- (Elasticsearch 8.11+, identical wire format in ES9).

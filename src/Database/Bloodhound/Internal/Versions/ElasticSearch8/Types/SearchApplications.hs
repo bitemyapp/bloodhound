@@ -13,7 +13,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplicat
 
     -- * Template
     SearchApplicationTemplate (..),
-    mkSearchApplicationTemplate,
 
     -- * Request body
     SearchApplication (..),
@@ -40,7 +39,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplicat
     searchApplicationTemplateScriptLangLens,
     searchApplicationTemplateScriptOptionsLens,
     searchApplicationTemplateScriptLens,
-    searchApplicationTemplateDictionaryLens,
     searchApplicationIndicesLens,
     searchApplicationAnalyticsCollectionNameLens,
     searchApplicationTemplateLens,
@@ -181,42 +179,28 @@ searchApplicationTemplateScriptOptionsLens :: Lens' SearchApplicationTemplateScr
 searchApplicationTemplateScriptOptionsLens =
   lens satsOptions (\x y -> x {satsOptions = y})
 
--- | The @template@ object of a 'SearchApplication'. Wraps a required
--- 'SearchApplicationTemplateScript' and an optional @dictionary@ (a
--- JSON-schema-like param validator). The dictionary is kept as a raw
--- 'Value' so this binding does not have to model JSON Schema; pass
--- 'Null' or use the type-smart constructor 'mkSearchApplicationTemplate'
--- to omit it.
-data SearchApplicationTemplate = SearchApplicationTemplate
-  { satScript :: SearchApplicationTemplateScript,
-    satDictionary :: Maybe Value
+-- | The @template@ object of a 'SearchApplication'. Wraps the required
+-- 'SearchApplicationTemplateScript'. The Elasticsearch
+-- @search_application._types.SearchApplicationTemplate@ spec carries
+-- only the @script@ key on the wire; the phantom @dictionary@ field the
+-- binding previously modelled is gone — the server rejects any
+-- non-empty value there.
+newtype SearchApplicationTemplate = SearchApplicationTemplate
+  { satScript :: SearchApplicationTemplateScript
   }
-  deriving stock (Eq, Show)
-
--- | Construct a 'SearchApplicationTemplate' without a @dictionary@.
-mkSearchApplicationTemplate :: SearchApplicationTemplateScript -> SearchApplicationTemplate
-mkSearchApplicationTemplate script = SearchApplicationTemplate script Nothing
+  deriving newtype (Eq, Show)
 
 instance ToJSON SearchApplicationTemplate where
-  toJSON SearchApplicationTemplate {..} =
-    omitNulls
-      [ "script" .= satScript,
-        "dictionary" .= satDictionary
-      ]
+  toJSON (SearchApplicationTemplate script) =
+    object ["script" .= script]
 
 instance FromJSON SearchApplicationTemplate where
   parseJSON = withObject "SearchApplicationTemplate" $ \o ->
-    SearchApplicationTemplate
-      <$> o .: "script"
-      <*> o .:? "dictionary"
+    SearchApplicationTemplate <$> o .: "script"
 
 searchApplicationTemplateScriptLens :: Lens' SearchApplicationTemplate SearchApplicationTemplateScript
 searchApplicationTemplateScriptLens =
-  lens satScript (\x y -> x {satScript = y})
-
-searchApplicationTemplateDictionaryLens :: Lens' SearchApplicationTemplate (Maybe Value)
-searchApplicationTemplateDictionaryLens =
-  lens satDictionary (\x y -> x {satDictionary = y})
+  lens satScript (\_ y -> SearchApplicationTemplate y)
 
 -- | The request body of @PUT \/_application\/search_application\/{name}@. @indices@ is
 -- required by Elasticsearch (the search application targets one or more

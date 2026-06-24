@@ -95,11 +95,12 @@ spec = describe "ES|QL Views and running-query APIs" $ do
     -- The OpenAPI spec lists id/node/coordinating_node/data_nodes as
     -- required, but ES 9.3 GA omits them on single-node clusters. The
     -- decoder must therefore tolerate their absence. The fields ES 9.3
-    -- actually emits are start_time_millis, running_time_nanos,
-    -- documents_found, values_loaded and query.
+    -- actually emits on this endpoint are start_time_millis,
+    -- running_time_nanos and query (the documents_found/values_loaded
+    -- counters belong to the AsyncESQLResult shape, not this one).
     let observedShapeRaw =
           LBS.pack
-            "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"documents_found\":0,\"values_loaded\":0,\"query\":\"ROW x = 1\"}"
+            "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"query\":\"ROW x = 1\"}"
         observedShapeExpected =
           ES8Types.ESQLQueryInfo
             { esqlQueryInfoId = Nothing,
@@ -108,16 +109,14 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               esqlQueryInfoRunningTimeNanos = Just 1032189,
               esqlQueryInfoQuery = "ROW x = 1",
               esqlQueryInfoCoordinatingNode = Nothing,
-              esqlQueryInfoDataNodes = Nothing,
-              esqlQueryInfoDocumentsFound = Just 0,
-              esqlQueryInfoValuesLoaded = Just 0
+              esqlQueryInfoDataNodes = Nothing
             }
         -- The shape the OpenAPI spec promises — multi-node clusters or
         -- future ES versions may emit it. The decoder must accept every
         -- documented field.
         fullSpecRaw =
           LBS.pack
-            "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"],\"documents_found\":42,\"values_loaded\":84}"
+            "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"]}"
         fullSpecExpected =
           ES8Types.ESQLQueryInfo
             { esqlQueryInfoId = Just 223601,
@@ -126,9 +125,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               esqlQueryInfoRunningTimeNanos = Just 1500000,
               esqlQueryInfoQuery = "FROM logs | LIMIT 10",
               esqlQueryInfoCoordinatingNode = Just "coord-1",
-              esqlQueryInfoDataNodes = Just ["data-1", "data-2"],
-              esqlQueryInfoDocumentsFound = Just 42,
-              esqlQueryInfoValuesLoaded = Just 84
+              esqlQueryInfoDataNodes = Just ["data-1", "data-2"]
             }
 
     it "decodes the wire shape observed on an ES 9.3 single-node cluster" $
@@ -146,8 +143,6 @@ spec = describe "ES|QL Views and running-query APIs" $ do
       ES8Types.esqlQueryInfoQuery parsed `shouldBe` "ROW x = 1"
       ES8Types.esqlQueryInfoCoordinatingNode parsed `shouldSatisfy` isNothing
       ES8Types.esqlQueryInfoDataNodes parsed `shouldSatisfy` isNothing
-      ES8Types.esqlQueryInfoDocumentsFound parsed `shouldBe` Just 0
-      ES8Types.esqlQueryInfoValuesLoaded parsed `shouldBe` Just 0
 
     it "exposes every field through its lens on the spec shape" $ do
       let Just parsed = decode fullSpecRaw
@@ -155,8 +150,6 @@ spec = describe "ES|QL Views and running-query APIs" $ do
       ES8Types.esqlQueryInfoNode parsed `shouldBe` Just "node-1"
       ES8Types.esqlQueryInfoCoordinatingNode parsed `shouldBe` Just "coord-1"
       ES8Types.esqlQueryInfoDataNodes parsed `shouldBe` Just ["data-1", "data-2"]
-      ES8Types.esqlQueryInfoDocumentsFound parsed `shouldBe` Just 42
-      ES8Types.esqlQueryInfoValuesLoaded parsed `shouldBe` Just 84
 
     it "rejects a payload missing the required query field" $
       let malformed = LBS.pack "{\"id\":1,\"node\":\"n\"}"
@@ -178,9 +171,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               esqlQueryInfoRunningTimeNanos = Just 1032189,
               esqlQueryInfoQuery = "ROW x = 1",
               esqlQueryInfoCoordinatingNode = Nothing,
-              esqlQueryInfoDataNodes = Nothing,
-              esqlQueryInfoDocumentsFound = Just 0,
-              esqlQueryInfoValuesLoaded = Just 0
+              esqlQueryInfoDataNodes = Nothing
             }
         specInfo =
           ES8Types.ESQLQueryInfo
@@ -190,14 +181,12 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               esqlQueryInfoRunningTimeNanos = Just 1500000,
               esqlQueryInfoQuery = "FROM logs | LIMIT 10",
               esqlQueryInfoCoordinatingNode = Just "coord-1",
-              esqlQueryInfoDataNodes = Just ["data-1", "data-2"],
-              esqlQueryInfoDocumentsFound = Just 42,
-              esqlQueryInfoValuesLoaded = Just 84
+              esqlQueryInfoDataNodes = Just ["data-1", "data-2"]
             }
         observedJson =
-          "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"documents_found\":0,\"values_loaded\":0,\"query\":\"ROW x = 1\"}"
+          "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"query\":\"ROW x = 1\"}"
         specJson =
-          "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"],\"documents_found\":42,\"values_loaded\":84}"
+          "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"]}"
         liveAsyncId = "FmpYLUxnNVZyVE5pZ0gzNXZOdXpHYUEdZGhxczRoSWpUSWU5WEJrQ2ZaTzM0dzoxMjg1Nzc="
     it "decodes the live {\"queries\":{id:{...}}} keyed-map shape" $
       let raw = LBS.pack $ "{\"queries\":{\"" <> liveAsyncId <> "\":" <> observedJson <> "}}"

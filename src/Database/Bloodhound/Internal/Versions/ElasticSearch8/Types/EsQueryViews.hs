@@ -26,8 +26,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
     esqlQueryInfoQueryLens,
     esqlQueryInfoCoordinatingNodeLens,
     esqlQueryInfoDataNodesLens,
-    esqlQueryInfoDocumentsFoundLens,
-    esqlQueryInfoValuesLoadedLens,
   )
 where
 
@@ -100,22 +98,20 @@ esqlViewQueryLens =
 -- | Body returned by @GET \/_query\/queries\/{id}@ — information about a
 -- currently-running ES|QL query.
 --
--- The shape observed on an Elasticsearch 9.3 single-node cluster is
--- @\{start_time_millis, running_time_nanos, documents_found,
--- values_loaded, query\}@. The OpenAPI specification additionally lists
--- @id@, @node@, @coordinating_node@ and @data_nodes@ as required, but
--- those fields are not emitted by current GA builds (they appear to be
--- aspirational and may show up on multi-node clusters or later
--- versions). To stay robust across backend shapes, every field except
--- @query@ is decoded as 'Maybe'; callers should consult
+-- Per the OpenAPI specification the endpoint emits @id@, @node@,
+-- @start_time_millis@, @running_time_nanos@, @query@,
+-- @coordinating_node@ and @data_nodes@. Real GA builds (e.g. an
+-- Elasticsearch 9.3 single-node cluster) frequently omit
+-- @id@\/@node@\/@coordinating_node@\/@data_nodes@, so every field
+-- except @query@ is decoded as 'Maybe'; callers should consult
 -- 'esqlQueryInfoQuery' for the query source and treat the rest as
 -- best-effort telemetry.
 --
--- * @id@, when present, is the server-side numeric task identifier
---   (distinct from the encoded async-id used on the path).
--- * @documents_found@ \/ @values_loaded@ mirror the
---   'Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage.AsyncESQLResult'
---   counters of the same name.
+-- The phantom @documents_found@ and @values_loaded@ counters the
+-- binding previously carried are gone: those keys are emitted only on
+-- the 'AsyncESQLResult' shape (the async-stored result body), not on
+-- the running-query introspection body, and the running-query endpoint
+-- silently ignored them when present.
 --
 -- ES|QL running-query introspection is @Experimental; Added in 9.1.0@
 -- per the OpenAPI spec.
@@ -126,9 +122,7 @@ data ESQLQueryInfo = ESQLQueryInfo
     esqlQueryInfoRunningTimeNanos :: Maybe Int,
     esqlQueryInfoQuery :: Text,
     esqlQueryInfoCoordinatingNode :: Maybe Text,
-    esqlQueryInfoDataNodes :: Maybe [Text],
-    esqlQueryInfoDocumentsFound :: Maybe Int,
-    esqlQueryInfoValuesLoaded :: Maybe Int
+    esqlQueryInfoDataNodes :: Maybe [Text]
   }
   deriving stock (Eq, Show)
 
@@ -142,8 +136,6 @@ instance FromJSON ESQLQueryInfo where
       <*> o .: "query"
       <*> o .:? "coordinating_node"
       <*> o .:? "data_nodes"
-      <*> o .:? "documents_found"
-      <*> o .:? "values_loaded"
 
 -- Note: no 'ToJSON' instance, by precedent with 'AsyncESQLResult' —
 -- response types are decode-only.
@@ -175,14 +167,6 @@ esqlQueryInfoCoordinatingNodeLens =
 esqlQueryInfoDataNodesLens :: Lens' ESQLQueryInfo (Maybe [Text])
 esqlQueryInfoDataNodesLens =
   lens esqlQueryInfoDataNodes (\x y -> x {esqlQueryInfoDataNodes = y})
-
-esqlQueryInfoDocumentsFoundLens :: Lens' ESQLQueryInfo (Maybe Int)
-esqlQueryInfoDocumentsFoundLens =
-  lens esqlQueryInfoDocumentsFound (\x y -> x {esqlQueryInfoDocumentsFound = y})
-
-esqlQueryInfoValuesLoadedLens :: Lens' ESQLQueryInfo (Maybe Int)
-esqlQueryInfoValuesLoadedLens =
-  lens esqlQueryInfoValuesLoaded (\x y -> x {esqlQueryInfoValuesLoaded = y})
 
 -- | Body returned by @GET \/_query\/queries@ — the list-all sibling of
 -- 'getESQLQuery'. The endpoint returns information about every
