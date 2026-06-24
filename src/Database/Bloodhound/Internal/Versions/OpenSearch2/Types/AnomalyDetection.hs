@@ -744,9 +744,13 @@ data DetectorJobAcknowledgment = DetectorJobAcknowledgment
 instance FromJSON DetectorJobAcknowledgment where
   parseJSON = withObject "DetectorJobAcknowledgment" $ \v -> do
     detectorJobAcknowledgmentId <- v .: "_id"
-    detectorJobAcknowledgmentVersion <- v .: "_version"
-    detectorJobAcknowledgmentSeqNo <- v .: "_seq_no"
-    detectorJobAcknowledgmentPrimaryTerm <- v .: "_primary_term"
+    -- OS 2.x only returns @_id@ for start/stop acknowledgments; the
+    -- @_version@, @_seq_no@, @_primary_term@ fields are absent (older
+    -- docs and some patch levels emit them zeroed). Default to 0 when
+    -- missing so the parser tolerates both wire shapes.
+    detectorJobAcknowledgmentVersion <- v .:? "_version" .!= 0
+    detectorJobAcknowledgmentSeqNo <- v .:? "_seq_no" .!= 0
+    detectorJobAcknowledgmentPrimaryTerm <- v .:? "_primary_term" .!= 0
     pure DetectorJobAcknowledgment {..}
 
 instance ToJSON DetectorJobAcknowledgment where
