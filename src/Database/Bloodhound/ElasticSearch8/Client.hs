@@ -455,11 +455,10 @@ putQueryRuleset rulesetId ruleset =
   performBHRequest $ Requests8.putQueryRuleset rulesetId ruleset
 
 -- | 'getQueryRuleset' fetches a query ruleset by id via
--- @GET \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+). The
--- response includes the stored 'QueryRuleset' plus @_id@ and
--- optional @_version@ metadata. A @404@ for a missing ruleset surfaces
--- as an 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant
--- reads.
+-- @GET \/_query_rules\/{ruleset_id}@ (Elasticsearch 8.9+), returning
+-- a 'QueryRulesetInfo' (@ruleset_id@ and @rules@). A @404@ for a
+-- missing ruleset surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant reads.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
