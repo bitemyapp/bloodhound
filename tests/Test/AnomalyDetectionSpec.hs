@@ -377,9 +377,14 @@ spec = do
       OS1Types.detectorJobAcknowledgmentSeqNo r `shouldBe` 0
       OS1Types.detectorJobAcknowledgmentPrimaryTerm r `shouldBe` 0
 
-    it "rejects an envelope missing a required @_primary_term@ key" $ do
-      let bad = "{\"_id\":\"x\",\"_version\":0,\"_seq_no\":0}"
-      (decode bad :: Maybe OS1Types.DetectorJobAcknowledgment) `shouldBe` Nothing
+    it "tolerates an envelope missing @_primary_term@ (OS start/stop acks)" $ do
+      -- OS 1/2/3 only return @_id@ in start/stop job acknowledgments;
+      -- the @_version@, @_seq_no@, @_primary_term@ fields are absent.
+      -- The parser defaults them to 0 to tolerate that wire shape.
+      let partial = "{\"_id\":\"x\",\"_version\":0,\"_seq_no\":0}"
+          Just r = decode partial :: Maybe OS1Types.DetectorJobAcknowledgment
+      OS1Types.detectorJobAcknowledgmentId r `shouldBe` "x"
+      OS1Types.detectorJobAcknowledgmentPrimaryTerm r `shouldBe` 0
 
   -- =======================================================================
   -- StartDetectorJobRequest JSON (historical-analysis body for _start)
