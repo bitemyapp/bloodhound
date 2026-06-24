@@ -91,6 +91,21 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     -- * Streaming chat completion (POST body)
     ChatMessage (..),
     ChatCompletionRequest (..),
+    chatMessageRoleLens,
+    chatMessageContentLens,
+    chatMessageToolCallIdLens,
+    chatMessageToolCallsLens,
+    chatMessageReasoningLens,
+    chatMessageReasoningDetailsLens,
+    chatCompletionRequestMessagesLens,
+    chatCompletionRequestModelLens,
+    chatCompletionRequestMaxCompletionTokensLens,
+    chatCompletionRequestReasoningLens,
+    chatCompletionRequestStopLens,
+    chatCompletionRequestTemperatureLens,
+    chatCompletionRequestToolChoiceLens,
+    chatCompletionRequestToolsLens,
+    chatCompletionRequestTopPLens,
 
     -- * Get inference (GET response)
     InferenceInfo (..),
@@ -220,12 +235,16 @@ unInferenceId (InferenceId x) = x
 inferenceIdLens :: Lens' InferenceId Text
 inferenceIdLens = lens unInferenceId (\_ y -> InferenceId y)
 
--- | Shared vector-space metric used by OpenAI and Cohere.
+-- | Shared vector-space metric used by OpenAI, Cohere, Nvidia, and other
+-- inference providers. The Elasticsearch OpenAPI specification defines
+-- per-provider similarity enums (e.g. @OpenAISimilarityType@,
+-- @CohereSimilarityType@) that all accept exactly @cosine@, @dot_product@,
+-- and @l2_norm@. @max_inner_product@ is /not/ valid for any inference
+-- provider and is intentionally omitted.
 data Similarity
   = SimilarityCosine
   | SimilarityDotProduct
   | SimilarityL2Norm
-  | SimilarityMaxInnerProduct
   deriving stock (Eq, Show, Ord, Bounded, Enum)
 
 instance ToJSON Similarity where
@@ -233,14 +252,12 @@ instance ToJSON Similarity where
     SimilarityCosine -> "cosine"
     SimilarityDotProduct -> "dot_product"
     SimilarityL2Norm -> "l2_norm"
-    SimilarityMaxInnerProduct -> "max_inner_product"
 
 instance FromJSON Similarity where
   parseJSON = withText "Similarity" $ \case
     "cosine" -> pure SimilarityCosine
     "dot_product" -> pure SimilarityDotProduct
     "l2_norm" -> pure SimilarityL2Norm
-    "max_inner_product" -> pure SimilarityMaxInnerProduct
     other -> fail $ "Unknown Similarity: " <> T.unpack other
 
 -- | @embedding_type@ accepted by the Cohere service.
@@ -366,7 +383,7 @@ adaptiveAllocationsMaxNumberOfAllocationsLens =
 
 -- | @service_settings@ for an OpenAI inference endpoint.
 data OpenAIServiceSettings = OpenAIServiceSettings
-  { oassApiKey :: Text,
+  { oassApiKey :: Maybe Text,
     oassModelId :: Text,
     oassOrganizationId :: Maybe Text,
     oassUrl :: Maybe Text,
@@ -391,7 +408,7 @@ instance ToJSON OpenAIServiceSettings where
 instance FromJSON OpenAIServiceSettings where
   parseJSON = withObject "OpenAIServiceSettings" $ \o ->
     OpenAIServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "organization_id"
       <*> o .:? "url"
@@ -399,7 +416,7 @@ instance FromJSON OpenAIServiceSettings where
       <*> o .:? "similarity"
       <*> o .:? "rate_limit"
 
-openAIServiceSettingsApiKeyLens :: Lens' OpenAIServiceSettings Text
+openAIServiceSettingsApiKeyLens :: Lens' OpenAIServiceSettings (Maybe Text)
 openAIServiceSettingsApiKeyLens = lens oassApiKey (\x y -> x {oassApiKey = y})
 
 openAIServiceSettingsModelIdLens :: Lens' OpenAIServiceSettings Text
@@ -452,7 +469,7 @@ openAITaskSettingsHeadersLens = lens oatsHeaders (\x y -> x {oatsHeaders = y})
 
 -- | @service_settings@ for a Cohere inference endpoint.
 data CohereServiceSettings = CohereServiceSettings
-  { cssApiKey :: Text,
+  { cssApiKey :: Maybe Text,
     cssModelId :: Text,
     cssEmbeddingType :: Maybe CohereEmbeddingType,
     cssSimilarity :: Maybe Similarity,
@@ -473,13 +490,13 @@ instance ToJSON CohereServiceSettings where
 instance FromJSON CohereServiceSettings where
   parseJSON = withObject "CohereServiceSettings" $ \o ->
     CohereServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "embedding_type"
       <*> o .:? "similarity"
       <*> o .:? "rate_limit"
 
-cohereServiceSettingsApiKeyLens :: Lens' CohereServiceSettings Text
+cohereServiceSettingsApiKeyLens :: Lens' CohereServiceSettings (Maybe Text)
 cohereServiceSettingsApiKeyLens = lens cssApiKey (\x y -> x {cssApiKey = y})
 
 cohereServiceSettingsModelIdLens :: Lens' CohereServiceSettings Text
@@ -757,7 +774,7 @@ instance FromJSON Ai21ServiceSettings where
 -- | @service_settings@ for a Mistral inference endpoint. Note Mistral uses
 -- @model@ (not @model_id@) as the model identifier field.
 data MistralServiceSettings = MistralServiceSettings
-  { mistralssApiKey :: Text,
+  { mistralssApiKey :: Maybe Text,
     mistralssModel :: Text,
     mistralssMaxInputTokens :: Maybe Int,
     mistralssRateLimit :: Maybe RateLimit
@@ -776,14 +793,14 @@ instance ToJSON MistralServiceSettings where
 instance FromJSON MistralServiceSettings where
   parseJSON = withObject "MistralServiceSettings" $ \o ->
     MistralServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model"
       <*> o .:? "max_input_tokens"
       <*> o .:? "rate_limit"
 
 -- | @service_settings@ for an Anthropic inference endpoint.
 data AnthropicServiceSettings = AnthropicServiceSettings
-  { anthropicssApiKey :: Text,
+  { anthropicssApiKey :: Maybe Text,
     anthropicssModelId :: Text,
     anthropicssRateLimit :: Maybe RateLimit
   }
@@ -800,7 +817,7 @@ instance ToJSON AnthropicServiceSettings where
 instance FromJSON AnthropicServiceSettings where
   parseJSON = withObject "AnthropicServiceSettings" $ \o ->
     AnthropicServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "rate_limit"
 
@@ -832,7 +849,7 @@ instance FromJSON AnthropicTaskSettings where
 
 -- | @service_settings@ for a DeepSeek inference endpoint.
 data DeepSeekServiceSettings = DeepSeekServiceSettings
-  { deepseekssApiKey :: Text,
+  { deepseekssApiKey :: Maybe Text,
     deepseekssModelId :: Text,
     deepseekssUrl :: Maybe Text
   }
@@ -849,13 +866,13 @@ instance ToJSON DeepSeekServiceSettings where
 instance FromJSON DeepSeekServiceSettings where
   parseJSON = withObject "DeepSeekServiceSettings" $ \o ->
     DeepSeekServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "url"
 
 -- | @service_settings@ for an Nvidia inference endpoint.
 data NvidiaServiceSettings = NvidiaServiceSettings
-  { nvidiassApiKey :: Text,
+  { nvidiassApiKey :: Maybe Text,
     nvidiassModelId :: Text,
     nvidiassMaxInputTokens :: Maybe Int,
     nvidiassRateLimit :: Maybe RateLimit,
@@ -878,7 +895,7 @@ instance ToJSON NvidiaServiceSettings where
 instance FromJSON NvidiaServiceSettings where
   parseJSON = withObject "NvidiaServiceSettings" $ \o ->
     NvidiaServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "max_input_tokens"
       <*> o .:? "rate_limit"
@@ -908,7 +925,7 @@ instance FromJSON NvidiaTaskSettings where
 
 -- | @service_settings@ for a Contextual AI inference endpoint.
 data ContextualAiServiceSettings = ContextualAiServiceSettings
-  { contextualaissApiKey :: Text,
+  { contextualaissApiKey :: Maybe Text,
     contextualaissModelId :: Text,
     contextualaissRateLimit :: Maybe RateLimit
   }
@@ -925,7 +942,7 @@ instance ToJSON ContextualAiServiceSettings where
 instance FromJSON ContextualAiServiceSettings where
   parseJSON = withObject "ContextualAiServiceSettings" $ \o ->
     ContextualAiServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "rate_limit"
 
@@ -951,7 +968,7 @@ instance FromJSON ContextualAiTaskSettings where
 
 -- | @service_settings@ for a Fireworks AI inference endpoint.
 data FireworksAiServiceSettings = FireworksAiServiceSettings
-  { fireworksaissApiKey :: Text,
+  { fireworksaissApiKey :: Maybe Text,
     fireworksaissModelId :: Text,
     fireworksaissDimensions :: Maybe Int,
     fireworksaissRateLimit :: Maybe RateLimit,
@@ -974,7 +991,7 @@ instance ToJSON FireworksAiServiceSettings where
 instance FromJSON FireworksAiServiceSettings where
   parseJSON = withObject "FireworksAiServiceSettings" $ \o ->
     FireworksAiServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "dimensions"
       <*> o .:? "rate_limit"
@@ -1004,7 +1021,7 @@ instance FromJSON FireworksAiTaskSettings where
 
 -- | @service_settings@ for a Google AI Studio inference endpoint.
 data GoogleAiStudioServiceSettings = GoogleAiStudioServiceSettings
-  { googleaistudiossApiKey :: Text,
+  { googleaistudiossApiKey :: Maybe Text,
     googleaistudiossModelId :: Text,
     googleaistudiossRateLimit :: Maybe RateLimit
   }
@@ -1021,7 +1038,7 @@ instance ToJSON GoogleAiStudioServiceSettings where
 instance FromJSON GoogleAiStudioServiceSettings where
   parseJSON = withObject "GoogleAiStudioServiceSettings" $ \o ->
     GoogleAiStudioServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "rate_limit"
 
@@ -1122,7 +1139,7 @@ instance FromJSON GroqServiceSettings where
 
 -- | @service_settings@ for a Hugging Face inference endpoint.
 data HuggingFaceServiceSettings = HuggingFaceServiceSettings
-  { huggingfacessApiKey :: Text,
+  { huggingfacessApiKey :: Maybe Text,
     huggingfacessUrl :: Text,
     huggingfacessModelId :: Maybe Text,
     huggingfacessRateLimit :: Maybe RateLimit
@@ -1141,7 +1158,7 @@ instance ToJSON HuggingFaceServiceSettings where
 instance FromJSON HuggingFaceServiceSettings where
   parseJSON = withObject "HuggingFaceServiceSettings" $ \o ->
     HuggingFaceServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "url"
       <*> o .:? "model_id"
       <*> o .:? "rate_limit"
@@ -1168,7 +1185,7 @@ instance FromJSON HuggingFaceTaskSettings where
 
 -- | @service_settings@ for a JinaAI inference endpoint.
 data JinaAiServiceSettings = JinaAiServiceSettings
-  { jinaaissApiKey :: Text,
+  { jinaaissApiKey :: Maybe Text,
     jinaaissModelId :: Text,
     jinaaissDimensions :: Maybe Int,
     jinaaissEmbeddingType :: Maybe JinaAiElementType,
@@ -1193,7 +1210,7 @@ instance ToJSON JinaAiServiceSettings where
 instance FromJSON JinaAiServiceSettings where
   parseJSON = withObject "JinaAiServiceSettings" $ \o ->
     JinaAiServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "model_id"
       <*> o .:? "dimensions"
       <*> o .:? "embedding_type"
@@ -1258,7 +1275,7 @@ instance FromJSON LlamaServiceSettings where
 
 -- | @service_settings@ for an OpenShift AI inference endpoint.
 data OpenShiftAiServiceSettings = OpenShiftAiServiceSettings
-  { openshiftaissApiKey :: Text,
+  { openshiftaissApiKey :: Maybe Text,
     openshiftaissUrl :: Text,
     openshiftaissMaxInputTokens :: Maybe Int,
     openshiftaissModelId :: Maybe Text,
@@ -1281,7 +1298,7 @@ instance ToJSON OpenShiftAiServiceSettings where
 instance FromJSON OpenShiftAiServiceSettings where
   parseJSON = withObject "OpenShiftAiServiceSettings" $ \o ->
     OpenShiftAiServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "url"
       <*> o .:? "max_input_tokens"
       <*> o .:? "model_id"
@@ -1411,7 +1428,7 @@ instance FromJSON ElasticsearchTaskSettings where
 
 -- | @service_settings@ for an AlibabaCloud AI Search inference endpoint.
 data AlibabaCloudServiceSettings = AlibabaCloudServiceSettings
-  { alibabacloudssApiKey :: Text,
+  { alibabacloudssApiKey :: Maybe Text,
     alibabacloudssHost :: Text,
     alibabacloudssServiceId :: Text,
     alibabacloudssWorkspace :: Text,
@@ -1432,7 +1449,7 @@ instance ToJSON AlibabaCloudServiceSettings where
 instance FromJSON AlibabaCloudServiceSettings where
   parseJSON = withObject "AlibabaCloudServiceSettings" $ \o ->
     AlibabaCloudServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "host"
       <*> o .: "service_id"
       <*> o .: "workspace"
@@ -1597,7 +1614,7 @@ instance FromJSON AmazonSageMakerTaskSettings where
 
 -- | @service_settings@ for an Azure AI studio inference endpoint.
 data AzureAiStudioServiceSettings = AzureAiStudioServiceSettings
-  { azureaistudiossApiKey :: Text,
+  { azureaistudiossApiKey :: Maybe Text,
     azureaistudiossEndpointType :: Text,
     azureaistudiossTarget :: Text,
     azureaistudiossProvider :: Text,
@@ -1618,7 +1635,7 @@ instance ToJSON AzureAiStudioServiceSettings where
 instance FromJSON AzureAiStudioServiceSettings where
   parseJSON = withObject "AzureAiStudioServiceSettings" $ \o ->
     AzureAiStudioServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "endpoint_type"
       <*> o .: "target"
       <*> o .: "provider"
@@ -1783,7 +1800,7 @@ instance FromJSON CustomTaskSettings where
 
 -- | @service_settings@ for a Watsonx inference endpoint.
 data WatsonxServiceSettings = WatsonxServiceSettings
-  { watsonxssApiKey :: Text,
+  { watsonxssApiKey :: Maybe Text,
     watsonxssApiVersion :: Text,
     watsonxssModelId :: Text,
     watsonxssProjectId :: Text,
@@ -1806,7 +1823,7 @@ instance ToJSON WatsonxServiceSettings where
 instance FromJSON WatsonxServiceSettings where
   parseJSON = withObject "WatsonxServiceSettings" $ \o ->
     WatsonxServiceSettings
-      <$> o .: "api_key"
+      <$> o .:? "api_key"
       <*> o .: "api_version"
       <*> o .: "model_id"
       <*> o .: "project_id"
@@ -2187,38 +2204,80 @@ inferenceInputTaskSettingsLens =
 -- deliberately opaque ('Value') because Elasticsearch accepts either a
 -- plain string or an array of typed content objects
 -- (e.g. @{"type":"text","text":"..."}@) depending on the model and task.
+-- It is optional because assistant messages that carry @tool_calls@ may
+-- omit it.
+--
+-- The remaining optional fields (@tool_call_id@, @tool_calls@,
+-- @reasoning@, @reasoning_details@) mirror the @Message@ OpenAPI schema.
 data ChatMessage = ChatMessage
   { cmRole :: Text,
-    cmContent :: Value
+    cmContent :: Maybe Value,
+    cmToolCallId :: Maybe Text,
+    cmToolCalls :: Maybe Value,
+    cmReasoning :: Maybe Value,
+    cmReasoningDetails :: Maybe Value
   }
   deriving stock (Eq, Show)
 
 instance ToJSON ChatMessage where
   toJSON ChatMessage {..} =
-    object ["role" .= cmRole, "content" .= cmContent]
+    omitNulls
+      [ "role" .= cmRole,
+        "content" .= cmContent,
+        "tool_call_id" .= cmToolCallId,
+        "tool_calls" .= cmToolCalls,
+        "reasoning" .= cmReasoning,
+        "reasoning_details" .= cmReasoningDetails
+      ]
 
 instance FromJSON ChatMessage where
   parseJSON = withObject "ChatMessage" $ \o ->
     ChatMessage
       <$> o .: "role"
-      <*> o .: "content"
+      <*> o .:? "content"
+      <*> o .:? "tool_call_id"
+      <*> o .:? "tool_calls"
+      <*> o .:? "reasoning"
+      <*> o .:? "reasoning_details"
 
 chatMessageRoleLens :: Lens' ChatMessage Text
 chatMessageRoleLens = lens cmRole (\x y -> x {cmRole = y})
 
-chatMessageContentLens :: Lens' ChatMessage Value
+chatMessageContentLens :: Lens' ChatMessage (Maybe Value)
 chatMessageContentLens = lens cmContent (\x y -> x {cmContent = y})
+
+chatMessageToolCallIdLens :: Lens' ChatMessage (Maybe Text)
+chatMessageToolCallIdLens = lens cmToolCallId (\x y -> x {cmToolCallId = y})
+
+chatMessageToolCallsLens :: Lens' ChatMessage (Maybe Value)
+chatMessageToolCallsLens = lens cmToolCalls (\x y -> x {cmToolCalls = y})
+
+chatMessageReasoningLens :: Lens' ChatMessage (Maybe Value)
+chatMessageReasoningLens = lens cmReasoning (\x y -> x {cmReasoning = y})
+
+chatMessageReasoningDetailsLens :: Lens' ChatMessage (Maybe Value)
+chatMessageReasoningDetailsLens =
+  lens cmReasoningDetails (\x y -> x {cmReasoningDetails = y})
 
 -- | Request body for the streaming chat-completion endpoint
 -- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@. Mirrors
 -- the @RequestChatCompletion@ OpenAPI schema: a non-empty list of
--- 'ChatMessage's, an optional @model@ override, and an opaque
--- @task_settings@ catch-all for provider-specific fields (@tools@,
--- @tool_choice@, @reasoning@, @max_tokens@, ...).
+-- 'ChatMessage's and the top-level parameters the server accepts.
+--
+-- The spec defines @messages@ as required and every other field as
+-- optional. Fields with complex or provider-dependent shapes (@reasoning@,
+-- @stop@, @tool_choice@, @tools@) are typed as opaque 'Value's so callers
+-- can supply any valid JSON without a dedicated record per sub-shape.
 data ChatCompletionRequest = ChatCompletionRequest
   { ccrMessages :: [ChatMessage],
     ccrModel :: Maybe Text,
-    ccrTaskSettings :: Maybe Value
+    ccrMaxCompletionTokens :: Maybe Int,
+    ccrReasoning :: Maybe Value,
+    ccrStop :: Maybe Value,
+    ccrTemperature :: Maybe Double,
+    ccrToolChoice :: Maybe Value,
+    ccrTools :: Maybe Value,
+    ccrTopP :: Maybe Double
   }
   deriving stock (Eq, Show)
 
@@ -2227,7 +2286,13 @@ instance ToJSON ChatCompletionRequest where
     omitNulls
       [ "messages" .= ccrMessages,
         "model" .= ccrModel,
-        "task_settings" .= ccrTaskSettings
+        "max_completion_tokens" .= ccrMaxCompletionTokens,
+        "reasoning" .= ccrReasoning,
+        "stop" .= ccrStop,
+        "temperature" .= ccrTemperature,
+        "tool_choice" .= ccrToolChoice,
+        "tools" .= ccrTools,
+        "top_p" .= ccrTopP
       ]
 
 instance FromJSON ChatCompletionRequest where
@@ -2235,7 +2300,13 @@ instance FromJSON ChatCompletionRequest where
     ChatCompletionRequest
       <$> o .: "messages"
       <*> o .:? "model"
-      <*> o .:? "task_settings"
+      <*> o .:? "max_completion_tokens"
+      <*> o .:? "reasoning"
+      <*> o .:? "stop"
+      <*> o .:? "temperature"
+      <*> o .:? "tool_choice"
+      <*> o .:? "tools"
+      <*> o .:? "top_p"
 
 chatCompletionRequestMessagesLens :: Lens' ChatCompletionRequest [ChatMessage]
 chatCompletionRequestMessagesLens =
@@ -2245,9 +2316,33 @@ chatCompletionRequestModelLens :: Lens' ChatCompletionRequest (Maybe Text)
 chatCompletionRequestModelLens =
   lens ccrModel (\x y -> x {ccrModel = y})
 
-chatCompletionRequestTaskSettingsLens :: Lens' ChatCompletionRequest (Maybe Value)
-chatCompletionRequestTaskSettingsLens =
-  lens ccrTaskSettings (\x y -> x {ccrTaskSettings = y})
+chatCompletionRequestMaxCompletionTokensLens :: Lens' ChatCompletionRequest (Maybe Int)
+chatCompletionRequestMaxCompletionTokensLens =
+  lens ccrMaxCompletionTokens (\x y -> x {ccrMaxCompletionTokens = y})
+
+chatCompletionRequestReasoningLens :: Lens' ChatCompletionRequest (Maybe Value)
+chatCompletionRequestReasoningLens =
+  lens ccrReasoning (\x y -> x {ccrReasoning = y})
+
+chatCompletionRequestStopLens :: Lens' ChatCompletionRequest (Maybe Value)
+chatCompletionRequestStopLens =
+  lens ccrStop (\x y -> x {ccrStop = y})
+
+chatCompletionRequestTemperatureLens :: Lens' ChatCompletionRequest (Maybe Double)
+chatCompletionRequestTemperatureLens =
+  lens ccrTemperature (\x y -> x {ccrTemperature = y})
+
+chatCompletionRequestToolChoiceLens :: Lens' ChatCompletionRequest (Maybe Value)
+chatCompletionRequestToolChoiceLens =
+  lens ccrToolChoice (\x y -> x {ccrToolChoice = y})
+
+chatCompletionRequestToolsLens :: Lens' ChatCompletionRequest (Maybe Value)
+chatCompletionRequestToolsLens =
+  lens ccrTools (\x y -> x {ccrTools = y})
+
+chatCompletionRequestTopPLens :: Lens' ChatCompletionRequest (Maybe Double)
+chatCompletionRequestTopPLens =
+  lens ccrTopP (\x y -> x {ccrTopP = y})
 
 -- | Which wire key a dense embedding result arrived under. The Elasticsearch
 -- inference response uses different top-level keys for the same logical

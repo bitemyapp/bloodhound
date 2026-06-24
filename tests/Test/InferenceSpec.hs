@@ -47,12 +47,151 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
           .. maxBound :: Types.TaskType
         ]
 
+  describe "Similarity JSON" $ do
+    it "round-trips every valid similarity value" $ do
+      mapM_
+        ( \s -> decode (encode s) `shouldBe` Just s
+        )
+        [ Types.SimilarityCosine,
+          Types.SimilarityDotProduct,
+          Types.SimilarityL2Norm
+        ]
+
+    it "rejects max_inner_product (not valid for any inference provider)" $ do
+      (decode "\"max_inner_product\"" :: Maybe Types.Similarity)
+        `shouldBe` Nothing
+
+  describe "ChatMessage JSON" $ do
+    it "round-trips a minimal message (role + content)" $ do
+      let msg = Types.ChatMessage "user" (Just (toJSON ("hello" :: Text))) Nothing Nothing Nothing Nothing
+      decode (encode msg) `shouldBe` Just msg
+
+    it "round-trips a message with tool_call_id and tool_calls" $ do
+      let msg =
+            Types.ChatMessage
+              { Types.cmRole = "tool",
+                Types.cmContent = Nothing,
+                Types.cmToolCallId = Just "call_abc",
+                Types.cmToolCalls = Just (toJSON [object ["id" .= ("call_1" :: Text)]]),
+                Types.cmReasoning = Nothing,
+                Types.cmReasoningDetails = Nothing
+              }
+      decode (encode msg) `shouldBe` Just msg
+
+    it "round-trips a message with reasoning fields" $ do
+      let msg =
+            Types.ChatMessage
+              { Types.cmRole = "assistant",
+                Types.cmContent = Just (toJSON ("thinking..." :: Text)),
+                Types.cmToolCallId = Nothing,
+                Types.cmToolCalls = Nothing,
+                Types.cmReasoning = Just (toJSON True),
+                Types.cmReasoningDetails = Just (toJSON [object ["type" .= ("summary" :: Text)]])
+              }
+      decode (encode msg) `shouldBe` Just msg
+
+    it "omits Nothing optional fields from JSON" $ do
+      let msg = Types.ChatMessage "system" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing
+      let json = encode msg
+      json `shouldNotSatisfy` hasKey "tool_call_id"
+      json `shouldNotSatisfy` hasKey "tool_calls"
+      json `shouldNotSatisfy` hasKey "reasoning"
+      json `shouldNotSatisfy` hasKey "reasoning_details"
+
+    it "decodes a message without content" $ do
+      let raw = LBS.pack "{\"role\":\"assistant\",\"tool_calls\":[]}"
+      case decode raw :: Maybe Types.ChatMessage of
+        Just msg -> do
+          Types.cmRole msg `shouldBe` "assistant"
+          Types.cmContent msg `shouldBe` Nothing
+          Types.cmToolCalls msg `shouldSatisfy` isJust
+        Nothing -> expectationFailure "failed to decode ChatMessage"
+
+  describe "ChatCompletionRequest JSON" $ do
+    it "round-trips a minimal request (messages only)" $ do
+      let req =
+            Types.ChatCompletionRequest
+              { Types.ccrMessages =
+                  [Types.ChatMessage "user" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing],
+                Types.ccrModel = Nothing,
+                Types.ccrMaxCompletionTokens = Nothing,
+                Types.ccrReasoning = Nothing,
+                Types.ccrStop = Nothing,
+                Types.ccrTemperature = Nothing,
+                Types.ccrToolChoice = Nothing,
+                Types.ccrTools = Nothing,
+                Types.ccrTopP = Nothing
+              }
+      decode (encode req) `shouldBe` Just req
+
+    it "round-trips a fully-populated request with top-level fields" $ do
+      let req =
+            Types.ChatCompletionRequest
+              { Types.ccrMessages =
+                  [Types.ChatMessage "user" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing],
+                Types.ccrModel = Just "gpt-4o",
+                Types.ccrMaxCompletionTokens = Just 1024,
+                Types.ccrReasoning = Just (toJSON True),
+                Types.ccrStop = Just (toJSON ("STOP" :: Text)),
+                Types.ccrTemperature = Just 0.7,
+                Types.ccrToolChoice = Just (toJSON ("auto" :: Text)),
+                Types.ccrTools = Just (toJSON [object ["type" .= ("function" :: Text)]]),
+                Types.ccrTopP = Just 0.9
+              }
+      decode (encode req) `shouldBe` Just req
+
+    it "does not emit a task_settings wrapper" $ do
+      let req =
+            Types.ChatCompletionRequest
+              { Types.ccrMessages =
+                  [Types.ChatMessage "user" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing],
+                Types.ccrModel = Just "gpt-4o",
+                Types.ccrMaxCompletionTokens = Just 128,
+                Types.ccrReasoning = Nothing,
+                Types.ccrStop = Nothing,
+                Types.ccrTemperature = Just 0.5,
+                Types.ccrToolChoice = Nothing,
+                Types.ccrTools = Nothing,
+                Types.ccrTopP = Nothing
+              }
+      let json = encode req
+      json `shouldNotSatisfy` hasKey "task_settings"
+      json `shouldSatisfy` hasKey "messages"
+      json `shouldSatisfy` hasKey "model"
+      json `shouldSatisfy` hasKey "max_completion_tokens"
+      json `shouldSatisfy` hasKey "temperature"
+
+  describe "optional api_key round-trip" $ do
+    it "round-trips an OpenAI config with api_key = Nothing" $ do
+      let cfg =
+            Types.InferenceConfig
+              { Types.inferenceProvider =
+                  Types.OpenAIProvider
+                    (Types.OpenAIServiceSettings Nothing "text-embedding-3-small" Nothing Nothing Nothing Nothing Nothing)
+                    Nothing,
+                Types.inferenceChunkingSettings = Nothing
+              }
+      let json = encode cfg
+      json `shouldNotSatisfy` hasKey "api_key"
+      (decode json :: Maybe Types.InferenceConfig) `shouldBe` Just cfg
+
+    it "round-trips a Cohere config with api_key = Nothing" $ do
+      let cfg =
+            Types.InferenceConfig
+              { Types.inferenceProvider =
+                  Types.CohereProvider
+                    (Types.CohereServiceSettings Nothing "embed-v3" Nothing Nothing Nothing)
+                    Nothing,
+                Types.inferenceChunkingSettings = Nothing
+              }
+      (decode (encode cfg) :: Maybe Types.InferenceConfig) `shouldBe` Just cfg
+
   describe "InferenceConfig JSON" $ do
     let minimalOpenAI =
           Types.InferenceConfig
             { Types.inferenceProvider =
                 Types.OpenAIProvider
-                  (Types.OpenAIServiceSettings "sk-xxx" "text-embedding-3-small" Nothing Nothing Nothing Nothing Nothing)
+                  (Types.OpenAIServiceSettings (Just "sk-xxx") "text-embedding-3-small" Nothing Nothing Nothing Nothing Nothing)
                   Nothing,
               Types.inferenceChunkingSettings = Nothing
             }
@@ -80,7 +219,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               { Types.inferenceProvider =
                   Types.CohereProvider
                     ( Types.CohereServiceSettings
-                        { Types.cssApiKey = "cohere-key",
+                        { Types.cssApiKey = Just "cohere-key",
                           Types.cssModelId = "embed-english-light-v3.0",
                           Types.cssEmbeddingType = Just Types.CohereEmbeddingByte,
                           Types.cssSimilarity = Just Types.SimilarityCosine,
@@ -135,12 +274,12 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
           providers =
             [ ( "openai",
                 Types.OpenAIProvider
-                  (Types.OpenAIServiceSettings "sk" "m" Nothing Nothing Nothing Nothing rateLimit)
+                  (Types.OpenAIServiceSettings (Just "sk") "m" Nothing Nothing Nothing Nothing rateLimit)
                   Nothing
               ),
               ( "cohere",
                 Types.CohereProvider
-                  (Types.CohereServiceSettings "sk" "m" Nothing Nothing rateLimit)
+                  (Types.CohereServiceSettings (Just "sk") "m" Nothing Nothing rateLimit)
                   Nothing
               ),
               ( "elser",
@@ -153,35 +292,35 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "mistral",
                 Types.MistralProvider $
-                  Types.MistralServiceSettings "sk" "m" (Just 1024) rateLimit
+                  Types.MistralServiceSettings (Just "sk") "m" (Just 1024) rateLimit
               ),
               ( "anthropic",
                 Types.AnthropicProvider
-                  (Types.AnthropicServiceSettings "sk" "m" rateLimit)
+                  (Types.AnthropicServiceSettings (Just "sk") "m" rateLimit)
                   (Just (Types.AnthropicTaskSettings 128 (Just 0.5) (Just 4) Nothing))
               ),
               ( "deepseek",
                 Types.DeepSeekProvider $
-                  Types.DeepSeekServiceSettings "sk" "m" (Just "https://api.deepseek.com")
+                  Types.DeepSeekServiceSettings (Just "sk") "m" (Just "https://api.deepseek.com")
               ),
               ( "nvidia",
                 Types.NvidiaProvider
-                  (Types.NvidiaServiceSettings "sk" "m" (Just 2048) rateLimit (Just Types.SimilarityCosine) Nothing)
+                  (Types.NvidiaServiceSettings (Just "sk") "m" (Just 2048) rateLimit (Just Types.SimilarityCosine) Nothing)
                   (Just (Types.NvidiaTaskSettings (Just Types.NvidiaInputSearch) (Just Types.CohereTruncateEnd)))
               ),
               ( "contextualai",
                 Types.ContextualAiProvider
-                  (Types.ContextualAiServiceSettings "sk" "m" rateLimit)
+                  (Types.ContextualAiServiceSettings (Just "sk") "m" rateLimit)
                   (Just (Types.ContextualAiTaskSettings (Just "ctx") (Just 5)))
               ),
               ( "fireworksai",
                 Types.FireworksAiProvider
-                  (Types.FireworksAiServiceSettings "sk" "m" (Just 768) rateLimit (Just Types.SimilarityDotProduct) (Just "https://api.fireworks.ai"))
+                  (Types.FireworksAiServiceSettings (Just "sk") "m" (Just 768) rateLimit (Just Types.SimilarityDotProduct) (Just "https://api.fireworks.ai"))
                   (Just (Types.FireworksAiTaskSettings (Just "u") Nothing))
               ),
               ( "googleaistudio",
                 Types.GoogleAiStudioProvider $
-                  Types.GoogleAiStudioServiceSettings "sk" "m" rateLimit
+                  Types.GoogleAiStudioServiceSettings (Just "sk") "m" rateLimit
               ),
               ( "googlevertexai",
                 Types.GoogleVertexAiProvider
@@ -194,12 +333,12 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "hugging_face",
                 Types.HuggingFaceProvider
-                  (Types.HuggingFaceServiceSettings "sk" "https://api.hf.co" (Just "m") rateLimit)
+                  (Types.HuggingFaceServiceSettings (Just "sk") "https://api.hf.co" (Just "m") rateLimit)
                   (Just (Types.HuggingFaceTaskSettings (Just True) (Just 2)))
               ),
               ( "jinaai",
                 Types.JinaAiProvider
-                  (Types.JinaAiServiceSettings "sk" "m" (Just 512) (Just Types.JinaAiElementFloat) (Just False) rateLimit (Just Types.SimilarityL2Norm))
+                  (Types.JinaAiServiceSettings (Just "sk") "m" (Just 512) (Just Types.JinaAiElementFloat) (Just False) rateLimit (Just Types.SimilarityL2Norm))
                   (Just (Types.JinaAiTaskSettings (Just Types.JinaAiInputSearch) (Just True) (Just False) (Just 3)))
               ),
               ( "llama",
@@ -208,7 +347,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "openshift_ai",
                 Types.OpenShiftAiProvider
-                  (Types.OpenShiftAiServiceSettings "sk" "https://osh" (Just 512) (Just "m") rateLimit (Just Types.SimilarityCosine))
+                  (Types.OpenShiftAiServiceSettings (Just "sk") "https://osh" (Just 512) (Just "m") rateLimit (Just Types.SimilarityCosine))
                   (Just (Types.OpenShiftAiTaskSettings (Just True) (Just 2)))
               ),
               ( "voyageai",
@@ -223,7 +362,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "alibabacloud-ai-search",
                 Types.AlibabaCloudProvider
-                  (Types.AlibabaCloudServiceSettings "sk" "host" "sid" "ws" rateLimit)
+                  (Types.AlibabaCloudServiceSettings (Just "sk") "host" "sid" "ws" rateLimit)
                   (Just (Types.AlibabaCloudTaskSettings (Just "search") (Just True)))
               ),
               ( "amazonbedrock",
@@ -238,7 +377,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "azureaistudio",
                 Types.AzureAiStudioProvider
-                  (Types.AzureAiStudioServiceSettings "sk" "openai" "t" "microsoft" rateLimit)
+                  (Types.AzureAiStudioServiceSettings (Just "sk") "openai" "t" "microsoft" rateLimit)
                   (Just (Types.AzureAiStudioTaskSettings (Just 0.5) (Just 128) (Just True) (Just 0.7) (Just 3) Nothing (Just "u")))
               ),
               ( "azureopenai",
@@ -253,7 +392,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "watsonxai",
                 Types.WatsonxProvider $
-                  Types.WatsonxServiceSettings "sk" "2023-05-29" "m" "proj" "https://us-south.ml.cloud.ibm.com" rateLimit
+                  Types.WatsonxServiceSettings (Just "sk") "2023-05-29" "m" "proj" "https://us-south.ml.cloud.ibm.com" rateLimit
               )
             ]
       mapM_
@@ -452,7 +591,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
             Types.InferenceConfig
               { Types.inferenceProvider =
                   Types.OpenAIProvider
-                    (Types.OpenAIServiceSettings "sk-xxx" "text-embedding-3-small" Nothing Nothing Nothing Nothing Nothing)
+                    (Types.OpenAIServiceSettings (Just "sk-xxx") "text-embedding-3-small" Nothing Nothing Nothing Nothing Nothing)
                     Nothing,
                 Types.inferenceChunkingSettings = Nothing
               }
@@ -495,9 +634,15 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
       let chatReq =
             Types.ChatCompletionRequest
               { Types.ccrMessages =
-                  [Types.ChatMessage "user" (toJSON ("What is Elastic?" :: Text))],
+                  [Types.ChatMessage "user" (Just (toJSON ("What is Elastic?" :: Text))) Nothing Nothing Nothing Nothing],
                 Types.ccrModel = Just "gpt-4o",
-                Types.ccrTaskSettings = Nothing
+                Types.ccrMaxCompletionTokens = Nothing,
+                Types.ccrReasoning = Nothing,
+                Types.ccrStop = Nothing,
+                Types.ccrTemperature = Nothing,
+                Types.ccrToolChoice = Nothing,
+                Types.ccrTools = Nothing,
+                Types.ccrTopP = Nothing
               }
       let req = RequestsES8.streamChatCompletionInference "my-openai" chatReq
       getRawEndpoint (bhRequestEndpoint req)
@@ -511,9 +656,17 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
         `shouldBe` ["_inference", "completion", "c", "_stream"]
       let chatReq =
             Types.ChatCompletionRequest
-              [Types.ChatMessage "user" (toJSON ("hi" :: Text))]
-              Nothing
-              Nothing
+              { Types.ccrMessages =
+                  [Types.ChatMessage "user" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing],
+                Types.ccrModel = Nothing,
+                Types.ccrMaxCompletionTokens = Nothing,
+                Types.ccrReasoning = Nothing,
+                Types.ccrStop = Nothing,
+                Types.ccrTemperature = Nothing,
+                Types.ccrToolChoice = Nothing,
+                Types.ccrTools = Nothing,
+                Types.ccrTopP = Nothing
+              }
       getRawEndpoint
         (bhRequestEndpoint $ RequestsES9.streamChatCompletionInference "c" chatReq)
         `shouldBe` ["_inference", "chat_completion", "c", "_stream"]
