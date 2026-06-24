@@ -41,6 +41,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     openPointInTime,
     openPointInTimeWith,
     openPointInTimeWithBody,
+    closePointInTime,
     putInferenceEndpoint,
     updateInferenceEndpoint,
     getInferenceEndpoints,

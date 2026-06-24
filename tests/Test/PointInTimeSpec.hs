@@ -7,6 +7,7 @@ import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7Requests
 import qualified Database.Bloodhound.ElasticSearch7.Types as ES7Types
+import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
 import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9Requests
 import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
@@ -576,6 +577,21 @@ spec = do
           req = ES9Requests.openPointInTimeWithBody testIndex (keepAliveMinutes 1) body defaultPITOptions
       bhRequestBody req `shouldBe` Just (encode body)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` [unIndexName testIndex, "_pit"]
+
+  describe "closePointInTime export (ElasticSearch 8)" $
+    -- Regression: closePointInTime was defined and documented but absent
+    -- from the ES8 Client export list, making it unreachable for users
+    -- even though pitSearch and openPointInTime Haddocks point readers at
+    -- it. Every sibling backend (ES7, ES9, OS2, OS3) exports it.
+    -- Referencing the identifier here guards the export at compile time:
+    -- dropping it from the export list again breaks this module's build.
+    -- Instantiating at @BH IO@ satisfies both the 'MonadBH' and
+    -- 'WithBackend' constraints ('Backend (BH IO) = 'Dynamic' bypasses the
+    -- backend check); the action is built but never executed.
+    it "is reachable through the ES8 Client API" $
+      let guardExport :: BH IO ()
+          guardExport = void (ClientES8.closePointInTime (ClosePointInTime "never-run"))
+       in guardExport `seq` (True `shouldBe` True)
 
   describe "Point in time (PIT) API (ElasticSearch 7)" $ do
     it' <- runIO esOnlyIT
