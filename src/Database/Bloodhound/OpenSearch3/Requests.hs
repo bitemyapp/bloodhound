@@ -943,9 +943,9 @@ listModels ::
 listModels = searchModelsOn "_search"
 
 -- | Shared body of 'searchModels' and 'listModels': POSTs the
--- (possibly-empty) query body to either @/_plugins/_ml/models/_search@
--- or @/_plugins/_ml/models/_list@. An empty 'Value' object is sent
--- when the caller supplies 'Nothing'.
+-- (possibly-empty) query body to @/_plugins/_ml/models/_search@ (both
+-- call sites now route through @_search@). An empty 'Value' object is
+-- sent when the caller supplies 'Nothing'.
 searchModelsOn ::
   Text ->
   Maybe Value ->

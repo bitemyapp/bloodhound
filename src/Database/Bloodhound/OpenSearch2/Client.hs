@@ -447,7 +447,13 @@ searchModels ::
   m (ParsedEsResponse ModelSearchResponse)
 searchModels = performBHRequest . Requests.searchModels
 
--- | 'listModels' lists models via @/_list@. Shape-identical to 'searchModels'.
+-- | 'listModels' lists models. Historically this hit the
+-- @POST /_plugins/_ml/models/_list@ endpoint, but OS 2.x removed POST
+-- from @_list@ (it now returns 405). The modern, supported endpoint
+-- for listing is @POST /_plugins/_ml/models/_search@ — the same one
+-- 'searchModels' uses. Kept as a separate function rather than aliased
+-- to 'searchModels' so callers and telemetry can distinguish the two
+-- call sites.
 listModels ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   Maybe Value ->
