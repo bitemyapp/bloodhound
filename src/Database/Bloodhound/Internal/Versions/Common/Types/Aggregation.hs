@@ -452,10 +452,6 @@ instance ToJSON Aggregation where
             field
             interval
             format
-            preZone
-            postZone
-            preOffset
-            postOffset
             dateHistoAggs
             calendarInterval
             fixedInterval
@@ -473,10 +469,6 @@ instance ToJSON Aggregation where
               [ "field" .= field,
                 "interval" .= interval,
                 "format" .= format,
-                "pre_zone" .= preZone,
-                "post_zone" .= postZone,
-                "pre_offset" .= preOffset,
-                "post_offset" .= postOffset,
                 "calendar_interval" .= calendarInterval,
                 "fixed_interval" .= fixedInterval,
                 "time_zone" .= timeZone,
@@ -702,11 +694,6 @@ data DateHistogramAggregation = DateHistogramAggregation
   { dateField :: FieldName,
     dateInterval :: Maybe Interval,
     dateFormat :: Maybe Text,
-    -- pre and post deprecated in 1.5
-    datePreZone :: Maybe Text,
-    datePostZone :: Maybe Text,
-    datePreOffset :: Maybe Text,
-    datePostOffset :: Maybe Text,
     dateAggs :: Maybe Aggregations,
     dateCalendarInterval :: Maybe Interval,
     dateFixedInterval :: Maybe FixedInterval,
@@ -727,18 +714,6 @@ dateHistogramAggregationIntervalLens = lens dateInterval (\x y -> x {dateInterva
 
 dateHistogramAggregationFormatLens :: Lens' DateHistogramAggregation (Maybe Text)
 dateHistogramAggregationFormatLens = lens dateFormat (\x y -> x {dateFormat = y})
-
-dateHistogramAggregationPreZoneLens :: Lens' DateHistogramAggregation (Maybe Text)
-dateHistogramAggregationPreZoneLens = lens datePreZone (\x y -> x {datePreZone = y})
-
-dateHistogramAggregationPostZoneLens :: Lens' DateHistogramAggregation (Maybe Text)
-dateHistogramAggregationPostZoneLens = lens datePostZone (\x y -> x {datePostZone = y})
-
-dateHistogramAggregationPreOffsetLens :: Lens' DateHistogramAggregation (Maybe Text)
-dateHistogramAggregationPreOffsetLens = lens datePreOffset (\x y -> x {datePreOffset = y})
-
-dateHistogramAggregationPostOffsetLens :: Lens' DateHistogramAggregation (Maybe Text)
-dateHistogramAggregationPostOffsetLens = lens datePostOffset (\x y -> x {datePostOffset = y})
 
 dateHistogramAggregationAggsLens :: Lens' DateHistogramAggregation (Maybe Aggregations)
 dateHistogramAggregationAggsLens = lens dateAggs (\x y -> x {dateAggs = y})
@@ -907,7 +882,7 @@ mkTermsScriptAggregation :: Text -> TermsAggregation
 mkTermsScriptAggregation t = TermsAggregation (TermsAggregationTargetScript t) Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 mkDateHistogram :: FieldName -> DateHistogramAggregation
-mkDateHistogram t = DateHistogramAggregation t Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+mkDateHistogram t = DateHistogramAggregation t Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 mkCardinalityAggregation :: FieldName -> CardinalityAggregation
 mkCardinalityAggregation t = CardinalityAggregation t Nothing Nothing
