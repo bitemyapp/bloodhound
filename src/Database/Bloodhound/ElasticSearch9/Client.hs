@@ -795,8 +795,10 @@ modifyDataStream = performBHRequest . Requests7.modifyDataStream
 
 -- | 'getDataStreamOptions' retrieves the options (e.g. failure store
 -- configuration) of one or more data streams. The wire format is
--- identical to ES 8.19+, so the ES7 request builder is reused
--- verbatim.
+-- identical across ES 8.19+ and 9.x; the request builder lives in
+-- the ES7 module by the project's \"one wire format, one builder\"
+-- convention (these endpoints do not exist on ES 7.x servers) and
+-- is re-exported here.
 --
 -- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
 --   returns the options of every data stream on the cluster.
@@ -814,8 +816,10 @@ getDataStreamOptions = performBHRequest . Requests7.getDataStreamOptions
 -- | 'updateDataStreamOptions' sets the options (e.g. failure store
 -- configuration) of one or more data streams. Referencing a
 -- non-existent stream surfaces as an 'EsError'. The wire format is
--- identical to ES 8.19+, so the ES7 request builder is reused
--- verbatim.
+-- identical across ES 8.19+ and 9.x; the request builder lives in
+-- the ES7 module by the project's \"one wire format, one builder\"
+-- convention (these endpoints do not exist on ES 7.x servers) and
+-- is re-exported here.
 --
 -- See
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
@@ -829,8 +833,11 @@ updateDataStreamOptions = (performBHRequest .) . Requests7.updateDataStreamOptio
 -- | 'deleteDataStreamOptions' removes the options (e.g. failure store
 -- configuration) from one or more data streams, resetting them to
 -- their defaults. Deleting the options of a non-existent stream
--- surfaces as an 'EsError'. The wire format is identical to ES
--- 8.19+, so the ES7 request builder is reused verbatim.
+-- surfaces as an 'EsError'. The wire format is identical across ES
+-- 8.19+ and 9.x; the request builder lives in the ES7 module by the
+-- project's \"one wire format, one builder\" convention (these
+-- endpoints do not exist on ES 7.x servers) and is re-exported
+-- here.
 --
 -- See
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
