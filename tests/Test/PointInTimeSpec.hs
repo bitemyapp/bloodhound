@@ -151,6 +151,86 @@ spec = do
         `shouldBe` ["_search", "point_in_time", "_all"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
+  describe "deleteAllPITs endpoint shape" $ do
+    -- Pure checks against the BHRequest shape; no live backend needed.
+    -- deleteAllPITs is bodyless (unlike closePointInTime, which is the
+    -- delete-by-ID endpoint carrying a ClosePointInTime body).
+    it "OS2 emits DELETE /_search/point_in_time/_all with no body and no query params" $ do
+      let req = OS2Requests.deleteAllPITs
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_search", "point_in_time", "_all"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "OS3 emits DELETE /_search/point_in_time/_all with no body and no query params" $ do
+      let req = OS3Requests.deleteAllPITs
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_search", "point_in_time", "_all"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "OS2 deleteAllPITs and closePointInTime hit different paths" $ do
+      let allReq = OS2Requests.deleteAllPITs
+          byIdReq = OS2Requests.closePointInTime (OS2Types.ClosePointInTime ["x"])
+      getRawEndpoint (bhRequestEndpoint allReq)
+        `shouldBe` ["_search", "point_in_time", "_all"]
+      getRawEndpoint (bhRequestEndpoint byIdReq)
+        `shouldBe` ["_search", "point_in_time"]
+      bhRequestBody allReq `shouldBe` Nothing
+      bhRequestBody byIdReq `shouldNotBe` Nothing
+
+    it "OS3 deleteAllPITs and closePointInTime hit different paths" $ do
+      let allReq = OS3Requests.deleteAllPITs
+          byIdReq = OS3Requests.closePointInTime (OS3Types.ClosePointInTime ["x"])
+      getRawEndpoint (bhRequestEndpoint allReq)
+        `shouldBe` ["_search", "point_in_time", "_all"]
+      getRawEndpoint (bhRequestEndpoint byIdReq)
+        `shouldBe` ["_search", "point_in_time"]
+      bhRequestBody allReq `shouldBe` Nothing
+      bhRequestBody byIdReq `shouldNotBe` Nothing
+
+  describe "deleteAllPITs JSON (OpenSearch 2)" $
+    -- deleteAllPITs reuses the ClosePointInTimeResponse envelope
+    -- (@{\"pits\":[{successful,pit_id}]}@): the Delete All PITs API
+    -- processes each PIT individually and reports one result per PIT,
+    -- so the wire shape is shared with the delete-by-ID endpoint
+    -- (closePointInTime). This pins the decode of a multi-PIT
+    -- delete-all-style response through the shared type.
+    it "decodes a {pits:[{successful,pit_id}]} payload via ClosePointInTimeResponse" $
+      decode
+        "{\"pits\":[{\"successful\":true,\"pit_id\":\"pit-1\"},{\"successful\":false,\"pit_id\":\"pit-2\"}]}"
+        `shouldBe` Just
+          ( OS2Types.ClosePointInTimeResponse
+              [ OS2Types.ClosePointInTimeResult True "pit-1",
+                OS2Types.ClosePointInTimeResult False "pit-2"
+              ]
+          )
+
+  describe "deleteAllPITs JSON (OpenSearch 3)" $
+    it "decodes a {pits:[{successful,pit_id}]} payload via ClosePointInTimeResponse" $
+      decode
+        "{\"pits\":[{\"successful\":true,\"pit_id\":\"pit-1\"},{\"successful\":false,\"pit_id\":\"pit-2\"}]}"
+        `shouldBe` Just
+          ( OS3Types.ClosePointInTimeResponse
+              [ OS3Types.ClosePointInTimeResult True "pit-1",
+                OS3Types.ClosePointInTimeResult False "pit-2"
+              ]
+          )
+
+  describe "deleteAllPITs empty response" $ do
+    -- Edge case: deleting all PITs when none are open yields an empty
+    -- pits array. The shared ClosePointInTimeResponse codec must accept
+    -- it (the cluster reported zero PITs to delete).
+    it "OS2 decodes an empty {pits:[]} payload" $
+      decode "{\"pits\":[]}"
+        `shouldBe` Just (OS2Types.ClosePointInTimeResponse [])
+
+    it "OS3 decodes an empty {pits:[]} payload" $
+      decode "{\"pits\":[]}"
+        `shouldBe` Just (OS3Types.ClosePointInTimeResponse [])
+
   describe "listAllPITs JSON (ElasticSearch)" $ do
     it "decodes a well-formed {\"pits\":[{\"id\",\"keep_alive\"}]} payload" $
       decode "{\"pits\":[{\"id\":\"pit-1\",\"keep_alive\":\"1m\"},{\"id\":\"pit-2\",\"keep_alive\":\"30s\"}]}"

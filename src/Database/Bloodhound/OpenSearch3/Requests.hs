@@ -11,6 +11,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     openPointInTimeWith,
     closePointInTime,
     listAllPITs,
+    deleteAllPITs,
     neuralSearch,
     getNeuralStats,
     getNeuralStatsWith,
@@ -229,6 +230,27 @@ listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
   listPITs <$> get @StatusDependant ["_search", "point_in_time", "_all"]
+
+-- | 'deleteAllPITs' deletes every currently-open point in time on the
+-- cluster via @DELETE /_search/point_in_time/_all@. Unlike
+-- 'closePointInTime' (the delete-by-ID endpoint, which takes a
+-- 'ClosePointInTime' body), this call carries no request body. The
+-- server processes each PIT individually and returns one
+-- 'ClosePointInTimeResult' per deleted PIT (partial failures are
+-- reported as failures); the response therefore reuses the
+-- 'ClosePointInTimeResponse' envelope documented for the by-ID
+-- endpoint.
+--
+-- Note: the Delete All PITs API deletes only local and mixed PITs; it
+-- does not delete fully remote (cross-cluster) PITs.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#delete-pits>.
+deleteAllPITs ::
+  BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
+deleteAllPITs =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant ["_search", "point_in_time", "_all"]
 
 -- | 'neuralSearch' executes a neural search request.
 --

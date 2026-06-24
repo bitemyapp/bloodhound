@@ -19,6 +19,7 @@ module Database.Bloodhound.OpenSearch2.Client
     openPointInTimeWith,
     closePointInTime,
     listAllPITs,
+    deleteAllPITs,
     getMLTask,
     deleteISMPolicy,
     addISMPolicy,
@@ -265,6 +266,20 @@ listAllPITs ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   m [PITInfo]
 listAllPITs = performBHRequest Requests.listAllPITs
+
+-- | 'deleteAllPITs' deletes every currently-open point in time on the
+-- cluster via @DELETE /_search/point_in_time/_all@ (no request body).
+-- The server returns one 'ClosePointInTimeResult' per deleted PIT, so
+-- the response reuses the 'ClosePointInTimeResponse' envelope; partial
+-- failures are reported as failures. Deletes only local and mixed PITs,
+-- not fully remote (cross-cluster) ones.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#delete-pits>.
+deleteAllPITs ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m (ParsedEsResponse ClosePointInTimeResponse)
+deleteAllPITs = performBHRequest Requests.deleteAllPITs
 
 -- | 'getMLTask' fetches the current state of an ML Commons asynchronous task
 -- (model registration, deployment, training, ...). Poll this with the
