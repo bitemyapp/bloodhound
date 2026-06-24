@@ -143,6 +143,10 @@ import Prelude hiding (filter, head)
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
 --
+-- Closing the PIT (via 'closePointInTime') is best-effort cleanup: if it
+-- fails, the accumulated hits are still returned rather than discarded. The
+-- PIT will expire on its own once the @keep_alive@ elapses.
+--
 -- For more information see
 -- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
 pitSearch ::
@@ -161,7 +165,7 @@ pitSearch indexName keepAlive search = do
       hits <- pitAccumulator searchPIT []
       closeResp <- closePointInTime (ClosePointInTime [oos2PitId])
       case closeResp of
-        Left _ -> return []
+        Left _ -> return hits
         Right resp
           | not (null (closePITs resp)) && all cpitSuccessful (closePITs resp) -> return hits
           | otherwise -> error "failed to close point in time (PIT)"
