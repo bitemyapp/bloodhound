@@ -37,7 +37,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Retriever
 
     -- * Optics
     standardRetrieverQueryLens,
-    standardRetrieverFieldsLens,
     rrfRetrieversLens,
     rrfRankWindowSizeLens,
     rrfRankConstantLens,
@@ -96,39 +95,24 @@ data Retriever
 -- | @standard@ retriever body. Wraps a textual 'Query'; when 'srQuery' is
 -- 'Nothing' the server treats it as @match_all@.
 --
--- /Fields not yet modelled@: @filter@, @min_score@, @_name@,
+-- /Fields not yet modelled/: @filter@, @min_score@, @_name@,
 -- @search_after@, @terminate_after@, @collapse@ (all optional per the ES
 -- spec). Tracked as a follow-up.
 data StandardRetriever = StandardRetriever
-  { srQuery :: Maybe Query,
-    -- | Controls which fields are loaded per hit. Mirrors the simple
-    -- (string-list) form of 'Database.Bloodhound.Internal.Versions.Common.Types.Search.fields';
-    -- the object form (@{"field": ..., "format": ...}@) is not yet
-    -- modelled here.
-    srFields :: Maybe [FieldName]
+  { srQuery :: Maybe Query
   }
   deriving stock (Eq, Show)
 
 instance ToJSON StandardRetriever where
   toJSON StandardRetriever {..} =
-    omitNulls
-      [ "query" .= srQuery,
-        "fields" .= srFields
-      ]
+    omitNulls ["query" .= srQuery]
 
 instance FromJSON StandardRetriever where
   parseJSON = withObject "StandardRetriever" $ \o ->
-    StandardRetriever
-      <$> o
-        .:? "query"
-      <*> o
-        .:? "fields"
+    StandardRetriever <$> o .:? "query"
 
 standardRetrieverQueryLens :: Lens' StandardRetriever (Maybe Query)
 standardRetrieverQueryLens = lens srQuery (\x y -> x {srQuery = y})
-
-standardRetrieverFieldsLens :: Lens' StandardRetriever (Maybe [FieldName])
-standardRetrieverFieldsLens = lens srFields (\x y -> x {srFields = y})
 
 -- | @rrf@ retriever body. Combines two or more sub-retrievers using
 -- reciprocal rank fusion. The server requires at least two retrievers
