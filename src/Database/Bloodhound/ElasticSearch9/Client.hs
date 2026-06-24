@@ -743,7 +743,7 @@ putDataStreamsLifecycle = performBHRequest . Requests7.putDataStreamsLifecycle
 --
 -- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_lifecycle@
 --   returns the lifecycle of every data stream on the cluster.
--- * @'Just' names@              → @GET /_data_stream\/{{a,b,c}}/_lifecycle@
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_lifecycle@
 --   returns only the lifecycles of the named data streams.
 --
 -- Streams that are not managed by a lifecycle appear with their
