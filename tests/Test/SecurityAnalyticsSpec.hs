@@ -3,6 +3,7 @@
 module Test.SecurityAnalyticsSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
+import qualified Data.Map.Strict as M
 import Data.Maybe (fromJust, isJust)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
@@ -734,6 +735,228 @@ spec = describe "Security Analytics detector and rule APIs" $ do
     it "round-trips through encode/decode" $ do
       let Just decoded = decode fixture :: Maybe OS3A.DeleteSARuleResponse
       decode (encode decoded) `shouldBe` Just decoded
+
+  -- =========================================================== --
+  -- Mappings API (4 endpoints: view / create / get / update)     --
+  -- =========================================================== --
+  describe "Mappings API endpoint shape (OpenSearch 3)" $ do
+    it "getSAMappingsView GETs /_plugins/_security_analytics/mappings/view with the encoded body" $ do
+      let req =
+            OS3A.SAMappingsViewRequest
+              { OS3A.saMappingsViewIndexName = "windows",
+                OS3A.saMappingsViewRuleTopic = "windows"
+              }
+          r = OS3Requests.getSAMappingsView req
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings", "view"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"index_name\""
+      LBS.unpack body `shouldContain` "\"rule_topic\""
+
+    it "createSAMappings POSTs to /_plugins/_security_analytics/mappings with the encoded body" $ do
+      let req =
+            OS3A.SACreateMappingsRequest
+              { OS3A.saCreateMappingsIndexName = "windows",
+                OS3A.saCreateMappingsRuleTopic = "windows",
+                OS3A.saCreateMappingsPartial = Just True,
+                OS3A.saCreateMappingsAliasMappings =
+                  OS3A.SAMappingsBody
+                    { OS3A.saMappingsBodyProperties = mempty,
+                      OS3A.saMappingsBodyOther = Null
+                    }
+              }
+          r = OS3Requests.createSAMappings req
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"alias_mappings\""
+      LBS.unpack body `shouldContain` "\"partial\""
+
+    it "getSAMappings GETs /_plugins/_security_analytics/mappings?index_name={name} with no body" $ do
+      let r = OS3Requests.getSAMappings "windows"
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [("index_name", Just "windows")]
+      bhRequestBody r `shouldBe` Nothing
+
+    it "updateSAMappings PUTs to /_plugins/_security_analytics/mappings with the encoded body" $ do
+      let req =
+            OS3A.SAUpdateMappingsRequest
+              { OS3A.saUpdateMappingsIndexName = "windows",
+                OS3A.saUpdateMappingsField = "CommandLine",
+                OS3A.saUpdateMappingsAlias = "windows-event_data-CommandLine"
+              }
+          r = OS3Requests.updateSAMappings req
+      bhRequestMethod r `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"field\""
+      LBS.unpack body `shouldContain` "\"alias\""
+
+  describe "Mappings API endpoint shape (OpenSearch 1)" $ do
+    it "getSAMappingsView GETs .../mappings/view" $ do
+      let r = OS1Requests.getSAMappingsView (OS1A.SAMappingsViewRequest "windows" "windows")
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings", "view"]
+
+    it "createSAMappings POSTs to .../mappings" $ do
+      let r =
+            OS1Requests.createSAMappings
+              ( OS1A.SACreateMappingsRequest
+                  "windows"
+                  "windows"
+                  Nothing
+                  (OS1A.SAMappingsBody mempty Null)
+              )
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
+
+    it "getSAMappings GETs with the index_name query" $ do
+      let r = OS1Requests.getSAMappings "windows"
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [("index_name", Just "windows")]
+
+    it "updateSAMappings PUTs to .../mappings" $ do
+      let r = OS1Requests.updateSAMappings (OS1A.SAUpdateMappingsRequest "windows" "CommandLine" "alias")
+      bhRequestMethod r `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
+
+  describe "Mappings API endpoint shape (OpenSearch 2)" $ do
+    it "getSAMappingsView GETs .../mappings/view" $ do
+      let r = OS2Requests.getSAMappingsView (OS2A.SAMappingsViewRequest "windows" "windows")
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "mappings", "view"]
+
+    it "getSAMappings GETs with the index_name query" $ do
+      let r = OS2Requests.getSAMappings "windows"
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [("index_name", Just "windows")]
+
+    it "updateSAMappings PUTs to .../mappings" $ do
+      let r = OS2Requests.updateSAMappings (OS2A.SAUpdateMappingsRequest "windows" "CommandLine" "alias")
+      bhRequestMethod r `shouldBe` "PUT"
+
+  describe "Mappings API cross-backend parity" $ do
+    let viewReq1 = OS1A.SAMappingsViewRequest "windows" "windows"
+        viewReq2 = OS2A.SAMappingsViewRequest "windows" "windows"
+        viewReq3 = OS3A.SAMappingsViewRequest "windows" "windows"
+        updReq1 = OS1A.SAUpdateMappingsRequest "windows" "f" "a"
+        updReq2 = OS2A.SAUpdateMappingsRequest "windows" "f" "a"
+        updReq3 = OS3A.SAUpdateMappingsRequest "windows" "f" "a"
+
+    it "getSAMappingsView: OS1/OS2/OS3 produce the same path, method, and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSAMappingsView viewReq1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappingsView viewReq2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappingsView viewReq2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAMappingsView viewReq3))
+      bhRequestMethod (OS1Requests.getSAMappingsView viewReq1)
+        `shouldBe` bhRequestMethod (OS3Requests.getSAMappingsView viewReq3)
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.getSAMappingsView viewReq1))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getSAMappingsView viewReq3))
+
+    it "getSAMappings: OS1/OS2/OS3 produce the same path and index_name query" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSAMappings "windows"))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappings "windows"))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappings "windows"))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAMappings "windows"))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.getSAMappings "windows"))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getSAMappings "windows"))
+
+    it "updateSAMappings: OS1/OS2/OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSAMappings updReq1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSAMappings updReq2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSAMappings updReq2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSAMappings updReq3))
+      bhRequestMethod (OS1Requests.updateSAMappings updReq1)
+        `shouldBe` bhRequestMethod (OS3Requests.updateSAMappings updReq3)
+
+  describe "SAMappingsViewResponse decoding (view fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"properties\":{\"windows-event_data-CommandLine\":{\"path\":\"CommandLine\",\"type\":\"alias\"},\"event_uid\":{\"path\":\"EventID\",\"type\":\"alias\"}},\"unmapped_index_fields\":[\"windows-event_data-CommandLine\",\"src_ip\",\"sha1\"]}"
+
+    it "decodes the documented view-response fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SAMappingsViewResponse
+      M.size (OS3A.saMappingsViewResponseProperties decoded) `shouldBe` 2
+      length (OS3A.saMappingsViewResponseUnmappedIndexFields decoded) `shouldBe` 3
+      let Just prop = M.lookup "event_uid" (OS3A.saMappingsViewResponseProperties decoded)
+      OS3A.saMappingPropertyPath prop `shouldBe` Just "EventID"
+      OS3A.saMappingPropertyType prop `shouldBe` Just "alias"
+      let Just prop2 = M.lookup "windows-event_data-CommandLine" (OS3A.saMappingsViewResponseProperties decoded)
+      OS3A.saMappingPropertyPath prop2 `shouldBe` Just "CommandLine"
+
+    it "preserves an unknown forward-compat key via the catch-all" $ do
+      let lbs = LBS.pack "{\"properties\":{},\"unmapped_index_fields\":[],\"future_key\":42}"
+          Just decoded = decode lbs :: Maybe OS3A.SAMappingsViewResponse
+      LBS.unpack (encode decoded) `shouldContain` "\"future_key\""
+
+  describe "SAGetMappingsResponse decoding (get fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"windows\":{\"mappings\":{\"properties\":{\"windows-event_data-CommandLine\":{\"type\":\"alias\",\"path\":\"CommandLine\"},\"event_uid\":{\"type\":\"alias\",\"path\":\"EventID\"}}}}}"
+
+    it "decodes the documented get-mappings fixture (keyed by index name)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SAGetMappingsResponse
+      M.size decoded `shouldBe` 1
+      let Just idx = M.lookup "windows" decoded
+          bodyMap = OS3A.saMappingsIndexBodyMappings idx
+      M.size (OS3A.saMappingsBodyProperties bodyMap) `shouldBe` 2
+      let Just prop = M.lookup "event_uid" (OS3A.saMappingsBodyProperties bodyMap)
+      OS3A.saMappingPropertyType prop `shouldBe` Just "alias"
+      OS3A.saMappingPropertyPath prop `shouldBe` Just "EventID"
+
+  describe "SAMappings ack decoding" $ do
+    it "create/update mappings {\"acknowledged\":true} decodes as Acknowledged True" $ do
+      let Just decoded = decode "{\"acknowledged\":true}" :: Maybe Acknowledged
+      isAcknowledged decoded `shouldBe` True
+
+  describe "SAMappings request rendering" $ do
+    it "SAMappingsViewRequest round-trips through encode/decode" $ do
+      let req = OS3A.SAMappingsViewRequest "windows" "windows"
+      decode (encode req) `shouldBe` Just req
+
+    it "SAUpdateMappingsRequest round-trips through encode/decode" $ do
+      let req = OS3A.SAUpdateMappingsRequest "windows" "CommandLine" "alias"
+      decode (encode req) `shouldBe` Just req
+
+    it "SACreateMappingsRequest omits partial when Nothing" $
+      let req =
+            OS3A.SACreateMappingsRequest
+              "windows"
+              "windows"
+              Nothing
+              (OS3A.SAMappingsBody mempty Null)
+       in LBS.unpack (encode req) `shouldNotContain` "\"partial\""
+
+    it "SACreateMappingsRequest includes partial when Just" $
+      let req =
+            OS3A.SACreateMappingsRequest
+              "windows"
+              "windows"
+              (Just True)
+              (OS3A.SAMappingsBody mempty Null)
+       in LBS.unpack (encode req) `shouldContain` "\"partial\""
+
+    it "SACreateMappingsRequest includes partial as false when Just False" $
+      let req =
+            OS3A.SACreateMappingsRequest
+              "windows"
+              "windows"
+              (Just False)
+              (OS3A.SAMappingsBody mempty Null)
+       in LBS.unpack (encode req) `shouldContain` "false"
 
   -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --

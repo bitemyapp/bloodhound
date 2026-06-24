@@ -94,6 +94,10 @@ module Database.Bloodhound.OpenSearch2.Client
     createSACustomRule,
     updateSACustomRule,
     deleteSACustomRule,
+    getSAMappingsView,
+    createSAMappings,
+    getSAMappings,
+    updateSAMappings,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -1117,6 +1121,40 @@ searchSADetectors ::
   Maybe SADetectorsSearchQuery ->
   m (ParsedEsResponse SADetectorsSearchResponse)
 searchSADetectors = performBHRequest . Requests.searchSADetectors
+
+-- | 'getSAMappingsView' returns a mappings view for an index. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getSAMappingsView'.
+getSAMappingsView ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  SAMappingsViewRequest ->
+  m SAMappingsViewResponse
+getSAMappingsView = performBHRequest . Requests.getSAMappingsView
+
+-- | 'createSAMappings' creates the field-to-alias mappings for an
+-- index. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.createSAMappings'.
+createSAMappings ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  SACreateMappingsRequest ->
+  m Acknowledged
+createSAMappings = performBHRequest . Requests.createSAMappings
+
+-- | 'getSAMappings' fetches the persisted mappings for an index. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getSAMappings'.
+getSAMappings ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Text ->
+  m SAGetMappingsResponse
+getSAMappings = performBHRequest . Requests.getSAMappings
+
+-- | 'updateSAMappings' updates a single field mapping for an index.
+-- See
+-- 'Database.Bloodhound.OpenSearch2.Requests.updateSAMappings'.
+updateSAMappings ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  SAUpdateMappingsRequest ->
+  m Acknowledged
+updateSAMappings = performBHRequest . Requests.updateSAMappings
 
 -- | 'getDestinations' lists every configured alerting destination.
 -- Returns the bare 'Destination' list (the paging envelope is

@@ -79,6 +79,10 @@ module Database.Bloodhound.OpenSearch2.Requests
     createSACustomRule,
     updateSACustomRule,
     deleteSACustomRule,
+    getSAMappingsView,
+    createSAMappings,
+    getSAMappings,
+    updateSAMappings,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -1732,6 +1736,86 @@ searchSADetectors mQuery =
   where
     endpoint = mkEndpoint ["_plugins", "_security_analytics", "detectors", "_search"]
     body = encode (maybe defaultSADetectorsSearchQuery id mQuery)
+
+-- | 'getSAMappingsView' returns a view of the fields contained in an
+-- index used as a log source, via
+-- @GET /_plugins/_security_analytics/mappings/view@. The
+-- 'SAMappingsViewRequest' body names the index and the log type (rule
+-- topic); the server requires these as a request body even though the
+-- method is GET, so this uses a body-bearing GET. The
+-- 'SAMappingsViewResponse' carries the proposed @properties@ map and
+-- the list of @unmapped_index_fields@.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, missing index) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#get-mappings-view>.
+getSAMappingsView ::
+  SAMappingsViewRequest ->
+  BHRequest StatusDependant SAMappingsViewResponse
+getSAMappingsView req =
+  getWithBody @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_security_analytics", "mappings", "view"]
+
+-- | 'createSAMappings' creates the field-to-alias mappings for an
+-- index via @POST /_plugins/_security_analytics/mappings@. The
+-- 'SACreateMappingsRequest' body names the index, the log type (rule
+-- topic), an optional @partial@ flag, and the @alias_mappings@
+-- ('SAMappingsBody') to persist. The server acknowledges with the
+-- standard @{"acknowledged": true}@ envelope ('Acknowledged').
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, invalid body) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#create-mappings>.
+createSAMappings ::
+  SACreateMappingsRequest ->
+  BHRequest StatusDependant Acknowledged
+createSAMappings req =
+  post (mkEndpoint ["_plugins", "_security_analytics", "mappings"]) (encode req)
+
+-- | 'getSAMappings' fetches the persisted mappings for a single index
+-- via @GET /_plugins/_security_analytics/mappings?index_name={name}@.
+-- The response is keyed by index name
+-- ('SAGetMappingsResponse'); each value is an 'SAMappingsIndexBody'
+-- carrying the @mappings.properties@ map.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, unknown index) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#get-mappings>.
+getSAMappings ::
+  Text ->
+  BHRequest StatusDependant SAGetMappingsResponse
+getSAMappings indexName =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      withQueries
+        (mkEndpoint ["_plugins", "_security_analytics", "mappings"])
+        [("index_name", Just indexName)]
+
+-- | 'updateSAMappings' updates a single field-to-alias mapping for an
+-- index via @PUT /_plugins/_security_analytics/mappings@. The
+-- 'SAUpdateMappingsRequest' body names the index, the source @field@,
+-- and the @alias@ to assign. The server acknowledges with the
+-- standard @{"acknowledged": true}@ envelope ('Acknowledged').
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, unknown index\/field) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#update-mappings>.
+updateSAMappings ::
+  SAUpdateMappingsRequest ->
+  BHRequest StatusDependant Acknowledged
+updateSAMappings req =
+  put (mkEndpoint ["_plugins", "_security_analytics", "mappings"]) (encode req)
 
 -- | 'getDestinations' lists every configured alerting destination via
 -- @GET /_plugins/_alerting/destinations@. The endpoint returns a

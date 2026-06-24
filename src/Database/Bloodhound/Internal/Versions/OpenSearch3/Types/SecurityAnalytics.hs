@@ -53,6 +53,16 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
     SADetectorsShards (..),
     saDetectorsSearchResponseDetectors,
     DeleteSADetectorResponse (..),
+
+    -- * Mappings API
+    SAMappingProperty (..),
+    SAMappingsBody (..),
+    SAMappingsIndexBody (..),
+    SAMappingsViewRequest (..),
+    SAMappingsViewResponse (..),
+    SACreateMappingsRequest (..),
+    SAUpdateMappingsRequest (..),
+    SAGetMappingsResponse,
   )
 where
 
@@ -60,6 +70,7 @@ import Data.Aeson
 import qualified Data.Aeson.Key as K (fromText)
 import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
+import Data.Map.Strict (Map)
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
@@ -1116,6 +1127,214 @@ instance ToJSON DeleteSADetectorResponse where
         "_seq_no" .= deleteSADetectorResponseSeqNo,
         "_primary_term" .= deleteSADetectorResponsePrimaryTerm
       ]
+
+-- =========================================================================
+-- Mappings API
+-- =========================================================================
+
+-- | The leaf property object (@{path, type}@) carried inside the
+-- @properties@ map of every Mappings API body and response. The
+-- @type@ field is conventionally @"alias"@ but the server may emit
+-- other type discriminators, so it is typed as 'Text' rather than an
+-- enum. Any forward-compat key round-trips via
+-- 'saMappingPropertyOther' (mirrors the catch-all design of
+-- 'SADetector' et al.).
+data SAMappingProperty = SAMappingProperty
+  { saMappingPropertyPath :: Maybe Text,
+    saMappingPropertyType :: Maybe Text,
+    saMappingPropertyOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAMappingProperty where
+  toJSON p =
+    case saMappingPropertyOther p of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "path" .= saMappingPropertyPath p,
+          "type" .= saMappingPropertyType p
+        ]
+
+instance FromJSON SAMappingProperty where
+  parseJSON = withObject "SAMappingProperty" $ \o ->
+    SAMappingProperty
+      <$> o .:? "path"
+      <*> o .:? "type"
+      <*> pure (Object o)
+
+-- | The @{properties: {...}}@ sub-object reused by the create-mappings
+-- request (@alias_mappings@) and by the get-mappings \/ view-mappings
+-- responses (@mappings.properties@ \/ top-level @properties@). The
+-- property map is keyed by the source field name (e.g.
+-- @"windows-event_data-CommandLine"@); unknown keys round-trip via
+-- 'saMappingsBodyOther'.
+data SAMappingsBody = SAMappingsBody
+  { saMappingsBodyProperties :: Map Text SAMappingProperty,
+    saMappingsBodyOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAMappingsBody where
+  toJSON b =
+    case saMappingsBodyOther b of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed = ["properties" .= saMappingsBodyProperties b]
+
+instance FromJSON SAMappingsBody where
+  parseJSON = withObject "SAMappingsBody" $ \o ->
+    SAMappingsBody
+      <$> o .:? "properties" .!= mempty
+      <*> pure (Object o)
+
+-- | The per-index body of a get-mappings response
+-- (@{mappings: {properties: {...}}}@). The outer key of a
+-- 'SAGetMappingsResponse' is the index name itself.
+data SAMappingsIndexBody = SAMappingsIndexBody
+  { saMappingsIndexBodyMappings :: SAMappingsBody,
+    saMappingsIndexBodyOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAMappingsIndexBody where
+  toJSON b =
+    case saMappingsIndexBodyOther b of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed = ["mappings" .= saMappingsIndexBodyMappings b]
+
+instance FromJSON SAMappingsIndexBody where
+  parseJSON = withObject "SAMappingsIndexBody" $ \o ->
+    SAMappingsIndexBody
+      <$> o .: "mappings"
+      <*> pure (Object o)
+
+-- | Response body for
+-- @GET /_plugins/_security_analytics/mappings?index_name={name}@,
+-- keyed by index name
+-- (@{<index_name>: {mappings: {properties: {...}}}}@). Modelled as a
+-- 'Map' so the index-name keys decode directly; the per-index value is
+-- 'SAMappingsIndexBody'.
+type SAGetMappingsResponse = Map Text SAMappingsIndexBody
+
+-- | Request body for
+-- @GET /_plugins/_security_analytics/mappings/view@: the index whose
+-- fields should be inspected and the log type (rule topic) whose
+-- mapping view is requested. Sent as the body of a GET (the server
+-- requires the parameters in the request body, not the query string).
+data SAMappingsViewRequest = SAMappingsViewRequest
+  { saMappingsViewIndexName :: Text,
+    saMappingsViewRuleTopic :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAMappingsViewRequest where
+  toJSON r =
+    object
+      [ "index_name" .= saMappingsViewIndexName r,
+        "rule_topic" .= saMappingsViewRuleTopic r
+      ]
+
+instance FromJSON SAMappingsViewRequest where
+  parseJSON = withObject "SAMappingsViewRequest" $ \o ->
+    SAMappingsViewRequest
+      <$> o .: "index_name"
+      <*> o .: "rule_topic"
+
+-- | Response body for
+-- @GET /_plugins/_security_analytics/mappings/view@. The @properties@
+-- map pairs each candidate alias name with its @{path, type}@ leaf
+-- ('SAMappingProperty'); @unmapped_index_fields@ lists the source
+-- fields that have no mapping. Any forward-compat key round-trips via
+-- 'saMappingsViewResponseOther'.
+data SAMappingsViewResponse = SAMappingsViewResponse
+  { saMappingsViewResponseProperties :: Map Text SAMappingProperty,
+    saMappingsViewResponseUnmappedIndexFields :: [Text],
+    saMappingsViewResponseOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAMappingsViewResponse where
+  toJSON r =
+    case saMappingsViewResponseOther r of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "properties" .= saMappingsViewResponseProperties r,
+          "unmapped_index_fields" .= saMappingsViewResponseUnmappedIndexFields r
+        ]
+
+instance FromJSON SAMappingsViewResponse where
+  parseJSON = withObject "SAMappingsViewResponse" $ \o ->
+    SAMappingsViewResponse
+      <$> o .:? "properties" .!= mempty
+      <*> o .:? "unmapped_index_fields" .!= []
+      <*> pure (Object o)
+
+-- | Request body for
+-- @POST /_plugins/_security_analytics/mappings@ (create mappings).
+-- The @alias_mappings@ ('SAMappingsBody') carry the explicit
+-- @{properties: {...}}@ to persist; @partial@ (when @'Just' True@)
+-- allows creating a partial mapping. The server acknowledges with the
+-- standard @{"acknowledged": true}@ envelope (decoded as the shared
+-- 'Acknowledged' type, re-exported from
+-- "Database.Bloodhound.Common.Requests").
+data SACreateMappingsRequest = SACreateMappingsRequest
+  { saCreateMappingsIndexName :: Text,
+    saCreateMappingsRuleTopic :: Text,
+    saCreateMappingsPartial :: Maybe Bool,
+    saCreateMappingsAliasMappings :: SAMappingsBody
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SACreateMappingsRequest where
+  toJSON r =
+    omitNulls
+      [ "index_name" .= saCreateMappingsIndexName r,
+        "rule_topic" .= saCreateMappingsRuleTopic r,
+        "partial" .= saCreateMappingsPartial r,
+        "alias_mappings" .= saCreateMappingsAliasMappings r
+      ]
+
+instance FromJSON SACreateMappingsRequest where
+  parseJSON = withObject "SACreateMappingsRequest" $ \o ->
+    SACreateMappingsRequest
+      <$> o .: "index_name"
+      <*> o .: "rule_topic"
+      <*> o .:? "partial"
+      <*> o .: "alias_mappings"
+
+-- | Request body for
+-- @PUT /_plugins/_security_analytics/mappings@ (update mappings): the
+-- index name, the source @field@ to map, and the @alias@ name to
+-- assign it. The server acknowledges with the standard
+-- @{"acknowledged": true}@ envelope ('Acknowledged').
+data SAUpdateMappingsRequest = SAUpdateMappingsRequest
+  { saUpdateMappingsIndexName :: Text,
+    saUpdateMappingsField :: Text,
+    saUpdateMappingsAlias :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SAUpdateMappingsRequest where
+  toJSON r =
+    object
+      [ "index_name" .= saUpdateMappingsIndexName r,
+        "field" .= saUpdateMappingsField r,
+        "alias" .= saUpdateMappingsAlias r
+      ]
+
+instance FromJSON SAUpdateMappingsRequest where
+  parseJSON = withObject "SAUpdateMappingsRequest" $ \o ->
+    SAUpdateMappingsRequest
+      <$> o .: "index_name"
+      <*> o .: "field"
+      <*> o .: "alias"
 
 -- | Overlay the typed key-value pairs on top of a captured object,
 -- dropping typed pairs whose value is @null@ (so optional fields
