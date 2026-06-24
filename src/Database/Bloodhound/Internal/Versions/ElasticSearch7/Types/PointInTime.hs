@@ -6,7 +6,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
 --
 -- Request and response types for the Elasticsearch point-in-time
--- endpoints: @POST \/{index}\\/_pit@ (open) and @DELETE \/_pit@ (close).
+-- endpoints: @POST \/{index}\/_pit@ (open) and @DELETE \/_pit@ (close).
 -- The open/close/list wire shapes are identical across ES 7.16+ and 8.x,
 -- so these types live here; the list-all types ('ListPITsResponse',
 -- 'PITInfo') are re-exported by the ES8 and ES9 type modules. ES9 defines

@@ -5,7 +5,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
 --
 -- Request and response types for the @POST /_field_caps@ and
--- @POST \/{index}\\/_field_caps@ endpoints, which return the
+-- @POST \/{index}\/_field_caps@ endpoints, which return the
 -- capabilities of fields across one or more indices (whether they are
 -- searchable, aggregatable, their type, and the indices in which they
 -- are defined).

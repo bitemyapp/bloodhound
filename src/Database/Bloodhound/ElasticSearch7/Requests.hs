@@ -680,7 +680,7 @@ deleteEQLSearch (EQLSearchId i) =
 -- $termsEnum
 --
 -- /Terms Enum/ (Elasticsearch >= 7.10) returns the terms of a field
--- for auto-complete use cases. The endpoint is @POST \/{index}\\/_terms_enum@
+-- for auto-complete use cases. The endpoint is @POST \/{index}\/_terms_enum@
 -- and carries its parameters (the @field@ to inspect, an optional
 -- @string@ prefix, @size@, @timeout@, @case_insensitive@, @index_filter@,
 -- @search_after@) in the request body — see 'post'. The wire format is identical across

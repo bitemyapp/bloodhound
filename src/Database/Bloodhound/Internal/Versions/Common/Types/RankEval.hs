@@ -10,7 +10,7 @@
 -- Stability : provisional
 -- Portability : GHC
 --
--- Types for the @POST \/{index}\\/_rank_eval@ and @POST /_rank_eval@
+-- Types for the @POST \/{index}\/_rank_eval@ and @POST /_rank_eval@
 -- endpoints, shared verbatim by Elasticsearch (7.x\/8.x\/9.x) and
 -- OpenSearch (1.x\/2.x\/3.x). See
 --
@@ -176,7 +176,7 @@ data RankEvalRequestItem = RankEvalRequestItem
     -- back. Must be unique within a single 'RankEvalRequest'.
     reiId :: Text,
     -- | The search body to evaluate. Treated as a regular
-    -- @POST \/{index}\\/_search@ body, so callers can build it with
+    -- @POST \/{index}\/_search@ body, so callers can build it with
     -- 'mkSearch' (or any of its helpers) and let the server execute
     -- it as-is. The @size@ of the 'Search' controls how many hits
     -- are scored against the ratings.
@@ -700,7 +700,7 @@ rehScoreLens = lens rehScore (\x y -> x {rehScore = y})
 rehRatingLens :: Lens' RankEvalHit (Maybe Int)
 rehRatingLens = lens rehRating (\x y -> x {rehRating = y})
 
--- | URI parameters accepted by @_rank_eval@ and @/{index}\\/_rank_eval@.
+-- | URI parameters accepted by @_rank_eval@ and @/{index}\/_rank_eval@.
 -- Each field maps 1:1 to a query-string parameter of the endpoint
 -- (see the
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES docs>

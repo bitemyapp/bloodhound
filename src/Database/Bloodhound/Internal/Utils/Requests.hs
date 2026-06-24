@@ -124,7 +124,7 @@ parseTextBody resp
 
 -- | Like 'getWithBody', but for endpoints whose success response body
 -- is /binary/ rather than JSON — notably
--- @GET \/{index}\\/_mvt\/{field}\/{zoom}\/{x}\/{y}@, which returns a
+-- @GET \/{index}\/_mvt\/{field}\/{zoom}\/{x}\/{y}@, which returns a
 -- Mapbox Vector Tile encoded as a Google Protobuf (PBF). The success
 -- body is returned verbatim as a lazy 'L.ByteString'; non-2xx
 -- responses are routed through the standard 'EsError' path (the server

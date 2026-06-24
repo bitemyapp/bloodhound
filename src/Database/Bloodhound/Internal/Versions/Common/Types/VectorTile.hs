@@ -6,7 +6,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
 --
 -- Path-parameter and URI-parameter types for the
--- @GET \/{index}\\/_mvt\/{field}\/{zoom}\/{x}\/{y}@ endpoint (also reachable
+-- @GET \/{index}\/_mvt\/{field}\/{zoom}\/{x}\/{y}@ endpoint (also reachable
 -- via @POST@), which renders the results of a geospatial search as a
 -- binary Mapbox Vector Tile (MVT, encoded as a Google Protobuf).
 --

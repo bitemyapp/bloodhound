@@ -3920,7 +3920,7 @@ getDocumentsMultiWith opts body =
 
 -- | 'getTermVectors' returns information and statistics about terms
 -- in the fields of a particular document. Maps to
--- @POST \/{index}\\/_termvectors\\/{id}@. The 'TermVectorsRequest'
+-- @POST \/{index}\/_termvectors\/{id}@. The 'TermVectorsRequest'
 -- body carries the optional flags (@fields@, @offsets@,
 -- @positions@, @term_statistics@, @field_statistics@, @payload@,
 -- @filter@); pass 'defaultTermVectorsRequest' for the
@@ -3956,7 +3956,7 @@ getTermVectorsWith opts indexName (DocId docId) body =
 
 -- | 'getMultiTermVectors' returns information and statistics about
 -- terms in the fields of multiple documents in a single request.
--- Maps to @POST \\_mtermvectors@ (no index in URL). Each
+-- Maps to @POST \/_mtermvectors@ (no index in URL). Each
 -- 'MultiTermVectorsDoc' must carry its own @_index@ since the URL
 -- path does not supply one. For the single-index form, see
 -- 'getMultiTermVectorsByIndex'.
@@ -3986,7 +3986,7 @@ getMultiTermVectorsWith opts body =
 
 -- | 'getMultiTermVectorsByIndex' is the single-index form of
 -- 'getMultiTermVectors'. Maps to
--- @POST \/{index}\\/_mtermvectors@. The 'IndexName' is supplied in
+-- @POST \/{index}\/_mtermvectors@. The 'IndexName' is supplied in
 -- the URL, so each 'MultiTermVectorsDoc' built by 'mkMultiTermVectorsDoc'
 -- (no @_index@) is sufficient.
 getMultiTermVectorsByIndex ::
@@ -4775,7 +4775,7 @@ boolQP True = "true"
 boolQP False = "false"
 
 -- | 'countByIndex' counts the documents matching 'CountQuery' in a
--- single index. Wraps @POST \/{index}\\/_count@
+-- single index. Wraps @POST \/{index}\/_count@
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-count.html>,
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/count/>).
 --
@@ -4795,8 +4795,8 @@ countByIndex indexName q =
 --
 --   * 'Nothing' or @'Just' []@ — @POST /_count@, counts across every
 --     index on the cluster (this is also what 'countAll' does).
---   * @'Just' [i]@ — @POST \/{i}\\/_count@, equivalent to 'countByIndex'.
---   * @'Just' (i : is)@ — @POST \/{i,is...}\\/_count@, with the index
+--   * @'Just' [i]@ — @POST \/{i}\/_count@, equivalent to 'countByIndex'.
+--   * @'Just' (i : is)@ — @POST \/{i,is...}\/_count@, with the index
 --     names joined by commas; the server expands wildcard patterns and
 --     honours 'coExpandWildcards'.
 countByIndexWith ::
@@ -4846,7 +4846,7 @@ evaluateRank ::
 evaluateRank = evaluateRankWith Nothing defaultRankEvalOptions
 
 -- | 'evaluateRankByIndex' is the single-index form of 'evaluateRank'.
--- Maps to @POST \/{index}\\/_rank_eval@. Use 'evaluateRankWith' to
+-- Maps to @POST \/{index}\/_rank_eval@. Use 'evaluateRankWith' to
 -- target multiple comma-joined indices or to forward URI parameters
 -- (@search_type@, @allow_no_indices@, @expand_wildcards@,
 -- @ignore_unavailable@).
@@ -4862,9 +4862,9 @@ evaluateRankByIndex indexName = evaluateRankWith (Just [indexName]) defaultRankE
 --   * 'Nothing' or @'Just' []@ — @POST /_rank_eval@, evaluates across
 --     every index on the cluster (this is also what 'evaluateRank'
 --     does).
---   * @'Just' [i]@ — @POST \/{i}\\/_rank_eval@, equivalent to
+--   * @'Just' [i]@ — @POST \/{i}\/_rank_eval@, equivalent to
 --     'evaluateRankByIndex'.
---   * @'Just' (i : is)@ — @POST \/{i,is...}\\/_rank_eval@, with the
+--   * @'Just' (i : is)@ — @POST \/{i,is...}\/_rank_eval@, with the
 --     index names joined by commas; the server expands wildcard
 --     patterns and honours 'reoExpandWildcards'.
 evaluateRankWith ::
@@ -4888,7 +4888,7 @@ evaluateRankWith mIndices opts body =
 -- (or every index on the cluster when 'Nothing' or @'Just' []@ is
 -- supplied). The field patterns restrict which fields are returned;
 -- pass @[]@ to ask for every field. Maps to @POST /_field_caps@ or
--- @POST \/{index}\\/_field_caps@.
+-- @POST \/{index}\/_field_caps@.
 --
 -- Use 'getFieldCapsWith' to send an @index_filter@ query, runtime
 -- mappings, or additional URI parameters (@allow_no_indices@,
@@ -4935,7 +4935,7 @@ getFieldCapsWith mIndices opts req =
 -- itself. Pass 'Nothing' or @'Just' []@ to target every index the
 -- caller can see; pass a non-empty list to restrict the routing
 -- computation to a comma-joined subset. Issues
--- @GET \/{indices}\\/_search_shards@ (the server also accepts @POST@
+-- @GET \/{indices}\/_search_shards@ (the server also accepts @POST@
 -- but takes no body, so @GET@ is used).
 --
 -- Equivalent to @'getSearchShardsWith' 'defaultSearchShardsOptions'@.
@@ -4976,7 +4976,7 @@ getSearchShardsWith mIndices opts =
 -- lives in the Common layer.
 
 -- | 'searchVectorTile' issues a
--- @GET \/{index}\\/_mvt\/{field}\/{zoom}\/{x}\/{y}@ request and returns
+-- @GET \/{index}\/_mvt\/{field}\/{zoom}\/{x}\/{y}@ request and returns
 -- the response body verbatim as a lazy 'L.ByteString'. The body is a
 -- Mapbox Vector Tile encoded as a Google Protobuf (PBF); callers are
 -- responsible for decoding it with a library such as @vector-tile@.
@@ -5056,7 +5056,7 @@ searchVectorTileWith indexName (FieldName field) (TileZoom zoom) (TileX x) (Tile
 
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Maps to @POST /_analyze@ when the index is
--- 'Nothing', or @POST \/{index}\\/_analyze@ when an 'IndexName' is
+-- 'Nothing', or @POST \/{index}\/_analyze@ when an 'IndexName' is
 -- supplied (the analyzer configuration of that index is then
 -- available for reference by name in 'analyzeRequestAnalyzer',
 -- 'analyzeRequestField', etc.).

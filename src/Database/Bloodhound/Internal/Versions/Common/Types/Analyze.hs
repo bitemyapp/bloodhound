@@ -5,7 +5,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.Analyze
 --
 -- Request and response types for the @POST /_analyze@ and
--- @POST \/{index}\\/_analyze@ endpoints, which run the analysis
+-- @POST \/{index}\/_analyze@ endpoints, which run the analysis
 -- pipeline (character filters, tokenizer, token filters) on text
 -- without indexing it.
 --

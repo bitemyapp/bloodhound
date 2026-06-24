@@ -6,7 +6,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
 --
 -- Request and response types for the
--- @POST \/{index}\\/_termvectors\\/\\{id}@ endpoint, which returns
+-- @POST \/{index}\/_termvectors\/{id}@ endpoint, which returns
 -- information and statistics about the terms in the fields of a
 -- particular document.
 --
@@ -18,7 +18,7 @@
 -- module lives in the Common layer and is re-exported by every
 -- version-specific client.
 --
--- The companion @POST \\_mtermvectors@ (multi term vectors) endpoint
+-- The companion @POST \/_mtermvectors@ (multi term vectors) endpoint
 -- is also covered by this module — see 'MultiTermVectorsDoc',
 -- 'MultiTermVectors', and 'MultiTermVectorsResponse'. The
 -- @per_field_analyzer@ request field is the only documented body
@@ -134,7 +134,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
   )
 import Optics.Lens
 
--- | Body for @POST \/{index}\\/_termvectors\\/{id}@. Every field is
+-- | Body for @POST \/{index}\/_termvectors\/{id}@. Every field is
 -- 'Maybe'; 'defaultTermVectorsRequest' leaves them all 'Nothing' so
 -- the server falls back to its documented defaults
 -- (@offsets=true@, @positions=true@, @field_statistics=true@,
@@ -268,7 +268,7 @@ termVectorsFilterMaxDocFreqLens =
 
 -- $termVectorsOptions
 --
--- The @POST \/{index}\\/_termvectors\\/{id}@ and @POST \\_mtermvectors@
+-- The @POST \/{index}\/_termvectors\/{id}@ and @POST \/_mtermvectors@
 -- endpoints accept a small set of URI-level parameters documented at
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>
 -- and
@@ -279,8 +279,8 @@ termVectorsFilterMaxDocFreqLens =
 -- fields modelled on 'TermVectorsRequest' / 'MultiTermVectorsDoc'
 -- (which shape the per-document term-vector output itself).
 
--- | URI parameters of the @POST \/{index}\\/_termvectors\\/{id}@,
--- @POST \\_mtermvectors@, and @POST \/{index}\\/_mtermvectors@
+-- | URI parameters of the @POST \/{index}\/_termvectors\/{id}@,
+-- @POST \/_mtermvectors@, and @POST \/{index}\/_mtermvectors@
 -- endpoints. See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>.
 --
@@ -365,10 +365,10 @@ boolText False = "false"
 
 -- $multiDoc
 --
--- The @POST \\_mtermvectors@ endpoint takes a body of the shape
+-- The @POST \/_mtermvectors@ endpoint takes a body of the shape
 -- @{"docs": [...]}@ where each entry mirrors the single-document
 -- request body but adds @_index@ and @_id@ selectors. When the index
--- is supplied in the URL path (@POST \\/{index}\\/_mtermvectors@),
+-- is supplied in the URL path (@POST \/{index}\/_mtermvectors@),
 -- the per-doc @_index@ may be omitted.
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html>
@@ -493,7 +493,7 @@ instance ToJSON MultiTermVectorsDoc where
             multiTermVectorsDocPayload
             multiTermVectorsDocFilter
 
--- | Body for @POST \\_mtermvectors@ and @POST \\/{index}\\/_mtermvectors@.
+-- | Body for @POST \/_mtermvectors@ and @POST \/{index}\/_mtermvectors@.
 -- Wraps a list of 'MultiTermVectorsDoc' entries and encodes as
 -- @{"docs": [...]}@.
 newtype MultiTermVectors = MultiTermVectors
@@ -508,7 +508,7 @@ multiTermVectorsDocsLens =
 instance ToJSON MultiTermVectors where
   toJSON MultiTermVectors {..} = object ["docs" .= multiTermVectorsDocs]
 
--- | Response body for @POST \\_mtermvectors@. The server returns one
+-- | Response body for @POST \/_mtermvectors@. The server returns one
 -- 'TermVectors' entry per requested document, in request order,
 -- wrapped in a @{"docs": [...]}@ envelope.
 newtype MultiTermVectorsResponse = MultiTermVectorsResponse
@@ -526,7 +526,7 @@ instance FromJSON MultiTermVectorsResponse where
       docs <- o .: "docs"
       MultiTermVectorsResponse <$> mapM parseJSON docs
 
--- | Response body for @POST \/{index}\\/_termvectors\\/{id}@.
+-- | Response body for @POST \/{index}\/_termvectors\/{id}@.
 --
 -- The @_index@ and @_id@ fields are kept as raw 'Text' (matching the
 -- 'Database.Bloodhound.Internal.Client.BHRequest.EsResult' wrapper)

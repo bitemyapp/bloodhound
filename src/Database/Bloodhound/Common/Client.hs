@@ -2354,7 +2354,7 @@ getDocumentsMultiWith opts body = performBHRequest $ Requests.getDocumentsMultiW
 
 -- | 'getTermVectors' returns information and statistics about the
 -- terms in the fields of a particular document. Maps to
--- @POST \/{index}\\/_termvectors\\/{id}@. Pass
+-- @POST \/{index}\/_termvectors\/{id}@. Pass
 -- 'defaultTermVectorsRequest' to reproduce the parameterless form;
 -- populate 'TermVectorsRequest' fields to request @fields@,
 -- @offsets@, @positions@, @term_statistics@, @field_statistics@,
@@ -2382,7 +2382,7 @@ getTermVectorsWith opts indexName docId body =
   performBHRequest $ Requests.getTermVectorsWith opts indexName docId body
 
 -- | 'getMultiTermVectors' returns term vectors for multiple documents
--- in a single request. Maps to @POST \/\\_mtermvectors@ (no index in
+-- in a single request. Maps to @POST \/_mtermvectors@ (no index in
 -- the URL). Each 'MultiTermVectorsDoc' must carry its own @_index@.
 -- For the single-index form, see 'getMultiTermVectorsByIndex'.
 getMultiTermVectors ::
@@ -2405,7 +2405,7 @@ getMultiTermVectorsWith opts body =
 
 -- | 'getMultiTermVectorsByIndex' is the single-index form of
 -- 'getMultiTermVectors'. Maps to
--- @POST \/{index}\\/_mtermvectors@. Each 'DocId' is wrapped with
+-- @POST \/{index}\/_mtermvectors@. Each 'DocId' is wrapped with
 -- 'mkMultiTermVectorsDoc' (no per-doc @_index@, no parameter
 -- overrides); for per-document overrides, build the
 -- 'MultiTermVectors' body directly and use 'getMultiTermVectors'.
@@ -2447,7 +2447,7 @@ documentExistsWith opts indexName docId =
   performBHRequest $ Requests.documentExistsWith opts indexName docId
 
 -- | 'documentSourceExists' checks whether @_source@ is present for the
--- given document, hitting @HEAD \/{index}\\/_doc\\/{id}\\/_source@.
+-- given document, hitting @HEAD \/{index}\/_doc\/{id}\/_source@.
 -- Returns 'False' on any non-2xx status (including 404); see
 -- 'Requests.documentSourceExists' for the wire-level details.
 documentSourceExists :: (MonadBH m) => IndexName -> DocId -> m Bool
@@ -2850,7 +2850,7 @@ evaluateRankWith mIndices opts body =
 -- | 'analyzeText' runs the analysis pipeline on the supplied text
 -- without indexing it. Pass 'Nothing' to call @POST /_analyze@ with
 -- only built-in or named analyzers, or @'Just' index@ to call
--- @POST \/{index}\\/_analyze@ and reference analyzers configured on
+-- @POST \/{index}\/_analyze@ and reference analyzers configured on
 -- that index. See "Database.Bloodhound.Common.Requests#analyzeText"
 -- for the request-shape details and the supported subset of the API.
 analyzeText :: (MonadBH m) => Maybe IndexName -> AnalyzeRequest -> m AnalyzeResponse
@@ -2870,7 +2870,7 @@ getFieldCapsWith mIndices opts req =
 
 -- | 'getSearchShards' returns the shards and nodes that a search
 -- request would be executed against, without running the search
--- itself. Wraps @GET \/{indices}\\/_search_shards@
+-- itself. Wraps @GET \/{indices}\/_search_shards@
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-shards.html>;
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/search/>). Pass

@@ -4,7 +4,7 @@
 -- |
 -- Module : Database.Bloodhound.Internal.Versions.Common.Types.SearchShards
 --
--- Request and response types for the @POST \/{indices}\\/_search_shards@
+-- Request and response types for the @POST \/{indices}\/_search_shards@
 -- endpoint (also reachable via @GET@), which returns the shards and
 -- nodes that a search /would/ be executed against — without running
 -- the search itself. Useful for understanding routing, preference and

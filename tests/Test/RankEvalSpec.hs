@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
--- | Tests for the @POST /_rank_eval@ and @POST \/{index}\\/_rank_eval@
+-- | Tests for the @POST /_rank_eval@ and @POST \/{index}\/_rank_eval@
 -- endpoints.
 --
 -- The first sections are pure unit tests of the JSON instances and

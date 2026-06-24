@@ -544,7 +544,7 @@ searchApplication ::
 searchApplication = Requests8.searchApplication
 
 -- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
--- @POST \/{index}\\/_terms_enum@ endpoint on Elasticsearch 9. The wire
+-- @POST \/{index}\/_terms_enum@ endpoint on Elasticsearch 9. The wire
 -- format is identical to ES 7.10+\/8.x, so the ES8 request builder is
 -- reused verbatim (which itself delegates to ES7).
 --

@@ -5,7 +5,7 @@
 -- Module : Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
 --
 -- Request and response types for the Elasticsearch 9 point-in-time
--- endpoints: @POST \/{index}\\/_pit@ (open) and @DELETE \/_pit@ (close).
+-- endpoints: @POST \/{index}\/_pit@ (open) and @DELETE \/_pit@ (close).
 -- The wire shapes match the ES7 variants
 -- (see "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime"),
 -- except that the ES9 open response additionally surfaces an @_shards@
