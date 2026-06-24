@@ -4,7 +4,6 @@
 
 module Database.Bloodhound.ElasticSearch9.Requests
   ( module Reexport,
-    knnSearch,
     openPointInTime,
     openPointInTimeWith,
     openPointInTimeWithBody,
@@ -57,28 +56,6 @@ import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive ()
 import Prelude hiding (filter, head)
-
--- | knnSearch executes a k-NN vector search request for Elasticsearch 9.
---
--- ES9 (like ES8) has no standalone @\/{index}\/_knn_search@ endpoint: kNN
--- is a top-level @\"knn\"@ clause in a standard @POST \/{index}\/_search@
--- body. This function injects the supplied 'KnnQuery' as a single-element
--- @\"knn\"@ array on the body of the given 'Search' and POSTs it to
--- @\/{index}\/_search@.
---
--- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html>.
-knnSearch ::
-  (FromJSON a) =>
-  IndexName ->
-  KnnQuery ->
-  Search ->
-  BHRequest StatusDependant (SearchResult a)
-knnSearch indexName knnQuery search =
-  post @StatusDependant endpoint (encode searchWithKnn)
-  where
-    endpoint = mkEndpoint [unIndexName indexName, "_search"]
-    searchWithKnn = search {knnBody = Just [knnQuery]}
 
 -- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
 -- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@). Note
