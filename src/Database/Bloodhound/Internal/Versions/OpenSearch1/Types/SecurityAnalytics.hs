@@ -39,6 +39,10 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics
     SARulesSearchResponse (..),
     saRulesSearchResponseRules,
 
+    -- * Rule create, update, and delete
+    SARuleResponse (..),
+    DeleteSARuleResponse (..),
+
     -- * Detector update, delete, and search
     SADetectorsSearchQuery (..),
     defaultSADetectorsSearchQuery,
@@ -766,6 +770,89 @@ instance ToJSON SARulesSearchResponse where
 -- paging envelope).
 saRulesSearchResponseRules :: SARulesSearchResponse -> [SARule]
 saRulesSearchResponseRules = map saRuleHitSource . saRulesSearchResponseHits
+
+-- =========================================================================
+-- Rule create, update, and delete
+-- =========================================================================
+
+-- | Response wrapper for the rule create and update endpoints
+-- (@POST /_plugins/_security_analytics/rules@ and
+-- @PUT /_plugins/_security_analytics/rules/{id}@). Carries the
+-- indexing metadata (@_id@, @_version@) alongside the persisted
+-- 'SARule' document (the server parses the submitted Sigma YAML,
+-- normalises it into the typed fields, and echoes the original YAML
+-- back in 'saRuleRule'). Mirrors 'SADetectorResponse' (which wraps
+-- @detector@ instead of @rule@).
+data SARuleResponse = SARuleResponse
+  { saRuleResponseId :: Text,
+    saRuleResponseVersion :: Int64,
+    saRuleResponseRule :: SARule
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SARuleResponse where
+  parseJSON = withObject "SARuleResponse" $ \o ->
+    SARuleResponse
+      <$> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "rule"
+
+instance ToJSON SARuleResponse where
+  toJSON SARuleResponse {..} =
+    object
+      [ "_id" .= saRuleResponseId,
+        "_version" .= saRuleResponseVersion,
+        "rule" .= saRuleResponseRule
+      ]
+
+-- | Response body for
+-- @DELETE /_plugins/_security_analytics/rules/{rule_id}@. The Security
+-- Analytics plugin delegates the delete to the standard OpenSearch
+-- delete-document operation, so the response is the bare Elasticsearch
+-- delete-document body
+-- (@{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
+-- with NO @acknowledged@ key. Modelled here verbatim — an
+-- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime
+-- (same deviation pattern as 'DeleteSADetectorResponse' and the
+-- Alerting 'DeleteMonitorResponse'). The @_shards@ sub-object reuses
+-- 'SARulesShards' (the identical @{total,successful,skipped,failed}@
+-- shape shared by every SA search\/delete response).
+data DeleteSARuleResponse = DeleteSARuleResponse
+  { deleteSARuleResponseIndex :: Text,
+    deleteSARuleResponseId :: Text,
+    deleteSARuleResponseVersion :: Int64,
+    deleteSARuleResponseResult :: Text,
+    deleteSARuleResponseForcedRefresh :: Bool,
+    deleteSARuleResponseShards :: SARulesShards,
+    deleteSARuleResponseSeqNo :: Int64,
+    deleteSARuleResponsePrimaryTerm :: Int64
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteSARuleResponse where
+  parseJSON = withObject "DeleteSARuleResponse" $ \o ->
+    DeleteSARuleResponse
+      <$> o .: "_index"
+      <*> o .: "_id"
+      <*> o .: "_version"
+      <*> o .: "result"
+      <*> o .:? "forced_refresh" .!= False
+      <*> o .: "_shards"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+
+instance ToJSON DeleteSARuleResponse where
+  toJSON DeleteSARuleResponse {..} =
+    object
+      [ "_index" .= deleteSARuleResponseIndex,
+        "_id" .= deleteSARuleResponseId,
+        "_version" .= deleteSARuleResponseVersion,
+        "result" .= deleteSARuleResponseResult,
+        "forced_refresh" .= deleteSARuleResponseForcedRefresh,
+        "_shards" .= deleteSARuleResponseShards,
+        "_seq_no" .= deleteSARuleResponseSeqNo,
+        "_primary_term" .= deleteSARuleResponsePrimaryTerm
+      ]
 
 -- =========================================================================
 -- Detector update, delete, and search

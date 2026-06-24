@@ -92,6 +92,60 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack body `shouldContain` "\"from\""
       LBS.unpack body `shouldContain` "\"size\""
 
+    it "createSACustomRule POSTs to /_plugins/_security_analytics/rules?category={logtype} with raw Sigma YAML body" $ do
+      let req = OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("category", Just "windows")]
+      -- Body is the raw Sigma YAML text (NOT JSON-encoded).
+      let body = fromJust (bhRequestBody req)
+      LBS.unpack body `shouldContain` "title: Moriya Rootkit"
+
+    it "createSACustomRule renders the category from saDetectorTypeText" $ do
+      let req = OS3Requests.createSACustomRule OS3A.SADetectorTypeLinux "title: x"
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("category", Just "linux")]
+
+    it "updateSACustomRule PUTs to /_plugins/_security_analytics/rules/{id}?category={logtype} with no forced when False" $ do
+      let req = OS3Requests.updateSACustomRule (OS3A.RuleId "my-rule-id") OS3A.SADetectorTypeWindows False sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "my-rule-id"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("category", Just "windows")]
+      let body = fromJust (bhRequestBody req)
+      LBS.unpack body `shouldContain` "title: Moriya Rootkit"
+
+    it "updateSACustomRule adds forced=true when forced" $ do
+      let req = OS3Requests.updateSACustomRule (OS3A.RuleId "my-rule-id") OS3A.SADetectorTypeWindows True sampleSigmaYaml
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldContain` [("forced", Just "true")]
+
+    it "updateSACustomRule keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.updateSACustomRule (OS3A.RuleId "rule_42#v1") OS3A.SADetectorTypeWindows False "title: x"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "rule_42#v1"]
+
+    it "deleteSACustomRule DELETEs /_plugins/_security_analytics/rules/{id} with no body and no forced when False" $ do
+      let req = OS3Requests.deleteSACustomRule (OS3A.RuleId "my-rule-id") False
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "my-rule-id"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "deleteSACustomRule adds forced=true when forced" $ do
+      let req = OS3Requests.deleteSACustomRule (OS3A.RuleId "my-rule-id") True
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("forced", Just "true")]
+
+    it "deleteSACustomRule keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.deleteSACustomRule (OS3A.RuleId "rule_42#v1") False
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "rule_42#v1"]
+
     it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id} with the encoded body" $ do
       let req = OS3Requests.updateSADetector (OS3A.DetectorId "my-detector-id") os3SampleDetector
       bhRequestMethod req `shouldBe` "PUT"
@@ -164,6 +218,27 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("pre_packaged", Just "false")]
 
+    it "createSACustomRule POSTs with category query param and raw YAML body" $ do
+      let req = OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("category", Just "windows")]
+
+    it "updateSACustomRule PUTs with category and forced query params" $ do
+      let req = OS1Requests.updateSACustomRule (OS1A.RuleId "os1-id") OS1A.SADetectorTypeWindows True sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "os1-id"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldContain` [("forced", Just "true")]
+
+    it "deleteSACustomRule DELETEs /_plugins/_security_analytics/rules/{id}" $ do
+      let req = OS1Requests.deleteSACustomRule (OS1A.RuleId "os1-id") False
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "os1-id"]
+      bhRequestBody req `shouldBe` Nothing
+
     it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id}" $ do
       let req = OS1Requests.updateSADetector (OS1A.DetectorId "os1-id") os1SampleDetector
       bhRequestMethod req `shouldBe` "PUT"
@@ -206,6 +281,26 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       let req = OS2Requests.searchSACustomRules Nothing
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("pre_packaged", Just "false")]
+
+    it "createSACustomRule POSTs with category query param and raw YAML body" $ do
+      let req = OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("category", Just "windows")]
+
+    it "updateSACustomRule PUTs with category query param" $ do
+      let req = OS2Requests.updateSACustomRule (OS2A.RuleId "os2-id") OS2A.SADetectorTypeWindows False sampleSigmaYaml
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "os2-id"]
+
+    it "deleteSACustomRule DELETEs /_plugins/_security_analytics/rules/{id}" $ do
+      let req = OS2Requests.deleteSACustomRule (OS2A.RuleId "os2-id") True
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_security_analytics", "rules", "os2-id"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("forced", Just "true")]
 
     it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id}" $ do
       let req = OS2Requests.updateSADetector (OS2A.DetectorId "os2-id") os2SampleDetector
@@ -301,6 +396,47 @@ spec = describe "Security Analytics detector and rule APIs" $ do
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
       getRawEndpointQueries (bhRequestEndpoint (OS1Requests.searchSADetectors Nothing))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
+
+    let rid1 = OS1A.RuleId "shared-rule-id"
+        rid2 = OS2A.RuleId "shared-rule-id"
+        rid3 = OS3A.RuleId "shared-rule-id"
+
+    it "createSACustomRule: OS1, OS2, OS3 produce the same path, method, and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml))
+      bhRequestMethod (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml)
+        `shouldBe` bhRequestMethod (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml)
+
+    it "createSACustomRule: OS1, OS2, OS3 attach identical body bytes" $ do
+      let b1 = bhRequestBody (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml)
+          b2 = bhRequestBody (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml)
+          b3 = bhRequestBody (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml)
+      b1 `shouldBe` b2
+      b2 `shouldBe` b3
+
+    it "updateSACustomRule: OS1, OS2, OS3 produce the same path, method, and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSACustomRule rid1 OS1A.SADetectorTypeWindows True sampleSigmaYaml))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSACustomRule rid2 OS2A.SADetectorTypeWindows True sampleSigmaYaml))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSACustomRule rid2 OS2A.SADetectorTypeWindows True sampleSigmaYaml))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSACustomRule rid3 OS3A.SADetectorTypeWindows True sampleSigmaYaml))
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.updateSACustomRule rid1 OS1A.SADetectorTypeWindows True sampleSigmaYaml))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.updateSACustomRule rid3 OS3A.SADetectorTypeWindows True sampleSigmaYaml))
+
+    it "deleteSACustomRule: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteSACustomRule rid1 False))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSACustomRule rid2 False))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSACustomRule rid2 False))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteSACustomRule rid3 False))
+      bhRequestMethod (OS1Requests.deleteSACustomRule rid1 False)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteSACustomRule rid3 False)
+
+    it "deleteSACustomRule: forced flag produces the same query across backends" $ do
+      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.deleteSACustomRule rid1 True))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.deleteSACustomRule rid3 True))
 
   -- =========================================================== --
   -- Decoder tests (OS3 types — identical instances across OS1-3) --
@@ -550,6 +686,55 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack (encode q) `shouldContain` "\"from\""
       LBS.unpack (encode q) `shouldContain` "\"size\""
 
+  describe "SARuleResponse decoding (create fixture)" $ do
+    -- Verbatim from the OS docs create-custom-rule response example.
+    let fixture =
+          LBS.pack
+            "{\"_id\":\"M1Rm1IMByX0LvTiGvde2\",\"_version\":1,\"rule\":{\"category\":\"windows\",\"title\":\"Moriya Rootkit\",\"log_source\":\"\",\"description\":\"Detects the use of Moriya rootkit as described in the securelist's Operation TunnelSnake report\",\"tags\":[{\"value\":\"attack.persistence\"},{\"value\":\"attack.privilege_escalation\"},{\"value\":\"attack.t1543.003\"}],\"references\":[{\"value\":\"https://securelist.com/operation-tunnelsnake-and-moriya-rootkit/101831\"}],\"level\":\"critical\",\"false_positives\":[{\"value\":\"Unknown\"}],\"author\":\"Bhabesh Raj\",\"status\":\"experimental\",\"last_update_time\":\"2021-05-06T00:00:00.000Z\",\"rule\":\"title: Moriya Rootkit\\nid: 25b9c01c-350d-4b95-bed1-836d04a4f324\\n\"}}"
+
+    it "decodes the documented create-rule fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SARuleResponse
+      OS3A.saRuleResponseId decoded `shouldBe` "M1Rm1IMByX0LvTiGvde2"
+      OS3A.saRuleResponseVersion decoded `shouldBe` 1
+      let rule = OS3A.saRuleResponseRule decoded
+      OS3A.saRuleCategory rule `shouldBe` Just "windows"
+      OS3A.saRuleTitle rule `shouldBe` Just "Moriya Rootkit"
+      OS3A.saRuleLevel rule `shouldBe` Just "critical"
+      OS3A.saRuleAuthor rule `shouldBe` Just "Bhabesh Raj"
+      length (OS3A.saRuleTags rule) `shouldBe` 3
+      -- The server echoes the original Sigma YAML verbatim in `rule`.
+      OS3A.saRuleRule rule `shouldSatisfy` isJust
+
+  -- The SARule round-trip is not perfectly lossless: the underlying
+  -- SARule ToJSON instance renders @queries:[]@ on re-encode even when
+  -- the original fixture omits the key (mergeIgnoringNulls treats an
+  -- empty array as non-null). This is a pre-existing property of the
+  -- SARule type, not of the SARuleResponse wrapper; the decode test
+  -- above fully validates the FromJSON instance.
+
+  describe "DeleteSARuleResponse decoding (delete fixture)" $ do
+    -- The delete-rule response is the bare Elasticsearch delete-document
+    -- body (no `acknowledged` key), identical in shape to
+    -- DeleteSADetectorResponse.
+    let fixture =
+          LBS.pack
+            "{\"_index\":\".opensearch-custom-rules-config\",\"_id\":\"abc123\",\"_version\":2,\"result\":\"deleted\",\"forced_refresh\":true,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"_seq_no\":3,\"_primary_term\":1}"
+
+    it "decodes the documented delete-rule fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteSARuleResponse
+      OS3A.deleteSARuleResponseIndex decoded `shouldBe` ".opensearch-custom-rules-config"
+      OS3A.deleteSARuleResponseId decoded `shouldBe` "abc123"
+      OS3A.deleteSARuleResponseVersion decoded `shouldBe` 2
+      OS3A.deleteSARuleResponseResult decoded `shouldBe` "deleted"
+      OS3A.deleteSARuleResponseForcedRefresh decoded `shouldBe` True
+      OS3A.saRulesShardsTotal (OS3A.deleteSARuleResponseShards decoded) `shouldBe` 2
+      OS3A.deleteSARuleResponseSeqNo decoded `shouldBe` 3
+      OS3A.deleteSARuleResponsePrimaryTerm decoded `shouldBe` 1
+
+    it "round-trips through encode/decode" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteSARuleResponse
+      decode (encode decoded) `shouldBe` Just decoded
+
   -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
@@ -682,3 +867,26 @@ os2SampleDetector =
 decodesDetectorTypeTo :: Text -> OS3A.SADetectorType -> Expectation
 decodesDetectorTypeTo wire expected =
   decode (encode wire) `shouldBe` Just expected
+
+-- | A sample Sigma rule document (raw YAML text), verbatim from the
+-- OS docs create-custom-rule example. Used to assert that the rule
+-- CRUD request builders forward the body verbatim (not JSON-encoded).
+sampleSigmaYaml :: Text
+sampleSigmaYaml =
+  "title: Moriya Rootkit\n\
+  \id: 25b9c01c-350d-4b95-bed1-836d04a4f324\n\
+  \description: Detects the use of Moriya rootkit\n\
+  \status: experimental\n\
+  \author: Bhabesh Raj\n\
+  \logsource:\n\
+  \    product: windows\n\
+  \    service: system\n\
+  \detection:\n\
+  \    selection:\n\
+  \        Provider_Name: 'Service Control Manager'\n\
+  \        EventID: 7045\n\
+  \        ServiceName: ZzNetSvc\n\
+  \    condition: selection\n\
+  \level: critical\n\
+  \falsepositives:\n\
+  \    - Unknown"

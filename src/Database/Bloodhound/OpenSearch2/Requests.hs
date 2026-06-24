@@ -76,6 +76,9 @@ module Database.Bloodhound.OpenSearch2.Requests
     searchSADetectors,
     searchSAPrePackagedRules,
     searchSACustomRules,
+    createSACustomRule,
+    updateSACustomRule,
+    deleteSACustomRule,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -115,10 +118,12 @@ module Database.Bloodhound.OpenSearch2.Requests
 where
 
 import Data.Aeson
+import qualified Data.ByteString.Lazy as BL
 import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
@@ -1608,6 +1613,95 @@ searchSARules prePackaged mQuery =
         [ ("pre_packaged", Just (if prePackaged then "true" else "false"))
         ]
     body = encode (maybe defaultSARulesQuery id mQuery)
+
+-- | 'createSACustomRule' creates a custom Sigma rule via
+-- @POST /_plugins/_security_analytics/rules?category={logtype}@.
+-- The request body is the /raw Sigma YAML text/ (NOT JSON-encoded):
+-- the Security Analytics plugin parses Sigma YAML directly, even
+-- though the request carries an @application/json@ content type. The
+-- supplied 'SADetectorType' selects the rule's @category@ query
+-- parameter (rendered via 'saDetectorTypeText'); pass the full Sigma
+-- rule document as 'Text'.
+--
+-- Returns 'SARuleResponse' (@{_id, _version, rule}@), where the inner
+-- 'SARule' carries the server-normalised typed fields plus the
+-- original YAML serialised in 'saRuleRule'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid Sigma, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#create-custom-rule>.
+createSACustomRule ::
+  SADetectorType ->
+  Text ->
+  BHRequest StatusDependant SARuleResponse
+createSACustomRule category sigmaYaml =
+  post endpoint (BL.fromStrict (TE.encodeUtf8 sigmaYaml))
+  where
+    endpoint =
+      withQueries
+        (mkEndpoint ["_plugins", "_security_analytics", "rules"])
+        [("category", Just (saDetectorTypeText category))]
+
+-- | 'updateSACustomRule' replaces a custom Sigma rule via
+-- @PUT /_plugins/_security_analytics/rules/{id}?category={logtype}[&forced=true]@.
+-- Like 'createSACustomRule' the body is the raw Sigma YAML text (not
+-- JSON). The @forced@ flag, when 'True', forces the update even when
+-- the rule is actively referenced by detectors (the server returns a
+-- @500@ otherwise); when 'False' the @forced@ query parameter is
+-- omitted. Returns the updated 'SARuleResponse'.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing rule id (or a
+-- 4xx\/5xx for an invalid body or an un-forced update of a referenced
+-- rule) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#update-custom-rule>.
+updateSACustomRule ::
+  RuleId ->
+  SADetectorType ->
+  Bool ->
+  Text ->
+  BHRequest StatusDependant SARuleResponse
+updateSACustomRule (RuleId rid) category forced sigmaYaml =
+  put endpoint (BL.fromStrict (TE.encodeUtf8 sigmaYaml))
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_security_analytics", "rules", rid]
+    endpoint =
+      withQueries baseEndpoint $
+        ("category", Just (saDetectorTypeText category))
+          : [("forced", Just "true") | forced]
+
+-- | 'deleteSACustomRule' deletes a custom Sigma rule via
+-- @DELETE /_plugins/_security_analytics/rules/{id}[?forced=true]@.
+-- The @forced@ flag, when 'True', forces the delete even when the rule
+-- is actively referenced by detectors; when 'False' the @forced@ query
+-- parameter is omitted. There is no request body.
+--
+-- Returns the bare Elasticsearch delete-document response
+-- ('DeleteSARuleResponse', wire shape
+-- @{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
+-- — NOT an 'Acknowledged' ack, which would raise 'EsProtocolException'
+-- at runtime. Same deviation pattern as 'deleteSADetector'.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing rule id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#delete-custom-rule>.
+deleteSACustomRule ::
+  RuleId ->
+  Bool ->
+  BHRequest StatusDependant DeleteSARuleResponse
+deleteSACustomRule (RuleId rid) forced =
+  delete endpoint
+  where
+    endpoint =
+      withQueries
+        (mkEndpoint ["_plugins", "_security_analytics", "rules", rid])
+        [("forced", Just "true") | forced]
 
 -- | 'searchSADetectors' searches the detector store via
 -- @POST /_plugins/_security_analytics/detectors/_search@. Pass

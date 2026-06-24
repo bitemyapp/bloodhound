@@ -102,6 +102,9 @@ module Database.Bloodhound.OpenSearch3.Client
     searchSADetectors,
     searchSAPrePackagedRules,
     searchSACustomRules,
+    createSACustomRule,
+    updateSACustomRule,
+    deleteSACustomRule,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -1298,6 +1301,39 @@ searchSACustomRules ::
   Maybe SARulesQuery ->
   m (ParsedEsResponse SARulesSearchResponse)
 searchSACustomRules = performBHRequest . Requests.searchSACustomRules
+
+-- | 'createSACustomRule' creates a custom Sigma rule. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createSACustomRule' for the
+-- underlying request and the raw-YAML-body detail.
+createSACustomRule ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SADetectorType ->
+  Text ->
+  m SARuleResponse
+createSACustomRule category sigmaYaml =
+  performBHRequest $ Requests.createSACustomRule category sigmaYaml
+
+-- | 'updateSACustomRule' replaces a custom Sigma rule. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateSACustomRule'.
+updateSACustomRule ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RuleId ->
+  SADetectorType ->
+  Bool ->
+  Text ->
+  m SARuleResponse
+updateSACustomRule ruleId category forced sigmaYaml =
+  performBHRequest $ Requests.updateSACustomRule ruleId category forced sigmaYaml
+
+-- | 'deleteSACustomRule' deletes a custom Sigma rule. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.deleteSACustomRule'.
+deleteSACustomRule ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RuleId ->
+  Bool ->
+  m DeleteSARuleResponse
+deleteSACustomRule ruleId forced =
+  performBHRequest $ Requests.deleteSACustomRule ruleId forced
 
 -- | 'searchSADetectors' searches the detector store. See
 -- 'Database.Bloodhound.OpenSearch3.Requests.searchSADetectors'.
