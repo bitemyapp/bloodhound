@@ -1769,6 +1769,7 @@ spec = do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os1_" <> suffix
         resp <- OS1.Client.putISMPolicy policyId os1SamplePolicy
+        _ <- OS1.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -1780,6 +1781,7 @@ spec = do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os2_" <> suffix
         resp <- OS2.Client.putISMPolicy policyId os2SamplePolicy
+        _ <- OS2.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -1791,6 +1793,7 @@ spec = do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_policy_os3_" <> suffix
         resp <- OS3.Client.putISMPolicy policyId os3SamplePolicy
+        _ <- OS3.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2462,6 +2465,7 @@ spec = do
         let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_get_policy_os1_" <> suffix
         _ <- OS1.Client.putISMPolicy policyId os1SamplePolicy
         resp <- OS1.Client.getISMPolicy policyId
+        _ <- OS1.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2475,6 +2479,7 @@ spec = do
         let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_get_policy_os2_" <> suffix
         _ <- OS2.Client.putISMPolicy policyId os2SamplePolicy
         resp <- OS2.Client.getISMPolicy policyId
+        _ <- OS2.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2488,6 +2493,7 @@ spec = do
         let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_get_policy_os3_" <> suffix
         _ <- OS3.Client.putISMPolicy policyId os3SamplePolicy
         resp <- OS3.Client.getISMPolicy policyId
+        _ <- OS3.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2495,13 +2501,29 @@ spec = do
               OS3.Types.ismPolicyInfoId r `shouldBe` OS3.Types.unPolicyId policyId
 
   describe "ISM getISMPolicies API" $ do
+    -- Each test creates a fresh policy, then lists with a 'queryString'
+    -- filter scoped to that policy id. Filtering keeps the assertion
+    -- deterministic regardless of how many policies accumulated from prior
+    -- runs (the unfiltered list's default page would otherwise push the
+    -- new policy out of the first page on a dirty container). Each test
+    -- also best-effort deletes its policy to keep the cluster from
+    -- accumulating test policies across runs.
     os1It <- runIO os1OnlyIT
     os1It "lists policies and contains the created one (OpenSearch 1)" $
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS1.Types.PolicyId $ Text.pack $ "bloodhound_test_list_policy_os1_" <> suffix
+            listQuery =
+              OS1.Types.ISMPoliciesQuery
+                { OS1.Types.ismPoliciesQuerySize = Nothing,
+                  OS1.Types.ismPoliciesQueryFrom = Nothing,
+                  OS1.Types.ismPoliciesQuerySortField = Nothing,
+                  OS1.Types.ismPoliciesQuerySortOrder = Nothing,
+                  OS1.Types.ismPoliciesQueryQueryString = Just (OS1.Types.unPolicyId policyId)
+                }
         _ <- OS1.Client.putISMPolicy policyId os1SamplePolicy
-        resp <- OS1.Client.getISMPolicies Nothing
+        resp <- OS1.Client.getISMPolicies (Just listQuery)
+        _ <- OS1.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2514,8 +2536,17 @@ spec = do
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS2.Types.PolicyId $ Text.pack $ "bloodhound_test_list_policy_os2_" <> suffix
+            listQuery =
+              OS2.Types.ISMPoliciesQuery
+                { OS2.Types.ismPoliciesQuerySize = Nothing,
+                  OS2.Types.ismPoliciesQueryFrom = Nothing,
+                  OS2.Types.ismPoliciesQuerySortField = Nothing,
+                  OS2.Types.ismPoliciesQuerySortOrder = Nothing,
+                  OS2.Types.ismPoliciesQueryQueryString = Just (OS2.Types.unPolicyId policyId)
+                }
         _ <- OS2.Client.putISMPolicy policyId os2SamplePolicy
-        resp <- OS2.Client.getISMPolicies Nothing
+        resp <- OS2.Client.getISMPolicies (Just listQuery)
+        _ <- OS2.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
@@ -2528,8 +2559,17 @@ spec = do
       withTestEnv $ do
         suffix <- liftIO $ show @Int . floor <$> getPOSIXTime
         let policyId = OS3.Types.PolicyId $ Text.pack $ "bloodhound_test_list_policy_os3_" <> suffix
+            listQuery =
+              OS3.Types.ISMPoliciesQuery
+                { OS3.Types.ismPoliciesQuerySize = Nothing,
+                  OS3.Types.ismPoliciesQueryFrom = Nothing,
+                  OS3.Types.ismPoliciesQuerySortField = Nothing,
+                  OS3.Types.ismPoliciesQuerySortOrder = Nothing,
+                  OS3.Types.ismPoliciesQueryQueryString = Just (OS3.Types.unPolicyId policyId)
+                }
         _ <- OS3.Client.putISMPolicy policyId os3SamplePolicy
-        resp <- OS3.Client.getISMPolicies Nothing
+        resp <- OS3.Client.getISMPolicies (Just listQuery)
+        _ <- OS3.Client.deleteISMPolicy policyId
         liftIO $
           case resp of
             Left e -> expectationFailure ("Expected Right, got: " <> show e)
