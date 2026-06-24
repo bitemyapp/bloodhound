@@ -58,7 +58,7 @@ withFetchedBackendType f = do
   let backend = fromMaybe Dynamic $ listToMaybe (nodesInfo nodeInfo) >>= guessBackendType
   withDynamicBH backend $ StaticBH . f
 
--- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
+-- | 'pitSearch' uses the point in time (PIT) API, for a given
 -- 'IndexName'. Requires Elasticsearch >=7.10 or OpenSearch >=2. The supplied
 -- 'KeepAlive' duration is forwarded to every PIT open\/extend call. Note that
 -- this will consume the entire search result set and will be doing O(n) list

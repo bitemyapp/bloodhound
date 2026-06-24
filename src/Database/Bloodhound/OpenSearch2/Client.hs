@@ -141,7 +141,7 @@ import qualified Database.Bloodhound.OpenSearch2.Requests as Requests
 import Database.Bloodhound.OpenSearch2.Types
 import Prelude hiding (filter, head)
 
--- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
+-- | 'pitSearch' uses the point in time (PIT) API of OpenSearch, for a given
 -- 'IndexName'. The supplied 'KeepAlive' duration is forwarded to every PIT
 -- open\/extend call. Note that this will consume the entire search result set
 -- and will be doing O(n) list appends so this may not be suitable for large
