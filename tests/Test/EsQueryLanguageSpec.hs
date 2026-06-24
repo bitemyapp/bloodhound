@@ -458,21 +458,51 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
 
         it "surfaces an EsError for a non-existent async ES|QL id" $
           withTestEnv $ do
+            -- Submit a real async query, retaining its result under an id
+            -- (keep_on_completion=true). DELETE it once so the id is
+            -- validly-formatted but purged, then DELETE the same id again:
+            -- a genuinely non-existent (already-purged) id yields a 404,
+            -- whereas a malformed id would yield a 400. This exercises the
+            -- real 'non-existent' path the 'StatusDependant' handler decodes.
             backend <- liftIO detectBackendType
-            let badId =
-                  ES8Types.AsyncESQLId
-                    "bloodhound-no-such-async-esql-id-04f-aun-1"
-            result <-
-              tryEsError $
-                if backend == Just ElasticSearch9
-                  then ClientES9.deleteAsyncESQL badId
-                  else ClientES8.deleteAsyncESQL badId
-            liftIO $
-              case result of
-                Left err -> errorStatus err `shouldBe` Just 404
-                Right r ->
-                  expectationFailure $
-                    "expected EsError for missing async ES|QL id, got: " <> show r
+            let base = minimalReq "ROW x = 1"
+                areq =
+                  (ES8Types.mkAsyncESQLRequest base)
+                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                      ES8Types.asyncESQLRequestKeepOnCompletion = Just True
+                    }
+            submitted <-
+              if backend == Just ElasticSearch9
+                then ClientES9.esqlAsync areq
+                else ClientES8.esqlAsync areq
+            case submitted of
+              Left e
+                | endpointMissing e ->
+                    liftIO $ pendingWith "async ES|QL requires Elasticsearch 8+"
+                | otherwise ->
+                    liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
+              Right sub -> case ES8Types.asyncESQLResultId sub of
+                Nothing ->
+                  liftIO $
+                    pendingWith
+                      "async submission did not retain an id (keep_on_completion=true)"
+                Just asyncId -> do
+                  firstDel <-
+                    if backend == Just ElasticSearch9
+                      then ClientES9.deleteAsyncESQL asyncId
+                      else ClientES8.deleteAsyncESQL asyncId
+                  liftIO $ firstDel `shouldBe` Acknowledged True
+                  result <-
+                    tryEsError $
+                      if backend == Just ElasticSearch9
+                        then ClientES9.deleteAsyncESQL asyncId
+                        else ClientES8.deleteAsyncESQL asyncId
+                  liftIO $
+                    case result of
+                      Left err -> errorStatus err `shouldBe` Just 404
+                      Right r ->
+                        expectationFailure $
+                          "expected EsError for purged async ES|QL id, got: " <> show r
 
     describe "stop running async query (requires ES8.11+)" $
       backendSpecific [ElasticSearch8, ElasticSearch9] $ do
