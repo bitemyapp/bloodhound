@@ -344,6 +344,183 @@ spec = do
       (decode bad :: Maybe OS1Types.CreateDetectorResponse) `shouldBe` Nothing
 
   -- =======================================================================
+  -- GetDetectorResponse + GetDetectorParams — the ?job/?task flag surface
+  -- (bloodhound-ae1). Fixtures drawn from the OS AD Get Detector docs.
+  -- =======================================================================
+  describe "AnomalyDetection getDetector request wiring" $ do
+    let did = OS1Types.DetectorId "abc"
+        mkParams jobFlag taskFlag =
+          OS1Types.GetDetectorParams
+            { OS1Types.getDetectorParamsJob = jobFlag,
+              OS1Types.getDetectorParamsTask = taskFlag
+            }
+        queriesOf = getRawEndpointQueries . bhRequestEndpoint . OS1Requests.getDetector did
+    it "default params produce a bare GET with no job/task query" $
+      queriesOf OS1Types.defaultGetDetectorParams `shouldBe` []
+    it "?job=true only" $
+      queriesOf (mkParams True False) `shouldBe` [("job", Just "true")]
+    it "?task=true only" $
+      queriesOf (mkParams False True) `shouldBe` [("task", Just "true")]
+    it "?job=true&task=true together" $
+      queriesOf (mkParams True True)
+        `shouldBe` [("job", Just "true"), ("task", Just "true")]
+
+  describe "AnomalyDetection GetDetectorResponse JSON" $ do
+    let baseBody =
+          "{\
+          \  \"_id\": \"VEHKTXwBwf_U8gjUXY2s\",\
+          \  \"_version\": 1,\
+          \  \"_primary_term\": 1,\
+          \  \"_seq_no\": 5,\
+          \  \"anomaly_detector\": {\
+          \    \"name\": \"test-detector\",\
+          \    \"time_field\": \"timestamp\",\
+          \    \"indices\": [\"anomaly-test\"],\
+          \    \"detection_interval\": {\
+          \      \"period\": {\"interval\": 1, \"unit\": \"Minutes\"}\
+          \    }\
+          \  }\
+          \}"
+    it "decodes the bare response with job/tasks as Nothing" $ do
+      let decoded = decode baseBody :: Maybe OS1Types.GetDetectorResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.getDetectorResponseId r `shouldBe` "VEHKTXwBwf_U8gjUXY2s"
+      OS1Types.getDetectorResponseJob r `shouldBe` Nothing
+      OS1Types.getDetectorResponseRealtimeTask r `shouldBe` Nothing
+      OS1Types.getDetectorResponseHistoricalTask r `shouldBe` Nothing
+
+    it "decodes ?job=true response with only the job populated" $ do
+      let body =
+            "{\
+            \  \"_id\": \"VEHKTXwBwf_U8gjUXY2s\",\
+            \  \"_version\": 1,\
+            \  \"_primary_term\": 1,\
+            \  \"_seq_no\": 5,\
+            \  \"anomaly_detector\": {\
+            \    \"name\": \"test-detector\",\
+            \    \"time_field\": \"timestamp\",\
+            \    \"indices\": [\"anomaly-test\"],\
+            \    \"detection_interval\": {\
+            \      \"period\": {\"interval\": 1, \"unit\": \"Minutes\"}\
+            \    }\
+            \  },\
+            \  \"anomaly_detector_job\": {\
+            \    \"name\": \"VEHKTXwBwf_U8gjUXY2s\",\
+            \    \"enabled\": true,\
+            \    \"enabled_time\": 1633393656357,\
+            \    \"lock_duration_seconds\": 60,\
+            \    \"schedule\": {\
+            \      \"interval\": {\
+            \        \"start_time\": 1633393656357,\
+            \        \"period\": 1,\
+            \        \"unit\": \"Minutes\"\
+            \      }\
+            \    }\
+            \  }\
+            \}"
+          decoded = decode body :: Maybe OS1Types.GetDetectorResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.detectorJobEnabled <$> OS1Types.getDetectorResponseJob r `shouldBe` Just (Just True)
+      OS1Types.detectorJobLockDurationSeconds <$> OS1Types.getDetectorResponseJob r `shouldBe` Just (Just 60)
+      -- schedule typed as the documented {interval:{start_time,period,unit}} form
+      job <- pure (OS1Types.getDetectorResponseJob r)
+      OS1Types.detectorJobScheduleIntervalPeriod
+        <$> (OS1Types.detectorJobScheduleInterval <$> (OS1Types.detectorJobSchedule =<< job))
+          `shouldBe` Just 1
+      OS1Types.getDetectorResponseRealtimeTask r `shouldBe` Nothing
+      OS1Types.getDetectorResponseHistoricalTask r `shouldBe` Nothing
+
+    it "decodes ?task=true response with both tasks populated and no job" $ do
+      let body =
+            "{\
+            \  \"_id\": \"VEHKTXwBwf_U8gjUXY2s\",\
+            \  \"_version\": 1,\
+            \  \"_primary_term\": 1,\
+            \  \"_seq_no\": 5,\
+            \  \"anomaly_detector\": {\
+            \    \"name\": \"test-detector\",\
+            \    \"time_field\": \"timestamp\",\
+            \    \"indices\": [\"anomaly-test\"],\
+            \    \"detection_interval\": {\
+            \      \"period\": {\"interval\": 1, \"unit\": \"Minutes\"}\
+            \    }\
+            \  },\
+            \  \"realtime_detection_task\": {\
+            \    \"task_id\": \"rt-1\",\
+            \    \"task_type\": \"REALTIME_SINGLE_ENTITY\",\
+            \    \"state\": \"RUNNING\",\
+            \    \"task_progress\": 0,\
+            \    \"is_latest\": true\
+            \  },\
+            \  \"historical_analysis_task\": {\
+            \    \"task_id\": \"hist-1\",\
+            \    \"task_type\": \"HISTORICAL_SINGLE_ENTITY\",\
+            \    \"state\": \"RUNNING\",\
+            \    \"task_progress\": 0.89285713,\
+            \    \"current_piece\": 1633328940000,\
+            \    \"detection_date_range\": {\
+            \      \"start_time\": 1632788951329,\
+            \      \"end_time\": 1633393751329\
+            \    },\
+            \    \"worker_node\": \"node-x\",\
+            \    \"is_latest\": true\
+            \  }\
+            \}"
+          decoded = decode body :: Maybe OS1Types.GetDetectorResponse
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.getDetectorResponseJob r `shouldBe` Nothing
+      -- Real-time task: integer task_progress (0) decodes as Scientific.
+      rt <- pure (OS1Types.getDetectorResponseRealtimeTask r)
+      OS1Types.detectionTaskTaskId <$> rt `shouldBe` Just "rt-1"
+      OS1Types.detectionTaskType
+        <$> rt
+          `shouldBe` Just (Just OS1Types.DetectionTaskTypeRealtimeSingleEntity)
+      -- Historical task: fractional task_progress + historical-only fields.
+      hist <- pure (OS1Types.getDetectorResponseHistoricalTask r)
+      OS1Types.detectionTaskTaskId <$> hist `shouldBe` Just "hist-1"
+      OS1Types.detectionTaskCurrentPiece <$> hist `shouldBe` Just (Just 1633328940000)
+      OS1Types.detectionTaskWorkerNode <$> hist `shouldBe` Just (Just "node-x")
+      -- detection_date_range is a historical-only sibling of the task.
+      ddr <- pure (OS1Types.detectionTaskDetectionDateRange =<< hist)
+      OS1Types.detectionDateRangeStartTime <$> ddr `shouldBe` Just (Just 1632788951329)
+      OS1Types.detectionDateRangeEndTime <$> ddr `shouldBe` Just (Just 1633393751329)
+
+    it "round-trips the bare response through encode -> decode" $ do
+      let decoded = decode baseBody :: Maybe OS1Types.GetDetectorResponse
+      Just r <- pure decoded
+      (decode . encode) r `shouldBe` Just r
+
+  -- =======================================================================
+  -- DetectionTaskType — enum round-trip + forward-compat escape hatch
+  -- =======================================================================
+  describe "AnomalyDetection DetectionTaskType JSON" $ do
+    let cases =
+          [ (OS1Types.DetectionTaskTypeRealtimeSingleEntity, "REALTIME_SINGLE_ENTITY"),
+            (OS1Types.DetectionTaskTypeHistoricalSingleEntity, "HISTORICAL_SINGLE_ENTITY"),
+            (OS1Types.DetectionTaskTypeRealtimeMultiEntity, "REALTIME_MULTI_ENTITY"),
+            (OS1Types.DetectionTaskTypeHistoricalMultiEntity, "HISTORICAL_MULTI_ENTITY")
+          ]
+    it "encodes each documented constructor to its wire string" $
+      mapM_
+        ( \(con, wire) ->
+            encode con `shouldBe` "\"" <> LBS.pack wire <> "\""
+        )
+        cases
+    it "decodes each documented wire string" $
+      mapM_
+        ( \(con, wire) ->
+            (decode (LBS.pack ("\"" <> wire <> "\"")) :: Maybe OS1Types.DetectionTaskType)
+              `shouldBe` Just con
+        )
+        cases
+    it "round-trips an unknown value through the Custom escape hatch" $ do
+      let custom = OS1Types.DetectionTaskTypeCustom "REALTIME_NEW_KIND"
+      (decode . encode) custom `shouldBe` Just custom
+
+  -- =======================================================================
   -- DetectorJobAcknowledgment — the _start/_stop job lifecycle response
   -- =======================================================================
   describe "AnomalyDetection DetectorJobAcknowledgment JSON" $ do
@@ -420,23 +597,86 @@ spec = do
   -- PreviewRequest / PreviewResponse JSON
   -- =======================================================================
   describe "AnomalyDetection PreviewRequest JSON" $ do
-    it "round-trips period_start / period_end" $ do
+    it "round-trips period_start / period_end (no detector)" $ do
       let req =
             OS1Types.PreviewRequest
               { OS1Types.previewRequestPeriodStart = 1633048868000,
-                OS1Types.previewRequestPeriodEnd = 1633394468000
+                OS1Types.previewRequestPeriodEnd = 1633394468000,
+                OS1Types.previewRequestDetector = Nothing,
+                OS1Types.previewRequestDetectorId = Nothing
               }
       (decode . encode) req `shouldBe` Just req
 
-    it "encodes the documented field names exactly" $ do
+    it "encodes only the period fields when no detector is set (backward compat)" $ do
       let req =
             OS1Types.PreviewRequest
               { OS1Types.previewRequestPeriodStart = 1,
-                OS1Types.previewRequestPeriodEnd = 2
+                OS1Types.previewRequestPeriodEnd = 2,
+                OS1Types.previewRequestDetector = Nothing,
+                OS1Types.previewRequestDetectorId = Nothing
               }
           encoded = LBS.unpack (encode req)
       encoded `shouldSatisfy` L.isInfixOf "\"period_start\":1"
       encoded `shouldSatisfy` L.isInfixOf "\"period_end\":2"
+      -- The two new optional fields must NOT appear when 'Nothing', so a
+      -- plain {id}-in-path preview round-trips exactly as before.
+      encoded `shouldNotSatisfy` L.isInfixOf "\"detector\""
+      encoded `shouldNotSatisfy` L.isInfixOf "\"detector_id\""
+
+    it "encodes an inline detector (unpersisted config preview)" $ do
+      let det =
+            OS1Types.Detector
+              { OS1Types.detectorName = "test-detector",
+                OS1Types.detectorDescription = Nothing,
+                OS1Types.detectorTimeField = "timestamp",
+                OS1Types.detectorIndices = ["server_log*"],
+                OS1Types.detectorFeatureAttributes = [],
+                OS1Types.detectorFilterQuery = Nothing,
+                OS1Types.detectorDetectionInterval =
+                  OS1Types.WindowPeriod
+                    (OS1Types.Period 1 OS1Types.PeriodUnitMinutes),
+                OS1Types.detectorWindowDelay = Nothing,
+                OS1Types.detectorCategoryField = Nothing,
+                OS1Types.detectorResultIndex = Nothing
+              }
+          req =
+            OS1Types.PreviewRequest
+              { OS1Types.previewRequestPeriodStart = 1,
+                OS1Types.previewRequestPeriodEnd = 2,
+                OS1Types.previewRequestDetector = Just det,
+                OS1Types.previewRequestDetectorId = Nothing
+              }
+          encoded = LBS.unpack (encode req)
+      encoded `shouldSatisfy` L.isInfixOf "\"detector\":{"
+      -- detector_id must remain absent in the inline form.
+      encoded `shouldNotSatisfy` L.isInfixOf "\"detector_id\""
+      (decode . encode) req `shouldBe` Just req
+
+    it "encodes a body detector_id (no-id-in-path preview)" $ do
+      let req =
+            OS1Types.PreviewRequest
+              { OS1Types.previewRequestPeriodStart = 1,
+                OS1Types.previewRequestPeriodEnd = 2,
+                OS1Types.previewRequestDetector = Nothing,
+                OS1Types.previewRequestDetectorId = Just (OS1Types.DetectorId "VEHKTXwBwf_U8gjUXY2s")
+              }
+          encoded = LBS.unpack (encode req)
+      encoded `shouldSatisfy` L.isInfixOf "\"detector_id\":\"VEHKTXwBwf_U8gjUXY2s\""
+      encoded `shouldNotSatisfy` L.isInfixOf "\"detector\":{"
+      (decode . encode) req `shouldBe` Just req
+
+    it "decodes the documented inline-detector preview body" $ do
+      let body =
+            "{\
+            \  \"period_start\": 1633048868000,\
+            \  \"period_end\": 1633394468000,\
+            \  \"detector_id\": \"VEHKTXwBwf_U8gjUXY2s\"\
+            \}"
+          decoded = decode body :: Maybe OS1Types.PreviewRequest
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.previewRequestDetectorId r `shouldBe` Just (OS1Types.DetectorId "VEHKTXwBwf_U8gjUXY2s")
+      OS1Types.previewRequestDetector r `shouldBe` Nothing
 
   describe "AnomalyDetection PreviewResponse JSON" $ do
     it "decodes a sparse response (empty anomaly_result list)" $ do
@@ -713,6 +953,48 @@ spec = do
       bhRequestMethod (OS1Requests.stopDetector one False)
         `shouldBe` bhRequestMethod (OS3Requests.stopDetector three False)
 
+    it "previewDetectorInline POSTs /detectors/_preview (no id in path)" $ do
+      let req = OS1Requests.previewDetectorInline (OS1Types.PreviewRequest 1 2 Nothing Nothing)
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "_preview"]
+
+    it "profileDetector: Nothing emits a bodyless GET (backward compat)" $ do
+      let req = OS1Requests.profileDetector did1 [] False Nothing
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "d1", "_profile"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "profileDetector: Just entities emits {\"entity\":[...]} as a GET-with-body" $ do
+      let entities = [OS1Types.Entity {OS1Types.entityName = "host", OS1Types.entityValue = "i-00f"}]
+          req = OS1Requests.profileDetector did1 [] False (Just entities)
+      bhRequestMethod req `shouldBe` "GET"
+      -- No ?_all when allFlag is False; the entity filter is the only extra.
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      -- The body is the documented {"entity":[{"name":...,"value":...}]}.
+      let Just body = bhRequestBody req
+      decode body
+        `shouldBe` Just
+          ( object
+              [ "entity"
+                  .= [ object ["name" .= ("host" :: T.Text), "value" .= ("i-00f" :: T.Text)]
+                     ]
+              ]
+          )
+
+    it "profileDetector: OS1, OS2, OS3 produce the same path, method and entity body" $ do
+      let one = OS1Requests.profileDetector (OS1Types.DetectorId "d") [] False (Just [OS1Types.Entity "host" "x"])
+          two = OS2Requests.profileDetector (OS2Types.DetectorId "d") [] False (Just [OS2Types.Entity "host" "x"])
+          three = OS3Requests.profileDetector (OS3Types.DetectorId "d") [] False (Just [OS3Types.Entity "host" "x"])
+      getRawEndpoint (bhRequestEndpoint one)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint two)
+      getRawEndpoint (bhRequestEndpoint two)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint three)
+      bhRequestMethod one `shouldBe` bhRequestMethod three
+      bhRequestBody one `shouldBe` bhRequestBody three
+
   -- =======================================================================
   -- Live integration: create → get → preview → run round-trip, gated per
   -- OS major version. The AD plugin ships with OS 1.0+. Each backend has
@@ -769,7 +1051,7 @@ spec = do
                     ("createDetector failed: " <> T.unpack (errorMessage e))
               Right r -> do
                 let detectorId = OS1Types.DetectorId (OS1Types.createDetectorResponseId r)
-                getResp <- OS1Client.getDetector detectorId
+                getResp <- OS1Client.getDetector detectorId OS1Types.defaultGetDetectorParams
                 liftIO $
                   case getResp of
                     Left e ->
@@ -777,7 +1059,7 @@ spec = do
                         ("getDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 nowMs <- liftIO $ round . (* 1000) <$> getPOSIXTime :: BH IO Integer
-                let previewReq = OS1Types.PreviewRequest (nowMs - 600000) nowMs
+                let previewReq = OS1Types.PreviewRequest (nowMs - 600000) nowMs Nothing Nothing
                 previewResp <- OS1Client.previewDetector detectorId previewReq
                 liftIO $
                   case previewResp of
@@ -856,7 +1138,7 @@ spec = do
                     ("createDetector failed: " <> T.unpack (errorMessage e))
               Right r -> do
                 let detectorId = OS2Types.DetectorId (OS2Types.createDetectorResponseId r)
-                getResp <- OS2Client.getDetector detectorId
+                getResp <- OS2Client.getDetector detectorId OS2Types.defaultGetDetectorParams
                 liftIO $
                   case getResp of
                     Left e ->
@@ -864,7 +1146,7 @@ spec = do
                         ("getDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 nowMs <- liftIO $ round . (* 1000) <$> getPOSIXTime :: BH IO Integer
-                let previewReq = OS2Types.PreviewRequest (nowMs - 600000) nowMs
+                let previewReq = OS2Types.PreviewRequest (nowMs - 600000) nowMs Nothing Nothing
                 previewResp <- OS2Client.previewDetector detectorId previewReq
                 liftIO $
                   case previewResp of
@@ -943,7 +1225,7 @@ spec = do
                     ("createDetector failed: " <> T.unpack (errorMessage e))
               Right r -> do
                 let detectorId = OS3Types.DetectorId (OS3Types.createDetectorResponseId r)
-                getResp <- OS3Client.getDetector detectorId
+                getResp <- OS3Client.getDetector detectorId OS3Types.defaultGetDetectorParams
                 liftIO $
                   case getResp of
                     Left e ->
@@ -951,7 +1233,7 @@ spec = do
                         ("getDetector failed: " <> T.unpack (errorMessage e))
                     Right _ -> pure ()
                 nowMs <- liftIO $ round . (* 1000) <$> getPOSIXTime :: BH IO Integer
-                let previewReq = OS3Types.PreviewRequest (nowMs - 600000) nowMs
+                let previewReq = OS3Types.PreviewRequest (nowMs - 600000) nowMs Nothing Nothing
                 previewResp <- OS3Client.previewDetector detectorId previewReq
                 liftIO $
                   case previewResp of

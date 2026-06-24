@@ -17,7 +17,16 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
     Detector (..),
     DetectorResponse (..),
     CreateDetectorResponse (..),
-    GetDetectorResponse,
+    GetDetectorResponse (..),
+    GetDetectorParams (..),
+    defaultGetDetectorParams,
+    DetectorJob (..),
+    DetectorJobSchedule (..),
+    DetectorJobScheduleInterval (..),
+    DetectionTask (..),
+    DetectionDateRange (..),
+    DetectionTaskType (..),
+    detectionTaskTypeText,
     PreviewRequest (..),
     FeatureData (..),
     Entity (..),
@@ -456,28 +465,334 @@ instance ToJSON CreateDetectorResponse where
       ]
 
 -- | Response body of @GET /_plugins/_anomaly_detection/detectors/{id}@.
--- Structurally identical to 'CreateDetectorResponse' (same envelope
--- around the same inner 'DetectorResponse'); kept as a type alias
--- rather than a duplicate so the two cannot drift apart.
+-- Structurally a superset of 'CreateDetectorResponse': the same
+-- document-write envelope (@_id@, @_version@, @_primary_term@, @_seq_no@)
+-- around the same inner 'DetectorResponse', plus up to three optional
+-- sibling objects that the server only embeds when the corresponding
+-- query flag is set on the request ('GetDetectorParams'):
+--
+-- * @?job=true@ adds 'getDetectorResponseJob' (@anomaly_detector_job@);
+-- * @?task=true@ adds 'getDetectorResponseRealtimeTask'
+--   (@realtime_detection_task@) and 'getDetectorResponseHistoricalTask'
+--   (@historical_analysis_task@).
+--
+-- Without either flag the three 'Maybe' fields decode as 'Nothing', so a
+-- plain GET round-trips exactly like the old 'CreateDetectorResponse'.
 -- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
-type GetDetectorResponse = CreateDetectorResponse
+data GetDetectorResponse = GetDetectorResponse
+  { getDetectorResponseId :: Text,
+    getDetectorResponseVersion :: DocVersion,
+    getDetectorResponsePrimaryTerm :: Int,
+    getDetectorResponseSeqNo :: Int,
+    getDetectorResponseDetector :: DetectorResponse,
+    getDetectorResponseJob :: Maybe DetectorJob,
+    getDetectorResponseRealtimeTask :: Maybe DetectionTask,
+    getDetectorResponseHistoricalTask :: Maybe DetectionTask
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON GetDetectorResponse where
+  parseJSON = withObject "GetDetectorResponse" $ \v -> do
+    getDetectorResponseId <- v .: "_id"
+    getDetectorResponseVersion <- v .: "_version"
+    getDetectorResponsePrimaryTerm <- v .: "_primary_term"
+    getDetectorResponseSeqNo <- v .: "_seq_no"
+    getDetectorResponseDetector <- v .: "anomaly_detector"
+    getDetectorResponseJob <- v .:? "anomaly_detector_job"
+    getDetectorResponseRealtimeTask <- v .:? "realtime_detection_task"
+    getDetectorResponseHistoricalTask <- v .:? "historical_analysis_task"
+    pure GetDetectorResponse {..}
+
+instance ToJSON GetDetectorResponse where
+  toJSON GetDetectorResponse {..} =
+    omitNulls
+      [ "_id" .= getDetectorResponseId,
+        "_version" .= getDetectorResponseVersion,
+        "_primary_term" .= getDetectorResponsePrimaryTerm,
+        "_seq_no" .= getDetectorResponseSeqNo,
+        "anomaly_detector" .= getDetectorResponseDetector,
+        "anomaly_detector_job" .= getDetectorResponseJob,
+        "realtime_detection_task" .= getDetectorResponseRealtimeTask,
+        "historical_analysis_task" .= getDetectorResponseHistoricalTask
+      ]
+
+-- | Optional flags for 'getDetector' that select which extra sibling
+-- objects the server embeds in the 'GetDetectorResponse'. Both default
+-- to 'False' via 'defaultGetDetectorParams', reproducing the bare GET.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data GetDetectorParams = GetDetectorParams
+  { -- | @?job=true@ — embed 'getDetectorResponseJob' (real-time job
+    -- schedule / state).
+    getDetectorParamsJob :: Bool,
+    -- | @?task=true@ — embed 'getDetectorResponseRealtimeTask' and
+    -- 'getDetectorResponseHistoricalTask' (running task records).
+    getDetectorParamsTask :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The all-false 'GetDetectorParams', equivalent to a bare GET.
+defaultGetDetectorParams :: GetDetectorParams
+defaultGetDetectorParams = GetDetectorParams {getDetectorParamsJob = False, getDetectorParamsTask = False}
+
+-- =========================================================================
+-- Detector job (anomaly_detector_job, returned with ?job=true)
+-- =========================================================================
+
+-- | The @anomaly_detector_job@ object the server embeds in a
+-- 'GetDetectorResponse' when the request carries @?job=true@. The job
+-- binds the real-time detector's schedule and runtime bookkeeping.
+-- All fields are 'Maybe' because the docs describe the shape only by
+-- example; some may be absent for internal or disabled detectors.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data DetectorJob = DetectorJob
+  { detectorJobName :: Maybe Text,
+    detectorJobSchedule :: Maybe DetectorJobSchedule,
+    detectorJobWindowDelay :: Maybe WindowPeriod,
+    detectorJobEnabled :: Maybe Bool,
+    detectorJobEnabledTime :: Maybe Integer,
+    detectorJobLastUpdateTime :: Maybe Integer,
+    detectorJobLockDurationSeconds :: Maybe Int,
+    detectorJobUser :: Maybe User
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectorJob where
+  parseJSON = withObject "DetectorJob" $ \v -> do
+    detectorJobName <- v .:? "name"
+    detectorJobSchedule <- v .:? "schedule"
+    detectorJobWindowDelay <- v .:? "window_delay"
+    detectorJobEnabled <- v .:? "enabled"
+    detectorJobEnabledTime <- v .:? "enabled_time"
+    detectorJobLastUpdateTime <- v .:? "last_update_time"
+    detectorJobLockDurationSeconds <- v .:? "lock_duration_seconds"
+    detectorJobUser <- v .:? "user"
+    pure DetectorJob {..}
+
+instance ToJSON DetectorJob where
+  toJSON DetectorJob {..} =
+    omitNulls
+      [ "name" .= detectorJobName,
+        "schedule" .= detectorJobSchedule,
+        "window_delay" .= detectorJobWindowDelay,
+        "enabled" .= detectorJobEnabled,
+        "enabled_time" .= detectorJobEnabledTime,
+        "last_update_time" .= detectorJobLastUpdateTime,
+        "lock_duration_seconds" .= detectorJobLockDurationSeconds,
+        "user" .= detectorJobUser
+      ]
+
+-- | The @schedule@ object of a 'DetectorJob'. The docs only show the
+-- 'DetectorJobScheduleInterval' (@{interval: {...}}@) form; other
+-- schedule variants (e.g. cron) are not documented and would need a
+-- follow-up to type. They surface as a decode failure today.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data DetectorJobSchedule = DetectorJobSchedule
+  { detectorJobScheduleInterval :: DetectorJobScheduleInterval
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectorJobSchedule where
+  parseJSON = withObject "DetectorJobSchedule" $ \v -> do
+    detectorJobScheduleInterval <- v .: "interval"
+    pure DetectorJobSchedule {..}
+
+instance ToJSON DetectorJobSchedule where
+  toJSON DetectorJobSchedule {..} =
+    object ["interval" .= detectorJobScheduleInterval]
+
+-- | The @interval@ object inside a 'DetectorJobSchedule'. Mirrors the
+-- 'WindowPeriod' @{interval, unit}@ pair but adds an optional
+-- @start_time@ (epoch ms) the scheduler uses to stagger the first run.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data DetectorJobScheduleInterval = DetectorJobScheduleInterval
+  { detectorJobScheduleIntervalStartTime :: Maybe Integer,
+    detectorJobScheduleIntervalPeriod :: Int,
+    detectorJobScheduleIntervalUnit :: PeriodUnit
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectorJobScheduleInterval where
+  parseJSON = withObject "DetectorJobScheduleInterval" $ \v -> do
+    detectorJobScheduleIntervalStartTime <- v .:? "start_time"
+    detectorJobScheduleIntervalPeriod <- v .: "period"
+    detectorJobScheduleIntervalUnit <- v .: "unit"
+    pure DetectorJobScheduleInterval {..}
+
+instance ToJSON DetectorJobScheduleInterval where
+  toJSON DetectorJobScheduleInterval {..} =
+    omitNulls
+      [ "start_time" .= detectorJobScheduleIntervalStartTime,
+        "period" .= detectorJobScheduleIntervalPeriod,
+        "unit" .= detectorJobScheduleIntervalUnit
+      ]
+
+-- =========================================================================
+-- Detection tasks (realtime_detection_task / historical_analysis_task,
+-- returned with ?task=true)
+-- =========================================================================
+
+-- | The @task_type@ enum carried by a 'DetectionTask'. The docs
+-- enumerate the two single-entity values (@REALTIME_SINGLE_ENTITY@,
+-- @HISTORICAL_SINGLE_ENTITY@); the two multi-entity values
+-- (@REALTIME_MULTI_ENTITY@, @HISTORICAL_MULTI_ENTITY@) are inferred from
+-- the naming convention. Unknown values parse as
+-- 'DetectionTaskTypeCustom' so future plugin releases surface as a
+-- parsed value rather than a decode failure.
+data DetectionTaskType
+  = DetectionTaskTypeRealtimeSingleEntity
+  | DetectionTaskTypeHistoricalSingleEntity
+  | DetectionTaskTypeRealtimeMultiEntity
+  | DetectionTaskTypeHistoricalMultiEntity
+  | DetectionTaskTypeCustom Text
+  deriving stock (Eq, Show)
+
+-- | The wire string for a 'DetectionTaskType' — the same mapping the
+-- 'ToJSON' \/ 'FromJSON' instances use.
+detectionTaskTypeText :: DetectionTaskType -> Text
+detectionTaskTypeText = \case
+  DetectionTaskTypeRealtimeSingleEntity -> "REALTIME_SINGLE_ENTITY"
+  DetectionTaskTypeHistoricalSingleEntity -> "HISTORICAL_SINGLE_ENTITY"
+  DetectionTaskTypeRealtimeMultiEntity -> "REALTIME_MULTI_ENTITY"
+  DetectionTaskTypeHistoricalMultiEntity -> "HISTORICAL_MULTI_ENTITY"
+  DetectionTaskTypeCustom t -> t
+
+instance ToJSON DetectionTaskType where
+  toJSON = toJSON . detectionTaskTypeText
+
+instance FromJSON DetectionTaskType where
+  parseJSON = withText "DetectionTaskType" $ \case
+    "REALTIME_SINGLE_ENTITY" -> pure DetectionTaskTypeRealtimeSingleEntity
+    "HISTORICAL_SINGLE_ENTITY" -> pure DetectionTaskTypeHistoricalSingleEntity
+    "REALTIME_MULTI_ENTITY" -> pure DetectionTaskTypeRealtimeMultiEntity
+    "HISTORICAL_MULTI_ENTITY" -> pure DetectionTaskTypeHistoricalMultiEntity
+    other -> pure (DetectionTaskTypeCustom other)
+
+-- | A detection task record. The server embeds one of these under
+-- @realtime_detection_task@ (the running real-time job) and/or
+-- @historical_analysis_task@ (a historical backfill batch) in a
+-- 'GetDetectorResponse' when the request carries @?task=true@.
+--
+-- The shape is the union of the two documented examples: some fields
+-- appear only on the real-time variant (@estimated_minutes_left@) and
+-- some only on the historical variant (@current_piece@, @worker_node@,
+-- 'detectionTaskDetectionDateRange'), so every field except @task_id@
+-- is 'Maybe'. Progress fractions are 'Scientific' because the plugin
+-- emits them as either an integer (@0@) or a fraction (@0.89285713@);
+-- 'Scientific' round-trips both losslessly.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data DetectionTask = DetectionTask
+  { detectionTaskTaskId :: Text,
+    detectionTaskType :: Maybe DetectionTaskType,
+    detectionTaskState :: Maybe Text,
+    detectionTaskDetectorId :: Maybe DetectorId,
+    detectionTaskDetector :: Maybe DetectorResponse,
+    detectionTaskTaskProgress :: Maybe Scientific,
+    detectionTaskInitProgress :: Maybe Scientific,
+    detectionTaskIsLatest :: Maybe Bool,
+    detectionTaskExecutionStartTime :: Maybe Integer,
+    detectionTaskLastUpdateTime :: Maybe Integer,
+    detectionTaskCurrentPiece :: Maybe Integer,
+    detectionTaskDetectionDateRange :: Maybe DetectionDateRange,
+    detectionTaskEstimatedMinutesLeft :: Maybe Int,
+    detectionTaskCoordinatingNode :: Maybe Text,
+    detectionTaskWorkerNode :: Maybe Text,
+    detectionTaskStartedBy :: Maybe Text,
+    detectionTaskError :: Maybe Text,
+    detectionTaskUser :: Maybe User
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectionTask where
+  parseJSON = withObject "DetectionTask" $ \v -> do
+    detectionTaskTaskId <- v .: "task_id"
+    detectionTaskType <- v .:? "task_type"
+    detectionTaskState <- v .:? "state"
+    detectionTaskDetectorId <- v .:? "detector_id"
+    detectionTaskDetector <- v .:? "detector"
+    detectionTaskTaskProgress <- v .:? "task_progress"
+    detectionTaskInitProgress <- v .:? "init_progress"
+    detectionTaskIsLatest <- v .:? "is_latest"
+    detectionTaskExecutionStartTime <- v .:? "execution_start_time"
+    detectionTaskLastUpdateTime <- v .:? "last_update_time"
+    detectionTaskCurrentPiece <- v .:? "current_piece"
+    detectionTaskDetectionDateRange <- v .:? "detection_date_range"
+    detectionTaskEstimatedMinutesLeft <- v .:? "estimated_minutes_left"
+    detectionTaskCoordinatingNode <- v .:? "coordinating_node"
+    detectionTaskWorkerNode <- v .:? "worker_node"
+    detectionTaskStartedBy <- v .:? "started_by"
+    detectionTaskError <- v .:? "error"
+    detectionTaskUser <- v .:? "user"
+    pure DetectionTask {..}
+
+instance ToJSON DetectionTask where
+  toJSON DetectionTask {..} =
+    omitNulls
+      [ "task_id" .= detectionTaskTaskId,
+        "task_type" .= detectionTaskType,
+        "state" .= detectionTaskState,
+        "detector_id" .= detectionTaskDetectorId,
+        "detector" .= detectionTaskDetector,
+        "task_progress" .= detectionTaskTaskProgress,
+        "init_progress" .= detectionTaskInitProgress,
+        "is_latest" .= detectionTaskIsLatest,
+        "execution_start_time" .= detectionTaskExecutionStartTime,
+        "last_update_time" .= detectionTaskLastUpdateTime,
+        "current_piece" .= detectionTaskCurrentPiece,
+        "detection_date_range" .= detectionTaskDetectionDateRange,
+        "estimated_minutes_left" .= detectionTaskEstimatedMinutesLeft,
+        "coordinating_node" .= detectionTaskCoordinatingNode,
+        "worker_node" .= detectionTaskWorkerNode,
+        "started_by" .= detectionTaskStartedBy,
+        "error" .= detectionTaskError,
+        "user" .= detectionTaskUser
+      ]
+
+-- | The @detection_date_range@ object carried by a historical
+-- 'DetectionTask'. Bounds the historical window the batch is
+-- backfilling, as epoch-ms timestamps. Absent on real-time tasks.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+data DetectionDateRange = DetectionDateRange
+  { detectionDateRangeStartTime :: Maybe Integer,
+    detectionDateRangeEndTime :: Maybe Integer
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DetectionDateRange where
+  parseJSON = withObject "DetectionDateRange" $ \v -> do
+    detectionDateRangeStartTime <- v .:? "start_time"
+    detectionDateRangeEndTime <- v .:? "end_time"
+    pure DetectionDateRange {..}
+
+instance ToJSON DetectionDateRange where
+  toJSON DetectionDateRange {..} =
+    omitNulls
+      [ "start_time" .= detectionDateRangeStartTime,
+        "end_time" .= detectionDateRangeEndTime
+      ]
 
 -- =========================================================================
 -- Preview endpoint: POST /_plugins/_anomaly_detection/detectors/_preview
 -- =========================================================================
 
--- | Period window for the Preview Detector API body
+-- | Request body for the Anomaly Detection plugin Preview Detector API
 -- (@POST /_plugins/_anomaly_detection/detectors/_preview@). The two
 -- fields @period_start@ and @period_end@ are epoch-ms timestamps
 -- bracketing the historical window the plugin should re-analyze. The
--- sibling @detector_id@ is injected by 'previewDetector' (not carried by
--- this type). The plugin requires both (a missing value yields HTTP 400
--- with @Must set both period start and end date with epoch of
--- milliseconds@).
+-- plugin requires both (a missing value yields HTTP 400 with
+-- @Must set both period start and end date with epoch of milliseconds@).
+--
+-- The optional 'previewRequestDetectorId' names the detector to preview
+-- (set by 'previewDetector' from its path argument, or directly by the
+-- caller of 'previewDetectorInline'); 'previewRequestDetector' carries a
+-- full unpersisted 'Detector' config for the inline form. Both are
+-- omitted from the wire payload when 'Nothing', so a periods-only body
+-- round-trips as just the two timestamps.
 -- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
 data PreviewRequest = PreviewRequest
   { previewRequestPeriodStart :: Integer,
-    previewRequestPeriodEnd :: Integer
+    previewRequestPeriodEnd :: Integer,
+    previewRequestDetector :: Maybe Detector,
+    previewRequestDetectorId :: Maybe DetectorId
   }
   deriving stock (Eq, Show)
 
@@ -485,13 +800,17 @@ instance FromJSON PreviewRequest where
   parseJSON = withObject "PreviewRequest" $ \v -> do
     previewRequestPeriodStart <- v .: "period_start"
     previewRequestPeriodEnd <- v .: "period_end"
+    previewRequestDetector <- v .:? "detector"
+    previewRequestDetectorId <- v .:? "detector_id"
     pure PreviewRequest {..}
 
 instance ToJSON PreviewRequest where
   toJSON PreviewRequest {..} =
-    object
+    omitNulls
       [ "period_start" .= previewRequestPeriodStart,
-        "period_end" .= previewRequestPeriodEnd
+        "period_end" .= previewRequestPeriodEnd,
+        "detector" .= previewRequestDetector,
+        "detector_id" .= previewRequestDetectorId
       ]
 
 -- | One entry in the @feature_data@ array of an 'AnomalyResult'. The

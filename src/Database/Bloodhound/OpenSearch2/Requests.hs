@@ -114,6 +114,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     createDetector,
     getDetector,
     previewDetector,
+    previewDetectorInline,
     startDetector,
     stopDetector,
     updateDetector,
@@ -2429,11 +2430,10 @@ createDetector detector =
 
 -- | 'getDetector' calls the Anomaly Detection plugin Get Detector API
 -- (@GET /_plugins/_anomaly_detection/detectors/{detector_id}@). Returns
--- the full detector record — the same shape 'createDetector' returns.
---
--- The optional @?job=true@ / @?task=true@ query flags (which embed the
--- real-time job / historical task records in the response) are not
--- surfaced here; file a feature request if you need them.
+-- the full detector record — the same shape 'createDetector' returns —
+-- plus, when the corresponding 'GetDetectorParams' flag is set, the
+-- real-time job (@?job=true@) and/or the running task records
+-- (@?task=true@) embedded as siblings of @anomaly_detector@.
 --
 -- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
@@ -2442,12 +2442,25 @@ createDetector detector =
 -- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>.
 getDetector ::
   DetectorId ->
+  GetDetectorParams ->
   BHRequest StatusDependant (ParsedEsResponse GetDetectorResponse)
-getDetector detectorId =
+getDetector detectorId params =
   withBHResponseParsedEsResponse $
     get @StatusDependant endpoint
   where
-    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
+    baseEndpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
+    endpoint = withQueries baseEndpoint (getDetectorParamsPairs params)
+
+-- | Renders the 'GetDetectorParams' flags as the @?job@ \/ @?task@ query
+-- pairs the plugin expects. A 'False' flag contributes no pair, so the
+-- default ('defaultGetDetectorParams') produces a bare GET. Uses '(<>)'
+-- rather than @concat [..]@ because OS2\/OS3 Requests enable
+-- @OverloadedLists@, which would otherwise leave the outer list literal
+-- passed to 'concat' (which is @Foldable@-polymorphic) ambiguous.
+getDetectorParamsPairs :: GetDetectorParams -> [(Text, Maybe Text)]
+getDetectorParamsPairs params =
+  [("job", Just "true") | getDetectorParamsJob params]
+    <> [("task", Just "true") | getDetectorParamsTask params]
 
 -- | 'previewDetector' calls the Anomaly Detection plugin Preview Detector
 -- API (@POST /_plugins/_anomaly_detection/detectors/_preview@). Runs the
@@ -2486,6 +2499,30 @@ previewDetector detectorId req =
             "period_start" .= previewRequestPeriodStart req,
             "period_end" .= previewRequestPeriodEnd req
           ]
+
+-- | 'previewDetectorInline' previews a detector whose identity is carried
+-- entirely in the request body rather than as a separate 'DetectorId'
+-- argument — the variant 'previewDetector' does not expose. Use it for an
+-- unpersisted detector by setting 'previewRequestDetector' to the full
+-- inline 'Detector' config, or to preview a persisted detector by
+-- reference via 'previewRequestDetectorId'. The endpoint
+-- (@POST /_plugins/_anomaly_detection/detectors/_preview@) and the rest
+-- of the semantics match 'previewDetector'; no state is persisted.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown
+-- 'previewRequestDetectorId' or plugin not installed) decodes as an
+-- 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>.
+previewDetectorInline ::
+  PreviewRequest ->
+  BHRequest StatusDependant (ParsedEsResponse PreviewResponse)
+previewDetectorInline req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "_preview"]
 
 -- | 'startDetector' starts an Anomaly Detection detector job via the
 -- documented Start Detector Job API
@@ -2685,6 +2722,13 @@ searchDetectors mQuery =
 -- the @?_all=true@ flag (every profile section — expensive for
 -- high-cardinality detectors).
 --
+-- For a multi-entity detector (one created with a @category_field@),
+-- pass @'Just' entities@ to filter the profile to a specific categorical
+-- slice. The plugin documents this as a GET with a request body
+-- @{entity: [{name, value}]}@; 'Entity' is reused for both the request
+-- filter and the 'AnomalyResult' response. Pass 'Nothing' for a bodyless
+-- profile.
+--
 -- The response shape varies widely by requested kind and detector kind;
 -- it is surfaced as an opaque 'DetectorProfileResponse' so every variant
 -- round-trips losslessly (pragmatic-typing precedent).
@@ -2698,10 +2742,13 @@ profileDetector ::
   DetectorId ->
   [Text] ->
   Bool ->
+  Maybe [Entity] ->
   BHRequest StatusDependant (ParsedEsResponse DetectorProfileResponse)
-profileDetector detectorId types allFlag =
+profileDetector detectorId types allFlag mEntities =
   withBHResponseParsedEsResponse $
-    get @StatusDependant endpoint
+    case mEntities of
+      Nothing -> get @StatusDependant endpoint
+      Just entities -> getWithBody @StatusDependant endpoint (encode (object ["entity" .= entities]))
   where
     baseEndpoint =
       mkEndpoint $

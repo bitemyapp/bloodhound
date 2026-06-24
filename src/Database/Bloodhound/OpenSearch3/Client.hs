@@ -154,6 +154,7 @@ module Database.Bloodhound.OpenSearch3.Client
     createDetector,
     getDetector,
     previewDetector,
+    previewDetectorInline,
     startDetector,
     stopDetector,
     updateDetector,
@@ -1685,8 +1686,10 @@ createDetector = performBHRequest . Requests.createDetector
 getDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
+  GetDetectorParams ->
   m (ParsedEsResponse GetDetectorResponse)
-getDetector = performBHRequest . Requests.getDetector
+getDetector detectorId params =
+  performBHRequest $ Requests.getDetector detectorId params
 
 -- | 'previewDetector' previews a detector on historical data. See
 -- 'Requests.previewDetector' for semantics.
@@ -1698,6 +1701,16 @@ previewDetector ::
   m (ParsedEsResponse PreviewResponse)
 previewDetector detectorId req =
   performBHRequest $ Requests.previewDetector detectorId req
+
+-- | 'previewDetectorInline' previews an unpersisted or body-referenced
+-- detector. See 'Requests.previewDetectorInline' for semantics.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+previewDetectorInline ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  PreviewRequest ->
+  m (ParsedEsResponse PreviewResponse)
+previewDetectorInline req =
+  performBHRequest $ Requests.previewDetectorInline req
 
 -- | 'startDetector' starts a detector job. See
 -- 'Requests.startDetector' for semantics.
@@ -1781,9 +1794,10 @@ profileDetector ::
   DetectorId ->
   [Text] ->
   Bool ->
+  Maybe [Entity] ->
   m (ParsedEsResponse DetectorProfileResponse)
-profileDetector detectorId types allFlag =
-  performBHRequest $ Requests.profileDetector detectorId types allFlag
+profileDetector detectorId types allFlag mEntities =
+  performBHRequest $ Requests.profileDetector detectorId types allFlag mEntities
 
 -- | 'getDetectorStats' fetches plugin statistics. See
 -- 'Requests.getDetectorStats'.
