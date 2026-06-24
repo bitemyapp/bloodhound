@@ -8,12 +8,13 @@ import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
   ( KeepAlive,
     keepAliveMilliseconds,
   )
+import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (POSIXMS)
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oos2PitId :: Text,
     oos2Shards :: ShardResult,
-    oos2CreationTime :: POSIXTime
+    oos2CreationTime :: POSIXMS
   }
   deriving stock (Eq, Show)
 
@@ -35,7 +36,7 @@ openPointInTimeIdLens = lens oos2PitId (\x y -> x {oos2PitId = y})
 openPointInTimeShardsLens :: Lens' OpenPointInTimeResponse ShardResult
 openPointInTimeShardsLens = lens oos2Shards (\x y -> x {oos2Shards = y})
 
-openPointInTimeCreationTimeLens :: Lens' OpenPointInTimeResponse POSIXTime
+openPointInTimeCreationTimeLens :: Lens' OpenPointInTimeResponse POSIXMS
 openPointInTimeCreationTimeLens = lens oos2CreationTime (\x y -> x {oos2CreationTime = y})
 
 -- | Request body for the OpenSearch @DELETE /_search/point_in_time@ (Delete
@@ -134,10 +135,10 @@ closePointInTimesLens = lens closePITs (\x y -> x {closePITs = y})
 -- 'FromJSON' instance therefore parses the number via
 -- 'keepAliveMilliseconds'; the 'ToJSON' round trip re-renders it as a
 -- @<n>ms@ string, so the codec is asymmetric by design (mirroring
--- 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.POSIXMS').
+-- 'POSIXMS').
 data PITInfo = PITInfo
   { pitInfoId :: Text,
-    pitInfoCreationTime :: POSIXTime,
+    pitInfoCreationTime :: POSIXMS,
     pitInfoKeepAlive :: KeepAlive
   }
   deriving stock (Eq, Show)
@@ -161,7 +162,7 @@ instance FromJSON PITInfo where
 pitInfoIdLens :: Lens' PITInfo Text
 pitInfoIdLens = lens pitInfoId (\x y -> x {pitInfoId = y})
 
-pitInfoCreationTimeLens :: Lens' PITInfo POSIXTime
+pitInfoCreationTimeLens :: Lens' PITInfo POSIXMS
 pitInfoCreationTimeLens = lens pitInfoCreationTime (\x y -> x {pitInfoCreationTime = y})
 
 pitInfoKeepAliveLens :: Lens' PITInfo KeepAlive

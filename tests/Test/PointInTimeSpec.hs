@@ -181,18 +181,50 @@ spec = do
       decode "{\"pits\":[{\"id\":\"pit-1\",\"keep_alive\":\"1x\"}]}"
         `shouldBe` (Nothing :: Maybe ES7Types.ListPITsResponse)
 
+  describe "OpenPointInTimeResponse JSON (OpenSearch 2)" $ do
+    -- creation_time is a POSIXMS millisecond count on the wire (a JSON
+    -- number); POSIXMS's codec is asymmetric (ToJSON renders the underlying
+    -- UTCTime as an ISO-8601 string, FromJSON expects a numeric ms count),
+    -- so we verify the decode direction with a millisecond payload and check
+    -- the parsed creation_time via its accessor rather than round-tripping.
+    -- Regression for bloodhound-8v0: the field was previously POSIXTime
+    -- (seconds), so a real ms value like 1658146050064 decoded to a date
+    -- off by 1000x.
+    it "decodes a create response with a millisecond creation_time" $ do
+      let decoded =
+            decode
+              "{\"pit_id\":\"pit-1\",\"_shards\":{\"total\":3,\"successful\":2,\"skipped\":1,\"failed\":0},\"creation_time\":1658146050064}" ::
+              Maybe OS2Types.OpenPointInTimeResponse
+      case decoded of
+        Just resp -> do
+          OS2Types.oos2PitId resp `shouldBe` "pit-1"
+          OS2Types.oos2Shards resp `shouldBe` ShardResult 3 2 1 0
+          OS2Types.oos2CreationTime resp `shouldBe` posixMSFromMillis 1658146050064
+        Nothing -> expectationFailure "expected a decoded OpenPointInTimeResponse"
+
+    it "rejects a non-numeric creation_time" $
+      decode
+        "{\"pit_id\":\"pit-1\",\"_shards\":{\"total\":3,\"successful\":2,\"skipped\":1,\"failed\":0},\"creation_time\":\"not-a-number\"}"
+        `shouldBe` (Nothing :: Maybe OS2Types.OpenPointInTimeResponse)
+
   describe "listAllPITs JSON (OpenSearch 2)" $ do
     -- Note: PITInfo's keep_alive codec is asymmetric by design — FromJSON
     -- parses the wire millisecond count (a bare JSON number), while ToJSON
-    -- re-renders it as a KeepAlive "<n>ms" string. We therefore only
-    -- verify the decode direction (the way a response flows off the wire),
-    -- mirroring the POSIXMS asymmetry documented for OpenSearch 3 below.
+    -- re-renders it as a KeepAlive "<n>ms" string. creation_time is a
+    -- POSIXMS millisecond count on the wire (mirroring OpenSearch 3), and
+    -- POSIXMS's ToJSON renders the underlying UTCTime as an ISO-8601 string
+    -- while FromJSON expects a numeric millisecond count, so both fields'
+    -- codecs are asymmetric by design. We only verify the decode direction
+    -- (the way a response flows off the wire), and check the pit_id /
+    -- keep_alive fields rather than reconstructing the POSIXMS value for
+    -- the field-match cases (avoids duplicating the parser's truncation
+    -- arithmetic here).
     it "decodes a well-formed {\"pits\":[{\"pit_id\",\"creation_time\",\"keep_alive\"}]} payload" $
       decode
-        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1700000000.0,\"keep_alive\":60000}]}"
+        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1700000000000,\"keep_alive\":60000}]}"
         `shouldBe` Just
           ( OS2Types.ListPITsResponse
-              [ OS2Types.PITInfo "pit-1" 1700000000.0 (keepAliveMilliseconds 60000)
+              [ OS2Types.PITInfo "pit-1" (posixMSFromMillis 1700000000000) (keepAliveMilliseconds 60000)
               ]
           )
 
