@@ -2,6 +2,20 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
+-- |
+-- Module : Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
+--
+-- Request and response types for the Elasticsearch point-in-time
+-- endpoints: @POST \/{index}\\/_pit@ (open) and @DELETE \/_pit@ (close).
+-- The open/close/list wire shapes are identical across ES 7.16+ and 8.x,
+-- so these types live here; the list-all types ('ListPITsResponse',
+-- 'PITInfo') are re-exported by the ES8 and ES9 type modules. ES9 defines
+-- its own open/close variants that additionally surface an @_shards@
+-- summary on open
+-- (see "Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime").
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
@@ -9,6 +23,17 @@ import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
   ( PointInTime,
   )
 
+-- | Response body for @POST /{index}/_pit@ (open point in time) on
+-- Elasticsearch 7. The wire shape is a single field:
+--
+-- @
+-- { "id": "<pit_id>" }
+-- @
+--
+-- ES7 surfaces only the pit id — unlike OpenSearch (which adds @_shards@
+-- and @creation_time@) and ES9 (which adds @_shards@). 'oPitId' maps to
+-- the wire @id@ key and is the value to feed into 'ClosePointInTime' or
+-- a search's @pit.id@.
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oPitId :: Text
   }
@@ -25,6 +50,16 @@ instance FromJSON OpenPointInTimeResponse where
   parseJSON (Object o) = OpenPointInTimeResponse <$> o .: "id"
   parseJSON x = typeMismatch "OpenPointInTimeResponse" x
 
+-- | Request body for @DELETE /_pit@ (close point in time) on
+-- Elasticsearch 7. The wire shape is a single field:
+--
+-- @
+-- { "id": "<pit_id>" }
+-- @
+--
+-- The value is a /single/ @id@ string — contrast OpenSearch's
+-- ClosePointInTime, whose @pit_id@ is a JSON array even for one pit.
+-- 'cPitId' is the value previously obtained from 'OpenPointInTimeResponse'.
 data ClosePointInTime = ClosePointInTime
   { cPitId :: Text
   }
@@ -41,6 +76,17 @@ instance FromJSON ClosePointInTime where
 closePointInTimeIdLens :: Lens' ClosePointInTime Text
 closePointInTimeIdLens = lens cPitId (\x y -> x {cPitId = y})
 
+-- | Response body for @DELETE /_pit@ (close point in time) on
+-- Elasticsearch 7. The wire shape is:
+--
+-- @
+-- { "succeeded": \<bool\>, "num_freed": \<int\> }
+-- @
+--
+-- 'succeeded' is whether the close completed for every requested pit;
+-- 'numFreed' (wire @num_freed@) is the number of search contexts
+-- released. Contrast OpenSearch's ClosePointInTimeResponse, which
+-- returns a per-pit @pits@ array instead of an aggregate flag.
 data ClosePointInTimeResponse = ClosePointInTimeResponse
   { succeeded :: Bool,
     numFreed :: Int

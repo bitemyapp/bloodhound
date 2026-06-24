@@ -1,6 +1,19 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
+-- |
+-- Module : Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
+--
+-- Request and response types for the Elasticsearch 9 point-in-time
+-- endpoints: @POST \/{index}\\/_pit@ (open) and @DELETE \/_pit@ (close).
+-- The wire shapes match the ES7 variants
+-- (see "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime"),
+-- except that the ES9 open response additionally surfaces an @_shards@
+-- summary, modelled here as 'Maybe' so a response that omits it still
+-- decodes.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
@@ -33,6 +46,16 @@ instance FromJSON OpenPointInTimeResponse where
     OpenPointInTimeResponse <$> o .: "id" <*> o .:? "_shards"
   parseJSON x = typeMismatch "OpenPointInTimeResponse" x
 
+-- | Request body for @DELETE /_pit@ (close point in time) on
+-- Elasticsearch 9. The wire shape is identical to the ES7 variant (see
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime"):
+--
+-- @
+-- { "id": "<pit_id>" }
+-- @
+--
+-- The value is a /single/ @id@ string. 'cPitId' is the value previously
+-- obtained from 'OpenPointInTimeResponse'.
 data ClosePointInTime = ClosePointInTime
   { cPitId :: Text
   }
@@ -49,6 +72,17 @@ instance FromJSON ClosePointInTime where
 closePointInTimeIdLens :: Lens' ClosePointInTime Text
 closePointInTimeIdLens = lens cPitId (\x y -> x {cPitId = y})
 
+-- | Response body for @DELETE /_pit@ (close point in time) on
+-- Elasticsearch 9. The wire shape is identical to the ES7 variant (see
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime"):
+--
+-- @
+-- { "succeeded": \<bool\>, "num_freed": \<int\> }
+-- @
+--
+-- 'succeeded' is whether the close completed for every requested pit;
+-- 'numFreed' (wire @num_freed@) is the number of search contexts
+-- released.
 data ClosePointInTimeResponse = ClosePointInTimeResponse
   { succeeded :: Bool,
     numFreed :: Int
