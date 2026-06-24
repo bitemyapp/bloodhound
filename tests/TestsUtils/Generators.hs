@@ -393,6 +393,41 @@ deriving newtype instance Arbitrary Transpositions
 
 deriving newtype instance Arbitrary MaxDeterminizedStates
 
+-- | Generates from a fixed set of representative ES date-math expressions
+--   rather than the orphan 'Arbitrary Text' (random Unicode). This keeps the
+--   values meaningful AND guarantees they are never a valid ISO-8601
+--   timestamp, which would otherwise be claimed by the 'UTCTime' arm of
+--   'RangeValue''s decoder and break the 'RangeDateMath' round-trip.
+instance Arbitrary DateMathString where
+  arbitrary =
+    DateMathString
+      <$> elements
+        [ "now",
+          "now/d",
+          "now-1d",
+          "now-7d/d",
+          "now+1h",
+          "now-1d/d",
+          "now||/d",
+          "2020-01-01||-1d",
+          "2020-01-01||+1M/d",
+          "now-1y/y"
+        ]
+
+-- | At least one bound must be 'Just', otherwise the encoder emits @{}@ and
+--   the decoder rejects it (matching the @parseRangeValue@ 'nada' fallthrough),
+--   which would break the 'RangeQuery' round-trip property.
+instance Arbitrary RangeDateMathValue where
+  arbitrary =
+    (RangeDateMathValue <$> arbitrary <*> arbitrary <*> arbitrary <*> arbitrary)
+      `suchThat` hasBound
+    where
+      hasBound v =
+        isJust (rangeDateMathLt v)
+          || isJust (rangeDateMathLte v)
+          || isJust (rangeDateMathGt v)
+          || isJust (rangeDateMathGte v)
+
 instance Arbitrary RangeRelation where arbitrary = genericArbitraryU
 
 instance Arbitrary SimpleQueryStringQuery where arbitrary = genericArbitraryU

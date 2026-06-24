@@ -69,6 +69,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     QueryName (..),
     Format (..),
     RangeTimeZone (..),
+    DateMathString (..),
     CaseInsensitive (..),
     Transpositions (..),
     MaxDeterminizedStates (..),
@@ -474,6 +475,19 @@ newtype Format = Format Text
 -- | Time zone (e.g. @"UTC"@ or @"+01:00"@) for date range queries. Named
 --   'RangeTimeZone' to avoid clashing with 'Data.Time.LocalTime.TimeZone'.
 newtype RangeTimeZone = RangeTimeZone Text
+  deriving newtype (Eq, Show, FromJSON, ToJSON)
+
+-- | An Elasticsearch date-math string used as a range-query bound
+--   (e.g. @"now-1d"@, @"now/d"@, @"2020-01-01||+1d"@). Carried opaquely:
+--   ES evaluates the expression server-side, so the library does not
+--   parse or interpret it. See
+--   <https://www.elastic.co/guide/en/elasticsearch/reference/current/common-options.html#date-math>.
+--
+--   Note: do not wrap a plain ISO-8601 timestamp in this newtype — the
+--   'RangeValue' decoder tries 'UTCTime' before date-math, so an ISO value
+--   carried here round-trips back as a 'RangeDate*' constructor, not
+--   'RangeDateMath'. Use the typed date constructors for ISO timestamps.
+newtype DateMathString = DateMathString Text
   deriving newtype (Eq, Show, FromJSON, ToJSON)
 
 -- | Case-insensitive flag for term-level queries (regexp/wildcard/prefix).

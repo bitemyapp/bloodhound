@@ -12,6 +12,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
     RangeQuery (..),
     RangeRelation (..),
     RangeValue (..),
+    RangeDateMathValue (..),
     mkRangeQuery,
 
     -- * Optics
@@ -21,6 +22,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Range
     rangeQueryRelationLens,
     rangeQueryFormatLens,
     rangeQueryTimeZoneLens,
+    rangeDateMathLtLens,
+    rangeDateMathLteLens,
+    rangeDateMathGtLens,
+    rangeDateMathGteLens,
   )
 where
 
@@ -138,7 +143,36 @@ data RangeValue
   | RangeDoubleGteLte GreaterThanEq LessThanEq
   | RangeDoubleGteLt GreaterThanEq LessThan
   | RangeDoubleGtLte GreaterThan LessThanEq
+  | RangeDateMath RangeDateMathValue
   deriving stock (Eq, Show, Generic)
+
+-- | A range over ES date-math string bounds (e.g. @"now-1d"@, @"now/d"@).
+--   Each bound is optional, but at least one must be present when encoded;
+--   the decoder rejects an all-'Nothing' body (matching the
+--   @parseDate@\/@parseDouble@ fallthrough when no bound keys are present).
+--   Bounds are 'DateMathString's carried opaquely — ES evaluates the
+--   expression server-side. The 'RangeQuery'\'s 'rangeQueryFormat' and
+--   'rangeQueryTimeZone' apply to these bounds just as they do to 'UTCTime'
+--   bounds.
+data RangeDateMathValue = RangeDateMathValue
+  { rangeDateMathLt :: Maybe DateMathString,
+    rangeDateMathLte :: Maybe DateMathString,
+    rangeDateMathGt :: Maybe DateMathString,
+    rangeDateMathGte :: Maybe DateMathString
+  }
+  deriving stock (Eq, Show, Generic)
+
+rangeDateMathLtLens :: Lens' RangeDateMathValue (Maybe DateMathString)
+rangeDateMathLtLens = lens rangeDateMathLt (\x y -> x {rangeDateMathLt = y})
+
+rangeDateMathLteLens :: Lens' RangeDateMathValue (Maybe DateMathString)
+rangeDateMathLteLens = lens rangeDateMathLte (\x y -> x {rangeDateMathLte = y})
+
+rangeDateMathGtLens :: Lens' RangeDateMathValue (Maybe DateMathString)
+rangeDateMathGtLens = lens rangeDateMathGt (\x y -> x {rangeDateMathGt = y})
+
+rangeDateMathGteLens :: Lens' RangeDateMathValue (Maybe DateMathString)
+rangeDateMathGteLens = lens rangeDateMathGte (\x y -> x {rangeDateMathGte = y})
 
 parseRangeValue ::
   ( FromJSON t4,
@@ -206,6 +240,7 @@ instance FromJSON RangeValue where
       parse o =
         parseDate o
           <|> parseDouble o
+          <|> parseDateMath o
       parseDate o =
         parseRangeValue
           GreaterThanD
@@ -238,6 +273,14 @@ instance FromJSON RangeValue where
           RangeDoubleLte
           mzero
           o
+      parseDateMath o = do
+        lt <- o .:? "lt"
+        lte <- o .:? "lte"
+        gt <- o .:? "gt"
+        gte <- o .:? "gte"
+        if isNothing lt && isNothing lte && isNothing gt && isNothing gte
+          then mzero
+          else pure (RangeDateMath (RangeDateMathValue lt lte gt gte))
 
 rangeValueToPair :: RangeValue -> [Pair]
 rangeValueToPair rv = case rv of
@@ -257,3 +300,10 @@ rangeValueToPair rv = case rv of
   RangeDoubleGtLte (GreaterThan l) (LessThanEq g) -> ["gt" .= l, "lte" .= g]
   RangeDoubleGteLt (GreaterThanEq l) (LessThan g) -> ["gte" .= l, "lt" .= g]
   RangeDoubleGtLt (GreaterThan l) (LessThan g) -> ["gt" .= l, "lt" .= g]
+  RangeDateMath (RangeDateMathValue lt lte gt gte) ->
+    catMaybes
+      [ ("lt" .=) <$> lt,
+        ("lte" .=) <$> lte,
+        ("gt" .=) <$> gt,
+        ("gte" .=) <$> gte
+      ]

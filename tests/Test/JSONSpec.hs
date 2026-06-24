@@ -515,6 +515,88 @@ spec = do
         Array xs -> length xs `shouldBe` 2
         other -> expectationFailure $ "expected Array, got " <> show other
 
+  describe "RangeQuery wire shape (wzb)" $ do
+    let dmGte = DateMathString "now-1d"
+        dmLte = DateMathString "now/d"
+        dmLt = DateMathString "now-1h"
+        twoBound =
+          RangeDateMathValue
+            { rangeDateMathLt = Nothing,
+              rangeDateMathLte = Just dmLte,
+              rangeDateMathGt = Nothing,
+              rangeDateMathGte = Just dmGte
+            }
+
+    it "RangeDateMath encodes gte/lte as date-math strings" $
+      toJSON (mkRangeQuery (FieldName "ts") (RangeDateMath twoBound))
+        `shouldBe` object
+          [ "ts"
+              .= object
+                [ "gte" .= String "now-1d",
+                  "lte" .= String "now/d"
+                ]
+          ]
+
+    it "RangeDateMath with only lt omits the other bound keys" $
+      toJSON
+        ( mkRangeQuery (FieldName "ts") $
+            RangeDateMath
+              RangeDateMathValue
+                { rangeDateMathLt = Just dmLt,
+                  rangeDateMathLte = Nothing,
+                  rangeDateMathGt = Nothing,
+                  rangeDateMathGte = Nothing
+                }
+        )
+        `shouldBe` object ["ts" .= object ["lt" .= String "now-1h"]]
+
+    it "a date-math range body round-trips through FromJSON/ToJSON" $ do
+      let rq = mkRangeQuery (FieldName "ts") (RangeDateMath twoBound)
+      decode (encode rq) `shouldBe` Just rq
+
+    it "decodes a date-math range body to RangeDateMath" $
+      ( decode
+          "{\"gte\":\"now-1d\",\"lte\":\"now/d\"}" ::
+          Maybe RangeValue
+      )
+        `shouldBe` Just (RangeDateMath twoBound)
+
+    it "decodes a date-math range query via FromJSON Query to QueryRangeQuery" $
+      ( decode
+          "{\"range\":{\"ts\":{\"lt\":\"now-1h\"}}}" ::
+          Maybe Query
+      )
+        `shouldBe` Just
+          ( QueryRangeQuery $
+              mkRangeQuery
+                (FieldName "ts")
+                ( RangeDateMath
+                    RangeDateMathValue
+                      { rangeDateMathLt = Just dmLt,
+                        rangeDateMathLte = Nothing,
+                        rangeDateMathGt = Nothing,
+                        rangeDateMathGte = Nothing
+                      }
+                )
+          )
+
+    it "regression: an ISO-8601 body decodes to RangeDate* (not RangeDateMath)" $
+      case ( decode
+               "{\"gte\":\"2099-01-01T00:00:00Z\",\"lte\":\"2099-01-02T00:00:00Z\"}" ::
+               Maybe RangeValue
+           ) of
+        Just (RangeDateGteLte _ _) -> pure ()
+        other ->
+          expectationFailure $
+            "expected RangeDateGteLte, got " <> show other
+
+    it "regression: a numeric body decodes to RangeDouble* (not RangeDateMath)" $
+      ( decode
+          "{\"gte\":1,\"lte\":2}" ::
+          Maybe RangeValue
+      )
+        `shouldBe` Just (RangeDoubleGteLte (GreaterThanEq 1) (LessThanEq 2))
+
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
     propJSON (Proxy :: Proxy DocId)
