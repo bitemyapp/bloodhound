@@ -1,5 +1,5 @@
 .PHONY : build build-validate ghci test test-rerun test-ghci ghcid ghcid-validate \
-         weeder hlint hlint-watch mod-build
+         weeder hlint hlint-watch mod-build test-all-backends
 
 .DEFAULT_GOAL = help
 
@@ -27,6 +27,13 @@ test: echo-warn
 ## run tests with forced re-run via "-r"
 test-rerun: echo-warn
 	cabal $(test) --test-options='-r --failure-report test-failure-report'
+
+## run tests against all backends (ES7/8/9 + OS1/2/3) in parallel.
+## Builds the test binary once, then runs it per backend with the right
+## ES_TEST_SERVER. Backends must be up (make compose-detach-up).
+## Optional args: ARGS="es7 os1" or ARGS="-- -m \"query\"".
+test-all-backends:
+	scripts/run-all-backends.sh $(ARGS)
 
 ## run ghci with test stanza
 test-ghci:
