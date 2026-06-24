@@ -473,6 +473,9 @@ is v = getServerVersion >>= \x -> return $ x == v
 esOnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
 esOnlyIT = withMajorVersionIT (>= 6)
 
+es9OnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
+es9OnlyIT = withMajorVersionIT (== 9)
+
 os1OnlyIT :: (HasCallStack, Example a) => IO (String -> a -> SpecWith (Arg a))
 os1OnlyIT = withMajorVersionIT (== 1)
 

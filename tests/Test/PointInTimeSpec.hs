@@ -759,7 +759,8 @@ spec = do
       let resp = ES9Types.ClosePointInTimeResponse True 5
       decode (encode resp) `shouldBe` Just resp
 
-    it "uses the ES9 local PointInTime types (not the ES7 inherited ones)" $
+    it' <- runIO es9OnlyIT
+    it' "uses the ES9 local PointInTime types (not the ES7 inherited ones)" $
       withTestEnv $ do
         _ <- insertData
         let search =
