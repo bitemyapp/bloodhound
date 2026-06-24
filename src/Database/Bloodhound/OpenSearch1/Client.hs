@@ -102,7 +102,7 @@ import qualified Database.Bloodhound.OpenSearch1.Requests as Requests
 import Database.Bloodhound.OpenSearch1.Types
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   PolicyId ->
@@ -113,7 +113,7 @@ putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId
 -- | 'putISMPolicyWith' creates or updates an ISM policy with an optional
 -- optimistic-concurrency guard (@if_seq_no@ / @if_primary_term@). See
 -- 'Requests.putISMPolicyWith' for semantics.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#create-policy>
 putISMPolicyWith ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   PolicyId ->
