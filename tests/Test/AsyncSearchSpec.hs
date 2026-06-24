@@ -51,6 +51,39 @@ sampleCompletedResponse =
   \  \"aggregations\": {\"by_user\": {\"doc_count_error_upper_bound\": 0, \"sum_other_doc_count\": 0, \"buckets\": []}}\
   \}"
 
+-- | Fixture mimicking the body returned by Elasticsearch 8.x\/9.x (and
+-- modern 7.x patches) once the async search has completed: the search
+-- payload (@took@, @_shards@, @hits@, @aggregations@, ...) is nested
+-- under a top-level @response@ object, and the scheduling fields
+-- (@id@, @is_running@, ...) plus @completion_time_in_millis@ sit at the
+-- top level. Same data as 'sampleCompletedResponse' so the two shapes are
+-- directly comparable. OpenSearch returns the flat shape instead.
+sampleCompletedResponseNested :: LBS.ByteString
+sampleCompletedResponseNested =
+  "{\
+  \  \"id\": \"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3ZwAAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\
+  \  \"is_running\": false,\
+  \  \"is_partial\": false,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000,\
+  \  \"completion_time_in_millis\": 1584726302000,\
+  \  \"response\": {\
+  \    \"took\": 5,\
+  \    \"timed_out\": false,\
+  \    \"num_reduce_phases\": 1,\
+  \    \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0},\
+  \    \"hits\": {\
+  \      \"total\": {\"value\": 2, \"relation\": \"eq\"},\
+  \      \"max_score\": 1.0,\
+  \      \"hits\": [\
+  \        {\"_index\": \"my-index-000001\", \"_id\": \"1\", \"_score\": 1.0, \"_source\": {\"user\": \"bob\"}},\
+  \        {\"_index\": \"my-index-000001\", \"_id\": \"2\", \"_score\": 1.0, \"_source\": {\"user\": \"ana\"}}\
+  \      ]\
+  \    },\
+  \    \"aggregations\": {\"by_user\": {\"doc_count_error_upper_bound\": 0, \"sum_other_doc_count\": 0, \"buckets\": []}}\
+  \  }\
+  \}"
+
 -- | Fixture mimicking the body returned by @GET /_async_search/status/{id}@
 -- while the search is still running: only the running\/partial flags and
 -- the two scheduling timestamps, no @id@, @took@, @_shards@, @hits@ or
@@ -73,6 +106,20 @@ sampleCompletedStatusResponse =
   \  \"is_partial\": false,\
   \  \"start_time_in_millis\": 1584726301000,\
   \  \"expiration_time_in_millis\": 1584812701000,\
+  \  \"completion_status\": 200\
+  \}"
+
+-- | Fixture mimicking the status body once the async search has completed,
+-- including the @completion_time_in_millis@ timestamp the server stamps on
+-- completion (alongside @completion_status@).
+sampleCompletedStatusResponseWithCompletionTime :: LBS.ByteString
+sampleCompletedStatusResponseWithCompletionTime =
+  "{\
+  \  \"is_running\": false,\
+  \  \"is_partial\": false,\
+  \  \"start_time_in_millis\": 1584726301000,\
+  \  \"expiration_time_in_millis\": 1584812701000,\
+  \  \"completion_time_in_millis\": 1584726302000,\
   \  \"completion_status\": 200\
   \}"
 
@@ -165,6 +212,9 @@ spec = describe "Async Search API" $ do
       asyncSearchStatusIsRunning decoded `shouldBe` False
       asyncSearchStatusIsPartial decoded `shouldBe` False
       asyncSearchStatusCompletionStatus decoded `shouldBe` Just 200
+      -- This fixture omits completion_time_in_millis, so the new field
+      -- decodes to Nothing (the field appears only on completion).
+      asyncSearchStatusCompletionTimeInMillis decoded `shouldBe` Nothing
 
     it "decodes a non-2xx completion_status (search finished with an error)" $ do
       -- completion_status is a plain HTTP code, so a failed-completion
@@ -362,6 +412,87 @@ spec = describe "Async Search API" $ do
           userOf _ = Nothing
       sort [s | Just (String s) <- userOf <$> sources] `shouldBe` ["ana", "bob"]
       asyncSearchAggregations decoded `shouldSatisfy` maybe False hasByUserKey
+
+    it "decodes a completed response with the search payload nested under 'response' (ES8+/ES9)" $ do
+      -- Elasticsearch 8.x/9.x (and modern 7.x patches) wrap the search
+      -- payload under a top-level "response" object. The decode must read
+      -- took/_shards/hits/aggregations from there, not the top level.
+      let Just (decoded :: AsyncSearchResult Value) = decode sampleCompletedResponseNested
+      unAsyncSearchId
+        <$> asyncSearchId decoded
+          `shouldBe` Just "FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3ZwAAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw=="
+      asyncSearchIsRunning decoded `shouldBe` False
+      asyncSearchIsPartial decoded `shouldBe` False
+      asyncSearchCompletionTimeInMillis decoded `shouldBe` Just 1584726302000
+      asyncSearchTook decoded `shouldBe` Just 5
+      asyncSearchTimedOut decoded `shouldBe` Just False
+      asyncSearchNumReducePhases decoded `shouldBe` Just 1
+      asyncSearchShards decoded `shouldBe` Just (ShardResult 1 1 0 0)
+      (fmap (length . hits) . asyncSearchHits) decoded `shouldBe` Just 2
+      asyncSearchAggregations decoded `shouldSatisfy` maybe False hasByUserKey
+
+    it "decodes a nested 'response' that omits hits (partial reduce) without error" $ do
+      -- While the final reduce phase has not run, the nested "response"
+      -- object may carry took/_shards but no hits/aggregations. Decoding
+      -- must not fail and the absent fields stay at Nothing.
+      let body =
+            "{\
+            \  \"is_running\": false,\
+            \  \"is_partial\": true,\
+            \  \"response\": {\"took\": 3, \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0}}\
+            \}"
+          Just (decoded :: AsyncSearchResult Value) = decode body
+      asyncSearchIsPartial decoded `shouldBe` True
+      asyncSearchTook decoded `shouldBe` Just 3
+      asyncSearchShards decoded `shouldBe` Just (ShardResult 1 1 0 0)
+      asyncSearchHits decoded `shouldBe` Nothing
+      asyncSearchAggregations decoded `shouldBe` Nothing
+
+    it "reads search fields from the top level when 'response' is absent (OpenSearch shape)" $ do
+      -- The flat shape (no "response" key) is what OpenSearch emits and
+      -- what the legacy sampleCompletedResponse fixture documents; the
+      -- dual-parse fallback must still surface those fields.
+      let Just (flat :: AsyncSearchResult Value) = decode sampleCompletedResponse
+          Just (nested :: AsyncSearchResult Value) = decode sampleCompletedResponseNested
+      -- The two fixtures carry identical hit/aggregation data, so every
+      -- search-result field must agree structurally — except
+      -- completion_time_in_millis (only the nested fixture carries it).
+      asyncSearchTook flat `shouldBe` asyncSearchTook nested
+      asyncSearchTimedOut flat `shouldBe` asyncSearchTimedOut nested
+      asyncSearchNumReducePhases flat `shouldBe` asyncSearchNumReducePhases nested
+      asyncSearchShards flat `shouldBe` asyncSearchShards nested
+      asyncSearchHits flat `shouldBe` asyncSearchHits nested
+      asyncSearchAggregations flat `shouldBe` asyncSearchAggregations nested
+      asyncSearchCompletionTimeInMillis flat `shouldBe` Nothing
+
+    it "treats 'response': null the same as an absent 'response' (flat fallback)" $ do
+      -- aeson's '.:?' collapses JSON null to Nothing, so a null response
+      -- falls through to the top-level fields just like a missing key.
+      let body =
+            "{\
+            \  \"is_running\": false,\
+            \  \"is_partial\": false,\
+            \  \"response\": null,\
+            \  \"took\": 4,\
+            \  \"_shards\": {\"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0}\
+            \}"
+          Just (decoded :: AsyncSearchResult Value) = decode body
+      asyncSearchTook decoded `shouldBe` Just 4
+      asyncSearchShards decoded `shouldBe` Just (ShardResult 1 1 0 0)
+
+    it "rejects a present-but-non-object 'response' as a contract violation" $ do
+      -- Neither ES nor OpenSearch ever emits a non-object 'response'; a
+      -- malformed value is surfaced as a parse failure rather than
+      -- silently decoding to an all-Nothing search payload.
+      let body = "{\"is_running\": false, \"response\": \"not-an-object\"}"
+          decoded = decode body :: Maybe (AsyncSearchResult Value)
+      decoded `shouldBe` Nothing
+
+    it "decodes a completed status body carrying completion_time_in_millis" $ do
+      let Just (decoded :: AsyncSearchStatus) =
+            decode sampleCompletedStatusResponseWithCompletionTime
+      asyncSearchStatusCompletionStatus decoded `shouldBe` Just 200
+      asyncSearchStatusCompletionTimeInMillis decoded `shouldBe` Just 1584726302000
 
     it "decodes an empty {} response with the documented defaults" $ do
       -- is_running defaults to False and is_partial to True (per the

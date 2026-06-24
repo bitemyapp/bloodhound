@@ -14,11 +14,21 @@
 -- An async search response is shaped like a regular 'SearchResult' with
 -- three extra scheduling fields (@id@, @is_running@, @is_partial@) and a
 -- few timing fields (@start_time_in_millis@, @expiration_time_in_millis@,
--- @num_reduce_phases@). While the search is still running, @took@,
--- @_shards@ and @hits@ may be absent, which is why every search-result
--- field on 'AsyncSearchResult' is optional — reusing 'SearchResult'
--- directly would reject the partial bodies ES returns while the search
--- is in flight.
+-- @completion_time_in_millis@, @num_reduce_phases@). While the search is
+-- still running, @took@, @_shards@ and @hits@ may be absent, which is why
+-- every search-result field on 'AsyncSearchResult' is optional — reusing
+-- 'SearchResult' directly would reject the partial bodies ES returns while
+-- the search is in flight.
+--
+-- /Response envelope:/ Elasticsearch (8.x\/9.x and modern 7.x patches)
+-- nests the search payload — @took@, @timed_out@, @num_reduce_phases@,
+-- @_shards@, @hits@, @aggregations@ — under a required top-level
+-- @response@ object, alongside the scheduling fields. OpenSearch's
+-- async-search plugin instead returns those fields flat at the top
+-- level (the pre-7.10 ES shape). Because this type is shared across all
+-- six backends, the 'FromJSON' instance reads the search fields from the
+-- nested @response@ object when present and falls back to the top level
+-- otherwise, so both backends decode correctly.
 module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
   ( AsyncSearchId (..),
     AsyncSearchResult (..),
@@ -35,6 +45,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     asyncSearchResultIsPartialLens,
     asyncSearchResultStartTimeInMillisLens,
     asyncSearchResultExpirationTimeInMillisLens,
+    asyncSearchResultCompletionTimeInMillisLens,
     asyncSearchResultTookLens,
     asyncSearchResultTimedOutLens,
     asyncSearchResultNumReducePhasesLens,
@@ -46,6 +57,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     asyncSearchStatusStartTimeInMillisLens,
     asyncSearchStatusExpirationTimeInMillisLens,
     asyncSearchStatusCompletionStatusLens,
+    asyncSearchStatusCompletionTimeInMillisLens,
     assoWaitForCompletionLens,
     assoKeepOnCompletionLens,
     assoKeepAliveLens,
@@ -80,13 +92,15 @@ asyncSearchIdLens = lens unAsyncSearchId (\x y -> x {unAsyncSearchId = y})
 -- the search finished within the wait window); @took@, @_shards@ and
 -- @hits@ are absent while the search is still running. The
 -- @aggregations@ field is only populated once the final reduce phase
--- has run.
+-- has run. @completion_time_in_millis@ is set by the server once the
+-- search has finished (it stays absent while running).
 data AsyncSearchResult a = AsyncSearchResult
   { asyncSearchId :: Maybe AsyncSearchId,
     asyncSearchIsRunning :: Bool,
     asyncSearchIsPartial :: Bool,
     asyncSearchStartTimeInMillis :: Maybe Int,
     asyncSearchExpirationTimeInMillis :: Maybe Int,
+    asyncSearchCompletionTimeInMillis :: Maybe Int,
     asyncSearchTook :: Maybe Int,
     asyncSearchTimedOut :: Maybe Bool,
     asyncSearchNumReducePhases :: Maybe Int,
@@ -97,19 +111,36 @@ data AsyncSearchResult a = AsyncSearchResult
   deriving stock (Eq, Show)
 
 instance (FromJSON a) => FromJSON (AsyncSearchResult a) where
-  parseJSON = withObject "AsyncSearchResult" $ \v ->
+  parseJSON = withObject "AsyncSearchResult" $ \v -> do
+    -- Elasticsearch 8.x/9.x (and modern 7.x) nests the search payload
+    -- under a top-level "response" object; OpenSearch returns it flat.
+    -- Read from the nested object when present (a JSON @null@ collapses to
+    -- 'Nothing' via '.:?' and so falls back to the top level, matching
+    -- the absent case); otherwise fall back to the top level so both
+    -- backends decode. A present-but-non-object @response@ is a contract
+    -- violation neither backend emits, so it fails loudly rather than
+    -- silently dropping the search payload.
+    mResp <- v .:? "response"
+    o <- case mResp of
+      Nothing -> pure v
+      Just (Object inner) -> pure inner
+      Just other ->
+        fail $
+          "AsyncSearchResult: expected 'response' to be an object, got: "
+            <> show other
     AsyncSearchResult
       <$> v .:? "id"
       <*> v .:? "is_running" .!= False
       <*> v .:? "is_partial" .!= True
       <*> v .:? "start_time_in_millis"
       <*> v .:? "expiration_time_in_millis"
-      <*> v .:? "took"
-      <*> v .:? "timed_out"
-      <*> v .:? "num_reduce_phases"
-      <*> v .:? "_shards"
-      <*> v .:? "hits"
-      <*> v .:? "aggregations"
+      <*> v .:? "completion_time_in_millis"
+      <*> o .:? "took"
+      <*> o .:? "timed_out"
+      <*> o .:? "num_reduce_phases"
+      <*> o .:? "_shards"
+      <*> o .:? "hits"
+      <*> o .:? "aggregations"
 
 -- Note: no 'ToJSON' instance, by precedent with 'SearchResult' — response
 -- types are decode-only. 'AsyncSearchId' (a path-wrapping newtype) does
@@ -133,6 +164,10 @@ asyncSearchResultStartTimeInMillisLens =
 asyncSearchResultExpirationTimeInMillisLens :: Lens' (AsyncSearchResult a) (Maybe Int)
 asyncSearchResultExpirationTimeInMillisLens =
   lens asyncSearchExpirationTimeInMillis (\x y -> x {asyncSearchExpirationTimeInMillis = y})
+
+asyncSearchResultCompletionTimeInMillisLens :: Lens' (AsyncSearchResult a) (Maybe Int)
+asyncSearchResultCompletionTimeInMillisLens =
+  lens asyncSearchCompletionTimeInMillis (\x y -> x {asyncSearchCompletionTimeInMillis = y})
 
 asyncSearchResultTookLens :: Lens' (AsyncSearchResult a) (Maybe Int)
 asyncSearchResultTookLens =
@@ -160,25 +195,28 @@ asyncSearchResultAggregationsLens =
 
 -- | The response shape returned by @GET /_async_search/status/{id}@. The
 -- status endpoint reports only whether the search is running or partial,
--- the timing fields ES uses for retention, and the HTTP
+-- the timing fields ES uses for retention, the HTTP
 -- @completion_status@ code (returned since ES 7.13 once the search has
--- finished) — it omits the @id@, @took@, @timed_out@,
--- @num_reduce_phases@, @_shards@, @hits@ and @aggregations@ fields that
--- the full 'AsyncSearchResult' carries. Reusing 'AsyncSearchResult'
--- directly would mislead callers into expecting @Nothing@ on fields ES
--- never returns here, so the status endpoint has its own narrower type.
+-- finished) and @completion_time_in_millis@ — it omits the @id@, @took@,
+-- @timed_out@, @num_reduce_phases@, @_shards@, @hits@ and
+-- @aggregations@ fields that the full 'AsyncSearchResult' carries.
+-- Reusing 'AsyncSearchResult' directly would mislead callers into
+-- expecting @Nothing@ on fields ES never returns here, so the status
+-- endpoint has its own narrower type.
 --
 -- When 'asyncSearchStatusIsRunning' is @False@,
 -- 'asyncSearchStatusCompletionStatus' holds the HTTP status code of the
 -- completed search (@200@ on success; @4xx@\/@5xx@ when the search
 -- finished with an error). It stays absent (and decodes to @Nothing@)
--- while the search is still running.
+-- while the search is still running. 'asyncSearchStatusCompletionTimeInMillis'
+-- likewise appears only once the search has completed.
 data AsyncSearchStatus = AsyncSearchStatus
   { asyncSearchStatusIsRunning :: Bool,
     asyncSearchStatusIsPartial :: Bool,
     asyncSearchStatusStartTimeInMillis :: Maybe Int,
     asyncSearchStatusExpirationTimeInMillis :: Maybe Int,
-    asyncSearchStatusCompletionStatus :: Maybe Int
+    asyncSearchStatusCompletionStatus :: Maybe Int,
+    asyncSearchStatusCompletionTimeInMillis :: Maybe Int
   }
   deriving stock (Eq, Show)
 
@@ -190,6 +228,7 @@ instance FromJSON AsyncSearchStatus where
       <*> v .:? "start_time_in_millis"
       <*> v .:? "expiration_time_in_millis"
       <*> v .:? "completion_status"
+      <*> v .:? "completion_time_in_millis"
 
 -- Note: no 'ToJSON' instance, by precedent with 'AsyncSearchResult' —
 -- response types are decode-only.
@@ -213,6 +252,10 @@ asyncSearchStatusExpirationTimeInMillisLens =
 asyncSearchStatusCompletionStatusLens :: Lens' AsyncSearchStatus (Maybe Int)
 asyncSearchStatusCompletionStatusLens =
   lens asyncSearchStatusCompletionStatus (\x y -> x {asyncSearchStatusCompletionStatus = y})
+
+asyncSearchStatusCompletionTimeInMillisLens :: Lens' AsyncSearchStatus (Maybe Int)
+asyncSearchStatusCompletionTimeInMillisLens =
+  lens asyncSearchStatusCompletionTimeInMillis (\x y -> x {asyncSearchStatusCompletionTimeInMillis = y})
 
 -- =========================================================================
 -- Submit options (URI parameters for POST /_async_search)
