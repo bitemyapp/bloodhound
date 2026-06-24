@@ -116,7 +116,7 @@ import Numeric.Natural (Natural)
 -- runs scheduled monitors over cluster data and dispatches actions
 -- (notifications) to destinations when trigger conditions fire. This
 -- module covers the monitor lifecycle endpoints
--- (@POST \/\/_plugins\/_alerting\/monitors@ etc.) for OpenSearch 3.x.
+-- (@POST \/\/_plugins\/_alerting\/monitors@ etc.) for OpenSearch 2.x.
 --
 -- The wire shape of a 'Monitor' is a discriminated object: the
 -- @monitor_type@ field selects one of several execution models
