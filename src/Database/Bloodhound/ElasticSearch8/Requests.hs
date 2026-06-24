@@ -599,11 +599,14 @@ testQueryRuleset rulesetId body =
 
 -- | 'putSearchApplication' builds the 'BHRequest' for
 -- @PUT \/_application\/search_application\/{name}@ (Elasticsearch 8.6+),
--- which creates or replaces a search application. The body declares the
--- target 'SearchApplicationIndices' (required) and optionally an
--- analytics collection name and\/or a template. The server returns a
--- 'SearchApplicationPutResponse' whose @result@ field is @"created"@
--- or @"updated"@.
+-- which creates or replaces a search application. The body is a
+-- 'SearchApplication' record: its 'saIndices' field (a non-empty list of
+-- 'IndexName', encoded as the @indices@ JSON array) is required and
+-- names the search application's target indices, while
+-- 'saAnalyticsCollectionName' (encoded as @analytics_collection_name@)
+-- and 'saTemplate' (encoded as @template@) are optional. The server
+-- returns a 'SearchApplicationPutResponse' whose @result@ field is
+-- @"created"@ or @"updated"@.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.

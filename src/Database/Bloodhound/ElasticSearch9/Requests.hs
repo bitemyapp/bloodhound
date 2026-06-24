@@ -492,7 +492,9 @@ testQueryRuleset = Requests8.testQueryRuleset
 -- | 'putSearchApplication' builds the 'BHRequest' for
 -- @PUT \/_application\/search_application\/{name}@ on Elasticsearch 9.
 -- The wire format is identical to ES8, so the ES8 request builder is
--- reused verbatim.
+-- reused verbatim. The body is a 'SearchApplication' record whose
+-- required @indices@ field names the target indices; see
+-- "Database.Bloodhound.ElasticSearch8.Requests" for full semantics.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
