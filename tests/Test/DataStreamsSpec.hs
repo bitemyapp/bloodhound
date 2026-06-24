@@ -5,7 +5,7 @@ module Test.DataStreamsSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Int (Int64)
-import Data.List (sort)
+import Data.List (isInfixOf, sort)
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7
 import TestsUtils.Import
 import Prelude
@@ -109,10 +109,29 @@ spec = describe "Data Streams API" $ do
       let decoded = decode "{ \"generation\": 1 }" :: Maybe DataStream
       decoded `shouldBe` Nothing
 
-    it "decodes DataStreamStatus variants" $ do
+    it "decodes a stream carrying a lowercase / degenerate status through the full record" $ do
+      let decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"unknown\", \"template\": \"tpl\", \"hidden\": false }" :: Maybe DataStream
+      dataStreamStatus <$> decoded `shouldBe` Just Unknown
+
+    it "decodes DataStreamStatus variants (uppercase)" $ do
       decode "\"GREEN\"" `shouldBe` Just Green
       decode "\"YELLOW\"" `shouldBe` Just Yellow
       decode "\"RED\"" `shouldBe` Just Red
+
+    it "decodes DataStreamStatus variants (lowercase)" $ do
+      decode "\"green\"" `shouldBe` Just Green
+      decode "\"yellow\"" `shouldBe` Just Yellow
+      decode "\"red\"" `shouldBe` Just Red
+
+    it "decodes unknown/unavailable health states" $ do
+      decode "\"unknown\"" `shouldBe` Just Unknown
+      decode "\"unavailable\"" `shouldBe` Just Unavailable
+
+    it "round-trips Unknown and Unavailable" $ do
+      (decode . encode) Unknown `shouldBe` Just Unknown
+      (decode . encode) Unavailable `shouldBe` Just Unavailable
+
+    it "still rejects truly invalid status values" $
       (decode "\"purple\"" :: Maybe DataStreamStatus) `shouldBe` Nothing
 
   describe "GetDataStreamsResponse JSON" $ do
@@ -237,7 +256,7 @@ spec = describe "Data Streams API" $ do
       (dataStreamStatName <$> decoded) `shouldBe` Just (DataStreamName "logs-foobar")
       (dataStreamStatBackingIndices <$> decoded) `shouldBe` Just 2
       (dataStreamStatStoreSizeBytes <$> decoded) `shouldBe` Just (786432 :: Int64)
-      (dataStreamStatStoreSize <$> decoded) `shouldBe` Just "786kb"
+      (dataStreamStatStoreSize <$> decoded) `shouldBe` Just (Just "786kb")
       (dataStreamStatMaximumTimestamp <$> decoded) `shouldBe` Just 1716854400000
 
     it "round-trips through ToJSON/FromJSON" $ do
@@ -252,13 +271,27 @@ spec = describe "Data Streams API" $ do
       let decoded = decode "{ \"name\": \"logs-foobar\", \"backing_indices\": 2, \"store_size_bytes\": 786432, \"store_size\": \"786kb\", \"maximum_timestamp\": 1716854400000 }" :: Maybe DataStreamStat
       decoded `shouldBe` Nothing
 
+    it "decodes a stat missing the human-only 'store_size' as Nothing (human=false)" $ do
+      let decoded = decode "{ \"data_stream\": \"ds\", \"backing_indices\": 1, \"store_size_bytes\": 1024, \"maximum_timestamp\": 1700000000 }" :: Maybe DataStreamStat
+      dataStreamStatStoreSize <$> decoded `shouldBe` Just Nothing
+      (dataStreamStatStoreSizeBytes <$> decoded) `shouldBe` Just (1024 :: Int64)
+
+    it "decodes a stat whose 'store_size' is explicitly null as Nothing" $ do
+      let decoded = decode "{ \"data_stream\": \"ds\", \"backing_indices\": 1, \"store_size_bytes\": 1024, \"store_size\": null, \"maximum_timestamp\": 1700000000 }" :: Maybe DataStreamStat
+      dataStreamStatStoreSize <$> decoded `shouldBe` Just Nothing
+
+    it "round-trips a stat without store_size (encodes the field as null)" $ do
+      let Just decoded = decode "{ \"data_stream\": \"ds\", \"backing_indices\": 1, \"store_size_bytes\": 1024, \"maximum_timestamp\": 1700000000 }" :: Maybe DataStreamStat
+      (decode . encode) decoded `shouldBe` Just decoded
+      LBS.unpack (encode decoded) `shouldSatisfy` isInfixOf "\"store_size\":null"
+
   describe "DataStreamStats JSON" $ do
     it "decodes the full response with one data stream" $ do
       let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
       dataStreamStatsCount decoded `shouldBe` 1
       dataStreamStatsBackingIndices decoded `shouldBe` 2
       dataStreamStatsTotalStoreSizeBytes decoded `shouldBe` (786432 :: Int64)
-      dataStreamStatsTotalStoreSize decoded `shouldBe` "786kb"
+      dataStreamStatsTotalStoreSize decoded `shouldBe` Just "786kb"
       length (dataStreamStatsDataStreams decoded) `shouldBe` 1
 
     it "decodes the _shards summary into a ShardResult" $ do
@@ -269,7 +302,7 @@ spec = describe "Data Streams API" $ do
       let Just decoded = decode sampleStatsResponse :: Maybe DataStreamStats
           [stat] = dataStreamStatsDataStreams decoded
       dataStreamStatName stat `shouldBe` DataStreamName "logs-foobar"
-      dataStreamStatStoreSize stat `shouldBe` "786kb"
+      dataStreamStatStoreSize stat `shouldBe` Just "786kb"
       dataStreamStatMaximumTimestamp stat `shouldBe` 1716854400000
 
     it "decodes multiple data streams in the data_streams array" $ do
@@ -296,6 +329,22 @@ spec = describe "Data Streams API" $ do
     it "rejects a response missing the _shards field" $ do
       let decoded = decode "{ \"data_stream_count\": 0, \"backing_indices\": 0, \"total_store_size_bytes\": 0, \"total_store_size\": \"0b\", \"data_streams\": [] }" :: Maybe DataStreamStats
       decoded `shouldBe` Nothing
+
+    it "decodes a response missing the human-only 'total_store_size' as Nothing (human=false)" $ do
+      let payload =
+            "{ \"_shards\": { \"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0 }"
+              <> ", \"data_stream_count\": 0, \"backing_indices\": 0, \"total_store_size_bytes\": 0, \"data_streams\": [] }"
+          Just decoded = decode payload :: Maybe DataStreamStats
+      dataStreamStatsTotalStoreSize decoded `shouldBe` Nothing
+      dataStreamStatsTotalStoreSizeBytes decoded `shouldBe` (0 :: Int64)
+
+    it "round-trips a response without total_store_size (encodes the field as null)" $ do
+      let payload =
+            "{ \"_shards\": { \"total\": 1, \"successful\": 1, \"skipped\": 0, \"failed\": 0 }"
+              <> ", \"data_stream_count\": 0, \"backing_indices\": 0, \"total_store_size_bytes\": 0, \"data_streams\": [] }"
+          Just decoded = decode payload :: Maybe DataStreamStats
+      (decode . encode) decoded `shouldBe` Just decoded
+      LBS.unpack (encode decoded) `shouldSatisfy` isInfixOf "\"total_store_size\":null"
 
     it "rejects a top-level array (the response must be a keyed object)" $ do
       let decoded = decode "[]" :: Maybe DataStreamStats

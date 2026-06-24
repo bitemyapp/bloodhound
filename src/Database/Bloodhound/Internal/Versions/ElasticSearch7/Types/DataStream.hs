@@ -108,20 +108,35 @@ import GHC.Generics
 
 newtype DataStreamName = DataStreamName Text deriving newtype (Eq, Show, ToJSON, FromJSON)
 
-data DataStreamStatus = Green | Yellow | Red
+-- | Health status of a data stream. Elasticsearch emits this as the
+-- @_types.HealthStatus@ enum, which accepts both lower- and upper-case
+-- spellings of @green@\/@yellow@\/@red@ plus the degenerate @unknown@ and
+-- @unavailable@ states (seen during cluster startup, when stats are
+-- missing, or when a failure store is involved). Both casings decode to
+-- the same constructor; on encode the primary colours use the uppercase
+-- wire form and the degenerate states use lowercase, matching the ES
+-- spec examples.
+data DataStreamStatus = Green | Yellow | Red | Unknown | Unavailable
   deriving stock (Eq, Show, Generic)
 
 instance FromJSON DataStreamStatus where
-  parseJSON = withText "DataStreamStatus" $ \t -> case t of
-    "GREEN" -> return Green
-    "YELLOW" -> return Yellow
-    "RED" -> return Red
+  parseJSON = withText "DataStreamStatus" $ \case
+    "green" -> pure Green
+    "GREEN" -> pure Green
+    "yellow" -> pure Yellow
+    "YELLOW" -> pure Yellow
+    "red" -> pure Red
+    "RED" -> pure Red
+    "unknown" -> pure Unknown
+    "unavailable" -> pure Unavailable
     _ -> fail "Invalid DataStreamStatus"
 
 instance ToJSON DataStreamStatus where
   toJSON Green = "GREEN"
   toJSON Yellow = "YELLOW"
   toJSON Red = "RED"
+  toJSON Unknown = "unknown"
+  toJSON Unavailable = "unavailable"
 
 newtype DataStreamTimestampField = DataStreamTimestampField
   { dataStreamTimestampFieldName :: Text
@@ -214,12 +229,15 @@ instance ToJSON GetDataStreamsResponse where
 -- @data_stream@ field carries the stream's name (re-exported here as a
 -- 'DataStreamName' for consistency with the rest of the API); the size
 -- fields are reported both as a raw byte count ('Int64') and as a
--- human-readable string, mirroring what Elasticsearch emits.
+-- human-readable string, mirroring what Elasticsearch emits. The
+-- human-readable 'dataStreamStatStoreSize' is only sent by ES when the
+-- request carries @human=true@; it is decoded as 'Nothing' otherwise
+-- (the byte count in 'dataStreamStatStoreSizeBytes' is always present).
 data DataStreamStat = DataStreamStat
   { dataStreamStatName :: DataStreamName,
     dataStreamStatBackingIndices :: Int,
     dataStreamStatStoreSizeBytes :: Int64,
-    dataStreamStatStoreSize :: Text,
+    dataStreamStatStoreSize :: Maybe Text,
     dataStreamStatMaximumTimestamp :: Int64
   }
   deriving stock (Eq, Show, Generic)
@@ -230,7 +248,7 @@ instance FromJSON DataStreamStat where
       <$> (DataStreamName <$> o .: "data_stream")
       <*> o .: "backing_indices"
       <*> o .: "store_size_bytes"
-      <*> o .: "store_size"
+      <*> o .:? "store_size"
       <*> o .: "maximum_timestamp"
 
 instance ToJSON DataStreamStat where
@@ -248,12 +266,16 @@ instance ToJSON DataStreamStat where
 -- @backing_indices@, @total_store_size_bytes@, @total_store_size@) and
 -- the per-stream breakdown in @data_streams@. The @_shards@ field is
 -- decoded strictly: Elasticsearch always returns it for this endpoint.
+-- Like 'dataStreamStatStoreSize', the human-readable
+-- 'dataStreamStatsTotalStoreSize' is only emitted when @human=true@ and
+-- is decoded as 'Nothing' otherwise ('dataStreamStatsTotalStoreSizeBytes'
+-- is always present).
 data DataStreamStats = DataStreamStats
   { dataStreamStatsShards :: ShardResult,
     dataStreamStatsCount :: Int,
     dataStreamStatsBackingIndices :: Int,
     dataStreamStatsTotalStoreSizeBytes :: Int64,
-    dataStreamStatsTotalStoreSize :: Text,
+    dataStreamStatsTotalStoreSize :: Maybe Text,
     dataStreamStatsDataStreams :: [DataStreamStat]
   }
   deriving stock (Eq, Show, Generic)
@@ -265,7 +287,7 @@ instance FromJSON DataStreamStats where
       <*> o .: "data_stream_count"
       <*> o .: "backing_indices"
       <*> o .: "total_store_size_bytes"
-      <*> o .: "total_store_size"
+      <*> o .:? "total_store_size"
       <*> o .: "data_streams"
 
 instance ToJSON DataStreamStats where
@@ -508,7 +530,7 @@ dataStreamStatBackingIndicesLens = lens dataStreamStatBackingIndices (\x y -> x 
 dataStreamStatStoreSizeBytesLens :: Lens' DataStreamStat Int64
 dataStreamStatStoreSizeBytesLens = lens dataStreamStatStoreSizeBytes (\x y -> x {dataStreamStatStoreSizeBytes = y})
 
-dataStreamStatStoreSizeLens :: Lens' DataStreamStat Text
+dataStreamStatStoreSizeLens :: Lens' DataStreamStat (Maybe Text)
 dataStreamStatStoreSizeLens = lens dataStreamStatStoreSize (\x y -> x {dataStreamStatStoreSize = y})
 
 dataStreamStatMaximumTimestampLens :: Lens' DataStreamStat Int64
@@ -526,7 +548,7 @@ dataStreamStatsBackingIndicesLens = lens dataStreamStatsBackingIndices (\x y -> 
 dataStreamStatsTotalStoreSizeBytesLens :: Lens' DataStreamStats Int64
 dataStreamStatsTotalStoreSizeBytesLens = lens dataStreamStatsTotalStoreSizeBytes (\x y -> x {dataStreamStatsTotalStoreSizeBytes = y})
 
-dataStreamStatsTotalStoreSizeLens :: Lens' DataStreamStats Text
+dataStreamStatsTotalStoreSizeLens :: Lens' DataStreamStats (Maybe Text)
 dataStreamStatsTotalStoreSizeLens = lens dataStreamStatsTotalStoreSize (\x y -> x {dataStreamStatsTotalStoreSize = y})
 
 dataStreamStatsDataStreamsLens :: Lens' DataStreamStats [DataStreamStat]
