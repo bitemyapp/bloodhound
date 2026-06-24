@@ -298,6 +298,9 @@ getAsyncESQL = (performBHRequest .) . Requests8.getAsyncESQL
 
 -- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id.
 -- Maps to @DELETE /_query/async/{id}@ and returns 'Acknowledged' on success.
+-- Deleting a non-existent or already-purged async id surfaces as an
+-- 'EsError' (a @404@ with an error body); wrap with 'tryEsError' for
+-- miss-tolerant deletion.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.

@@ -130,11 +130,24 @@ getAsyncESQL (AsyncESQLId searchId) mTimeout =
 -- @DELETE /_query\/async\/{id}@ — deleting an async ES|QL result and its
 -- context. Returns 'Acknowledged' on success.
 --
+-- The endpoint is 'StatusDependant' — consistent with the other delete
+-- functions in this module ('deleteESQLView', 'deleteInferenceEndpoint',
+-- 'deleteQueryRuleset', 'deleteSearchApplication'): deleting a
+-- non-existent or already-purged async id surfaces as an 'EsError'
+-- (a @404@ with an error body); wrap with 'tryPerformBHRequest' for
+-- miss-tolerant deletion.
+--
+-- Note: the analogous async-result delete 'deleteEQLSearch'
+-- (@DELETE /_eql\/search\/{id}@) is still 'StatusIndependant' and on a
+-- missing id yields only a generic @\"Unable to parse body\"@ 'EsError'
+-- rather than the structured server error decoded here; aligning it is
+-- out of scope.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
 deleteAsyncESQL ::
   AsyncESQLId ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusDependant Acknowledged
 deleteAsyncESQL (AsyncESQLId searchId) =
   delete (mkEndpoint ["_query", "async", searchId])
 

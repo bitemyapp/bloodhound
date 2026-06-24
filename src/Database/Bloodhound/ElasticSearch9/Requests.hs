@@ -213,12 +213,15 @@ getAsyncESQL = Requests8.getAsyncESQL
 -- | 'deleteAsyncESQL' builds the 'BHRequest' for
 -- @DELETE /_query\/async\/{id}@ on Elasticsearch 9. The wire format is
 -- identical to ES8, so the ES8 request builder is reused verbatim.
+-- Like the ES8 builder, this is 'StatusDependant': deleting a
+-- non-existent or already-purged async id surfaces as an 'EsError';
+-- wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
 deleteAsyncESQL ::
   AsyncESQLId ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusDependant Acknowledged
 deleteAsyncESQL = Requests8.deleteAsyncESQL
 
 -- | 'stopAsyncESQL' builds the 'BHRequest' for

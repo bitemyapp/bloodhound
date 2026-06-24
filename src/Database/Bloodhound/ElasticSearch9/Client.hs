@@ -329,7 +329,10 @@ getAsyncESQL ::
 getAsyncESQL = (performBHRequest .) . Requests9.getAsyncESQL
 
 -- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id
--- on Elasticsearch 9. The wire format is identical to ES8.
+-- on Elasticsearch 9. The wire format is identical to ES8. Deleting a
+-- non-existent or already-purged async id surfaces as an 'EsError' (a
+-- @404@ with an error body); wrap with 'tryEsError' for miss-tolerant
+-- deletion.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.

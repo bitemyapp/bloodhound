@@ -456,6 +456,24 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                         else ClientES8.deleteAsyncESQL asyncId
                     liftIO $ del `shouldBe` Acknowledged True
 
+        it "surfaces an EsError for a non-existent async ES|QL id" $
+          withTestEnv $ do
+            backend <- liftIO detectBackendType
+            let badId =
+                  ES8Types.AsyncESQLId
+                    "bloodhound-no-such-async-esql-id-04f-aun-1"
+            result <-
+              tryEsError $
+                if backend == Just ElasticSearch9
+                  then ClientES9.deleteAsyncESQL badId
+                  else ClientES8.deleteAsyncESQL badId
+            liftIO $
+              case result of
+                Left err -> errorStatus err `shouldBe` Just 404
+                Right r ->
+                  expectationFailure $
+                    "expected EsError for missing async ES|QL id, got: " <> show r
+
     describe "stop running async query (requires ES8.11+)" $
       backendSpecific [ElasticSearch8, ElasticSearch9] $ do
         it "submit→stop returns the final result with is_running=false" $
