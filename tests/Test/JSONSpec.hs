@@ -4,6 +4,7 @@
 
 module Test.JSONSpec (spec) where
 
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as BL8
 import qualified Data.List as L
 import qualified Data.List.NonEmpty as NE
@@ -313,6 +314,144 @@ spec = do
     it "sum" $ encodes SortSum (String "sum")
     it "avg" $ encodes SortAvg (String "avg")
     it "median" $ encodes SortMedian (String "median")
+
+  -- Encode-only wire-shape guards for 'SortSpec' (the @sort@ request body).
+  -- The whole Sort module is deferred from round-tripping per the note at
+  -- 'CollapseInnerHits' in 'Common.Types.Search', so these pin the
+  -- request-side JSON that 'DefaultSortSpec' and 'GeoDistanceSortSpec'
+  -- produce. bloodhound-536 fixed two wire bugs: 'GeoDistanceSortSpec' was
+  -- missing its @_geo_distance@ wrapper (and dropped @distance_type@/@mode@/
+  -- @ignore_unmapped@/@nested@), and 'DefaultSort' rendered the ES-7.0-removed
+  -- flat @nested_filter@ key instead of the @nested@ object.
+  describe "SortSpec wire shape (536)" $ do
+    let geoPoint = GeoPoint (FieldName "location") (LatLon 48.8566 2.3522)
+        termFilter = Filter (TermQuery (Term "color" "red") Nothing)
+
+    it "DefaultSort with no nested field omits the nested key" $ do
+      let sortSpec' = DefaultSortSpec $ mkSort (FieldName "age") Ascending
+      toJSON sortSpec'
+        `shouldBe` object
+          [ "age" .= object ["order" .= String "asc"]
+          ]
+
+    it "DefaultSort carries nested as an object, not the flat nested_filter key" $ do
+      let ds =
+            (mkSort (FieldName "child.age") Ascending)
+              { nestedSort =
+                  Just
+                    ( NestedSortValue
+                        { nestedSortPath = FieldName "child",
+                          nestedSortFilter = Just termFilter,
+                          nestedSortMaxChildren = Just 10,
+                          nestedSortNested = Nothing
+                        }
+                    )
+              }
+      toJSON (DefaultSortSpec ds)
+        `shouldBe` object
+          [ "child.age"
+              .= object
+                [ "order" .= String "asc",
+                  "nested"
+                    .= object
+                      [ "path" .= String "child",
+                        "filter"
+                          .= object
+                            [ "term"
+                                .= object
+                                  [ "color" .= object ["value" .= String "red"]
+                                  ]
+                            ],
+                        "max_children" .= Number 10
+                      ]
+                ]
+          ]
+
+    it "NestedSortValue omits optional sub-fields when Nothing" $
+      toJSON
+        ( NestedSortValue
+            { nestedSortPath = FieldName "child",
+              nestedSortFilter = Nothing,
+              nestedSortMaxChildren = Nothing,
+              nestedSortNested = Nothing
+            }
+        )
+        `shouldBe` object ["path" .= String "child"]
+
+    it "NestedSortValue recurses on the nested key" $
+      let inner = NestedSortValue (FieldName "grandchild") Nothing Nothing Nothing
+       in toJSON
+            ( NestedSortValue
+                { nestedSortPath = FieldName "child",
+                  nestedSortFilter = Nothing,
+                  nestedSortMaxChildren = Nothing,
+                  nestedSortNested = Just inner
+                }
+            )
+            `shouldBe` object
+              [ "path" .= String "child",
+                "nested" .= object ["path" .= String "grandchild"]
+              ]
+
+    it "GeoDistanceSortSpec wraps body under the _geo_distance key" $ do
+      let sortSpec' = GeoDistanceSortSpec $ mkGeoDistanceSort Ascending geoPoint
+      toJSON sortSpec'
+        `shouldBe` object
+          [ "_geo_distance"
+              .= object
+                [ "location"
+                    .= object ["lat" .= Number 48.8566, "lon" .= Number 2.3522],
+                  "order" .= String "asc"
+                ]
+          ]
+
+    it "GeoDistanceSortSpec carries all spec fields when set" $ do
+      let gds =
+            (mkGeoDistanceSort Descending geoPoint)
+              { gdsDistanceUnit = Just Kilometers,
+                gdsDistanceType = Just Arc,
+                gdsSortMode = Just SortMin,
+                gdsIgnoreUnmapped = Just True,
+                gdsNested =
+                  Just
+                    ( NestedSortValue
+                        { nestedSortPath = FieldName "child",
+                          nestedSortFilter = Nothing,
+                          nestedSortMaxChildren = Nothing,
+                          nestedSortNested = Nothing
+                        }
+                    )
+              }
+      toJSON (GeoDistanceSortSpec gds)
+        `shouldBe` object
+          [ "_geo_distance"
+              .= object
+                [ "location"
+                    .= object ["lat" .= Number 48.8566, "lon" .= Number 2.3522],
+                  "order" .= String "desc",
+                  "unit" .= String "km",
+                  "distance_type" .= String "arc",
+                  "mode" .= String "min",
+                  "ignore_unmapped" .= Bool True,
+                  "nested" .= object ["path" .= String "child"]
+                ]
+          ]
+
+    it "GeoDistanceSortSpec never emits a flat top-level field-name key" $
+      case toJSON (GeoDistanceSortSpec $ mkGeoDistanceSort Ascending geoPoint) of
+        Object o ->
+          KM.keys o `shouldBe` ["_geo_distance"]
+        other -> expectationFailure $ "expected Object, got " <> show other
+
+    it "Sort (list of SortSpec) renders as a JSON array of specs" $ do
+      let sortList :: Sort
+          sortList =
+            [ DefaultSortSpec $ mkSort (FieldName "age") Ascending,
+              GeoDistanceSortSpec $ mkGeoDistanceSort Descending geoPoint
+            ]
+      case toJSON sortList of
+        Array xs -> length xs `shouldBe` 2
+        other -> expectationFailure $ "expected Array, got " <> show other
 
   describe "Exact isomorphism JSON instances" $ do
     propJSON (Proxy :: Proxy IndexName)
