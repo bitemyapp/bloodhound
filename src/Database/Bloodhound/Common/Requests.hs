@@ -3800,9 +3800,15 @@ getDocumentWith opts indexName (DocId docId) =
 
 -- | 'getDocumentSource' fetches only the @_source@ of a document (no
 -- metadata envelope). Maps to
--- @GET \/{index}\/_doc\/{id}\/_source@. The response body is the raw
+-- @GET \/{index}\/_source\/{id}@. The response body is the raw
 -- @_source@ JSON the server stores for the document, decoded into
 -- whichever 'FromJSON' type the caller picks.
+--
+-- The source-only endpoint is served at @\/{index}\/_source\/{id}@ on
+-- every supported backend (ES 7, 8, 9 and OpenSearch). ES 7 also
+-- accepted the legacy @\/{index}\/_doc\/{id}\/_source@ path, but ES
+-- 8.19+ and 9.x reject it, so the cross-version-safe path is used
+-- here.
 --
 -- A missing document (HTTP 404) surfaces as @'Right' 'Nothing'@ when
 -- run via 'Database.Bloodhound.Client.Cluster.tryPerformBHRequest',
@@ -3842,7 +3848,7 @@ getDocumentSourceWith opts indexName (DocId docId) =
   BHRequest
     { bhRequestMethod = NHTM.methodGet,
       bhRequestEndpoint =
-        [unIndexName indexName, "_doc", docId, "_source"]
+        [unIndexName indexName, "_source", docId]
           `withQueries` getDocumentSourceOptionsParams opts,
       bhRequestBody = Nothing,
       bhRequestQueryStrings = [],
@@ -4024,12 +4030,14 @@ documentExistsWith opts indexName (DocId docId) =
 
 -- | 'documentSourceExists' checks whether the @_source@ field is
 -- present for a document, hitting
--- @HEAD \/{index}\\/_doc\\/{id}\\/_source@. Returns 'True' on any 2xx
+-- @HEAD \/{index}\/_source\/{id}@. Returns 'True' on any 2xx
 -- response and 'False' otherwise (including 404 when the document or
 -- its source are absent). This is the source-only counterpart of
 -- 'documentExists' (which HEADs the document itself) and the
 -- existence-check counterpart of 'getDocumentSource' (which GETs the
--- source body).
+-- source body). Uses the cross-version-safe @\/{index}\/_source\/{id}@
+-- path (see 'getDocumentSource' for why the legacy @_doc\/{id}\/_source@
+-- form is not used).
 --
 -- Like the other @*Exists@ helpers built on 'doesExist', this never
 -- throws on absence: any non-2xx status decodes to 'False'.
@@ -4055,7 +4063,7 @@ documentSourceExistsWith ::
   DocId ->
   BHRequest StatusDependant Bool
 documentSourceExistsWith opts indexName (DocId docId) =
-  doesExist ([unIndexName indexName, "_doc", docId, "_source"] `withQueries` documentSourceExistsParams opts)
+  doesExist ([unIndexName indexName, "_source", docId] `withQueries` documentSourceExistsParams opts)
 
 -- | Backward-compatible alias for @'dispatchSearchWith' 'defaultSearchOptions'@.
 -- Kept around so pre-existing callers (and the scroll helpers below) don't

@@ -407,16 +407,33 @@ spec =
                   RequestsES8.searchApplication @Value
                     (Types.SearchApplicationName "bloodhound-definitely-missing-app")
                     Nothing
-              case result of
-                Left e ->
-                  case errorStatus e of
-                    Just s -> liftIO $ (s >= 400 && s < 600) `shouldBe` True
-                    Nothing ->
-                      liftIO $
-                        expectationFailure $
-                          "expected an error status, got none. Message: "
-                            <> show (errorMessage e)
-                Right _ ->
-                  liftIO $
-                    expectationFailure
-                      "expected search against a missing application to fail, but it succeeded"
+              -- 'searchApplication' is 'StatusDependant' and returns a
+              -- 'ParsedEsResponse' (an inner 'Either EsError ...'), so a
+              -- server-side 4xx lands in the *inner* Left while
+              -- 'tryPerformBHRequest' supplies the *outer* Either.
+              liftIO $ case result of
+                Left e
+                  | Just s <- errorStatus e -> (s >= 400 && s < 600) `shouldBe` True
+                  | otherwise ->
+                      expectationFailure $
+                        "expected an error status, got none. Message: "
+                          <> show (errorMessage e)
+                -- The search-application feature is gated behind a
+                -- platinum\/enterprise license; the docker-compose ES8\/ES9
+                -- containers ship with the free basic license and answer
+                -- with a 403 security_exception. Skip there, mirroring the
+                -- round-trip spec above.
+                Right (Left e)
+                  | errorStatus e == Just 403
+                      || "license" `T.isInfixOf` T.toLower (errorMessage e) ->
+                      pendingWith
+                        "search applications require platinum/enterprise \
+                        \license; skip on basic-license clusters"
+                  | Just s <- errorStatus e -> (s >= 400 && s < 600) `shouldBe` True
+                  | otherwise ->
+                      expectationFailure $
+                        "expected an error status, got none. Message: "
+                          <> show (errorMessage e)
+                Right (Right _) ->
+                  expectationFailure
+                    "expected search against a missing application to fail, but it succeeded"

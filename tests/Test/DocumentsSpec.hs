@@ -234,7 +234,7 @@ spec =
           result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "rt-1")
           liftIO $ foundResult result `shouldSatisfy` isJust
 
-    describe "getDocumentSource (GET /{index}/_doc/{id}/_source)" $ do
+    describe "getDocumentSource (GET /{index}/_source/{id})" $ do
       it "returns the source of an existing document as Just" $
         withTestEnv $ do
           _ <- insertData
@@ -298,7 +298,7 @@ spec =
           source <- performBHRequest $ getDocumentSourceWith @Tweet opts testIndex (DocId "rt-src-1")
           liftIO $ source `shouldBe` Just exampleTweet
 
-    describe "documentSourceExists (HEAD /{index}/_doc/{id}/_source)" $ do
+    describe "documentSourceExists (HEAD /{index}/_source/{id})" $ do
       it "returns True when the document has a _source" $
         withTestEnv $ do
           _ <- insertData
@@ -384,7 +384,7 @@ spec =
           withoutOpts <- performBHRequest $ documentExists testIndex (DocId "1")
           liftIO $ withOpts `shouldBe` withoutOpts
 
-    describe "documentSourceExistsWith (HEAD /{index}/_doc/{id}/_source URI params)" $ do
+    describe "documentSourceExistsWith (HEAD /{index}/_source/{id} URI params)" $ do
       it "refresh=Just True makes a just-indexed document's source immediately visible" $
         withTestEnv $ do
           resetIndex

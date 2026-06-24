@@ -106,7 +106,11 @@ spec =
         liftIO $
           myTweet `shouldBe` Right exampleTweet
 
-    it "returns document for common terms query" $
+    -- The @common@ terms query was deprecated in ES 6.1 and removed in
+    -- ES 8.0 (OpenSearch, which forked from ES 7.10, still supports it).
+    -- Gate the live round-trip to backends whose major version is below 8.
+    esCommonIt <- runIO (withMajorVersionIT (< 8))
+    esCommonIt "returns document for common terms query" $
       withTestEnv $ do
         _ <- insertData
         let query =

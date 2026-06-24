@@ -158,7 +158,7 @@ spec =
     it "returns date histogram aggregation results" $
       withTestEnv $ do
         _ <- insertData
-        let histogram = DateHistogramAgg (mkDateHistogram (FieldName "postDate")) {dateInterval = Just Minute}
+        let histogram = DateHistogramAgg (mkDateHistogram (FieldName "postDate")) {dateFixedInterval = Just (FixedInterval 1 Minutes)}
         let search = mkAggregateSearch Nothing (mkAggregations "byDate" histogram)
         searchExpectAggs search
         searchValidBucketAgg search "byDate" toDateHistogram

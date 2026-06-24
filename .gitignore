@@ -19,6 +19,7 @@ build-docs.*
 .env
 result
 test-failure-report
+test-results/
 AGENTS.md
 openspec
 .beads

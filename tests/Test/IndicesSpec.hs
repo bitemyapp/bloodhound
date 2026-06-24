@@ -1605,16 +1605,20 @@ spec = do
             liftIO $ (resolvedIndexAttributes entry `shouldContain` ["closed"])
 
     it "returns an empty result for a missing concrete index" $
-      -- Note: Elasticsearch's resolve-index endpoint does NOT surface
-      -- a 404 for a missing concrete index — it returns 200 with empty
-      -- @indices@/@aliases@/@data_streams@ arrays. The builder is still
-      -- 'StatusDependant' so genuine server-side failures (auth, malformed
-      -- pattern, etc.) surface as 'EsError', but a missing target is not
-      -- among them.
+      -- Note: how a missing concrete index is reported is version
+      -- dependent. ES 7 returns 200 with empty @indices@/@aliases@/
+      -- @data_streams@ arrays. ES 8/9 return a 404 unless
+      -- @ignore_unavailable=true@ is set, which restores the 200-empty
+      -- shape across every backend. We pass it here so the
+      -- 'StatusDependant' builder yields the empty 'ResolvedIndices'
+      -- uniformly; genuine server-side failures (auth, malformed
+      -- pattern, 5xx) still surface as 'EsError'.
       withTestEnv $ do
         resolved <-
           performBHRequest $
-            resolveIndex [IndexPattern "bloodhound-no-such-index-04f-2-14"]
+            resolveIndexWith
+              defaultResolveIndexOptions {rioIgnoreUnavailable = Just True}
+              [IndexPattern "bloodhound-no-such-index-04f-2-14"]
         liftIO $
           resolvedIndicesIndices resolved `shouldBe` []
 

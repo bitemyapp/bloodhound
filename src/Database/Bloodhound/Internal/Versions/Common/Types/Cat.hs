@@ -5817,13 +5817,18 @@ data CatRecoveryRow = CatRecoveryRow
     cryrFilesPercent :: Maybe Text,
     -- | @files_total@ — total files to recover.
     cryrFilesTotal :: Maybe Int64,
-    -- | @bytes@ — bytes to recover.
+    -- | @bytes@ — bytes to recover. Normalised to a raw byte count:
+    -- ES 7 emits a bare integer, ES 8/9 emit a humanised size
+    -- (@\"0b\"@, @\"5.3kb\"@) which is decoded via 'parseCatSize' and
+    -- 'catSizeInBytes'.
     cryrBytes :: Maybe Int64,
-    -- | @bytes_recovered@ — bytes recovered so far.
+    -- | @bytes_recovered@ — bytes recovered so far. Normalised to raw
+    -- bytes (see 'cryrBytes').
     cryrBytesRecovered :: Maybe Int64,
     -- | @bytes_percent@ — percentage of bytes recovered.
     cryrBytesPercent :: Maybe Text,
-    -- | @bytes_total@ — total bytes to recover.
+    -- | @bytes_total@ — total bytes to recover. Normalised to raw
+    -- bytes (see 'cryrBytes').
     cryrBytesTotal :: Maybe Int64,
     -- | @translog_ops@ — translog operations to recover.
     cryrTranslogOps :: Maybe Int64,
@@ -5940,10 +5945,10 @@ instance FromJSON CatRecoveryRow where
       <*> (o .:? "files_recovered" >>= traverse parseInt64)
       <*> o .:? "files_percent"
       <*> (o .:? "files_total" >>= traverse parseInt64)
-      <*> (o .:? "bytes" >>= traverse parseInt64)
-      <*> (o .:? "bytes_recovered" >>= traverse parseInt64)
+      <*> (o .:? "bytes" >>= traverse parseByteSize)
+      <*> (o .:? "bytes_recovered" >>= traverse parseByteSize)
       <*> o .:? "bytes_percent"
-      <*> (o .:? "bytes_total" >>= traverse parseInt64)
+      <*> (o .:? "bytes_total" >>= traverse parseByteSize)
       <*> (o .:? "translog_ops" >>= traverse parseInt64)
       <*> (o .:? "translog_ops_recovered" >>= traverse parseInt64)
       <*> o .:? "translog_ops_percent"
@@ -5951,3 +5956,12 @@ instance FromJSON CatRecoveryRow where
     where
       parseWord32 = parseAsString "Word32" parseReadText
       parseInt64 = parseAsString "Int64" parseReadText
+      -- @bytes@/@bytes_recovered@/@bytes_total@ are byte sizes. ES 7
+      -- emits a bare integer (@"0"@), but ES 8/9 default to the
+      -- humanised form (@"0b"@, @"5.3kb"@). 'parseCatSize' plus
+      -- 'catSizeInBytes' tolerates both and normalises to a raw byte
+      -- count, matching the 'Maybe Int64' field type.
+      parseByteSize = parseAsString "byte-size" $ \t -> do
+        pair <- parseCatSize t
+        let Bytes n = catSizeInBytes pair
+        pure (fromIntegral n)

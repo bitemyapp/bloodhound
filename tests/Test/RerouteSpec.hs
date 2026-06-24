@@ -226,4 +226,9 @@ spec = do
           let opts = defaultRerouteOptions {roDryRun = Just True}
           resp <- Client.rerouteClusterWith opts []
           liftIO $ rrAcknowledged resp `shouldBe` True
-          liftIO $ rrState resp `shouldSatisfy` isJust
+          -- ES 9 dropped the (very large) cluster @state@ from the
+          -- dry_run reroute response — only @acknowledged@ comes back.
+          -- ES 7/8 still include it, so the state assertion is gated
+          -- to majors below 9.
+          major <- liftIO fetchMajorVersion
+          liftIO $ when (major < 9) $ rrState resp `shouldSatisfy` isJust
