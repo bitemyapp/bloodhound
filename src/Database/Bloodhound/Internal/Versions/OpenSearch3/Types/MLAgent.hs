@@ -25,7 +25,6 @@ where
 import Data.Aeson.Key (Key)
 import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
-import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema
@@ -60,38 +59,57 @@ newtype AgentId = AgentId {unAgentId :: Text}
   deriving newtype (ToJSON, FromJSON)
 
 -- | The agent kind, as required by the @type@ field of
--- 'RegisterAgentRequest'. The six documented values are listed at
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>;
--- unknown values parse-fail so a future plugin release adding a seventh
--- surfaces as a deliberate error rather than a silent drop, matching the
--- 'ModelState' precedent.
+-- 'RegisterAgentRequest'. The spec-documented values
+-- (<https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>)
+-- are 'AgentTypeFlow', 'AgentTypeConversational',
+-- 'AgentTypeConversationalFlow' and 'AgentTypePlanExecuteAndReflect'.
+-- 'AgentTypeRouter', 'AgentTypeCoordinator', 'AgentTypeTemplate' and
+-- 'AgentTypeManual' cover the historically documented agent kinds that
+-- older OpenSearch 2.x releases accept. Any other value decodes to
+-- 'AgentTypeOther' rather than failing, so a future plugin release
+-- adding a new kind (or a cluster storing the legacy misspelling
+-- @\"conversation\"@) round-trips instead of throwing — matching the
+-- 'AgentTotalRelation' precedent.
 data AgentType
   = AgentTypeFlow
-  | AgentTypeConversation
+  | AgentTypeConversational
+  | AgentTypeConversationalFlow
+  | AgentTypePlanExecuteAndReflect
   | AgentTypeRouter
   | AgentTypeCoordinator
   | AgentTypeTemplate
   | AgentTypeManual
+  | AgentTypeOther Text
   deriving stock (Eq, Show)
 
+agentTypeText :: AgentType -> Text
+agentTypeText = \case
+  AgentTypeFlow -> "flow"
+  AgentTypeConversational -> "conversational"
+  AgentTypeConversationalFlow -> "conversational_flow"
+  AgentTypePlanExecuteAndReflect -> "plan_execute_and_reflect"
+  AgentTypeRouter -> "router"
+  AgentTypeCoordinator -> "coordinator"
+  AgentTypeTemplate -> "template"
+  AgentTypeManual -> "manual"
+  AgentTypeOther t -> t
+
 instance ToJSON AgentType where
-  toJSON = \case
-    AgentTypeFlow -> "flow"
-    AgentTypeConversation -> "conversation"
-    AgentTypeRouter -> "router"
-    AgentTypeCoordinator -> "coordinator"
-    AgentTypeTemplate -> "template"
-    AgentTypeManual -> "manual"
+  toJSON = toJSON . agentTypeText
 
 instance FromJSON AgentType where
-  parseJSON = withText "AgentType" $ \case
-    "flow" -> pure AgentTypeFlow
-    "conversation" -> pure AgentTypeConversation
-    "router" -> pure AgentTypeRouter
-    "coordinator" -> pure AgentTypeCoordinator
-    "template" -> pure AgentTypeTemplate
-    "manual" -> pure AgentTypeManual
-    other -> fail ("Unknown AgentType: " <> T.unpack other)
+  parseJSON = withText "AgentType" $ \t ->
+    pure $
+      case t of
+        "flow" -> AgentTypeFlow
+        "conversational" -> AgentTypeConversational
+        "conversational_flow" -> AgentTypeConversationalFlow
+        "plan_execute_and_reflect" -> AgentTypePlanExecuteAndReflect
+        "router" -> AgentTypeRouter
+        "coordinator" -> AgentTypeCoordinator
+        "template" -> AgentTypeTemplate
+        "manual" -> AgentTypeManual
+        other -> AgentTypeOther other
 
 -- | The @llm@ binding for a flow or conversation agent. @model_id@ must
 -- reference a deployed model (or a remote connector) registered via

@@ -596,7 +596,7 @@ spec = do
         minimalConversationJson =
           "{\
           \  \"name\": \"my-conversation-agent\",\
-          \  \"type\": \"conversation\",\
+          \  \"type\": \"conversational\",\
           \  \"llm\": { \"model_id\": \"gTLE_Eo=\" }\
           \}"
 
@@ -606,22 +606,35 @@ spec = do
     it "AgentId rejects a non-string JSON value" $
       (decode "42" :: Maybe OS3Types.AgentId) `shouldBe` Nothing
 
-    it "encodes the six documented agent types" $ do
+    it "encodes the spec-documented agent types" $ do
       encode OS3Types.AgentTypeFlow `shouldBe` "\"flow\""
-      encode OS3Types.AgentTypeConversation `shouldBe` "\"conversation\""
+      encode OS3Types.AgentTypeConversational `shouldBe` "\"conversational\""
+      encode OS3Types.AgentTypeConversationalFlow `shouldBe` "\"conversational_flow\""
+      encode OS3Types.AgentTypePlanExecuteAndReflect `shouldBe` "\"plan_execute_and_reflect\""
+    it "encodes the historically documented agent types" $ do
       encode OS3Types.AgentTypeRouter `shouldBe` "\"router\""
       encode OS3Types.AgentTypeCoordinator `shouldBe` "\"coordinator\""
       encode OS3Types.AgentTypeTemplate `shouldBe` "\"template\""
       encode OS3Types.AgentTypeManual `shouldBe` "\"manual\""
-    it "decodes the six documented agent types" $ do
+    it "decodes the spec-documented agent types" $ do
       decode "\"flow\"" `shouldBe` Just OS3Types.AgentTypeFlow
-      decode "\"conversation\"" `shouldBe` Just OS3Types.AgentTypeConversation
+      decode "\"conversational\"" `shouldBe` Just OS3Types.AgentTypeConversational
+      decode "\"conversational_flow\"" `shouldBe` Just OS3Types.AgentTypeConversationalFlow
+      decode "\"plan_execute_and_reflect\"" `shouldBe` Just OS3Types.AgentTypePlanExecuteAndReflect
+    it "decodes the historically documented agent types" $ do
       decode "\"router\"" `shouldBe` Just OS3Types.AgentTypeRouter
       decode "\"coordinator\"" `shouldBe` Just OS3Types.AgentTypeCoordinator
       decode "\"template\"" `shouldBe` Just OS3Types.AgentTypeTemplate
       decode "\"manual\"" `shouldBe` Just OS3Types.AgentTypeManual
-    it "rejects an unknown agent type" $
-      (decode "\"vibes\"" :: Maybe OS3Types.AgentType) `shouldBe` Nothing
+    it "decodes an unknown agent type into the Other escape hatch" $
+      (decode "\"vibes\"" :: Maybe OS3Types.AgentType)
+        `shouldBe` Just (OS3Types.AgentTypeOther "vibes")
+    it "decodes the legacy misspelled \"conversation\" into Other" $
+      (decode "\"conversation\"" :: Maybe OS3Types.AgentType)
+        `shouldBe` Just (OS3Types.AgentTypeOther "conversation")
+    it "round-trips the Other escape hatch" $ do
+      let other = OS3Types.AgentTypeOther "future_agent_kind"
+      decode (encode other) `shouldBe` Just other
 
     it "LlmConfig decodes a minimal binding (model_id only)" $
       decode "{\"model_id\": \"gTLE_Eo=\"}"
@@ -691,7 +704,7 @@ spec = do
         `shouldBe` Just
           OS3Types.RegisterAgentRequest
             { OS3Types.registerAgentName = "my-conversation-agent",
-              OS3Types.registerAgentType = OS3Types.AgentTypeConversation,
+              OS3Types.registerAgentType = OS3Types.AgentTypeConversational,
               OS3Types.registerAgentDescription = Nothing,
               OS3Types.registerAgentLlm =
                 Just
@@ -786,12 +799,12 @@ spec = do
         let conversationResp =
               "{\
               \  \"name\": \"my-conversation-agent\",\
-              \  \"type\": \"conversation\",\
+              \  \"type\": \"conversational\",\
               \  \"llm\": {\"model_id\": \"a1\"},\
               \  \"memory\": {\"type\": \"conversation\"}\
               \}"
             Just decoded = decode conversationResp :: Maybe OS3Types.AgentInfo
-        OS3Types.agentInfoType decoded `shouldBe` Just OS3Types.AgentTypeConversation
+        OS3Types.agentInfoType decoded `shouldBe` Just OS3Types.AgentTypeConversational
         (OS3Types.llmConfigModelId <$> OS3Types.agentInfoLlm decoded)
           `shouldBe` Just "a1"
 
@@ -934,7 +947,7 @@ spec = do
     let agentReq =
           OS3Types.RegisterAgentRequest
             { OS3Types.registerAgentName = "my-conversation-agent",
-              OS3Types.registerAgentType = OS3Types.AgentTypeConversation,
+              OS3Types.registerAgentType = OS3Types.AgentTypeConversational,
               OS3Types.registerAgentDescription = Nothing,
               OS3Types.registerAgentLlm =
                 Just
