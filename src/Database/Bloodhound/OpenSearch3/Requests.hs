@@ -2964,16 +2964,19 @@ getDetector detectorId =
     endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId]
 
 -- | 'previewDetector' calls the Anomaly Detection plugin Preview Detector
--- API (@POST /_plugins/_anomaly_detection/detectors/{detector_id}/_preview@).
--- Runs the detector's feature aggregations and RCF model over the
--- historical window bounded by 'previewRequestPeriodStart' /
+-- API (@POST /_plugins/_anomaly_detection/detectors/_preview@). Runs the
+-- detector's feature aggregations and RCF model over the historical
+-- window bounded by 'previewRequestPeriodStart' /
 -- 'previewRequestPeriodEnd' (epoch milliseconds) and returns the
 -- resulting anomaly grades alongside a snapshot of the detector. No
 -- state is persisted.
 --
--- The plugin requires both endpoints of the window; a missing field
--- surfaces as HTTP 400 with @Must set both period start and end date
--- with epoch of milliseconds@.
+-- The 'DetectorId' is sent in the request body (@detector_id@) rather
+-- than the URL path, matching the documented canonical @_plugins@ form;
+-- the path-param form is only documented under the legacy @_opendistro@
+-- prefix. The plugin requires both endpoints of the window; a missing
+-- field surfaces as HTTP 400 with @Must set both period start and end
+-- date with epoch of milliseconds@.
 --
 -- Surfaced as 'StatusDependant' so a 404 (unknown @detector_id@ or
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
@@ -2986,9 +2989,17 @@ previewDetector ::
   BHRequest StatusDependant (ParsedEsResponse PreviewResponse)
 previewDetector detectorId req =
   withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode req)
+    post @StatusDependant endpoint body
   where
-    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", unDetectorId detectorId, "_preview"]
+    endpoint =
+      mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "_preview"]
+    body =
+      encode $
+        object
+          [ "detector_id" .= unDetectorId detectorId,
+            "period_start" .= previewRequestPeriodStart req,
+            "period_end" .= previewRequestPeriodEnd req
+          ]
 
 -- | 'startDetector' starts an Anomaly Detection detector job via the
 -- documented Start Detector Job API

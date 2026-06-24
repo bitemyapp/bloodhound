@@ -463,13 +463,15 @@ instance ToJSON CreateDetectorResponse where
 type GetDetectorResponse = CreateDetectorResponse
 
 -- =========================================================================
--- Preview endpoint: POST /_plugins/_anomaly_detection/detectors/{id}/_preview
+-- Preview endpoint: POST /_plugins/_anomaly_detection/detectors/_preview
 -- =========================================================================
 
--- | Request body for @POST /_plugins/_anomaly_detection/detectors/{id}/_preview@.
--- The two fields @period_start@ and @period_end@ are epoch-ms
--- timestamps bracketing the historical window the plugin should
--- re-analyze. The plugin requires both (a missing value yields HTTP 400
+-- | Period window for the Preview Detector API body
+-- (@POST /_plugins/_anomaly_detection/detectors/_preview@). The two
+-- fields @period_start@ and @period_end@ are epoch-ms timestamps
+-- bracketing the historical window the plugin should re-analyze. The
+-- sibling @detector_id@ is injected by 'previewDetector' (not carried by
+-- this type). The plugin requires both (a missing value yields HTTP 400
 -- with @Must set both period start and end date with epoch of
 -- milliseconds@).
 -- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
