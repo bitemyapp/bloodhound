@@ -756,7 +756,7 @@ instance ToJSON ISMRolloverConfig where
 -- @1h@, only meaningful when @wait_for_completion@ is @false@) is a duration
 -- string (e.g. @"1h"@), hence 'Text'. All three are 'Maybe' so minimal
 -- payloads round-trip byte-stable.
--- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/policies/#force-merge>
+-- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#force_merge>
 data ISMForceMergeConfig = ISMForceMergeConfig
   { ismForceMergeConfigMaxNumSegments :: Maybe Int,
     ismForceMergeConfigWaitForCompletion :: Maybe Bool,
