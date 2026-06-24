@@ -1231,6 +1231,342 @@ spec = describe "Alerting monitor CRUD API" $ do
         `shouldBe` sortOn fst (getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getAlertsWith o3)))
 
   -- =========================================================== --
+  -- New endpoint shape: getDestination, search endpoints,        --
+  -- comments CRUD (bloodhound-ee2).                              --
+  -- =========================================================== --
+  describe "getDestination endpoint shape (OpenSearch 3)" $ do
+    it "getDestination GETs /_plugins/_alerting/destinations/{id} with no body" $ do
+      let req = OS3Requests.getDestination (OS3A.DestinationId "my-dest")
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "my-dest"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "getDestination keeps the id as a single opaque path segment" $ do
+      let req = OS3Requests.getDestination (OS3A.DestinationId "dest_42")
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "dest_42"]
+
+  describe "searchEmailAccounts endpoint shape (OpenSearch 3)" $ do
+    it "searchEmailAccounts POSTs to .../email_accounts/_search with a body" $ do
+      let req = OS3Requests.searchEmailAccounts Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_accounts", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "searchEmailAccounts with Nothing emits an empty-body {} JSON" $ do
+      let req = OS3Requests.searchEmailAccounts Nothing
+      let body = fromJust (bhRequestBody req)
+      decode body `shouldBe` Just (Object mempty)
+
+    it "searchEmailAccounts with Just encodes the query DSL" $ do
+      let q =
+            OS3A.EmailAccountSearchQuery
+              { OS3A.emailAccountSearchQueryFrom = Just 0,
+                OS3A.emailAccountSearchQuerySize = Just 10,
+                OS3A.emailAccountSearchQuerySort = Nothing,
+                OS3A.emailAccountSearchQueryQuery = Nothing
+              }
+      let req = OS3Requests.searchEmailAccounts (Just q)
+      let body = fromJust (bhRequestBody req)
+      decode body `shouldBe` Just (object ["from" .= (0 :: Int), "size" .= (10 :: Int)])
+
+  describe "searchEmailGroups endpoint shape (OpenSearch 3)" $ do
+    it "searchEmailGroups POSTs to .../email_groups/_search with a body" $ do
+      let req = OS3Requests.searchEmailGroups Nothing
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "destinations", "email_groups", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isJust
+
+  describe "searchFindings endpoint shape (OpenSearch 3)" $ do
+    it "searchFindings GETs /_plugins/_alerting/findings/_search with no body" $ do
+      let req = OS3Requests.searchFindings Nothing
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "findings", "_search"]
+      bhRequestBody req `shouldBe` Nothing
+
+    it "searchFindings with default options emits no query params" $ do
+      let req = OS3Requests.searchFindings Nothing
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "searchFindings with options forwards them as query params" $ do
+      let opts =
+            OS3A.defaultFindingsSearchOptions
+              { OS3A.findingsSearchOptionsFindingId = Just "finding-1",
+                OS3A.findingsSearchOptionsSize = Just 20
+              }
+      let req = OS3Requests.searchFindings (Just opts)
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldSatisfy` any (\(k, v) -> k == "findingId" && v == Just "finding-1")
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldSatisfy` any (\(k, v) -> k == "size" && v == Just "20")
+
+  describe "createComment endpoint shape (OpenSearch 3)" $ do
+    it "createComment POSTs to /_plugins/_alerting/comments/{alertId} with a body" $ do
+      let req = OS3Requests.createComment "alert-1" (OS3A.CreateCommentRequest "hello")
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "comments", "alert-1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let body = fromJust (bhRequestBody req)
+      decode body `shouldBe` Just (object ["content" .= ("hello" :: Text)])
+
+  describe "updateComment endpoint shape (OpenSearch 3)" $ do
+    it "updateComment PUTs to /_plugins/_alerting/comments/{commentId} with a body" $ do
+      let req = OS3Requests.updateComment (OS3A.CommentId "c-1") (OS3A.UpdateCommentRequest "updated")
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "comments", "c-1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      let body = fromJust (bhRequestBody req)
+      decode body `shouldBe` Just (object ["content" .= ("updated" :: Text)])
+
+  describe "searchComments endpoint shape (OpenSearch 3)" $ do
+    it "searchComments GETs /_plugins/_alerting/comments/_search with a body" $ do
+      let req = OS3Requests.searchComments Nothing
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "comments", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldSatisfy` isJust
+
+    it "searchComments with Nothing emits an empty-body {} JSON" $ do
+      let req = OS3Requests.searchComments Nothing
+      let body = fromJust (bhRequestBody req)
+      decode body `shouldBe` Just (Object mempty)
+
+  describe "deleteComment endpoint shape (OpenSearch 3)" $ do
+    it "deleteComment DELETEs /_plugins/_alerting/comments/{commentId} with no body" $ do
+      let req = OS3Requests.deleteComment (OS3A.CommentId "c-1")
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_alerting", "comments", "c-1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+  -- =========================================================== --
+  -- Cross-backend parity for the new endpoints (ee2).            --
+  -- =========================================================== --
+  describe "cross-backend parity (new endpoints)" $ do
+    let did1 = OS1A.DestinationId "shared-dest"
+        did2 = OS2A.DestinationId "shared-dest"
+        did3 = OS3A.DestinationId "shared-dest"
+        cid1 = OS1A.CommentId "shared-comment"
+        cid2 = OS2A.CommentId "shared-comment"
+        cid3 = OS3A.CommentId "shared-comment"
+
+    it "getDestination: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.getDestination did1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getDestination did2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getDestination did2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getDestination did3))
+      bhRequestMethod (OS1Requests.getDestination did1)
+        `shouldBe` bhRequestMethod (OS3Requests.getDestination did3)
+
+    it "searchEmailAccounts: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchEmailAccounts Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchEmailAccounts Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchEmailAccounts Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchEmailAccounts Nothing))
+      bhRequestMethod (OS1Requests.searchEmailAccounts Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.searchEmailAccounts Nothing)
+
+    it "searchEmailGroups: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchEmailGroups Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchEmailGroups Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchEmailGroups Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchEmailGroups Nothing))
+      bhRequestMethod (OS1Requests.searchEmailGroups Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.searchEmailGroups Nothing)
+
+    it "searchFindings: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchFindings Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchFindings Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchFindings Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchFindings Nothing))
+      bhRequestMethod (OS1Requests.searchFindings Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.searchFindings Nothing)
+
+    it "createComment: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.createComment "x" (OS1A.CreateCommentRequest "c")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createComment "x" (OS2A.CreateCommentRequest "c")))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.createComment "x" (OS2A.CreateCommentRequest "c")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createComment "x" (OS3A.CreateCommentRequest "c")))
+      bhRequestMethod (OS1Requests.createComment "x" (OS1A.CreateCommentRequest "c"))
+        `shouldBe` bhRequestMethod (OS3Requests.createComment "x" (OS3A.CreateCommentRequest "c"))
+
+    it "updateComment: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateComment cid1 (OS1A.UpdateCommentRequest "c")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateComment cid2 (OS2A.UpdateCommentRequest "c")))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.updateComment cid2 (OS2A.UpdateCommentRequest "c")))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateComment cid3 (OS3A.UpdateCommentRequest "c")))
+      bhRequestMethod (OS1Requests.updateComment cid1 (OS1A.UpdateCommentRequest "c"))
+        `shouldBe` bhRequestMethod (OS3Requests.updateComment cid3 (OS3A.UpdateCommentRequest "c"))
+
+    it "searchComments: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchComments Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchComments Nothing))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchComments Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchComments Nothing))
+      bhRequestMethod (OS1Requests.searchComments Nothing)
+        `shouldBe` bhRequestMethod (OS3Requests.searchComments Nothing)
+
+    it "deleteComment: OS1, OS2, OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteComment cid1))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteComment cid2))
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteComment cid2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteComment cid3))
+      bhRequestMethod (OS1Requests.deleteComment cid1)
+        `shouldBe` bhRequestMethod (OS3Requests.deleteComment cid3)
+
+  -- =========================================================== --
+  -- Decoder tests for the new types (ee2).                       --
+  -- =========================================================== --
+  describe "SearchEmailAccountsResponse decoding" $ do
+    it "decodes a documented search response fixture" $ do
+      let wire =
+            LBS.pack
+              "{\"took\":5,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\".opendistro-alerting-config\",\"_id\":\"email_account_1\",\"_version\":1,\"_seq_no\":0,\"_primary_term\":1,\"_score\":1.0,\"_source\":{\"name\":\"example_account\",\"email\":\"example@email.com\",\"host\":\"smtp.email.com\",\"port\":465,\"method\":\"ssl\"}}]}}"
+      let decoded = decode wire :: Maybe OS3A.SearchEmailAccountsResponse
+      decoded `shouldSatisfy` isJust
+      let resp = fromJust decoded
+      OS3A.searchEmailAccountsResponseTook resp `shouldBe` 5
+      OS3A.searchEmailAccountsResponseTotal resp
+        `shouldBe` OS3A.MonitorsTotal {OS3A.monitorsTotalValue = 1, OS3A.monitorsTotalRelation = OS3A.MonitorsTotalRelationEq}
+      length (OS3A.searchEmailAccountsResponseHits resp) `shouldBe` 1
+      let hit = head (OS3A.searchEmailAccountsResponseHits resp)
+      OS3A.emailAccountSearchHitId hit `shouldBe` "email_account_1"
+      OS3A.emailAccountName (OS3A.emailAccountSearchHitSource hit) `shouldBe` "example_account"
+
+  describe "SearchEmailGroupsResponse decoding" $ do
+    it "decodes a documented search response fixture" $ do
+      let wire =
+            LBS.pack
+              "{\"took\":3,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\".opendistro-alerting-config\",\"_id\":\"email_group_1\",\"_score\":1.0,\"_source\":{\"name\":\"example_email_group\",\"emails\":[{\"email\":\"example@email.com\"}]}}]}}"
+      let decoded = decode wire :: Maybe OS3A.SearchEmailGroupsResponse
+      decoded `shouldSatisfy` isJust
+      let resp = fromJust decoded
+      OS3A.searchEmailGroupsResponseTook resp `shouldBe` 3
+      length (OS3A.searchEmailGroupsResponseHits resp) `shouldBe` 1
+      let hit = head (OS3A.searchEmailGroupsResponseHits resp)
+      OS3A.emailGroupSearchHitId hit `shouldBe` "email_group_1"
+      OS3A.emailGroupName (OS3A.emailGroupSearchHitSource hit) `shouldBe` "example_email_group"
+
+  describe "SearchFindingsResponse decoding" $ do
+    it "decodes a response with total_findings and opaque findings list" $ do
+      let wire =
+            LBS.pack
+              "{\"total_findings\":2,\"findings\":[{\"id\":\"f-1\",\"related_doc_ids\":[\"doc-1\"]},{\"id\":\"f-2\",\"related_doc_ids\":[\"doc-2\"]}]}"
+      let decoded = decode wire :: Maybe OS3A.SearchFindingsResponse
+      decoded `shouldSatisfy` isJust
+      let resp = fromJust decoded
+      OS3A.searchFindingsResponseTotalFindings resp `shouldBe` 2
+
+    it "decodes a response with missing total_findings (defaults to 0)" $ do
+      let wire = LBS.pack "{\"findings\":[]}"
+      let decoded = decode wire :: Maybe OS3A.SearchFindingsResponse
+      decoded `shouldSatisfy` isJust
+      OS3A.searchFindingsResponseTotalFindings (fromJust decoded) `shouldBe` 0
+
+  describe "Comment decoding" $ do
+    it "decodes a full comment fixture" $ do
+      let wire =
+            LBS.pack
+              "{\"entity_id\":\"alert-1\",\"entity_type\":\"alert\",\"content\":\"This is a comment\",\"created_time\":1603943261722,\"last_updated_time\":1603943261723,\"user\":\"admin\"}"
+      let decoded = decode wire :: Maybe OS3A.Comment
+      decoded `shouldSatisfy` isJust
+      let c = fromJust decoded
+      OS3A.commentEntityId c `shouldBe` "alert-1"
+      OS3A.commentEntityType c `shouldBe` "alert"
+      OS3A.commentContent c `shouldBe` "This is a comment"
+      OS3A.commentCreatedTime c `shouldBe` Just 1603943261722
+      OS3A.commentLastUpdatedTime c `shouldBe` Just 1603943261723
+      OS3A.commentUser c `shouldBe` Just "admin"
+
+    it "round-trips through encode/decode losslessly on typed fields" $ do
+      let c =
+            OS3A.Comment
+              { OS3A.commentEntityId = "alert-1",
+                OS3A.commentEntityType = "alert",
+                OS3A.commentContent = "hello",
+                OS3A.commentCreatedTime = Just 100,
+                OS3A.commentLastUpdatedTime = Nothing,
+                OS3A.commentUser = Nothing,
+                OS3A.commentOther = Null
+              }
+      let encoded = encode c
+      let decoded = decode encoded :: Maybe OS3A.Comment
+      decoded `shouldSatisfy` isJust
+      OS3A.commentContent (fromJust decoded) `shouldBe` "hello"
+      OS3A.commentEntityId (fromJust decoded) `shouldBe` "alert-1"
+
+  describe "CommentResponse decoding" $ do
+    it "decodes a create-comment response fixture" $ do
+      let wire =
+            LBS.pack
+              "{\"_id\":\"comment-1\",\"_seq_no\":0,\"_primary_term\":1,\"comment\":{\"entity_id\":\"alert-1\",\"entity_type\":\"alert\",\"content\":\"This is a comment\"}}"
+      let decoded = decode wire :: Maybe OS3A.CommentResponse
+      decoded `shouldSatisfy` isJust
+      let resp = fromJust decoded
+      OS3A.commentResponseId resp `shouldBe` "comment-1"
+      OS3A.commentResponseSeqNo resp `shouldBe` 0
+      OS3A.commentResponsePrimaryTerm resp `shouldBe` 1
+      OS3A.commentContent (OS3A.commentResponseComment resp) `shouldBe` "This is a comment"
+
+  describe "DeleteCommentResponse decoding" $ do
+    it "decodes the bare {_id: ...} fixture" $ do
+      let wire = LBS.pack "{\"_id\":\"comment-1\"}"
+      let decoded = decode wire :: Maybe OS3A.DeleteCommentResponse
+      decoded `shouldSatisfy` isJust
+      OS3A.deleteCommentResponseId (fromJust decoded) `shouldBe` "comment-1"
+
+  describe "SearchCommentsResponse decoding" $ do
+    it "decodes a response with a comment hit" $ do
+      let wire =
+            LBS.pack
+              "{\"took\":2,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\".opensearch-alerting-comments-history-2024\",\"_id\":\"comment-1\",\"_score\":1.0,\"_source\":{\"entity_id\":\"alert-1\",\"entity_type\":\"alert\",\"content\":\"A comment\",\"created_time\":1603943261722,\"last_updated_time\":1603943261723,\"user\":\"admin\"}}]}}"
+      let decoded = decode wire :: Maybe OS3A.SearchCommentsResponse
+      decoded `shouldSatisfy` isJust
+      let resp = fromJust decoded
+      OS3A.searchCommentsResponseTook resp `shouldBe` 2
+      length (OS3A.searchCommentsResponseHits resp) `shouldBe` 1
+      let hit = head (OS3A.searchCommentsResponseHits resp)
+      OS3A.commentSearchHitId hit `shouldBe` "comment-1"
+      OS3A.commentContent (OS3A.commentSearchHitSource hit) `shouldBe` "A comment"
+
+  describe "CreateCommentRequest encoding" $
+    it "encodes content as {\"content\": \"...\"}" $ do
+      let req = OS3A.CreateCommentRequest "my comment"
+      encode req `shouldBe` LBS.pack "{\"content\":\"my comment\"}"
+
+  describe "UpdateCommentRequest encoding" $
+    it "encodes content as {\"content\": \"...\"}" $ do
+      let req = OS3A.UpdateCommentRequest "updated text"
+      encode req `shouldBe` LBS.pack "{\"content\":\"updated text\"}"
+
+  describe "FindingsSearchOptions query params" $ do
+    it "defaultFindingsSearchOptions renders no params" $ do
+      OS3A.findingsSearchOptionsParams OS3A.defaultFindingsSearchOptions `shouldBe` []
+
+    it "renders findingId, size, sortOrder as query params" $ do
+      let opts =
+            OS3A.defaultFindingsSearchOptions
+              { OS3A.findingsSearchOptionsFindingId = Just "f-1",
+                OS3A.findingsSearchOptionsSize = Just 50,
+                OS3A.findingsSearchOptionsSortOrder = Just OS3A.DestinationSortOrderDesc
+              }
+      let params = OS3A.findingsSearchOptionsParams opts
+      lookup "findingId" params `shouldBe` Just (Just "f-1")
+      lookup "size" params `shouldBe` Just (Just "50")
+      lookup "sortOrder" params `shouldBe` Just (Just "desc")
+
+  -- =========================================================== --
   -- Live round-trip: gated on OpenSearch backends only.          --
   -- SKIPPED with pendingWith because the CI docker-compose runs  --
   -- Elasticsearch clusters only; the Alerting plugin is          --

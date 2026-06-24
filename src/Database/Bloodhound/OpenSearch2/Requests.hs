@@ -103,6 +103,14 @@ module Database.Bloodhound.OpenSearch2.Requests
     updateEmailGroup,
     updateEmailGroupWith,
     deleteEmailGroup,
+    getDestination,
+    searchEmailAccounts,
+    searchEmailGroups,
+    searchFindings,
+    createComment,
+    updateComment,
+    searchComments,
+    deleteComment,
     createDetector,
     getDetector,
     previewDetector,
@@ -2189,6 +2197,179 @@ deleteEmailGroup ::
   BHRequest StatusDependant DeleteEmailGroupResponse
 deleteEmailGroup (EmailGroupId gid) =
   delete (mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", gid])
+
+-- | 'getDestination' fetches a single destination by id via
+-- @GET /_plugins/_alerting/destinations/{id}@. The endpoint returns the
+-- same envelope as 'getDestinationsWith'
+-- (@{totalDestinations, destinations}@), so the response is decoded as
+-- 'GetDestinationsResponse'.  When the id exists the @destinations@
+-- list contains exactly one element.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing destination id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- Note: the list-envelope response shape is inferred from the docs and
+-- has not been verified against a live cluster. If the server actually
+-- returns a single-object response, this will need to be retyped.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destination>.
+getDestination ::
+  DestinationId ->
+  BHRequest StatusDependant GetDestinationsResponse
+getDestination (DestinationId did) =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", did]
+
+-- | 'searchEmailAccounts' searches the email account store via
+-- @POST /_plugins/_alerting/destinations/email_accounts/_search@. Pass
+-- 'Nothing' for the plain empty-body @{}@ POST that returns the first
+-- page of all email accounts; pass @'Just' query@ to paginate
+-- (@from@\/@size@), sort, or filter using the standard OpenSearch query
+-- DSL carried opaquely in 'emailAccountSearchQueryQuery'.
+--
+-- Returns the full search envelope 'SearchEmailAccountsResponse' so
+-- callers can drive pagination and inspect @_shards@ health.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-email-account>.
+searchEmailAccounts ::
+  Maybe EmailAccountSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SearchEmailAccountsResponse)
+searchEmailAccounts mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", "email_accounts", "_search"]
+    body = encode (maybe defaultEmailAccountSearchQuery id mQuery)
+
+-- | 'searchEmailGroups' searches the email group store via
+-- @POST /_plugins/_alerting/destinations/email_groups/_search@. Mirrors
+-- 'searchEmailAccounts'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-email-group>.
+searchEmailGroups ::
+  Maybe EmailGroupSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SearchEmailGroupsResponse)
+searchEmailGroups mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", "_search"]
+    body = encode (maybe defaultEmailGroupSearchQuery id mQuery)
+
+-- | 'searchFindings' searches the document-level monitor findings index
+-- via @GET /_plugins/_alerting/findings/_search@. Unlike the other
+-- alerting search endpoints, this is a GET with query-string parameters
+-- only (no body). Pass 'Nothing' for the plain no-arg GET that returns
+-- all findings; pass @'Just' opts@ to filter by @findingId@, sort via
+-- @sortString@ \/ @sortOrder@, paginate via @size@ \/ @startIndex@, or
+-- filter by @searchString@.
+--
+-- Returns 'SearchFindingsResponse' (typed @total_findings@ count +
+-- opaque findings payload).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-the-findings-index>.
+searchFindings ::
+  Maybe FindingsSearchOptions ->
+  BHRequest StatusDependant (ParsedEsResponse SearchFindingsResponse)
+searchFindings mOpts =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_alerting", "findings", "_search"]
+        `withQueries` findingsSearchOptionsParams opts
+    opts = maybe defaultFindingsSearchOptions id mOpts
+
+-- | 'createComment' adds a comment to a specific alert via
+-- @POST /_plugins/_alerting/comments/{alert-id}@. The request body is
+-- the encoded 'CreateCommentRequest' (@{"content":"..."}@); the response
+-- is the 'CommentResponse' wrapper carrying the server-assigned @_id@,
+-- @_seq_no@, @_primary_term@, and the persisted 'Comment'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid alert id, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-comment>.
+createComment ::
+  Text ->
+  CreateCommentRequest ->
+  BHRequest StatusDependant CommentResponse
+createComment alertId req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", alertId]
+
+-- | 'updateComment' modifies a previously created comment via
+-- @PUT /_plugins/_alerting/comments/{comment-id}@. The request body is
+-- the encoded 'UpdateCommentRequest' (@{"content":"..."}@); the response
+-- is the same 'CommentResponse' wrapper (with incremented @_seq_no@ and
+-- updated @last_updated_time@).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing comment id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-comment>.
+updateComment ::
+  CommentId ->
+  UpdateCommentRequest ->
+  BHRequest StatusDependant CommentResponse
+updateComment (CommentId cid) req =
+  put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", cid]
+
+-- | 'searchComments' queries and retrieves existing comments via
+-- @GET /_plugins/_alerting/comments/_search@ (a GET-with-body endpoint).
+-- Pass 'Nothing' for the plain empty-body @{}@ request that returns all
+-- comments; pass @'Just' query@ to filter using the standard OpenSearch
+-- query DSL.
+--
+-- Returns the full search envelope 'SearchCommentsResponse'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-comment>.
+searchComments ::
+  Maybe CommentSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SearchCommentsResponse)
+searchComments mQuery =
+  withBHResponseParsedEsResponse $
+    getWithBody @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", "_search"]
+    body = encode (maybe defaultCommentSearchQuery id mQuery)
+
+-- | 'deleteComment' removes a specific comment via
+-- @DELETE /_plugins/_alerting/comments/{comment-id}@. Returns the
+-- minimal 'DeleteCommentResponse' (@{"_id":"..."}@).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing comment id
+-- decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-comment>.
+deleteComment ::
+  CommentId ->
+  BHRequest StatusDependant DeleteCommentResponse
+deleteComment (CommentId cid) =
+  delete (mkEndpoint ["_plugins", "_alerting", "comments", cid])
 
 -- =========================================================================
 -- Anomaly Detection plugin

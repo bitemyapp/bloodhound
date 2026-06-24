@@ -91,6 +91,14 @@ module Database.Bloodhound.OpenSearch1.Client
     updateEmailGroup,
     updateEmailGroupWith,
     deleteEmailGroup,
+    getDestination,
+    searchEmailAccounts,
+    searchEmailGroups,
+    searchFindings,
+    createComment,
+    updateComment,
+    searchComments,
+    deleteComment,
     createDetector,
     getDetector,
     previewDetector,
@@ -976,6 +984,80 @@ deleteEmailGroup ::
   m DeleteEmailGroupResponse
 deleteEmailGroup emailGroupId =
   performBHRequest $ Requests.deleteEmailGroup emailGroupId
+
+-- | 'getDestination' fetches a single destination by id. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.getDestination'.
+getDestination ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DestinationId ->
+  m GetDestinationsResponse
+getDestination destId =
+  performBHRequest $ Requests.getDestination destId
+
+-- | 'searchEmailAccounts' searches the email account store. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.searchEmailAccounts'.
+searchEmailAccounts ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe EmailAccountSearchQuery ->
+  m (ParsedEsResponse SearchEmailAccountsResponse)
+searchEmailAccounts mQuery =
+  performBHRequest $ Requests.searchEmailAccounts mQuery
+
+-- | 'searchEmailGroups' searches the email group store. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.searchEmailGroups'.
+searchEmailGroups ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe EmailGroupSearchQuery ->
+  m (ParsedEsResponse SearchEmailGroupsResponse)
+searchEmailGroups mQuery =
+  performBHRequest $ Requests.searchEmailGroups mQuery
+
+-- | 'searchFindings' searches the findings index. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.searchFindings'.
+searchFindings ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe FindingsSearchOptions ->
+  m (ParsedEsResponse SearchFindingsResponse)
+searchFindings mOpts =
+  performBHRequest $ Requests.searchFindings mOpts
+
+-- | 'createComment' adds a comment to an alert. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.createComment'.
+createComment ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  CreateCommentRequest ->
+  m CommentResponse
+createComment alertId req =
+  performBHRequest $ Requests.createComment alertId req
+
+-- | 'updateComment' modifies a comment. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.updateComment'.
+updateComment ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  CommentId ->
+  UpdateCommentRequest ->
+  m CommentResponse
+updateComment commentId req =
+  performBHRequest $ Requests.updateComment commentId req
+
+-- | 'searchComments' searches comments. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.searchComments'.
+searchComments ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Maybe CommentSearchQuery ->
+  m (ParsedEsResponse SearchCommentsResponse)
+searchComments mQuery =
+  performBHRequest $ Requests.searchComments mQuery
+
+-- | 'deleteComment' removes a comment. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.deleteComment'.
+deleteComment ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  CommentId ->
+  m DeleteCommentResponse
+deleteComment commentId =
+  performBHRequest $ Requests.deleteComment commentId
 
 -- =========================================================================
 -- Anomaly Detection plugin

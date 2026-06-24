@@ -96,6 +96,36 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
     EmailGroupResponse (..),
     DeleteEmailGroupResponse (..),
 
+    -- * Email account search (POST /_plugins/_alerting/destinations/email_accounts/_search)
+    EmailAccountSearchQuery (..),
+    defaultEmailAccountSearchQuery,
+    EmailAccountSearchHit (..),
+    SearchEmailAccountsResponse (..),
+
+    -- * Email group search (POST /_plugins/_alerting/destinations/email_groups/_search)
+    EmailGroupSearchQuery (..),
+    defaultEmailGroupSearchQuery,
+    EmailGroupSearchHit (..),
+    SearchEmailGroupsResponse (..),
+
+    -- * Findings search (GET /_plugins/_alerting/findings/_search)
+    FindingsSearchOptions (..),
+    defaultFindingsSearchOptions,
+    findingsSearchOptionsParams,
+    SearchFindingsResponse (..),
+
+    -- * Comments API (POST/PUT/GET/DELETE /_plugins/_alerting/comments[/{id}])
+    CommentId (..),
+    Comment (..),
+    CreateCommentRequest (..),
+    UpdateCommentRequest (..),
+    CommentResponse (..),
+    CommentSearchQuery (..),
+    defaultCommentSearchQuery,
+    CommentSearchHit (..),
+    SearchCommentsResponse (..),
+    DeleteCommentResponse (..),
+
     -- * Internal helpers (re-exported for the test suite)
     alertingTriggerWrapperKeys,
   )
@@ -1883,6 +1913,571 @@ instance ToJSON DeleteEmailGroupResponse where
         "_seq_no" .= deleteEmailGroupResponseSeqNo,
         "_primary_term" .= deleteEmailGroupResponsePrimaryTerm
       ]
+
+-- =========================================================================
+-- Email account search: POST /_plugins/_alerting/destinations/email_accounts/_search
+-- =========================================================================
+--
+-- The email account search endpoint exposes the email-account store as a
+-- standard OpenSearch index, so the search body takes the standard query
+-- DSL plus @from@ \/ @size@ \/ @sort@ and returns the standard search
+-- envelope. Each hit's @_source@ is a bare 'EmailAccount' (the indexed
+-- document source). Mirrors the 'MonitorsSearchQuery' /
+-- 'SearchMonitorsResponse' pattern but with 'EmailAccount' sources.
+
+-- | Optional query body for 'searchEmailAccounts'. The @from@ \/ @size@
+-- pair is the standard OpenSearch pagination cursor; @sort@ is an opaque
+-- 'Value' (the docs show @{"field.keyword": "desc"}@); @query@ is the
+-- standard OpenSearch query DSL. Pass 'Nothing' to 'searchEmailAccounts'
+-- (or 'defaultEmailAccountSearchQuery' to the body renderer) for the plain
+-- empty-body @{}@ POST that returns the first page of all email accounts.
+data EmailAccountSearchQuery = EmailAccountSearchQuery
+  { emailAccountSearchQueryFrom :: Maybe Int,
+    emailAccountSearchQuerySize :: Maybe Int,
+    emailAccountSearchQuerySort :: Maybe Value,
+    emailAccountSearchQueryQuery :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty query: renders to @{}@ on the wire.
+defaultEmailAccountSearchQuery :: EmailAccountSearchQuery
+defaultEmailAccountSearchQuery = EmailAccountSearchQuery Nothing Nothing Nothing Nothing
+
+instance ToJSON EmailAccountSearchQuery where
+  toJSON EmailAccountSearchQuery {..} =
+    omitNulls
+      [ "from" .= emailAccountSearchQueryFrom,
+        "size" .= emailAccountSearchQuerySize,
+        "sort" .= emailAccountSearchQuerySort,
+        "query" .= emailAccountSearchQueryQuery
+      ]
+
+instance FromJSON EmailAccountSearchQuery where
+  parseJSON = withObject "EmailAccountSearchQuery" $ \o ->
+    EmailAccountSearchQuery
+      <$> o .:? "from"
+      <*> o .:? "size"
+      <*> o .:? "sort"
+      <*> o .:? "query"
+
+-- | A single hit in @hits.hits[]@ on an email account search response.
+-- The typed fields mirror the standard search-hit envelope; the @_source@
+-- is decoded as a bare 'EmailAccount'. The @sort@ field (present when a
+-- sort is supplied in the query) is preserved as an opaque 'Value' in
+-- 'emailAccountSearchHitSort' so callers can drive cursor-based
+-- pagination.
+data EmailAccountSearchHit = EmailAccountSearchHit
+  { emailAccountSearchHitIndex :: Maybe Text,
+    emailAccountSearchHitId :: Text,
+    emailAccountSearchHitVersion :: Maybe Int64,
+    emailAccountSearchHitSeqNo :: Maybe Int64,
+    emailAccountSearchHitPrimaryTerm :: Maybe Int64,
+    emailAccountSearchHitScore :: Maybe Double,
+    emailAccountSearchHitSource :: EmailAccount,
+    emailAccountSearchHitSort :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailAccountSearchHit where
+  parseJSON = withObject "EmailAccountSearchHit" $ \o ->
+    EmailAccountSearchHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+      <*> o .:? "sort"
+
+instance ToJSON EmailAccountSearchHit where
+  toJSON EmailAccountSearchHit {..} =
+    omitNulls
+      [ "_index" .= emailAccountSearchHitIndex,
+        "_id" .= emailAccountSearchHitId,
+        "_version" .= emailAccountSearchHitVersion,
+        "_seq_no" .= emailAccountSearchHitSeqNo,
+        "_primary_term" .= emailAccountSearchHitPrimaryTerm,
+        "_score" .= emailAccountSearchHitScore,
+        "_source" .= emailAccountSearchHitSource,
+        "sort" .= emailAccountSearchHitSort
+      ]
+
+-- | Response envelope for 'searchEmailAccounts'. Reuses 'MonitorsTotal'
+-- and 'MonitorsTotalRelation' for the @hits.total@ sub-object and
+-- 'AlertingShards' for the @_shards@ sub-object (same wire shapes).
+data SearchEmailAccountsResponse = SearchEmailAccountsResponse
+  { searchEmailAccountsResponseTook :: Int64,
+    searchEmailAccountsResponseTimedOut :: Bool,
+    searchEmailAccountsResponseShards :: AlertingShards,
+    searchEmailAccountsResponseTotal :: MonitorsTotal,
+    searchEmailAccountsResponseMaxScore :: Maybe Double,
+    searchEmailAccountsResponseHits :: [EmailAccountSearchHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SearchEmailAccountsResponse where
+  parseJSON = withObject "SearchEmailAccountsResponse" $ \o -> do
+    hits <- o .: "hits"
+    SearchEmailAccountsResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON SearchEmailAccountsResponse where
+  toJSON SearchEmailAccountsResponse {..} =
+    object
+      [ "took" .= searchEmailAccountsResponseTook,
+        "timed_out" .= searchEmailAccountsResponseTimedOut,
+        "_shards" .= searchEmailAccountsResponseShards,
+        "hits"
+          .= object
+            [ "total" .= searchEmailAccountsResponseTotal,
+              "max_score" .= searchEmailAccountsResponseMaxScore,
+              "hits" .= searchEmailAccountsResponseHits
+            ]
+      ]
+
+-- =========================================================================
+-- Email group search: POST /_plugins/_alerting/destinations/email_groups/_search
+-- =========================================================================
+--
+-- Wire-identical in shape to the email account search; the @_source@ of
+-- each hit is a bare 'EmailGroup' instead.
+
+-- | Optional query body for 'searchEmailGroups'. Same shape as
+-- 'EmailAccountSearchQuery'. Pass 'Nothing' or
+-- 'defaultEmailGroupSearchQuery' for the plain empty-body @{}@ POST.
+data EmailGroupSearchQuery = EmailGroupSearchQuery
+  { emailGroupSearchQueryFrom :: Maybe Int,
+    emailGroupSearchQuerySize :: Maybe Int,
+    emailGroupSearchQuerySort :: Maybe Value,
+    emailGroupSearchQueryQuery :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty query: renders to @{}@ on the wire.
+defaultEmailGroupSearchQuery :: EmailGroupSearchQuery
+defaultEmailGroupSearchQuery = EmailGroupSearchQuery Nothing Nothing Nothing Nothing
+
+instance ToJSON EmailGroupSearchQuery where
+  toJSON EmailGroupSearchQuery {..} =
+    omitNulls
+      [ "from" .= emailGroupSearchQueryFrom,
+        "size" .= emailGroupSearchQuerySize,
+        "sort" .= emailGroupSearchQuerySort,
+        "query" .= emailGroupSearchQueryQuery
+      ]
+
+instance FromJSON EmailGroupSearchQuery where
+  parseJSON = withObject "EmailGroupSearchQuery" $ \o ->
+    EmailGroupSearchQuery
+      <$> o .:? "from"
+      <*> o .:? "size"
+      <*> o .:? "sort"
+      <*> o .:? "query"
+
+-- | A single hit in @hits.hits[]@ on an email group search response.
+-- Mirrors 'EmailAccountSearchHit' but with 'EmailGroup' source.
+data EmailGroupSearchHit = EmailGroupSearchHit
+  { emailGroupSearchHitIndex :: Maybe Text,
+    emailGroupSearchHitId :: Text,
+    emailGroupSearchHitVersion :: Maybe Int64,
+    emailGroupSearchHitSeqNo :: Maybe Int64,
+    emailGroupSearchHitPrimaryTerm :: Maybe Int64,
+    emailGroupSearchHitScore :: Maybe Double,
+    emailGroupSearchHitSource :: EmailGroup,
+    emailGroupSearchHitSort :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EmailGroupSearchHit where
+  parseJSON = withObject "EmailGroupSearchHit" $ \o ->
+    EmailGroupSearchHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+      <*> o .:? "sort"
+
+instance ToJSON EmailGroupSearchHit where
+  toJSON EmailGroupSearchHit {..} =
+    omitNulls
+      [ "_index" .= emailGroupSearchHitIndex,
+        "_id" .= emailGroupSearchHitId,
+        "_version" .= emailGroupSearchHitVersion,
+        "_seq_no" .= emailGroupSearchHitSeqNo,
+        "_primary_term" .= emailGroupSearchHitPrimaryTerm,
+        "_score" .= emailGroupSearchHitScore,
+        "_source" .= emailGroupSearchHitSource,
+        "sort" .= emailGroupSearchHitSort
+      ]
+
+-- | Response envelope for 'searchEmailGroups'. Reuses 'MonitorsTotal'
+-- and 'AlertingShards'.
+data SearchEmailGroupsResponse = SearchEmailGroupsResponse
+  { searchEmailGroupsResponseTook :: Int64,
+    searchEmailGroupsResponseTimedOut :: Bool,
+    searchEmailGroupsResponseShards :: AlertingShards,
+    searchEmailGroupsResponseTotal :: MonitorsTotal,
+    searchEmailGroupsResponseMaxScore :: Maybe Double,
+    searchEmailGroupsResponseHits :: [EmailGroupSearchHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SearchEmailGroupsResponse where
+  parseJSON = withObject "SearchEmailGroupsResponse" $ \o -> do
+    hits <- o .: "hits"
+    SearchEmailGroupsResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON SearchEmailGroupsResponse where
+  toJSON SearchEmailGroupsResponse {..} =
+    object
+      [ "took" .= searchEmailGroupsResponseTook,
+        "timed_out" .= searchEmailGroupsResponseTimedOut,
+        "_shards" .= searchEmailGroupsResponseShards,
+        "hits"
+          .= object
+            [ "total" .= searchEmailGroupsResponseTotal,
+              "max_score" .= searchEmailGroupsResponseMaxScore,
+              "hits" .= searchEmailGroupsResponseHits
+            ]
+      ]
+
+-- =========================================================================
+-- Findings search: GET /_plugins/_alerting/findings/_search
+-- =========================================================================
+--
+-- The findings search endpoint queries the
+-- @.opensearch-alerting-finding*@ index for document-level monitor
+-- findings. Unlike the monitor\/email-account\/email-group search
+-- endpoints (which take a POST body with the standard query DSL), the
+-- findings search is a GET with query-string parameters only. The
+-- response carries a @total_findings@ count and a list of finding
+-- objects. The OpenSearch docs
+-- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-the-findings-index>)
+-- document the query parameters but do not show a full finding response
+-- example, so the findings list is kept as an opaque aeson 'Value' to
+-- avoid guessing at an under-documented schema.
+
+-- | Query-string parameters accepted by
+-- @GET /_plugins/_alerting/findings/_search@. Every field is optional;
+-- 'defaultFindingsSearchOptions' produces an empty parameter list,
+-- reproducing the plain no-arg GET that returns all findings. The
+-- server-side defaults are: @sortString=id@, @sortOrder=asc@,
+-- @size=unlimited@, @startIndex=0@, @searchString=""@.
+data FindingsSearchOptions = FindingsSearchOptions
+  { findingsSearchOptionsFindingId :: Maybe Text,
+    findingsSearchOptionsSortString :: Maybe Text,
+    findingsSearchOptionsSortOrder :: Maybe DestinationSortOrder,
+    findingsSearchOptionsSize :: Maybe Natural,
+    findingsSearchOptionsStartIndex :: Maybe Natural,
+    findingsSearchOptionsSearchString :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record -- no query parameters.
+defaultFindingsSearchOptions :: FindingsSearchOptions
+defaultFindingsSearchOptions =
+  FindingsSearchOptions
+    { findingsSearchOptionsFindingId = Nothing,
+      findingsSearchOptionsSortString = Nothing,
+      findingsSearchOptionsSortOrder = Nothing,
+      findingsSearchOptionsSize = Nothing,
+      findingsSearchOptionsStartIndex = Nothing,
+      findingsSearchOptionsSearchString = Nothing
+    }
+
+-- | Render a 'FindingsSearchOptions' to the query-string pairs accepted
+-- by the findings search endpoint. Fields set to 'Nothing' are omitted.
+findingsSearchOptionsParams :: FindingsSearchOptions -> [(Text, Maybe Text)]
+findingsSearchOptionsParams FindingsSearchOptions {..} =
+  catMaybes
+    [ ("findingId",) . Just <$> findingsSearchOptionsFindingId,
+      ("sortString",) . Just <$> findingsSearchOptionsSortString,
+      ("sortOrder",) . Just . destinationSortOrderText <$> findingsSearchOptionsSortOrder,
+      ("size",) . Just . tshow <$> findingsSearchOptionsSize,
+      ("startIndex",) . Just . tshow <$> findingsSearchOptionsStartIndex,
+      ("searchString",) . Just <$> findingsSearchOptionsSearchString
+    ]
+
+-- | Response shape for
+-- @GET /_plugins/_alerting/findings/_search@. @totalFindings@ is the
+-- total hit count; @findings@ is the list of finding objects, kept as an
+-- opaque aeson 'Value' because the docs do not document the full finding
+-- schema. Mirrors the pragmatic-typing precedent (typed shell + opaque
+-- variable payload).
+data SearchFindingsResponse = SearchFindingsResponse
+  { searchFindingsResponseTotalFindings :: Int,
+    searchFindingsResponseFindings :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SearchFindingsResponse where
+  parseJSON = withObject "SearchFindingsResponse" $ \o ->
+    SearchFindingsResponse
+      <$> o .:? "total_findings" .!= 0
+      <*> o .:? "findings" .!= Null
+
+instance ToJSON SearchFindingsResponse where
+  toJSON SearchFindingsResponse {..} =
+    object
+      [ "total_findings" .= searchFindingsResponseTotalFindings,
+        "findings" .= searchFindingsResponseFindings
+      ]
+
+-- =========================================================================
+-- Comments API: POST/PUT/GET/DELETE /_plugins/_alerting/comments[/{id}]
+-- =========================================================================
+--
+-- The comments API provides CRUD over comment documents associated with
+-- alert entities. Comments are stored in a
+-- @.opensearch-alerting-comments-history-*@ index. Each comment carries
+-- an @entity_id@ (the alert id), @entity_type@ (documented as @"alert"@),
+-- the @content@ text, timestamps (@created_time@,
+-- @last_updated_time@), and the @user@ who created it. See
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-comment>.
+
+-- | The server-assigned identifier of a comment. Wraps 'Text' so it
+-- round-trips as a bare JSON string but stays distinct from the other
+-- alerting ids at the type level.
+newtype CommentId = CommentId {unCommentId :: Text}
+  deriving stock (Eq, Ord, Show)
+  deriving newtype (ToJSON, FromJSON)
+
+-- | A comment document. @entityType@ is typed as 'Text' (the docs only
+-- show @"alert"@ but the field name implies extensibility). @user@ is
+-- also 'Text' (the docs show a bare username string, not the rich user
+-- object used by 'Destination'). The full original object is captured in
+-- 'commentOther' so any forward-compat key round-trips losslessly.
+data Comment = Comment
+  { commentEntityId :: Text,
+    commentEntityType :: Text,
+    commentContent :: Text,
+    commentCreatedTime :: Maybe Int64,
+    commentLastUpdatedTime :: Maybe Int64,
+    commentUser :: Maybe Text,
+    commentOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON Comment where
+  parseJSON = withObject "Comment" $ \o -> do
+    commentEntityId <- o .: "entity_id"
+    commentEntityType <- o .: "entity_type"
+    commentContent <- o .: "content"
+    commentCreatedTime <- o .:? "created_time"
+    commentLastUpdatedTime <- o .:? "last_updated_time"
+    commentUser <- o .:? "user"
+    pure Comment {commentOther = Object o, ..}
+
+instance ToJSON Comment where
+  toJSON c =
+    case commentOther c of
+      Object o -> Object (mergeIgnoringNulls typed o)
+      _ -> omitNulls typed
+    where
+      typed =
+        [ "entity_id" .= commentEntityId c,
+          "entity_type" .= commentEntityType c,
+          "content" .= commentContent c,
+          "created_time" .= commentCreatedTime c,
+          "last_updated_time" .= commentLastUpdatedTime c,
+          "user" .= commentUser c
+        ]
+
+-- | Request body for 'createComment'. @content@ is the comment text.
+newtype CreateCommentRequest = CreateCommentRequest
+  { createCommentRequestContent :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON CreateCommentRequest where
+  toJSON CreateCommentRequest {..} =
+    object ["content" .= createCommentRequestContent]
+
+instance FromJSON CreateCommentRequest where
+  parseJSON = withObject "CreateCommentRequest" $ \o ->
+    CreateCommentRequest <$> o .: "content"
+
+-- | Request body for 'updateComment'. Same shape as
+-- 'CreateCommentRequest'.
+newtype UpdateCommentRequest = UpdateCommentRequest
+  { updateCommentRequestContent :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON UpdateCommentRequest where
+  toJSON UpdateCommentRequest {..} =
+    object ["content" .= updateCommentRequestContent]
+
+instance FromJSON UpdateCommentRequest where
+  parseJSON = withObject "UpdateCommentRequest" $ \o ->
+    UpdateCommentRequest <$> o .: "content"
+
+-- | Response wrapper for @POST@ and @PUT@ on
+-- @/_plugins/_alerting/comments[/{id}]@. Carries the indexing metadata
+-- alongside the persisted comment. Mirrors 'MonitorResponse' /
+-- 'EmailAccountResponse' but without @_version@ (the docs do not show
+-- a @_version@ field on comment responses).
+data CommentResponse = CommentResponse
+  { commentResponseId :: Text,
+    commentResponseSeqNo :: Int64,
+    commentResponsePrimaryTerm :: Int64,
+    commentResponseComment :: Comment
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON CommentResponse where
+  parseJSON = withObject "CommentResponse" $ \o ->
+    CommentResponse
+      <$> o .: "_id"
+      <*> o .: "_seq_no"
+      <*> o .: "_primary_term"
+      <*> o .: "comment"
+
+instance ToJSON CommentResponse where
+  toJSON CommentResponse {..} =
+    object
+      [ "_id" .= commentResponseId,
+        "_seq_no" .= commentResponseSeqNo,
+        "_primary_term" .= commentResponsePrimaryTerm,
+        "comment" .= commentResponseComment
+      ]
+
+-- | Optional query body for 'searchComments'. The @from@ \/ @size@
+-- pair is the standard OpenSearch pagination cursor; @sort@ is an opaque
+-- 'Value'; @query@ is the standard OpenSearch query DSL. Pass 'Nothing'
+-- or 'defaultCommentSearchQuery' for the plain empty-body @{}@ request.
+data CommentSearchQuery = CommentSearchQuery
+  { commentSearchQueryFrom :: Maybe Int,
+    commentSearchQuerySize :: Maybe Int,
+    commentSearchQuerySort :: Maybe Value,
+    commentSearchQueryQuery :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty query: renders to @{}@ on the wire.
+defaultCommentSearchQuery :: CommentSearchQuery
+defaultCommentSearchQuery = CommentSearchQuery Nothing Nothing Nothing Nothing
+
+instance ToJSON CommentSearchQuery where
+  toJSON CommentSearchQuery {..} =
+    omitNulls
+      [ "from" .= commentSearchQueryFrom,
+        "size" .= commentSearchQuerySize,
+        "sort" .= commentSearchQuerySort,
+        "query" .= commentSearchQueryQuery
+      ]
+
+instance FromJSON CommentSearchQuery where
+  parseJSON = withObject "CommentSearchQuery" $ \o ->
+    CommentSearchQuery
+      <$> o .:? "from"
+      <*> o .:? "size"
+      <*> o .:? "sort"
+      <*> o .:? "query"
+
+-- | A single hit in @hits.hits[]@ on a comment search response. The
+-- typed fields mirror the standard search-hit envelope; the @_source@ is
+-- decoded as a bare 'Comment'.
+data CommentSearchHit = CommentSearchHit
+  { commentSearchHitIndex :: Maybe Text,
+    commentSearchHitId :: Text,
+    commentSearchHitVersion :: Maybe Int64,
+    commentSearchHitSeqNo :: Maybe Int64,
+    commentSearchHitPrimaryTerm :: Maybe Int64,
+    commentSearchHitScore :: Maybe Double,
+    commentSearchHitSource :: Comment
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON CommentSearchHit where
+  parseJSON = withObject "CommentSearchHit" $ \o ->
+    CommentSearchHit
+      <$> o .:? "_index"
+      <*> o .: "_id"
+      <*> o .:? "_version"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
+      <*> o .:? "_score"
+      <*> o .: "_source"
+
+instance ToJSON CommentSearchHit where
+  toJSON CommentSearchHit {..} =
+    omitNulls
+      [ "_index" .= commentSearchHitIndex,
+        "_id" .= commentSearchHitId,
+        "_version" .= commentSearchHitVersion,
+        "_seq_no" .= commentSearchHitSeqNo,
+        "_primary_term" .= commentSearchHitPrimaryTerm,
+        "_score" .= commentSearchHitScore,
+        "_source" .= commentSearchHitSource
+      ]
+
+-- | Response envelope for 'searchComments'. Reuses 'MonitorsTotal' and
+-- 'AlertingShards'.
+data SearchCommentsResponse = SearchCommentsResponse
+  { searchCommentsResponseTook :: Int64,
+    searchCommentsResponseTimedOut :: Bool,
+    searchCommentsResponseShards :: AlertingShards,
+    searchCommentsResponseTotal :: MonitorsTotal,
+    searchCommentsResponseMaxScore :: Maybe Double,
+    searchCommentsResponseHits :: [CommentSearchHit]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SearchCommentsResponse where
+  parseJSON = withObject "SearchCommentsResponse" $ \o -> do
+    hits <- o .: "hits"
+    SearchCommentsResponse
+      <$> o .: "took"
+      <*> o .: "timed_out"
+      <*> o .: "_shards"
+      <*> hits .: "total"
+      <*> hits .:? "max_score"
+      <*> hits .:? "hits" .!= []
+
+instance ToJSON SearchCommentsResponse where
+  toJSON SearchCommentsResponse {..} =
+    object
+      [ "took" .= searchCommentsResponseTook,
+        "timed_out" .= searchCommentsResponseTimedOut,
+        "_shards" .= searchCommentsResponseShards,
+        "hits"
+          .= object
+            [ "total" .= searchCommentsResponseTotal,
+              "max_score" .= searchCommentsResponseMaxScore,
+              "hits" .= searchCommentsResponseHits
+            ]
+      ]
+
+-- | Response shape for @DELETE /_plugins/_alerting/comments/{id}@.
+-- Minimal: just the @_id@ of the deleted comment.
+newtype DeleteCommentResponse = DeleteCommentResponse
+  { deleteCommentResponseId :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON DeleteCommentResponse where
+  parseJSON = withObject "DeleteCommentResponse" $ \o ->
+    DeleteCommentResponse <$> o .: "_id"
+
+instance ToJSON DeleteCommentResponse where
+  toJSON DeleteCommentResponse {..} =
+    object ["_id" .= deleteCommentResponseId]
 
 -- | Overlay the typed key-value pairs on top of a captured object,
 -- dropping typed pairs whose value is @null@ (so optional fields left
