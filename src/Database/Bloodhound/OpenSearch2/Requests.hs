@@ -1804,9 +1804,9 @@ acknowledgeAlert (MonitorId mid) alertIds =
 -- an opaque aeson 'Value' (see 'monitorStatsOther'). Mirrors the
 -- 'getSQLStats' pragmatic-typing precedent.
 --
--- Surfaced as 'StatusDependant' so a 404 (SQL-style plugin not
--- installed \/ unknown metric \/ unknown node id) decodes as an
--- 'EsError' rather than throwing.
+-- Surfaced as 'StatusDependant' so a 404 (Alerting plugin disabled
+-- \/ unknown metric \/ unknown node id) decodes as an 'EsError'
+-- rather than throwing.
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#monitor-stats>.
