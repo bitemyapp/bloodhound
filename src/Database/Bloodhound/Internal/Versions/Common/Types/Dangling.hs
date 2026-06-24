@@ -13,12 +13,10 @@
 -- Types for the /dangling indices/ endpoints
 -- (@GET /_dangling@, @POST /_dangling/{uuid}@,
 -- @DELETE /_dangling/{uuid}@), available since Elasticsearch 7.16.
--- OpenSearch does /not/ implement these endpoints — a request against
--- an OpenSearch backend surfaces as an 'EsError' (typically 404 or
--- 405), consistent with how the rest of the library exposes
--- backend-specific gaps.
+-- OpenSearch implements the same endpoints (added in OpenSearch 1.0).
 --
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/dangling-index-apis.html>
+-- <https://opensearch.org/docs/latest/api-reference/dangling-indices/>
 module Database.Bloodhound.Internal.Versions.Common.Types.Dangling
   ( -- * Core types
     DanglingIndexUuid (..),
@@ -26,8 +24,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Dangling
     DanglingIndex (..),
     danglingIndexUuidLens,
     danglingIndexIndexNameLens,
-    danglingIndexNodeIdLens,
-    danglingIndexCreationDateLens,
+    danglingIndexNodeIdsLens,
+    danglingIndexCreationDateMillisLens,
     DanglingIndicesResponse (..),
     danglingIndicesResponseListLens,
 
@@ -78,11 +76,14 @@ unDanglingIndexUuid :: DanglingIndexUuid -> Text
 unDanglingIndexUuid (DanglingIndexUuid x) = x
 
 -- | One entry in the @GET /_dangling@ response. The
--- @creation_date@ field is documented as a string-encoded epoch-millis
--- value; we surface it verbatim as 'Text' to avoid masking parser
--- failures if a future backend emits a number instead.
+-- @creation_date_millis@ field is the epoch-millisecond timestamp at
+-- which the index was created; it is required by the spec, so we parse
+-- it strictly as an 'Int'.
 --
--- The @index_name@ is similarly surfaced as plain 'Text' rather than
+-- The @node_ids@ field is the list of node IDs holding the dangling
+-- index's data; it is required and emitted as an array by the server.
+--
+-- The @index_name@ is surfaced as plain 'Text' rather than
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.IndexName':
 -- a dangling index originated on another cluster and its name may not
 -- satisfy this library's index-name validator. Callers that want to
@@ -90,8 +91,8 @@ unDanglingIndexUuid (DanglingIndexUuid x) = x
 data DanglingIndex = DanglingIndex
   { danglingIndexUuid :: DanglingIndexUuid,
     danglingIndexIndexName :: Text,
-    danglingIndexNodeId :: Text,
-    danglingIndexCreationDate :: Maybe Text
+    danglingIndexNodeIds :: [Text],
+    danglingIndexCreationDateMillis :: Int
   }
   deriving stock (Eq, Show)
 
@@ -101,8 +102,8 @@ instance FromJSON DanglingIndex where
       DanglingIndex
         <$> (DanglingIndexUuid <$> o .: "index_uuid")
         <*> o .: "index_name"
-        <*> o .: "node_id"
-        <*> o .:? "creation_date"
+        <*> o .: "node_ids"
+        <*> o .: "creation_date_millis"
 
 danglingIndexUuidLens :: Lens' DanglingIndex DanglingIndexUuid
 danglingIndexUuidLens =
@@ -112,13 +113,13 @@ danglingIndexIndexNameLens :: Lens' DanglingIndex Text
 danglingIndexIndexNameLens =
   lens danglingIndexIndexName (\x y -> x {danglingIndexIndexName = y})
 
-danglingIndexNodeIdLens :: Lens' DanglingIndex Text
-danglingIndexNodeIdLens =
-  lens danglingIndexNodeId (\x y -> x {danglingIndexNodeId = y})
+danglingIndexNodeIdsLens :: Lens' DanglingIndex [Text]
+danglingIndexNodeIdsLens =
+  lens danglingIndexNodeIds (\x y -> x {danglingIndexNodeIds = y})
 
-danglingIndexCreationDateLens :: Lens' DanglingIndex (Maybe Text)
-danglingIndexCreationDateLens =
-  lens danglingIndexCreationDate (\x y -> x {danglingIndexCreationDate = y})
+danglingIndexCreationDateMillisLens :: Lens' DanglingIndex Int
+danglingIndexCreationDateMillisLens =
+  lens danglingIndexCreationDateMillis (\x y -> x {danglingIndexCreationDateMillis = y})
 
 -- | Envelope returned by @GET /_dangling@:
 -- @{"dangling_indices": [ ... ]}@. An empty list is the common case

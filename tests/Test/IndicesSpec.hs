@@ -1828,9 +1828,8 @@ spec = do
   -- ----------------------------------------------------------------
   -- Dangling indices API (bloodhound-04f.2.16)
   -- GET /_dangling, POST /_dangling/{uuid}, DELETE /_dangling/{uuid}
-  -- Available since ES 7.16. Not implemented by OpenSearch; the
-  -- integration tests below are guarded so they only run against
-  -- ElasticSearch backends.
+  -- Available since Elasticsearch 7.16 and OpenSearch 1.0. The
+  -- integration tests below run against every supported backend.
   -- ----------------------------------------------------------------
   describe "Dangling indices API (bloodhound-04f.2.16)" $ do
     describe "DanglingIndicesResponse FromJSON" $ do
@@ -1840,30 +1839,46 @@ spec = do
         let body =
               BL8.pack
                 "{\"dangling_indices\":[\
-                \{\"index_uuid\":\"abc-1\",\"index_name\":\"old-idx-1\",\"node_id\":\"node-a\",\"creation_date\":\"1436443200000\"},\
-                \{\"index_uuid\":\"abc-2\",\"index_name\":\"old-idx-2\",\"node_id\":\"node-b\",\"creation_date\":\"1436443200001\"}\
+                \{\"index_uuid\":\"abc-1\",\"index_name\":\"old-idx-1\",\"node_ids\":[\"node-a\"],\"creation_date_millis\":1436443200000},\
+                \{\"index_uuid\":\"abc-2\",\"index_name\":\"old-idx-2\",\"node_ids\":[\"node-b\"],\"creation_date_millis\":1436443200001}\
                 \]}"
         let Just (resp :: DanglingIndicesResponse) = decodeResp body
         length (danglingIndicesResponseList resp) `shouldBe` 2
         let first = head (danglingIndicesResponseList resp)
+            second = danglingIndicesResponseList resp !! 1
         danglingIndexUuid first `shouldBe` DanglingIndexUuid "abc-1"
         danglingIndexIndexName first `shouldBe` "old-idx-1"
-        danglingIndexNodeId first `shouldBe` "node-a"
-        danglingIndexCreationDate first `shouldBe` Just "1436443200000"
+        danglingIndexNodeIds first `shouldBe` ["node-a"]
+        danglingIndexCreationDateMillis first `shouldBe` 1436443200000
+        danglingIndexUuid second `shouldBe` DanglingIndexUuid "abc-2"
+        danglingIndexNodeIds second `shouldBe` ["node-b"]
+        danglingIndexCreationDateMillis second `shouldBe` 1436443200001
+
+      it "parses a node_ids array with multiple entries" $ do
+        let body =
+              BL8.pack
+                "{\"dangling_indices\":[{\"index_uuid\":\"abc\",\"index_name\":\"old\",\"node_ids\":[\"n1\",\"n2\",\"n3\"],\"creation_date_millis\":1436443200000}]}"
+        let Just (resp :: DanglingIndicesResponse) = decodeResp body
+        case danglingIndicesResponseList resp of
+          [entry] -> danglingIndexNodeIds entry `shouldBe` ["n1", "n2", "n3"]
+          other -> expectationFailure $ "expected one entry, got " <> show other
 
       it "parses an empty dangling_indices array" $ do
         let body = BL8.pack "{\"dangling_indices\":[]}"
         let Just (resp :: DanglingIndicesResponse) = decodeResp body
         danglingIndicesResponseList resp `shouldBe` []
 
-      it "tolerates a missing creation_date field" $ do
+      it "rejects a response missing the required node_ids field" $ do
         let body =
               BL8.pack
-                "{\"dangling_indices\":[{\"index_uuid\":\"abc\",\"index_name\":\"old\",\"node_id\":\"n\"}]}"
-        let Just (resp :: DanglingIndicesResponse) = decodeResp body
-        case danglingIndicesResponseList resp of
-          [entry] -> danglingIndexCreationDate entry `shouldBe` Nothing
-          other -> expectationFailure $ "expected one entry, got " <> show other
+                "{\"dangling_indices\":[{\"index_uuid\":\"abc\",\"index_name\":\"old\",\"creation_date_millis\":1436443200000}]}"
+        decodeResp body `shouldBe` Nothing
+
+      it "rejects a response missing the required creation_date_millis field" $ do
+        let body =
+              BL8.pack
+                "{\"dangling_indices\":[{\"index_uuid\":\"abc\",\"index_name\":\"old\",\"node_ids\":[\"n\"]}]}"
+        decodeResp body `shouldBe` Nothing
 
       it "treats a missing dangling_indices field as empty" $ do
         let body = BL8.pack "{}"
@@ -1914,10 +1929,10 @@ spec = do
                        ("timeout", Just "10s")
                      ]
 
-    -- Integration tests. The dangling-index endpoints exist only on
-    -- ElasticSearch 7.16+; OpenSearch does not implement them, so the
-    -- live tests below are guarded with 'backendSpecific'.
-    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $ do
+    -- Integration tests. The dangling-index endpoints exist on
+    -- ElasticSearch 7.16+ and OpenSearch 1.0+, so the live tests run
+    -- against every supported backend.
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9, OpenSearch1, OpenSearch2, OpenSearch3] $ do
       it "listDanglingIndices returns a list (typically empty on a clean cluster)" $
         withTestEnv $ do
           entries <- performBHRequest listDanglingIndices
