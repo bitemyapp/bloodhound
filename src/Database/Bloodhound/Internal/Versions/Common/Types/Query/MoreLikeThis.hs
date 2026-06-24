@@ -4,9 +4,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis
   ( MoreLikeThisQuery (..),
 
     -- * Optics
-    moreLikeThisQueryTextLens,
+    moreLikeThisQueryLikeLens,
     moreLikeThisQueryFieldsLens,
-    moreLikeThisQueryPercentMatchLens,
+    moreLikeThisQueryMinimumShouldMatchLens,
     moreLikeThisQueryMinimumTermFreqLens,
     moreLikeThisQueryMaxQueryTermsLens,
     moreLikeThisQueryStopWordsLens,
@@ -25,10 +25,10 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import GHC.Generics
 
 data MoreLikeThisQuery = MoreLikeThisQuery
-  { moreLikeThisText :: Text,
+  { moreLikeThisLike :: Text,
     moreLikeThisFields :: Maybe (NonEmpty FieldName),
     -- default 0.3 (30%)
-    moreLikeThisPercentMatch :: Maybe PercentMatch,
+    moreLikeThisMinimumShouldMatch :: Maybe PercentMatch,
     moreLikeThisMinimumTermFreq :: Maybe MinimumTermFrequency,
     moreLikeThisMaxQueryTerms :: Maybe MaxQueryTerms,
     moreLikeThisStopWords :: Maybe (NonEmpty StopWord),
@@ -42,14 +42,14 @@ data MoreLikeThisQuery = MoreLikeThisQuery
   }
   deriving stock (Eq, Show, Generic)
 
-moreLikeThisQueryTextLens :: Lens' MoreLikeThisQuery (Text)
-moreLikeThisQueryTextLens = lens moreLikeThisText (\x y -> x {moreLikeThisText = y})
+moreLikeThisQueryLikeLens :: Lens' MoreLikeThisQuery (Text)
+moreLikeThisQueryLikeLens = lens moreLikeThisLike (\x y -> x {moreLikeThisLike = y})
 
 moreLikeThisQueryFieldsLens :: Lens' MoreLikeThisQuery (Maybe (NonEmpty FieldName))
 moreLikeThisQueryFieldsLens = lens moreLikeThisFields (\x y -> x {moreLikeThisFields = y})
 
-moreLikeThisQueryPercentMatchLens :: Lens' MoreLikeThisQuery (Maybe PercentMatch)
-moreLikeThisQueryPercentMatchLens = lens moreLikeThisPercentMatch (\x y -> x {moreLikeThisPercentMatch = y})
+moreLikeThisQueryMinimumShouldMatchLens :: Lens' MoreLikeThisQuery (Maybe PercentMatch)
+moreLikeThisQueryMinimumShouldMatchLens = lens moreLikeThisMinimumShouldMatch (\x y -> x {moreLikeThisMinimumShouldMatch = y})
 
 moreLikeThisQueryMinimumTermFreqLens :: Lens' MoreLikeThisQuery (Maybe MinimumTermFrequency)
 moreLikeThisQueryMinimumTermFreqLens = lens moreLikeThisMinimumTermFreq (\x y -> x {moreLikeThisMinimumTermFreq = y})
@@ -84,9 +84,9 @@ moreLikeThisQueryAnalyzerLens = lens moreLikeThisAnalyzer (\x y -> x {moreLikeTh
 instance ToJSON MoreLikeThisQuery where
   toJSON
     ( MoreLikeThisQuery
-        text
+        like_
         fields
-        percent
+        msm
         mtf
         mqt
         stopwords
@@ -101,9 +101,9 @@ instance ToJSON MoreLikeThisQuery where
       omitNulls base
       where
         base =
-          [ "like_text" .= text,
+          [ "like" .= like_,
             "fields" .= fields,
-            "percent_terms_to_match" .= percent,
+            "minimum_should_match" .= msm,
             "min_term_freq" .= mtf,
             "max_query_terms" .= mqt,
             "stop_words" .= stopwords,
@@ -121,10 +121,10 @@ instance FromJSON MoreLikeThisQuery where
     where
       parse o =
         MoreLikeThisQuery
-          <$> o .: "like_text"
+          <$> o .: "like"
           -- <*> (optionalNE =<< o .:? "fields")
           <*> o .:? "fields"
-          <*> o .:? "percent_terms_to_match"
+          <*> o .:? "minimum_should_match"
           <*> o .:? "min_term_freq"
           <*> o .:? "max_query_terms"
           -- <*> (optionalNE =<< o .:? "stop_words")

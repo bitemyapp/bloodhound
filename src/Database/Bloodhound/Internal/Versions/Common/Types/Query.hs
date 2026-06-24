@@ -116,7 +116,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query.Commons as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Fuzzy as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Match as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis as X
-import Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThisField as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.NeuralSparse as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.Prefix as X
@@ -151,7 +150,6 @@ data Query
   | QueryIndicesQuery IndicesQuery
   | MatchAllQuery (Maybe Boost)
   | QueryMoreLikeThisQuery MoreLikeThisQuery
-  | QueryMoreLikeThisFieldQuery MoreLikeThisFieldQuery
   | QueryNestedQuery NestedQuery
   | QueryPrefixQuery PrefixQuery
   | QueryQueryStringQuery QueryStringQuery
@@ -232,8 +230,6 @@ instance ToJSON Query where
     object ["match_all" .= omitNulls ["boost" .= boost]]
   toJSON (QueryMoreLikeThisQuery query) =
     object ["more_like_this" .= query]
-  toJSON (QueryMoreLikeThisFieldQuery query) =
-    object ["more_like_this_field" .= query]
   toJSON (QueryNestedQuery query) =
     object ["nested" .= query]
   toJSON (QueryPrefixQuery query) =
@@ -302,8 +298,6 @@ instance FromJSON Query where
           `taggedWith` "match_all"
           <|> queryMoreLikeThisQuery
           `taggedWith` "more_like_this"
-          <|> queryMoreLikeThisFieldQuery
-          `taggedWith` "more_like_this_field"
           <|> queryNestedQuery
           `taggedWith` "nested"
           <|> queryPrefixQuery
@@ -353,7 +347,6 @@ instance FromJSON Query where
       queryIndicesQuery = pure . QueryIndicesQuery
       matchAllQuery o = MatchAllQuery <$> o .:? "boost"
       queryMoreLikeThisQuery = pure . QueryMoreLikeThisQuery
-      queryMoreLikeThisFieldQuery = pure . QueryMoreLikeThisFieldQuery
       queryNestedQuery = pure . QueryNestedQuery
       queryPrefixQuery = pure . QueryPrefixQuery
       queryRangeQuery = pure . QueryRangeQuery

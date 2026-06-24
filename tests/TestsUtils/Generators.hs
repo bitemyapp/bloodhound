@@ -204,7 +204,6 @@ instance Arbitrary Query where
           QueryIndicesQuery <$> arbitrary,
           MatchAllQuery <$> arbitrary,
           QueryMoreLikeThisQuery <$> arbitrary,
-          QueryMoreLikeThisFieldQuery <$> arbitrary,
           QueryNestedQuery <$> arbitrary,
           QueryPrefixQuery <$> arbitrary,
           QueryQueryStringQuery <$> arbitrary,
@@ -364,15 +363,9 @@ deriving newtype instance Arbitrary QueryPath
 
 deriving newtype instance Arbitrary AllowLeadingWildcard
 
-deriving newtype instance Arbitrary LowercaseExpanded
-
 deriving newtype instance Arbitrary EnablePositionIncrements
 
 deriving newtype instance Arbitrary AnalyzeWildcard
-
-deriving newtype instance Arbitrary GeneratePhraseQueries
-
-deriving newtype instance Arbitrary Locale
 
 deriving newtype instance Arbitrary MaxWordLength
 
@@ -419,8 +412,6 @@ instance Arbitrary RangeValue where arbitrary = genericArbitraryU
 instance Arbitrary PrefixQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary NestedQuery where arbitrary = genericArbitraryU
-
-instance Arbitrary MoreLikeThisFieldQuery where arbitrary = genericArbitraryU
 
 instance Arbitrary MoreLikeThisQuery where arbitrary = genericArbitraryU
 

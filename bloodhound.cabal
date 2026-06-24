@@ -90,7 +90,6 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Fuzzy
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
       Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThis
-      Database.Bloodhound.Internal.Versions.Common.Types.Query.MoreLikeThisField
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural
       Database.Bloodhound.Internal.Versions.Common.Types.Query.NeuralSparse
       Database.Bloodhound.Internal.Versions.Common.Types.Query.Prefix

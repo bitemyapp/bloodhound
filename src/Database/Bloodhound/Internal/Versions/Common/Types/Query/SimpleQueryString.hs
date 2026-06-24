@@ -12,8 +12,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.SimpleQueryStrin
     simpleQueryStringQueryOperatorLens,
     simpleQueryStringQueryAnalyzerLens,
     simpleQueryStringQueryFlagsLens,
-    simpleQueryStringQueryLowercaseExpandedLens,
-    simpleQueryStringQueryLocaleLens,
   )
 where
 
@@ -27,9 +25,7 @@ data SimpleQueryStringQuery = SimpleQueryStringQuery
     simpleQueryStringField :: Maybe FieldOrFields,
     simpleQueryStringOperator :: Maybe BooleanOperator,
     simpleQueryStringAnalyzer :: Maybe Analyzer,
-    simpleQueryStringFlags :: Maybe (NonEmpty SimpleQueryFlag),
-    simpleQueryStringLowercaseExpanded :: Maybe LowercaseExpanded,
-    simpleQueryStringLocale :: Maybe Locale
+    simpleQueryStringFlags :: Maybe (NonEmpty SimpleQueryFlag)
   }
   deriving stock (Eq, Show, Generic)
 
@@ -48,12 +44,6 @@ simpleQueryStringQueryAnalyzerLens = lens simpleQueryStringAnalyzer (\x y -> x {
 simpleQueryStringQueryFlagsLens :: Lens' SimpleQueryStringQuery (Maybe (NonEmpty SimpleQueryFlag))
 simpleQueryStringQueryFlagsLens = lens simpleQueryStringFlags (\x y -> x {simpleQueryStringFlags = y})
 
-simpleQueryStringQueryLowercaseExpandedLens :: Lens' SimpleQueryStringQuery (Maybe LowercaseExpanded)
-simpleQueryStringQueryLowercaseExpandedLens = lens simpleQueryStringLowercaseExpanded (\x y -> x {simpleQueryStringLowercaseExpanded = y})
-
-simpleQueryStringQueryLocaleLens :: Lens' SimpleQueryStringQuery (Maybe Locale)
-simpleQueryStringQueryLocaleLens = lens simpleQueryStringLocale (\x y -> x {simpleQueryStringLocale = y})
-
 instance ToJSON SimpleQueryStringQuery where
   toJSON SimpleQueryStringQuery {..} =
     omitNulls (base ++ maybeAdd)
@@ -63,9 +53,7 @@ instance ToJSON SimpleQueryStringQuery where
         [ "fields" .= simpleQueryStringField,
           "default_operator" .= simpleQueryStringOperator,
           "analyzer" .= simpleQueryStringAnalyzer,
-          "flags" .= simpleQueryStringFlags,
-          "lowercase_expanded_terms" .= simpleQueryStringLowercaseExpanded,
-          "locale" .= simpleQueryStringLocale
+          "flags" .= simpleQueryStringFlags
         ]
 
 instance FromJSON SimpleQueryStringQuery where
@@ -78,8 +66,6 @@ instance FromJSON SimpleQueryStringQuery where
           <*> o .:? "default_operator"
           <*> o .:? "analyzer"
           <*> (parseFlags <$> o .:? "flags")
-          <*> o .:? "lowercase_expanded_terms"
-          <*> o .:? "locale"
       parseFlags (Just (x : xs)) = Just (x :| xs)
       parseFlags _ = Nothing
 

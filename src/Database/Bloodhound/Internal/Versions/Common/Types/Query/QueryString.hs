@@ -10,7 +10,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.QueryString
     queryStringQueryOperatorLens,
     queryStringQueryAnalyzerLens,
     queryStringQueryAllowLeadingWildcardLens,
-    queryStringQueryLowercaseExpandedLens,
     queryStringQueryEnablePositionIncrementsLens,
     queryStringQueryFuzzyMaxExpansionsLens,
     queryStringQueryFuzzinessLens,
@@ -18,10 +17,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.QueryString
     queryStringQueryPhraseSlopLens,
     queryStringQueryBoostLens,
     queryStringQueryAnalyzeWildcardLens,
-    queryStringQueryGeneratePhraseQueriesLens,
     queryStringQueryMinimumShouldMatchLens,
     queryStringQueryLenientLens,
-    queryStringQueryLocaleLens,
   )
 where
 
@@ -37,7 +34,6 @@ data QueryStringQuery = QueryStringQuery
     queryStringOperator :: Maybe BooleanOperator,
     queryStringAnalyzer :: Maybe Analyzer,
     queryStringAllowLeadingWildcard :: Maybe AllowLeadingWildcard,
-    queryStringLowercaseExpanded :: Maybe LowercaseExpanded,
     queryStringEnablePositionIncrements :: Maybe EnablePositionIncrements,
     queryStringFuzzyMaxExpansions :: Maybe MaxExpansions,
     queryStringFuzziness :: Maybe Fuzziness,
@@ -45,10 +41,8 @@ data QueryStringQuery = QueryStringQuery
     queryStringPhraseSlop :: Maybe PhraseSlop,
     queryStringBoost :: Maybe Boost,
     queryStringAnalyzeWildcard :: Maybe AnalyzeWildcard,
-    queryStringGeneratePhraseQueries :: Maybe GeneratePhraseQueries,
     queryStringMinimumShouldMatch :: Maybe MinimumMatch,
-    queryStringLenient :: Maybe Lenient,
-    queryStringLocale :: Maybe Locale
+    queryStringLenient :: Maybe Lenient
   }
   deriving stock (Eq, Show, Generic)
 
@@ -66,9 +60,6 @@ queryStringQueryAnalyzerLens = lens queryStringAnalyzer (\x y -> x {queryStringA
 
 queryStringQueryAllowLeadingWildcardLens :: Lens' QueryStringQuery (Maybe AllowLeadingWildcard)
 queryStringQueryAllowLeadingWildcardLens = lens queryStringAllowLeadingWildcard (\x y -> x {queryStringAllowLeadingWildcard = y})
-
-queryStringQueryLowercaseExpandedLens :: Lens' QueryStringQuery (Maybe LowercaseExpanded)
-queryStringQueryLowercaseExpandedLens = lens queryStringLowercaseExpanded (\x y -> x {queryStringLowercaseExpanded = y})
 
 queryStringQueryEnablePositionIncrementsLens :: Lens' QueryStringQuery (Maybe EnablePositionIncrements)
 queryStringQueryEnablePositionIncrementsLens = lens queryStringEnablePositionIncrements (\x y -> x {queryStringEnablePositionIncrements = y})
@@ -91,17 +82,11 @@ queryStringQueryBoostLens = lens queryStringBoost (\x y -> x {queryStringBoost =
 queryStringQueryAnalyzeWildcardLens :: Lens' QueryStringQuery (Maybe AnalyzeWildcard)
 queryStringQueryAnalyzeWildcardLens = lens queryStringAnalyzeWildcard (\x y -> x {queryStringAnalyzeWildcard = y})
 
-queryStringQueryGeneratePhraseQueriesLens :: Lens' QueryStringQuery (Maybe GeneratePhraseQueries)
-queryStringQueryGeneratePhraseQueriesLens = lens queryStringGeneratePhraseQueries (\x y -> x {queryStringGeneratePhraseQueries = y})
-
 queryStringQueryMinimumShouldMatchLens :: Lens' QueryStringQuery (Maybe MinimumMatch)
 queryStringQueryMinimumShouldMatchLens = lens queryStringMinimumShouldMatch (\x y -> x {queryStringMinimumShouldMatch = y})
 
 queryStringQueryLenientLens :: Lens' QueryStringQuery (Maybe Lenient)
 queryStringQueryLenientLens = lens queryStringLenient (\x y -> x {queryStringLenient = y})
-
-queryStringQueryLocaleLens :: Lens' QueryStringQuery (Maybe Locale)
-queryStringQueryLocaleLens = lens queryStringLocale (\x y -> x {queryStringLocale = y})
 
 instance ToJSON QueryStringQuery where
   toJSON
@@ -111,7 +96,6 @@ instance ToJSON QueryStringQuery where
         qsOperator
         qsAnalyzer
         qsAllowWildcard
-        qsLowercaseExpanded
         qsEnablePositionIncrements
         qsFuzzyMaxExpansions
         qsFuzziness
@@ -119,10 +103,8 @@ instance ToJSON QueryStringQuery where
         qsPhraseSlop
         qsBoost
         qsAnalyzeWildcard
-        qsGeneratePhraseQueries
         qsMinimumShouldMatch
         qsLenient
-        qsLocale
       ) =
       omitNulls base
       where
@@ -132,7 +114,6 @@ instance ToJSON QueryStringQuery where
             "default_operator" .= qsOperator,
             "analyzer" .= qsAnalyzer,
             "allow_leading_wildcard" .= qsAllowWildcard,
-            "lowercase_expanded_terms" .= qsLowercaseExpanded,
             "enable_position_increments" .= qsEnablePositionIncrements,
             "fuzzy_max_expansions" .= qsFuzzyMaxExpansions,
             "fuzziness" .= qsFuzziness,
@@ -140,10 +121,8 @@ instance ToJSON QueryStringQuery where
             "phrase_slop" .= qsPhraseSlop,
             "boost" .= qsBoost,
             "analyze_wildcard" .= qsAnalyzeWildcard,
-            "auto_generate_phrase_queries" .= qsGeneratePhraseQueries,
             "minimum_should_match" .= qsMinimumShouldMatch,
-            "lenient" .= qsLenient,
-            "locale" .= qsLocale
+            "lenient" .= qsLenient
           ]
 
 instance FromJSON QueryStringQuery where
@@ -156,7 +135,6 @@ instance FromJSON QueryStringQuery where
           <*> o .:? "default_operator"
           <*> o .:? "analyzer"
           <*> o .:? "allow_leading_wildcard"
-          <*> o .:? "lowercase_expanded_terms"
           <*> o .:? "enable_position_increments"
           <*> o .:? "fuzzy_max_expansions"
           <*> o .:? "fuzziness"
@@ -164,18 +142,13 @@ instance FromJSON QueryStringQuery where
           <*> o .:? "phrase_slop"
           <*> o .:? "boost"
           <*> o .:? "analyze_wildcard"
-          <*> o .:? "auto_generate_phrase_queries"
           <*> o .:? "minimum_should_match"
           <*> o .:? "lenient"
-          <*> o .:? "locale"
 
 mkQueryStringQuery :: QueryString -> QueryStringQuery
 mkQueryStringQuery qs =
   QueryStringQuery
     qs
-    Nothing
-    Nothing
-    Nothing
     Nothing
     Nothing
     Nothing

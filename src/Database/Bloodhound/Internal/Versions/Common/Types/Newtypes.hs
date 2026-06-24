@@ -31,11 +31,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     StopWord (..),
     QueryPath (..),
     AllowLeadingWildcard (..),
-    LowercaseExpanded (..),
     EnablePositionIncrements (..),
     AnalyzeWildcard (..),
-    GeneratePhraseQueries (..),
-    Locale (..),
     MaxWordLength (..),
     MinWordLength (..),
     PhraseSlop (..),
@@ -233,10 +230,6 @@ newtype AllowLeadingWildcard
   = AllowLeadingWildcard Bool
   deriving newtype (Eq, Show, FromJSON, ToJSON)
 
-newtype LowercaseExpanded
-  = LowercaseExpanded Bool
-  deriving newtype (Eq, Show, FromJSON, ToJSON)
-
 newtype EnablePositionIncrements
   = EnablePositionIncrements Bool
   deriving newtype (Eq, Show, FromJSON, ToJSON)
@@ -244,14 +237,6 @@ newtype EnablePositionIncrements
 -- | By default, wildcard terms in a query are not analyzed.
 --   Setting 'AnalyzeWildcard' to true enables best-effort analysis.
 newtype AnalyzeWildcard = AnalyzeWildcard Bool deriving newtype (Eq, Show, FromJSON, ToJSON)
-
--- | 'GeneratePhraseQueries' defaults to false.
-newtype GeneratePhraseQueries
-  = GeneratePhraseQueries Bool
-  deriving newtype (Eq, Show, FromJSON, ToJSON)
-
--- | 'Locale' is used for string conversions - defaults to ROOT.
-newtype Locale = Locale Text deriving newtype (Eq, Show, FromJSON, ToJSON)
 
 newtype MaxWordLength = MaxWordLength Int deriving newtype (Eq, Show, FromJSON, ToJSON)
 
