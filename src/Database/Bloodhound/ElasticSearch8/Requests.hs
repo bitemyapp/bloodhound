@@ -489,7 +489,7 @@ getEQLStatus = Requests7.getEQLStatus
 -- reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete>.
 deleteEQLSearch ::
   EQLSearchId ->
   BHRequest StatusIndependant Acknowledged

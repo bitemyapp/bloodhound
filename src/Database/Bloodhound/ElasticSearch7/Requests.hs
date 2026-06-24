@@ -612,15 +612,6 @@ eqlSearchWith indexName opts req =
 -- server default (return immediately with the current state). This
 -- matches the 'getAsyncESQL' polling primitive so callers can long-poll
 -- a still-running search instead of tight-looping.
-
--- | 'deleteEQLSearch' builds the 'BHRequest' for the EQL
--- @DELETE /_eql/search/{id}@ endpoint (Elasticsearch >= 7.10), which
--- deletes an async EQL search result and its context by id. Returns
--- 'Acknowledged' on success.
---
--- The wire format is identical across ES 7.x, 8.x and 9.x, so the
--- request builder lives here and is re-exported by the ES8 and ES9
--- client modules.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get>.
@@ -667,7 +658,17 @@ getEQLStatus ::
 getEQLStatus (EQLSearchId searchId) =
   get @StatusDependant (mkEndpoint ["_eql", "search", "status", searchId])
 
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-delete-async-search-api.html>.
+-- | 'deleteEQLSearch' builds the 'BHRequest' for the EQL
+-- @DELETE /_eql/search/{id}@ endpoint (Elasticsearch >= 7.10), which
+-- deletes an async EQL search result and its context by id. Returns
+-- 'Acknowledged' on success.
+--
+-- The wire format is identical across ES 7.x, 8.x and 9.x, so the
+-- request builder lives here and is re-exported by the ES8 and ES9
+-- client modules.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete>.
 deleteEQLSearch ::
   EQLSearchId ->
   BHRequest StatusIndependant Acknowledged
