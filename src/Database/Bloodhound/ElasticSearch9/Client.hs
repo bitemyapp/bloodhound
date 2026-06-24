@@ -84,7 +84,7 @@ import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
 
 -- | 'pitSearch' uses the point in time (PIT) API of elastic, for a given
--- 'IndexName'. Requires Elasticsearch >=7.10. The supplied 'KeepAlive'
+-- 'IndexName'. Requires Elasticsearch 9. The supplied 'KeepAlive'
 -- duration is forwarded to every PIT open\/extend call. Note that this will
 -- consume the entire search result set and will be doing O(n) list appends so
 -- this may not be suitable for large result sets. In that case, the point in
