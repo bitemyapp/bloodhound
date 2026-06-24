@@ -78,9 +78,12 @@ pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeep
 --
 -- Per-backend guarantees:
 --
--- * For all ElasticSearch backends (7.16+, 8.x, 9.x) 'pitSummaryKeepAlive'
---   is always 'Just' — callers can safely pattern-match on the 'Just'
---   constructor without defending against 'Nothing'.
+-- * For the ElasticSearch backends that expose a list operation
+--   (7.16+, 8.x) 'pitSummaryKeepAlive' is always 'Just' — callers can
+--   safely pattern-match on the 'Just' constructor without defending
+--   against 'Nothing'. Elasticsearch 9 removed @GET /_pit@ (the server
+--   returns @405@ with @Allow: POST,DELETE@), so the dynamic dispatcher
+--   throws for ES9 rather than returning a 'PITSummary'.
 -- * For OpenSearch 2 and 3 it is always 'Nothing'.
 data PITSummary = PITSummary
   { pitSummaryId :: Text,

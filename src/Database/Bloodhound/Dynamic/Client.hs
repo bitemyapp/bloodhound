@@ -95,9 +95,12 @@ pitSearch backend indexName keepAlive search =
 -- @keep_alive@; OpenSearch surfaces only the pit id (plus @_shards@ and
 -- @creation_time@, dropped here), so 'pitSummaryKeepAlive' is 'Nothing'
 -- for OS2/OS3. OpenSearch 1 lacks a PIT API entirely and throws.
+-- Elasticsearch 9 likewise throws: @GET /_pit@ was removed in ES9 (the
+-- server answers @405 Method Not Allowed@ with @Allow: POST,DELETE@),
+-- so only @POST@ (open) and @DELETE@ (close) remain.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
 listAllPITs ::
@@ -109,7 +112,7 @@ listAllPITs backend =
   case backend of
     SElasticSearch7 -> summarizeES <$> (unsafePerformBH @'ElasticSearch7 ClientES7.listAllPITs)
     SElasticSearch8 -> summarizeES <$> (unsafePerformBH @'ElasticSearch8 ClientES8.listAllPITs)
-    SElasticSearch9 -> summarizeES <$> (unsafePerformBH @'ElasticSearch9 ClientES9.listAllPITs)
+    SElasticSearch9 -> throwEsError $ EsError Nothing "listAllPITs is not supported by ElasticSearch9 (GET /_pit was removed; only POST/DELETE remain)"
     SOpenSearch1 -> throwEsError $ EsError Nothing "listAllPITs is not supported by OpenSearch1"
     SOpenSearch2 -> summarizeOS2 <$> (unsafePerformBH @'OpenSearch2 ClientOS2.listAllPITs)
     SOpenSearch3 -> summarizeOS3 <$> (unsafePerformBH @'OpenSearch3 ClientOS3.listAllPITs)

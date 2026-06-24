@@ -175,11 +175,13 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- | 'listAllPITs' returns every currently-open point in time on the
 -- cluster via @GET /_pit@ (Elasticsearch >= 7.16). Each 'PITInfo' carries
 -- the PIT id and its current @keep_alive@. The wire format is identical
--- across ES 7.16+, 8.x and 9.x, so this implementation is shared via the
--- ES8 and ES9 client modules.
+-- across ES 7.16+ and 8.x, so this implementation is shared via the ES8
+-- client module. Elasticsearch 9 removed @GET /_pit@ (the server answers
+-- @405 Method Not Allowed@, @Allow: POST,DELETE@), so the ES9 client does
+-- /not/ expose a list-all-PITs operation.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 listAllPITs ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   m [PITInfo]

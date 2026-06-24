@@ -777,6 +777,33 @@ spec = do
         liftIO $
           pit_search `shouldMatchList` [Just exampleTweet]
 
+    -- Regression (bloodhound-5kt): Elasticsearch 9 removed @GET /_pit@
+    -- (the "list all point in time" operation). The server answers
+    -- @405 Method Not Allowed@ with @Allow: POST,DELETE@ — verified live
+    -- against docker.elastic.co/elasticsearch/elasticsearch:9.4.2. The
+    -- ES9 client therefore does not export 'listAllPITs', and the dynamic
+    -- dispatcher throws for ES9. This test pins the runtime fact so that,
+    -- if ES ever re-introduces the endpoint, the failure alerts us to
+    -- re-evaluate. The request builder is backend-agnostic (it just emits
+    -- @GET /_pit@), so we reuse the ES7 client entry point and run it
+    -- against the connected server; @withTestEnv@ targets the ES9 cluster
+    -- because @es9OnlyIT@ gates this example on major version 9.
+    it' <- runIO es9OnlyIT
+    it' "GET /_pit is rejected by ES9 (405, list-all-PIT endpoint removed)" $
+      withTestEnv $ do
+        listResult <-
+          try (ClientES7.listAllPITs :: BH IO [PointInTime]) ::
+            BH IO (Either EsError [PointInTime])
+        case listResult of
+          Left (EsError (Just 405) _) -> liftIO $ True `shouldBe` True
+          Left err ->
+            liftIO $
+              expectationFailure $
+                "expected 405 for GET /_pit on ES9, got: " <> show err
+          Right _ ->
+            liftIO $
+              expectationFailure "expected GET /_pit to be rejected by ES9 but it succeeded"
+
   xdescribe "Point in time (PIT) API (OpenSearch 2)" $ do
     it' <- runIO os2OnlyIT
     it' "returns a single document using the point in time (PIT) API" $

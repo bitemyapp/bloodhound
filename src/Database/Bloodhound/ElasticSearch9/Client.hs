@@ -11,7 +11,6 @@ module Database.Bloodhound.ElasticSearch9.Client
     openPointInTimeWith,
     openPointInTimeWithBody,
     closePointInTime,
-    listAllPITs,
     esql,
     esqlWith,
     eqlSearch,
@@ -202,18 +201,6 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests9.closePointInTime q
-
--- | 'listAllPITs' returns every currently-open point in time on the
--- cluster via @GET /_pit@ (Elasticsearch 9.x). Each 'PITInfo' carries the
--- PIT id and its current @keep_alive@. The wire format is identical to
--- ES 7.16+\/8.x, so the ES7 request builder is reused verbatim.
---
--- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>.
-listAllPITs ::
-  (MonadBH m, WithBackend ElasticSearch9 m) =>
-  m [PITInfo]
-listAllPITs = performBHRequest Requests7.listAllPITs
 
 -- | 'esql' executes an ES|QL query synchronously via @POST /_query@
 -- (Elasticsearch 9.x). The result is returned as an 'ESQLResult' containing
