@@ -56,6 +56,7 @@ module Database.Bloodhound.OpenSearch3.Types
     ismExplainOptionsParams,
     OpenPointInTimeResponse (..),
     ClosePointInTime (..),
+    ClosePointInTimeResult (..),
     ClosePointInTimeResponse (..),
     NeuralNodeId (..),
     NeuralStatName (..),

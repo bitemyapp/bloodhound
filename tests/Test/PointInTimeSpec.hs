@@ -253,6 +253,66 @@ spec = do
       decode "{\"pits\":[{\"pit_id\":\"pit-1\",\"_shards\":\"not-an-object\",\"creation_time\":1700000000123}]}"
         `shouldBe` (Nothing :: Maybe OS3Types.ListPITsResponse)
 
+  describe "closePointInTime JSON (OpenSearch 2)" $ do
+    it "encodes ClosePointInTime as {pit_id: [...]} (not the ES {id: ...})" $
+      encode (OS2Types.ClosePointInTime ["pit-id-xyz"])
+        `shouldBe` encode (object ["pit_id" .= (["pit-id-xyz"] :: [Text.Text])])
+
+    it "round-trips ClosePointInTime through ToJSON/FromJSON" $ do
+      let cpit = OS2Types.ClosePointInTime ["pit-id-xyz", "pit-id-2"]
+      decode (encode cpit) `shouldBe` Just cpit
+
+    it "round-trips an empty ClosePointInTime (empty pit_id array)" $ do
+      let cpit = OS2Types.ClosePointInTime []
+      decode (encode cpit) `shouldBe` Just cpit
+
+    it "round-trips ClosePointInTimeResponse through ToJSON/FromJSON" $ do
+      let resp =
+            OS2Types.ClosePointInTimeResponse
+              [OS2Types.ClosePointInTimeResult True "pit-id-xyz"]
+      decode (encode resp) `shouldBe` Just resp
+
+    it "decodes the documented {pits:[{successful,pit_id}]} payload" $
+      decode "{\"pits\":[{\"successful\":true,\"pit_id\":\"pit-1\"}]}"
+        `shouldBe` Just
+          ( OS2Types.ClosePointInTimeResponse
+              [OS2Types.ClosePointInTimeResult True "pit-1"]
+          )
+
+    it "rejects the Elasticsearch {succeeded,num_freed} shape (regression)" $
+      decode "{\"succeeded\":true,\"num_freed\":1}"
+        `shouldBe` (Nothing :: Maybe OS2Types.ClosePointInTimeResponse)
+
+  describe "closePointInTime JSON (OpenSearch 3)" $ do
+    it "encodes ClosePointInTime as {pit_id: [...]} (not the ES {id: ...})" $
+      encode (OS3Types.ClosePointInTime ["pit-id-xyz"])
+        `shouldBe` encode (object ["pit_id" .= (["pit-id-xyz"] :: [Text.Text])])
+
+    it "round-trips ClosePointInTime through ToJSON/FromJSON" $ do
+      let cpit = OS3Types.ClosePointInTime ["pit-id-xyz", "pit-id-2"]
+      decode (encode cpit) `shouldBe` Just cpit
+
+    it "round-trips an empty ClosePointInTime (empty pit_id array)" $ do
+      let cpit = OS3Types.ClosePointInTime []
+      decode (encode cpit) `shouldBe` Just cpit
+
+    it "round-trips ClosePointInTimeResponse through ToJSON/FromJSON" $ do
+      let resp =
+            OS3Types.ClosePointInTimeResponse
+              [OS3Types.ClosePointInTimeResult True "pit-id-xyz"]
+      decode (encode resp) `shouldBe` Just resp
+
+    it "decodes the documented {pits:[{successful,pit_id}]} payload" $
+      decode "{\"pits\":[{\"successful\":true,\"pit_id\":\"pit-1\"}]}"
+        `shouldBe` Just
+          ( OS3Types.ClosePointInTimeResponse
+              [OS3Types.ClosePointInTimeResult True "pit-1"]
+          )
+
+    it "rejects the Elasticsearch {succeeded,num_freed} shape (regression)" $
+      decode "{\"succeeded\":true,\"num_freed\":1}"
+        `shouldBe` (Nothing :: Maybe OS3Types.ClosePointInTimeResponse)
+
   describe "PITOptions renderer" $ do
     it "defaultPITOptions emits no pairs (no overhead beyond keep_alive)" $
       pitOptionsParams defaultPITOptions `shouldBe` []

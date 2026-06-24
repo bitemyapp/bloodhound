@@ -36,47 +36,90 @@ openPointInTimeShardsLens = lens oos3Shards (\x y -> x {oos3Shards = y})
 openPointInTimeCreationTimeLens :: Lens' OpenPointInTimeResponse POSIXMS
 openPointInTimeCreationTimeLens = lens oos3CreationTime (\x y -> x {oos3CreationTime = y})
 
+-- | Request body for the OpenSearch @DELETE /_search/point_in_time@ (Delete
+-- PITs by ID) API. The wire body is an /array/ of pit ids:
+--
+-- @
+-- { "pit_id": ["<id1>", "<id2>", ...] }
+-- @
+--
+-- Note that OpenSearch (unlike Elasticsearch's @close@ endpoint) does not
+-- accept a single @id@ field; the value is always a JSON array even for one
+-- pit, so a single-pit close is encoded as @{"pit_id":["<id>"]}@.
 data ClosePointInTime = ClosePointInTime
-  { cPitId :: Text
+  { cPitIds :: [Text]
   }
   deriving stock (Eq, Show)
 
 instance ToJSON ClosePointInTime where
   toJSON ClosePointInTime {..} =
-    object ["id" .= cPitId]
+    object ["pit_id" .= cPitIds]
 
 instance FromJSON ClosePointInTime where
-  parseJSON (Object o) = ClosePointInTime <$> o .: "id"
+  parseJSON (Object o) = ClosePointInTime <$> o .: "pit_id"
   parseJSON x = typeMismatch "ClosePointInTime" x
 
-closePointInTimeIdLens :: Lens' ClosePointInTime Text
-closePointInTimeIdLens = lens cPitId (\x y -> x {cPitId = y})
+closePointInTimeIdsLens :: Lens' ClosePointInTime [Text]
+closePointInTimeIdsLens = lens cPitIds (\x y -> x {cPitIds = y})
 
+-- | Per-pit result entry inside a 'ClosePointInTimeResponse'. The OpenSearch
+-- Delete-PITs-by-ID response surfaces, for each requested pit id, whether the
+-- deletion succeeded and the pit id it refers to:
+--
+-- @
+-- { "successful": true, "pit_id": "<id>" }
+-- @
+data ClosePointInTimeResult = ClosePointInTimeResult
+  { cpitSuccessful :: Bool,
+    cpitId :: Text
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ClosePointInTimeResult where
+  toJSON ClosePointInTimeResult {..} =
+    object
+      [ "successful" .= cpitSuccessful,
+        "pit_id" .= cpitId
+      ]
+
+instance FromJSON ClosePointInTimeResult where
+  parseJSON (Object o) =
+    ClosePointInTimeResult
+      <$> o .: "successful"
+      <*> o .: "pit_id"
+  parseJSON x = typeMismatch "ClosePointInTimeResult" x
+
+closePointInTimeResultSuccessfulLens :: Lens' ClosePointInTimeResult Bool
+closePointInTimeResultSuccessfulLens =
+  lens cpitSuccessful (\x y -> x {cpitSuccessful = y})
+
+closePointInTimeResultIdLens :: Lens' ClosePointInTimeResult Text
+closePointInTimeResultIdLens =
+  lens cpitId (\x y -> x {cpitId = y})
+
+-- | Response of the OpenSearch @DELETE /_search/point_in_time@ (Delete PITs
+-- by ID) API. Unlike Elasticsearch's @close@ endpoint (which returns
+-- @{"succeeded", "num_freed"}@), OpenSearch returns one entry per requested
+-- pit id:
+--
+-- @
+-- { "pits": [ {"successful": true, "pit_id": "<id>"}, ... ] }
+-- @
 data ClosePointInTimeResponse = ClosePointInTimeResponse
-  { succeeded :: Bool,
-    numFreed :: Int
+  { closePITs :: [ClosePointInTimeResult]
   }
   deriving stock (Eq, Show)
 
 instance ToJSON ClosePointInTimeResponse where
   toJSON ClosePointInTimeResponse {..} =
-    object
-      [ "succeeded" .= succeeded,
-        "num_freed" .= numFreed
-      ]
+    object ["pits" .= closePITs]
 
 instance FromJSON ClosePointInTimeResponse where
-  parseJSON (Object o) = do
-    succeeded' <- o .: "succeeded"
-    numFreed' <- o .: "num_freed"
-    return $ ClosePointInTimeResponse succeeded' numFreed'
+  parseJSON (Object o) = ClosePointInTimeResponse <$> o .: "pits"
   parseJSON x = typeMismatch "ClosePointInTimeResponse" x
 
-closePointInTimeSucceededLens :: Lens' ClosePointInTimeResponse Bool
-closePointInTimeSucceededLens = lens succeeded (\x y -> x {succeeded = y})
-
-closePointInTimeNumFreedLens :: Lens' ClosePointInTimeResponse Int
-closePointInTimeNumFreedLens = lens numFreed (\x y -> x {numFreed = y})
+closePointInTimesLens :: Lens' ClosePointInTimeResponse [ClosePointInTimeResult]
+closePointInTimesLens = lens closePITs (\x y -> x {closePITs = y})
 
 -- | Element type for the @GET /_search/point_in_time@ list-all-PITs
 -- response. The wire shape (@{\"pit_id\",\"_shards\",\"creation_time\"}@)

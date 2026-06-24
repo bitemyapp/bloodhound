@@ -188,12 +188,12 @@ pitSearch indexName keepAlive search = do
     Right OpenPointInTimeResponse {..} -> do
       let searchPIT = search {pointInTime = Just (PointInTime oos3PitId keepAlive)}
       hits <- pitAccumulator searchPIT []
-      closeResp <- closePointInTime (ClosePointInTime oos3PitId)
+      closeResp <- closePointInTime (ClosePointInTime [oos3PitId])
       case closeResp of
         Left _ -> return []
-        Right (ClosePointInTimeResponse False _) ->
-          error "failed to close point in time (PIT)"
-        Right (ClosePointInTimeResponse True _) -> return hits
+        Right resp
+          | not (null (closePITs resp)) && all cpitSuccessful (closePITs resp) -> return hits
+          | otherwise -> error "failed to close point in time (PIT)"
   where
     pitAccumulator :: Search -> [Hit a] -> m [Hit a]
     pitAccumulator search' oldHits = do
