@@ -55,6 +55,7 @@ module Database.Bloodhound.OpenSearch3.Types
     defaultISMExplainOptions,
     ismExplainOptionsParams,
     OpenPointInTimeResponse (..),
+    PITInfo (..),
     ClosePointInTime (..),
     ClosePointInTimeResult (..),
     ClosePointInTimeResponse (..),

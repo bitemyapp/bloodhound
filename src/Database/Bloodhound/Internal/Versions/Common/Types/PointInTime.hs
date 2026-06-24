@@ -71,10 +71,12 @@ pointInTimeKeepAliveLens :: Lens' PointInTime KeepAlive
 pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeepAlive = y})
 
 -- | /Point-in-time summary/ returned by the dynamic 'listAllPITs'
--- dispatcher. ES's @GET /_pit@ surfaces both the id and the configured
--- @keep_alive@; OpenSearch's @GET /_search/point_in_time/_all@ surfaces only
--- the pit id (plus @_shards@ and @creation_time@, dropped here), so the
--- keep-alive field is 'Maybe'.
+-- dispatcher. Elasticsearch 7\/8 (@GET /_pit@, rendering @keep_alive@ as
+-- a @<n><unit>@ string) and OpenSearch 2\/3
+-- (@GET /_search/point_in_time/_all@, reporting @keep_alive@ as a
+-- millisecond count) surface the id and the remaining @keep_alive@; the
+-- latter is parsed into a 'KeepAlive', so the keep-alive field is kept
+-- 'Maybe' for forward-compatibility rather than backend variation.
 --
 -- Per-backend guarantees:
 --
@@ -84,7 +86,7 @@ pointInTimeKeepAliveLens = lens pointInTimeKeepAlive (\x y -> x {pointInTimeKeep
 --   against 'Nothing'. Elasticsearch 9 removed @GET /_pit@ (the server
 --   returns @405@ with @Allow: POST,DELETE@), so the dynamic dispatcher
 --   throws for ES9 rather than returning a 'PITSummary'.
--- * For OpenSearch 2 and 3 it is always 'Nothing'.
+-- * For OpenSearch 2 and 3 it is likewise always 'Just'.
 data PITSummary = PITSummary
   { pitSummaryId :: Text,
     pitSummaryKeepAlive :: Maybe KeepAlive

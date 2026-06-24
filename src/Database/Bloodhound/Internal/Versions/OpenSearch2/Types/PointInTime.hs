@@ -4,6 +4,10 @@
 module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
+  ( KeepAlive,
+    keepAliveMilliseconds,
+  )
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 
 data OpenPointInTimeResponse = OpenPointInTimeResponse
@@ -120,14 +124,53 @@ closePointInTimesLens :: Lens' ClosePointInTimeResponse [ClosePointInTimeResult]
 closePointInTimesLens = lens closePITs (\x y -> x {closePITs = y})
 
 -- | Element type for the @GET /_search/point_in_time/_all@ list-all-PITs
--- response. The wire shape (@{\"pit_id\",\"_shards\",\"creation_time\"}@)
--- matches 'OpenPointInTimeResponse', so 'PITInfo' is just an alias.
-type PITInfo = OpenPointInTimeResponse
+-- response. Unlike 'OpenPointInTimeResponse' (the @POST@ create-PIT
+-- response, which carries a per-entry @_shards@ summary), each list
+-- entry exposes only the @pit_id@, the @creation_time@ and the remaining
+-- @keep_alive@ — there is no @_shards@ key in the list response.
+--
+-- The wire @keep_alive@ is a bare millisecond count (a JSON number, e.g.
+-- @6000000@), not the @<n><unit>@ string grammar accepted on create. The
+-- 'FromJSON' instance therefore parses the number via
+-- 'keepAliveMilliseconds'; the 'ToJSON' round trip re-renders it as a
+-- @<n>ms@ string, so the codec is asymmetric by design (mirroring
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.POSIXMS').
+data PITInfo = PITInfo
+  { pitInfoId :: Text,
+    pitInfoCreationTime :: POSIXTime,
+    pitInfoKeepAlive :: KeepAlive
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON PITInfo where
+  toJSON PITInfo {..} =
+    object
+      [ "pit_id" .= pitInfoId,
+        "creation_time" .= pitInfoCreationTime,
+        "keep_alive" .= pitInfoKeepAlive
+      ]
+
+instance FromJSON PITInfo where
+  parseJSON (Object o) =
+    PITInfo
+      <$> o .: "pit_id"
+      <*> o .: "creation_time"
+      <*> (keepAliveMilliseconds <$> o .: "keep_alive")
+  parseJSON x = typeMismatch "PITInfo" x
+
+pitInfoIdLens :: Lens' PITInfo Text
+pitInfoIdLens = lens pitInfoId (\x y -> x {pitInfoId = y})
+
+pitInfoCreationTimeLens :: Lens' PITInfo POSIXTime
+pitInfoCreationTimeLens = lens pitInfoCreationTime (\x y -> x {pitInfoCreationTime = y})
+
+pitInfoKeepAliveLens :: Lens' PITInfo KeepAlive
+pitInfoKeepAliveLens = lens pitInfoKeepAlive (\x y -> x {pitInfoKeepAlive = y})
 
 -- | Envelope of the @GET /_search/point_in_time/_all@ response
--- (@{\"pits\":[...] }@). OpenSearch does not surface @keep_alive@ in the
--- list-all-PITs response, so each 'PITInfo' carries only the pit id
--- (plus @_shards@ and @creation_time@).
+-- (@{\"pits\":[...] }@). Each 'PITInfo' carries the pit id,
+-- @creation_time@ and remaining @keep_alive@; the create-response-only
+-- @_shards@ field is absent from list entries.
 newtype ListPITsResponse = ListPITsResponse
   { listPITs :: [PITInfo]
   }

@@ -185,9 +185,11 @@ closePointInTime q = do
   withBHResponseParsedEsResponse $ deleteWithBody @StatusDependant ["_search", "point_in_time"] (encode q)
 
 -- | 'listAllPITs' returns every currently-open point in time on the cluster
--- via @GET /_search/point_in_time/_all@. Each 'PITInfo' carries the pit id,
--- the @_shards@ summary and the @creation_time@; OpenSearch does not
--- surface @keep_alive@ in the list response.
+-- via @GET /_search/point_in_time/_all@. Each 'PITInfo' carries the pit
+-- id, the @creation_time@ and the remaining @keep_alive@ (a bare
+-- millisecond count on the wire); the @_shards@ summary is absent from
+-- list entries (it appears only in the @POST@ create-PIT response, see
+-- 'OpenPointInTimeResponse').
 --
 -- For more information see
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.

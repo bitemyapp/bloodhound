@@ -182,24 +182,30 @@ spec = do
         `shouldBe` (Nothing :: Maybe ES7Types.ListPITsResponse)
 
   describe "listAllPITs JSON (OpenSearch 2)" $ do
-    it "decodes a well-formed {\"pits\":[{\"pit_id\",\"_shards\",\"creation_time\"}]} payload" $
+    -- Note: PITInfo's keep_alive codec is asymmetric by design — FromJSON
+    -- parses the wire millisecond count (a bare JSON number), while ToJSON
+    -- re-renders it as a KeepAlive "<n>ms" string. We therefore only
+    -- verify the decode direction (the way a response flows off the wire),
+    -- mirroring the POSIXMS asymmetry documented for OpenSearch 3 below.
+    it "decodes a well-formed {\"pits\":[{\"pit_id\",\"creation_time\",\"keep_alive\"}]} payload" $
       decode
-        "{\"pits\":[{\"pit_id\":\"pit-1\",\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"creation_time\":1700000000.0}]}"
+        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1700000000.0,\"keep_alive\":60000}]}"
         `shouldBe` Just
           ( OS2Types.ListPITsResponse
-              [ OS2Types.OpenPointInTimeResponse
-                  "pit-1"
-                  (ShardResult 2 2 0 0)
-                  1700000000.0
+              [ OS2Types.PITInfo "pit-1" 1700000000.0 (keepAliveMilliseconds 60000)
               ]
           )
 
-    it "round-trips a ListPITsResponse through ToJSON/FromJSON" $ do
-      let resp =
-            OS2Types.ListPITsResponse
-              [ OS2Types.OpenPointInTimeResponse "pit-1" (ShardResult 1 1 0 0) 1700000000.0
-              ]
-      (decode . encode) resp `shouldBe` Just resp
+    it "the decoded pit_id and keep_alive match the wire payload" $ do
+      let decoded =
+            decode
+              "{\"pits\":[{\"pit_id\":\"pit-99\",\"creation_time\":1.0,\"keep_alive\":5000}]}" ::
+              Maybe OS2Types.ListPITsResponse
+      case decoded of
+        Just (OS2Types.ListPITsResponse [p]) -> do
+          OS2Types.pitInfoId p `shouldBe` "pit-99"
+          OS2Types.pitInfoKeepAlive p `shouldBe` keepAliveMilliseconds 5000
+        _ -> expectationFailure "expected a single-element ListPITsResponse"
 
     it "decodes an empty pits array" $
       decode "{\"pits\":[]}"
@@ -210,35 +216,45 @@ spec = do
         `shouldBe` (Nothing :: Maybe OS2Types.ListPITsResponse)
 
     it "rejects a malformed pit_id in a pits element" $
-      decode "{\"pits\":[{\"pit_id\":42,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"creation_time\":1.0}]}"
+      decode
+        "{\"pits\":[{\"pit_id\":42,\"creation_time\":1.0,\"keep_alive\":5000}]}"
+        `shouldBe` (Nothing :: Maybe OS2Types.ListPITsResponse)
+
+    it "rejects a pits element that omits keep_alive (regression: old code required _shards instead)" $
+      decode
+        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1.0}]}"
         `shouldBe` (Nothing :: Maybe OS2Types.ListPITsResponse)
 
   describe "listAllPITs JSON (OpenSearch 3)" $ do
-    -- Note: POSIXMS's ToJSON renders the underlying UTCTime as an ISO-8601
-    -- string while FromJSON expects a numeric millisecond count, so the
-    -- codec is asymmetric by design (mirroring ES's wire behaviour). We
-    -- only verify the decode direction, which is the direction a response
-    -- flows off the wire, and check the pit_id / _shards fields rather
-    -- than reconstructing the POSIXMS value (avoids duplicating the
-    -- parser's truncation arithmetic here).
-    it "decodes a well-formed {\"pits\":[{\"pit_id\",\"_shards\",\"creation_time\"}]} payload" $
+    -- Note: PITInfo's keep_alive codec is asymmetric (see OpenSearch 2
+    -- note above), and POSIXMS's ToJSON renders the underlying UTCTime as
+    -- an ISO-8601 string while FromJSON expects a numeric millisecond
+    -- count, so both fields' codecs are asymmetric by design. We only
+    -- verify the decode direction, which is the direction a response flows
+    -- off the wire, and check the pit_id / keep_alive fields rather than
+    -- reconstructing the POSIXMS value (avoids duplicating the parser's
+    -- truncation arithmetic here).
+    it "decodes a well-formed {\"pits\":[{\"pit_id\",\"creation_time\",\"keep_alive\"}]} payload" $
       decode
-        "{\"pits\":[{\"pit_id\":\"pit-1\",\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"creation_time\":1700000000123}]}"
+        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1700000000123,\"keep_alive\":60000}]}"
         `shouldBe` Just
           ( OS3Types.ListPITsResponse
-              [ OS3Types.OpenPointInTimeResponse
+              [ OS3Types.PITInfo
                   "pit-1"
-                  (ShardResult 2 2 0 0)
                   (posixMSFromMillis 1700000000123)
+                  (keepAliveMilliseconds 60000)
               ]
           )
 
-    it "the decoded pit_id and _shards match the wire payload" $ do
-      let decoded = decode "{\"pits\":[{\"pit_id\":\"pit-99\",\"_shards\":{\"total\":4,\"successful\":3,\"skipped\":1,\"failed\":0},\"creation_time\":1700000000000}]}" :: Maybe OS3Types.ListPITsResponse
+    it "the decoded pit_id and keep_alive match the wire payload" $ do
+      let decoded =
+            decode
+              "{\"pits\":[{\"pit_id\":\"pit-99\",\"creation_time\":1700000000000,\"keep_alive\":5000}]}" ::
+              Maybe OS3Types.ListPITsResponse
       case decoded of
         Just (OS3Types.ListPITsResponse [p]) -> do
-          OS3Types.oos3PitId p `shouldBe` "pit-99"
-          OS3Types.oos3Shards p `shouldBe` ShardResult 4 3 1 0
+          OS3Types.pitInfoId p `shouldBe` "pit-99"
+          OS3Types.pitInfoKeepAlive p `shouldBe` keepAliveMilliseconds 5000
         _ -> expectationFailure "expected a single-element ListPITsResponse"
 
     it "decodes an empty pits array" $
@@ -249,8 +265,14 @@ spec = do
       decode "{\"pit_id\":\"pit-1\"}"
         `shouldBe` (Nothing :: Maybe OS3Types.ListPITsResponse)
 
-    it "rejects a malformed _shards object in a pits element" $
-      decode "{\"pits\":[{\"pit_id\":\"pit-1\",\"_shards\":\"not-an-object\",\"creation_time\":1700000000123}]}"
+    it "rejects a malformed pit_id in a pits element" $
+      decode
+        "{\"pits\":[{\"pit_id\":42,\"creation_time\":1700000000123,\"keep_alive\":60000}]}"
+        `shouldBe` (Nothing :: Maybe OS3Types.ListPITsResponse)
+
+    it "rejects a pits element that omits keep_alive (regression: old code required _shards instead)" $
+      decode
+        "{\"pits\":[{\"pit_id\":\"pit-1\",\"creation_time\":1700000000123}]}"
         `shouldBe` (Nothing :: Maybe OS3Types.ListPITsResponse)
 
   describe "closePointInTime JSON (OpenSearch 2)" $ do
