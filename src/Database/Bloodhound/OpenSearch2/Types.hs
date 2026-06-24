@@ -28,6 +28,8 @@ module Database.Bloodhound.OpenSearch2.Types
     ISMTemplate (..),
     ISMErrorNotification (..),
     ISMErrorNotificationDestination (..),
+    destinationTag,
+    destinationConfig,
     ISMMessageTemplate (..),
     ISMUserVariables (..),
     PolicyId (..),

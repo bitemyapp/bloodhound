@@ -1406,6 +1406,120 @@ spec = do
       let result = parseEither parseJSON =<< eitherDecode body :: Either String OS1.Types.ISMErrorNotificationDestination
       result `shouldSatisfy` isLeft
 
+  describe "ISM typed schema (OS2): ISMErrorNotificationDestination" $ do
+    it "OS2 encodes Slack destination as {\"slack\":{...}}" $ do
+      let d =
+            OS2.Types.ISMErrorNotificationDestinationSlack
+              (Just (object ["message" .= String "fire!"]))
+      encode d `shouldBe` encode (object ["slack" .= object ["message" .= String "fire!"]])
+
+    it "OS2 encodes Chime destination as {\"chime\":{...}}" $ do
+      let d = OS2.Types.ISMErrorNotificationDestinationChime Nothing
+      encode d `shouldBe` encode (object ["chime" .= object []])
+
+    it "OS2 encodes CustomWebhook destination as {\"custom_webhook\":{...}}" $ do
+      let d = OS2.Types.ISMErrorNotificationDestinationCustomWebhook Nothing
+      encode d `shouldBe` encode (object ["custom_webhook" .= object []])
+
+    it "OS2 decodes {\"slack\":{...}} into Slack destination" $ do
+      let body = LBS.pack "{\"slack\":{\"message\":\"fire!\"}}"
+      let Just (d :: OS2.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS2.Types.ISMErrorNotificationDestinationSlack _ -> pure ()
+        other -> expectationFailure ("Expected Slack, got " <> show other)
+
+    it "OS2 decodes an unknown destination kind into Custom (lossless)" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS2.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS2.Types.ISMErrorNotificationDestinationCustom tag _ ->
+          tag `shouldBe` "future_destination"
+        other -> expectationFailure ("Expected Custom, got " <> show other)
+
+    it "OS2 round-trips an unknown destination through Custom" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS2.Types.ISMErrorNotificationDestination) = decode body
+      decode (encode d) `shouldBe` Just d
+
+    it "OS2 rejects an empty destination object" $ do
+      let body = LBS.pack "{}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS2.Types.ISMErrorNotificationDestination
+      result `shouldSatisfy` isLeft
+
+    it "OS2 destinationTag yields the wire name for every destination kind" $ do
+      OS2.Types.destinationTag (OS2.Types.ISMErrorNotificationDestinationChime Nothing)
+        `shouldBe` "chime"
+      OS2.Types.destinationTag (OS2.Types.ISMErrorNotificationDestinationCustomWebhook Nothing)
+        `shouldBe` "custom_webhook"
+      OS2.Types.destinationTag (OS2.Types.ISMErrorNotificationDestinationSlack Nothing)
+        `shouldBe` "slack"
+      OS2.Types.destinationTag (OS2.Types.ISMErrorNotificationDestinationCustom "future_destination" Nothing)
+        `shouldBe` "future_destination"
+
+    it "OS2 destinationConfig extracts the carried config payload" $ do
+      let cfg = Just (object ["message" .= String "fire!"])
+      OS2.Types.destinationConfig (OS2.Types.ISMErrorNotificationDestinationSlack cfg)
+        `shouldBe` cfg
+      OS2.Types.destinationConfig (OS2.Types.ISMErrorNotificationDestinationChime Nothing)
+        `shouldBe` Nothing
+
+  describe "ISM typed schema (OS3): ISMErrorNotificationDestination" $ do
+    it "OS3 encodes Slack destination as {\"slack\":{...}}" $ do
+      let d =
+            OS3.Types.ISMErrorNotificationDestinationSlack
+              (Just (object ["message" .= String "fire!"]))
+      encode d `shouldBe` encode (object ["slack" .= object ["message" .= String "fire!"]])
+
+    it "OS3 encodes Chime destination as {\"chime\":{...}}" $ do
+      let d = OS3.Types.ISMErrorNotificationDestinationChime Nothing
+      encode d `shouldBe` encode (object ["chime" .= object []])
+
+    it "OS3 encodes CustomWebhook destination as {\"custom_webhook\":{...}}" $ do
+      let d = OS3.Types.ISMErrorNotificationDestinationCustomWebhook Nothing
+      encode d `shouldBe` encode (object ["custom_webhook" .= object []])
+
+    it "OS3 decodes {\"slack\":{...}} into Slack destination" $ do
+      let body = LBS.pack "{\"slack\":{\"message\":\"fire!\"}}"
+      let Just (d :: OS3.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS3.Types.ISMErrorNotificationDestinationSlack _ -> pure ()
+        other -> expectationFailure ("Expected Slack, got " <> show other)
+
+    it "OS3 decodes an unknown destination kind into Custom (lossless)" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS3.Types.ISMErrorNotificationDestination) = decode body
+      case d of
+        OS3.Types.ISMErrorNotificationDestinationCustom tag _ ->
+          tag `shouldBe` "future_destination"
+        other -> expectationFailure ("Expected Custom, got " <> show other)
+
+    it "OS3 round-trips an unknown destination through Custom" $ do
+      let body = LBS.pack "{\"future_destination\":{\"url\":\"http://x\"}}"
+      let Just (d :: OS3.Types.ISMErrorNotificationDestination) = decode body
+      decode (encode d) `shouldBe` Just d
+
+    it "OS3 rejects an empty destination object" $ do
+      let body = LBS.pack "{}"
+      let result = parseEither parseJSON =<< eitherDecode body :: Either String OS3.Types.ISMErrorNotificationDestination
+      result `shouldSatisfy` isLeft
+
+    it "OS3 destinationTag yields the wire name for every destination kind" $ do
+      OS3.Types.destinationTag (OS3.Types.ISMErrorNotificationDestinationChime Nothing)
+        `shouldBe` "chime"
+      OS3.Types.destinationTag (OS3.Types.ISMErrorNotificationDestinationCustomWebhook Nothing)
+        `shouldBe` "custom_webhook"
+      OS3.Types.destinationTag (OS3.Types.ISMErrorNotificationDestinationSlack Nothing)
+        `shouldBe` "slack"
+      OS3.Types.destinationTag (OS3.Types.ISMErrorNotificationDestinationCustom "future_destination" Nothing)
+        `shouldBe` "future_destination"
+
+    it "OS3 destinationConfig extracts the carried config payload" $ do
+      let cfg = Just (object ["message" .= String "fire!"])
+      OS3.Types.destinationConfig (OS3.Types.ISMErrorNotificationDestinationSlack cfg)
+        `shouldBe` cfg
+      OS3.Types.destinationConfig (OS3.Types.ISMErrorNotificationDestinationChime Nothing)
+        `shouldBe` Nothing
+
   describe "ISM typed schema: ISMMessageTemplate" $ do
     it "round-trips a {source: ...} template (lang defaults to Nothing)" $ do
       let t =
