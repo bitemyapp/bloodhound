@@ -36,9 +36,11 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
     SnsTransport (..),
     SesAccountTransport (..),
     SmtpAccountTransport (..),
+    SmtpMethod (..),
     EmailGroupTransport (..),
     EmailTransport (..),
     EmailRecipient (..),
+    NotificationTotalRelation (..),
     transportConfigType,
   )
 where
@@ -337,15 +339,34 @@ instance ToJSON SesAccountTransport where
         "from_address" .= sesAccountTransportFromAddress
       ]
 
+-- | The @method@ enum on 'SmtpAccountTransport'. The Notifications
+-- plugin documents three values: @none@ (plaintext), @ssl@ (implicit
+-- TLS), and @start_tls@ (STARTTLS upgrade).
+data SmtpMethod
+  = SmtpMethodNone
+  | SmtpMethodSsl
+  | SmtpMethodStartTls
+  deriving stock (Eq, Show)
+
+instance FromJSON SmtpMethod where
+  parseJSON = withText "SmtpMethod" $ \case
+    "none" -> pure SmtpMethodNone
+    "ssl" -> pure SmtpMethodSsl
+    "start_tls" -> pure SmtpMethodStartTls
+    other -> fail ("unknown SMTP method: " <> T.unpack other)
+
+instance ToJSON SmtpMethod where
+  toJSON = \case
+    SmtpMethodNone -> "none"
+    SmtpMethodSsl -> "ssl"
+    SmtpMethodStartTls -> "start_tls"
+
 -- | SMTP account configuration. Referenced by 'EmailTransport' via its
--- @email_account_id@ field. The @method@ enum is not fully enumerated
--- in the plugin docs (@start_tls@ is the only documented value; @ssl@
--- and @none@ are the likely peers), so it is typed as 'Text' to avoid a
--- premature closed enum.
+-- @email_account_id@ field.
 data SmtpAccountTransport = SmtpAccountTransport
   { smtpAccountTransportHost :: Text,
     smtpAccountTransportPort :: Int,
-    smtpAccountTransportMethod :: Text,
+    smtpAccountTransportMethod :: SmtpMethod,
     smtpAccountTransportFromAddress :: Text
   }
   deriving stock (Eq, Show)
@@ -636,18 +657,39 @@ instance ToJSON NotificationConfigEntry where
         "config" .= notificationConfigEntryConfig
       ]
 
+-- | The @total_hit_relation@ discriminator on the list-response
+-- envelopes. @"eq"@ means @total_hits@ is exact; @"gte"@ means it is a
+-- lower bound (e.g. when @max_items@ truncated the result). Unknown
+-- values round-trip via 'NotificationTotalRelationOther' for forward
+-- compatibility.
+data NotificationTotalRelation
+  = NotificationTotalRelationEq
+  | NotificationTotalRelationGte
+  | NotificationTotalRelationOther Text
+  deriving stock (Eq, Show)
+
+instance FromJSON NotificationTotalRelation where
+  parseJSON = withText "NotificationTotalRelation" $ \t ->
+    pure $ case t of
+      "eq" -> NotificationTotalRelationEq
+      "gte" -> NotificationTotalRelationGte
+      other -> NotificationTotalRelationOther other
+
+instance ToJSON NotificationTotalRelation where
+  toJSON = \case
+    NotificationTotalRelationEq -> "eq"
+    NotificationTotalRelationGte -> "gte"
+    NotificationTotalRelationOther t -> toJSON t
+
 -- | Envelope returned by @GET /_plugins/_notifications/configs@. The
 -- paging fields (@start_index@, @total_hits@, @total_hit_relation@) are
 -- decoded for completeness but discarded by the public
 -- 'getNotificationConfigs' wrapper, which returns only the
--- @config_list@. @total_hit_relation@ is @"eq"@ when @total_hits@ is
--- exact and @"gte"@ when it is a lower bound (e.g. when @max_items@
--- truncated the result); the values are typed as 'Text' because the
--- plugin docs do not fully enumerate the relation tags.
+-- @config_list@.
 data GetNotificationConfigsResponse = GetNotificationConfigsResponse
   { getNotificationConfigsResponseStartIndex :: Integer,
     getNotificationConfigsResponseTotalHits :: Integer,
-    getNotificationConfigsResponseTotalHitRelation :: Text,
+    getNotificationConfigsResponseTotalHitRelation :: NotificationTotalRelation,
     getNotificationConfigsResponseConfigList :: [NotificationConfigEntry]
   }
   deriving stock (Eq, Show)
@@ -789,7 +831,7 @@ instance ToJSON Channel where
 data GetNotificationChannelsResponse = GetNotificationChannelsResponse
   { getNotificationChannelsResponseStartIndex :: Integer,
     getNotificationChannelsResponseTotalHits :: Integer,
-    getNotificationChannelsResponseTotalHitRelation :: Text,
+    getNotificationChannelsResponseTotalHitRelation :: NotificationTotalRelation,
     getNotificationChannelsResponseChannelList :: [Channel]
   }
   deriving stock (Eq, Show)

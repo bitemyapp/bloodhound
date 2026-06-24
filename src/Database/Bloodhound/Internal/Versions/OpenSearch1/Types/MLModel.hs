@@ -17,6 +17,8 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
     ModelNodeUndeployStats (..),
     UpdateModelRequest (..),
     ModelRateLimiter (..),
+    ModelRateLimit (..),
+    ModelRateLimiterUnit (..),
     ModelSearchResponse (..),
     ModelShards (..),
     ModelTotal (..),
@@ -198,7 +200,10 @@ instance FromJSON ModelInfo where
     modelInfoModelId <- v .:? "model_id"
     modelInfoName <- v .: "name"
     modelInfoAlgorithm <- v .: "algorithm"
-    modelInfoVersion <- v .: "version"
+    mModelVersion <- v .:? "model_version"
+    modelInfoVersion <- case mModelVersion of
+      Just ver -> pure ver
+      Nothing -> v .: "version"
     modelInfoModelFormat <- v .:? "model_format"
     modelInfoModelState <- v .:? "model_state"
     modelInfoModelContentSizeInBytes <- v .:? "model_content_size_in_bytes"
@@ -436,12 +441,63 @@ instance ToJSON UpdateModelRequest where
         "interface" .= updateModelInterface
       ]
 
+-- | The @unit@ enum on the @rate_limiter@ sub-object. The ML Commons
+-- plugin documents seven uppercase values matching Java
+-- @TimeUnit@-style names.
+data ModelRateLimiterUnit
+  = ModelRateLimiterUnitDays
+  | ModelRateLimiterUnitHours
+  | ModelRateLimiterUnitMicroseconds
+  | ModelRateLimiterUnitMilliseconds
+  | ModelRateLimiterUnitMinutes
+  | ModelRateLimiterUnitNanoseconds
+  | ModelRateLimiterUnitSeconds
+  deriving stock (Eq, Show)
+
+instance FromJSON ModelRateLimiterUnit where
+  parseJSON = withText "ModelRateLimiterUnit" $ \case
+    "DAYS" -> pure ModelRateLimiterUnitDays
+    "HOURS" -> pure ModelRateLimiterUnitHours
+    "MICROSECONDS" -> pure ModelRateLimiterUnitMicroseconds
+    "MILLISECONDS" -> pure ModelRateLimiterUnitMilliseconds
+    "MINUTES" -> pure ModelRateLimiterUnitMinutes
+    "NANOSECONDS" -> pure ModelRateLimiterUnitNanoseconds
+    "SECONDS" -> pure ModelRateLimiterUnitSeconds
+    other -> fail ("unknown rate_limiter unit: " <> T.unpack other)
+
+instance ToJSON ModelRateLimiterUnit where
+  toJSON = \case
+    ModelRateLimiterUnitDays -> "DAYS"
+    ModelRateLimiterUnitHours -> "HOURS"
+    ModelRateLimiterUnitMicroseconds -> "MICROSECONDS"
+    ModelRateLimiterUnitMilliseconds -> "MILLISECONDS"
+    ModelRateLimiterUnitMinutes -> "MINUTES"
+    ModelRateLimiterUnitNanoseconds -> "NANOSECONDS"
+    ModelRateLimiterUnitSeconds -> "SECONDS"
+
+-- | The @limit@ field on the @rate_limiter@ sub-object. The spec types
+-- this as a @StringifiedDouble@: the server may emit it as a JSON number
+-- or as a JSON string containing the decimal representation. Decoding
+-- accepts both shapes; encoding always emits a JSON number.
+newtype ModelRateLimit = ModelRateLimit {unModelRateLimit :: Double}
+  deriving stock (Eq, Ord, Show)
+
+instance FromJSON ModelRateLimit where
+  parseJSON (Number n) = pure (ModelRateLimit (realToFrac n))
+  parseJSON (String s) = case readMay (T.unpack s) of
+    Just d -> pure (ModelRateLimit d)
+    Nothing -> fail ("invalid rate_limiter limit: " <> T.unpack s)
+  parseJSON v = typeMismatch "ModelRateLimit" v
+
+instance ToJSON ModelRateLimit where
+  toJSON (ModelRateLimit d) = toJSON d
+
 -- | The @rate_limiter@ sub-object on 'UpdateModelRequest'. Documented
 -- with two fields: @limit@ (number) and @unit@ (string). Both are
 -- 'Maybe' so partial updates of one field round-trip cleanly.
 data ModelRateLimiter = ModelRateLimiter
-  { modelRateLimiterLimit :: Maybe Int64,
-    modelRateLimiterUnit :: Maybe Text
+  { modelRateLimiterLimit :: Maybe ModelRateLimit,
+    modelRateLimiterUnit :: Maybe ModelRateLimiterUnit
   }
   deriving stock (Eq, Show)
 

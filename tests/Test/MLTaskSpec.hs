@@ -19,13 +19,14 @@ import Prelude
 sampleRegisterCompleted :: LBS.ByteString
 sampleRegisterCompleted =
   "{\
+  \  \"task_id\": \"ew8I44MBhyWuIwnfvDIH\",\
   \  \"model_id\": \"d-MCYeIBUTn_O1uORDWuDw\",\
   \  \"task_type\": \"REGISTER_MODEL\",\
   \  \"function_name\": \"TEXT_EMBEDDING\",\
   \  \"state\": \"COMPLETED\",\
   \  \"worker_node\": [\"KzwtsZ7ySdeg1GqYuISPjg\"],\
-  \  \"create_time\": \"2024-01-01T12:00:00.000Z\",\
-  \  \"last_update_time\": \"2024-01-01T12:01:00.000Z\",\
+  \  \"create_time\": 1704110400000,\
+  \  \"last_update_time\": 1704110460000,\
   \  \"is_async\": true\
   \}"
 
@@ -35,10 +36,11 @@ sampleRegisterCompleted =
 sampleCreatedSparse :: LBS.ByteString
 sampleCreatedSparse =
   "{\
+  \  \"task_id\": \"ew8I44MBhyWuIwnfvDIH\",\
   \  \"model_id\": \"d-MCYeIBUTn_O1uORDWuDw\",\
   \  \"task_type\": \"DEPLOY_MODEL\",\
   \  \"state\": \"CREATED\",\
-  \  \"create_time\": \"2024-01-01T12:00:00.000Z\",\
+  \  \"create_time\": 1704110400000,\
   \  \"is_async\": true\
   \}"
 
@@ -124,16 +126,21 @@ spec = describe "ML Commons Get Task API" $ do
   describe "MLTaskInfo decode" $ do
     it "decodes a fully-populated REGISTER_MODEL/COMPLETED response" $ do
       let Just decoded = decode sampleRegisterCompleted :: Maybe MLTaskInfo
+      mlTaskInfoTaskId decoded `shouldBe` Just "ew8I44MBhyWuIwnfvDIH"
       mlTaskInfoModelId decoded `shouldBe` Just "d-MCYeIBUTn_O1uORDWuDw"
       mlTaskInfoTaskType decoded `shouldBe` Just MLTaskTypeRegisterModel
       mlTaskInfoFunctionName decoded `shouldBe` Just "TEXT_EMBEDDING"
       mlTaskInfoState decoded `shouldBe` Just MLTaskStateCompleted
       mlTaskInfoWorkerNode decoded `shouldBe` Just ["KzwtsZ7ySdeg1GqYuISPjg"]
+      mlTaskInfoCreateTime decoded `shouldBe` Just 1704110400000
+      mlTaskInfoLastUpdateTime decoded `shouldBe` Just 1704110460000
       mlTaskInfoIsAsync decoded `shouldBe` Just True
       mlTaskInfoError decoded `shouldBe` Nothing
 
     it "decodes a sparse CREATED response (absent fields become Nothing)" $ do
       let Just decoded = decode sampleCreatedSparse :: Maybe MLTaskInfo
+      mlTaskInfoTaskId decoded `shouldBe` Just "ew8I44MBhyWuIwnfvDIH"
+      mlTaskInfoCreateTime decoded `shouldBe` Just 1704110400000
       mlTaskInfoLastUpdateTime decoded `shouldBe` Nothing
       mlTaskInfoWorkerNode decoded `shouldBe` Nothing
       mlTaskInfoError decoded `shouldBe` Nothing

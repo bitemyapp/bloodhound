@@ -13,6 +13,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
 where
 
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), withObject, withText, (.:?), (.=))
+import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Vector (toList)
 import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
@@ -130,13 +131,14 @@ renderMLTaskState = \case
 -- because the plugin emits different subsets depending on the task's
 -- lifecycle state and the OpenSearch version (see the module-level docs).
 data MLTaskInfo = MLTaskInfo
-  { mlTaskInfoModelId :: Maybe Text,
+  { mlTaskInfoTaskId :: Maybe Text,
+    mlTaskInfoModelId :: Maybe Text,
     mlTaskInfoTaskType :: Maybe MLTaskType,
     mlTaskInfoFunctionName :: Maybe Text,
     mlTaskInfoState :: Maybe MLTaskState,
     mlTaskInfoWorkerNode :: Maybe [Text],
-    mlTaskInfoCreateTime :: Maybe Text,
-    mlTaskInfoLastUpdateTime :: Maybe Text,
+    mlTaskInfoCreateTime :: Maybe Int64,
+    mlTaskInfoLastUpdateTime :: Maybe Int64,
     mlTaskInfoIsAsync :: Maybe Bool,
     mlTaskInfoError :: Maybe Text
   }
@@ -144,6 +146,7 @@ data MLTaskInfo = MLTaskInfo
 
 instance FromJSON MLTaskInfo where
   parseJSON = withObject "MLTaskInfo" $ \o -> do
+    mlTaskInfoTaskId <- o .:? "task_id"
     mlTaskInfoModelId <- o .:? "model_id"
     mlTaskInfoTaskType <- o .:? "task_type"
     mlTaskInfoFunctionName <- o .:? "function_name"
@@ -163,7 +166,8 @@ instance FromJSON MLTaskInfo where
 instance ToJSON MLTaskInfo where
   toJSON MLTaskInfo {..} =
     omitNulls
-      [ "model_id" .= mlTaskInfoModelId,
+      [ "task_id" .= mlTaskInfoTaskId,
+        "model_id" .= mlTaskInfoModelId,
         "task_type" .= mlTaskInfoTaskType,
         "function_name" .= mlTaskInfoFunctionName,
         "state" .= mlTaskInfoState,

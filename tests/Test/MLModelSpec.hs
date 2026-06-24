@@ -227,6 +227,14 @@ spec = do
       it "rejects a top-level scalar" $ do
         (decode "42" :: Maybe OS3Types.ModelInfo) `shouldBe` Nothing
 
+      it "accepts model_version key (spec GET schema)" $ do
+        let Just decoded = decode "{\"name\":\"m\",\"algorithm\":\"TEXT_EMBEDDING\",\"model_version\":\"2.1\"}" :: Maybe OS3Types.ModelInfo
+        OS3Types.modelInfoVersion decoded `shouldBe` "2.1"
+
+      it "prefers model_version over version when both are present" $ do
+        let Just decoded = decode "{\"name\":\"m\",\"algorithm\":\"X\",\"model_version\":\"2\",\"version\":\"1\"}" :: Maybe OS3Types.ModelInfo
+        OS3Types.modelInfoVersion decoded `shouldBe` "2"
+
     describe "RegisterModelRequest JSON" $ do
       it "encodes a pretrained-variant request" $ do
         let req =
@@ -398,8 +406,8 @@ spec = do
                   OS3Types.updateModelRateLimiter =
                     Just
                       OS3Types.ModelRateLimiter
-                        { OS3Types.modelRateLimiterLimit = Just 10,
-                          OS3Types.modelRateLimiterUnit = Just "MINUTES"
+                        { OS3Types.modelRateLimiterLimit = Just (OS3Types.ModelRateLimit 10),
+                          OS3Types.modelRateLimiterUnit = Just OS3Types.ModelRateLimiterUnitMinutes
                         },
                   OS3Types.updateModelGuardrails = Nothing,
                   OS3Types.updateModelInterface = Nothing
@@ -421,17 +429,41 @@ spec = do
       it "round-trips a full limiter" $ do
         let original =
               OS3Types.ModelRateLimiter
-                { OS3Types.modelRateLimiterLimit = Just 5,
-                  OS3Types.modelRateLimiterUnit = Just "MINUTES"
+                { OS3Types.modelRateLimiterLimit = Just (OS3Types.ModelRateLimit 5),
+                  OS3Types.modelRateLimiterUnit = Just OS3Types.ModelRateLimiterUnitMinutes
                 }
         (decode . encode) original `shouldBe` Just original
       it "decodes the documented shape" $
         decode "{\"limit\": 10, \"unit\": \"MINUTES\"}"
           `shouldBe` Just
             OS3Types.ModelRateLimiter
-              { OS3Types.modelRateLimiterLimit = Just 10,
-                OS3Types.modelRateLimiterUnit = Just "MINUTES"
+              { OS3Types.modelRateLimiterLimit = Just (OS3Types.ModelRateLimit 10),
+                OS3Types.modelRateLimiterUnit = Just OS3Types.ModelRateLimiterUnitMinutes
               }
+      it "accepts a stringified limit (StringifiedDouble)" $
+        decode "{\"limit\": \"5.5\", \"unit\": \"SECONDS\"}"
+          `shouldBe` Just
+            OS3Types.ModelRateLimiter
+              { OS3Types.modelRateLimiterLimit = Just (OS3Types.ModelRateLimit 5.5),
+                OS3Types.modelRateLimiterUnit = Just OS3Types.ModelRateLimiterUnitSeconds
+              }
+      it "rejects an unknown unit enum" $
+        (decode "{\"limit\": 1, \"unit\": \"CENTURIES\"}" :: Maybe OS3Types.ModelRateLimiter)
+          `shouldBe` Nothing
+      it "round-trips every ModelRateLimiterUnit variant" $
+        mapM_
+          ( \u -> do
+              let original = OS3Types.ModelRateLimiter {OS3Types.modelRateLimiterLimit = Just (OS3Types.ModelRateLimit 1), OS3Types.modelRateLimiterUnit = Just u}
+              (decode . encode) original `shouldBe` Just (original :: OS3Types.ModelRateLimiter)
+          )
+          [ OS3Types.ModelRateLimiterUnitDays,
+            OS3Types.ModelRateLimiterUnitHours,
+            OS3Types.ModelRateLimiterUnitMicroseconds,
+            OS3Types.ModelRateLimiterUnitMilliseconds,
+            OS3Types.ModelRateLimiterUnitMinutes,
+            OS3Types.ModelRateLimiterUnitNanoseconds,
+            OS3Types.ModelRateLimiterUnitSeconds
+          ]
 
     describe "ModelShards / ModelTotal JSON" $ do
       it "ModelShards decodes the standard shape" $

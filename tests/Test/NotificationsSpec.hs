@@ -177,10 +177,22 @@ spec = describe "Notifications plugin" $ do
             SmtpAccountTransport
               { smtpAccountTransportHost = "smtp.example.com",
                 smtpAccountTransportPort = 587,
-                smtpAccountTransportMethod = "start_tls",
+                smtpAccountTransportMethod = SmtpMethodStartTls,
                 smtpAccountTransportFromAddress = "test@email.com"
               }
       (decode . encode) t `shouldBe` Just t
+    it "round-trips each SmtpMethod variant" $
+      mapM_
+        ( \m -> do
+            let t = SmtpAccountTransport "h" 25 m "f@e.com"
+            (decode . encode) t `shouldBe` Just t
+        )
+        [SmtpMethodNone, SmtpMethodSsl, SmtpMethodStartTls]
+    it "rejects an unknown method" $
+      ( decode "{\"host\":\"h\",\"port\":25,\"method\":\"bogus\",\"from_address\":\"f@e.com\"}" ::
+          Maybe SmtpAccountTransport
+      )
+        `shouldBe` Nothing
 
   -- =======================================================================
   -- EmailRecipient / EmailGroupTransport / EmailTransport
@@ -255,7 +267,7 @@ spec = describe "Notifications plugin" $ do
               ( SmtpAccountTransport
                   { smtpAccountTransportHost = "h",
                     smtpAccountTransportPort = 25,
-                    smtpAccountTransportMethod = "start_tls",
+                    smtpAccountTransportMethod = SmtpMethodStartTls,
                     smtpAccountTransportFromAddress = "f@e.com"
                   }
               )
@@ -335,7 +347,7 @@ spec = describe "Notifications plugin" $ do
             ),
             ( NotificationConfigTypeSmtpAccount,
               NotificationTransportSmtpAccount
-                (SmtpAccountTransport "smtp.x" 587 "start_tls" "from@x.com")
+                (SmtpAccountTransport "smtp.x" 587 SmtpMethodStartTls "from@x.com")
             ),
             ( NotificationConfigTypeEmailGroup,
               NotificationTransportEmailGroup
@@ -472,7 +484,7 @@ spec = describe "Notifications plugin" $ do
             ),
             ( "smtp_account",
               NotificationTransportSmtpAccount
-                (SmtpAccountTransport "smtp.x" 587 "start_tls" "from@x.com"),
+                (SmtpAccountTransport "smtp.x" 587 SmtpMethodStartTls "from@x.com"),
               "\"config_type\":\"smtp_account\"",
               "\"smtp_account\":"
             ),
@@ -873,15 +885,29 @@ spec = describe "Notifications plugin" $ do
       let Just decoded = decode "{\"start_index\":0,\"total_hits\":0,\"total_hit_relation\":\"eq\",\"config_list\":[]}" :: Maybe GetNotificationConfigsResponse
       getNotificationConfigsResponseStartIndex decoded `shouldBe` 0
       getNotificationConfigsResponseTotalHits decoded `shouldBe` 0
-      getNotificationConfigsResponseTotalHitRelation decoded `shouldBe` "eq"
+      getNotificationConfigsResponseTotalHitRelation decoded `shouldBe` NotificationTotalRelationEq
       getNotificationConfigsResponseConfigList decoded `shouldBe` []
+
+    it "decodes gte relation" $ do
+      let Just decoded = decode "{\"start_index\":0,\"total_hits\":5,\"total_hit_relation\":\"gte\",\"config_list\":[]}" :: Maybe GetNotificationConfigsResponse
+      getNotificationConfigsResponseTotalHitRelation decoded `shouldBe` NotificationTotalRelationGte
+
+    it "round-trips an unknown relation value via Other" $ do
+      let resp =
+            GetNotificationConfigsResponse
+              { getNotificationConfigsResponseStartIndex = 0,
+                getNotificationConfigsResponseTotalHits = 0,
+                getNotificationConfigsResponseTotalHitRelation = NotificationTotalRelationOther "future",
+                getNotificationConfigsResponseConfigList = []
+              }
+      (decode . encode) resp `shouldBe` Just (resp :: GetNotificationConfigsResponse)
 
     it "round-trips through ToJSON/FromJSON" $ do
       let resp =
             GetNotificationConfigsResponse
               { getNotificationConfigsResponseStartIndex = 0,
                 getNotificationConfigsResponseTotalHits = 1,
-                getNotificationConfigsResponseTotalHitRelation = "eq",
+                getNotificationConfigsResponseTotalHitRelation = NotificationTotalRelationEq,
                 getNotificationConfigsResponseConfigList = []
               }
       (decode . encode) resp `shouldBe` Just (resp :: GetNotificationConfigsResponse)
@@ -1065,7 +1091,7 @@ spec = describe "Notifications plugin" $ do
               Maybe GetNotificationChannelsResponse
       getNotificationChannelsResponseStartIndex decoded `shouldBe` 0
       getNotificationChannelsResponseTotalHits decoded `shouldBe` 0
-      getNotificationChannelsResponseTotalHitRelation decoded `shouldBe` "eq"
+      getNotificationChannelsResponseTotalHitRelation decoded `shouldBe` NotificationTotalRelationEq
       getNotificationChannelsResponseChannelList decoded `shouldBe` []
 
     it "decodes the documented two-channel response" $ do
