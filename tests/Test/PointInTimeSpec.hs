@@ -470,21 +470,19 @@ spec = do
             ("routing", Just "user-1")
           ]
 
-    it "pitOptionsParams drops OS-only target and allow_partial_pit_creation" $ do
+    it "pitOptionsParams drops OS-only allow_partial_pit_creation" $ do
       let opts =
             defaultPITOptions
-              { pitoTarget = Just "logs-target",
-                pitoAllowPartialPITCreation = Just True
+              { pitoAllowPartialPITCreation = Just True
               }
       pitOptionsParams opts `shouldBe` []
 
-    it "osPITOptionsParams renders all five fields when set" $ do
+    it "osPITOptionsParams renders all four fields when set" $ do
       let opts =
             defaultPITOptions
               { pitoRouting = Just "user-1",
                 pitoPreference = Just "_local",
                 pitoExpandWildcards = Just (ExpandWildcardsClosed :| []),
-                pitoTarget = Just "logs-target",
                 pitoAllowPartialPITCreation = Just True
               }
       sortPairs (osPITOptionsParams opts)
@@ -492,7 +490,6 @@ spec = do
           [ ("routing", Just "user-1"),
             ("preference", Just "_local"),
             ("expand_wildcards", Just "closed"),
-            ("target", Just "logs-target"),
             ("allow_partial_pit_creation", Just "true")
           ]
 
@@ -512,10 +509,6 @@ spec = do
     it "pitoExpandWildcardsLens round-trips" $ do
       let opts = set pitoExpandWildcardsLens (Just (ExpandWildcardsOpen :| [])) defaultPITOptions
       view pitoExpandWildcardsLens opts `shouldBe` Just (ExpandWildcardsOpen :| [])
-
-    it "pitoTargetLens round-trips" $ do
-      let opts = set pitoTargetLens (Just "target-idx") defaultPITOptions
-      view pitoTargetLens opts `shouldBe` Just "target-idx"
 
     it "pitoAllowPartialPITCreationLens round-trips" $ do
       let opts = set pitoAllowPartialPITCreationLens (Just True) defaultPITOptions
@@ -590,11 +583,10 @@ spec = do
             ("expand_wildcards", Just "open,hidden")
           ]
 
-    it "ES7 does NOT emit OpenSearch-only target / allow_partial_pit_creation" $ do
+    it "ES7 does NOT emit OpenSearch-only allow_partial_pit_creation" $ do
       let opts =
             defaultPITOptions
-              { pitoTarget = Just "logs-target",
-                pitoAllowPartialPITCreation = Just True
+              { pitoAllowPartialPITCreation = Just True
               }
           req = ES7Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
       -- Only keep_alive is present; the OS-only fields are silently dropped.
@@ -619,11 +611,10 @@ spec = do
             ("expand_wildcards", Just "closed")
           ]
 
-    it "ES9 does NOT emit OpenSearch-only target / allow_partial_pit_creation" $ do
+    it "ES9 does NOT emit OpenSearch-only allow_partial_pit_creation" $ do
       let opts =
             defaultPITOptions
-              { pitoTarget = Just "logs-target",
-                pitoAllowPartialPITCreation = Just True
+              { pitoAllowPartialPITCreation = Just True
               }
           req = ES9Requests.openPointInTimeWith testIndex (keepAliveSeconds 30) opts
       getRawEndpointQueries (bhRequestEndpoint req)
@@ -678,13 +669,12 @@ spec = do
           req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("keep_alive", Just "1m")]
 
-    it "OS2 forwards all five params (including target, allow_partial_pit_creation)" $ do
+    it "OS2 forwards all four params (including allow_partial_pit_creation)" $ do
       let opts =
             defaultPITOptions
               { pitoRouting = Just "user-2",
                 pitoPreference = Just "_local",
                 pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
-                pitoTarget = Just "logs-target",
                 pitoAllowPartialPITCreation = Just True
               }
           req = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
@@ -696,17 +686,15 @@ spec = do
             ("routing", Just "user-2"),
             ("preference", Just "_local"),
             ("expand_wildcards", Just "open"),
-            ("target", Just "logs-target"),
             ("allow_partial_pit_creation", Just "true")
           ]
 
-    it "OS3 forwards all five params (including target, allow_partial_pit_creation)" $ do
+    it "OS3 forwards all four params (including allow_partial_pit_creation)" $ do
       let opts =
             defaultPITOptions
               { pitoRouting = Just "user-3",
                 pitoPreference = Just "_local",
                 pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
-                pitoTarget = Just "logs-target",
                 pitoAllowPartialPITCreation = Just False
               }
           req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
@@ -718,7 +706,6 @@ spec = do
             ("routing", Just "user-3"),
             ("preference", Just "_local"),
             ("expand_wildcards", Just "open"),
-            ("target", Just "logs-target"),
             ("allow_partial_pit_creation", Just "false")
           ]
 

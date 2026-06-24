@@ -69,10 +69,8 @@ openPointInTime indexName keepAlive =
 -- emitted (@routing@, @preference@, @expand_wildcards@,
 -- @ignore_unavailable@, @allow_partial_search_results@,
 -- @max_concurrent_shard_requests@); the OpenSearch-only
--- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoTarget'
--- and
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoAllowPartialPITCreation'
--- fields are silently dropped by this builder. Pass
+-- field is silently dropped by this builder. Pass
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
 -- to reproduce the wire shape of 'openPointInTime'. To send an
 -- @index_filter@ body, use 'openPointInTimeWithBody'.

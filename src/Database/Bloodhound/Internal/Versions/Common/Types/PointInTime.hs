@@ -29,7 +29,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
     pitoRoutingLens,
     pitoPreferenceLens,
     pitoExpandWildcardsLens,
-    pitoTargetLens,
     pitoAllowPartialPITCreationLens,
     pitoIgnoreUnavailableLens,
     pitoAllowPartialSearchResultsLens,
@@ -124,7 +123,7 @@ pitSummaryKeepAliveLens = lens pitSummaryKeepAlive (\x y -> x {pitSummaryKeepAli
 --    'pitoAllowPartialSearchResults' (ES @allow_partial_search_results@)
 --    is distinct from the OpenSearch-only
 --    'pitoAllowPartialPITCreation' (@allow_partial_pit_creation@).
---  * 'pitoTarget', 'pitoAllowPartialPITCreation' — /OpenSearch only/.
+--  * 'pitoAllowPartialPITCreation' — /OpenSearch only/.
 --    Dropped by the Elasticsearch request builders.
 --
 -- Field shapes mirror
@@ -145,10 +144,6 @@ data PITOptions = PITOptions
     -- least one", reusing the 'ExpandWildcards' sum type shared with
     -- the search and count endpoints.
     pitoExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
-    -- | @target@ — /OpenSearch only/. Stashes the PIT into a named
-    -- target index so subsequent searches can omit the index from the
-    -- path. Silently dropped by the Elasticsearch request builders.
-    pitoTarget :: Maybe Text,
     -- | @allow_partial_pit_creation@ — /OpenSearch only/. When set to
     -- @'Just' 'True'@, allows the PIT to be created even if some
     -- shards are unavailable. Silently dropped by the Elasticsearch
@@ -185,7 +180,6 @@ defaultPITOptions =
     { pitoRouting = Nothing,
       pitoPreference = Nothing,
       pitoExpandWildcards = Nothing,
-      pitoTarget = Nothing,
       pitoAllowPartialPITCreation = Nothing,
       pitoIgnoreUnavailable = Nothing,
       pitoAllowPartialSearchResults = Nothing,
@@ -200,9 +194,6 @@ pitoPreferenceLens = lens pitoPreference (\x y -> x {pitoPreference = y})
 
 pitoExpandWildcardsLens :: Lens' PITOptions (Maybe (NonEmpty ExpandWildcards))
 pitoExpandWildcardsLens = lens pitoExpandWildcards (\x y -> x {pitoExpandWildcards = y})
-
-pitoTargetLens :: Lens' PITOptions (Maybe Text)
-pitoTargetLens = lens pitoTarget (\x y -> x {pitoTarget = y})
 
 pitoAllowPartialPITCreationLens :: Lens' PITOptions (Maybe Bool)
 pitoAllowPartialPITCreationLens =
@@ -242,8 +233,8 @@ pitCommonParams opts =
 -- | Render the parameters accepted by the Elasticsearch PIT endpoint:
 -- the common tier (@routing@, @preference@, @expand_wildcards@) plus
 -- the ES-only @ignore_unavailable@, @allow_partial_search_results@ and
--- @max_concurrent_shard_requests@. The OpenSearch-only 'pitoTarget'
--- and 'pitoAllowPartialPITCreation' are /deliberately omitted/ so that
+-- @max_concurrent_shard_requests@. The OpenSearch-only
+-- 'pitoAllowPartialPITCreation' is /deliberately omitted/ so that
 -- the Elasticsearch request builders never emit undocumented
 -- parameters. 'Nothing' fields are omitted, so 'defaultPITOptions'
 -- produces an empty list. The order of the returned list is stable but
@@ -265,7 +256,7 @@ pitOptionsParams opts =
     intParam k n = (k, Just (showText n))
 
 -- | Render the parameters accepted by the OpenSearch PIT endpoint: the
--- common tier plus the OpenSearch-only @target@ and
+-- common tier plus the OpenSearch-only
 -- @allow_partial_pit_creation@. The Elasticsearch-only fields are
 -- /deliberately omitted/ so that the OpenSearch request builders never
 -- emit undocumented parameters. 'Nothing' fields are omitted, so
@@ -277,8 +268,7 @@ osPITOptionsParams :: PITOptions -> [(Text, Maybe Text)]
 osPITOptionsParams opts =
   pitCommonParams opts
     <> catMaybes
-      [ ("target",) . Just <$> pitoTarget opts,
-        ("allow_partial_pit_creation",) . Just . boolQP <$> pitoAllowPartialPITCreation opts
+      [ ("allow_partial_pit_creation",) . Just . boolQP <$> pitoAllowPartialPITCreation opts
       ]
   where
     boolQP True = "true"
