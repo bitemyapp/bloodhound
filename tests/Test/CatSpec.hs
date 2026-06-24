@@ -2837,9 +2837,9 @@ spec = do
   -- catRecoveryOptionsParams: pure URI rendering (no ES required)       --
   -- ------------------------------------------------------------------ --
   describe "catRecoveryOptionsParams URI rendering" $ do
-    it "defaultCatRecoveryOptions emits only format=json" $
+    it "defaultCatRecoveryOptions emits format=json and bytes=b" $
       catRecoveryOptionsParams defaultCatRecoveryOptions
-        `shouldBe` [("format", Just "json")]
+        `shouldBe` [("format", Just "json"), ("bytes", Just "b")]
 
     it "renders columns (h) as a comma-joined list" $ do
       let opts =

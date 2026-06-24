@@ -5704,13 +5704,20 @@ data CatRecoveryOptions = CatRecoveryOptions
   }
   deriving stock (Eq, Show)
 
--- | 'CatRecoveryOptions' with every parameter set to 'Nothing'.
+-- | 'CatRecoveryOptions' with @bytes@ defaulted to 'CatBytesBytes' and
+-- every other parameter set to 'Nothing'. The row parser for
+-- 'CatRecoveryRow' types the byte columns as 'Int64' (raw byte
+-- counts), so the request /must/ ask the server for raw bytes via
+-- @bytes=b@; a humanised unit would surface as a parse failure. If you
+-- need a different output unit, set 'cryoBytes' explicitly and be
+-- aware that the typed byte columns will then fail to decode (use
+-- 'cryrOther' to read the verbatim values in that case).
 defaultCatRecoveryOptions :: CatRecoveryOptions
 defaultCatRecoveryOptions =
   CatRecoveryOptions
     { cryoColumns = Nothing,
       cryoActiveOnly = Nothing,
-      cryoBytes = Nothing,
+      cryoBytes = Just CatBytesBytes,
       cryoDetailed = Nothing,
       cryoHelp = Nothing,
       cryoLocal = Nothing,
