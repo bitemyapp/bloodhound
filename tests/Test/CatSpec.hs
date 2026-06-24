@@ -859,9 +859,14 @@ spec = do
               (firstRow : _) -> do
                 let name = calrNode firstRow
                 filtered <- Client.catAllocationWith (Just (NodeName name)) defaultCatAllocationOptions
+                -- OpenSearch's /_cat/allocation/<node_id> includes the
+                -- synthetic UNASSIGNED pseudo-row even when filtering by
+                -- node id (ES does not); strip it before asserting so
+                -- the test passes on both families.
+                let realFiltered = filter (\r -> calrNode r /= "UNASSIGNED") filtered
                 liftIO $ do
-                  filtered `shouldSatisfy` (not . null)
-                  map calrNode filtered `shouldSatisfy` all (== name)
+                  realFiltered `shouldSatisfy` (not . null)
+                  map calrNode realFiltered `shouldSatisfy` all (== name)
 
   -- ------------------------------------------------------------------ --
   -- catCountOptionsParams: pure URI rendering (no ES required)           --
@@ -2338,7 +2343,6 @@ spec = do
           liftIO $ do
             rows `shouldSatisfy` (not . null)
             rows `shouldSatisfy` all ((== Just (unIndexName idx)) . csrIndex)
-
 
   -- ------------------------------------------------------------------ --
   -- catTasksOptionsParams: pure URI rendering (no ES required)          --
