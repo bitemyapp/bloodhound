@@ -532,8 +532,9 @@ searchAgents = performBHRequest . Requests.searchAgents
 -- see 'Database.Bloodhound.OpenSearch2.Requests.warmupNeuralIndex' for
 -- the verification status.
 --
--- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+-- For more information see the Neural Search plugin source at
+-- <https://github.com/opensearch-project/neural-search> (the endpoint is
+-- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
 warmupNeuralIndices ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->
@@ -561,8 +562,9 @@ warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 -- 'Database.Bloodhound.OpenSearch2.Requests.clearNeuralCache' for the
 -- verification status.
 --
--- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+-- For more information see the Neural Search plugin source at
+-- <https://github.com/opensearch-project/neural-search> (the endpoint is
+-- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
 clearNeuralCaches ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->

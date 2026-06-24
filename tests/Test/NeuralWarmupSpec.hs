@@ -20,8 +20,8 @@ import Prelude
 -- shape (@{\"_shards\":{...}}@). The wire shape for the neural warmup
 -- API is inferred from the sibling k-NN warmup API (live-verified
 -- against OS 2.19.5 \/ 3.7.0 in bead bloodhound-vvj); live confirmation
--- against a neural-sparse index is still pending (see bead
--- bloodhound-04f.6.2.7).
+-- against a neural-sparse index is still pending (see beads
+-- bloodhound-04f.6.2.7 and bloodhound-fxn).
 spec :: Spec
 spec = describe "Neural Warmup API" $ do
   describe "warmupNeuralIndex endpoint shape (OpenSearch 3)" $ do
@@ -208,4 +208,5 @@ spec = describe "Neural Warmup API" $ do
             <> "fixtures create. The return type is now ShardsResult "
             <> "(inferred from the sibling k-NN warmup API); live "
             <> "confirmation of the wire shape is pending new neural-"
-            <> "sparse fixtures (tracked in bloodhound-04f.6.2.7)."
+            <> "sparse fixtures (tracked in bloodhound-fxn and "
+            <> "bloodhound-04f.6.2.7)."

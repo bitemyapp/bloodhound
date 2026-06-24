@@ -336,8 +336,9 @@ predict algo modelId body = performBHRequest $ Requests.predict algo modelId bod
 -- see 'Database.Bloodhound.OpenSearch1.Requests.warmupNeuralIndex' for
 -- the verification status.
 --
--- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+-- For more information see the Neural Search plugin source at
+-- <https://github.com/opensearch-project/neural-search> (the endpoint is
+-- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
 warmupNeuralIndices ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   [IndexName] ->
@@ -365,8 +366,9 @@ warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 -- 'Database.Bloodhound.OpenSearch1.Requests.clearNeuralCache' for the
 -- verification status.
 --
--- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/#neural-search-api>.
+-- For more information see the Neural Search plugin source at
+-- <https://github.com/opensearch-project/neural-search> (the endpoint is
+-- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
 clearNeuralCaches ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
   [IndexName] ->

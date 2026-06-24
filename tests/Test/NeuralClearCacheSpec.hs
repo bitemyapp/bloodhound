@@ -21,7 +21,7 @@ import Prelude
 -- clear-cache API is inferred from the sibling k-NN clear-cache API
 -- (live-verified against OS 2.19.5 \/ 3.7.0 in bead bloodhound-vvj);
 -- live confirmation against a neural-sparse index is still pending
--- (see bead bloodhound-04f.6.2.7).
+-- (see beads bloodhound-04f.6.2.7 and bloodhound-uf5).
 spec :: Spec
 spec = describe "Neural Clear Cache API" $ do
   describe "clearNeuralCache endpoint shape (OpenSearch 3)" $ do
@@ -231,4 +231,5 @@ spec = describe "Neural Clear Cache API" $ do
             <> "fixtures create. The return type is now ShardsResult "
             <> "(inferred from the sibling k-NN clear-cache API); "
             <> "live confirmation of the wire shape is pending new "
-            <> "neural-sparse fixtures (tracked in bloodhound-04f.6.2.7)."
+            <> "neural-sparse fixtures (tracked in bloodhound-uf5 and "
+            <> "bloodhound-04f.6.2.7)."
