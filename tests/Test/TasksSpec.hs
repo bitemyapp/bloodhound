@@ -156,6 +156,52 @@ spec = do
         Nothing -> expectationFailure "expected Task parse"
 
   -- ------------------------------------------------------------------ --
+  -- TaskResponse FromJSON (pure, no ES required)                        --
+  --                                                                      --
+  -- Elasticsearch emits the completed-task result under the              --
+  -- historically-misspelled @reponse@ key, while OpenSearch emits it     --
+  -- under the correctly-spelled @response@ key. The decoder must         --
+  -- accept both (preferring @response@) or silently drop the result on   --
+  -- OpenSearch.                                                          --
+  -- ------------------------------------------------------------------ --
+  describe "TaskResponse FromJSON" $ do
+    let minTask =
+          "\"task\":{\"node\":\"n1\","
+            <> "\"id\":42,"
+            <> "\"type\":\"transport\","
+            <> "\"action\":\"indices:data/write/reindex\","
+            <> "\"status\":{},"
+            <> "\"description\":\"reindex\","
+            <> "\"start_time_in_millis\":1,"
+            <> "\"running_time_in_nanos\":1,"
+            <> "\"cancellable\":true"
+            <> "}"
+
+    it "decodes the ES-style \"reponse\" (historical typo) result key" $ do
+      let payload = "{\"completed\":true," <> minTask <> ",\"reponse\":\"es-result\"}"
+      case decode payload :: Maybe (TaskResponse Value) of
+        Just r -> taskResponseResponse r `shouldBe` Just (String "es-result")
+        Nothing -> expectationFailure "expected TaskResponse parse"
+
+    it "decodes the OpenSearch \"response\" result key (regression: was silently dropped)" $ do
+      let payload = "{\"completed\":true," <> minTask <> ",\"response\":\"os-result\"}"
+      case decode payload :: Maybe (TaskResponse Value) of
+        Just r -> taskResponseResponse r `shouldBe` Just (String "os-result")
+        Nothing -> expectationFailure "expected TaskResponse parse"
+
+    it "prefers \"response\" over \"reponse\" when both keys are present" $ do
+      let payload = "{\"completed\":true," <> minTask <> ",\"response\":\"os\",\"reponse\":\"es\"}"
+      case decode payload :: Maybe (TaskResponse Value) of
+        Just r -> taskResponseResponse r `shouldBe` Just (String "os")
+        Nothing -> expectationFailure "expected TaskResponse parse"
+
+    it "yields Nothing for the result when neither key is present" $ do
+      let payload = "{\"completed\":false," <> minTask <> "}"
+      case decode payload :: Maybe (TaskResponse Value) of
+        Just r -> taskResponseResponse r `shouldBe` Nothing
+        Nothing -> expectationFailure "expected TaskResponse parse"
+
+  -- ------------------------------------------------------------------ --
   -- taskListOptionsParams: pure URI rendering (no ES required)          --
   -- ------------------------------------------------------------------ --
   describe "taskListOptionsParams URI rendering" $ do

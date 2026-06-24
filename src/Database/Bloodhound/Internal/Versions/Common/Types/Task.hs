@@ -15,7 +15,7 @@ import Optics.Lens
 data TaskResponse a = TaskResponse
   { taskResponseCompleted :: Bool,
     taskResponseTask :: Task a,
-    taskResponseReponse :: Maybe a,
+    taskResponseResponse :: Maybe a,
     taskResponseError :: Maybe Object
   }
   deriving stock (Eq, Show, Generic)
@@ -25,7 +25,7 @@ instance (FromJSON a) => FromJSON (TaskResponse a) where
     TaskResponse
       <$> v .: "completed"
       <*> v .: "task"
-      <*> v .:? "reponse"
+      <*> (v .:? "response" >>= maybe (v .:? "reponse") (pure . Just))
       <*> v .:? "error"
 
 taskResponseCompletedLens :: Lens' (TaskResponse a) Bool
@@ -34,8 +34,8 @@ taskResponseCompletedLens = lens taskResponseCompleted (\x y -> x {taskResponseC
 taskResponseTaskLens :: Lens' (TaskResponse a) (Task a)
 taskResponseTaskLens = lens taskResponseTask (\x y -> x {taskResponseTask = y})
 
-taskResponseReponseLens :: Lens' (TaskResponse a) (Maybe a)
-taskResponseReponseLens = lens taskResponseReponse (\x y -> x {taskResponseReponse = y})
+taskResponseResponseLens :: Lens' (TaskResponse a) (Maybe a)
+taskResponseResponseLens = lens taskResponseResponse (\x y -> x {taskResponseResponse = y})
 
 taskResponseErrorLens :: Lens' (TaskResponse a) (Maybe Object)
 taskResponseErrorLens = lens taskResponseError (\x y -> x {taskResponseError = y})
