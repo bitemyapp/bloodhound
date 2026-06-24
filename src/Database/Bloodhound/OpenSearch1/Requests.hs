@@ -1392,6 +1392,9 @@ createEmailAccount account =
 --
 -- Surfaced as 'StatusDependant' so a 404 for a missing id decodes as
 -- an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-email-account>.
 getEmailAccount ::
   EmailAccountId ->
   BHRequest StatusDependant EmailAccount
@@ -1404,6 +1407,9 @@ getEmailAccount (EmailAccountId eid) =
 -- @PUT /_plugins/_alerting/destinations/email_accounts/{id}@.
 -- Equivalent to 'updateEmailAccountWith' with 'Nothing' (no
 -- optimistic-concurrency guard). Mirrors 'updateDestination'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-email-account>.
 updateEmailAccount ::
   EmailAccountId ->
   EmailAccount ->
@@ -1418,6 +1424,9 @@ updateEmailAccount emailAccountId account =
 --
 -- Surfaced as 'StatusDependant' so a 404 (or a 409 on a sequence-number
 -- mismatch) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-email-account>.
 updateEmailAccountWith ::
   EmailAccountId ->
   EmailAccount ->
@@ -1442,6 +1451,9 @@ updateEmailAccountWith (EmailAccountId eid) account mOcc =
 -- the bare Elasticsearch delete-document response (see
 -- 'DeleteEmailAccountResponse' for why this deviates from
 -- @m 'Acknowledged'@). Mirrors 'deleteDestination'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-email-account>.
 deleteEmailAccount ::
   EmailAccountId ->
   BHRequest StatusDependant DeleteEmailAccountResponse
@@ -1451,6 +1463,9 @@ deleteEmailAccount (EmailAccountId eid) =
 -- | 'createEmailGroup' creates a legacy alerting email group via
 -- @POST /_plugins/_alerting/destinations/email_groups@. Mirrors
 -- 'createEmailAccount'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-group>.
 createEmailGroup ::
   EmailGroup ->
   BHRequest StatusDependant EmailGroupResponse
@@ -1460,6 +1475,9 @@ createEmailGroup group =
 -- | 'getEmailGroup' fetches a single email group by id via
 -- @GET /_plugins/_alerting/destinations/email_groups/{id}@, projecting
 -- out the 'EmailGroup'. Mirrors 'getEmailAccount'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-email-group>.
 getEmailGroup ::
   EmailGroupId ->
   BHRequest StatusDependant EmailGroup
@@ -1470,6 +1488,9 @@ getEmailGroup (EmailGroupId gid) =
 
 -- | 'updateEmailGroup' replaces an email group. Equivalent to
 -- 'updateEmailGroupWith' with 'Nothing'. Mirrors 'updateEmailAccount'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-email-group>.
 updateEmailGroup ::
   EmailGroupId ->
   EmailGroup ->
@@ -1479,6 +1500,9 @@ updateEmailGroup emailGroupId group =
 
 -- | 'updateEmailGroupWith' replaces an email group with an optional
 -- optimistic-concurrency guard. Mirrors 'updateEmailAccountWith'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-email-group>.
 updateEmailGroupWith ::
   EmailGroupId ->
   EmailGroup ->
@@ -1501,6 +1525,9 @@ updateEmailGroupWith (EmailGroupId gid) group mOcc =
 -- | 'deleteEmailGroup' deletes an email group by id via
 -- @DELETE /_plugins/_alerting/destinations/email_groups/{id}@. Mirrors
 -- 'deleteEmailAccount'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-email-group>.
 deleteEmailGroup ::
   EmailGroupId ->
   BHRequest StatusDependant DeleteEmailGroupResponse
