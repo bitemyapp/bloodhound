@@ -981,10 +981,10 @@ spec = do
       body `shouldSatisfy` maybe False (BS.isInfixOf "\"size\":5")
 
   describe "listModels endpoint shape (OS3)" $ do
-    it "POSTs to /_plugins/_ml/models/_list" $ do
+    it "POSTs to /_plugins/_ml/models/_search (OS3 dropped _list)" $ do
       let req = OS3Requests.listModels Nothing
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_ml", "models", "_list"]
+        `shouldBe` ["_plugins", "_ml", "models", "_search"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
     it "uses the POST method" $
       bhRequestMethod (OS3Requests.listModels Nothing) `shouldBe` "POST"
@@ -1125,13 +1125,17 @@ spec = do
       os2 `shouldBe` os1
       os3 `shouldBe` os1
 
-    it "OS1/OS2/OS3 build the same listModels path" $ do
+    it "OS2/OS3 listModels hit _search (OS1 keeps the legacy _list)" $ do
+      -- OS 2.x and 3.x removed POST from /_plugins/_ml/models/_list
+      -- (HTTP 405); the supported listing endpoint is _search. OS1
+      -- never gained _search and keeps _list (its live listModels
+      -- test is gated off).
       let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.listModels Nothing))
           os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.listModels Nothing))
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.listModels Nothing))
       os1 `shouldBe` ["_plugins", "_ml", "models", "_list"]
-      os2 `shouldBe` os1
-      os3 `shouldBe` os1
+      os2 `shouldBe` ["_plugins", "_ml", "models", "_search"]
+      os3 `shouldBe` os2
 
     it "OS2/OS3 build the same getAgent path (OS1 excluded: no ML agents)" $ do
       let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getAgent (OS2Types.AgentId "z")))
