@@ -140,7 +140,7 @@ deleteAsyncESQL (AsyncESQLId searchId) =
 
 -- | 'stopAsyncESQL' builds the 'BHRequest' for
 -- @POST /_query\/async\/{id}\/stop@ — requesting the server to stop a
--- running async ES|QL query (Elasticsearch 9.4+). The response is the
+-- running async ES|QL query (Elasticsearch 8.11+). The response is the
 -- full 'AsyncESQLResult' for the stopped query: @is_running@ flips to
 -- @False@, and @columns@\/@values@ carry whatever the query produced
 -- before being stopped.

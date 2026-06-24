@@ -456,8 +456,8 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                         else ClientES8.deleteAsyncESQL asyncId
                     liftIO $ del `shouldBe` Acknowledged True
 
-    describe "stop running async query (requires ES9.4+)" $
-      backendSpecific [ElasticSearch9] $ do
+    describe "stop running async query (requires ES8.11+)" $
+      backendSpecific [ElasticSearch8, ElasticSearch9] $ do
         it "submit→stop returns the final result with is_running=false" $
           withTestEnv $ do
             -- Submit a long-running async query (wait_for_completion_timeout=0ms
@@ -469,11 +469,15 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                     { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
                       ES8Types.asyncESQLRequestKeepAlive = Just "5m"
                     }
-            submitted <- ClientES9.esqlAsync areq
+            backend <- liftIO detectBackendType
+            submitted <-
+              if backend == Just ElasticSearch9
+                then ClientES9.esqlAsync areq
+                else ClientES8.esqlAsync areq
             case submitted of
               Left e
                 | endpointMissing e ->
-                    liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 9.4+"
+                    liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 8.11+"
                 | otherwise ->
                     liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
               Right sub -> case ES8Types.asyncESQLResultId sub of
@@ -482,22 +486,28 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                     pendingWith
                       "Async submission did not return an id to stop (server completed synchronously)"
                 Just asyncId -> do
-                  stopResp <- ClientES9.stopAsyncESQL asyncId
+                  stopResp <-
+                    if backend == Just ElasticSearch9
+                      then ClientES9.stopAsyncESQL asyncId
+                      else ClientES8.stopAsyncESQL asyncId
                   case stopResp of
                     Left e
                       | endpointMissing e ->
-                          liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 9.4+"
+                          liftIO $ pendingWith "stopAsyncESQL requires Elasticsearch 8.11+"
                       | otherwise ->
                           liftIO $ expectationFailure $ "stopAsyncESQL failed: " <> show e
                     Right stopped -> liftIO $ do
                       ES8Types.asyncESQLResultIsRunning stopped `shouldBe` False
                       ES8Types.asyncESQLResultColumns stopped `shouldSatisfy` isJust
                   -- Clean up the retained async result regardless of outcome.
-                  void $ tryEsError $ ClientES9.deleteAsyncESQL asyncId
+                  void $
+                    tryEsError $
+                      if backend == Just ElasticSearch9
+                        then ClientES9.deleteAsyncESQL asyncId
+                        else ClientES8.deleteAsyncESQL asyncId
 
 -- | Detect the @no handler found for uri@ shape returned by Elasticsearch
--- when an endpoint isn't registered on this version (e.g.
--- @/_query/async/{id}/stop@ on 9.3.x). Mirrors the helper in
+-- when an endpoint isn't registered on this version. Mirrors the helper in
 -- "Test.EsQueryViewsSpec".
 endpointMissing :: EsError -> Bool
 endpointMissing e =

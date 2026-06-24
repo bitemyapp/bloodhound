@@ -222,8 +222,9 @@ deleteAsyncESQL ::
 deleteAsyncESQL = Requests8.deleteAsyncESQL
 
 -- | 'stopAsyncESQL' builds the 'BHRequest' for
--- @POST /_query\/async\/{id}\/stop@ on Elasticsearch 9. The wire format
--- is identical to ES8, so the ES8 request builder is reused verbatim.
+-- @POST /_query\/async\/{id}\/stop@ (Elasticsearch 8.11+) on
+-- Elasticsearch 9. The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api>.

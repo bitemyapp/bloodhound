@@ -341,7 +341,7 @@ deleteAsyncESQL = performBHRequest . Requests9.deleteAsyncESQL
 
 -- | 'stopAsyncESQL' requests the server to stop a running async ES|QL
 -- query by id on Elasticsearch 9. Maps to @POST /_query/async/{id}/stop@
--- (Elasticsearch 9.4+) and returns the final 'AsyncESQLResult' —
+-- (Elasticsearch 8.11+) and returns the final 'AsyncESQLResult' —
 -- @is_running@ will be @False@ and @columns@\/@values@ carry whatever
 -- the query produced before being stopped. The wire format is identical
 -- to ES8.
