@@ -364,8 +364,9 @@ deleteInferenceEndpoint taskType' inferenceId =
 -- every endpoint) rather than synthesising an unsupported path.
 --
 -- The response is a JSON object keyed by @<task_type>\/<inference_id>@;
--- the 'FromJSON' instance of @['InferenceInfo']@ splits each key and
--- flattens the map.
+-- the 'FromJSON' instance of 'InferenceEndpointsResponse' splits each
+-- key and flattens the map into an 'InferenceEndpointsResponse', which
+-- 'getInferenceEndpoints' unwraps via 'unInferenceEndpointsResponse'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
