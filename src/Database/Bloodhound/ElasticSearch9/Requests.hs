@@ -497,7 +497,7 @@ putSearchApplication = Requests8.putSearchApplication
 -- identical to ES8, so the ES8 request builder is reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-put>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search-application-put>.
 putSearchApplicationWith ::
   SearchApplicationName ->
   SearchApplicationPutOptions ->
