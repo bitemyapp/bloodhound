@@ -1496,9 +1496,20 @@ spec = do
   describe "catTemplatesWith integration" $
     it "returns at least one template row" $
       withTestEnv $ do
-        rows <- Client.catTemplates
-        liftIO $
-          rows `shouldSatisfy` (not . null)
+        let tplName = TemplateName "bloodhound-tests-cat-templates"
+            TemplateName tplText = tplName
+        bracket_
+          ( void $
+              performBHRequest $
+                putTemplate
+                  (IndexTemplate [IndexPattern "bloodhound-tests-cat-templates-*"] Nothing (object []))
+                  tplName
+          )
+          (void $ tryPerformBHRequest $ deleteTemplate tplName)
+          $ do
+            rows <- Client.catTemplates
+            liftIO $
+              map ctprName rows `shouldSatisfy` elem (Just tplText)
 
   -- ------------------------------------------------------------------ --
   -- catThreadPoolOptionsParams: pure URI rendering (no ES required)       --
