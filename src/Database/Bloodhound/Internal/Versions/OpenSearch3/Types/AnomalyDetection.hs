@@ -40,6 +40,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
     anomalySearchResponseSources,
     SearchDetectorsResponse,
     SearchDetectorResultsResponse,
+    DeleteDetectorResultsResponse,
     SearchDetectorTasksResponse,
     -- | Profile / Stats
     DetectorProfileResponse (..),
@@ -57,6 +58,7 @@ where
 import qualified Data.Text as T
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (DeletedDocuments)
 
 -- $schema
 --
@@ -935,6 +937,14 @@ type SearchDetectorsResponse = AnomalySearchResponse DetectorResponse
 -- | Response of @POST /_plugins/_anomaly_detection/detectors/results/_search@.
 -- @_source@ is an opaque 'Value' (the anomaly-result record).
 type SearchDetectorResultsResponse = AnomalySearchResponse Value
+
+-- | Response of @DELETE /_plugins/_anomaly_detection/detectors/results@.
+-- The plugin returns the bare @_delete_by_query@ envelope, which is
+-- structurally identical to the document-API 'DeletedDocuments' — we
+-- alias to it rather than duplicate the type. Fork here (make a
+-- dedicated AD type) if the plugin ever diverges from the document
+-- envelope.
+type DeleteDetectorResultsResponse = DeletedDocuments
 
 -- | Response of @POST /_plugins/_anomaly_detection/detectors/tasks/_search@.
 -- @_source@ is an opaque 'Value' (the task record).

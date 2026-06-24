@@ -490,6 +490,54 @@ spec = do
       Just r <- pure decoded
       (decode . encode) r `shouldBe` Just r
 
+  -- \| 'DeletedDocuments' is the response type of both @DELETE \/_delete_by_query@
+  -- and the AD plugin's @DELETE \/_plugins\/_anomaly_detection\/detectors\/results@.
+  -- We pin the decoder here against the example body in the AD API reference
+  -- (<https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-results>),
+  -- so a future change to the shared 'DeletedDocuments' decoder that breaks
+  -- the AD contract surfaces in this spec.
+  describe "AnomalyDetection DeleteDetectorResults response (DeletedDocuments) JSON" $ do
+    it "decodes the _delete_by_query envelope from the AD docs example" $ do
+      let body =
+            "{\
+            \  \"took\": 48,\
+            \  \"timed_out\": false,\
+            \  \"total\": 28,\
+            \  \"updated\": 0,\
+            \  \"created\": 0,\
+            \  \"deleted\": 28,\
+            \  \"batches\": 1,\
+            \  \"version_conflicts\": 0,\
+            \  \"noops\": 0,\
+            \  \"retries\": {\
+            \    \"bulk\": 0,\
+            \    \"search\": 0\
+            \  },\
+            \  \"throttled_millis\": 0,\
+            \  \"requests_per_second\": -1,\
+            \  \"throttled_until_millis\": 0,\
+            \  \"failures\": []\
+            \}"
+          decoded = decode body :: Maybe OS1Types.DeletedDocuments
+      decoded `shouldSatisfy` isJust
+      let Just r = decoded
+      OS1Types.delDocsTook r `shouldBe` 48
+      OS1Types.delDocsTimedOut r `shouldBe` False
+      OS1Types.delDocsTotal r `shouldBe` 28
+      OS1Types.delDocsDeleted r `shouldBe` 28
+      OS1Types.delDocsBatches r `shouldBe` 1
+      OS1Types.delDocsVersionConflicts r `shouldBe` 0
+      OS1Types.delDocsNoops r `shouldBe` 0
+      OS1Types.delDocsRetriesBulk (OS1Types.delDocsRetries r) `shouldBe` 0
+      OS1Types.delDocsRetriesSearch (OS1Types.delDocsRetries r) `shouldBe` 0
+      OS1Types.delDocsThrottledMillis r `shouldBe` 0
+      OS1Types.delDocsRequestsPerSecond r `shouldBe` -1.0
+      OS1Types.delDocsThrottledUntilMillis r `shouldBe` 0
+      OS1Types.delDocsFailures r `shouldBe` []
+  -- The @updated@ / @created@ fields in the docs example are ignored by
+  -- the shared decoder (always 0 for a delete_by_query); the fields the
+  -- AD contract relies on are the ones asserted above.
+
   describe "AnomalyDetection ValidateDetectorResponse JSON" $ do
     it "decodes the empty-object success body" $ do
       let decoded = decode "{}" :: Maybe OS1Types.ValidateDetectorResponse
@@ -630,6 +678,29 @@ spec = do
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteDetector three))
       bhRequestMethod (OS1Requests.deleteDetector one)
         `shouldBe` bhRequestMethod (OS3Requests.deleteDetector three)
+
+    it "deleteDetectorResults DELETEs /_plugins/_anomaly_detection/detectors/results with the encoded body" $ do
+      let q = object ["query" .= object ["match_all" .= object []]]
+          req = OS1Requests.deleteDetectorResults q
+      bhRequestMethod req `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_anomaly_detection", "detectors", "results"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      -- The body is the aeson-encoded query DSL, not defaulted to {}.
+      decode (maybe "" id (bhRequestBody req))
+        `shouldBe` Just q
+
+    it "deleteDetectorResults: OS1, OS2, OS3 produce the same path, method and body" $ do
+      let q = object ["query" .= object ["term" .= object ["detector_id" .= object ["value" .= String "dX"]]]]
+          one = OS1Requests.deleteDetectorResults q
+          two = OS2Requests.deleteDetectorResults q
+          three = OS3Requests.deleteDetectorResults q
+      getRawEndpoint (bhRequestEndpoint one)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint two)
+      getRawEndpoint (bhRequestEndpoint two)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint three)
+      bhRequestMethod one `shouldBe` bhRequestMethod three
+      bhRequestBody one `shouldBe` bhRequestBody three
 
     it "startDetector / stopDetector: OS1, OS2, OS3 produce the same path and method" $ do
       let one = OS1Types.DetectorId "x"

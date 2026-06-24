@@ -123,6 +123,7 @@ module Database.Bloodhound.OpenSearch2.Client
     profileDetector,
     getDetectorStats,
     searchDetectorResults,
+    deleteDetectorResults,
     searchDetectorTasks,
     topAnomalies,
   )
@@ -1410,6 +1411,16 @@ searchDetectorResults ::
   m (ParsedEsResponse SearchDetectorResultsResponse)
 searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
   performBHRequest $ Requests.searchDetectorResults mCustomResultIndex mOnlyCustom mQuery
+
+-- | 'deleteDetectorResults' deletes anomaly-result documents by query.
+-- See 'Requests.deleteDetectorResults'.
+-- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-results>
+deleteDetectorResults ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Value ->
+  m (ParsedEsResponse DeleteDetectorResultsResponse)
+deleteDetectorResults query =
+  performBHRequest $ Requests.deleteDetectorResults query
 
 -- | 'searchDetectorTasks' searches the detection-state index. See
 -- 'Requests.searchDetectorTasks'.

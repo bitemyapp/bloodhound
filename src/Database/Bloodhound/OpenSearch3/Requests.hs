@@ -133,6 +133,7 @@ module Database.Bloodhound.OpenSearch3.Requests
     profileDetector,
     getDetectorStats,
     searchDetectorResults,
+    deleteDetectorResults,
     searchDetectorTasks,
     topAnomalies,
   )
@@ -2984,6 +2985,48 @@ searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
       Nothing -> endpointWithCustom
       Just b -> withQueries endpointWithCustom [("only_query_custom_result_index", Just (showText b))]
     body = encode (maybe (object []) id mQuery)
+
+-- | 'deleteDetectorResults' deletes anomaly-result documents by query via
+-- @DELETE /_plugins/_anomaly_detection/detectors/results@ (introduced in
+-- OpenSearch 1.1). The body is a standard OpenSearch query-DSL object
+-- (the same shape @deleteByQuery@ accepts) carrying the selection
+-- predicate — typically a @bool@ filter on @detector_id@, @task_id@ and
+-- a @data_start_time@ range, as shown in the plugin docs. The endpoint
+-- only operates on the default result index; anomaly results stored in
+-- a custom result index must be deleted manually (per the docs).
+--
+-- The body is mandatory by design: an empty @{}@ would match every
+-- anomaly-result document in the default index, so we make the caller
+-- pass the selection explicitly rather than defaulting to @{}@ (the
+-- 'searchDetectorResults' precedent defaults to @{}@ because a bare
+-- search is harmless; a bare delete-by-query is not). Construct the
+-- body with the usual aeson helpers, e.g.
+--
+-- @
+-- 'object' ["query" .= 'object' ["bool" .= 'object' ["filter" .= [...] ]]]
+-- @
+--
+-- The response is the bare @_delete_by_query@ envelope (reused as
+-- 'DeleteDetectorResultsResponse', which aliases the document-API
+-- 'DeletedDocuments' since the shape is identical — @took@,
+-- @timed_out@, @total@, @deleted@, @batches@, @version_conflicts@,
+-- @noops@, @retries@, @throttled_millis@, @requests_per_second@,
+-- @throttled_until_millis@, @failures@).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-results>.
+deleteDetectorResults ::
+  Value ->
+  BHRequest StatusDependant (ParsedEsResponse DeleteDetectorResultsResponse)
+deleteDetectorResults query =
+  withBHResponseParsedEsResponse $
+    deleteWithBody @StatusDependant endpoint (encode query)
+  where
+    endpoint = mkEndpoint ["_plugins", "_anomaly_detection", "detectors", "results"]
 
 -- | 'searchDetectorTasks' searches the detection-state index via
 -- @POST /_plugins/_anomaly_detection/detectors/tasks/_search@ — the
