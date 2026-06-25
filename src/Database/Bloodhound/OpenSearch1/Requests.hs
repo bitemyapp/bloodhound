@@ -39,6 +39,7 @@ module Database.Bloodhound.OpenSearch1.Requests
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    getOSAsyncSearchStats,
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
@@ -786,6 +787,20 @@ deleteOSAsyncSearch ::
   BHRequest StatusIndependant Acknowledged
 deleteOSAsyncSearch (AsyncSearchId searchId) =
   delete (mkEndpoint ["_plugins", "_asynchronous_search", searchId])
+
+-- | 'getOSAsyncSearchStats' fetches cluster-wide async-search statistics
+-- via @GET /_plugins/_asynchronous_search/stats@. Returns per-node
+-- counters for the nine documented async-search lifecycle events.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/search-plugins/async/index/>.
+getOSAsyncSearchStats ::
+  BHRequest StatusDependant AsyncSearchStatsResponse
+getOSAsyncSearchStats =
+  get (mkEndpoint ["_plugins", "_asynchronous_search", "stats"])
 
 -- | 'getMLTask' calls the ML Commons plugin Get Task API
 -- (@GET /_plugins/_ml/tasks/{task_id}@). The plugin returns the current state

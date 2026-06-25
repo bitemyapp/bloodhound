@@ -37,6 +37,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
     defaultAsyncSearchSubmitOptions,
     asyncSearchSubmitOptionsParams,
     osAsyncSearchSubmitOptionsParams,
+    AsyncSearchStatsNodes (..),
+    AsyncSearchNodeStats (..),
+    AsyncSearchStatsResponse (..),
 
     -- * Optics
     asyncSearchIdLens,
@@ -67,6 +70,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
 where
 
 import Data.Aeson
+import qualified Data.Map.Strict as Map
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
@@ -414,3 +418,104 @@ asyncSearchSubmitOptionsParams opts =
 -- The underlying 'withQueries' is order-insensitive.
 osAsyncSearchSubmitOptionsParams :: AsyncSearchSubmitOptions -> [(Text, Maybe Text)]
 osAsyncSearchSubmitOptionsParams = sharedAsyncSearchSubmitOptionsParams
+
+-- =========================================================================
+-- Stats endpoint (GET /_plugins/_asynchronous_search/stats)
+-- =========================================================================
+
+-- | The @_nodes@ sub-object on the async-search stats response, summarising
+-- how many nodes responded successfully.
+data AsyncSearchStatsNodes = AsyncSearchStatsNodes
+  { asyncSearchStatsNodesTotal :: Int,
+    asyncSearchStatsNodesSuccessful :: Int,
+    asyncSearchStatsNodesFailed :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AsyncSearchStatsNodes where
+  parseJSON = withObject "AsyncSearchStatsNodes" $ \o ->
+    AsyncSearchStatsNodes
+      <$> o .:? "total" .!= 0
+      <*> o .:? "successful" .!= 0
+      <*> o .:? "failed" .!= 0
+
+instance ToJSON AsyncSearchStatsNodes where
+  toJSON n =
+    object
+      [ "total" .= asyncSearchStatsNodesTotal n,
+        "successful" .= asyncSearchStatsNodesSuccessful n,
+        "failed" .= asyncSearchStatsNodesFailed n
+      ]
+
+-- | The @asynchronous_search_stats@ sub-object on each node entry in the
+-- async-search stats response. Nine integer counters tracking the
+-- lifecycle of async searches on that node.
+data AsyncSearchNodeStats = AsyncSearchNodeStats
+  { asyncSearchNodeStatsSubmitted :: Maybe Integer,
+    asyncSearchNodeStatsInitialized :: Maybe Integer,
+    asyncSearchNodeStatsRejected :: Maybe Integer,
+    asyncSearchNodeStatsSearchCompleted :: Maybe Integer,
+    asyncSearchNodeStatsSearchFailed :: Maybe Integer,
+    asyncSearchNodeStatsPersisted :: Maybe Integer,
+    asyncSearchNodeStatsPersistFailed :: Maybe Integer,
+    asyncSearchNodeStatsRunningCurrent :: Maybe Integer,
+    asyncSearchNodeStatsCancelled :: Maybe Integer
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AsyncSearchNodeStats where
+  parseJSON = withObject "AsyncSearchNodeStats" $ \o ->
+    AsyncSearchNodeStats
+      <$> o .:? "submitted"
+      <*> o .:? "initialized"
+      <*> o .:? "rejected"
+      <*> o .:? "search_completed"
+      <*> o .:? "search_failed"
+      <*> o .:? "persisted"
+      <*> o .:? "persist_failed"
+      <*> o .:? "running_current"
+      <*> o .:? "cancelled"
+
+instance ToJSON AsyncSearchNodeStats where
+  toJSON s =
+    omitNulls
+      [ "submitted" .= asyncSearchNodeStatsSubmitted s,
+        "initialized" .= asyncSearchNodeStatsInitialized s,
+        "rejected" .= asyncSearchNodeStatsRejected s,
+        "search_completed" .= asyncSearchNodeStatsSearchCompleted s,
+        "search_failed" .= asyncSearchNodeStatsSearchFailed s,
+        "persisted" .= asyncSearchNodeStatsPersisted s,
+        "persist_failed" .= asyncSearchNodeStatsPersistFailed s,
+        "running_current" .= asyncSearchNodeStatsRunningCurrent s,
+        "cancelled" .= asyncSearchNodeStatsCancelled s
+      ]
+
+-- | Response body for @GET /_plugins/_asynchronous_search/stats@
+-- (@{_nodes, cluster_name, nodes: {<node_id>: {asynchronous_search_stats: {...}}}}@).
+-- The @nodes@ map is keyed by node id.
+data AsyncSearchStatsResponse = AsyncSearchStatsResponse
+  { asyncSearchStatsResponseNodes_ :: Maybe AsyncSearchStatsNodes,
+    asyncSearchStatsResponseClusterName :: Maybe Text,
+    asyncSearchStatsResponseNodes :: Map.Map Text AsyncSearchNodeStats
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON AsyncSearchStatsResponse where
+  parseJSON = withObject "AsyncSearchStatsResponse" $ \o ->
+    AsyncSearchStatsResponse
+      <$> o .:? "_nodes"
+      <*> o .:? "cluster_name"
+      <*> (o .:? "nodes" .!= mempty >>= traverse parseNodeStats)
+    where
+      -- Each node value is {"asynchronous_search_stats": {...}} — unwrap
+      -- the inner key, then decode as 'AsyncSearchNodeStats'. Unknown
+      -- keys alongside @asynchronous_search_stats@ are silently dropped.
+      parseNodeStats = withObject "async search node entry" $ \v -> v .: "asynchronous_search_stats"
+
+instance ToJSON AsyncSearchStatsResponse where
+  toJSON r =
+    omitNulls
+      [ "_nodes" .= asyncSearchStatsResponseNodes_ r,
+        "cluster_name" .= asyncSearchStatsResponseClusterName r,
+        "nodes" .= Map.map (\s -> object ["asynchronous_search_stats" .= s]) (asyncSearchStatsResponseNodes r)
+      ]

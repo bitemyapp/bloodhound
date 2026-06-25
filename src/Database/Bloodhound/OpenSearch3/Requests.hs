@@ -90,12 +90,14 @@ module Database.Bloodhound.OpenSearch3.Requests
     retryISMIndex,
     explainISMIndex,
     explainISMIndexWith,
+    simulateISMPolicy,
     getISMPolicy,
     getISMPolicies,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    getOSAsyncSearchStats,
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
@@ -865,6 +867,33 @@ explainISMIndexWith indexName opts =
   where
     baseEndpoint = mkEndpoint ["_plugins", "_ism", "explain", unIndexName indexName]
     endpoint = withQueries baseEndpoint (ismExplainOptionsParams opts)
+
+-- | 'simulateISMPolicy' previews how a policy would apply to one or more
+-- indexes without making changes (@POST /_plugins/_ism/simulate@, OS 3.7+).
+-- The 'SimulateISMPolicyRequest' carries either a stored @policy_id@ or
+-- an inline @policy@ body (exactly one must be set), plus the list of
+-- index names\/wildcard patterns to simulate against. For each index the
+-- response returns the current state, the next action, every
+-- transition-condition evaluation, and the state the index would move to
+-- next. Indexes that do not exist are returned inline with an @error@
+-- field (NOT an HTTP 404).
+--
+-- /OS 3.7+ only/ — the simulate endpoint does not exist on OS 1.x, OS
+-- 2.x, or OS 3.0–3.6. Calling it on an older cluster returns a 404
+-- 'EsError'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (malformed body — both or
+-- neither @policy_id@\/@policy@ set, plugin not installed, RBAC denial,
+-- or a 404 on older OS versions) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/im-plugin/ism/api/#simulate-policy>.
+simulateISMPolicy ::
+  SimulateISMPolicyRequest ->
+  BHRequest StatusDependant SimulateISMPolicyResponse
+simulateISMPolicy req =
+  post (mkEndpoint ["_plugins", "_ism", "simulate"]) (encode req)
 
 -- | 'getISMPolicy' fetches a single policy by id.
 -- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy>
@@ -1906,8 +1935,24 @@ deleteOSAsyncSearch ::
 deleteOSAsyncSearch (AsyncSearchId searchId) =
   delete ["_plugins", "_asynchronous_search", searchId]
 
+-- | 'getOSAsyncSearchStats' fetches cluster-wide async-search statistics
+-- via @GET /_plugins/_asynchronous_search/stats@. Returns per-node
+-- counters for the nine documented async-search lifecycle events
+-- (submitted, initialized, rejected, search_completed, search_failed,
+-- persisted, persist_failed, running_current, cancelled).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/async/index/>.
+getOSAsyncSearchStats ::
+  BHRequest StatusDependant AsyncSearchStatsResponse
+getOSAsyncSearchStats =
+  get ["_plugins", "_asynchronous_search", "stats"]
+
 -- =========================================================================
--- SQL & PPL plugin
+-- SQL & PML plugin
 -- =========================================================================
 
 -- | 'sqlQuery' calls the SQL plugin Query API

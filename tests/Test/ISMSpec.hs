@@ -18,6 +18,7 @@ import qualified Database.Bloodhound.OpenSearch1.Types as OS1.Types
 import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2.Types
 import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
+import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import qualified Database.Bloodhound.OpenSearch3.Types as OS3.Types
 import TestsUtils.Common
 import TestsUtils.Import
@@ -2821,3 +2822,75 @@ spec = do
             -- that the shared update shape decoded, not the failure flag.
             Left e -> expectationFailure ("Expected decoded Right, got Left: " <> show e)
             Right _ -> pure ()
+
+  describe "simulateISMPolicy endpoint shape (OS 3.7+)" $ do
+    it "POSTs /_plugins/_ism/simulate with the encoded body" $ do
+      let req =
+            OS3.Types.SimulateISMPolicyRequest
+              { OS3.Types.simulateISMPolicyRequestPolicyId = Just "my-policy",
+                OS3.Types.simulateISMPolicyRequestPolicy = Nothing,
+                OS3.Types.simulateISMPolicyRequestIndices = ["logs-*"]
+              }
+          r = OS3Requests.simulateISMPolicy req
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r) `shouldBe` ["_plugins", "_ism", "simulate"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = case bhRequestBody r of Just b -> b
+      LBS.unpack body `shouldContain` "\"policy_id\""
+      LBS.unpack body `shouldContain` "\"logs-*\""
+
+    it "forwards an inline policy when policy_id is Nothing" $ do
+      let req =
+            OS3.Types.SimulateISMPolicyRequest
+              { OS3.Types.simulateISMPolicyRequestPolicyId = Nothing,
+                OS3.Types.simulateISMPolicyRequestPolicy = Just os3SimulateSamplePolicyBody,
+                OS3.Types.simulateISMPolicyRequestIndices = ["my-index"]
+              }
+          r = OS3Requests.simulateISMPolicy req
+      let body = case bhRequestBody r of Just b -> b
+      LBS.unpack body `shouldContain` "\"policy\""
+      LBS.unpack body `shouldNotContain` "\"policy_id\""
+
+  describe "SimulateISMPolicyResponse decoding (simulate fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"simulate_results\":[{\"index_name\":\"logs-2024-01-15\",\
+            \\"index_uuid\":\"gCFlS_zcTdih8xyxf3jQ-A\",\"policy_id\":\"my-policy\",\
+            \\"is_managed\":false,\"current_state\":\"hot\",\"current_action\":\"transition\",\
+            \\"transition_evaluation\":[{\"state_name\":\"warm\",\"condition_met\":true,\
+            \\"condition_type\":\"min_index_age\",\"current_value\":\"10d\",\"required_value\":\"7d\"}],\
+            \\"next_state\":\"warm\"},{\"index_name\":\"nonexistent\",\"index_uuid\":null,\
+            \\"policy_id\":\"my-policy\",\"is_managed\":false,\"error\":\"Index not found\"}]}"
+
+    it "decodes the documented success + error fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3.Types.SimulateISMPolicyResponse
+      let [r1, r2] = OS3.Types.simulateISMPolicyResponseSimulateResults decoded
+      OS3.Types.simulateISMPolicyResultIndexName r1 `shouldBe` Just "logs-2024-01-15"
+      OS3.Types.simulateISMPolicyResultCurrentState r1 `shouldBe` Just "hot"
+      OS3.Types.simulateISMPolicyResultNextState r1 `shouldBe` Just "warm"
+      let [te] = case OS3.Types.simulateISMPolicyResultTransitionEvaluation r1 of Just xs -> xs
+      OS3.Types.simulateISMTransitionEvaluationConditionMet te `shouldBe` Just True
+      OS3.Types.simulateISMTransitionEvaluationConditionType te `shouldBe` Just "min_index_age"
+      OS3.Types.simulateISMTransitionEvaluationCurrentValue te `shouldBe` Just "10d"
+      -- the error case: index not found returns inline error, not HTTP 404
+      OS3.Types.simulateISMPolicyResultIndexName r2 `shouldBe` Just "nonexistent"
+      OS3.Types.simulateISMPolicyResultIndexUuid r2 `shouldBe` Nothing
+      OS3.Types.simulateISMPolicyResultError r2 `shouldBe` Just "Index not found"
+      OS3.Types.simulateISMPolicyResultCurrentState r2 `shouldBe` Nothing
+
+os3SimulateSamplePolicyBody :: OS3.Types.ISMPolicyBody
+os3SimulateSamplePolicyBody =
+  OS3.Types.ISMPolicyBody
+    { OS3.Types.ismPolicyBodyDescription = Just "test policy",
+      OS3.Types.ismPolicyBodyDefaultState = "ingest",
+      OS3.Types.ismPolicyBodyStates =
+        [ OS3.Types.ISMState
+            { OS3.Types.ismStateName = "ingest",
+              OS3.Types.ismStateActions = [],
+              OS3.Types.ismStateTransitions = []
+            }
+        ],
+      OS3.Types.ismPolicyBodyIsmTemplate = [],
+      OS3.Types.ismPolicyBodyErrorNotification = Nothing,
+      OS3.Types.ismPolicyBodyUserVariables = Nothing
+    }

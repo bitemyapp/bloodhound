@@ -1401,3 +1401,131 @@ ismExplainOptionsParams ISMExplainOptions {..} =
     ]
   where
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+
+-- =========================================================================
+-- Simulate policy (OS 3.7+)
+-- =========================================================================
+
+-- | Request body for @POST /_plugins/_ism/simulate@ (OS 3.7+). Exactly
+-- one of 'simulateISMPolicyRequestPolicyId' or
+-- 'simulateISMPolicyRequestPolicy' must be provided; the server rejects
+-- the request with a 400 if both or neither are supplied. The
+-- 'simulateISMPolicyRequestIndices' list names the indexes (or wildcard
+-- patterns) to simulate the policy against; patterns that match no
+-- indexes are silently ignored, and concrete index names that do not
+-- exist return an inline per-index @error@ in the response (NOT an HTTP
+-- 404).
+data SimulateISMPolicyRequest = SimulateISMPolicyRequest
+  { simulateISMPolicyRequestPolicyId :: Maybe Text,
+    simulateISMPolicyRequestPolicy :: Maybe ISMPolicyBody,
+    simulateISMPolicyRequestIndices :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SimulateISMPolicyRequest where
+  toJSON r =
+    omitNulls
+      [ "policy_id" .= simulateISMPolicyRequestPolicyId r,
+        "policy" .= simulateISMPolicyRequestPolicy r,
+        "indices" .= simulateISMPolicyRequestIndices r
+      ]
+
+instance FromJSON SimulateISMPolicyRequest where
+  parseJSON = withObject "SimulateISMPolicyRequest" $ \o ->
+    SimulateISMPolicyRequest
+      <$> o .:? "policy_id"
+      <*> o .:? "policy"
+      <*> o .:? "indices" .!= []
+
+-- | A single transition-condition evaluation inside a
+-- 'SimulateISMPolicyResult'. When the index is in the transition phase,
+-- the server evaluates each outgoing transition's conditions and reports
+-- whether the condition was met. The @condition_type@ is @"unconditional"@
+-- for transitions with no conditions; in that case @current_value@ and
+-- @required_value@ are omitted.
+data SimulateISMTransitionEvaluation = SimulateISMTransitionEvaluation
+  { simulateISMTransitionEvaluationStateName :: Maybe Text,
+    simulateISMTransitionEvaluationConditionMet :: Maybe Bool,
+    simulateISMTransitionEvaluationConditionType :: Maybe Text,
+    simulateISMTransitionEvaluationCurrentValue :: Maybe Text,
+    simulateISMTransitionEvaluationRequiredValue :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SimulateISMTransitionEvaluation where
+  parseJSON = withObject "SimulateISMTransitionEvaluation" $ \o ->
+    SimulateISMTransitionEvaluation
+      <$> o .:? "state_name"
+      <*> o .:? "condition_met"
+      <*> o .:? "condition_type"
+      <*> o .:? "current_value"
+      <*> o .:? "required_value"
+
+instance ToJSON SimulateISMTransitionEvaluation where
+  toJSON e =
+    omitNulls
+      [ "state_name" .= simulateISMTransitionEvaluationStateName e,
+        "condition_met" .= simulateISMTransitionEvaluationConditionMet e,
+        "condition_type" .= simulateISMTransitionEvaluationConditionType e,
+        "current_value" .= simulateISMTransitionEvaluationCurrentValue e,
+        "required_value" .= simulateISMTransitionEvaluationRequiredValue e
+      ]
+
+-- | A single per-index result in the simulate-policy response. The
+-- @error@ field is present only when the index does not exist or another
+-- index-level error occurs; when present, @current_state@,
+-- @current_action@, @transition_evaluation@, and @next_state@ are
+-- omitted. The @index_uuid@ is @null@ when the index was not found.
+data SimulateISMPolicyResult = SimulateISMPolicyResult
+  { simulateISMPolicyResultIndexName :: Maybe Text,
+    simulateISMPolicyResultIndexUuid :: Maybe Text,
+    simulateISMPolicyResultPolicyId :: Maybe Text,
+    simulateISMPolicyResultIsManaged :: Maybe Bool,
+    simulateISMPolicyResultCurrentState :: Maybe Text,
+    simulateISMPolicyResultCurrentAction :: Maybe Text,
+    simulateISMPolicyResultTransitionEvaluation :: Maybe [SimulateISMTransitionEvaluation],
+    simulateISMPolicyResultNextState :: Maybe Text,
+    simulateISMPolicyResultError :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SimulateISMPolicyResult where
+  parseJSON = withObject "SimulateISMPolicyResult" $ \o ->
+    SimulateISMPolicyResult
+      <$> o .:? "index_name"
+      <*> o .:? "index_uuid"
+      <*> o .:? "policy_id"
+      <*> o .:? "is_managed"
+      <*> o .:? "current_state"
+      <*> o .:? "current_action"
+      <*> o .:? "transition_evaluation"
+      <*> o .:? "next_state"
+      <*> o .:? "error"
+
+instance ToJSON SimulateISMPolicyResult where
+  toJSON r =
+    omitNulls
+      [ "index_name" .= simulateISMPolicyResultIndexName r,
+        "index_uuid" .= simulateISMPolicyResultIndexUuid r,
+        "policy_id" .= simulateISMPolicyResultPolicyId r,
+        "is_managed" .= simulateISMPolicyResultIsManaged r,
+        "current_state" .= simulateISMPolicyResultCurrentState r,
+        "current_action" .= simulateISMPolicyResultCurrentAction r,
+        "transition_evaluation" .= simulateISMPolicyResultTransitionEvaluation r,
+        "next_state" .= simulateISMPolicyResultNextState r,
+        "error" .= simulateISMPolicyResultError r
+      ]
+
+-- | Response body for @POST /_plugins/_ism/simulate@
+-- (@{simulate_results: [...]}@).
+newtype SimulateISMPolicyResponse = SimulateISMPolicyResponse
+  { simulateISMPolicyResponseSimulateResults :: [SimulateISMPolicyResult]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SimulateISMPolicyResponse where
+  parseJSON = withObject "SimulateISMPolicyResponse" $ \o ->
+    SimulateISMPolicyResponse <$> o .:? "simulate_results" .!= []
+
+instance ToJSON SimulateISMPolicyResponse where
+  toJSON r = object ["simulate_results" .= simulateISMPolicyResponseSimulateResults r]

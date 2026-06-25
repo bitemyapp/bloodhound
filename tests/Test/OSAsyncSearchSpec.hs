@@ -3,10 +3,13 @@
 
 module Test.OSAsyncSearchSpec (spec) where
 
+import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List (sort)
+import qualified Data.Map.Strict as Map
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
 import TestsUtils.Import
 import Prelude
 
@@ -173,3 +176,41 @@ spec = describe "OpenSearch Async Search API" $ do
     it "keeps the id as a single opaque path segment" $ do
       let req = OS3Requests.deleteOSAsyncSearch (AsyncSearchId "Fm_==_RxD_123")
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "Fm_==_RxD_123"]
+
+  describe "getOSAsyncSearchStats endpoint shape" $ do
+    it "GETs /_plugins/_asynchronous_search/stats with no body" $ do
+      let req = OS3Requests.getOSAsyncSearchStats
+      bhRequestMethod req `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+      bhRequestBody req `shouldBe` Nothing
+
+    it "OS1/OS2/OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint OS1Requests.getOSAsyncSearchStats)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS2Requests.getOSAsyncSearchStats)
+      getRawEndpoint (bhRequestEndpoint OS2Requests.getOSAsyncSearchStats)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint OS3Requests.getOSAsyncSearchStats)
+      bhRequestMethod OS1Requests.getOSAsyncSearchStats
+        `shouldBe` bhRequestMethod OS3Requests.getOSAsyncSearchStats
+
+  describe "AsyncSearchStatsResponse decoding (stats fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"_nodes\":{\"total\":8,\"successful\":8,\"failed\":0},\
+            \\"cluster_name\":\"264071961897:asynchronous-search\",\
+            \\"nodes\":{\"JKEFl6pdRC-xNkKQauy7Yg\":{\"asynchronous_search_stats\":\
+            \{\"submitted\":18236,\"initialized\":112,\"search_failed\":56,\
+            \\"search_completed\":56,\"rejected\":18124,\"persist_failed\":0,\
+            \\"cancelled\":1,\"running_current\":399,\"persisted\":100}}}}"
+
+    it "decodes the documented stats fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3Types.AsyncSearchStatsResponse
+      let nodes_ = case OS3Types.asyncSearchStatsResponseNodes_ decoded of Just n -> n
+      OS3Types.asyncSearchStatsNodesTotal nodes_ `shouldBe` 8
+      OS3Types.asyncSearchStatsNodesSuccessful nodes_ `shouldBe` 8
+      OS3Types.asyncSearchStatsNodesFailed nodes_ `shouldBe` 0
+      OS3Types.asyncSearchStatsResponseClusterName decoded `shouldBe` Just "264071961897:asynchronous-search"
+      let stats = case Map.lookup "JKEFl6pdRC-xNkKQauy7Yg" (OS3Types.asyncSearchStatsResponseNodes decoded) of Just s -> s
+      OS3Types.asyncSearchNodeStatsSubmitted stats `shouldBe` Just 18236
+      OS3Types.asyncSearchNodeStatsRunningCurrent stats `shouldBe` Just 399
+      OS3Types.asyncSearchNodeStatsCancelled stats `shouldBe` Just 1

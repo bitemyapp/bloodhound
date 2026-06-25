@@ -69,12 +69,14 @@ module Database.Bloodhound.OpenSearch3.Client
     retryISMIndex,
     explainISMIndex,
     explainISMIndexWith,
+    simulateISMPolicy,
     getISMPolicy,
     getISMPolicies,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    getOSAsyncSearchStats,
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
@@ -1065,6 +1067,14 @@ explainISMIndexWith ::
 explainISMIndexWith indexName opts =
   performBHRequest $ Requests.explainISMIndexWith indexName opts
 
+-- | 'simulateISMPolicy' previews how a policy would apply to indexes (OS 3.7+).
+-- See 'Database.Bloodhound.OpenSearch3.Requests.simulateISMPolicy'.
+simulateISMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SimulateISMPolicyRequest ->
+  m SimulateISMPolicyResponse
+simulateISMPolicy = performBHRequest . Requests.simulateISMPolicy
+
 -- | 'getISMPolicy' fetches a single policy by id.
 -- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy>
 getISMPolicy ::
@@ -1147,6 +1157,13 @@ deleteOSAsyncSearch ::
   AsyncSearchId ->
   m Acknowledged
 deleteOSAsyncSearch = performBHRequest . Requests.deleteOSAsyncSearch
+
+-- | 'getOSAsyncSearchStats' fetches cluster-wide async-search statistics.
+-- See 'Database.Bloodhound.OpenSearch3.Requests.getOSAsyncSearchStats'.
+getOSAsyncSearchStats ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  m AsyncSearchStatsResponse
+getOSAsyncSearchStats = performBHRequest Requests.getOSAsyncSearchStats
 
 -- | 'sqlQuery' executes a SQL query via the OpenSearch SQL plugin
 -- (@POST /_plugins/_sql@). Returns a JDBC-style rowset ('SQLResult'). Use

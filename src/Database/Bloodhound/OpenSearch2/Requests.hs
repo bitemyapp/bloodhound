@@ -88,6 +88,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    getOSAsyncSearchStats,
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
@@ -1659,6 +1660,22 @@ deleteOSAsyncSearch ::
   BHRequest StatusIndependant Acknowledged
 deleteOSAsyncSearch (AsyncSearchId searchId) =
   delete ["_plugins", "_asynchronous_search", searchId]
+
+-- | 'getOSAsyncSearchStats' fetches cluster-wide async-search statistics
+-- via @GET /_plugins/_asynchronous_search/stats@. Returns per-node
+-- counters for the nine documented async-search lifecycle events
+-- (submitted, initialized, rejected, search_completed, search_failed,
+-- persisted, persist_failed, running_current, cancelled).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/search-plugins/async/index/#monitor-stats>.
+getOSAsyncSearchStats ::
+  BHRequest StatusDependant AsyncSearchStatsResponse
+getOSAsyncSearchStats =
+  get ["_plugins", "_asynchronous_search", "stats"]
 
 -- =========================================================================
 -- SQL & PPL plugin

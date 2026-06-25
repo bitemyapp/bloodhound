@@ -67,6 +67,7 @@ module Database.Bloodhound.OpenSearch2.Client
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
     deleteOSAsyncSearch,
+    getOSAsyncSearchStats,
     sqlQuery,
     sqlQueryNextPage,
     closeSqlCursor,
@@ -883,6 +884,13 @@ deleteOSAsyncSearch ::
   AsyncSearchId ->
   m Acknowledged
 deleteOSAsyncSearch = performBHRequest . Requests.deleteOSAsyncSearch
+
+-- | 'getOSAsyncSearchStats' fetches cluster-wide async-search statistics.
+-- See 'Database.Bloodhound.OpenSearch2.Requests.getOSAsyncSearchStats'.
+getOSAsyncSearchStats ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  m AsyncSearchStatsResponse
+getOSAsyncSearchStats = performBHRequest Requests.getOSAsyncSearchStats
 
 -- | 'sqlQuery' executes a SQL query via the OpenSearch SQL plugin
 -- (@POST /_plugins/_sql@). Returns a JDBC-style rowset ('SQLResult'). Use
