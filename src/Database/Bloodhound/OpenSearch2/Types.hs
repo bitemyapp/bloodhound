@@ -1,5 +1,23 @@
 module Database.Bloodhound.OpenSearch2.Types
   ( module Reexport,
+    ReplicationUseRoles (..),
+    StartReplicationRequest (..),
+    UpdateReplicationSettingsRequest (..),
+    CreateAutoFollowPatternRequest (..),
+    DeleteAutoFollowPatternRequest (..),
+    ReplicationStatus (..),
+    replicationStatusText,
+    SyncingDetails (..),
+    ReplicationStatusResponse (..),
+    ReplicationStatusOptions (..),
+    defaultReplicationStatusOptions,
+    replicationStatusOptionsParams,
+    LeaderIndexStats (..),
+    LeaderStatsResponse (..),
+    FollowerIndexStats (..),
+    FollowerStatsResponse (..),
+    AutoFollowRuleStats (..),
+    AutoFollowStatsResponse (..),
     ISMPolicyRequest (..),
     ISMPolicyResponse (..),
     ISMPolicyBody (..),
@@ -279,6 +297,7 @@ where
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats as Reexport

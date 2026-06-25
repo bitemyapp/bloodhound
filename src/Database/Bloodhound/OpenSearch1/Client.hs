@@ -139,6 +139,18 @@ module Database.Bloodhound.OpenSearch1.Client
     startRollup,
     stopRollup,
     explainRollup,
+    startReplication,
+    stopReplication,
+    pauseReplication,
+    resumeReplication,
+    updateReplicationSettings,
+    getReplicationStatus,
+    getReplicationStatusWith,
+    getLeaderStats,
+    getFollowerStats,
+    getAutoFollowStats,
+    createAutoFollowPattern,
+    deleteAutoFollowPattern,
   )
 where
 
@@ -1527,3 +1539,116 @@ explainRollup ::
   m (ParsedEsResponse ExplainRollupResponse)
 explainRollup rollupId =
   performBHRequest $ Requests.explainRollup rollupId
+-- =========================================================================
+-- Cross-Cluster Replication (CCR) plugin
+-- =========================================================================
+
+-- | 'startReplication' begins replicating a leader index into a follower
+-- index on the /follower/ cluster. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.startReplication'.
+startReplication ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  StartReplicationRequest ->
+  m (ParsedEsResponse Acknowledged)
+startReplication followerIndex req =
+  performBHRequest $ Requests.startReplication followerIndex req
+
+-- | 'stopReplication' terminates replication and converts the follower
+-- index into a standard writable index. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.stopReplication'.
+stopReplication ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  m (ParsedEsResponse Acknowledged)
+stopReplication = performBHRequest . Requests.stopReplication
+
+-- | 'pauseReplication' pauses replication of the leader index. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.pauseReplication'.
+pauseReplication ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  m (ParsedEsResponse Acknowledged)
+pauseReplication = performBHRequest . Requests.pauseReplication
+
+-- | 'resumeReplication' resumes replication after a pause. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.resumeReplication'.
+resumeReplication ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  m (ParsedEsResponse Acknowledged)
+resumeReplication = performBHRequest . Requests.resumeReplication
+
+-- | 'updateReplicationSettings' applies index-level settings to the
+-- follower index. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.updateReplicationSettings'.
+updateReplicationSettings ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  UpdateReplicationSettingsRequest ->
+  m (ParsedEsResponse Acknowledged)
+updateReplicationSettings followerIndex req =
+  performBHRequest $ Requests.updateReplicationSettings followerIndex req
+
+-- | 'getReplicationStatus' fetches the replication state of a follower
+-- index without the @verbose@ flag. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getReplicationStatus'.
+getReplicationStatus ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  Text ->
+  m (ParsedEsResponse ReplicationStatusResponse)
+getReplicationStatus = performBHRequest . Requests.getReplicationStatus
+
+-- | 'getReplicationStatusWith' is the parameterized variant of
+-- 'getReplicationStatus'. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getReplicationStatusWith'.
+getReplicationStatusWith ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  ReplicationStatusOptions ->
+  Text ->
+  m (ParsedEsResponse ReplicationStatusResponse)
+getReplicationStatusWith opts followerIndex =
+  performBHRequest $ Requests.getReplicationStatusWith opts followerIndex
+
+-- | 'getLeaderStats' fetches aggregate and per-index read-side counters
+-- from the /leader/ cluster. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getLeaderStats'.
+getLeaderStats ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse LeaderStatsResponse)
+getLeaderStats = performBHRequest Requests.getLeaderStats
+
+-- | 'getFollowerStats' fetches follower index state counts and write-side
+-- throughput from the /follower/ cluster. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getFollowerStats'.
+getFollowerStats ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse FollowerStatsResponse)
+getFollowerStats = performBHRequest Requests.getFollowerStats
+
+-- | 'getAutoFollowStats' fetches auto-follow activity and the configured
+-- replication rules. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.getAutoFollowStats'.
+getAutoFollowStats ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse AutoFollowStatsResponse)
+getAutoFollowStats = performBHRequest Requests.getAutoFollowStats
+
+-- | 'createAutoFollowPattern' creates or updates an auto-follow rule.
+-- See
+-- 'Database.Bloodhound.OpenSearch1.Requests.createAutoFollowPattern'.
+createAutoFollowPattern ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  CreateAutoFollowPatternRequest ->
+  m (ParsedEsResponse Acknowledged)
+createAutoFollowPattern =
+  performBHRequest . Requests.createAutoFollowPattern
+
+-- | 'deleteAutoFollowPattern' deletes an auto-follow rule. See
+-- 'Database.Bloodhound.OpenSearch1.Requests.deleteAutoFollowPattern'.
+deleteAutoFollowPattern ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  DeleteAutoFollowPatternRequest ->
+  m (ParsedEsResponse Acknowledged)
+deleteAutoFollowPattern =
+  performBHRequest . Requests.deleteAutoFollowPattern

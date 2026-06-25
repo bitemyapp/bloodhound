@@ -137,6 +137,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnModel
@@ -151,6 +152,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel
@@ -173,6 +175,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
@@ -247,6 +250,7 @@ test-suite bloodhound-tests
       Test.AsyncSearchSpec
       Test.BulkAPISpec
       Test.CatSpec
+      Test.CCRSpec
       Test.CountSpec
       Test.DocumentOptionsSpec
       Test.DocumentsSpec

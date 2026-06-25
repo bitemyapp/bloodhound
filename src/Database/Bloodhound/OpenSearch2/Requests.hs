@@ -202,6 +202,18 @@ module Database.Bloodhound.OpenSearch2.Requests
     startRollup,
     stopRollup,
     explainRollup,
+    startReplication,
+    stopReplication,
+    pauseReplication,
+    resumeReplication,
+    updateReplicationSettings,
+    getReplicationStatus,
+    getReplicationStatusWith,
+    getLeaderStats,
+    getFollowerStats,
+    getAutoFollowStats,
+    createAutoFollowPattern,
+    deleteAutoFollowPattern,
   )
 where
 
@@ -4343,3 +4355,215 @@ explainRollup rollupId =
     get @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId, "_explain"]
+-- =========================================================================
+-- Cross-Cluster Replication (CCR) plugin
+-- =========================================================================
+
+-- | 'startReplication' calls the CCR plugin Start Replication API
+-- (@PUT /_plugins/_replication/{follower-index}/_start@) on the
+-- /follower/ cluster. Begins replicating the named leader index into the
+-- given follower index. The follower index is created read-only and
+-- stays so while replication is active; call 'stopReplication' to
+-- convert it back into a standard writable index.
+--
+-- The 'StartReplicationRequest' carries the leader connection alias,
+-- the leader index name, and (when the Security plugin is enabled) the
+-- cross-cluster roles. Returns 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#start-replication>.
+startReplication ::
+  Text ->
+  StartReplicationRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+startReplication followerIndex req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", followerIndex, "_start"]
+
+-- | 'stopReplication' calls the CCR plugin Stop Replication API
+-- (@POST /_plugins/_replication/{follower-index}/_stop@) on the
+-- /follower/ cluster. Terminates replication and converts the follower
+-- index into a standard (writable) index. The body is the empty object
+-- @{}@ per the plugin docs. Returns 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#stop-replication>.
+stopReplication ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+stopReplication followerIndex =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", followerIndex, "_stop"]
+
+-- | 'pauseReplication' calls the CCR plugin Pause Replication API
+-- (@POST /_plugins/_replication/{follower-index}/_pause@) on the
+-- /follower/ cluster. Pauses replication of the leader index.
+-- Replication cannot be resumed after being paused for more than 12
+-- hours — beyond that you must stop, delete the follower, and restart.
+-- The body is the empty object @{}@. Returns 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#pause-replication>.
+pauseReplication ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+pauseReplication followerIndex =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", followerIndex, "_pause"]
+
+-- | 'resumeReplication' calls the CCR plugin Resume Replication API
+-- (@POST /_plugins/_replication/{follower-index}/_resume@) on the
+-- /follower/ cluster. Resumes replication of the leader index after a
+-- 'pauseReplication'. The body is the empty object @{}@. Returns
+-- 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#resume-replication>.
+resumeReplication ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+resumeReplication followerIndex =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (object []))
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", followerIndex, "_resume"]
+
+-- | 'updateReplicationSettings' calls the CCR plugin Update Settings API
+-- (@PUT /_plugins/_replication/{follower-index}/_update@) on the
+-- /follower/ cluster. Applies index-level settings (e.g.
+-- @index.number_of_replicas@) to the follower index. Returns
+-- 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#update-settings>.
+updateReplicationSettings ::
+  Text ->
+  UpdateReplicationSettingsRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+updateReplicationSettings followerIndex req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", followerIndex, "_update"]
+
+-- | 'getReplicationStatus' calls the CCR plugin Status API
+-- (@GET /_plugins/_replication/{follower-index}/_status@) on the
+-- /follower/ cluster without the @verbose@ flag. Equivalent to
+-- 'getReplicationStatusWith' with 'defaultReplicationStatusOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#get-status>.
+getReplicationStatus ::
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse ReplicationStatusResponse)
+getReplicationStatus = getReplicationStatusWith defaultReplicationStatusOptions
+
+-- | 'getReplicationStatusWith' is the parameterized variant of
+-- 'getReplicationStatus': the supplied 'ReplicationStatusOptions' are
+-- forwarded as query-string parameters. Set
+-- 'replicationStatusOptionsVerbose' to @'Just' True@ to include
+-- shard-level 'SyncingDetails' in the response.
+--
+-- See 'Database.Bloodhound.OpenSearch2.Requests.getReplicationStatus'.
+getReplicationStatusWith ::
+  ReplicationStatusOptions ->
+  Text ->
+  BHRequest StatusDependant (ParsedEsResponse ReplicationStatusResponse)
+getReplicationStatusWith opts followerIndex =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_replication", followerIndex, "_status"]
+        `withQueries` replicationStatusOptionsParams opts
+
+-- | 'getLeaderStats' calls the CCR plugin Leader Stats API
+-- (@GET /_plugins/_replication/leader_stats@) on the /leader/ cluster.
+-- Returns aggregate and per-index read-side counters across all
+-- replicated leader indexes.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#get-leader-cluster-stats>.
+getLeaderStats ::
+  BHRequest StatusDependant (ParsedEsResponse LeaderStatsResponse)
+getLeaderStats =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", "leader_stats"]
+
+-- | 'getFollowerStats' calls the CCR plugin Follower Stats API
+-- (@GET /_plugins/_replication/follower_stats@) on the /follower/
+-- cluster. Returns counts of follower indexes by state and aggregate
+-- write-side throughput, plus a per-index breakdown.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#get-follower-cluster-stats>.
+getFollowerStats ::
+  BHRequest StatusDependant (ParsedEsResponse FollowerStatsResponse)
+getFollowerStats =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", "follower_stats"]
+
+-- | 'getAutoFollowStats' calls the CCR plugin Auto-Follow Stats API
+-- (@GET /_plugins/_replication/autofollow_stats@) on the /follower/
+-- cluster. Returns auto-follow activity and the list of configured
+-- replication rules. The docs note there is no dedicated \"list
+-- patterns\" endpoint — this stats response is the only way to discover
+-- existing auto-follow rules.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#get-autofollow-stats>.
+getAutoFollowStats ::
+  BHRequest StatusDependant (ParsedEsResponse AutoFollowStatsResponse)
+getAutoFollowStats =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", "autofollow_stats"]
+
+-- | 'createAutoFollowPattern' calls the CCR plugin Create Replication
+-- Rule API (@POST /_plugins/_replication/_autofollow@) on the
+-- /follower/ cluster. Creates (or, re-POSTed with the same @name@,
+-- updates) an auto-follow rule that automatically starts replication on
+-- any existing and future leader indexes whose names match the rule's
+-- @pattern@. Returns 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#create-replication-rule>.
+createAutoFollowPattern ::
+  CreateAutoFollowPatternRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+createAutoFollowPattern req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", "_autofollow"]
+
+-- | 'deleteAutoFollowPattern' calls the CCR plugin Delete Replication
+-- Rule API (@DELETE /_plugins/_replication/_autofollow@) on the
+-- /follower/ cluster. Deletes an auto-follow rule. This prevents /new/
+-- indexes from being replicated but does /not/ stop replication already
+-- initiated by the rule — stop those individually with
+-- 'stopReplication'. The delete carries a request body (the rule's
+-- @leader_alias@ and @name@), hence 'deleteWithBody'. Returns
+-- 'Acknowledged'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/tuning-your-cluster/replication-plugin/api/#delete-replication-rule>.
+deleteAutoFollowPattern ::
+  DeleteAutoFollowPatternRequest ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+deleteAutoFollowPattern req =
+  withBHResponseParsedEsResponse $
+    deleteWithBody @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_replication", "_autofollow"]
