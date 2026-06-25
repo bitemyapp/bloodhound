@@ -345,8 +345,10 @@ neuralSearchByIndex indexName = neuralSearchByIndices [indexName]
 -- | 'getNeuralStats' fetches Neural Search plugin statistics. Both arguments
 -- are optional: 'Nothing' for the node ID queries every node; 'Nothing' for
 -- the stat name returns every stat. The endpoint is disabled by default and
--- must be enabled with the @plugins.neural_search.neural_stats_enabled@
--- cluster setting before it will respond.
+-- must be enabled with the @plugins.neural_search.stats_enabled@ cluster
+-- setting before it will respond (else HTTP 403). See
+-- "Database.Bloodhound.OpenSearch3.Requests" for the live-verified wire
+-- shape.
 --
 -- Equivalent to 'getNeuralStatsWith' with 'defaultNeuralStatsOptions'; see
 -- 'getNeuralStatsWith' to toggle individual response sections via the

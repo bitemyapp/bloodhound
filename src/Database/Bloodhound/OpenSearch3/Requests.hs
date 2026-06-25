@@ -293,12 +293,24 @@ neuralSearch indices search =
 -- optional and select, respectively, which node(s) to query (defaults to all)
 -- and which stat(s) to return (defaults to all). The endpoint is disabled
 -- by default; the cluster setting
--- @plugins.neural_search.neural_stats_enabled@ must be @true@ or the server
--- will respond with HTTP 403.
+-- @plugins.neural_search.stats_enabled@ must be @true@ or the server will
+-- respond with HTTP 403 (plain-text body @Stats endpoint is disabled@, not
+-- a JSON error envelope).
+--
+-- The route is live-verified as registered on OS 3.7.0: it answers 403
+-- (disabled) rather than 404, and the wire shape below is captured from a
+-- live OS 3.7.0 cluster with the setting on (bead bloodhound-6py). The
+-- OpenSearch docs site does not document this endpoint; the section\/stat
+-- names are derived from the plugin source
+-- (<https://github.com/opensearch-project/neural-search>,
+-- @RestNeuralStatsAction@ \/ @NeuralStatsResponse@).
 --
 -- The response body is a typed envelope ('NeuralStats') around up to three
--- dynamic JSON sections (@info@, @all_nodes@, @nodes@); see the module docs
--- of 'NeuralStats' for why the section bodies are kept as aeson 'Value's.
+-- dynamic JSON sections (@info@, @all_nodes@, @nodes@). With the default
+-- request (no @include_*@ parameters) the server emits all three sections;
+-- the 'NeuralStats' decoder also ignores the @_nodes@ \/ @cluster_name@
+-- envelope keys the live endpoint prepends. See the module docs of
+-- 'NeuralStats' for why the section bodies are kept as aeson 'Value's.
 --
 -- Equivalent to 'getNeuralStatsWith' with 'defaultNeuralStatsOptions' (no
 -- @include_*@ query parameters, so the server chooses which sections to
@@ -321,6 +333,8 @@ getNeuralStats mNodeId mStatName =
 -- emits the corresponding top-level section of the 'NeuralStats' response.
 -- Fields set to 'Nothing' are omitted; with 'defaultNeuralStatsOptions' this
 -- yields no query string, so the call is byte-identical to 'getNeuralStats'.
+-- The endpoint is disabled by default; see 'getNeuralStats' for the
+-- @plugins.neural_search.stats_enabled@ cluster setting that gates it.
 --
 -- For more information see
 -- <https://github.com/opensearch-project/neural-search>.

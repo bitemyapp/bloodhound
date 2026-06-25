@@ -47,8 +47,13 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- a typed envelope and navigate the dynamic stat body with the aeson
 -- combinators they already use elsewhere.
 --
--- The endpoint is disabled by default and returns HTTP 403 until the cluster
--- setting @plugins.neural_search.neural_stats_enabled@ is set to @true@.
+-- The endpoint is disabled by default and returns HTTP 403 (plain-text body
+-- @Stats endpoint is disabled@) until the cluster setting
+-- @plugins.neural_search.stats_enabled@ is set to @true@. The route and the
+-- three-section wire shape are live-verified on OS 3.7.0 (bead
+-- bloodhound-6py); the OpenSearch docs site does not document this endpoint.
+-- A live response also prepends an @_nodes@ \/ @cluster_name@ envelope that
+-- the 'NeuralStats' decoder ignores.
 
 -- | A node ID for the Neural Search plugin's
 -- @\/_plugins\/_neural\/{nodeId}\/stats@ path segment. OpenSearch uses

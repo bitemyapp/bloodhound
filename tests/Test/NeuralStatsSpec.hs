@@ -2,22 +2,31 @@
 
 module Test.NeuralStatsSpec (spec) where
 
+import Control.Exception (SomeException)
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
-import Data.List (sortOn)
+import Data.List (isInfixOf, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
+import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
 -- | A representative three-section response body for
 -- @GET /_plugins/_neural/stats@. The stat-name set is plugin-version
--- dependent, so we exercise a small subset drawn from the OS 3.x plugin
--- source (RestNeuralStatsAction + NeuralStatsResponse). Section bodies are
--- arbitrary nested JSON; we deliberately round-trip them as 'Value' rather
--- than modelling individual stats.
+-- dependent, so we exercise a small subset whose keys are confirmed against
+-- a live OS 3.7.0 cluster (see 'liveCapturedResponse'). The section bodies
+-- are arbitrary nested JSON; we deliberately round-trip them as 'Value'
+-- rather than modelling individual stats.
+--
+-- This fixture intentionally omits the @_nodes@ \/ @cluster_name@ envelope
+-- the live endpoint emits, so it can also exercise the
+-- @decode . encode@ round-trip (those envelope keys are dropped on re-encode
+-- because 'NeuralStats' only models the three sections). The envelope is
+-- covered separately by 'liveCapturedResponse'.
 sampleFullResponse :: LBS.ByteString
 sampleFullResponse =
   "{\
@@ -63,6 +72,33 @@ sampleNodesOnlyResponse =
   \    },\
   \    \"nodeTwoIdTwentyTwoC00X\": {\
   \      \"processors\": { \"ingest\": { \"text_embedding_executions\": { \"count\": 4 } } }\
+  \    }\
+  \  }\
+  \}"
+
+-- | A response body captured from a live OS 3.7.0 cluster against
+-- @GET /_plugins/_neural/stats/hybrid_query_requests@ (single-stat filter).
+-- Unlike the synthetic fixtures above, this carries the real @_nodes@ and
+-- @cluster_name@ envelope keys the endpoint emits, confirming the decoder
+-- ignores unknown top-level keys. The @nodes@ section is keyed by a real
+-- 22-character node ID. The single-stat path segment filters the stat keys
+-- /within/ each section (here down to just @hybrid_query_requests@); it does
+-- not suppress the section envelopes, so all three sections remain present.
+-- Captured with the cluster setting
+-- @plugins.neural_search.stats_enabled=true@; with the setting off (the
+-- default) the endpoint returns HTTP 403 instead of a body.
+liveCapturedResponse :: LBS.ByteString
+liveCapturedResponse =
+  "{\
+  \  \"_nodes\": { \"total\": 1, \"successful\": 1, \"failed\": 0 },\
+  \  \"cluster_name\": \"docker-cluster\",\
+  \  \"info\": {},\
+  \  \"all_nodes\": {\
+  \    \"query\": { \"hybrid\": { \"hybrid_query_requests\": 0 } }\
+  \  },\
+  \  \"nodes\": {\
+  \    \"5aGfOefgRluhqf92Qn9D7g\": {\
+  \      \"query\": { \"hybrid\": { \"hybrid_query_requests\": 0 } }\
   \    }\
   \  }\
   \}"
@@ -141,6 +177,22 @@ spec = describe "Neural Stats API" $ do
       encoded `shouldSatisfy` not . BS.isInfixOf "\"info\""
       encoded `shouldSatisfy` not . BS.isInfixOf "\"all_nodes\""
       encoded `shouldSatisfy` BS.isInfixOf "\"nodes\""
+
+    it "decodes a live-captured body (envelope keys ignored, all sections present)" $ do
+      let Just decoded = decode liveCapturedResponse :: Maybe NeuralStats
+      neuralStatsInfo decoded `shouldSatisfy` isJust
+      neuralStatsAllNodes decoded `shouldSatisfy` isJust
+      neuralStatsNodes decoded `shouldSatisfy` isJust
+
+    it "decodes the live 22-char node ID into the per-node map" $ do
+      let Just decoded = decode liveCapturedResponse :: Maybe NeuralStats
+          Just nodesMap = neuralStatsNodes decoded
+      Map.size nodesMap `shouldBe` 1
+      Map.member "5aGfOefgRluhqf92Qn9D7g" nodesMap `shouldBe` True
+
+    it "treats an empty info section ({}) as present (Just)" $ do
+      let Just decoded = decode liveCapturedResponse :: Maybe NeuralStats
+      neuralStatsInfo decoded `shouldBe` Just (object [])
 
   describe "getNeuralStats endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
@@ -307,6 +359,58 @@ spec = describe "Neural Stats API" $ do
               defaultNeuralStatsOptions {nsoIncludeInfo = Just True}
       bhRequestMethod req `shouldBe` "GET"
       bhRequestBody req `shouldBe` Nothing
+
+  -- ---------------------------------------------------------------- --
+  -- Live round-trip: gated on OpenSearch 3 (the Neural Search plugin   --
+  -- is OS-specific). The endpoint is disabled by default and returns    --
+  -- HTTP 403 until the cluster setting                                 --
+  -- @plugins.neural_search.stats_enabled@ is set to @true@. The test    --
+  -- gracefully pends when the setting is off, so it does not fail on    --
+  -- a default cluster; to exercise it, enable the setting on the OS3    --
+  -- docker container (port 9205) before running.                       --
+  --                                                                    --
+  -- Wire shape live-verified against OS 3.7.0 in bead bloodhound-6py:  --
+  -- the default response carries all three sections (@info@,           --
+  -- @all_nodes@, @nodes@) plus an @_nodes@ \/ @cluster_name@ envelope  --
+  -- that the decoder ignores.                                          --
+  -- ---------------------------------------------------------------- --
+  describe "getNeuralStats live round-trip" $ do
+    os3It <- runIO os3OnlyIT
+
+    os3It "OS3: decodes NeuralStats when stats_enabled, pends on 403 otherwise" $
+      withTestEnv $ do
+        -- The endpoint is gated behind a cluster setting and, when it is
+        -- off, OS replies with HTTP 403 + a plain-text body
+        -- @"Stats endpoint is disabled"@. Because that body is not JSON,
+        -- the client cannot surface it as an 'EsError' and throws an
+        -- 'EsProtocolException' instead (the exception type lives in a
+        -- hidden library module, so we catch 'SomeException' and match on
+        -- the disabled-state marker in its 'show' representation — the
+        -- same approach 'Test.SearchApplicationsSpec' takes for 'EsError'
+        -- messages). Any other failure is a real test failure.
+        result <- try $ OS3.Client.getNeuralStats Nothing Nothing
+        liftIO $ case result of
+          Left (ex :: SomeException)
+            | "disabled" `isInfixOf` show ex ->
+                pendingWith $
+                  "plugins.neural_search.stats_enabled is false (the "
+                    <> "default) on this cluster; the endpoint returns "
+                    <> "HTTP 403 with a plain-text body. Set the "
+                    <> "persistent cluster setting to true to exercise "
+                    <> "the live neural stats endpoint."
+            | otherwise ->
+                expectationFailure $
+                  "getNeuralStats failed unexpectedly: " <> show ex
+          Right (Left e) ->
+            expectationFailure $
+              "getNeuralStats returned an EsError: HTTP "
+                <> show (errorStatus e)
+                <> " — "
+                <> Text.unpack (errorMessage e)
+          Right (Right stats) -> do
+            neuralStatsInfo stats `shouldSatisfy` isJust
+            neuralStatsAllNodes stats `shouldSatisfy` isJust
+            neuralStatsNodes stats `shouldSatisfy` isJust
 
 -- | Order-insensitive comparison for @(key, value)@ query-param pairs.
 -- 'withQueries' is order-insensitive, but the test-suite's @shouldBe@
