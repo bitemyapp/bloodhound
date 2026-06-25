@@ -8,8 +8,8 @@
 -- Description : Elasticsearch 7 client (re-exports Common + ES7-specific APIs)
 --
 -- The Elasticsearch 7 client. Re-exports the version-agnostic "Database.Bloodhound.Common.Client"
--- surface and adds ES7-specific features: point in time (PIT), data streams and
--- lifecycles, EQL search, and the terms enum API.
+-- surface and adds ES7-specific features: point in time (PIT), data streams,
+-- EQL search, and the terms enum API.
 module Database.Bloodhound.ElasticSearch7.Client
   ( module Reexport,
     pitSearch,
@@ -25,14 +25,7 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteDataStream,
     migrateToDataStream,
     promoteDataStream,
-    putDataStreamLifecycle,
-    putDataStreamsLifecycle,
-    getDataStreamLifecycle,
-    deleteDataStreamLifecycle,
     modifyDataStream,
-    getDataStreamOptions,
-    updateDataStreamOptions,
-    deleteDataStreamOptions,
     eqlSearch,
     eqlSearchWith,
     getEQLSearch,
@@ -300,69 +293,6 @@ promoteDataStream ::
   m Acknowledged
 promoteDataStream = performBHRequest . Requests.promoteDataStream
 
--- | 'putDataStreamLifecycle' sets or updates the lifecycle of a data
--- stream (retention, downsampling, enabled toggle). The wire format is
--- identical across ES 7.x, 8.x and 9.x, so this implementation is
--- shared via the ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
-putDataStreamLifecycle ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  DataStreamName ->
-  DataStreamLifecycle ->
-  m Acknowledged
-putDataStreamLifecycle = (performBHRequest .) . Requests.putDataStreamLifecycle
-
--- | 'putDataStreamsLifecycle' sets or updates the lifecycle of
--- multiple data streams in a single bulk request. The body carries a
--- list of 'DataStreamLifecycleInfo' entries (see
--- 'PutDataStreamsLifecycleRequest'). The wire format is identical
--- across ES 7.x, 8.x and 9.x, so this implementation is shared via
--- the ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
-putDataStreamsLifecycle ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  PutDataStreamsLifecycleRequest ->
-  m Acknowledged
-putDataStreamsLifecycle = performBHRequest . Requests.putDataStreamsLifecycle
-
--- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
--- one or more data streams. The wire format is identical across ES
--- 7.x, 8.x and 9.x, so this implementation is shared via the ES8 and
--- ES9 client modules.
---
--- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_lifecycle@
---   returns the lifecycle of every data stream on the cluster.
--- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_lifecycle@
---   returns only the lifecycles of the named data streams.
---
--- Streams that are not managed by a lifecycle appear with their
--- @lifecycle@ field decoded as 'Nothing'.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
-getDataStreamLifecycle ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  Maybe [DataStreamName] ->
-  m GetDataStreamLifecyclesResponse
-getDataStreamLifecycle = performBHRequest . Requests.getDataStreamLifecycle
-
--- | 'deleteDataStreamLifecycle' removes the lifecycle configuration
--- from a data stream, rendering it unmanaged by the data stream
--- lifecycle. The wire format is identical across ES 7.x, 8.x and 9.x,
--- so this implementation is shared via the ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
-deleteDataStreamLifecycle ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  DataStreamName ->
-  m Acknowledged
-deleteDataStreamLifecycle = performBHRequest . Requests.deleteDataStreamLifecycle
-
 -- | 'modifyDataStream' changes the backing indices of one or more data
 -- streams (batched add\/remove backing index). Referencing a
 -- non-existent stream or an ineligible index surfaces as an 'EsError'.
@@ -376,66 +306,6 @@ modifyDataStream ::
   ModifyDataStreamRequest ->
   m Acknowledged
 modifyDataStream = performBHRequest . Requests.modifyDataStream
-
--- | 'getDataStreamOptions' retrieves the options (e.g. failure store
--- configuration) of one or more data streams.
---
--- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
---   returns the options of every data stream on the cluster.
--- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_options@
---   returns only the options of the named data streams.
---
--- Streams that have no options set appear with their @options@ field
--- decoded as 'Nothing'.
---
--- Requires Elasticsearch >= 8.19. The wire format is identical
--- across ES 8.19+ and 9.x, so this implementation is shared via the
--- ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options>.
-getDataStreamOptions ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  Maybe [DataStreamName] ->
-  m GetDataStreamOptionsResponse
-getDataStreamOptions = performBHRequest . Requests.getDataStreamOptions
-
--- | 'updateDataStreamOptions' sets the options (e.g. failure store
--- configuration) of one or more data streams. The body carries an
--- 'UpdateDataStreamOptionsRequest'; the @failure_store@ override it
--- describes is applied to every stream resolved by the path's name
--- expression. Referencing a non-existent stream surfaces as an
--- 'EsError'.
---
--- Requires Elasticsearch >= 8.19. The wire format is identical
--- across ES 8.19+ and 9.x, so this implementation is shared via the
--- ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
-updateDataStreamOptions ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  Maybe [DataStreamName] ->
-  UpdateDataStreamOptionsRequest ->
-  m Acknowledged
-updateDataStreamOptions = (performBHRequest .) . Requests.updateDataStreamOptions
-
--- | 'deleteDataStreamOptions' removes the options (e.g. failure store
--- configuration) from one or more data streams, resetting them to
--- their defaults. Deleting the options of a non-existent stream
--- surfaces as an 'EsError'.
---
--- Requires Elasticsearch >= 8.19. The wire format is identical
--- across ES 8.19+ and 9.x, so this implementation is shared via the
--- ES8 and ES9 client modules.
---
--- See
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
-deleteDataStreamOptions ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  Maybe [DataStreamName] ->
-  m Acknowledged
-deleteDataStreamOptions = performBHRequest . Requests.deleteDataStreamOptions
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch >= 7.10). The result is

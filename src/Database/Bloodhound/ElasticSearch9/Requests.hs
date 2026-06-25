@@ -35,6 +35,13 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
+    putDataStreamLifecycle,
+    putDataStreamsLifecycle,
+    getDataStreamLifecycle,
+    deleteDataStreamLifecycle,
+    getDataStreamOptions,
+    updateDataStreamOptions,
+    deleteDataStreamOptions,
     eqlSearch,
     eqlSearchWith,
     getEQLSearch,
@@ -357,6 +364,91 @@ streamChatCompletionInference ::
   ChatCompletionRequest ->
   BHRequest StatusDependant L.ByteString
 streamChatCompletionInference = Requests8.streamChatCompletionInference
+
+-- | 'putDataStreamLifecycle' builds the 'BHRequest' for
+-- @PUT /_data_stream\/{name}/_lifecycle@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+putDataStreamLifecycle ::
+  DataStreamName ->
+  DataStreamLifecycle ->
+  BHRequest StatusDependant Acknowledged
+putDataStreamLifecycle = Requests8.putDataStreamLifecycle
+
+-- | 'putDataStreamsLifecycle' builds the 'BHRequest' for the bulk
+-- @PUT /_data_stream/_lifecycle@ on Elasticsearch 9. The wire format
+-- is identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+putDataStreamsLifecycle ::
+  PutDataStreamsLifecycleRequest ->
+  BHRequest StatusDependant Acknowledged
+putDataStreamsLifecycle = Requests8.putDataStreamsLifecycle
+
+-- | 'getDataStreamLifecycle' builds the 'BHRequest' for
+-- @GET /_data_stream\/{name}/_lifecycle@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+getDataStreamLifecycle ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamLifecyclesResponse
+getDataStreamLifecycle = Requests8.getDataStreamLifecycle
+
+-- | 'deleteDataStreamLifecycle' builds the 'BHRequest' for
+-- @DELETE /_data_stream\/{name}/_lifecycle@ on Elasticsearch 9. The
+-- wire format is identical to ES8, so the ES8 request builder is
+-- reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+deleteDataStreamLifecycle ::
+  DataStreamName ->
+  BHRequest StatusDependant Acknowledged
+deleteDataStreamLifecycle = Requests8.deleteDataStreamLifecycle
+
+-- | 'getDataStreamOptions' builds the 'BHRequest' for
+-- @GET /_data_stream\/{name}/_options@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options>.
+getDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamOptionsResponse
+getDataStreamOptions = Requests8.getDataStreamOptions
+
+-- | 'updateDataStreamOptions' builds the 'BHRequest' for
+-- @PUT /_data_stream\/{name}/_options@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
+updateDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  UpdateDataStreamOptionsRequest ->
+  BHRequest StatusDependant Acknowledged
+updateDataStreamOptions = Requests8.updateDataStreamOptions
+
+-- | 'deleteDataStreamOptions' builds the 'BHRequest' for
+-- @DELETE /_data_stream\/{name}/_options@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
+deleteDataStreamOptions ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant Acknowledged
+deleteDataStreamOptions = Requests8.deleteDataStreamOptions
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
 -- @POST /{index}/_eql/search@ endpoint on Elasticsearch 9. The wire

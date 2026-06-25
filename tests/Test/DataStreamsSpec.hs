@@ -7,6 +7,7 @@ import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Int (Int64)
 import Data.List (isInfixOf, sort)
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7
+import qualified Database.Bloodhound.ElasticSearch8.Requests as ES8
 import TestsUtils.Import
 import Prelude
 
@@ -510,59 +511,59 @@ spec = describe "Data Streams API" $ do
 
   describe "putDataStreamLifecycle endpoint shape" $ do
     it "PUTs /_data_stream/{name}/_lifecycle for the given stream" $ do
-      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
+      let req = ES8.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the PUT method" $ do
-      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
+      let req = ES8.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
       bhRequestMethod req `shouldBe` "PUT"
 
     it "sends the encoded DataStreamLifecycle as the body" $ do
-      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
+      let req = ES8.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle (Just "7d") Nothing Nothing Nothing Nothing Nothing)
       bhRequestBody req `shouldBe` Just "{\"data_retention\":\"7d\"}"
 
     it "sends an empty object body when the lifecycle is all-Nothing" $ do
-      let req = ES7.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
+      let req = ES8.putDataStreamLifecycle (DataStreamName "logs-foobar") (DataStreamLifecycle Nothing Nothing Nothing Nothing Nothing Nothing)
       bhRequestBody req `shouldBe` Just "{}"
 
   describe "getDataStreamLifecycle endpoint shape" $ do
     it "GETs /_data_stream/_lifecycle when given Nothing" $ do
-      let req = ES7.getDataStreamLifecycle Nothing
+      let req = ES8.getDataStreamLifecycle Nothing
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/_lifecycle when given Just [] (empty list collapses to all)" $ do
-      let req = ES7.getDataStreamLifecycle (Just [])
+      let req = ES8.getDataStreamLifecycle (Just [])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/{name}/_lifecycle when given a single-element list" $ do
-      let req = ES7.getDataStreamLifecycle (Just [DataStreamName "logs-foobar"])
+      let req = ES8.getDataStreamLifecycle (Just [DataStreamName "logs-foobar"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/{a,b,c}/_lifecycle when given a multi-element list (comma-joined)" $ do
-      let req = ES7.getDataStreamLifecycle (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
+      let req = ES8.getDataStreamLifecycle (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b,c", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "does not attach a body (GET semantics)" $ do
-      let req = ES7.getDataStreamLifecycle Nothing
+      let req = ES8.getDataStreamLifecycle Nothing
       bhRequestBody req `shouldBe` Nothing
 
   describe "deleteDataStreamLifecycle endpoint shape" $ do
     it "DELETEs /_data_stream/{name}/_lifecycle for the given stream" $ do
-      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      let req = ES8.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs-foobar", "_lifecycle"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the DELETE method" $ do
-      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      let req = ES8.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
       bhRequestMethod req `shouldBe` "DELETE"
 
     it "does not attach a body (DELETE semantics)" $ do
-      let req = ES7.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
+      let req = ES8.deleteDataStreamLifecycle (DataStreamName "logs-foobar")
       bhRequestBody req `shouldBe` Nothing
 
   describe "DataStreamLifecycle read-only fields (effective_retention, retention_determined_by)" $ do
@@ -846,7 +847,7 @@ spec = describe "Data Streams API" $ do
   describe "putDataStreamsLifecycle endpoint shape" $ do
     it "PUTs /_data_stream/_lifecycle for the bulk lifecycle update" $ do
       let req =
-            ES7.putDataStreamsLifecycle
+            ES8.putDataStreamsLifecycle
               ( PutDataStreamsLifecycleRequest
                   [ DataStreamLifecycleInfo
                       (DataStreamName "logs-foobar")
@@ -857,12 +858,12 @@ spec = describe "Data Streams API" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the PUT method" $ do
-      let req = ES7.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
+      let req = ES8.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
       bhRequestMethod req `shouldBe` "PUT"
 
     it "sends the encoded PutDataStreamsLifecycleRequest as the body" $ do
       let req =
-            ES7.putDataStreamsLifecycle
+            ES8.putDataStreamsLifecycle
               ( PutDataStreamsLifecycleRequest
                   [ DataStreamLifecycleInfo
                       (DataStreamName "ds")
@@ -872,7 +873,7 @@ spec = describe "Data Streams API" $ do
       bhRequestBody req `shouldBe` Just "{\"data_streams\":[{\"lifecycle\":{\"data_retention\":\"7d\"},\"name\":\"ds\"}]}"
 
     it "sends an empty data_streams array body when given no entries" $ do
-      let req = ES7.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
+      let req = ES8.putDataStreamsLifecycle (PutDataStreamsLifecycleRequest [])
       bhRequestBody req `shouldBe` Just "{\"data_streams\":[]}"
 
   -- ============================================================
@@ -1070,61 +1071,61 @@ spec = describe "Data Streams API" $ do
   describe "getDataStreamOptions endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
     it "GETs /_data_stream/_options when given Nothing" $ do
-      let req = ES7.getDataStreamOptions Nothing
+      let req = ES8.getDataStreamOptions Nothing
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/_options when given Just []" $ do
-      let req = ES7.getDataStreamOptions (Just [])
+      let req = ES8.getDataStreamOptions (Just [])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/{a,b,c}/_options for multiple names" $ do
-      let req = ES7.getDataStreamOptions (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
+      let req = ES8.getDataStreamOptions (Just [DataStreamName "a", DataStreamName "b", DataStreamName "c"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b,c", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "GETs /_data_stream/{name}/_options for a single name" $ do
-      let req = ES7.getDataStreamOptions (Just [DataStreamName "logs"])
+      let req = ES8.getDataStreamOptions (Just [DataStreamName "logs"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the GET method" $ do
-      let req = ES7.getDataStreamOptions (Just [DataStreamName "logs"])
+      let req = ES8.getDataStreamOptions (Just [DataStreamName "logs"])
       bhRequestMethod req `shouldBe` "GET"
 
     it "does not attach a body (GET semantics)" $ do
-      let req = ES7.getDataStreamOptions Nothing
+      let req = ES8.getDataStreamOptions Nothing
       bhRequestBody req `shouldBe` Nothing
 
   describe "updateDataStreamOptions endpoint shape" $ do
     it "PUTs /_data_stream/{name}/_options for a single name" $ do
-      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "PUTs /_data_stream/{a,b}/_options for multiple names" $ do
-      let req = ES7.updateDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"]) (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"]) (UpdateDataStreamOptionsRequest Nothing)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "PUTs /_data_stream/*/_options when given Nothing (server resolves wildcard)" $ do
-      let req = ES7.updateDataStreamOptions Nothing (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions Nothing (UpdateDataStreamOptionsRequest Nothing)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "PUTs /_data_stream/*/_options when given Just [] (server resolves wildcard)" $ do
-      let req = ES7.updateDataStreamOptions (Just []) (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions (Just []) (UpdateDataStreamOptionsRequest Nothing)
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the PUT method" $ do
-      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
       bhRequestMethod req `shouldBe` "PUT"
 
     it "sends the encoded UpdateDataStreamOptionsRequest as the body" $ do
       let req =
-            ES7.updateDataStreamOptions
+            ES8.updateDataStreamOptions
               (Just [DataStreamName "logs"])
               ( UpdateDataStreamOptionsRequest
                   (Just (DataStreamFailureStore (Just True) Nothing))
@@ -1132,34 +1133,34 @@ spec = describe "Data Streams API" $ do
       bhRequestBody req `shouldBe` Just "{\"failure_store\":{\"enabled\":true}}"
 
     it "sends {} as the body when failure_store is Nothing (omitNulls)" $ do
-      let req = ES7.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
+      let req = ES8.updateDataStreamOptions (Just [DataStreamName "logs"]) (UpdateDataStreamOptionsRequest Nothing)
       bhRequestBody req `shouldBe` Just "{}"
 
   describe "deleteDataStreamOptions endpoint shape" $ do
     it "DELETEs /_data_stream/{name}/_options for a single name" $ do
-      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      let req = ES8.deleteDataStreamOptions (Just [DataStreamName "logs"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "logs", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "DELETEs /_data_stream/{a,b}/_options for multiple names" $ do
-      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"])
+      let req = ES8.deleteDataStreamOptions (Just [DataStreamName "a", DataStreamName "b"])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "DELETEs /_data_stream/*/_options when given Nothing (server resolves wildcard)" $ do
-      let req = ES7.deleteDataStreamOptions Nothing
+      let req = ES8.deleteDataStreamOptions Nothing
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "DELETEs /_data_stream/*/_options when given Just [] (server resolves wildcard)" $ do
-      let req = ES7.deleteDataStreamOptions (Just [])
+      let req = ES8.deleteDataStreamOptions (Just [])
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_options"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses the DELETE method" $ do
-      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      let req = ES8.deleteDataStreamOptions (Just [DataStreamName "logs"])
       bhRequestMethod req `shouldBe` "DELETE"
 
     it "does not attach a body (DELETE semantics)" $ do
-      let req = ES7.deleteDataStreamOptions (Just [DataStreamName "logs"])
+      let req = ES8.deleteDataStreamOptions (Just [DataStreamName "logs"])
       bhRequestBody req `shouldBe` Nothing

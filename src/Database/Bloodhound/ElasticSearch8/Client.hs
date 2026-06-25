@@ -761,8 +761,9 @@ promoteDataStream ::
 promoteDataStream = performBHRequest . Requests7.promoteDataStream
 
 -- | 'putDataStreamLifecycle' sets or updates the lifecycle of a data
--- stream (retention, downsampling, enabled toggle). The wire format is
--- identical to ES7, so the ES7 request builder is reused verbatim.
+-- stream (retention, downsampling, enabled toggle). The request
+-- builder lives in the ES8 module and is re-exported by the ES9
+-- client module.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
@@ -771,12 +772,12 @@ putDataStreamLifecycle ::
   DataStreamName ->
   DataStreamLifecycle ->
   m Acknowledged
-putDataStreamLifecycle = (performBHRequest .) . Requests7.putDataStreamLifecycle
+putDataStreamLifecycle = (performBHRequest .) . Requests8.putDataStreamLifecycle
 
 -- | 'putDataStreamsLifecycle' sets or updates the lifecycle of
 -- multiple data streams in a single bulk request (see
--- 'PutDataStreamsLifecycleRequest'). The wire format is identical to
--- ES7, so the ES7 request builder is reused verbatim.
+-- 'PutDataStreamsLifecycleRequest'). The request builder lives in
+-- the ES8 module and is re-exported by the ES9 client module.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
@@ -784,11 +785,11 @@ putDataStreamsLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   PutDataStreamsLifecycleRequest ->
   m Acknowledged
-putDataStreamsLifecycle = performBHRequest . Requests7.putDataStreamsLifecycle
+putDataStreamsLifecycle = performBHRequest . Requests8.putDataStreamsLifecycle
 
 -- | 'getDataStreamLifecycle' retrieves the lifecycle configuration of
--- one or more data streams. The wire format is identical to ES7, so
--- the ES7 request builder is reused verbatim.
+-- one or more data streams. The request builder lives in the ES8
+-- module and is re-exported by the ES9 client module.
 --
 -- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_lifecycle@
 --   returns the lifecycle of every data stream on the cluster.
@@ -804,12 +805,12 @@ getDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
   m GetDataStreamLifecyclesResponse
-getDataStreamLifecycle = performBHRequest . Requests7.getDataStreamLifecycle
+getDataStreamLifecycle = performBHRequest . Requests8.getDataStreamLifecycle
 
 -- | 'deleteDataStreamLifecycle' removes the lifecycle configuration
 -- from a data stream, rendering it unmanaged by the data stream
--- lifecycle. The wire format is identical to ES7, so the ES7 request
--- builder is reused verbatim.
+-- lifecycle. The request builder lives in the ES8 module and is
+-- re-exported by the ES9 client module.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
@@ -817,7 +818,7 @@ deleteDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
   m Acknowledged
-deleteDataStreamLifecycle = performBHRequest . Requests7.deleteDataStreamLifecycle
+deleteDataStreamLifecycle = performBHRequest . Requests8.deleteDataStreamLifecycle
 
 -- | 'modifyDataStream' changes the backing indices of one or more data
 -- streams (batched add\/remove backing index). Referencing a
@@ -835,11 +836,8 @@ modifyDataStream = performBHRequest . Requests7.modifyDataStream
 
 -- | 'getDataStreamOptions' retrieves the options (e.g. failure store
 -- configuration) of one or more data streams. Requires
--- Elasticsearch >= 8.19. The wire format is identical across ES
--- 8.19+ and 9.x; the request builder lives in the ES7 module by the
--- project's \"one wire format, one builder\" convention (these
--- endpoints do not exist on ES 7.x servers) and is re-exported
--- here.
+-- Elasticsearch >= 8.19. The request builder lives in the ES8 module
+-- and is re-exported by the ES9 client module.
 --
 -- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_options@
 --   returns the options of every data stream on the cluster.
@@ -852,16 +850,13 @@ getDataStreamOptions ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
   m GetDataStreamOptionsResponse
-getDataStreamOptions = performBHRequest . Requests7.getDataStreamOptions
+getDataStreamOptions = performBHRequest . Requests8.getDataStreamOptions
 
 -- | 'updateDataStreamOptions' sets the options (e.g. failure store
 -- configuration) of one or more data streams. Referencing a
 -- non-existent stream surfaces as an 'EsError'. Requires
--- Elasticsearch >= 8.19. The wire format is identical across ES
--- 8.19+ and 9.x; the request builder lives in the ES7 module by the
--- project's \"one wire format, one builder\" convention (these
--- endpoints do not exist on ES 7.x servers) and is re-exported
--- here.
+-- Elasticsearch >= 8.19. The request builder lives in the ES8 module
+-- and is re-exported by the ES9 client module.
 --
 -- See
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options>.
@@ -870,16 +865,14 @@ updateDataStreamOptions ::
   Maybe [DataStreamName] ->
   UpdateDataStreamOptionsRequest ->
   m Acknowledged
-updateDataStreamOptions = (performBHRequest .) . Requests7.updateDataStreamOptions
+updateDataStreamOptions = (performBHRequest .) . Requests8.updateDataStreamOptions
 
 -- | 'deleteDataStreamOptions' removes the options (e.g. failure store
 -- configuration) from one or more data streams, resetting them to
 -- their defaults. Deleting the options of a non-existent stream
 -- surfaces as an 'EsError'. Requires Elasticsearch >= 8.19. The
--- wire format is identical across ES 8.19+ and 9.x; the request
--- builder lives in the ES7 module by the project's \"one wire
--- format, one builder\" convention (these endpoints do not exist on
--- ES 7.x servers) and is re-exported here.
+-- request builder lives in the ES8 module and is re-exported by the
+-- ES9 client module.
 --
 -- See
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options>.
@@ -887,7 +880,7 @@ deleteDataStreamOptions ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
   m Acknowledged
-deleteDataStreamOptions = performBHRequest . Requests7.deleteDataStreamOptions
+deleteDataStreamOptions = performBHRequest . Requests8.deleteDataStreamOptions
 
 -- | 'deleteEQLSearch' deletes an async EQL search result and its
 -- context by id via @DELETE /_eql/search/{id}@ (Elasticsearch 7.10+)
