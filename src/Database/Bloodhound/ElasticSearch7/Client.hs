@@ -17,7 +17,6 @@ module Database.Bloodhound.ElasticSearch7.Client
     openPointInTimeWith,
     openPointInTimeWithBody,
     closePointInTime,
-    listAllPITs,
     getDataStreams,
     getDataStreamStats,
     createDataStream,
@@ -171,21 +170,6 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests.closePointInTime q
-
--- | 'listAllPITs' returns every currently-open point in time on the
--- cluster via @GET /_pit@ (Elasticsearch >= 7.16). Each 'PITInfo' carries
--- the PIT id and its current @keep_alive@. The wire format is identical
--- across ES 7.16+ and 8.x, so this implementation is shared via the ES8
--- client module. Elasticsearch 9 removed @GET /_pit@ (the server answers
--- @405 Method Not Allowed@, @Allow: POST,DELETE@), so the ES9 client does
--- /not/ expose a list-all-PITs operation.
---
--- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
-listAllPITs ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  m [PITInfo]
-listAllPITs = performBHRequest Requests.listAllPITs
 
 -- | 'getDataStreams' lists data streams. The wire format is identical
 -- across ES 7.x, 8.x and 9.x, so this implementation is shared via the

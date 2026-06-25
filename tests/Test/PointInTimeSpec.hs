@@ -4,9 +4,7 @@ import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7Requests
-import qualified Database.Bloodhound.ElasticSearch7.Types as ES7Types
 import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
 import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9Requests
@@ -134,11 +132,9 @@ spec = do
         `shouldBe` [("keep_alive", Just "5m")]
 
   describe "listAllPITs endpoint shape" $ do
-    it "ES7 emits GET /_pit with no query params" $ do
-      let req = ES7Requests.listAllPITs
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_pit"]
-      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
-
+    -- ES7/ES8/ES9 have no list-all-PITs endpoint: @GET /_pit@ returns
+    -- @405@ on every ES version (bloodhound-cfv). Only OpenSearch 2/3
+    -- expose one, at @GET /_search/point_in_time/_all@.
     it "OS2 emits GET /_search/point_in_time/_all with no query params" $ do
       let req = OS2Requests.listAllPITs
       getRawEndpoint (bhRequestEndpoint req)
@@ -230,36 +226,6 @@ spec = do
     it "OS3 decodes an empty {pits:[]} payload" $
       decode "{\"pits\":[]}"
         `shouldBe` Just (OS3Types.ClosePointInTimeResponse [])
-
-  describe "listAllPITs JSON (ElasticSearch)" $ do
-    it "decodes a well-formed {\"pits\":[{\"id\",\"keep_alive\"}]} payload" $
-      decode "{\"pits\":[{\"id\":\"pit-1\",\"keep_alive\":\"1m\"},{\"id\":\"pit-2\",\"keep_alive\":\"30s\"}]}"
-        `shouldBe` Just
-          ( ES7Types.ListPITsResponse
-              [ PointInTime "pit-1" (Just (keepAliveMinutes 1)),
-                PointInTime "pit-2" (Just (keepAliveSeconds 30))
-              ]
-          )
-
-    it "round-trips a ListPITsResponse through ToJSON/FromJSON" $ do
-      let resp =
-            ES7Types.ListPITsResponse
-              [ PointInTime "pit-1" (Just (keepAliveMinutes 1)),
-                PointInTime "pit-2" (Just (keepAliveSeconds 30))
-              ]
-      (decode . encode) resp `shouldBe` Just resp
-
-    it "decodes an empty pits array" $
-      decode "{\"pits\":[]}"
-        `shouldBe` Just (ES7Types.ListPITsResponse [])
-
-    it "rejects a missing pits field" $
-      decode "{\"id\":\"pit-1\"}"
-        `shouldBe` (Nothing :: Maybe ES7Types.ListPITsResponse)
-
-    it "rejects a malformed keep_alive in a pits element" $
-      decode "{\"pits\":[{\"id\":\"pit-1\",\"keep_alive\":\"1x\"}]}"
-        `shouldBe` (Nothing :: Maybe ES7Types.ListPITsResponse)
 
   describe "OpenPointInTimeResponse JSON (OpenSearch 2)" $ do
     -- creation_time is a POSIXMS millisecond count on the wire (a JSON
@@ -818,30 +784,6 @@ spec = do
           scan_search `shouldMatchList` expectedHits
         liftIO $
           pit_search `shouldMatchList` expectedHits
-    it' "listAllPITs returns the id of an open PIT" $
-      withTestEnv $ do
-        resetIndex
-        openResp <- ClientES7.openPointInTime testIndex (keepAliveMinutes 1)
-        case openResp of
-          Left e -> liftIO $ expectationFailure $ "openPointInTime failed: " <> show e
-          Right OpenPointInTimeResponse {..} -> do
-            listResult <-
-              try (ClientES7.listAllPITs :: BH IO [PointInTime]) ::
-                BH IO (Either EsError [PointInTime])
-            -- Always close the PIT (auto-expire is 1m, but be tidy).
-            -- closePointInTime returns a ParsedEsResponse (no transport
-            -- throw for a valid pit id), so we just discard the result.
-            _ <- ClientES7.closePointInTime (ClosePointInTime oPitId)
-            case listResult of
-              Left (EsError (Just 405) _) ->
-                liftIO $
-                  pendingWith
-                    "GET /_pit not supported by this server (requires ES >= 7.16)"
-              Left err ->
-                liftIO $ expectationFailure $ "listAllPITs failed: " <> show err
-              Right pits -> do
-                let ids = map pointInTimeId pits
-                liftIO $ oPitId `elem` ids `shouldBe` True
 
   describe "Point in time (PIT) API (ElasticSearch 9)" $ do
     it "round-trips OpenPointInTimeResponse through ToJSON/FromJSON" $ do
@@ -897,33 +839,6 @@ spec = do
         let pit_search = map hitSource pit_search'
         liftIO $
           pit_search `shouldMatchList` [Just exampleTweet]
-
-    -- Regression (bloodhound-5kt): Elasticsearch 9 removed @GET /_pit@
-    -- (the "list all point in time" operation). The server answers
-    -- @405 Method Not Allowed@ with @Allow: POST,DELETE@ — verified live
-    -- against docker.elastic.co/elasticsearch/elasticsearch:9.4.2. The
-    -- ES9 client therefore does not export 'listAllPITs', and the dynamic
-    -- dispatcher throws for ES9. This test pins the runtime fact so that,
-    -- if ES ever re-introduces the endpoint, the failure alerts us to
-    -- re-evaluate. The request builder is backend-agnostic (it just emits
-    -- @GET /_pit@), so we reuse the ES7 client entry point and run it
-    -- against the connected server; @withTestEnv@ targets the ES9 cluster
-    -- because @es9OnlyIT@ gates this example on major version 9.
-    it' <- runIO es9OnlyIT
-    it' "GET /_pit is rejected by ES9 (405, list-all-PIT endpoint removed)" $
-      withTestEnv $ do
-        listResult <-
-          try (ClientES7.listAllPITs :: BH IO [PointInTime]) ::
-            BH IO (Either EsError [PointInTime])
-        case listResult of
-          Left (EsError (Just 405) _) -> liftIO $ True `shouldBe` True
-          Left err ->
-            liftIO $
-              expectationFailure $
-                "expected 405 for GET /_pit on ES9, got: " <> show err
-          Right _ ->
-            liftIO $
-              expectationFailure "expected GET /_pit to be rejected by ES9 but it succeeded"
 
   xdescribe "Point in time (PIT) API (OpenSearch 2)" $ do
     it' <- runIO os2OnlyIT

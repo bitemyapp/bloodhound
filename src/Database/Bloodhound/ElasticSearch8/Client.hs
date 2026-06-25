@@ -43,7 +43,6 @@ module Database.Bloodhound.ElasticSearch8.Client
     deleteDataStreamOptions,
     knnSearch,
     pitSearch,
-    listAllPITs,
     openPointInTime,
     openPointInTimeWith,
     openPointInTimeWithBody,
@@ -211,19 +210,6 @@ closePointInTime ::
   ClosePointInTime ->
   m (ParsedEsResponse ClosePointInTimeResponse)
 closePointInTime q = performBHRequest $ Requests7.closePointInTime q
-
--- | 'listAllPITs' returns every currently-open point in time on the
--- cluster via @GET /_pit@ (Elasticsearch >= 7.16, so available on every
--- ES8 release). Each 'PITInfo' carries the PIT id and its current
--- @keep_alive@. The wire format is identical to ES7, so the ES7 request
--- builder is reused verbatim.
---
--- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html#list-all-point-in-time>.
-listAllPITs ::
-  (MonadBH m, WithBackend ElasticSearch8 m) =>
-  m [PITInfo]
-listAllPITs = performBHRequest Requests7.listAllPITs
 
 -- | knnSearch executes a k-NN vector search request for Elasticsearch 8+.
 --

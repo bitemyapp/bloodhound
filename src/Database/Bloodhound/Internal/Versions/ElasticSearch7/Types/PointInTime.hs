@@ -7,21 +7,21 @@
 --
 -- Request and response types for the Elasticsearch point-in-time
 -- endpoints: @POST \/{index}\/_pit@ (open) and @DELETE \/_pit@ (close).
--- The open/close/list wire shapes are identical across ES 7.16+ and 8.x,
--- so these types live here; the list-all types ('ListPITsResponse',
--- 'PITInfo') are re-exported by the ES8 and ES9 type modules. ES9 defines
--- its own open/close variants that additionally surface an @_shards@
--- summary on open
+-- ES9 defines its own open/close variants that additionally surface an
+-- @_shards@ summary on open
 -- (see "Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime").
+--
+-- Elasticsearch only ever documented @POST \/{index}\/_pit@ (open) and
+-- @DELETE \/_pit@ (close); there is no list-all PITs endpoint on any ES
+-- version (verified live: @GET \/_pit@ returns @405@ on 7.17, 8.19 and
+-- 9.4 — see bloodhound-cfv). OpenSearch's @GET \/_search\/point_in_time\/_all@
+-- is unrelated and lives in the OpenSearch2\/3 type modules.
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
-  ( PointInTime,
-  )
 
 -- | Response body for @POST /{index}/_pit@ (open point in time) on
 -- Elasticsearch 7. The wire shape is a single field:
@@ -112,27 +112,3 @@ closePointInTimeSucceededLens = lens succeeded (\x y -> x {succeeded = y})
 
 closePointInTimeNumFreedLens :: Lens' ClosePointInTimeResponse Int
 closePointInTimeNumFreedLens = lens numFreed (\x y -> x {numFreed = y})
-
--- | Element type for the @GET /_pit@ list-all-PITs response. The wire
--- shape (@{\"id\",\"keep_alive\"}@) matches the common 'PointInTime', so
--- 'PITInfo' is just an alias.
-type PITInfo = PointInTime
-
--- | Envelope of the @GET /_pit@ response (@{\"pits\":[...] }@). The ES
--- wire format is identical across ES 7.16+, 8.x and 9.x, so this type is
--- defined here and re-exported by the ES8 and ES9 type modules.
-newtype ListPITsResponse = ListPITsResponse
-  { listPITs :: [PITInfo]
-  }
-  deriving stock (Eq, Show)
-
-instance ToJSON ListPITsResponse where
-  toJSON ListPITsResponse {..} =
-    object ["pits" .= listPITs]
-
-instance FromJSON ListPITsResponse where
-  parseJSON (Object o) = ListPITsResponse <$> o .: "pits"
-  parseJSON x = typeMismatch "ListPITsResponse" x
-
-listPITsLens :: Lens' ListPITsResponse [PITInfo]
-listPITsLens = lens listPITs (\x y -> x {listPITs = y})

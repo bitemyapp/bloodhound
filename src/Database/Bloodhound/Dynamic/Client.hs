@@ -89,22 +89,22 @@ pitSearch backend indexName keepAlive search =
     SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName keepAlive search
     SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName keepAlive search
 
--- | 'listAllPITs' lists every currently-open point in time on the cluster,
--- normalizing the per-backend response into a common 'PITSummary'. Both
--- the Elasticsearch 7\/8 backends and OpenSearch 2\/3 surface the PIT id
--- and its remaining @keep_alive@; OpenSearch reports @keep_alive@ as a
--- millisecond count (parsed into a 'KeepAlive'). OpenSearch's list
--- response also carries @creation_time@ (dropped here) and no per-entry
--- @_shards@. OpenSearch 1 lacks a PIT API entirely and throws.
--- Elasticsearch 9 likewise throws: @GET /_pit@ was removed in ES9 (the
--- server answers @405 Method Not Allowed@ with @Allow: POST,DELETE@),
--- so only @POST@ (open) and @DELETE@ (close) remain — see the ES9
--- 'Database.Bloodhound.ElasticSearch9.Client.openPointInTime' /
--- 'closePointInTime' siblings.
+-- | 'listAllPITs' lists every currently-open point in time on the
+-- cluster, normalizing the OpenSearch response into a common
+-- 'PITSummary'. Only OpenSearch 2 and 3 support a list-all-PITs endpoint
+-- (@GET /_search\/point_in_time\/_all@); OpenSearch 1 lacks a PIT API
+-- entirely and throws.
 --
--- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>
--- and
+-- Elasticsearch throws on /every/ major version: the ES point-in-time
+-- API only ever documented @POST \/{index}\/_pit@ (open) and
+-- @DELETE \/_pit@ (close). @GET \/_pit@ was never an ES operation —
+-- verified live (bloodhound-cfv), the server returns @405 Method Not
+-- Allowed@ with @Allow: POST,DELETE@ on ES 7.17.25, 8.19.16 and 9.4.2.
+-- Use the nodes stats API (@GET \/_nodes\/stats\/indices\/search@) for
+-- an aggregate count of open search contexts on ES, or migrate to
+-- OpenSearch for per-PIT listing.
+--
+-- For more information see the OpenSearch docs:
 -- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#list-all-pit-ids>.
 listAllPITs ::
   forall m backend.
@@ -113,19 +113,12 @@ listAllPITs ::
   m [PITSummary]
 listAllPITs backend =
   case backend of
-    SElasticSearch7 -> summarizeES <$> (unsafePerformBH @'ElasticSearch7 ClientES7.listAllPITs)
-    SElasticSearch8 -> summarizeES <$> (unsafePerformBH @'ElasticSearch8 ClientES8.listAllPITs)
-    SElasticSearch9 -> throwEsError $ EsError Nothing "listAllPITs is not supported by ElasticSearch9 (GET /_pit was removed; only POST/DELETE remain)"
+    SElasticSearch7 -> throwEsError $ EsError Nothing "listAllPITs is not supported by any Elasticsearch version (GET /_pit returns 405 on ES 7.17/8.x/9.x; only POST/DELETE are documented)"
+    SElasticSearch8 -> throwEsError $ EsError Nothing "listAllPITs is not supported by any Elasticsearch version (GET /_pit returns 405 on ES 7.17/8.x/9.x; only POST/DELETE are documented)"
+    SElasticSearch9 -> throwEsError $ EsError Nothing "listAllPITs is not supported by any Elasticsearch version (GET /_pit returns 405 on ES 7.17/8.x/9.x; only POST/DELETE are documented)"
     SOpenSearch1 -> throwEsError $ EsError Nothing "listAllPITs is not supported by OpenSearch1"
     SOpenSearch2 -> summarizeOS2 <$> (unsafePerformBH @'OpenSearch2 ClientOS2.listAllPITs)
     SOpenSearch3 -> summarizeOS3 <$> (unsafePerformBH @'OpenSearch3 ClientOS3.listAllPITs)
-
--- | Collapse an ElasticSearch 'PointInTime' (id + keep_alive) into the
--- backend-agnostic 'PITSummary'. The keep-alive passes through as the
--- 'Maybe' the ES wire format carries (absent when the server omits it).
-summarizeES :: [PointInTime] -> [PITSummary]
-summarizeES pits =
-  [PITSummary (pointInTimeId p) (pointInTimeKeepAlive p) | p <- pits]
 
 -- | Collapse an OpenSearch 2 'PITInfo' into the backend-agnostic
 -- 'PITSummary'. The OS list-all-PITs response surfaces @keep_alive@ (as a

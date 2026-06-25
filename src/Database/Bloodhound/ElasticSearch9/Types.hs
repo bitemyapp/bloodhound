@@ -328,11 +328,6 @@ module Database.Bloodhound.ElasticSearch9.Types
     searchApplicationPutResponseResultLens,
     searchApplicationPutOptionsCreateLens,
 
-    -- * Point in time (PIT) - list-all
-    ListPITsResponse (..),
-    PITInfo,
-    listPITsLens,
-
     -- * Terms Enum
     TermValue (..),
     TermsEnumRequest (..),
@@ -360,11 +355,6 @@ where
 import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
-import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
-  ( ListPITsResponse (..),
-    PITInfo,
-    listPITsLens,
-  )
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
