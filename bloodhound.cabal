@@ -136,6 +136,9 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnModel
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnStats
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnTrain
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
@@ -145,6 +148,9 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
@@ -298,6 +304,8 @@ test-suite bloodhound-tests
       Test.KnnEs8Spec
       Test.KnnEs9Spec
       Test.KnnModelSpec
+      Test.KnnOs1Spec
+      Test.KnnOs2Spec
       Test.KnnOs3Spec
       Test.KnnStatsSpec
       Test.KnnTrainSpec

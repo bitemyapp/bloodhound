@@ -40,6 +40,12 @@ module Database.Bloodhound.OpenSearch2.Requests
     clearNeuralCache,
     warmupKnnIndex,
     clearKnnCache,
+    getKnnStats,
+    getKnnModel,
+    trainKnnModel,
+    trainKnnModelWith,
+    deleteKnnModel,
+    searchKnnModels,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
@@ -798,6 +804,146 @@ clearKnnCache indexNames =
   post endpoint (encode (object []))
   where
     endpoint = mkEndpoint ["_plugins", "_knn", "clear_cache", T.intercalate "," (map unIndexName indexNames)]
+
+-- | 'getKnnStats' calls the k-NN plugin Stats API
+-- (@GET /_plugins/_knn/[{nodeId}/]stats[/{stat}]@). Both arguments are
+-- optional and select, respectively, which node(s) to query (defaults to all)
+-- and which stat(s) to return (defaults to all).
+--
+-- The response body is a typed envelope ('KnnStats') — a flat
+-- 'Map.Map Text Value' whose top-level keys are either cluster-level
+-- stat names (mapping to scalars) or the literal @nodes@ key (mapping to
+-- a per-node map keyed by opaque node ID); see the module docs of
+-- 'KnnStats' for why the entries are kept as aeson 'Value's rather than
+-- modelled per-stat, and for how to navigate to a given node or cluster
+-- value.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#stats>.
+getKnnStats ::
+  Maybe KnnNodeId ->
+  Maybe KnnStatName ->
+  BHRequest StatusDependant (ParsedEsResponse KnnStats)
+getKnnStats mNodeId mStatName =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint segments
+    segments =
+      ["_plugins", "_knn"]
+        <> foldMap (pure . unKnnNodeId) mNodeId
+        <> ["stats"]
+        <> foldMap (pure . unKnnStatName) mStatName
+
+-- | 'getKnnModel' calls the k-NN plugin Get Model API
+-- (@GET /_plugins/_knn/models/{model_id}@). Returns the model's metadata,
+-- including its lifecycle 'KnnModelState', the base64-serialized
+-- 'knnModelModelBlob' (large, often excluded server-side via @?filter_path@),
+-- the vector 'knnModelDimension' and distance 'knnModelSpaceType', and the
+-- native 'knnModelEngine' (@faiss@ or deprecated @nmslib@). The response is a
+-- bare object (no envelope), decoded into 'KnnModel'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#get-a-model>.
+getKnnModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse KnnModel)
+getKnnModel modelId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
+
+-- | 'trainKnnModel' calls the k-NN plugin Train Model API
+-- (@POST /_plugins/_knn/models/{model_id}/_train@). Schedules asynchronous
+-- training of a native library model (FAISS IVF and friends) from the
+-- @knn_vector@ field of a training index. The request returns as soon as
+-- training is scheduled, carrying only the @model_id@ in
+-- 'KnnTrainResponse'; the model enters the @training@ state. Poll
+-- 'getKnnModel' to observe the transition to @created@ (success) or
+-- @failed@ (with the @error@ field populated).
+--
+-- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#train-a-model>.
+trainKnnModel ::
+  ModelId ->
+  KnnTrainingRequest ->
+  BHRequest StatusDependant (ParsedEsResponse KnnTrainResponse)
+trainKnnModel = trainKnnModelWith Nothing
+
+-- | 'trainKnnModelWith' extends 'trainKnnModel' with an optional
+-- @?preference@ query parameter. Supplying 'Just' a 'KnnNodeId' pins the
+-- asynchronous training task to the specified data node, sent on the wire
+-- as @?preference={node_id}@; 'Nothing' lets OpenSearch choose the training
+-- node. The pinned node must already host a shard of the training index,
+-- otherwise OpenSearch rejects the request.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#train-a-model>.
+trainKnnModelWith ::
+  Maybe KnnNodeId ->
+  ModelId ->
+  KnnTrainingRequest ->
+  BHRequest StatusDependant (ParsedEsResponse KnnTrainResponse)
+trainKnnModelWith mNodeId modelId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId, "_train"]
+    endpoint = case mNodeId of
+      Nothing -> baseEndpoint
+      Just nodeId -> withQueries baseEndpoint [("preference", Just (unKnnNodeId nodeId))]
+
+-- | 'deleteKnnModel' calls the k-NN plugin Delete Model API
+-- (@DELETE /_plugins/_knn/models/{model_id}@). Removes a trained model
+-- from the cluster's @.opensearch-knn-models@ system index. The response
+-- is a 'KnnDeleteModelResponse' echoing the @model_id@ and reporting
+-- @result = "deleted"@ — note this is NOT the standard 'Acknowledged'
+-- envelope (the k-NN plugin returns a richer response than the typical
+-- cluster-level ack). A 404 for a missing model id surfaces as an
+-- 'EsError' under 'StatusDependant', matching 'getKnnModel' and the ML
+-- Commons 'deleteModel' precedent.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#delete-a-model>.
+deleteKnnModel ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse KnnDeleteModelResponse)
+deleteKnnModel modelId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", unModelId modelId]
+
+-- | 'searchKnnModels' searches the @.opensearch-knn-models@ system index
+-- via @POST /_plugins/_knn/models/_search@ (k-NN plugin Search Models
+-- API). The caller drives the query entirely through the standard
+-- bloodhound 'Search' DSL — pagination (@from@\/@size@), filtering,
+-- sorting, and @_source@ projection (use 'source' to exclude the large
+-- 'knnModelModelBlob', mirroring the docs'
+-- @_source_excludes=model_blob@ example).
+--
+-- The response is the standard OpenSearch search envelope, decoded as
+-- 'SearchResult' whose hits carry a 'KnnModel' in each @_source@. The
+-- 'KnnModel' parser tolerates any field except @model_id@ being absent,
+-- so a blob-excluding @_source@ projection decodes cleanly.
+--
+-- Surfaced as 'StatusDependant' so a non-2xx response is parsed as an
+-- 'EsError' and thrown by 'performBHRequest' — matching the vanilla
+-- search envelope rather than 'getKnnModel' and 'deleteKnnModel', which
+-- capture the error as a value via 'ParsedEsResponse'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#search-for-a-model>.
+searchKnnModels ::
+  Search ->
+  BHRequest StatusDependant (SearchResult KnnModel)
+searchKnnModels search =
+  post @StatusDependant endpoint (encode search)
+  where
+    endpoint = mkEndpoint ["_plugins", "_knn", "models", "_search"]
 
 -- =========================================================================
 -- Async Search plugin

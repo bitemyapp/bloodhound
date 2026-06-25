@@ -54,6 +54,15 @@ module Database.Bloodhound.OpenSearch2.Types
     ISMExplainOptions (..),
     defaultISMExplainOptions,
     ismExplainOptionsParams,
+    KnnNodeId (..),
+    KnnStatName (..),
+    KnnStats (..),
+    KnnModelState (..),
+    KnnModel (..),
+    KnnDeleteModelResponse (..),
+    KnnTrainingMethod (..),
+    KnnTrainingRequest (..),
+    KnnTrainResponse (..),
     MLNodeId (..),
     MLStatName (..),
     MLStats (..),
@@ -182,6 +191,9 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats as Reexport

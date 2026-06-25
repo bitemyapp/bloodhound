@@ -55,6 +55,12 @@ module Database.Bloodhound.OpenSearch2.Client
     warmupKnnIndices,
     clearKnnCache,
     clearKnnCaches,
+    getKnnStats,
+    getKnnModel,
+    trainKnnModel,
+    trainKnnModelWith,
+    deleteKnnModel,
+    searchKnnModels,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
@@ -682,6 +688,109 @@ clearKnnCache ::
   IndexName ->
   m ShardsResult
 clearKnnCache indexName = clearKnnCaches [indexName]
+
+-- | 'getKnnStats' fetches k-NN plugin statistics. Both arguments are
+-- optional: 'Nothing' for the node ID queries every node; 'Nothing' for the
+-- stat name returns every stat. The response is a flat 'KnnStats' envelope
+-- (cluster-level scalars plus a @nodes@ per-node map); navigate it via
+-- 'knnStatsEntries'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#stats>.
+getKnnStats ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe KnnNodeId ->
+  Maybe KnnStatName ->
+  m (ParsedEsResponse KnnStats)
+getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId mStatName
+
+-- | 'getKnnModel' fetches metadata for a trained k-NN model by its
+-- 'ModelId'. Maps to @GET /_plugins/_knn/models/{model_id}@. The response is
+-- a bare object (no envelope), decoded into 'KnnModel'; the
+-- 'knnModelModelBlob' field is large and may be absent when the caller has
+-- excluded it via @?filter_path@.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#get-a-model>.
+getKnnModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  m (ParsedEsResponse KnnModel)
+getKnnModel modelId = performBHRequest $ Requests.getKnnModel modelId
+
+-- | 'trainKnnModel' schedules asynchronous training of a k-NN native library
+-- model (e.g. FAISS IVF) from the vectors in a training index's
+-- @knn_vector@ field. Maps to @POST /_plugins/_knn/models/{model_id}/_train@.
+-- The request returns as soon as training is scheduled; the
+-- 'KnnTrainResponse' echoes the @model_id@ under which training was
+-- scheduled. To observe progress, poll 'getKnnModel' and watch
+-- 'knnModelState' transition from @training@ to @created@ (success) or
+-- @failed@ (consult 'knnModelError' for the cause).
+--
+-- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#train-a-model>.
+trainKnnModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  KnnTrainingRequest ->
+  m (ParsedEsResponse KnnTrainResponse)
+trainKnnModel = trainKnnModelWith Nothing
+
+-- | 'trainKnnModelWith' extends 'trainKnnModel' with an optional
+-- @?preference@ query parameter. Supplying 'Just' a 'KnnNodeId' pins the
+-- asynchronous training task to the specified data node, sent on the wire
+-- as @?preference={node_id}@; 'Nothing' lets OpenSearch choose the training
+-- node. The pinned node must already host a shard of the training index,
+-- otherwise OpenSearch rejects the request.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#train-a-model>.
+trainKnnModelWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe KnnNodeId ->
+  ModelId ->
+  KnnTrainingRequest ->
+  m (ParsedEsResponse KnnTrainResponse)
+trainKnnModelWith mNodeId modelId req =
+  performBHRequest $ Requests.trainKnnModelWith mNodeId modelId req
+
+-- | 'deleteKnnModel' removes a trained k-NN model by its 'ModelId'.
+-- Maps to @DELETE /_plugins/_knn/models/{model_id}@ and returns a
+-- 'KnnDeleteModelResponse' echoing the @model_id@ and reporting
+-- @result = "deleted"@. Note this is NOT the standard 'Acknowledged'
+-- envelope (the k-NN plugin returns a richer response than the typical
+-- cluster-level ack). A missing model id surfaces as an 'EsError' via
+-- 'StatusDependant', matching 'getKnnModel' and the ML Commons
+-- 'deleteModel' precedent.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#delete-a-model>.
+deleteKnnModel ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  ModelId ->
+  m (ParsedEsResponse KnnDeleteModelResponse)
+deleteKnnModel modelId = performBHRequest $ Requests.deleteKnnModel modelId
+
+-- | 'searchKnnModels' searches the @.opensearch-knn-models@ system index
+-- via @POST /_plugins/_knn/models/_search@. The caller drives the query
+-- through the standard 'Search' DSL (paginate with @from@\/@size@, filter
+-- with 'queryBody', and exclude the large 'knnModelModelBlob' via the
+-- 'source' projection). Returns the standard search envelope as a
+-- 'SearchResult' whose hits carry a 'KnnModel' in each @_source@.
+--
+-- Mirrors 'knnSearch' in shape; see
+-- 'Database.Bloodhound.OpenSearch2.Requests.searchKnnModels' for the
+-- request-level details.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#search-for-a-model>.
+searchKnnModels ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Search ->
+  m (SearchResult KnnModel)
+searchKnnModels search = performBHRequest $ Requests.searchKnnModels search
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
 -- the OpenSearch async search plugin (@POST /_plugins/_asynchronous_search@),
