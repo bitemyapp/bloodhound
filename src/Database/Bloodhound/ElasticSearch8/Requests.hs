@@ -105,7 +105,7 @@ esqlWith req opts =
 -- no query string.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esqlAsync ::
   AsyncESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
@@ -122,7 +122,7 @@ esqlAsync = flip esqlAsyncWith defaultESQLQueryOptions
 -- wire shape to 'esqlAsync').
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esqlAsyncWith ::
   AsyncESQLRequest ->
   ESQLQueryOptions ->
@@ -150,7 +150,7 @@ esqlAsyncWith req opts =
 -- @'getAsyncESQLWith' id ('defaultGetAsyncESQLOptions' { 'gaesqloWaitForCompletionTimeout' = mTimeout })@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 getAsyncESQL ::
   AsyncESQLId ->
   Maybe Text ->
@@ -171,7 +171,7 @@ getAsyncESQL searchId mTimeout =
 -- (no query string).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 getAsyncESQLWith ::
   AsyncESQLId ->
   GetAsyncESQLOptions ->
@@ -202,7 +202,7 @@ getAsyncESQLWith (AsyncESQLId searchId) opts =
 -- out of scope.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 deleteAsyncESQL ::
   AsyncESQLId ->
   BHRequest StatusDependant Acknowledged
@@ -217,7 +217,7 @@ deleteAsyncESQL (AsyncESQLId searchId) =
 -- before being stopped.
 --
 -- For more information see
--- <https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 stopAsyncESQL ::
   AsyncESQLId ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
