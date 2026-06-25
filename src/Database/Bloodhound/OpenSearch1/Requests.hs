@@ -573,7 +573,7 @@ warmupKnnIndex indexNames =
 -- =========================================================================
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
--- the OpenSearch async search plugin (@POST /_plugins/_async_search@). It
+-- the OpenSearch async search plugin (@POST /_plugins/_asynchronous_search@). It
 -- returns immediately with an id and partial results; poll the returned id
 -- with 'getOSAsyncSearch' until 'asyncSearchIsRunning' is @False@.
 --
@@ -594,7 +594,7 @@ submitOSAsyncSearch = submitOSAsyncSearchWith defaultAsyncSearchSubmitOptions
 
 -- | Like 'submitOSAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
 -- carrying the URI parameters documented for
--- @POST /_plugins/_async_search@. OpenSearch documents only the
+-- @POST /_plugins/_asynchronous_search@. OpenSearch documents only the
 -- @wait_for_completion@, @keep_on_completion@ and @keep_alive@ parameters;
 -- the Elasticsearch-only 'assoBatchedReduceSize' and
 -- 'assoCcsMinimizeRoundtrips' are silently dropped by the underlying
@@ -610,12 +610,12 @@ submitOSAsyncSearchWith ::
   BHRequest StatusDependant (AsyncSearchResult a)
 submitOSAsyncSearchWith opts search =
   post
-    (mkEndpoint ["_plugins", "_async_search"] `withQueries` osAsyncSearchSubmitOptionsParams opts)
+    (mkEndpoint ["_plugins", "_asynchronous_search"] `withQueries` osAsyncSearchSubmitOptionsParams opts)
     (encode search)
 
 -- | 'getOSAsyncSearch' retrieves the current state and (partial or final)
 -- results of an OpenSearch async search by id
--- (@GET /_plugins/_async_search/{id}@).
+-- (@GET /_plugins/_asynchronous_search/{id}@).
 --
 -- For more information see
 -- <https://docs.opensearch.org/1.3/search-plugins/async/index/#get>.
@@ -624,10 +624,10 @@ getOSAsyncSearch ::
   AsyncSearchId ->
   BHRequest StatusDependant (AsyncSearchResult a)
 getOSAsyncSearch (AsyncSearchId searchId) =
-  get (mkEndpoint ["_plugins", "_async_search", searchId])
+  get (mkEndpoint ["_plugins", "_asynchronous_search", searchId])
 
 -- | 'deleteOSAsyncSearch' deletes an OpenSearch async search result and its
--- context by id (@DELETE /_plugins/_async_search/{id}@) and returns
+-- context by id (@DELETE /_plugins/_asynchronous_search/{id}@) and returns
 -- 'Acknowledged' on success.
 --
 -- For more information see
@@ -636,7 +636,7 @@ deleteOSAsyncSearch ::
   AsyncSearchId ->
   BHRequest StatusIndependant Acknowledged
 deleteOSAsyncSearch (AsyncSearchId searchId) =
-  delete (mkEndpoint ["_plugins", "_async_search", searchId])
+  delete (mkEndpoint ["_plugins", "_asynchronous_search", searchId])
 
 -- | 'getMLTask' calls the ML Commons plugin Get Task API
 -- (@GET /_plugins/_ml/tasks/{task_id}@). The plugin returns the current state

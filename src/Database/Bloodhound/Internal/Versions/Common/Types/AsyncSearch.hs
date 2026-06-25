@@ -262,7 +262,7 @@ asyncSearchStatusCompletionTimeInMillisLens =
 -- =========================================================================
 
 -- | URI parameters accepted by @POST /_async_search@ (Elasticsearch 7.7+)
--- and @POST /_plugins/_async_search@ (OpenSearch 1.x\/2.x\/3.x). Picked
+-- and @POST /_plugins/_asynchronous_search@ (OpenSearch 1.x\/2.x\/3.x). Picked
 -- up by 'Database.Bloodhound.Common.Requests.submitAsyncSearchWith' and
 -- the per-version @submitOSAsyncSearchWith@ in
 -- "Database.Bloodhound.OpenSearch1.Requests",
@@ -403,7 +403,7 @@ asyncSearchSubmitOptionsParams opts =
 
 -- | Render the OpenSearch-supported subset of 'AsyncSearchSubmitOptions'
 -- for the OpenSearch async search plugin endpoint
--- (@POST /_plugins/_async_search@). OpenSearch documents only
+-- (@POST /_plugins/_asynchronous_search@). OpenSearch documents only
 -- @wait_for_completion@, @keep_on_completion@ and @keep_alive@ — the
 -- ES-only 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips' are
 -- silently dropped so the OpenSearch request builders never emit

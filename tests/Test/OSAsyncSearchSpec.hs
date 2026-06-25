@@ -11,7 +11,7 @@ import TestsUtils.Import
 import Prelude
 
 -- | Pure endpoint-shape tests for the OpenSearch async search plugin
--- (@\/_plugins\/_async_search@). These mirror the Elasticsearch
+-- (@\/_plugins\/_asynchronous_search@). These mirror the Elasticsearch
 -- 'Test.AsyncSearchSpec' shape tests but assert the @\/_plugins\/@ path
 -- prefix and the OS-specific function names.
 --
@@ -20,17 +20,19 @@ import Prelude
 -- 'OpenSearch1.Requests', 'OpenSearch2.Requests' and 'OpenSearch3.Requests'
 -- (the async search plugin ships in all three versions with the same surface;
 -- only the source spelling differs — OS1 wraps path lists in 'mkEndpoint'
--- explicitly because it lacks @OverloadedLists@). JSON decoding of the shared
--- 'AsyncSearchResult' is already pinned by 'Test.AsyncSearchSpec'.
+-- explicitly because it lacks @OverloadedLists@). The REST path is the
+-- fully-spelled @\/_plugins\/_asynchronous_search@ on every OpenSearch
+-- version. JSON decoding of the shared 'AsyncSearchResult' is already pinned
+-- by 'Test.AsyncSearchSpec'.
 spec :: Spec
 spec = describe "OpenSearch Async Search API" $ do
   describe "submitOSAsyncSearch endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    it "POSTs to /_plugins/_async_search with no query string" $ do
+    it "POSTs to /_plugins/_asynchronous_search with no query string" $ do
       let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
           req = OS3Requests.submitOSAsyncSearch @Value search
       bhRequestMethod req `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "attaches the encoded Search as the JSON body" $ do
@@ -47,7 +49,7 @@ spec = describe "OpenSearch Async Search API" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
     -- OpenSearch documents only @wait_for_completion@,
     -- @keep_on_completion@ and @keep_alive@ for the
-    -- @POST /_plugins/_async_search@ endpoint; the ES-only
+    -- @POST /_plugins/_asynchronous_search@ endpoint; the ES-only
     -- 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips' fields
     -- are silently dropped by 'osAsyncSearchSubmitOptionsParams'.
     let search = mkSearch (Just (MatchAllQuery Nothing)) Nothing
@@ -126,7 +128,7 @@ spec = describe "OpenSearch Async Search API" $ do
           qs1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.submitOSAsyncSearchWith @Value opts search))
           qs2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.submitOSAsyncSearchWith @Value opts search))
           qs3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.submitOSAsyncSearchWith @Value opts search))
-      path1 `shouldBe` ["_plugins", "_async_search"]
+      path1 `shouldBe` ["_plugins", "_asynchronous_search"]
       path1 `shouldBe` path2
       path2 `shouldBe` path3
       qs1 `shouldBe` qs2
@@ -134,9 +136,9 @@ spec = describe "OpenSearch Async Search API" $ do
 
   describe "getOSAsyncSearch endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    it "GETs /_plugins/_async_search/{id} when given an AsyncSearchId" $ do
+    it "GETs /_plugins/_asynchronous_search/{id} when given an AsyncSearchId" $ do
       let req = OS3Requests.getOSAsyncSearch @Value (AsyncSearchId "FmRleEct")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "FmRleEct"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "FmRleEct"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses GET and attaches no body" $ do
@@ -146,17 +148,17 @@ spec = describe "OpenSearch Async Search API" $ do
 
     it "uses a distinct id in the path when given a different AsyncSearchId" $ do
       let req = OS3Requests.getOSAsyncSearch @Value (AsyncSearchId "other-id")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "other-id"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "other-id"]
 
     it "keeps the id as a single opaque path segment" $ do
       let req = OS3Requests.getOSAsyncSearch @Value (AsyncSearchId "Fm_==_RxD_123")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "Fm_==_RxD_123"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "Fm_==_RxD_123"]
 
   describe "deleteOSAsyncSearch endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    it "DELETEs /_plugins/_async_search/{id} when given an AsyncSearchId" $ do
+    it "DELETEs /_plugins/_asynchronous_search/{id} when given an AsyncSearchId" $ do
       let req = OS3Requests.deleteOSAsyncSearch (AsyncSearchId "FmRleEct")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "FmRleEct"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "FmRleEct"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
     it "uses DELETE and does not attach a body (DELETE semantics)" $ do
@@ -166,8 +168,8 @@ spec = describe "OpenSearch Async Search API" $ do
 
     it "uses a distinct id in the path when given a different AsyncSearchId" $ do
       let req = OS3Requests.deleteOSAsyncSearch (AsyncSearchId "other-id")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "other-id"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "other-id"]
 
     it "keeps the id as a single opaque path segment" $ do
       let req = OS3Requests.deleteOSAsyncSearch (AsyncSearchId "Fm_==_RxD_123")
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_async_search", "Fm_==_RxD_123"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_plugins", "_asynchronous_search", "Fm_==_RxD_123"]

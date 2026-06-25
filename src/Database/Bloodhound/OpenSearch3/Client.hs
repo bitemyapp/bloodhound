@@ -913,7 +913,7 @@ deleteISMPolicy ::
 deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
--- the OpenSearch async search plugin (@POST /_plugins/_async_search@),
+-- the OpenSearch async search plugin (@POST /_plugins/_asynchronous_search@),
 -- returning immediately with an id and partial results. This is the
 -- OpenSearch-plugin-path analogue of the Elasticsearch 'submitAsyncSearch';
 -- poll the returned id with 'getOSAsyncSearch' until 'asyncSearchIsRunning'
@@ -929,7 +929,7 @@ submitOSAsyncSearch = performBHRequest . Requests.submitOSAsyncSearch
 
 -- | Like 'submitOSAsyncSearch' but accepts 'AsyncSearchSubmitOptions'
 -- carrying the URI parameters documented for
--- @POST /_plugins/_async_search@ (@wait_for_completion@,
+-- @POST /_plugins/_asynchronous_search@ (@wait_for_completion@,
 -- @keep_on_completion@, @keep_alive@). The Elasticsearch-only
 -- 'assoBatchedReduceSize' and 'assoCcsMinimizeRoundtrips' are silently
 -- dropped. 'defaultAsyncSearchSubmitOptions' makes this byte-for-byte
@@ -946,7 +946,7 @@ submitOSAsyncSearchWith opts = performBHRequest . Requests.submitOSAsyncSearchWi
 
 -- | 'getOSAsyncSearch' polls an OpenSearch async search by id, returning its
 -- current state and (partial or final) results. Maps to
--- @GET /_plugins/_async_search/{id}@.
+-- @GET /_plugins/_asynchronous_search/{id}@.
 --
 -- For more information see
 -- <https://docs.opensearch.org/3.7/search-plugins/async/index/#get>.
@@ -957,7 +957,7 @@ getOSAsyncSearch ::
 getOSAsyncSearch = performBHRequest . Requests.getOSAsyncSearch
 
 -- | 'deleteOSAsyncSearch' deletes an OpenSearch async search result and its
--- context by id. Maps to @DELETE /_plugins/_async_search/{id}@ and returns
+-- context by id. Maps to @DELETE /_plugins/_asynchronous_search/{id}@ and returns
 -- 'Acknowledged' on success.
 --
 -- For more information see
