@@ -37,7 +37,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- $schema
 --
 -- The ML Commons model APIs (see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/>)
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/>)
 -- cover the lifecycle of a model: register (asynchronously store the model
 -- metadata and content), deploy (load chunks into memory on ML worker
 -- nodes), predict (invoke a deployed model), and get (read metadata).
@@ -94,7 +94,7 @@ instance FromJSON ModelFormat where
 
 -- | The lifecycle state of a model, as reported by the @model_state@ field
 -- of 'ModelInfo'. The full set is documented at
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/get-model/>.
 data ModelState
   = ModelStateRegistering
   | ModelStateRegistered
@@ -353,7 +353,7 @@ instance ToJSON DeployModelRequest where
 -- worker node that hosted chunks of the model reports the resulting
 -- per-model state (typically @UNDEPLOYED@). The shape is therefore
 -- @{"<node_id>": {"stats": {"<model_id>": "UNDEPLOYED"}}}@.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/undeploy-model/>.
 newtype UndeployModelResponse = UndeployModelResponse
   { undeployModelResponseNodes :: M.Map Text ModelNodeUndeployStats
   }
@@ -397,7 +397,7 @@ instance ToJSON ModelNodeUndeployStats where
 -- @guardrails@, and @interface@. The last four are opaque JSON
 -- objects whose sub-shape is plugin-defined and forward-compat, so
 -- they are typed as 'Value'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/update-model/>.
 data UpdateModelRequest = UpdateModelRequest
   { updateModelName :: Maybe Text,
     updateModelDescription :: Maybe Text,

@@ -72,7 +72,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (DeletedDocument
 -- $schema
 --
 -- The OpenSearch Anomaly Detection (AD) plugin
--- (<https://docs.opensearch.org/latest/observing-your-data/ad/api/>)
+-- (<https://docs.opensearch.org/1.3/observing-your-data/ad/api/>)
 -- detects anomalies in time-series data using Random Cut Forest (RCF). A
 -- 'Detector' binds a name and a target index to one or more
 -- 'FeatureAttribute's (aggregations the plugin evaluates each
@@ -119,13 +119,13 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (DeletedDocument
 -- @\/_plugins\/_anomaly_detection\/detectors\/{id}@ URL path. Wraps
 -- 'Text' so it round-trips through JSON as a bare string but is distinct
 -- at the Haskell type level.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/>
 newtype DetectorId = DetectorId {unDetectorId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
 
 -- | The @period.unit@ enum documented at
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>.
 -- The docs only show @"Minutes"@ in examples; the plugin source accepts
 -- a handful of additional values, all enumerated here. Unknown values
 -- (forward compatibility) parse as 'PeriodUnitCustom'.
@@ -167,7 +167,7 @@ instance FromJSON PeriodUnit where
 
 -- | The inner @{interval, unit}@ object shared by 'WindowPeriod'. The
 -- @interval@ is a positive integer; @unit@ names the time unit.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 data Period = Period
   { periodInterval :: Int,
     periodUnit :: PeriodUnit
@@ -190,7 +190,7 @@ instance ToJSON Period where
 -- | The wrapper @{period: {interval, unit}}@ used by both
 -- @detection_interval@ and @window_delay@. Distinct from 'Period' so the
 -- two levels cannot be confused at the call site.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 newtype WindowPeriod = WindowPeriod {windowPeriodPeriod :: Period}
   deriving stock (Eq, Show)
 
@@ -208,7 +208,7 @@ instance ToJSON WindowPeriod where
 -- @aggregation_query@ is an arbitrary OpenSearch aggregations DSL body,
 -- so it is carried as an opaque 'Value' (the same approach the ISM
 -- module takes for untyped DSL fragments).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 data FeatureAttribute = FeatureAttribute
   { featureAttributeId :: Maybe Text,
     featureAttributeName :: Text,
@@ -267,7 +267,7 @@ instance FromJSON DetectorType where
 -- request never supplies it. All fields are 'Maybe' because the plugin
 -- docs do not enumerate which subsets may be absent for non-admin
 -- callers or internal users.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data User = User
   { userName :: Maybe Text,
     userBackendRoles :: Maybe [Text],
@@ -310,7 +310,7 @@ instance ToJSON User where
 -- Required fields: @name@, @time_field@, @indices@,
 -- @feature_attributes@, @detection_interval@. Everything else is
 -- optional and omitted on the wire when 'Nothing'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 data Detector = Detector
   { detectorName :: Text,
     detectorDescription :: Maybe Text,
@@ -360,7 +360,7 @@ instance ToJSON Detector where
 -- 'Detector' body alongside server-injected bookkeeping fields. The
 -- round-trip preserves everything the server sent, so a Get → Update
 -- cycle does not lose data the caller never set.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 data DetectorResponse = DetectorResponse
   { detectorResponseName :: Text,
     detectorResponseDescription :: Maybe Text,
@@ -435,7 +435,7 @@ instance ToJSON DetectorResponse where
 -- server wraps the persisted 'DetectorResponse' in a document-write
 -- envelope (@_id@, @_version@, @_primary_term@, @_seq_no@) — the same
 -- shape OpenSearch uses for any persisted document.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#create-anomaly-detector>
 data CreateDetectorResponse = CreateDetectorResponse
   { createDetectorResponseId :: Text,
     createDetectorResponseVersion :: DocVersion,
@@ -478,7 +478,7 @@ instance ToJSON CreateDetectorResponse where
 --
 -- Without either flag the three 'Maybe' fields decode as 'Nothing', so a
 -- plain GET round-trips exactly like the old 'CreateDetectorResponse'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data GetDetectorResponse = GetDetectorResponse
   { getDetectorResponseId :: Text,
     getDetectorResponseVersion :: DocVersion,
@@ -519,7 +519,7 @@ instance ToJSON GetDetectorResponse where
 -- | Optional flags for 'getDetector' that select which extra sibling
 -- objects the server embeds in the 'GetDetectorResponse'. Both default
 -- to 'False' via 'defaultGetDetectorParams', reproducing the bare GET.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data GetDetectorParams = GetDetectorParams
   { -- | @?job=true@ — embed 'getDetectorResponseJob' (real-time job
     -- schedule / state).
@@ -543,7 +543,7 @@ defaultGetDetectorParams = GetDetectorParams {getDetectorParamsJob = False, getD
 -- binds the real-time detector's schedule and runtime bookkeeping.
 -- All fields are 'Maybe' because the docs describe the shape only by
 -- example; some may be absent for internal or disabled detectors.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data DetectorJob = DetectorJob
   { detectorJobName :: Maybe Text,
     detectorJobSchedule :: Maybe DetectorJobSchedule,
@@ -585,7 +585,7 @@ instance ToJSON DetectorJob where
 -- 'DetectorJobScheduleInterval' (@{interval: {...}}@) form; other
 -- schedule variants (e.g. cron) are not documented and would need a
 -- follow-up to type. They surface as a decode failure today.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data DetectorJobSchedule = DetectorJobSchedule
   { detectorJobScheduleInterval :: DetectorJobScheduleInterval
   }
@@ -603,7 +603,7 @@ instance ToJSON DetectorJobSchedule where
 -- | The @interval@ object inside a 'DetectorJobSchedule'. Mirrors the
 -- 'WindowPeriod' @{interval, unit}@ pair but adds an optional
 -- @start_time@ (epoch ms) the scheduler uses to stagger the first run.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data DetectorJobScheduleInterval = DetectorJobScheduleInterval
   { detectorJobScheduleIntervalStartTime :: Maybe Integer,
     detectorJobScheduleIntervalPeriod :: Int,
@@ -679,7 +679,7 @@ instance FromJSON DetectionTaskType where
 -- is 'Maybe'. Progress fractions are 'Scientific' because the plugin
 -- emits them as either an integer (@0@) or a fraction (@0.89285713@);
 -- 'Scientific' round-trips both losslessly.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data DetectionTask = DetectionTask
   { detectionTaskTaskId :: Text,
     detectionTaskType :: Maybe DetectionTaskType,
@@ -750,7 +750,7 @@ instance ToJSON DetectionTask where
 -- | The @detection_date_range@ object carried by a historical
 -- 'DetectionTask'. Bounds the historical window the batch is
 -- backfilling, as epoch-ms timestamps. Absent on real-time tasks.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-detector>
 data DetectionDateRange = DetectionDateRange
   { detectionDateRangeStartTime :: Maybe Integer,
     detectionDateRangeEndTime :: Maybe Integer
@@ -787,7 +787,7 @@ instance ToJSON DetectionDateRange where
 -- full unpersisted 'Detector' config for the inline form. Both are
 -- omitted from the wire payload when 'Nothing', so a periods-only body
 -- round-trips as just the two timestamps.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#preview-detector>
 data PreviewRequest = PreviewRequest
   { previewRequestPeriodStart :: Integer,
     previewRequestPeriodEnd :: Integer,
@@ -843,7 +843,7 @@ instance ToJSON FeatureData where
 -- The plugin emits @entity@ only when the detector was created with a
 -- @category_field@; each entry names the categorical dimension
 -- (@name@) and the value the anomaly was graded against (@value@).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#preview-detector>
 data Entity = Entity
   { entityName :: Text,
     entityValue :: Text
@@ -868,7 +868,7 @@ instance ToJSON Entity where
 -- plugin emits a sparse shape early in training (zero @anomaly_grade@,
 -- zero @confidence@, empty @feature_data@) and a fuller shape once the
 -- model has converged.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#preview-detector>
 data AnomalyResult = AnomalyResult
   { anomalyResultDetectorId :: Maybe Text,
     anomalyResultDataStartTime :: Integer,
@@ -912,7 +912,7 @@ instance ToJSON AnomalyResult where
 -- | Response body of @_preview@: an @anomaly_result@ array plus the
 -- detector snapshot the plugin graded against (the same
 -- 'DetectorResponse' shape returned by create / get).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#preview-detector>
 data PreviewResponse = PreviewResponse
   { previewResponseAnomalyResult :: [AnomalyResult],
     previewResponseAnomalyDetector :: DetectorResponse
@@ -972,7 +972,7 @@ instance ToJSON AnomalyShards where
 -- ack, so an 'Acknowledged' decoder would raise 'EsProtocolException' at
 -- runtime. Modelled verbatim, mirroring the Alerting 'DeleteMonitorResponse'
 -- and Security Analytics 'DeleteSADetectorResponse' precedent.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#delete-detector>
 data DeleteDetectorResponse = DeleteDetectorResponse
   { deleteDetectorResponseIndex :: Text,
     deleteDetectorResponseId :: Text,
@@ -1025,7 +1025,7 @@ instance ToJSON DeleteDetectorResponse where
 -- when a body is sent; the server returns a 'DetectorJobAcknowledgment'
 -- whose @_id@ is the historical batch task id (a UUID), distinct from
 -- the detector id returned by the real-time form.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#start-detector-job>
 data StartDetectorJobRequest = StartDetectorJobRequest
   { startDetectorJobRequestStartTime :: Integer,
     startDetectorJobRequestEndTime :: Integer
@@ -1054,8 +1054,8 @@ instance ToJSON StartDetectorJobRequest where
 -- success. Note @_version@ is a plain 'Int' (not 'DocVersion') because
 -- the @_stop@ response legitimately carries @0@, which is below
 -- 'DocVersion'\'s @minBound@ of @1@.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
--- and <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#start-detector-job>
+-- and <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#stop-detector-job>
 data DetectorJobAcknowledgment = DetectorJobAcknowledgment
   { detectorJobAcknowledgmentId :: Text,
     detectorJobAcknowledgmentVersion :: Int,
@@ -1093,7 +1093,7 @@ instance ToJSON DetectorJobAcknowledgment where
 -- @\/_validate@ form is a server-side alias for @\/_validate\/detector@;
 -- 'ValidateDetector' covers both. @\/_validate\/model@ validates against
 -- source data and is advisory only.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#validate-detector>
 data ValidateDetectorMode = ValidateDetector | ValidateModel
   deriving stock (Eq, Show)
 
@@ -1281,7 +1281,7 @@ type SearchDetectorTasksResponse = AnomalySearchResponse Value
 -- high-cardinality); the docs enumerate many distinct sub-shapes.
 -- Carried as an opaque aeson 'Value' so every variant round-trips
 -- losslessly (pragmatic-typing precedent).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#profile-detector>
 newtype DetectorProfileResponse = DetectorProfileResponse
   { getDetectorProfileResponse :: Value
   }
@@ -1297,7 +1297,7 @@ newtype DetectorProfileResponse = DetectorProfileResponse
 -- (@\/stats\/{stat}@, @\/{node_id}\/stats@) return only a subset.
 -- Carried as an opaque aeson 'Value' (pragmatic-typing precedent) so the
 -- variable top-level surface round-trips losslessly.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-stats>
 newtype DetectorStatsResponse = DetectorStatsResponse
   { getDetectorStatsResponse :: Value
   }
@@ -1337,7 +1337,7 @@ instance FromJSON TopAnomaliesOrder where
 -- 10000); 'Nothing' for @category_field@ defaults to all detector
 -- category fields; 'Nothing' for @task_id@ is only meaningful when the
 -- request is historical (ignored otherwise).
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-top-anomaly-results>
 data TopAnomaliesRequest = TopAnomaliesRequest
   { topAnomaliesRequestSize :: Maybe Int,
     topAnomaliesRequestCategoryField :: Maybe [Text],
@@ -1410,7 +1410,7 @@ instance ToJSON TopAnomalyBucket where
 
 -- | Response body of the top-anomalies endpoint: a @buckets@ array of
 -- 'TopAnomalyBucket'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+-- See <https://docs.opensearch.org/1.3/observing-your-data/ad/api/#get-top-anomaly-results>
 data TopAnomaliesResponse = TopAnomaliesResponse
   { topAnomaliesResponseBuckets :: [TopAnomalyBucket]
   }

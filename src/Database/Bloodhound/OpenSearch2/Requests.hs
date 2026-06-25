@@ -161,7 +161,7 @@ import Prelude hiding (filter, head)
 -- allow_partial_pit_creation).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
+-- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   IndexName ->
   KeepAlive ->
@@ -180,7 +180,7 @@ openPointInTime indexName keepAlive =
 -- to reproduce the wire shape of 'openPointInTime'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
+-- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   IndexName ->
   KeepAlive ->
@@ -197,7 +197,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
+-- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   ClosePointInTime ->
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
@@ -212,7 +212,7 @@ closePointInTime q = do
 -- 'OpenPointInTimeResponse').
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
+-- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
@@ -232,7 +232,7 @@ listAllPITs =
 -- does not delete fully remote (cross-cluster) PITs.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#delete-pits>.
+-- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/#delete-pits>.
 deleteAllPITs ::
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
 deleteAllPITs =
@@ -247,7 +247,7 @@ deleteAllPITs =
 -- 'mlTaskInfoState' reaches 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/get-task/>.
 getMLTask ::
   MLTaskId ->
   BHRequest StatusDependant (ParsedEsResponse MLTaskInfo)
@@ -260,7 +260,7 @@ getMLTask mlTaskId =
 -- | 'putISMPolicy' creates or updates an ISM policy. Equivalent to
 -- 'putISMPolicyWith' with 'Nothing' (no optimistic-concurrency guard), so
 -- concurrent updates to the same policy id silently clobber each other.
--- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   PolicyId ->
   ISMPolicyRequest ->
@@ -276,7 +276,7 @@ putISMPolicy policyId policy = putISMPolicyWith policyId policy Nothing
 -- 'putISMPolicy'. The two values must be supplied together: OpenSearch
 -- rejects a partial pair with HTTP 400 (mirroring the document-write
 -- @if_seq_no@ / @if_primary_term@ semantics).
--- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/api/#create-policy>
 putISMPolicyWith ::
   PolicyId ->
   ISMPolicyRequest ->
@@ -299,7 +299,7 @@ putISMPolicyWith policyId policy mOcc =
 -- The @policy_id@ in the body identifies the policy to attach. Indices that
 -- already have a policy attached (or reject the operation for other reasons)
 -- appear in the @failed_indices@ field of the response.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#add-policy>
 addISMPolicy ::
   PolicyId ->
   IndexName ->
@@ -312,7 +312,7 @@ addISMPolicy policyId indexName =
     body = object ["policy_id" .= unPolicyId policyId]
 
 -- | 'removeISMPolicy' detaches any ISM policy from the given index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#remove-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#remove-policy>
 removeISMPolicy ::
   IndexName ->
   BHRequest StatusDependant (ParsedEsResponse ISMUpdatedIndicesResponse)
@@ -323,7 +323,7 @@ removeISMPolicy indexName =
     endpoint = mkEndpoint ["_plugins", "_ism", "remove", unIndexName indexName]
 
 -- | 'changeISMPolicy' updates the managed-index policy attached to @index@.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#change-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#change-policy>
 changeISMPolicy ::
   IndexName ->
   ChangePolicyRequest ->
@@ -335,7 +335,7 @@ changeISMPolicy indexName req =
     endpoint = mkEndpoint ["_plugins", "_ism", "change_policy", unIndexName indexName]
 
 -- | 'retryISMIndex' retries the failed ISM action for an index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#retry-failed-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#retry-failed-index>
 retryISMIndex ::
   IndexName ->
   Maybe Text ->
@@ -352,7 +352,7 @@ retryISMIndex indexName mState =
 -- | 'explainISMIndex' returns the ISM state of @index@. Equivalent to
 -- 'explainISMIndexWith' with 'defaultISMExplainOptions' (no query
 -- parameters).
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index>
 explainISMIndex ::
   IndexName ->
   BHRequest StatusDependant (ParsedEsResponse ISMExplanation)
@@ -363,7 +363,7 @@ explainISMIndex indexName = explainISMIndexWith indexName defaultISMExplainOptio
 -- documented parameters are emitted (@show_policy@, @validate_action@,
 -- @local@, @expand_wildcards@); 'Nothing' \/ 'False' fields are omitted so
 -- 'defaultISMExplainOptions' reproduces the wire shape of 'explainISMIndex'.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index>
 explainISMIndexWith ::
   IndexName ->
   ISMExplainOptions ->
@@ -376,7 +376,7 @@ explainISMIndexWith indexName opts =
     endpoint = withQueries baseEndpoint (ismExplainOptionsParams opts)
 
 -- | 'getISMPolicy' fetches a single policy by id.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policy>
 getISMPolicy ::
   PolicyId ->
   BHRequest StatusDependant (ParsedEsResponse ISMPolicyInfo)
@@ -385,7 +385,7 @@ getISMPolicy policyId =
     get @StatusDependant (mkEndpoint ["_plugins", "_ism", "policies", unPolicyId policyId])
 
 -- | 'getISMPolicies' lists policies, optionally filtered / paginated.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policies>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policies>
 getISMPolicies ::
   Maybe ISMPoliciesQuery ->
   BHRequest StatusDependant (ParsedEsResponse GetISMPoliciesResponse)
@@ -402,7 +402,7 @@ getISMPolicies mQuery =
 -- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the
 -- response is the standard document-delete envelope (parsed here as
 -- 'IndexedDocument'), not an 'Acknowledged' ack.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#delete-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#delete-policy>
 deleteISMPolicy ::
   PolicyId ->
   BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
@@ -424,7 +424,7 @@ deleteISMPolicy policyId =
 -- modelled per-stat.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>.
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/stats/>.
 getMLStats ::
   Maybe MLNodeId ->
   Maybe MLStatName ->
@@ -448,7 +448,7 @@ getMLStats mNodeId mStatName =
 -- (@GET /_plugins/_ml/models/{model_id}@). Returns the model's full metadata.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/get-model/>.
 getModel ::
   ModelId ->
   BHRequest StatusDependant (ParsedEsResponse ModelInfo)
@@ -461,7 +461,7 @@ getModel modelId =
 -- | 'registerModel' registers a model. Equivalent to 'registerModelWith'
 -- with @deploy = False@. Registration is asynchronous; poll the returned
 -- @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/register-model/>
 registerModel ::
   RegisterModelRequest ->
   BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
@@ -469,7 +469,7 @@ registerModel = registerModelWith False
 
 -- | 'registerModelWith' registers a model with an optional @?deploy=true@
 -- query flag that chains a deploy after successful registration.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/register-model/>
 registerModelWith ::
   Bool ->
   RegisterModelRequest ->
@@ -488,7 +488,7 @@ registerModelWith deploy req =
 -- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
 -- 'DeployModelRequest' to restrict to a node list. Deployment is
 -- asynchronous; poll the returned @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/deploy-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/deploy-model/>
 deployModel ::
   ModelId ->
   Maybe DeployModelRequest ->
@@ -507,7 +507,7 @@ deployModel modelId mReq =
 -- deployed model must be undeployed before it can be deleted, otherwise
 -- the server returns an error which surfaces as an 'EsError' under
 -- 'StatusDependant'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/delete-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/delete-model/>
 deleteModel ::
   ModelId ->
   BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
@@ -520,7 +520,7 @@ deleteModel modelId =
 -- | 'undeployModel' unloads a deployed model from ML worker nodes
 -- (the inverse of 'deployModel'). Synchronous; returns a node-keyed
 -- stats map ('UndeployModelResponse'), not a task ack.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/undeploy-model/>
 undeployModel ::
   ModelId ->
   BHRequest StatusDependant (ParsedEsResponse UndeployModelResponse)
@@ -531,7 +531,7 @@ undeployModel modelId =
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_undeploy"]
 
 -- | 'updateModel' updates a subset of a registered model's metadata.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/update-model/>
 updateModel ::
   ModelId ->
   UpdateModelRequest ->
@@ -544,7 +544,7 @@ updateModel modelId req =
 
 -- | 'searchModels' searches the model index via
 -- @POST /_plugins/_ml/models/_search@.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-apis/search-model/>
 searchModels ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
@@ -591,7 +591,7 @@ searchModelsOn suffix mQuery =
 -- Surfaced as 'StatusDependant' so a 4xx (e.g. an unknown tool @type@,
 -- a missing @llm@ on a @conversation@ agent, or an @app_type@ mismatch
 -- on a @template@ agent) decodes as an 'EsError' rather than throwing.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/register-agent/>
 registerAgent ::
   RegisterAgentRequest ->
   BHRequest StatusDependant (ParsedEsResponse RegisterAgentResponse)
@@ -603,7 +603,7 @@ registerAgent req =
 
 -- | 'getAgent' fetches a registered agent by id. The body is the bare
 -- stored agent document, decoded as 'AgentInfo'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/get-agent/>
 getAgent ::
   AgentId ->
   BHRequest StatusDependant (ParsedEsResponse AgentInfo)
@@ -615,7 +615,7 @@ getAgent agentId =
 
 -- | 'deleteAgent' deletes a registered agent by id. The response is
 -- the standard document-delete envelope ('IndexedDocument').
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/delete-agent/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/delete-agent/>
 deleteAgent ::
   AgentId ->
   BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
@@ -634,7 +634,7 @@ deleteAgent agentId =
 -- empty search result. This wrapper detects that 404 and substitutes
 -- 'emptyAgentSearchResponse', so callers see a uniform @Right empty@
 -- regardless of whether any agent has been registered.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/search-agent/>
 searchAgents ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse AgentSearchResponse)
@@ -658,7 +658,7 @@ searchAgents mQuery = withBHResponseParsedEsResponse innerReq
 -- model-specific, so both are typed as opaque 'Value's.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/train-predict/predict/>.
+-- <https://docs.opensearch.org/2.18/ml-commons-plugin/api/train-predict/predict/>.
 predict ::
   AlgorithmName ->
   ModelId ->
@@ -703,7 +703,7 @@ predict algo modelId body =
 -- out-of-band.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/neural/#warm-up-sparse-indexes>.
+-- <https://docs.opensearch.org/2.18/vector-search/api/neural/#warm-up-sparse-indexes>.
 warmupNeuralIndex ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -733,7 +733,7 @@ warmupNeuralIndex indexNames =
 -- 2.x cluster returns @no handler found for uri@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/neural/#clear-cache>.
+-- <https://docs.opensearch.org/2.18/vector-search/api/neural/#clear-cache>.
 clearNeuralCache ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -763,7 +763,7 @@ clearNeuralCache indexNames =
 -- load is scheduled, not when it completes.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndex ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -789,7 +789,7 @@ warmupKnnIndex indexNames =
 -- segment and the server will respond with an error.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
+-- <https://docs.opensearch.org/2.18/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCache ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -815,7 +815,7 @@ clearKnnCache indexNames =
 -- — it forwards no URI parameters.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+-- <https://docs.opensearch.org/2.18/search-plugins/async/index/#submit>.
 submitOSAsyncSearch ::
   (FromJSON a) =>
   Search ->
@@ -832,7 +832,7 @@ submitOSAsyncSearch = submitOSAsyncSearchWith defaultAsyncSearchSubmitOptions
 -- makes this byte-for-byte equivalent to 'submitOSAsyncSearch'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+-- <https://docs.opensearch.org/2.18/search-plugins/async/index/#submit>.
 submitOSAsyncSearchWith ::
   (FromJSON a) =>
   AsyncSearchSubmitOptions ->
@@ -848,7 +848,7 @@ submitOSAsyncSearchWith opts search =
 -- (@GET /_plugins/_async_search/{id}@).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#get>.
+-- <https://docs.opensearch.org/2.18/search-plugins/async/index/#get>.
 getOSAsyncSearch ::
   (FromJSON a) =>
   AsyncSearchId ->
@@ -861,7 +861,7 @@ getOSAsyncSearch (AsyncSearchId searchId) =
 -- 'Acknowledged' on success.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#delete>.
+-- <https://docs.opensearch.org/2.18/search-plugins/async/index/#delete>.
 deleteOSAsyncSearch ::
   AsyncSearchId ->
   BHRequest StatusIndependant Acknowledged
@@ -884,7 +884,7 @@ deleteOSAsyncSearch (AsyncSearchId searchId) =
 -- decodes as 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/>.
 sqlQuery ::
   SQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse SQLResult)
@@ -906,7 +906,7 @@ sqlQuery req =
 -- 'closeSqlCursor' call is needed in that case.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
 sqlQueryNextPage ::
   SQLCursor ->
   BHRequest StatusDependant (ParsedEsResponse SQLResult)
@@ -923,7 +923,7 @@ sqlQueryNextPage cursor =
 -- response). Closing an already-released cursor is a no-op server-side.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
 closeSqlCursor ::
   SQLCursor ->
   BHRequest StatusDependant (ParsedEsResponse SQLCloseResult)
@@ -944,7 +944,7 @@ closeSqlCursor cursor =
 -- decodes as 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
 explainSQL ::
   SQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse Value)
@@ -965,7 +965,7 @@ explainSQL req =
 -- Surfaced as 'StatusDependant' so a 4xx error decodes as 'EsError'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/>.
 pplQuery ::
   PPLRequest ->
   BHRequest StatusDependant (ParsedEsResponse PPLResult)
@@ -985,7 +985,7 @@ pplQuery req =
 -- Surfaced as 'StatusDependant' so a 4xx error decodes as 'EsError'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
 explainPPL ::
   PPLRequest ->
   BHRequest StatusDependant (ParsedEsResponse Value)
@@ -1008,7 +1008,7 @@ explainPPL req =
 -- decodes as 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/2.18/sql-and-ppl/sql-and-ppl-api/index/>.
 getSQLStats ::
   BHRequest StatusDependant (ParsedEsResponse SQLPluginStats)
 getSQLStats =
@@ -1035,7 +1035,7 @@ getSQLStats =
 -- 'EsError' under 'StatusDependant').
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#create-notification-config>.
 createNotificationConfig ::
   NotificationConfig ->
   BHRequest StatusDependant (ParsedEsResponse CreateNotificationConfigResponse)
@@ -1046,7 +1046,7 @@ createNotificationConfig = createNotificationConfigWith Nothing
 -- @config_id@ of the request body. Pass 'Nothing' to let OpenSearch
 -- generate one; pass @'Just' id@ for a stable identifier, bearing in
 -- mind that a duplicate surfaces as HTTP 409 ('EsError').
--- See <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+-- See <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#create-notification-config>.
 createNotificationConfigWith ::
   Maybe Text ->
   NotificationConfig ->
@@ -1073,7 +1073,7 @@ createNotificationConfigWith mConfigId config =
 -- 'deleteNotificationConfigs' with the @config_id_list@ query.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#delete-channel-configuration>.
 deleteNotificationConfig ::
   Text ->
   BHRequest StatusDependant (ParsedEsResponse DeleteNotificationConfigResponse)
@@ -1107,7 +1107,7 @@ deleteNotificationConfig configId =
 -- hand-rolled ids.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#delete-channel-configuration>.
 deleteNotificationConfigs ::
   NonEmpty Text ->
   BHRequest StatusDependant (ParsedEsResponse DeleteNotificationConfigResponse)
@@ -1130,7 +1130,7 @@ deleteNotificationConfigs configIds =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#get-notification-config>.
 getNotificationConfigs ::
   BHRequest StatusDependant (ParsedEsResponse [NotificationConfigEntry])
 getNotificationConfigs = getNotificationConfigsWith defaultNotificationListOptions
@@ -1148,7 +1148,7 @@ getNotificationConfigs = getNotificationConfigsWith defaultNotificationListOptio
 -- the paging metadata surfaced.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#get-notification-config>.
 getNotificationConfigsWith ::
   NotificationListOptions ->
   BHRequest StatusDependant (ParsedEsResponse [NotificationConfigEntry])
@@ -1173,7 +1173,7 @@ getNotificationConfigsWith opts =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#list-all-notification-channels>.
 getNotificationChannels ::
   BHRequest StatusDependant (ParsedEsResponse [Channel])
 getNotificationChannels = getNotificationChannelsWith defaultNotificationListOptions
@@ -1188,7 +1188,7 @@ getNotificationChannels = getNotificationChannelsWith defaultNotificationListOpt
 -- is the bare @channel_list@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#list-all-notification-channels>.
 getNotificationChannelsWith ::
   NotificationListOptions ->
   BHRequest StatusDependant (ParsedEsResponse [Channel])
@@ -1222,7 +1222,7 @@ getNotificationChannelsWith opts =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-channel-configuration>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#get-channel-configuration>.
 getNotificationConfig ::
   Text ->
   BHRequest StatusDependant (ParsedEsResponse (Maybe NotificationConfigEntry))
@@ -1249,7 +1249,7 @@ getNotificationConfig configId =
 -- rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#update-channel-configuration>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#update-channel-configuration>.
 updateNotificationConfig ::
   Text ->
   NotificationConfig ->
@@ -1274,7 +1274,7 @@ updateNotificationConfig configId config =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-supported-channel-configurations>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#list-supported-channel-configurations>.
 getNotificationFeatures ::
   BHRequest StatusDependant (ParsedEsResponse NotificationFeaturesResponse)
 getNotificationFeatures =
@@ -1301,7 +1301,7 @@ getNotificationFeatures =
 -- 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#send-test-notification>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#send-test-notification>.
 sendTestNotification ::
   Text ->
   BHRequest StatusDependant (ParsedEsResponse TestNotificationResponse)
@@ -1326,7 +1326,7 @@ sendTestNotification configId =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-monitor>.
 createMonitor ::
   Monitor ->
   BHRequest StatusDependant MonitorResponse
@@ -1345,7 +1345,7 @@ createMonitor monitor =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-monitor>.
 getMonitor ::
   MonitorId ->
   BHRequest StatusDependant Monitor
@@ -1366,7 +1366,7 @@ getMonitor (MonitorId mid) =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-monitor>.
 updateMonitor ::
   MonitorId ->
   Monitor ->
@@ -1390,7 +1390,7 @@ updateMonitor monitorId monitor = updateMonitorWith monitorId monitor Nothing
 -- than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-monitor>.
 updateMonitorWith ::
   MonitorId ->
   Monitor ->
@@ -1424,7 +1424,7 @@ updateMonitorWith (MonitorId mid) monitor mOcc =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-monitor>.
 deleteMonitor ::
   MonitorId ->
   BHRequest StatusDependant DeleteMonitorResponse
@@ -1453,7 +1453,7 @@ deleteMonitor (MonitorId mid) =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-monitors>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-monitors>.
 searchMonitors ::
   Maybe MonitorsSearchQuery ->
   BHRequest StatusDependant (ParsedEsResponse SearchMonitorsResponse)
@@ -1483,7 +1483,7 @@ searchMonitors mQuery =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#execute-monitor>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#execute-monitor>.
 executeMonitor ::
   MonitorId ->
   Maybe ExecuteMonitorRequest ->
@@ -1516,7 +1516,7 @@ executeMonitor (MonitorId mid) mRequest =
 -- rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#create-detector-api>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/detector-api/#create-detector-api>.
 createSADetector ::
   SADetector ->
   BHRequest StatusDependant SADetectorResponse
@@ -1535,7 +1535,7 @@ createSADetector detector =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#get-detector-api>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/detector-api/#get-detector-api>.
 getSADetector ::
   DetectorId ->
   BHRequest StatusDependant SADetector
@@ -1555,7 +1555,7 @@ getSADetector (DetectorId did) =
 -- rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#update-detector-api>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/detector-api/#update-detector-api>.
 updateSADetector ::
   DetectorId ->
   SADetector ->
@@ -1575,7 +1575,7 @@ updateSADetector (DetectorId did) detector =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#delete-detector-api>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/detector-api/#delete-detector-api>.
 deleteSADetector ::
   DetectorId ->
   BHRequest StatusDependant DeleteSADetectorResponse
@@ -1609,7 +1609,7 @@ deleteSADetector (DetectorId did) =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#search-pre-packaged-rules>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/rule-api/#search-pre-packaged-rules>.
 searchSAPrePackagedRules ::
   Maybe SARulesQuery ->
   BHRequest StatusDependant (ParsedEsResponse SARulesSearchResponse)
@@ -1622,7 +1622,7 @@ searchSAPrePackagedRules = searchSARules True
 -- query-body handling and the bead-acceptance deviation note.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#search-custom-rules>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/rule-api/#search-custom-rules>.
 searchSACustomRules ::
   Maybe SARulesQuery ->
   BHRequest StatusDependant (ParsedEsResponse SARulesSearchResponse)
@@ -1665,7 +1665,7 @@ searchSARules prePackaged mQuery =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#create-custom-rule>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/rule-api/#create-custom-rule>.
 createSACustomRule ::
   SADetectorType ->
   Text ->
@@ -1691,7 +1691,7 @@ createSACustomRule category sigmaYaml =
 -- rule) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#update-custom-rule>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/rule-api/#update-custom-rule>.
 updateSACustomRule ::
   RuleId ->
   SADetectorType ->
@@ -1723,7 +1723,7 @@ updateSACustomRule (RuleId rid) category forced sigmaYaml =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/rule-api/#delete-custom-rule>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/rule-api/#delete-custom-rule>.
 deleteSACustomRule ::
   RuleId ->
   Bool ->
@@ -1755,7 +1755,7 @@ deleteSACustomRule (RuleId rid) forced =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/detector-api/#search-detectors-api>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/detector-api/#search-detectors-api>.
 searchSADetectors ::
   Maybe SADetectorsSearchQuery ->
   BHRequest StatusDependant (ParsedEsResponse SADetectorsSearchResponse)
@@ -1779,7 +1779,7 @@ searchSADetectors mQuery =
 -- denial, missing index) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#get-mappings-view>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/mappings-api/#get-mappings-view>.
 getSAMappingsView ::
   SAMappingsViewRequest ->
   BHRequest StatusDependant SAMappingsViewResponse
@@ -1799,7 +1799,7 @@ getSAMappingsView req =
 -- denial, invalid body) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#create-mappings>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/mappings-api/#create-mappings>.
 createSAMappings ::
   SACreateMappingsRequest ->
   BHRequest StatusDependant Acknowledged
@@ -1816,7 +1816,7 @@ createSAMappings req =
 -- denial, unknown index) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#get-mappings>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/mappings-api/#get-mappings>.
 getSAMappings ::
   Text ->
   BHRequest StatusDependant SAGetMappingsResponse
@@ -1839,7 +1839,7 @@ getSAMappings indexName =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/mappings-api/#update-mappings>.
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/mappings-api/#update-mappings>.
 updateSAMappings ::
   SAUpdateMappingsRequest ->
   BHRequest StatusDependant Acknowledged
@@ -1861,7 +1861,7 @@ updateSAMappings req =
 -- RBAC denial) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destinations>.
 getDestinations ::
   BHRequest StatusDependant [Destination]
 getDestinations =
@@ -1884,7 +1884,7 @@ getDestinations =
 -- enabled) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destinations>.
 getDestinationsWith ::
   DestinationListOptions ->
   BHRequest StatusDependant GetDestinationsResponse
@@ -1922,7 +1922,7 @@ stripDestinationCreateKeys v = v
 -- rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-destination>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-destination>.
 createDestination ::
   Destination ->
   BHRequest StatusDependant DestinationResponse
@@ -1941,7 +1941,7 @@ createDestination destination =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-destination>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-destination>.
 updateDestination ::
   DestinationId ->
   Destination ->
@@ -1963,7 +1963,7 @@ updateDestination (DestinationId did) destination =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-destination>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-destination>.
 deleteDestination ::
   DestinationId ->
   BHRequest StatusDependant DeleteDestinationResponse
@@ -1990,7 +1990,7 @@ deleteDestination (DestinationId did) =
 -- denial) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-alerts>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-alerts>.
 getAlertsWith ::
   GetAlertsOptions ->
   BHRequest StatusDependant GetAlertsResponse
@@ -2024,7 +2024,7 @@ getAlerts =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#acknowledge-alert>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#acknowledge-alert>.
 acknowledgeAlert ::
   MonitorId ->
   [Text] ->
@@ -2053,7 +2053,7 @@ acknowledgeAlert (MonitorId mid) alertIds =
 -- rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#monitor-stats>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#monitor-stats>.
 getMonitorStats ::
   Maybe Text ->
   Maybe Text ->
@@ -2083,7 +2083,7 @@ getMonitorStats mNodeId mMetric =
 -- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-account>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-email-account>.
 createEmailAccount ::
   EmailAccount ->
   BHRequest StatusDependant EmailAccountResponse
@@ -2229,7 +2229,7 @@ deleteEmailGroup (EmailGroupId gid) =
 -- returns a single-object response, this will need to be retyped.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destination>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destination>.
 getDestination ::
   DestinationId ->
   BHRequest StatusDependant GetDestinationsResponse
@@ -2253,7 +2253,7 @@ getDestination (DestinationId did) =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-email-account>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-account>.
 searchEmailAccounts ::
   Maybe EmailAccountSearchQuery ->
   BHRequest StatusDependant (ParsedEsResponse SearchEmailAccountsResponse)
@@ -2269,7 +2269,7 @@ searchEmailAccounts mQuery =
 -- 'searchEmailAccounts'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-email-group>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-group>.
 searchEmailGroups ::
   Maybe EmailGroupSearchQuery ->
   BHRequest StatusDependant (ParsedEsResponse SearchEmailGroupsResponse)
@@ -2295,7 +2295,7 @@ searchEmailGroups mQuery =
 -- denial) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-the-findings-index>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-the-findings-index>.
 searchFindings ::
   Maybe FindingsSearchOptions ->
   BHRequest StatusDependant (ParsedEsResponse SearchFindingsResponse)
@@ -2318,7 +2318,7 @@ searchFindings mOpts =
 -- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-comment>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-comment>.
 createComment ::
   Text ->
   CreateCommentRequest ->
@@ -2338,7 +2338,7 @@ createComment alertId req =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#update-comment>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-comment>.
 updateComment ::
   CommentId ->
   UpdateCommentRequest ->
@@ -2361,7 +2361,7 @@ updateComment (CommentId cid) req =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-comment>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-comment>.
 searchComments ::
   Maybe CommentSearchQuery ->
   BHRequest StatusDependant (ParsedEsResponse SearchCommentsResponse)
@@ -2380,7 +2380,7 @@ searchComments mQuery =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#delete-comment>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-comment>.
 deleteComment ::
   CommentId ->
   BHRequest StatusDependant DeleteCommentResponse
@@ -2406,7 +2406,7 @@ deleteComment (CommentId cid) =
 -- case) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#create-anomaly-detector>.
 createDetector ::
   Detector ->
   BHRequest StatusDependant (ParsedEsResponse CreateDetectorResponse)
@@ -2427,7 +2427,7 @@ createDetector detector =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#get-detector>.
 getDetector ::
   DetectorId ->
   GetDetectorParams ->
@@ -2469,7 +2469,7 @@ getDetectorParamsPairs params =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#preview-detector>.
 previewDetector ::
   DetectorId ->
   PreviewRequest ->
@@ -2502,7 +2502,7 @@ previewDetector detectorId req =
 -- 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#preview-detector>.
 previewDetectorInline ::
   PreviewRequest ->
   BHRequest StatusDependant (ParsedEsResponse PreviewResponse)
@@ -2527,7 +2527,7 @@ previewDetectorInline req =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#start-detector-job>.
 startDetector ::
   DetectorId ->
   Maybe StartDetectorJobRequest ->
@@ -2551,7 +2551,7 @@ startDetector detectorId mReq =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#stop-detector-job>.
 stopDetector ::
   DetectorId ->
   Bool ->
@@ -2578,7 +2578,7 @@ stopDetector detectorId historical =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#update-detector>.
 updateDetector ::
   DetectorId ->
   Detector ->
@@ -2600,7 +2600,7 @@ updateDetector detectorId detector = updateDetectorWith detectorId detector Noth
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#update-detector>.
 updateDetectorWith ::
   DetectorId ->
   Detector ->
@@ -2635,7 +2635,7 @@ updateDetectorWith detectorId detector mOcc =
 -- decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#delete-detector>.
 deleteDetector ::
   DetectorId ->
   BHRequest StatusDependant (ParsedEsResponse DeleteDetectorResponse)
@@ -2660,7 +2660,7 @@ deleteDetector detectorId =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#validate-detector>.
 validateDetector ::
   ValidateDetectorMode ->
   Detector ->
@@ -2691,7 +2691,7 @@ validateDetector mode detector =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#search-detector>.
 searchDetectors ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse SearchDetectorsResponse)
@@ -2725,7 +2725,7 @@ searchDetectors mQuery =
 -- plugin not installed) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#profile-detector>.
 profileDetector ::
   DetectorId ->
   [Text] ->
@@ -2764,7 +2764,7 @@ profileDetector detectorId types allFlag mEntities =
 -- node id) decodes as an 'EsError' rather than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#get-stats>.
 getDetectorStats ::
   Maybe Text ->
   Maybe Text ->
@@ -2798,7 +2798,7 @@ getDetectorStats mNodeId mStat =
 -- than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-results>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#search-results>.
 searchDetectorResults ::
   Maybe Text ->
   Maybe Bool ->
@@ -2849,7 +2849,7 @@ searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
 -- throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-results>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#delete-results>.
 deleteDetectorResults ::
   Value ->
   BHRequest StatusDependant (ParsedEsResponse DeleteDetectorResultsResponse)
@@ -2873,7 +2873,7 @@ deleteDetectorResults query =
 -- than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-task>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#search-task>.
 searchDetectorTasks ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse SearchDetectorTasksResponse)
@@ -2898,7 +2898,7 @@ searchDetectorTasks mQuery =
 -- than throwing.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/ad/api/#get-top-anomaly-results>.
 topAnomalies ::
   DetectorId ->
   Bool ->

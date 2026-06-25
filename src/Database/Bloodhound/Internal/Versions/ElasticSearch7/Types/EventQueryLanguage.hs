@@ -108,7 +108,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Search
 -- query parameter takes precedence server-side.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 data EQLRequest = EQLRequest
   { eqlQuery :: Text,
     eqlWaitForCompletionTimeout :: Maybe Text,
@@ -242,7 +242,7 @@ eqlCaseSensitiveLens =
 -- call, which is what 'eqlSearch' (the simple form) produces.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 data EQLSearchOptions = EQLSearchOptions
   { esoAllowNoIndices :: Maybe Bool,
     esoAllowPartialSearchResults :: Maybe Bool,

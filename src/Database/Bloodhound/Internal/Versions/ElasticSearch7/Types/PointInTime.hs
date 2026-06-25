@@ -15,7 +15,7 @@
 -- (see "Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime").
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime where
 
 import Database.Bloodhound.Internal.Utils.Imports

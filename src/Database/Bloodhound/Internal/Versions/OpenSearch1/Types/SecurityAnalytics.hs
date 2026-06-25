@@ -80,7 +80,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
 -- $schema
 --
 -- The Security Analytics plugin (see
--- <https://docs.opensearch.org/latest/security-analytics/api-tools/>)
+-- <https://docs.opensearch.org/1.3/security-analytics/api-tools/>)
 -- runs scheduled detectors over log indexes, evaluates them against
 -- Sigma rules (pre-packaged and custom), and dispatches alert
 -- notifications when trigger conditions fire. This module covers the

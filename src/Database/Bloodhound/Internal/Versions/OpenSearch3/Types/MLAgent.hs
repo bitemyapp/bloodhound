@@ -30,7 +30,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- $schema
 --
 -- The ML Commons agent APIs (see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>)
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/register-agent/>)
 -- cover agentic orchestration on top of deployed models: an agent binds a
 -- large-language model (or a routed population of sub-agents and tools)
 -- behind a registered @agent_id@ that the Conversational / Agentic APIs
@@ -60,7 +60,7 @@ newtype AgentId = AgentId {unAgentId :: Text}
 
 -- | The agent kind, as required by the @type@ field of
 -- 'RegisterAgentRequest'. The spec-documented values
--- (<https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>)
+-- (<https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/register-agent/>)
 -- are 'AgentTypeFlow', 'AgentTypeConversational',
 -- 'AgentTypeConversationalFlow' and 'AgentTypePlanExecuteAndReflect'.
 -- 'AgentTypeRouter', 'AgentTypeCoordinator', 'AgentTypeTemplate' and
@@ -291,7 +291,7 @@ instance ToJSON RegisterAgentResponse where
 -- 'agentInfoOther' to @Object mempty@ (or @object []@) to opt into
 -- this merge behaviour; a non-'Object' value short-circuits the merge
 -- and falls back to 'omitNulls' over the typed fields alone.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/get-agent/>.
 data AgentInfo = AgentInfo
   { agentInfoName :: Maybe Text,
     agentInfoType :: Maybe AgentType,

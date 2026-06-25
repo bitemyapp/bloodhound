@@ -11,7 +11,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- $schema
 --
 -- The @GET /_plugins/_sql/stats@ endpoint (SQL plugin, see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>)
+-- <https://docs.opensearch.org/1.3/sql-and-ppl/sql-and-ppl-api/index/>)
 -- returns a JSON object whose keys are metric names (@request_total@,
 -- @request_count@, @default_cursor_request_total@,
 -- @default_cursor_request_count@, @failed_request_count_syserr@,

@@ -47,7 +47,7 @@ import Prelude hiding (filter, head)
 -- parameterized variant (routing, preference, expand_wildcards).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTime ::
   IndexName ->
   KeepAlive ->
@@ -69,7 +69,7 @@ openPointInTime indexName keepAlive =
 -- @index_filter@ body, use 'openPointInTimeWithBody'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTimeWith ::
   IndexName ->
   KeepAlive ->
@@ -93,7 +93,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- 'defaultOpenPointInTimeBody' to send an empty (@{}@) body.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTimeWithBody ::
   IndexName ->
   KeepAlive ->
@@ -111,7 +111,7 @@ openPointInTimeWithBody indexName keepAlive body opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 closePointInTime ::
   ClosePointInTime ->
   BHRequest StatusDependant (ParsedEsResponse ClosePointInTimeResponse)
@@ -127,7 +127,7 @@ closePointInTime q = do
 -- ES9 client does /not/ re-export it.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 listAllPITs ::
   BHRequest StatusDependant [PITInfo]
 listAllPITs =
@@ -153,7 +153,7 @@ listAllPITs =
 -- 'DataStreamInfo' (a type alias for 'DataStream').
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#get-data-streams>.
 getDataStreams ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant [DataStreamInfo]
@@ -181,7 +181,7 @@ getDataStreams mDataStreamNames =
 -- @total_store_size@) and a per-stream breakdown in @data_streams@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#get-data-stream-stats>.
 getDataStreamStats ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant DataStreamStats
@@ -206,7 +206,7 @@ getDataStreamStats mDataStreamNames =
 -- re-exported by the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#create-data-stream>.
 createDataStream ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged
@@ -223,7 +223,7 @@ createDataStream (DataStreamName dsName) =
 -- Requires Elasticsearch >= 7.9.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html>.
 dataStreamExists ::
   DataStreamName ->
   BHRequest StatusDependant Bool
@@ -240,7 +240,7 @@ dataStreamExists (DataStreamName dsName) =
 -- re-exported by the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#delete-data-stream>.
 deleteDataStream ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged
@@ -262,7 +262,7 @@ deleteDataStream (DataStreamName dsName) =
 -- re-exported by the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#migrate-to-data-stream>.
 migrateToDataStream ::
   IndexAliasName ->
   BHRequest StatusDependant Acknowledged
@@ -283,7 +283,7 @@ migrateToDataStream aliasName =
 -- re-exported by the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#promote-data-stream>.
 promoteDataStream ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged
@@ -306,7 +306,7 @@ promoteDataStream (DataStreamName dsName) =
 -- re-exported by the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#modify-data-stream>.
 modifyDataStream ::
   ModifyDataStreamRequest ->
   BHRequest StatusDependant Acknowledged
@@ -339,7 +339,7 @@ modifyDataStream req =
 -- 'eqlSearchWith'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 eqlSearch ::
   (FromJSON a) =>
   IndexName ->
@@ -359,7 +359,7 @@ eqlSearch indexName = eqlSearchWith indexName defaultEQLSearchOptions
 -- @eqlSearchWith \@MyEvent ...@).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a) =>
   IndexName ->
@@ -478,7 +478,7 @@ deleteEQLSearch (EQLSearchId i) =
 -- @search_after@, use 'getTermsEnumWith'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html>.
 getTermsEnum ::
   Maybe [IndexName] ->
   FieldName ->

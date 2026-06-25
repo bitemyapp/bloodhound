@@ -142,7 +142,7 @@ import Numeric.Natural (Natural)
 -- $schema
 --
 -- The Alerting plugin (see
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/>)
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/>)
 -- runs scheduled monitors over cluster data and dispatches actions
 -- (notifications) to destinations when trigger conditions fire. This
 -- module covers the monitor lifecycle endpoints
@@ -238,7 +238,7 @@ data MonitorType
 
 -- | Wire string for a 'MonitorType'. Values are the lower-snake forms
 -- documented at
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/>.
 monitorTypeText :: MonitorType -> Text
 monitorTypeText = \case
   MonitorTypeQueryLevel -> "query_level_monitor"
@@ -691,7 +691,7 @@ instance ToJSON DeleteMonitorResponse where
 -- by id via the @destination_id@ field on each 'Action'. The
 -- @GET /_plugins/_alerting/destinations@ endpoint lists configured
 -- destinations; the OpenSearch docs
--- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-destinations>)
+-- (<https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-destinations>)
 -- document the wire shape.
 --
 -- The destination record follows the same pragmatic pattern used by
@@ -1263,7 +1263,7 @@ instance ToJSON DeleteDestinationResponse where
 -- the stable shell fields are typed and the variable sub-objects are
 -- kept as opaque aeson 'Value's (captured together in 'alertOther') so
 -- any alert round-trips losslessly. The OpenSearch docs
--- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#get-alerts>)
+-- (<https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-alerts>)
 -- document the wire shape.
 
 -- | Sort direction for @GET /_plugins/_alerting/monitors/alerts@. The
@@ -1490,7 +1490,7 @@ instance ToJSON GetAlertsResponse where
 -- monitor in the path) and flips each to the @ACKNOWLEDGED@ state. Alerts
 -- already in an @ERROR@, @COMPLETED@, or @ACKNOWLEDGED@ state are not
 -- transitioned and are echoed back in the @failed@ array. See
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#acknowledge-alert>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#acknowledge-alert>.
 
 -- | Request body for 'acknowledgeAlert'. @alerts@ is the list of alert
 -- ids to acknowledge. 'defaultAcknowledgeAlertRequest' renders to the
@@ -1550,7 +1550,7 @@ instance ToJSON AcknowledgeAlertResponse where
 -- 'ExecuteMonitorResponse', the stable shell is typed and the variable
 -- @nodes@ map (plus any forward-compat key) is kept as an opaque aeson
 -- 'Value' in 'monitorStatsOther'. See
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#monitor-stats>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#monitor-stats>.
 
 -- | The @_nodes@ sub-object of 'MonitorStats'
 -- (@{total, successful, failed}@). Modelled locally (rather than reusing
@@ -1638,7 +1638,7 @@ instance ToJSON MonitorStats where
 -- returns the standard Elasticsearch delete-document response (bare, no
 -- @acknowledged@ key, with a @_shards@ report), modelled distinctly as
 -- 'DeleteEmailAccountResponse'. See
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-account>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-email-account>.
 
 -- | The server-assigned identifier of an alerting email account. Wraps
 -- 'Text' so it round-trips as a bare JSON string but stays distinct from
@@ -1774,7 +1774,7 @@ instance ToJSON DeleteEmailAccountResponse where
 -- (@{_id,_version,_seq_no,_primary_term, email_group:{...}}@); the delete
 -- endpoint returns the standard Elasticsearch delete-document response,
 -- modelled as 'DeleteEmailGroupResponse'. See
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-email-group>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-email-group>.
 
 -- | The server-assigned identifier of an alerting email group. Wraps
 -- 'Text' so it round-trips as a bare JSON string but stays distinct from
@@ -2162,7 +2162,7 @@ instance ToJSON SearchEmailGroupsResponse where
 -- findings search is a GET with query-string parameters only. The
 -- response carries a @total_findings@ count and a list of finding
 -- objects. The OpenSearch docs
--- (<https://docs.opensearch.org/latest/observing-your-data/alerting/api/#search-the-findings-index>)
+-- (<https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#search-the-findings-index>)
 -- document the query parameters but do not show a full finding response
 -- example, so the findings list is kept as an opaque aeson 'Value' to
 -- avoid guessing at an under-documented schema.
@@ -2243,7 +2243,7 @@ instance ToJSON SearchFindingsResponse where
 -- an @entity_id@ (the alert id), @entity_type@ (documented as @"alert"@),
 -- the @content@ text, timestamps (@created_time@,
 -- @last_updated_time@), and the @user@ who created it. See
--- <https://docs.opensearch.org/latest/observing-your-data/alerting/api/#create-comment>.
+-- <https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-comment>.
 
 -- | The server-assigned identifier of a comment. Wraps 'Text' so it
 -- round-trips as a bare JSON string but stays distinct from the other

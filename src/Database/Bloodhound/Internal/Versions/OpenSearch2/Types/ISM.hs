@@ -32,7 +32,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
 -- request shape cannot accidentally carry server-only fields and the
 -- response shape can still round-trip the full server payload.
 --
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/>
 
 -- | The shared user-supplied policy body, used by both 'ISMPolicyRequest' and
 -- 'ISMPolicyResponse'. Carries only the fields the client supplies:
@@ -87,7 +87,7 @@ instance ToJSON ISMPolicyBody where
 -- @{"policy": {…body…}}@. The wrapper is invisible at the type level: callers
 -- build an 'ISMPolicyBody', wrap it in 'ISMPolicyRequest', and the
 -- 'ToJSON' instance handles the wire-level wrapping.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#create-policy>
 newtype ISMPolicyRequest = ISMPolicyRequest {unISMPolicyRequest :: ISMPolicyBody}
   deriving stock (Eq, Show)
 
@@ -149,7 +149,7 @@ instance ToJSON ISMPolicyResponse where
 -- | 'PolicyId' identifies an ISM policy in the
 -- @\/_plugins\/_ism\/policies\/{id}@ URL path. Wraps 'Text' so it round-trips
 -- through JSON as a bare string but is distinct at the Haskell type level.
--- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/>
+-- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/api/>
 newtype PolicyId = PolicyId {unPolicyId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
@@ -212,7 +212,7 @@ instance ToJSON PutISMPolicyResponse where
 -- from @name@ to the next state when any of @transitions@ matches; on entry it
 -- runs every @actions@ entry. Both lists default to empty so a minimal
 -- @{\"name\": \"hot\"}@ state decodes cleanly.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#states>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#states>
 data ISMState = ISMState
   { ismStateName :: Text,
     ismStateActions :: [ISMActionEntry],
@@ -238,7 +238,7 @@ instance ToJSON ISMState where
 -- | A state transition. @stateName@ names the destination state; @conditions@
 -- is the optional guard. When @conditions@ is 'Nothing' the transition is
 -- unconditional.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#transitions>
 data ISMTransition = ISMTransition
   { ismTransitionStateName :: Text,
     ismTransitionConditions :: Maybe ISMCondition
@@ -260,7 +260,7 @@ instance ToJSON ISMTransition where
 
 -- | The guard on a transition. OpenSearch accepts any subset of these
 -- thresholds; all are 'Maybe' so callers can express just the ones they need.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#transitions>
 data ISMCondition = ISMCondition
   { ismConditionMinSize :: Maybe Text,
     ismConditionMinDocCount :: Maybe Int,
@@ -294,7 +294,7 @@ instance ToJSON ISMCondition where
 
 -- | Inner payload of a cron transition condition: the cron expression and an
 -- optional timezone. See 'ISMCron' for the outer wrapper OpenSearch expects.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#transitions>
 data ISMCronCondition = ISMCronCondition
   { ismCronConditionExpression :: Text,
     ismCronConditionTimezone :: Maybe Text
@@ -319,7 +319,7 @@ instance ToJSON ISMCronCondition where
 -- key: @{\"cron\":{\"cron\":{\"expression\":...,\"timezone\":...}}}@. The
 -- outer 'ISMCron' models the middle layer so 'ISMCondition''s parser can
 -- decode the documented shape directly.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#transitions>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#transitions>
 newtype ISMCron = ISMCron {ismCronInner :: ISMCronCondition}
   deriving stock (Eq, Show)
 
@@ -335,7 +335,7 @@ instance ToJSON ISMCron where
 -- | The auto-apply template that attaches this policy to newly-created indices
 -- whose name matches one of @indexPatterns@. @priority@ breaks ties when
 -- multiple templates match.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#ism-template>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#ism-template>
 data ISMTemplate = ISMTemplate
   { ismTemplateIndexPatterns :: [Text],
     ismTemplatePriority :: Maybe Scientific
@@ -356,7 +356,7 @@ instance ToJSON ISMTemplate where
       ]
 
 -- | The destination of an 'ISMErrorNotification'. OpenSearch's Policies doc
--- (https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification)
+-- (https://docs.opensearch.org/2.18/im-plugin/ism/policies/#error-notification)
 -- lists three destination kinds: @chime@, @custom_webhook@ and @slack@.
 -- Unknown destination types fall through to 'ISMErrorNotificationDestinationCustom'.
 data ISMErrorNotificationDestination
@@ -401,7 +401,7 @@ instance ToJSON ISMErrorNotificationDestination where
 -- (typically @"mustache"@) on responses; we carry it as 'Maybe' so a GET → PUT
 -- round-trip is lossless (mirrors the Alerting plugin's @MessageTemplate@). See
 -- the @message_template@ parameter at
--- <https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification>.
+-- <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#error-notification>.
 data ISMMessageTemplate = ISMMessageTemplate
   { ismMessageTemplateSource :: Text,
     ismMessageTemplateLang :: Maybe Text
@@ -426,7 +426,7 @@ instance ToJSON ISMMessageTemplate where
 -- plugin @channel@. Per the policies doc, exactly one of 'destination' /
 -- 'channel' must be present (they are mutually exclusive); the parser enforces
 -- that invariant.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#error-notification>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#error-notification>
 data ISMErrorNotification = ISMErrorNotification
   { ismErrorNotificationDestination :: Maybe ISMErrorNotificationDestination,
     ismErrorNotificationChannelId :: Maybe Text,
@@ -465,7 +465,7 @@ instance ToJSON ISMErrorNotification where
 -- | User-supplied variable substitutions, used inside Mustache templates
 -- (@{{{ctx.user_vars.<name>}}}@). OS allows arbitrary JSON here; we expose the
 -- common @Map Text Text@ shape and lose anything more exotic.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#user-variables>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#user-variables>
 newtype ISMUserVariables = ISMUserVariables {unISMUserVariables :: Map.Map Text Text}
   deriving stock (Eq, Show)
   deriving newtype (FromJSON, ToJSON)
@@ -590,7 +590,7 @@ instance ToJSON ISMAction where
 --
 -- Beyond the action-specific config, OS accepts two orthogonal parameters
 -- on every action entry: @timeout@ and @retry@
--- (<https://docs.opensearch.org/latest/im-plugin/ism/policies/#actions>).
+-- (<https://docs.opensearch.org/2.18/im-plugin/ism/policies/#actions>).
 -- These sit alongside the action key as siblings in the same JSON object,
 -- e.g.:
 --
@@ -643,7 +643,7 @@ instance ToJSON ISMRetryBackoff where
 
 -- | Per-action retry configuration. Every field is optional; OS fills in
 -- sensible defaults when omitted.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#retry>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#retry>
 data ISMRetryConfig = ISMRetryConfig
   { ismRetryConfigCount :: Maybe Int,
     ismRetryConfigBackoff :: Maybe ISMRetryBackoff,
@@ -727,7 +727,7 @@ ismActionEntryRetryLens = lens ismActionEntryRetry (\x y -> x {ismActionEntryRet
 -- | Config for 'ISMActionRollover'. OS requires at least one threshold; we keep
 -- all four 'Maybe' so callers can express any subset. Sizes/ages carry units
 -- (e.g. @"1gb"@, @"1d"@) so they are 'Text', not numbers.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#rollover>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#rollover>
 data ISMRolloverConfig = ISMRolloverConfig
   { ismRolloverConfigMinSize :: Maybe Text,
     ismRolloverConfigMinDocCount :: Maybe Int,
@@ -765,7 +765,7 @@ instance ToJSON ISMRolloverConfig where
 -- @1h@, only meaningful when @wait_for_completion@ is @false@) is a duration
 -- string (e.g. @"1h"@), hence 'Text'. All three are 'Maybe' so minimal
 -- payloads round-trip byte-stable.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#force_merge>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#force_merge>
 data ISMForceMergeConfig = ISMForceMergeConfig
   { ismForceMergeConfigMaxNumSegments :: Maybe Int,
     ismForceMergeConfigWaitForCompletion :: Maybe Bool,
@@ -793,7 +793,7 @@ instance ToJSON ISMForceMergeConfig where
 -- gates whether the policy blocks until the reallocation completes
 -- (<https://github.com/opensearch-project/index-management/blob/main/src/main/kotlin/org/opensearch/indexmanagement/indexstatemanagement/action/AllocationAction.kt AllocationAction>:
 -- @val waitFor: Boolean = false@).
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#allocation>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#allocation>
 data ISMAllocationConfig = ISMAllocationConfig
   { ismAllocationConfigRequire :: Maybe (Map.Map Text Text),
     ismAllocationConfigInclude :: Maybe (Map.Map Text Text),
@@ -824,7 +824,7 @@ instance ToJSON ISMAllocationConfig where
 -- than 'Maybe'. A caller who builds 'ISMActionReplicaCount' 'Nothing' encodes
 -- as @{"replica_count":{}}@ which the server will reject — that path is
 -- intended only for round-tripping malformed payloads.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#replica-count>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#replica-count>
 data ISMReplicaCountConfig = ISMReplicaCountConfig
   { ismReplicaCountConfigNumberOfReplicas :: Int
   }
@@ -843,7 +843,7 @@ instance ToJSON ISMReplicaCountConfig where
 -- @add@ and @remove@; both carry at least the alias name. @add@ additionally
 -- accepts @index@ (which index to attach) and @is_write_index@. This is the
 -- minimal typed surface covering the documented example
--- (<https://docs.opensearch.org/latest/im-plugin/ism/policies/#alias>); any
+-- (<https://docs.opensearch.org/2.18/im-plugin/ism/policies/#alias>); any
 -- more exotic sub-action can still be carried losslessly via
 -- 'ISMActionCustom' on the outer 'ISMAction'.
 data ISMAliasAction
@@ -900,7 +900,7 @@ instance ToJSON ISMAliasAction where
 
 -- | Config for 'ISMActionAlias'. Wraps the @actions@ array of @add@ \/ @remove@
 -- sub-actions (see 'ISMAliasAction').
--- See <https://docs.opensearch.org/latest/im-plugin/ism/policies/#alias>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/policies/#alias>
 newtype ISMAliasConfig = ISMAliasConfig
   { ismAliasConfigActions :: [ISMAliasAction]
   }
@@ -918,7 +918,7 @@ instance ToJSON ISMAliasConfig where
 -- | One entry in the @failed_indices@ array of an 'ISMUpdatedIndicesResponse'.
 -- Carries the index that rejected an ISM policy operation along with the
 -- reason. @index_uuid@ is @null@ when the index does not exist.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#add-policy>
 data ISMFailedIndex = ISMFailedIndex
   { ismFailedIndexName :: Text,
     ismFailedIndexUuid :: Maybe Text,
@@ -945,7 +945,7 @@ instance ToJSON ISMFailedIndex where
 -- @POST /_plugins/_ism/add\/remove\/change_policy\/retry\/{index}@.
 -- OpenSearch reports @updated_indices@, whether any @failures@ occurred, and a
 -- @failed_indices@ list describing each index that rejected the operation.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/>
 data ISMUpdatedIndicesResponse = ISMUpdatedIndicesResponse
   { ismUpdatedIndicesResponseUpdatedIndices :: Int,
     ismUpdatedIndicesResponseFailures :: Bool,
@@ -975,7 +975,7 @@ instance ToJSON ISMUpdatedIndicesResponse where
 
 -- | Optional filter inside a 'ChangePolicyRequest'. Restricts the policy change
 -- to managed indices currently in the given @state@.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#change-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#change-policy>
 data ISMChangePolicyInclude = ISMChangePolicyInclude
   { ismChangePolicyIncludeState :: Text
   }
@@ -994,7 +994,7 @@ instance ToJSON ISMChangePolicyInclude where
 -- @policy_id@ selects the new policy; @state@ optionally names the state the
 -- managed index transitions to after the change takes effect; @include@
 -- optionally filters which currently-managed indices the change applies to.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#change-policy>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#change-policy>
 data ChangePolicyRequest = ChangePolicyRequest
   { changePolicyRequestId :: PolicyId,
     changePolicyRequestState :: Maybe Text,
@@ -1030,7 +1030,7 @@ instance ToJSON ChangePolicyRequest where
 -- The full @policy@ sub-object is carried as an opaque 'Value' until the typed
 -- ISM policy schema lands (tracked separately).
 --
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index>
 
 -- | A named ISM runtime entity (a @state@ or an @action@) with the epoch-ms
 -- instant at which it became active.
@@ -1241,7 +1241,7 @@ instance ToJSON ISMExplanationEntry where
 -- name plus an optional @total_managed_indices@ count (present when at least
 -- one queried index is managed). Unknown per-index keys are ignored; the
 -- dotted @policy_id@ settings are captured by 'ISMExplanationEntry'.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index>
 data ISMExplanation = ISMExplanation
   { ismExplanationEntries :: Map.Map Text ISMExplanationEntry,
     ismExplanationTotalManagedIndices :: Maybe Int
@@ -1278,7 +1278,7 @@ instance ToJSON ISMExplanation where
 -- The @policy@ sub-object is the full managed-policy wrapper (with
 -- @policy_id@, @schema_version@, @states@, ...) and is carried as an opaque
 -- 'Value' until the typed ISM policy schema lands (tracked separately).
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policies>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policies>
 data ISMPolicyInfo = ISMPolicyInfo
   { ismPolicyInfoId :: Text,
     ismPolicyInfoVersion :: Maybe DocVersion,
@@ -1308,7 +1308,7 @@ instance ToJSON ISMPolicyInfo where
       ]
 
 -- | Response of @GET /_plugins/_ism/policies@ (the list variant).
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policies>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policies>
 data GetISMPoliciesResponse = GetISMPoliciesResponse
   { getISMPoliciesResponsePolicies :: [ISMPolicyInfo]
   }
@@ -1362,7 +1362,7 @@ ismPoliciesQueryToPairs ISMPoliciesQuery {..} =
 --   comma-separated list so we model it as a 'NonEmpty' to encode "at
 --   least one".
 --
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index>
 data ISMExplainOptions = ISMExplainOptions
   { ismExplainOptionsShowPolicy :: Bool,
     ismExplainOptionsValidateAction :: Bool,

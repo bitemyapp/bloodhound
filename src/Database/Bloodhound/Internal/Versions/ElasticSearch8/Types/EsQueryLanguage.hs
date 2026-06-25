@@ -81,7 +81,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 -- dropped. Callers that previously set it can simply omit it.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 data ESQLRequest = ESQLRequest
   { esqlQuery :: Text,
     esqlLocale :: Maybe Text,
@@ -303,7 +303,7 @@ esqlTookLens = lens esqlTook (\x y -> x {esqlTook = y})
 -- the caller's responsibility — leave them 'Nothing' for async use.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 data AsyncESQLRequest = AsyncESQLRequest
   { asyncESQLRequestBase :: ESQLRequest,
     asyncESQLRequestWaitForCompletionTimeout :: Maybe Text,
@@ -392,7 +392,7 @@ asyncESQLIdLens = lens unAsyncESQLId (\x y -> x {unAsyncESQLId = y})
 -- requested) @profile@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 data AsyncESQLResult = AsyncESQLResult
   { asyncESQLResultId :: Maybe AsyncESQLId,
     asyncESQLResultIsRunning :: Bool,

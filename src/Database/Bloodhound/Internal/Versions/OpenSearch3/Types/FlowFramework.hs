@@ -54,7 +54,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- $schema
 --
 -- The Flow Framework plugin (see
--- <https://docs.opensearch.org/latest/automating-configurations/flow-framework/>)
+-- <https://docs.opensearch.org/3.7/automating-configurations/flow-framework/>)
 -- automates the provisioning of AI/ML workflows: a caller submits a
 -- /workflow template/ describing the resources to stand up (connectors,
 -- models, ingest pipelines, indices, ...) and the dependencies between
@@ -707,7 +707,7 @@ instance FromJSON ValidationMode where
 -- PUT-only flags (@update_fields@, @reprovision@) are exposed here
 -- for symmetry — they are no-ops on the POST path. The
 -- @use_case@ field names a built-in
--- <https://docs.opensearch.org/latest/automating-configurations/workflow-templates/ template>
+-- <https://docs.opensearch.org/3.7/automating-configurations/workflow-templates/ template>
 -- and overrides the request body when supplied.
 data CreateWorkflowOptions = CreateWorkflowOptions
   { createWorkflowOptionsProvision :: Maybe Bool,

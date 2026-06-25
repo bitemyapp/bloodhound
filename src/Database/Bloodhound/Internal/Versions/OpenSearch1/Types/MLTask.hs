@@ -21,7 +21,7 @@ import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
 -- $schema
 --
 -- The @GET /_plugins/_ml/tasks/{task_id}@ endpoint
--- (<https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>)
+-- (<https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/get-task/>)
 -- returns the current state of a single ML Commons task. Tasks are created by
 -- the asynchronous model APIs (@POST /_plugins/_ml/models/_register@,
 -- @POST /_plugins/_ml/models/{id}/_deploy@, training, ...) and survive until

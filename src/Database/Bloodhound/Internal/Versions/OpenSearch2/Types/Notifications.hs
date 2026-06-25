@@ -57,7 +57,7 @@ import Numeric.Natural (Natural)
 -- $schema
 --
 -- The Notifications plugin (see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/>)
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/>)
 -- centralizes outbound notification delivery for other OpenSearch plugins
 -- (Alerting, Index State Management, Anomaly Detection, ...). A
 -- 'NotificationConfig' binds a user-chosen name and description to a
@@ -102,7 +102,7 @@ import Numeric.Natural (Natural)
 --   library release.
 
 -- | The 9-variant @config_type@ enum documented at
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+-- <https://docs.opensearch.org/2.18/observing-your-data/notifications/api/#create-notification-config>.
 -- Serialization is lower-snake to match the wire shape exactly
 -- (@ses_account@, @smtp_account@, @email_group@, @microsoft_teams@).
 -- Unknown values parse-fail so a future plugin release adding a tenth

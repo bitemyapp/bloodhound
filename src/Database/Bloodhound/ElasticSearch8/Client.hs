@@ -103,7 +103,7 @@ import Prelude hiding (filter, head)
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
@@ -155,7 +155,7 @@ pitSearch indexName keepAlive search = do
 -- (no optional URI parameters).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 openPointInTime ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexName ->
@@ -172,7 +172,7 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests7.openPointInTi
 -- for which parameters are emitted.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexName ->
@@ -191,7 +191,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- 'Database.Bloodhound.ElasticSearch7.Requests.openPointInTimeWithBody'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 openPointInTimeWithBody ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexName ->
@@ -205,7 +205,7 @@ openPointInTimeWithBody indexName keepAlive body opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 closePointInTime ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   ClosePointInTime ->
@@ -219,7 +219,7 @@ closePointInTime q = performBHRequest $ Requests7.closePointInTime q
 -- builder is reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html#list-all-point-in-time>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html#list-all-point-in-time>.
 listAllPITs ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   m [PITInfo]
@@ -234,7 +234,7 @@ listAllPITs = performBHRequest Requests7.listAllPITs
 -- 'Search' and POSTs it to @\/{index}\/_search@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/knn-search.html>.
 knnSearch ::
   (FromJSON a) =>
   IndexName ->
@@ -252,7 +252,7 @@ knnSearch indexName knnQuery search =
 -- column descriptors and row values.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esql ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   ESQLRequest ->
@@ -265,7 +265,7 @@ esql = performBHRequest . Requests8.esql
 -- identically to 'esql'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esqlWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   ESQLRequest ->
@@ -281,7 +281,7 @@ esqlWith req = performBHRequest . Requests8.esqlWith req
 -- async fields via their lenses. Poll the returned id with 'getAsyncESQL'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 esqlAsync ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   AsyncESQLRequest ->
@@ -296,7 +296,7 @@ esqlAsync = performBHRequest . Requests8.esqlAsync
 -- 'esqlAsync'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 esqlAsyncWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   AsyncESQLRequest ->
@@ -311,7 +311,7 @@ esqlAsyncWith req = performBHRequest . Requests8.esqlAsyncWith req
 -- (e.g. @"5s"@).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 getAsyncESQL ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   AsyncESQLId ->
@@ -326,7 +326,7 @@ getAsyncESQL = (performBHRequest .) . Requests8.getAsyncESQL
 -- the behaviour of @'getAsyncESQL' id 'Nothing'@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 getAsyncESQLWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   AsyncESQLId ->
@@ -341,7 +341,7 @@ getAsyncESQLWith = (performBHRequest .) . Requests8.getAsyncESQLWith
 -- miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 deleteAsyncESQL ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   AsyncESQLId ->
@@ -368,7 +368,7 @@ stopAsyncESQL = performBHRequest . Requests8.stopAsyncESQL
 -- service (OpenAI, Cohere, ELSER, or a generic provider).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
 putInferenceEndpoint ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   TaskType ->
@@ -407,7 +407,7 @@ updateInferenceEndpoint taskType' inferenceId config =
 -- URL; the builder falls back to listing every endpoint in that case.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-inference-api.html>.
 getInferenceEndpoints ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe TaskType ->
@@ -423,7 +423,7 @@ getInferenceEndpoints mTaskType mInferenceId =
 -- miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-inference-api.html>.
 deleteInferenceEndpoint ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   TaskType ->
@@ -437,7 +437,7 @@ deleteInferenceEndpoint taskType' inferenceId =
 -- parameters; see 'Requests.deleteInferenceEndpointWith'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-inference-api.html>.
 deleteInferenceEndpointWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   TaskType ->
@@ -451,7 +451,7 @@ deleteInferenceEndpointWith taskType' inferenceId opts =
 -- @POST \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
 runInference ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   TaskType ->
@@ -501,7 +501,7 @@ streamChatCompletionInference inferenceId request =
 -- evaluates them top-down and applies the actions of the first match.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/put-query-ruleset.html>.
 putQueryRuleset ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   RulesetId ->
@@ -517,7 +517,7 @@ putQueryRuleset rulesetId ruleset =
 -- 'tryPerformBHRequest' for miss-tolerant reads.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-query-ruleset.html>.
 getQueryRuleset ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   RulesetId ->
@@ -530,7 +530,7 @@ getQueryRuleset = performBHRequest . Requests8.getQueryRuleset
 -- 'tryPerformBHRequest' for miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-query-ruleset.html>.
 deleteQueryRuleset ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   RulesetId ->
@@ -546,7 +546,7 @@ deleteQueryRuleset = performBHRequest . Requests8.deleteQueryRuleset
 -- without issuing a real search.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/test-query-ruleset.html>.
 testQueryRuleset ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   RulesetId ->
@@ -563,7 +563,7 @@ testQueryRuleset rulesetId body =
 -- or @"updated"@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 putSearchApplication ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   SearchApplicationName ->
@@ -598,7 +598,7 @@ putSearchApplicationWith appName opts app =
 -- 'tryPerformBHRequest' for miss-tolerant reads.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 getSearchApplication ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   SearchApplicationName ->
@@ -611,7 +611,7 @@ getSearchApplication = performBHRequest . Requests8.getSearchApplication
 -- wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 deleteSearchApplication ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   SearchApplicationName ->
@@ -627,7 +627,7 @@ deleteSearchApplication = performBHRequest . Requests8.deleteSearchApplication
 -- parameterized by the document-source type @a@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 searchApplication ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
   SearchApplicationName ->
@@ -644,7 +644,7 @@ searchApplication appName mParams =
 -- delegates to the ES7 implementation.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
 eqlSearch ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexName ->
@@ -658,7 +658,7 @@ eqlSearch indexName req = performBHRequest $ Requests8.eqlSearch indexName req
 -- available URI parameters.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexName ->
@@ -711,7 +711,7 @@ getEQLStatus = performBHRequest . Requests8.getEQLStatus
 --   only the named data streams.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#get-data-streams>.
 getDataStreams ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
@@ -728,7 +728,7 @@ getDataStreams = performBHRequest . Requests7.getDataStreams
 --   returns statistics for only the named data streams.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#get-data-stream-stats>.
 getDataStreamStats ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
@@ -742,7 +742,7 @@ getDataStreamStats = performBHRequest . Requests7.getDataStreamStats
 -- verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#create-data-stream>.
 createDataStream ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -756,7 +756,7 @@ createDataStream = performBHRequest . Requests7.createDataStream
 -- ES7, so the ES7 request builder is reused verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html>.
 dataStreamExists ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -769,7 +769,7 @@ dataStreamExists = performBHRequest . Requests7.dataStreamExists
 -- verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#delete-data-stream>.
 deleteDataStream ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -784,7 +784,7 @@ deleteDataStream = performBHRequest . Requests7.deleteDataStream
 -- verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#migrate-to-data-stream>.
 migrateToDataStream ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   IndexAliasName ->
@@ -797,7 +797,7 @@ migrateToDataStream = performBHRequest . Requests7.migrateToDataStream
 -- identical to ES7, so the ES7 request builder is reused verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#promote-data-stream>.
 promoteDataStream ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -810,7 +810,7 @@ promoteDataStream = performBHRequest . Requests7.promoteDataStream
 -- client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -824,7 +824,7 @@ putDataStreamLifecycle = (performBHRequest .) . Requests8.putDataStreamLifecycle
 -- the ES8 module and is re-exported by the ES9 client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   PutDataStreamsLifecycleRequest ->
@@ -844,7 +844,7 @@ putDataStreamsLifecycle = performBHRequest . Requests8.putDataStreamsLifecycle
 -- @lifecycle@ field decoded as 'Nothing'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
@@ -857,7 +857,7 @@ getDataStreamLifecycle = performBHRequest . Requests8.getDataStreamLifecycle
 -- re-exported by the ES9 client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -871,7 +871,7 @@ deleteDataStreamLifecycle = performBHRequest . Requests8.deleteDataStreamLifecyc
 -- reused verbatim.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-apis.html#modify-data-stream>.
 modifyDataStream ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   ModifyDataStreamRequest ->
@@ -945,7 +945,7 @@ deleteEQLSearch = performBHRequest . Requests8.deleteEQLSearch
 -- is reused via the ES8 requests module.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-terms-enum.html>.
 getTermsEnum ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [IndexName] ->
@@ -960,7 +960,7 @@ getTermsEnum mIndices field mString =
 -- parameters) and a full 'TermsEnumRequest' body.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-terms-enum.html>.
 getTermsEnumWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [IndexName] ->

@@ -204,7 +204,7 @@ import Prelude hiding (filter, head)
 -- PIT will expire on its own once the @keep_alive@ elapses.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/>.
 pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
@@ -256,7 +256,7 @@ pitSearch indexName keepAlive search = do
 -- (no optional URI parameters).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/>.
 openPointInTime ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -271,7 +271,7 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTim
 -- for which parameters are emitted.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#create-a-pit>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -284,7 +284,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/>.
 closePointInTime ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ClosePointInTime ->
@@ -299,7 +299,7 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- 'OpenPointInTimeResponse').
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#list-all-pits>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#list-all-pits>.
 listAllPITs ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m [PITInfo]
@@ -313,7 +313,7 @@ listAllPITs = performBHRequest Requests.listAllPITs
 -- not fully remote (cross-cluster) ones.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/#delete-pits>.
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#delete-pits>.
 deleteAllPITs ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m (ParsedEsResponse ClosePointInTimeResponse)
@@ -324,7 +324,7 @@ deleteAllPITs = performBHRequest Requests.deleteAllPITs
 -- neural behaviour comes from a @neural@ clause in the 'Search' body.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/ai-search/index/>.
+-- <https://docs.opensearch.org/3.7/vector-search/ai-search/index/>.
 neuralSearchByIndices ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   [IndexName] ->
@@ -398,7 +398,7 @@ getNeuralStatsWith mNodeId mStatName opts =
 -- details.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/neural/#warm-up-sparse-indexes>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes>.
 warmupNeuralIndices ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -427,7 +427,7 @@ warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 -- details.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/neural/#clear-cache>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache>.
 clearNeuralCaches ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -450,7 +450,7 @@ clearNeuralCache indexName = clearNeuralCaches [indexName]
 -- 'knnStatsEntries'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#stats>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#stats>.
 getKnnStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe KnnNodeId ->
@@ -469,7 +469,7 @@ getKnnStats mNodeId mStatName = performBHRequest $ Requests.getKnnStats mNodeId 
 -- scheduled; poll 'getKnnStats' to observe progress.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#warmup-operation>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation>.
 warmupKnnIndices ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -497,7 +497,7 @@ warmupKnnIndex indexName = warmupKnnIndices [indexName]
 -- in 'getKnnStats'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#k-nn-clear-cache>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#k-nn-clear-cache>.
 clearKnnCaches ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   [IndexName] ->
@@ -520,7 +520,7 @@ clearKnnCache indexName = clearKnnCaches [indexName]
 -- excluded it via @?filter_path@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#get-a-model>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#get-a-model>.
 getKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -539,7 +539,7 @@ getKnnModel modelId = performBHRequest $ Requests.getKnnModel modelId
 -- Equivalent to 'trainKnnModelWith' with @Nothing@ (no node preference).
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model>.
 trainKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -555,7 +555,7 @@ trainKnnModel = trainKnnModelWith Nothing
 -- otherwise OpenSearch rejects the request.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model>.
 trainKnnModelWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe KnnNodeId ->
@@ -575,7 +575,7 @@ trainKnnModelWith mNodeId modelId req =
 -- 'deleteModel' precedent.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#delete-a-model>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#delete-a-model>.
 deleteKnnModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -594,7 +594,7 @@ deleteKnnModel modelId = performBHRequest $ Requests.deleteKnnModel modelId
 -- request-level details.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/vector-search/api/knn/#search-for-a-model>.
+-- <https://docs.opensearch.org/3.7/vector-search/api/knn/#search-for-a-model>.
 searchKnnModels ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Search ->
@@ -608,7 +608,7 @@ searchKnnModels search = performBHRequest $ Requests.searchKnnModels search
 -- unlike 'getNeuralStats').
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>.
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/stats/>.
 getMLStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe MLNodeId ->
@@ -621,7 +621,7 @@ getMLStats mNodeId mStatName = performBHRequest $ Requests.getMLStats mNodeId mS
 -- 'ModelInfo'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-model/>.
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-model/>.
 getModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -631,7 +631,7 @@ getModel modelId = performBHRequest $ Requests.getModel modelId
 -- | 'registerModel' registers a model. Registration is asynchronous; poll
 -- the returned @task_id@ via the Get ML Task API. Equivalent to
 -- 'registerModelWith' with @deploy = False@.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/>
 registerModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   RegisterModelRequest ->
@@ -640,7 +640,7 @@ registerModel = performBHRequest . Requests.registerModel
 
 -- | 'registerModelWith' registers a model with an optional @?deploy=true@
 -- query flag that chains a deploy after successful registration.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/register-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/>
 registerModelWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Bool ->
@@ -652,7 +652,7 @@ registerModelWith deploy req = performBHRequest $ Requests.registerModelWith dep
 -- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
 -- 'DeployModelRequest' to restrict to a node list. Deployment is
 -- asynchronous; poll the returned @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/deploy-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/deploy-model/>
 deployModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -664,7 +664,7 @@ deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
 -- (the inverse of 'deployModel'). Unlike deploy, undeploy is
 -- synchronous: the response is a node-keyed stats map
 -- ('UndeployModelResponse'), not a task ack.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/undeploy-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/undeploy-model/>
 undeployModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -677,7 +677,7 @@ undeployModel modelId = performBHRequest $ Requests.undeployModel modelId
 -- supplied fields are written. The response is the standard
 -- document-update envelope ('IndexedDocument' with
 -- @result = "updated"@).
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/update-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/update-model/>
 updateModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -690,7 +690,7 @@ updateModel modelId req = performBHRequest $ Requests.updateModel modelId req
 -- empty-body @{}@ POST that returns the first page of all models;
 -- pass @'Just' query@ to filter, paginate, or sort using the
 -- standard OpenSearch query DSL carried opaquely as a 'Value'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/>
 searchModels ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Value ->
@@ -704,7 +704,7 @@ searchModels = performBHRequest . Requests.searchModels
 -- 'searchModels' uses. Kept as a separate function rather than aliased
 -- to 'searchModels' so callers and telemetry can distinguish the two
 -- call sites.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/search-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/>
 listModels ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Value ->
@@ -717,7 +717,7 @@ listModels = performBHRequest . Requests.listModels
 -- not an 'Acknowledged' ack — identical to 'deleteISMPolicy'. A
 -- deployed model must be undeployed before it can be deleted, otherwise
 -- the server returns an error which surfaces as an 'EsError'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/delete-model/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/delete-model/>
 deleteModel ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ModelId ->
@@ -729,7 +729,7 @@ deleteModel modelId = performBHRequest $ Requests.deleteModel modelId
 -- payload with a model-specific parser.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/train-predict/predict/>.
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/predict/>.
 predict ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   AlgorithmName ->
@@ -743,7 +743,7 @@ predict algo modelId body = performBHRequest $ Requests.predict algo modelId bod
 -- tools) behind a server-assigned 'AgentId'. Unlike 'registerModel',
 -- registration is synchronous: the response carries the @agent_id@
 -- directly, with no @task_id@ to poll.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/register-agent/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/register-agent/>
 registerAgent ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   RegisterAgentRequest ->
@@ -752,7 +752,7 @@ registerAgent = performBHRequest . Requests.registerAgent
 
 -- | 'getAgent' fetches a registered agent by id. The body is the bare
 -- stored agent document, decoded as 'AgentInfo'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/get-agent/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/get-agent/>
 getAgent ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   AgentId ->
@@ -762,7 +762,7 @@ getAgent agentId = performBHRequest $ Requests.getAgent agentId
 -- | 'deleteAgent' deletes a registered agent by id. The response is
 -- the standard document-delete envelope ('IndexedDocument'),
 -- identical to 'deleteModel'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/delete-agent/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/delete-agent/>
 deleteAgent ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   AgentId ->
@@ -774,7 +774,7 @@ deleteAgent agentId = performBHRequest $ Requests.deleteAgent agentId
 -- empty-body @{}@ POST; pass @'Just' query@ to filter, paginate, or
 -- sort using the standard OpenSearch query DSL carried opaquely as a
 -- 'Value'.
--- See <https://docs.opensearch.org/latest/ml-commons-plugin/api/agent-apis/search-agent/>
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/search-agent/>
 searchAgents ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Value ->
@@ -786,7 +786,7 @@ searchAgents = performBHRequest . Requests.searchAgents
 -- OpenSearch kNN uses the standard @POST \/{index}\/_search@ body with a knn
 -- clause nested inside @query@ (different shape from ES8+ which uses a
 -- top-level knn array). See 'OpenSearchKnnQuery' for the body shape and
--- <https://docs.opensearch.org/latest/query-dsl/specialized/k-nn/index/> for the spec.
+-- <https://docs.opensearch.org/3.7/query-dsl/specialized/k-nn/index/> for the spec.
 knnSearch ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   IndexName ->
@@ -801,7 +801,7 @@ knnSearch indexName osknnQuery search = performBHRequest $ Requests.knnSearch in
 -- 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/model-apis/get-task/>.
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-task/>.
 getMLTask ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   MLTaskId ->
@@ -809,7 +809,7 @@ getMLTask ::
 getMLTask mlTaskId = performBHRequest $ Requests.getMLTask mlTaskId
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
--- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/3.7/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
@@ -820,7 +820,7 @@ putISMPolicy policyId policy = performBHRequest $ Requests.putISMPolicy policyId
 -- | 'putISMPolicyWith' creates or updates an ISM policy with an optional
 -- optimistic-concurrency guard (@if_seq_no@ / @if_primary_term@). See
 -- 'Requests.putISMPolicyWith' for semantics.
--- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/3.7/im-plugin/ism/api/#create-policy>
 putISMPolicyWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
@@ -831,7 +831,7 @@ putISMPolicyWith policyId policy mOcc =
   performBHRequest $ Requests.putISMPolicyWith policyId policy mOcc
 
 -- | 'addISMPolicy' applies an existing ISM policy to an index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#add-policy>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#add-policy>
 addISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
@@ -840,7 +840,7 @@ addISMPolicy ::
 addISMPolicy policyId indexName = performBHRequest $ Requests.addISMPolicy policyId indexName
 
 -- | 'removeISMPolicy' detaches any ISM policy from the given index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#remove-policy>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#remove-policy>
 removeISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -848,7 +848,7 @@ removeISMPolicy ::
 removeISMPolicy indexName = performBHRequest $ Requests.removeISMPolicy indexName
 
 -- | 'changeISMPolicy' updates the managed-index policy attached to an index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#change-policy>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#change-policy>
 changeISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -857,7 +857,7 @@ changeISMPolicy ::
 changeISMPolicy indexName req = performBHRequest $ Requests.changeISMPolicy indexName req
 
 -- | 'retryISMIndex' retries the failed ISM action for an index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#retry-failed-index>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#retry-failed-index>
 retryISMIndex ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -866,7 +866,7 @@ retryISMIndex ::
 retryISMIndex indexName mState = performBHRequest $ Requests.retryISMIndex indexName mState
 
 -- | 'explainISMIndex' returns the ISM state of an index.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index>
 explainISMIndex ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -876,7 +876,7 @@ explainISMIndex indexName = performBHRequest $ Requests.explainISMIndex indexNam
 -- | 'explainISMIndexWith' returns the ISM state of an index with optional
 -- @show_policy@, @validate_action@, @local@ and @expand_wildcards@ query
 -- parameters.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#explain-index>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index>
 explainISMIndexWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   IndexName ->
@@ -886,7 +886,7 @@ explainISMIndexWith indexName opts =
   performBHRequest $ Requests.explainISMIndexWith indexName opts
 
 -- | 'getISMPolicy' fetches a single policy by id.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policy>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy>
 getISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
@@ -894,7 +894,7 @@ getISMPolicy ::
 getISMPolicy policyId = performBHRequest $ Requests.getISMPolicy policyId
 
 -- | 'getISMPolicies' lists policies, optionally filtered / paginated.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#get-policies>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policies>
 getISMPolicies ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe ISMPoliciesQuery ->
@@ -905,7 +905,7 @@ getISMPolicies mQuery = performBHRequest $ Requests.getISMPolicies mQuery
 -- OpenSearch stores policies as documents in @.opendistro-ism-config@, so the
 -- response is the standard document-delete envelope (parsed here as
 -- 'IndexedDocument'), not an 'Acknowledged' ack.
--- See <https://docs.opensearch.org/latest/im-plugin/ism/api/#delete-policy>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#delete-policy>
 deleteISMPolicy ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PolicyId ->
@@ -920,7 +920,7 @@ deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId
 -- is @False@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+-- <https://docs.opensearch.org/3.7/search-plugins/async/index/#submit>.
 submitOSAsyncSearch ::
   (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
   Search ->
@@ -936,7 +936,7 @@ submitOSAsyncSearch = performBHRequest . Requests.submitOSAsyncSearch
 -- equivalent to 'submitOSAsyncSearch'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#submit>.
+-- <https://docs.opensearch.org/3.7/search-plugins/async/index/#submit>.
 submitOSAsyncSearchWith ::
   (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
   AsyncSearchSubmitOptions ->
@@ -949,7 +949,7 @@ submitOSAsyncSearchWith opts = performBHRequest . Requests.submitOSAsyncSearchWi
 -- @GET /_plugins/_async_search/{id}@.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#get>.
+-- <https://docs.opensearch.org/3.7/search-plugins/async/index/#get>.
 getOSAsyncSearch ::
   (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
   AsyncSearchId ->
@@ -961,7 +961,7 @@ getOSAsyncSearch = performBHRequest . Requests.getOSAsyncSearch
 -- 'Acknowledged' on success.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/async/index/#delete>.
+-- <https://docs.opensearch.org/3.7/search-plugins/async/index/#delete>.
 deleteOSAsyncSearch ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   AsyncSearchId ->
@@ -975,7 +975,7 @@ deleteOSAsyncSearch = performBHRequest . Requests.deleteOSAsyncSearch
 -- 'closeSqlCursor'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/>.
 sqlQuery ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   SQLRequest ->
@@ -989,7 +989,7 @@ sqlQuery = performBHRequest . Requests.sqlQuery
 -- 'sqlResultDatarows' is 'Maybe'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
 sqlQueryNextPage ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   SQLCursor ->
@@ -1001,7 +1001,7 @@ sqlQueryNextPage = performBHRequest . Requests.sqlQueryNextPage
 -- reading before the cursor is naturally exhausted.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results>.
 closeSqlCursor ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   SQLCursor ->
@@ -1013,7 +1013,7 @@ closeSqlCursor = performBHRequest . Requests.closeSqlCursor
 -- query and plugin version, so it is returned as an opaque 'Value'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
 explainSQL ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   SQLRequest ->
@@ -1026,7 +1026,7 @@ explainSQL = performBHRequest . Requests.explainSQL
 -- does not support cursor pagination.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/>.
 pplQuery ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PPLRequest ->
@@ -1038,7 +1038,7 @@ pplQuery = performBHRequest . Requests.pplQuery
 -- query and plugin version, so it is returned as an opaque 'Value'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api>.
 explainPPL ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PPLRequest ->
@@ -1054,7 +1054,7 @@ explainPPL = performBHRequest . Requests.explainPPL
 -- releases.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>.
+-- <https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/>.
 getSQLStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m (ParsedEsResponse SQLPluginStats)
@@ -1071,7 +1071,7 @@ getSQLStats = performBHRequest Requests.getSQLStats
 -- Equivalent to 'createNotificationConfigWith' with 'Nothing'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#create-notification-config>.
 createNotificationConfig ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   NotificationConfig ->
@@ -1083,7 +1083,7 @@ createNotificationConfig = performBHRequest . Requests.createNotificationConfig
 -- request's @config_id@. Pass 'Nothing' for a server-assigned id; pass
 -- @'Just' id@ for a stable identifier (a duplicate surfaces as HTTP
 -- 409, decoded as an 'EsError' via 'StatusDependant').
--- See <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#create-notification-config>.
+-- See <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#create-notification-config>.
 createNotificationConfigWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Text ->
@@ -1101,7 +1101,7 @@ createNotificationConfigWith mConfigId config =
 -- A 404 (unknown @config_id@) surfaces as 'Left' 'EsError'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#delete-channel-configuration>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#delete-channel-configuration>.
 deleteNotificationConfig ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Text ->
@@ -1115,7 +1115,7 @@ deleteNotificationConfig =
 -- 'getNotificationConfigsWith' with 'defaultNotificationListOptions'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#get-notification-config>.
 getNotificationConfigs ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m (ParsedEsResponse [NotificationConfigEntry])
@@ -1127,7 +1127,7 @@ getNotificationConfigs = performBHRequest Requests.getNotificationConfigs
 -- 'defaultNotificationListOptions' for the plain no-arg GET.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#get-notification-config>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#get-notification-config>.
 getNotificationConfigsWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   NotificationListOptions ->
@@ -1141,7 +1141,7 @@ getNotificationConfigsWith opts =
 -- 'getNotificationChannelsWith' with 'defaultNotificationListOptions'.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#list-all-notification-channels>.
 getNotificationChannels ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   m (ParsedEsResponse [Channel])
@@ -1153,7 +1153,7 @@ getNotificationChannels = performBHRequest Requests.getNotificationChannels
 -- 'defaultNotificationListOptions' for the plain no-arg GET.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/observing-your-data/notifications/api/#list-all-notification-channels>.
+-- <https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#list-all-notification-channels>.
 getNotificationChannelsWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   NotificationListOptions ->
@@ -1677,7 +1677,7 @@ deleteComment commentId =
 
 -- | 'createDetector' creates an anomaly detector. See
 -- 'Requests.createDetector' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#create-anomaly-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#create-anomaly-detector>
 createDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Detector ->
@@ -1686,7 +1686,7 @@ createDetector = performBHRequest . Requests.createDetector
 
 -- | 'getDetector' fetches a detector by id. See 'Requests.getDetector' for
 -- semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-detector>
 getDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1697,7 +1697,7 @@ getDetector detectorId params =
 
 -- | 'previewDetector' previews a detector on historical data. See
 -- 'Requests.previewDetector' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector>
 previewDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1708,7 +1708,7 @@ previewDetector detectorId req =
 
 -- | 'previewDetectorInline' previews an unpersisted or body-referenced
 -- detector. See 'Requests.previewDetectorInline' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#preview-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector>
 previewDetectorInline ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   PreviewRequest ->
@@ -1718,7 +1718,7 @@ previewDetectorInline req =
 
 -- | 'startDetector' starts a detector job. See
 -- 'Requests.startDetector' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#start-detector-job>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#start-detector-job>
 startDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1729,7 +1729,7 @@ startDetector detectorId mReq =
 
 -- | 'stopDetector' stops a detector job. See 'Requests.stopDetector'
 -- for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#stop-detector-job>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#stop-detector-job>
 stopDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1740,7 +1740,7 @@ stopDetector detectorId historical =
 
 -- | 'updateDetector' replaces a detector. See
 -- 'Requests.updateDetector' for semantics.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector>
 updateDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1751,7 +1751,7 @@ updateDetector detectorId detector =
 
 -- | 'updateDetectorWith' replaces a detector with an optional
 -- optimistic-concurrency guard. See 'Requests.updateDetectorWith'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#update-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector>
 updateDetectorWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1762,7 +1762,7 @@ updateDetectorWith detectorId detector mOcc =
   performBHRequest $ Requests.updateDetectorWith detectorId detector mOcc
 
 -- | 'deleteDetector' deletes a detector by id. See 'Requests.deleteDetector'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-detector>
 deleteDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1772,7 +1772,7 @@ deleteDetector detectorId =
 
 -- | 'validateDetector' validates a detector configuration. See
 -- 'Requests.validateDetector'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#validate-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#validate-detector>
 validateDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   ValidateDetectorMode ->
@@ -1783,7 +1783,7 @@ validateDetector mode detector =
 
 -- | 'searchDetectors' searches the detector-config index. See
 -- 'Requests.searchDetectors'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-detector>
 searchDetectors ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Value ->
@@ -1792,7 +1792,7 @@ searchDetectors mQuery =
   performBHRequest $ Requests.searchDetectors mQuery
 
 -- | 'profileDetector' profiles a detector. See 'Requests.profileDetector'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#profile-detector>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#profile-detector>
 profileDetector ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1805,7 +1805,7 @@ profileDetector detectorId types allFlag mEntities =
 
 -- | 'getDetectorStats' fetches plugin statistics. See
 -- 'Requests.getDetectorStats'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-stats>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-stats>
 getDetectorStats ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Text ->
@@ -1816,7 +1816,7 @@ getDetectorStats mNodeId mStat =
 
 -- | 'searchDetectorResults' searches the anomaly-result index. See
 -- 'Requests.searchDetectorResults'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-results>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-results>
 searchDetectorResults ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Text ->
@@ -1828,7 +1828,7 @@ searchDetectorResults mCustomResultIndex mOnlyCustom mQuery =
 
 -- | 'deleteDetectorResults' deletes anomaly-result documents by query.
 -- See 'Requests.deleteDetectorResults'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#delete-results>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-results>
 deleteDetectorResults ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Value ->
@@ -1838,7 +1838,7 @@ deleteDetectorResults query =
 
 -- | 'searchDetectorTasks' searches the detection-state index. See
 -- 'Requests.searchDetectorTasks'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#search-task>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-task>
 searchDetectorTasks ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   Maybe Value ->
@@ -1848,7 +1848,7 @@ searchDetectorTasks mQuery =
 
 -- | 'topAnomalies' returns the top anomaly results for a
 -- high-cardinality detector. See 'Requests.topAnomalies'.
--- See <https://docs.opensearch.org/latest/observing-your-data/ad/api/#get-top-anomaly-results>
+-- See <https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-top-anomaly-results>
 topAnomalies ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   DetectorId ->
@@ -1864,7 +1864,7 @@ topAnomalies detectorId historical req =
 
 -- | 'createWorkflow' persists a 'WorkflowTemplate'. See
 -- 'Requests.createWorkflow' for semantics.
--- See <https://docs.opensearch.org/latest/automating-configurations/api/create-workflow/>.
+-- See <https://docs.opensearch.org/3.7/automating-configurations/api/create-workflow/>.
 createWorkflow ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
   WorkflowTemplate ->

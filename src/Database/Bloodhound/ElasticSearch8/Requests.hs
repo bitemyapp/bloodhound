@@ -66,7 +66,7 @@ import Database.Bloodhound.Internal.Utils.Requests
 -- query string.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
@@ -81,7 +81,7 @@ esql = flip esqlWith defaultESQLQueryOptions
 -- wire shape to 'esql').
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 esqlWith ::
   ESQLRequest ->
   ESQLQueryOptions ->
@@ -105,7 +105,7 @@ esqlWith req opts =
 -- no query string.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 esqlAsync ::
   AsyncESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
@@ -122,7 +122,7 @@ esqlAsync = flip esqlAsyncWith defaultESQLQueryOptions
 -- wire shape to 'esqlAsync').
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 esqlAsyncWith ::
   AsyncESQLRequest ->
   ESQLQueryOptions ->
@@ -150,7 +150,7 @@ esqlAsyncWith req opts =
 -- @'getAsyncESQLWith' id ('defaultGetAsyncESQLOptions' { 'gaesqloWaitForCompletionTimeout' = mTimeout })@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 getAsyncESQL ::
   AsyncESQLId ->
   Maybe Text ->
@@ -171,7 +171,7 @@ getAsyncESQL searchId mTimeout =
 -- (no query string).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 getAsyncESQLWith ::
   AsyncESQLId ->
   GetAsyncESQLOptions ->
@@ -202,7 +202,7 @@ getAsyncESQLWith (AsyncESQLId searchId) opts =
 -- out of scope.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
 deleteAsyncESQL ::
   AsyncESQLId ->
   BHRequest StatusDependant Acknowledged
@@ -236,7 +236,7 @@ stopAsyncESQL (AsyncESQLId searchId) =
 -- every required field.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
 putInferenceEndpoint ::
   TaskType ->
   InferenceId ->
@@ -290,7 +290,7 @@ updateInferenceEndpoint taskType' inferenceId config =
 -- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-inference-api.html>.
 deleteInferenceEndpoint ::
   TaskType ->
   InferenceId ->
@@ -319,7 +319,7 @@ deleteInferenceEndpoint taskType' inferenceId =
 -- (the server treats an absent flag as @false@).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-inference-api.html>.
 deleteInferenceEndpointWith ::
   TaskType ->
   InferenceId ->
@@ -355,7 +355,7 @@ deleteInferenceEndpointWith taskType' inferenceId opts =
 -- 'getInferenceEndpoints' unwraps via 'unInferenceEndpointsResponse'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-inference-api.html>.
 getInferenceEndpoints ::
   Maybe TaskType ->
   Maybe InferenceId ->
@@ -378,7 +378,7 @@ getInferenceEndpoints mTaskType mInferenceId =
 -- which performs inference against a previously-configured endpoint.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
 runInference ::
   TaskType ->
   InferenceId ->
@@ -467,7 +467,7 @@ streamChatCompletionInference inferenceId request =
 -- (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   DataStreamName ->
   DataStreamLifecycle ->
@@ -488,7 +488,7 @@ putDataStreamLifecycle (DataStreamName dsName) lifecycle =
 -- error (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   PutDataStreamsLifecycleRequest ->
   BHRequest StatusDependant Acknowledged
@@ -508,7 +508,7 @@ putDataStreamsLifecycle =
 -- with their @lifecycle@ field decoded as 'Nothing'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant GetDataStreamLifecyclesResponse
@@ -530,7 +530,7 @@ getDataStreamLifecycle mDataStreamNames =
 -- error (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged
@@ -650,7 +650,7 @@ deleteDataStreamOptions mDataStreamNames =
 -- verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
 eqlSearch ::
   (FromJSON a) =>
   IndexName ->
@@ -664,7 +664,7 @@ eqlSearch = Requests7.eqlSearch
 -- for the parameter semantics.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a) =>
   IndexName ->
@@ -717,7 +717,7 @@ deleteEQLSearch = Requests7.deleteEQLSearch
 -- reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-terms-enum.html>.
 getTermsEnum ::
   Maybe [IndexName] ->
   FieldName ->
@@ -742,7 +742,7 @@ getTermsEnumWith = Requests7.getTermsEnumWith
 -- whose @result@ field is @"created"@ or @"updated"@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/put-query-ruleset.html>.
 putQueryRuleset ::
   RulesetId ->
   QueryRuleset ->
@@ -759,7 +759,7 @@ putQueryRuleset rulesetId ruleset =
 -- for miss-tolerant reads.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-query-ruleset.html>.
 getQueryRuleset ::
   RulesetId ->
   BHRequest StatusDependant QueryRulesetInfo
@@ -775,7 +775,7 @@ getQueryRuleset rulesetId =
 -- 'tryPerformBHRequest' for miss-tolerant deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-query-ruleset.html>.
 deleteQueryRuleset ::
   RulesetId ->
   BHRequest StatusDependant Acknowledged
@@ -790,7 +790,7 @@ deleteQueryRuleset rulesetId =
 -- server returns a 'QueryRulesetTestResponse'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/test-query-ruleset.html>.
 testQueryRuleset ::
   RulesetId ->
   QueryRulesetTest ->
@@ -812,7 +812,7 @@ testQueryRuleset rulesetId body =
 -- @"created"@ or @"updated"@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 putSearchApplication ::
   SearchApplicationName ->
   SearchApplication ->
@@ -854,7 +854,7 @@ putSearchApplicationWith appName opts app =
 -- 'tryPerformBHRequest' for miss-tolerant reads.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 getSearchApplication ::
   SearchApplicationName ->
   BHRequest StatusDependant SearchApplicationInfo
@@ -871,7 +871,7 @@ getSearchApplication appName =
 -- deletion.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 deleteSearchApplication ::
   SearchApplicationName ->
   BHRequest StatusDependant Acknowledged
@@ -888,7 +888,7 @@ deleteSearchApplication appName =
 -- document-source type @a@.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
 searchApplication ::
   (FromJSON a) =>
   SearchApplicationName ->

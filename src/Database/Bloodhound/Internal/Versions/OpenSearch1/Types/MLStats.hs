@@ -13,7 +13,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- $schema
 --
 -- The @GET /_plugins/_ml\/stats@ endpoint (ML Commons plugin, see
--- <https://docs.opensearch.org/latest/ml-commons-plugin/api/stats/>) returns
+-- <https://docs.opensearch.org/1.3/ml-commons-plugin/api/stats/>) returns
 -- a JSON object whose top-level keys are either cluster-level stat names
 -- (mapping to scalars, e.g. @ml_model_count@, @ml_connector_count@,
 -- @ml_model_index_status@) or the literal key @nodes@, whose value is a

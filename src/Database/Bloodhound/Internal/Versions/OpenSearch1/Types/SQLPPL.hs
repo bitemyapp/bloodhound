@@ -32,7 +32,7 @@ import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
 -- $schema
 --
 -- The OpenSearch SQL and PPL query endpoints
--- (<https://docs.opensearch.org/latest/sql-and-ppl/sql-and-ppl-api/index/>)
+-- (<https://docs.opensearch.org/1.3/sql-and-ppl/sql-and-ppl-api/index/>)
 -- share a single Query API surface that differs only by path
 -- (@POST /_plugins/_sql@ versus @POST /_plugins/_ppl@) and by the dialect of
 -- the @query@ string. The response shape (a JDBC-style rowset) is identical.

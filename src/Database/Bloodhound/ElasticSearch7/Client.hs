@@ -66,7 +66,7 @@ import Prelude hiding (filter, head)
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 pitSearch ::
   forall a m.
   (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
@@ -118,7 +118,7 @@ pitSearch indexName keepAlive search = do
 -- (no optional URI parameters).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTime ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -133,7 +133,7 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTim
 -- for which parameters are emitted.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -151,7 +151,7 @@ openPointInTimeWith indexName keepAlive opts =
 -- 'Database.Bloodhound.ElasticSearch7.Requests.openPointInTimeWithBody'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 openPointInTimeWithBody ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -165,7 +165,7 @@ openPointInTimeWithBody indexName keepAlive body opts =
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 closePointInTime ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   ClosePointInTime ->
@@ -181,7 +181,7 @@ closePointInTime q = performBHRequest $ Requests.closePointInTime q
 -- /not/ expose a list-all-PITs operation.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>.
 listAllPITs ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   m [PITInfo]
@@ -197,7 +197,7 @@ listAllPITs = performBHRequest Requests.listAllPITs
 --   only the named data streams.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#get-data-streams>.
 getDataStreams ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   Maybe [DataStreamName] ->
@@ -215,7 +215,7 @@ getDataStreams = performBHRequest . Requests.getDataStreams
 --   returns statistics for only the named data streams.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#get-data-stream-stats>.
 getDataStreamStats ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   Maybe [DataStreamName] ->
@@ -229,7 +229,7 @@ getDataStreamStats = performBHRequest . Requests.getDataStreamStats
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#create-data-stream>.
 createDataStream ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   DataStreamName ->
@@ -244,7 +244,7 @@ createDataStream = performBHRequest . Requests.createDataStream
 -- the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html>.
 dataStreamExists ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   DataStreamName ->
@@ -257,7 +257,7 @@ dataStreamExists = performBHRequest . Requests.dataStreamExists
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#delete-data-stream>.
 deleteDataStream ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   DataStreamName ->
@@ -272,7 +272,7 @@ deleteDataStream = performBHRequest . Requests.deleteDataStream
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#migrate-to-data-stream>.
 migrateToDataStream ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexAliasName ->
@@ -286,7 +286,7 @@ migrateToDataStream = performBHRequest . Requests.migrateToDataStream
 -- the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#promote-data-stream>.
 promoteDataStream ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   DataStreamName ->
@@ -300,7 +300,7 @@ promoteDataStream = performBHRequest . Requests.promoteDataStream
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-stream-apis.html#modify-data-stream>.
 modifyDataStream ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   ModifyDataStreamRequest ->
@@ -315,7 +315,7 @@ modifyDataStream = performBHRequest . Requests.modifyDataStream
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 eqlSearch ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -331,7 +331,7 @@ eqlSearch indexName req = performBHRequest $ Requests.eqlSearch indexName req
 -- fields you set).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
 eqlSearchWith ::
   (FromJSON a, MonadBH m, WithBackend ElasticSearch7 m) =>
   IndexName ->
@@ -398,7 +398,7 @@ deleteEQLSearch = performBHRequest . Requests.deleteEQLSearch
 -- implementation is shared via the ES8 and ES9 client modules.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html>.
 getTermsEnum ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   Maybe [IndexName] ->
@@ -417,7 +417,7 @@ getTermsEnum mIndices field mString =
 -- extra body fields you set).
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html>.
 getTermsEnumWith ::
   (MonadBH m, WithBackend ElasticSearch7 m) =>
   Maybe [IndexName] ->

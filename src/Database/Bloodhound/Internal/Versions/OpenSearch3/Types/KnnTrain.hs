@@ -20,7 +20,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 -- $schema
 --
 -- The k-NN plugin Train Model API
--- (<https://docs.opensearch.org/latest/vector-search/api/knn/#train-a-model>,
+-- (<https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model>,
 -- @POST /_plugins/_knn/models/{model_id}/_train@) trains a native library
 -- model (FAISS IVF, IVF with PQ encoder, ...) from the vectors stored in a
 -- @knn_vector@ field of a training index. Only methods that require training

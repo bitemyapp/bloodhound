@@ -18,7 +18,7 @@
 -- exhaustive or truncated (e.g. on timeout).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html>.
 module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
   ( -- * Term value
     TermValue (..),
