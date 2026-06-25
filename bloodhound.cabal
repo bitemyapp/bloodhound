@@ -120,6 +120,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
       Database.Bloodhound.Internal.Versions.Common.Types.Units
+      Database.Bloodhound.Internal.Versions.Common.Types.Validate
       Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
       Database.Bloodhound.Internal.Versions.Common.Types.VersionType
       Database.Bloodhound.Internal.Versions.Common.Types.VotingConfigExclusion
@@ -336,6 +337,7 @@ test-suite bloodhound-tests
       Test.SecurityAnalyticsSpec
       Test.SSESpec
       Test.TypesSpec
+      Test.ValidateSpec
       Test.VectorTileSpec
       Test.VotingConfigExclusionsSpec
       TestsUtils.ApproxEq

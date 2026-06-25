@@ -90,6 +90,30 @@ spec = do
                    ]
 
   describe "Count endpoint" $ do
+    -- Pure JSON decoder tests for CountShards. The @skipped@ field was
+    -- added in bloodhound-kc1 (mirroring ShardResult); older servers omit
+    -- it, so the decoder defaults to 0. Pin both paths so the lenient
+    -- parsing stays intact.
+    it "parses CountShards with an explicit skipped field" $ do
+      let Just (cs :: CountShards) =
+            decode
+              "{\"total\":2,\"successful\":2,\"skipped\":1,\"failed\":0}"
+      cs `shouldBe` CountShards {csTotal = 2, csSuccessful = 2, csSkipped = 1, csFailed = 0}
+
+    it "defaults CountShards.skipped to 0 when absent (legacy server)" $ do
+      let Just (cs :: CountShards) =
+            decode "{\"total\":1,\"successful\":1,\"failed\":0}"
+      csSkipped cs `shouldBe` 0
+
+    it "parses CountShards leniently when only total is present" $ do
+      -- The server always returns total/successful/failed, but the
+      -- decoder accepts the minimal shape too (defaults all to 0).
+      let Just (cs :: CountShards) = decode "{\"total\":3}"
+      csTotal cs `shouldBe` 3
+      csSuccessful cs `shouldBe` 0
+      csSkipped cs `shouldBe` 0
+      csFailed cs `shouldBe` 0
+
     it "countByIndex returns count of a query" $
       withTestEnv $ do
         _ <- insertData

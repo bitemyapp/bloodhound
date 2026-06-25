@@ -83,6 +83,10 @@ spec = do
       case parseEither parseJSON =<< eitherDecode fullBody :: Either String SIs of
         Right (SIs [info]) -> do
           snapInfoName info `shouldBe` SnapshotName "snap-1"
+          -- 'snapInfoUuid' is introduced in bloodhound-kc1; pin it
+          -- here so future refactors don't drop the field. The
+          -- fixture carries @"uuid":"abc-123"@.
+          snapInfoUuid info `shouldBe` Just "abc-123"
           snapInfoState info `shouldBe` SnapshotSuccess
           snapInfoVersionId info `shouldBe` Just 8170000
           snapInfoVersion info `shouldBe` Just "8.17.0"
@@ -107,6 +111,7 @@ spec = do
       case parseEither parseJSON =<< eitherDecode legacyBody :: Either String SIs of
         Right (SIs [info]) -> do
           snapInfoName info `shouldBe` SnapshotName "snap-2"
+          snapInfoUuid info `shouldBe` Nothing
           snapInfoVersionId info `shouldBe` Nothing
           snapInfoVersion info `shouldBe` Nothing
           snapInfoIncludeGlobalState info `shouldBe` Nothing

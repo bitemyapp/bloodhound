@@ -97,6 +97,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotInfoStateLens,
     snapshotInfoIndicesLens,
     snapshotInfoNameLens,
+    snapshotInfoUuidLens,
     snapshotInfoVersionIdLens,
     snapshotInfoVersionLens,
     snapshotInfoIncludeGlobalStateLens,
@@ -605,6 +606,13 @@ data SnapshotInfo = SnapshotInfo
     snapInfoState :: SnapshotState,
     snapInfoIndices :: [IndexName],
     snapInfoName :: SnapshotName,
+    -- | Server-assigned UUID of the snapshot (@uuid@). Always present
+    -- on modern servers (ES 5.x+/OpenSearch); parsed leniently as
+    -- 'Nothing' when absent so older payloads still decode. Distinct
+    -- from 'snapInfoName': the name is the user-supplied identifier
+    -- passed at creation time, while the UUID is assigned by the
+    -- server and used for cross-cluster references.
+    snapInfoUuid :: Maybe Text,
     -- | Numeric ID of the Elasticsearch version that took the
     -- snapshot, encoded as
     -- @major * 100000 + minor * 1000 + patch@ (e.g. @8170000@ for
@@ -654,6 +662,8 @@ instance FromJSON SnapshotInfo where
           <*> o
             .: "snapshot"
           <*> o
+            .:? "uuid"
+          <*> o
             .:? "version_id"
           <*> o
             .:? "version"
@@ -689,6 +699,9 @@ snapshotInfoIndicesLens = lens snapInfoIndices (\x y -> x {snapInfoIndices = y})
 
 snapshotInfoNameLens :: Lens' SnapshotInfo SnapshotName
 snapshotInfoNameLens = lens snapInfoName (\x y -> x {snapInfoName = y})
+
+snapshotInfoUuidLens :: Lens' SnapshotInfo (Maybe Text)
+snapshotInfoUuidLens = lens snapInfoUuid (\x y -> x {snapInfoUuid = y})
 
 snapshotInfoVersionIdLens :: Lens' SnapshotInfo (Maybe Int)
 snapshotInfoVersionIdLens = lens snapInfoVersionId (\x y -> x {snapInfoVersionId = y})

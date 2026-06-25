@@ -568,6 +568,14 @@ module Database.Bloodhound.Common.Client
     defaultCountOptions,
     countOptionsParams,
 
+    -- * Validate
+    validateQuery,
+    validateQueryWith,
+    validateAll,
+    ValidateOptions (..),
+    defaultValidateOptions,
+    validateOptionsParams,
+
     -- * Rank Evaluation
     evaluateRank,
     evaluateRankByIndex,
@@ -2822,6 +2830,37 @@ countByIndexWith mIndices opts q =
 -- 'Database.Bloodhound.Common.Requests.countAll'.
 countAll :: (MonadBH m) => CountQuery -> m CountResponse
 countAll q = performBHRequest $ Requests.countAll q
+
+-- | 'validateQuery' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.validateQuery'. See that
+-- function for the request-shape details.
+validateQuery ::
+  (MonadBH m) =>
+  IndexName ->
+  ValidateQuery ->
+  m ValidateQueryResponse
+validateQuery indexName q =
+  performBHRequest $ Requests.validateQuery indexName q
+
+-- | 'validateQueryWith' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.validateQueryWith'. See that
+-- function for the request-shape details.
+validateQueryWith ::
+  (MonadBH m) =>
+  Maybe [IndexName] ->
+  ValidateOptions ->
+  ValidateQuery ->
+  m ValidateQueryResponse
+validateQueryWith mIndices opts q =
+  performBHRequest $ Requests.validateQueryWith mIndices opts q
+
+-- | 'validateAll' is the 'MonadBH' runner for
+-- 'Database.Bloodhound.Common.Requests.validateAll'.
+validateAll ::
+  (MonadBH m) =>
+  ValidateQuery ->
+  m ValidateQueryResponse
+validateAll q = performBHRequest $ Requests.validateAll q
 
 -- | 'evaluateRank' is the 'MonadBH' runner for
 -- 'Database.Bloodhound.Common.Requests.evaluateRank'. See that

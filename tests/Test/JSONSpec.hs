@@ -428,6 +428,74 @@ spec = do
     it "rejects an unknown status" $
       (decode "\"purple\"" :: Maybe ClusterHealthStatus) `shouldBe` Nothing
 
+  -- bloodhound-kc1: ClusterHealth gained several conditional Maybe
+  -- fields (task_max_waiting_in_queue[_millis], unassigned_primaries,
+  -- discovered_*, indices). They are absent on the default
+  -- cluster-level response and present with @level=indices@ or during
+  -- master election. Pin both paths.
+  describe "ClusterHealth Maybe fields (kc1)" $ do
+    let minimalBody =
+          BL8.pack
+            "{\"cluster_name\":\"c\",\"status\":\"green\",\"timed_out\":false,\
+            \\"number_of_nodes\":1,\"number_of_data_nodes\":1,\
+            \\"active_primary_shards\":1,\"active_shards\":1,\
+            \\"relocating_shards\":0,\"initializing_shards\":0,\
+            \\"unassigned_shards\":0,\"delayed_unassigned_shards\":0,\
+            \\"number_of_pending_tasks\":0,\"number_of_in_flight_fetch\":0,\
+            \\"active_shards_percent_as_number\":100.0}"
+        fullBody =
+          BL8.pack
+            "{\"cluster_name\":\"c\",\"status\":\"yellow\",\"timed_out\":false,\
+            \\"number_of_nodes\":3,\"number_of_data_nodes\":3,\
+            \\"active_primary_shards\":2,\"active_shards\":4,\
+            \\"relocating_shards\":0,\"initializing_shards\":1,\
+            \\"unassigned_shards\":1,\"delayed_unassigned_shards\":0,\
+            \\"number_of_pending_tasks\":2,\"number_of_in_flight_fetch\":1,\
+            \\"task_max_waiting_in_queue_millis\":1234,\
+            \\"task_max_waiting_in_queue\":\"1.2s\",\
+            \\"active_shards_percent_as_number\":80.0,\
+            \\"unassigned_primaries\":1,\
+            \\"discovered_master\":true,\
+            \\"discovered_cluster_manager\":true,\
+            \\"discovered_nodes\":3,\"discovered_data_nodes\":3}"
+
+    it "leaves the new Maybe fields as Nothing on the minimal response" $ do
+      let Just (h :: ClusterHealth) = decode minimalBody
+      clusterHealthTaskMaxWaitingInQueueMillis h `shouldBe` Nothing
+      clusterHealthTaskMaxWaitingInQueue h `shouldBe` Nothing
+      clusterHealthUnassignedPrimaries h `shouldBe` Nothing
+      clusterHealthDiscoveredMaster h `shouldBe` Nothing
+      clusterHealthDiscoveredClusterManager h `shouldBe` Nothing
+      clusterHealthDiscoveredNodes h `shouldBe` Nothing
+      clusterHealthDiscoveredDataNodes h `shouldBe` Nothing
+      clusterHealthIndices h `shouldBe` Nothing
+
+    it "parses the new fields when present" $ do
+      let Just (h :: ClusterHealth) = decode fullBody
+      clusterHealthTaskMaxWaitingInQueueMillis h `shouldBe` Just 1234
+      clusterHealthTaskMaxWaitingInQueue h `shouldBe` Just "1.2s"
+      clusterHealthUnassignedPrimaries h `shouldBe` Just 1
+      clusterHealthDiscoveredMaster h `shouldBe` Just True
+      clusterHealthDiscoveredClusterManager h `shouldBe` Just True
+      clusterHealthDiscoveredNodes h `shouldBe` Just 3
+      clusterHealthDiscoveredDataNodes h `shouldBe` Just 3
+
+    it "parses the indices sub-object verbatim when level=indices is used" $ do
+      let body =
+            BL8.pack
+              "{\"cluster_name\":\"c\",\"status\":\"green\",\"timed_out\":false,\
+              \\"number_of_nodes\":1,\"number_of_data_nodes\":1,\
+              \\"active_primary_shards\":1,\"active_shards\":1,\
+              \\"relocating_shards\":0,\"initializing_shards\":0,\
+              \\"unassigned_shards\":0,\"delayed_unassigned_shards\":0,\
+              \\"number_of_pending_tasks\":0,\"number_of_in_flight_fetch\":0,\
+              \\"active_shards_percent_as_number\":100.0,\
+              \\"indices\":{\"my-idx\":{\"status\":\"green\",\"active_shards\":1}}}"
+      let Just (h :: ClusterHealth) = decode body
+      case clusterHealthIndices h of
+        Just o -> KM.size o `shouldBe` 1
+        Nothing -> expectationFailure "expected indices object, got Nothing"
+
   -- Golden encode tests for 'SortMode' (the @mode@ option on the
   -- search sort DSL). The 'SortMode' type is encode-only (no
   -- 'FromJSON'; the whole Sort module is deferred from round-tripping

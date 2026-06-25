@@ -50,7 +50,15 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
     clusterHealthDelayedUnassignedShardsLens,
     clusterHealthNumberOfPendingTasksLens,
     clusterHealthNumberOfInFlightFetchLens,
+    clusterHealthTaskMaxWaitingInQueueMillisLens,
+    clusterHealthTaskMaxWaitingInQueueLens,
     clusterHealthActiveShardsPercentAsNumberLens,
+    clusterHealthUnassignedPrimariesLens,
+    clusterHealthIndicesLens,
+    clusterHealthDiscoveredMasterLens,
+    clusterHealthDiscoveredClusterManagerLens,
+    clusterHealthDiscoveredNodesLens,
+    clusterHealthDiscoveredDataNodesLens,
     choLevelLens,
     choLocalLens,
     choMasterTimeoutLens,
@@ -152,7 +160,33 @@ data ClusterHealth = ClusterHealth
     clusterHealthDelayedUnassignedShards :: Int,
     clusterHealthNumberOfPendingTasks :: Int,
     clusterHealthNumberOfInFlightFetch :: Int,
-    clusterHealthActiveShardsPercentAsNumber :: Double
+    clusterHealthTaskMaxWaitingInQueueMillis :: Maybe Int,
+    clusterHealthTaskMaxWaitingInQueue :: Maybe Text,
+    clusterHealthActiveShardsPercentAsNumber :: Double,
+    -- | Per-index @unassigned_primaries@ value. The ES docs surface
+    -- this field only on per-index sub-objects (under
+    -- 'clusterHealthIndices' when @level=indices@); on the standard
+    -- top-level response it is absent and this accessor always
+    -- returns 'Nothing'. It is modelled here for parity with the
+    -- per-index sub-object so callers can lift the field uniformly
+    -- when they decode 'clusterHealthIndices' themselves.
+    clusterHealthUnassignedPrimaries :: Maybe Int,
+    -- | The @indices@ sub-object returned only when the request
+    -- specified @level=indices@ or @level=shards@. Preserved verbatim
+    -- (as an aeson 'Object') so callers needing the per-index or
+    -- per-shard breakdown can decode it themselves; absent (and
+    -- 'Nothing') on the default cluster-level response. Typed modelling
+    -- of the per-index\/per-shard sub-objects is tracked as separate
+    -- work.
+    clusterHealthIndices :: Maybe Object,
+    -- | Conditional fields surfaced by the cluster-health endpoint when
+    -- the cluster is in the process of electing a new master (the
+    -- @discovered_*@ family). All 'Nothing' on a healthy, fully-formed
+    -- cluster; present during master election / cluster formation.
+    clusterHealthDiscoveredMaster :: Maybe Bool,
+    clusterHealthDiscoveredClusterManager :: Maybe Bool,
+    clusterHealthDiscoveredNodes :: Maybe Int,
+    clusterHealthDiscoveredDataNodes :: Maybe Int
   }
   deriving stock (Eq, Show)
 
@@ -195,8 +229,32 @@ clusterHealthNumberOfPendingTasksLens = lens clusterHealthNumberOfPendingTasks (
 clusterHealthNumberOfInFlightFetchLens :: Lens' ClusterHealth Int
 clusterHealthNumberOfInFlightFetchLens = lens clusterHealthNumberOfInFlightFetch (\x y -> x {clusterHealthNumberOfInFlightFetch = y})
 
+clusterHealthTaskMaxWaitingInQueueMillisLens :: Lens' ClusterHealth (Maybe Int)
+clusterHealthTaskMaxWaitingInQueueMillisLens = lens clusterHealthTaskMaxWaitingInQueueMillis (\x y -> x {clusterHealthTaskMaxWaitingInQueueMillis = y})
+
+clusterHealthTaskMaxWaitingInQueueLens :: Lens' ClusterHealth (Maybe Text)
+clusterHealthTaskMaxWaitingInQueueLens = lens clusterHealthTaskMaxWaitingInQueue (\x y -> x {clusterHealthTaskMaxWaitingInQueue = y})
+
 clusterHealthActiveShardsPercentAsNumberLens :: Lens' ClusterHealth Double
 clusterHealthActiveShardsPercentAsNumberLens = lens clusterHealthActiveShardsPercentAsNumber (\x y -> x {clusterHealthActiveShardsPercentAsNumber = y})
+
+clusterHealthUnassignedPrimariesLens :: Lens' ClusterHealth (Maybe Int)
+clusterHealthUnassignedPrimariesLens = lens clusterHealthUnassignedPrimaries (\x y -> x {clusterHealthUnassignedPrimaries = y})
+
+clusterHealthIndicesLens :: Lens' ClusterHealth (Maybe Object)
+clusterHealthIndicesLens = lens clusterHealthIndices (\x y -> x {clusterHealthIndices = y})
+
+clusterHealthDiscoveredMasterLens :: Lens' ClusterHealth (Maybe Bool)
+clusterHealthDiscoveredMasterLens = lens clusterHealthDiscoveredMaster (\x y -> x {clusterHealthDiscoveredMaster = y})
+
+clusterHealthDiscoveredClusterManagerLens :: Lens' ClusterHealth (Maybe Bool)
+clusterHealthDiscoveredClusterManagerLens = lens clusterHealthDiscoveredClusterManager (\x y -> x {clusterHealthDiscoveredClusterManager = y})
+
+clusterHealthDiscoveredNodesLens :: Lens' ClusterHealth (Maybe Int)
+clusterHealthDiscoveredNodesLens = lens clusterHealthDiscoveredNodes (\x y -> x {clusterHealthDiscoveredNodes = y})
+
+clusterHealthDiscoveredDataNodesLens :: Lens' ClusterHealth (Maybe Int)
+clusterHealthDiscoveredDataNodesLens = lens clusterHealthDiscoveredDataNodes (\x y -> x {clusterHealthDiscoveredDataNodes = y})
 
 instance FromJSON ClusterHealth where
   parseJSON = withObject "ClusterHealth" $ \o ->
@@ -214,26 +272,43 @@ instance FromJSON ClusterHealth where
       <*> o .: "delayed_unassigned_shards"
       <*> o .: "number_of_pending_tasks"
       <*> o .: "number_of_in_flight_fetch"
+      <*> o .:? "task_max_waiting_in_queue_millis"
+      <*> o .:? "task_max_waiting_in_queue"
       <*> o .: "active_shards_percent_as_number"
+      <*> o .:? "unassigned_primaries"
+      <*> o .:? "indices"
+      <*> o .:? "discovered_master"
+      <*> o .:? "discovered_cluster_manager"
+      <*> o .:? "discovered_nodes"
+      <*> o .:? "discovered_data_nodes"
 
 instance ToJSON ClusterHealth where
   toJSON ClusterHealth {..} =
-    object
-      [ "cluster_name" .= clusterHealthClusterName,
-        "status" .= clusterHealthStatus,
-        "timed_out" .= clusterHealthTimedOut,
-        "number_of_nodes" .= clusterHealthNumberOfNodes,
-        "number_of_data_nodes" .= clusterHealthNumberOfDataNodes,
-        "active_primary_shards" .= clusterHealthActivePrimaryShards,
-        "active_shards" .= clusterHealthActiveShards,
-        "relocating_shards" .= clusterHealthRelocatingShards,
-        "initializing_shards" .= clusterHealthInitializingShards,
-        "unassigned_shards" .= clusterHealthUnassignedShards,
-        "delayed_unassigned_shards" .= clusterHealthDelayedUnassignedShards,
-        "number_of_pending_tasks" .= clusterHealthNumberOfPendingTasks,
-        "number_of_in_flight_fetch" .= clusterHealthNumberOfInFlightFetch,
-        "active_shards_percent_as_number" .= clusterHealthActiveShardsPercentAsNumber
-      ]
+    object $
+      catMaybes
+        [ Just ("cluster_name" .= clusterHealthClusterName),
+          Just ("status" .= clusterHealthStatus),
+          Just ("timed_out" .= clusterHealthTimedOut),
+          Just ("number_of_nodes" .= clusterHealthNumberOfNodes),
+          Just ("number_of_data_nodes" .= clusterHealthNumberOfDataNodes),
+          Just ("active_primary_shards" .= clusterHealthActivePrimaryShards),
+          Just ("active_shards" .= clusterHealthActiveShards),
+          Just ("relocating_shards" .= clusterHealthRelocatingShards),
+          Just ("initializing_shards" .= clusterHealthInitializingShards),
+          Just ("unassigned_shards" .= clusterHealthUnassignedShards),
+          Just ("delayed_unassigned_shards" .= clusterHealthDelayedUnassignedShards),
+          Just ("number_of_pending_tasks" .= clusterHealthNumberOfPendingTasks),
+          Just ("number_of_in_flight_fetch" .= clusterHealthNumberOfInFlightFetch),
+          ("task_max_waiting_in_queue_millis" .=) <$> clusterHealthTaskMaxWaitingInQueueMillis,
+          ("task_max_waiting_in_queue" .=) <$> clusterHealthTaskMaxWaitingInQueue,
+          Just ("active_shards_percent_as_number" .= clusterHealthActiveShardsPercentAsNumber),
+          ("unassigned_primaries" .=) <$> clusterHealthUnassignedPrimaries,
+          ("indices" .=) <$> clusterHealthIndices,
+          ("discovered_master" .=) <$> clusterHealthDiscoveredMaster,
+          ("discovered_cluster_manager" .=) <$> clusterHealthDiscoveredClusterManager,
+          ("discovered_nodes" .=) <$> clusterHealthDiscoveredNodes,
+          ("discovered_data_nodes" .=) <$> clusterHealthDiscoveredDataNodes
+        ]
 
 -- | @level@ URI parameter for the cluster-health endpoint
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-health.html>).

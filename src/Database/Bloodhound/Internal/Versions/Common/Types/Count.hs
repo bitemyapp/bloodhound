@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Count
@@ -16,6 +17,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Count
     countResponseShardsLens,
     countShardsTotalLens,
     countShardsSuccessfulLens,
+    countShardsSkippedLens,
     countShardsFailedLens,
     coAllowNoIndicesLens,
     coExpandWildcardsLens,
@@ -69,9 +71,18 @@ countResponseCountLens = lens crCount (\x y -> x {crCount = y})
 countResponseShardsLens :: Lens' CountResponse CountShards
 countResponseShardsLens = lens crShards (\x y -> x {crShards = y})
 
+-- | Shard-level summary returned in the @_shards@ object of a
+-- 'CountResponse'. Mirrors the 'ShardResult' shape used by search and
+-- snapshot endpoints (total\/successful\/skipped\/failed), so that
+-- callers can rely on the same field set across endpoints. The
+-- @skipped@ field was historically omitted by the count endpoint but
+-- is documented for @POST \/{index}\/_count@ on ES 7.x+ and
+-- OpenSearch; it is parsed leniently (defaulting to @0@ when absent)
+-- so older servers that omit it still decode cleanly.
 data CountShards = CountShards
   { csTotal :: Int,
     csSuccessful :: Int,
+    csSkipped :: Int,
     csFailed :: Int
   }
   deriving stock (Eq, Show)
@@ -82,17 +93,35 @@ instance FromJSON CountShards where
       \o ->
         CountShards
           <$> o
-            .: "total"
+            .:? "total"
+            .!= 0
           <*> o
-            .: "successful"
+            .:? "successful"
+            .!= 0
           <*> o
-            .: "failed"
+            .:? "skipped"
+            .!= 0
+          <*> o
+            .:? "failed"
+            .!= 0
+
+instance ToJSON CountShards where
+  toJSON CountShards {..} =
+    object
+      [ "total" .= csTotal,
+        "successful" .= csSuccessful,
+        "skipped" .= csSkipped,
+        "failed" .= csFailed
+      ]
 
 countShardsTotalLens :: Lens' CountShards Int
 countShardsTotalLens = lens csTotal (\x y -> x {csTotal = y})
 
 countShardsSuccessfulLens :: Lens' CountShards Int
 countShardsSuccessfulLens = lens csSuccessful (\x y -> x {csSuccessful = y})
+
+countShardsSkippedLens :: Lens' CountShards Int
+countShardsSkippedLens = lens csSkipped (\x y -> x {csSkipped = y})
 
 countShardsFailedLens :: Lens' CountShards Int
 countShardsFailedLens = lens csFailed (\x y -> x {csFailed = y})

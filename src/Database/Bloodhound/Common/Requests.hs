@@ -405,6 +405,11 @@ module Database.Bloodhound.Common.Requests
     countByIndexWith,
     countAll,
 
+    -- * Validate
+    validateQuery,
+    validateQueryWith,
+    validateAll,
+
     -- * Rank Evaluation
     evaluateRank,
     evaluateRankByIndex,
@@ -4821,6 +4826,79 @@ countByIndexWith mIndices opts q =
 -- 'countByIndexWith' directly.
 countAll :: CountQuery -> BHRequest StatusDependant CountResponse
 countAll q = countByIndexWith Nothing defaultCountOptions q
+
+-- $validateOverview
+--
+-- The @_validate/query@ endpoints check whether a 'Query' parses
+-- against the resolved index mapping without executing it. They are
+-- shared verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
+-- (1.x\/2.x\/3.x).
+--
+--   * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-validate.html ES docs>
+--   * <https://docs.opensearch.org/latest/api-reference/search-apis/validate/ OpenSearch docs>
+
+-- | 'validateQuery' validates a 'Query' against a single index. Wraps
+-- @POST \/{index}/_validate/query@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-validate.html>,
+-- <https://docs.opensearch.org/latest/api-reference/search-apis/validate/>).
+--
+-- This is the simple, parameterless form; it is byte-for-byte
+-- identical to a call made with 'defaultValidateOptions'. Pass URI
+-- parameters (@explain@, @all@, @expand_wildcards@, etc.) via
+-- 'validateQueryWith', and validate across the whole cluster (or a
+-- list of indices) via 'validateAll' \/ 'validateQueryWith'.
+--
+-- On the minimal response (no @explain@, no @all@) the server
+-- returns @{"valid":bool}@; 'validateQueryResponseShards' and
+-- 'validateQueryResponseExplanations' will both be 'Nothing'. Use
+-- 'validateQueryWith' with @voExplain = Just True@ to obtain the
+-- per-index 'ValidateExplanation' breakdown.
+validateQuery ::
+  IndexName ->
+  ValidateQuery ->
+  BHRequest StatusDependant ValidateQueryResponse
+validateQuery indexName q =
+  validateQueryWith (Just [indexName]) defaultValidateOptions q
+
+-- | 'validateQueryWith' is the fully-parameterised form of
+-- 'validateQuery'. Every URI parameter accepted by
+-- @/_validate/query@ is exposed via 'ValidateOptions'. The index
+-- argument selects the request path:
+--
+--   * 'Nothing' or @'Just' []@ — @POST /_validate/query@, validates
+--     against every index on the cluster (this is also what
+--     'validateAll' does).
+--   * @'Just' [i]@ — @POST \/{i}/_validate/query@, equivalent to
+--     'validateQuery'.
+--   * @'Just' (i : is)@ — @POST \/{i,is...}/_validate/query@, with
+--     the index names joined by commas; the server expands wildcard
+--     patterns and honours 'voExpandWildcards'.
+validateQueryWith ::
+  Maybe [IndexName] ->
+  ValidateOptions ->
+  ValidateQuery ->
+  BHRequest StatusDependant ValidateQueryResponse
+validateQueryWith mIndices opts q =
+  post @StatusDependant endpoint (encode q)
+  where
+    endpoint = path `withQueries` validateOptionsParams opts
+    path =
+      case mIndices of
+        Nothing -> ["_validate", "query"]
+        Just [] -> ["_validate", "query"]
+        Just (first : rest) ->
+          [ T.intercalate "," (map unIndexName (first : rest)),
+            "_validate",
+            "query"
+          ]
+
+-- | 'validateAll' validates a 'Query' across every index on the
+-- cluster. Wraps @POST /_validate/query@ (without an index path
+-- segment). It is 'validateQueryWith' with the index argument set to
+-- 'Nothing' and 'defaultValidateOptions'; pass URI parameters by
+-- calling 'validateQueryWith' directly.
+validateAll :: ValidateQuery -> BHRequest StatusDependant ValidateQueryResponse
+validateAll q = validateQueryWith Nothing defaultValidateOptions q
 
 -- $rankEvalOverview
 --
