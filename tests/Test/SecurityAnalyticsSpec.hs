@@ -974,6 +974,652 @@ spec = describe "Security Analytics detector and rule APIs" $ do
        in LBS.unpack (encode req) `shouldContain` "false"
 
   -- =========================================================== --
+  -- Alerts, Findings, Correlation, Log type APIs                 --
+  -- (bloodhound-2cu). Endpoint shape per backend + JSON          --
+  -- fixtures + rendering round-trips. Live round-trips stay       --
+  -- @pendingWith@ per the CI-docker-compose precedent            --
+  -- (bloodhound-dln).                                            --
+  -- =========================================================== --
+  describe "Alerts/Findings/Correlation/LogType endpoint shape (OpenSearch 3)" $ do
+    it "getSAAlertsWith GETs /alerts with the options as queries" $ do
+      let opts =
+            OS3A.defaultSAGetAlertsOptions
+              { OS3A.saGetAlertsOptionsDetectorId = Just "d1",
+                OS3A.saGetAlertsOptionsAlertState = Just OS3A.SAAlertStateActive,
+                OS3A.saGetAlertsOptionsSize = Just 10
+              }
+          r = OS3Requests.getSAAlertsWith opts
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "alerts"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("detector_id", Just "d1")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("alertState", Just "ACTIVE")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("size", Just "10")]
+      bhRequestBody r `shouldBe` Nothing
+
+    it "getSAAlertsWith renders no queries when given defaultSAGetAlertsOptions" $ do
+      let r = OS3Requests.getSAAlertsWith OS3A.defaultSAGetAlertsOptions
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+
+    it "getSAAlerts GETs /alerts?detector_id={id} and is a projected [SAAlert]" $ do
+      let r = OS3Requests.getSAAlerts (OS3A.DetectorId "d1")
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "alerts"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [("detector_id", Just "d1")]
+
+    it "acknowledgeSADetectorAlerts POSTs /detectors/{id}/_acknowledge/alerts with {\"alerts\":[...]} body" $ do
+      let r = OS3Requests.acknowledgeSADetectorAlerts (OS3A.DetectorId "d1") ["a1", "a2"]
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "d1", "_acknowledge", "alerts"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"alerts\""
+      LBS.unpack body `shouldContain` "\"a1\""
+      LBS.unpack body `shouldContain` "\"a2\""
+
+    it "searchSAFindings GETs /findings/_search with the options as queries" $ do
+      let opts =
+            OS3A.defaultSASearchFindingsOptions
+              { OS3A.saSearchFindingsOptionsSeverity = Just OS3A.SASeverityHigh,
+                OS3A.saSearchFindingsOptionsDetectionType = Just OS3A.SADetectionTypeRule
+              }
+          r = OS3Requests.searchSAFindings opts
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "findings", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("severity", Just "high")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("detectionType", Just "rule")]
+
+    it "createSACorrelationRule POSTs /correlation/rules with the encoded body" $ do
+      let req =
+            OS3A.CreateSACorrelationRuleRequest
+              [ OS3A.SACorrelateEntry "vpc_flow" "dstaddr:4.5.6.7" "network",
+                OS3A.SACorrelateEntry "windows" "winlog.event_data.X:Y" "windows"
+              ]
+          r = OS3Requests.createSACorrelationRule req
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlation", "rules"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"correlate\""
+      LBS.unpack body `shouldContain` "\"vpc_flow\""
+      LBS.unpack body `shouldContain` "\"network\""
+
+    it "getSACorrelations GETs /correlations with start/end timestamps" $ do
+      let opts =
+            OS3A.defaultGetSACorrelationsOptions
+              { OS3A.getSACorrelationsOptionsStartTimestamp = Just 1689289210000,
+                OS3A.getSACorrelationsOptionsEndTimestamp = Just 1689300010000
+              }
+          r = OS3Requests.getSACorrelations opts
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlations"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [ ("start_timestamp", Just "1689289210000"),
+                     ("end_timestamp", Just "1689300010000")
+                   ]
+
+    it "findSACorrelation GETs /findings/correlate with required+optional params" $ do
+      let opts =
+            OS3A.defaultFindSACorrelationOptions
+              { OS3A.findSACorrelationOptionsFinding = Just "f1",
+                OS3A.findSACorrelationOptionsDetectorType = Just "ad_ldap",
+                OS3A.findSACorrelationOptionsNearbyFindings = Just 20,
+                OS3A.findSACorrelationOptionsTimeWindow = Just "10m"
+              }
+          r = OS3Requests.findSACorrelation opts
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "findings", "correlate"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("finding", Just "f1")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("detector_type", Just "ad_ldap")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("nearby_findings", Just "20")]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldContain` [("time_window", Just "10m")]
+
+    it "searchSACorrelationAlerts GETs /correlationAlerts with optional filter" $ do
+      let opts =
+            OS3A.SearchSACorrelationAlertsOptions
+              { OS3A.searchSACorrelationAlertsOptionsCorrelationRuleId = Just "rule1"
+              }
+          r = OS3Requests.searchSACorrelationAlerts opts
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlationAlerts"]
+      getRawEndpointQueries (bhRequestEndpoint r)
+        `shouldBe` [("correlation_rule_id", Just "rule1")]
+
+    it "acknowledgeSACorrelationAlerts POSTs /_acknowledge/correlationAlerts with {\"alertIds\":[...]} body" $ do
+      let r = OS3Requests.acknowledgeSACorrelationAlerts ["ca1", "ca2"]
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "_acknowledge", "correlationAlerts"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"alertIds\""
+      LBS.unpack body `shouldContain` "\"ca1\""
+      LBS.unpack body `shouldNotContain` "\"alerts\""
+
+    it "createSALogType POSTs /logtype with the encoded body" $ do
+      let req =
+            OS3A.SALogType
+              { OS3A.saLogTypeName = "custom1",
+                OS3A.saLogTypeDescription = Just "desc",
+                OS3A.saLogTypeSource = Just OS3A.SALogTypeSourceCustom,
+                OS3A.saLogTypeTags = Nothing,
+                OS3A.saLogTypeOther = Null
+              }
+          r = OS3Requests.createSALogType req
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "\"name\""
+      LBS.unpack body `shouldContain` "\"Custom\""
+
+    it "searchSALogTypes POSTs /logtype/_search with the (possibly default) body" $ do
+      let r = OS3Requests.searchSALogTypes Nothing
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype", "_search"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      let body = fromJust (bhRequestBody r)
+      LBS.unpack body `shouldContain` "match_all"
+
+    it "updateSALogType PUTs /logtype/{id} with the encoded body" $ do
+      let req =
+            OS3A.SALogType
+              { OS3A.saLogTypeName = "custom1",
+                OS3A.saLogTypeDescription = Just "updated",
+                OS3A.saLogTypeSource = Just OS3A.SALogTypeSourceCustom,
+                OS3A.saLogTypeTags = Nothing,
+                OS3A.saLogTypeOther = Null
+              }
+          r = OS3Requests.updateSALogType "lt1" req
+      bhRequestMethod r `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype", "lt1"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+
+    it "deleteSALogType DELETEs /logtype/{id} with no body" $ do
+      let r = OS3Requests.deleteSALogType "lt1"
+      bhRequestMethod r `shouldBe` "DELETE"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype", "lt1"]
+      getRawEndpointQueries (bhRequestEndpoint r) `shouldBe` []
+      bhRequestBody r `shouldBe` Nothing
+
+    it "getSAAlerts keeps the detector_id as a single opaque path segment" $
+      getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAAlerts (OS3A.DetectorId "a/b")))
+        `shouldBe` ["_plugins", "_security_analytics", "alerts"]
+
+  describe "Alerts/Findings/Correlation/LogType endpoint shape (OpenSearch 2)" $ do
+    it "getSAAlertsWith GETs .../alerts" $ do
+      let r = OS2Requests.getSAAlertsWith OS2A.defaultSAGetAlertsOptions
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "alerts"]
+
+    it "acknowledgeSADetectorAlerts POSTs .../detectors/{id}/_acknowledge/alerts" $ do
+      let r = OS2Requests.acknowledgeSADetectorAlerts (OS2A.DetectorId "d1") ["a1"]
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "detectors", "d1", "_acknowledge", "alerts"]
+
+    it "searchSAFindings GETs .../findings/_search" $ do
+      let r = OS2Requests.searchSAFindings OS2A.defaultSASearchFindingsOptions
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "findings", "_search"]
+
+    it "createSACorrelationRule POSTs .../correlation/rules" $ do
+      let r = OS2Requests.createSACorrelationRule (OS2A.CreateSACorrelationRuleRequest [])
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlation", "rules"]
+
+    it "getSACorrelations GETs .../correlations" $ do
+      let r = OS2Requests.getSACorrelations OS2A.defaultGetSACorrelationsOptions
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlations"]
+
+    it "findSACorrelation GETs .../findings/correlate" $ do
+      let r = OS2Requests.findSACorrelation OS2A.defaultFindSACorrelationOptions
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "findings", "correlate"]
+
+    it "searchSACorrelationAlerts GETs .../correlationAlerts" $ do
+      let r = OS2Requests.searchSACorrelationAlerts OS2A.defaultSearchSACorrelationAlertsOptions
+      bhRequestMethod r `shouldBe` "GET"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "correlationAlerts"]
+
+    it "acknowledgeSACorrelationAlerts POSTs .../_acknowledge/correlationAlerts" $ do
+      let r = OS2Requests.acknowledgeSACorrelationAlerts []
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "_acknowledge", "correlationAlerts"]
+
+    it "createSALogType POSTs .../logtype" $ do
+      let r = OS2Requests.createSALogType (OS2A.SALogType "n" Nothing Nothing Nothing Null)
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype"]
+
+    it "searchSALogTypes POSTs .../logtype/_search" $ do
+      let r = OS2Requests.searchSALogTypes Nothing
+      bhRequestMethod r `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint r)
+        `shouldBe` ["_plugins", "_security_analytics", "logtype", "_search"]
+
+    it "updateSALogType PUTs .../logtype/{id}" $ do
+      let r = OS2Requests.updateSALogType "lt1" (OS2A.SALogType "n" Nothing Nothing Nothing Null)
+      bhRequestMethod r `shouldBe` "PUT"
+
+    it "deleteSALogType DELETEs .../logtype/{id}" $ do
+      let r = OS2Requests.deleteSALogType "lt1"
+      bhRequestMethod r `shouldBe` "DELETE"
+
+  describe "Alerts/Findings/Correlation/LogType cross-backend parity (OS2/OS3)" $ do
+    let alertOpts2 = OS2A.defaultSAGetAlertsOptions
+        alertOpts3 = OS3A.defaultSAGetAlertsOptions
+        ackBody = ["a1" :: Text]
+        corrReq2 = OS2A.CreateSACorrelationRuleRequest []
+        corrReq3 = OS3A.CreateSACorrelationRuleRequest []
+        logType2 = OS2A.SALogType "n" Nothing Nothing Nothing Null
+        logType3 = OS3A.SALogType "n" Nothing Nothing Nothing Null
+
+    it "getSAAlertsWith: OS2/OS3 produce the same path, method, and queries" $ do
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAAlertsWith alertOpts2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAAlertsWith alertOpts3))
+      bhRequestMethod (OS2Requests.getSAAlertsWith alertOpts2)
+        `shouldBe` bhRequestMethod (OS3Requests.getSAAlertsWith alertOpts3)
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.getSAAlertsWith alertOpts2))
+        `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getSAAlertsWith alertOpts3))
+
+    it "acknowledgeSADetectorAlerts: OS2/OS3 produce the same path, method, and body" $ do
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.acknowledgeSADetectorAlerts (OS2A.DetectorId "d") ackBody))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.acknowledgeSADetectorAlerts (OS3A.DetectorId "d") ackBody))
+      bhRequestBody (OS2Requests.acknowledgeSADetectorAlerts (OS2A.DetectorId "d") ackBody)
+        `shouldBe` bhRequestBody (OS3Requests.acknowledgeSADetectorAlerts (OS3A.DetectorId "d") ackBody)
+
+    it "searchSAFindings: OS2/OS3 produce the same path and method" $ do
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSAFindings OS2A.defaultSASearchFindingsOptions))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSAFindings OS3A.defaultSASearchFindingsOptions))
+      bhRequestMethod (OS2Requests.searchSAFindings OS2A.defaultSASearchFindingsOptions)
+        `shouldBe` bhRequestMethod (OS3Requests.searchSAFindings OS3A.defaultSASearchFindingsOptions)
+
+    it "createSACorrelationRule: OS2/OS3 produce the same path, method, and body" $ do
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.createSACorrelationRule corrReq2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSACorrelationRule corrReq3))
+      bhRequestBody (OS2Requests.createSACorrelationRule corrReq2)
+        `shouldBe` bhRequestBody (OS3Requests.createSACorrelationRule corrReq3)
+
+    it "getSACorrelations: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.getSACorrelations OS2A.defaultGetSACorrelationsOptions))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSACorrelations OS3A.defaultGetSACorrelationsOptions))
+
+    it "findSACorrelation: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.findSACorrelation OS2A.defaultFindSACorrelationOptions))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.findSACorrelation OS3A.defaultFindSACorrelationOptions))
+
+    it "searchSACorrelationAlerts: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSACorrelationAlerts OS2A.defaultSearchSACorrelationAlertsOptions))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSACorrelationAlerts OS3A.defaultSearchSACorrelationAlertsOptions))
+
+    it "acknowledgeSACorrelationAlerts: OS2/OS3 produce the same path, method, and body" $ do
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.acknowledgeSACorrelationAlerts ackBody))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.acknowledgeSACorrelationAlerts ackBody))
+      bhRequestBody (OS2Requests.acknowledgeSACorrelationAlerts ackBody)
+        `shouldBe` bhRequestBody (OS3Requests.acknowledgeSACorrelationAlerts ackBody)
+
+    it "createSALogType: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.createSALogType logType2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSALogType logType3))
+
+    it "searchSALogTypes: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSALogTypes Nothing))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSALogTypes Nothing))
+
+    it "updateSALogType: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSALogType "lt" logType2))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSALogType "lt" logType3))
+
+    it "deleteSALogType: OS2/OS3 produce the same path and method" $
+      getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSALogType "lt"))
+        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteSALogType "lt"))
+
+  describe "SAAlertState / SADetectionType / SASeverity / SALogTypeSource enums" $ do
+    it "SAAlertState round-trips every documented value" $ do
+      OS3A.saAlertStateText OS3A.SAAlertStateActive `shouldBe` "ACTIVE"
+      OS3A.saAlertStateText OS3A.SAAlertStateAcknowledged `shouldBe` "ACKNOWLEDGED"
+      OS3A.saAlertStateText OS3A.SAAlertStateCompleted `shouldBe` "COMPLETED"
+      OS3A.saAlertStateText OS3A.SAAlertStateError `shouldBe` "ERROR"
+      OS3A.saAlertStateText OS3A.SAAlertStateDeleted `shouldBe` "DELETED"
+      decode "\"ACTIVE\"" `shouldBe` Just OS3A.SAAlertStateActive
+      decode "\"DELETED\"" `shouldBe` Just OS3A.SAAlertStateDeleted
+      decode "\"FUTURE\"" `shouldBe` Just (OS3A.SAAlertStateOther "FUTURE")
+
+    it "SADetectionType round-trips rule/threat" $ do
+      OS3A.saDetectionTypeText OS3A.SADetectionTypeRule `shouldBe` "rule"
+      decode "\"threat\"" `shouldBe` Just OS3A.SADetectionTypeThreat
+
+    it "SASeverity round-trips every documented value" $ do
+      OS3A.saSeverityText OS3A.SASeverityCritical `shouldBe` "critical"
+      decode "\"low\"" `shouldBe` Just OS3A.SASeverityLow
+
+    it "SALogTypeSource round-trips Sigma/Custom/Other" $ do
+      OS3A.saLogTypeSourceText OS3A.SALogTypeSourceSigma `shouldBe` "Sigma"
+      OS3A.saLogTypeSourceText OS3A.SALogTypeSourceCustom `shouldBe` "Custom"
+      decode "\"Custom\"" `shouldBe` Just OS3A.SALogTypeSourceCustom
+      decode "\"Future\"" `shouldBe` Just (OS3A.SALogTypeSourceOther "Future")
+
+  describe "SAGetAlertsResponse decoding (get-alerts fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"alerts\":[{\"detector_id\":\"detector_12345\",\"id\":\"alert_id_1\",\
+            \\"version\":-3,\"schema_version\":0,\"trigger_id\":\"trig1\",\
+            \\"trigger_name\":\"my_trigger\",\"finding_ids\":[\"finding_id_1\"],\
+            \\"related_doc_ids\":[\"docId1\"],\"state\":\"ACTIVE\",\
+            \\"error_message\":null,\"alert_history\":[],\"severity\":null,\
+            \\"action_execution_results\":[{\"action_id\":\"action_id_1\",\
+            \\"last_execution_time\":1665693544996,\"throttled_count\":0}],\
+            \\"start_time\":\"2022-10-13T20:39:04.995023Z\",\
+            \\"last_notification_time\":\"2022-10-13T20:39:04.995028Z\",\
+            \\"end_time\":\"2022-10-13T20:39:04.995027Z\",\
+            \\"acknowledged_time\":\"2022-10-13T20:39:04.995028Z\"}],\
+            \\"total_alerts\":1,\"detectorType\":\"windows\"}"
+
+    it "decodes the documented get-alerts fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SAGetAlertsResponse
+      OS3A.saGetAlertsResponseTotalAlerts decoded `shouldBe` Just 1
+      OS3A.saGetAlertsResponseDetectorType decoded `shouldBe` Just "windows"
+      let [alert] = OS3A.saGetAlertsResponseAlerts decoded
+      OS3A.saAlertId alert `shouldBe` Just "alert_id_1"
+      OS3A.saAlertDetectorId alert `shouldBe` Just "detector_12345"
+      OS3A.saAlertVersion alert `shouldBe` Just (-3)
+      OS3A.saAlertState alert `shouldBe` Just OS3A.SAAlertStateActive
+      OS3A.saAlertFindingIds alert `shouldBe` Just ["finding_id_1"]
+      OS3A.saAlertStartTime alert `shouldBe` Just "2022-10-13T20:39:04.995023Z"
+      let [action] = fromJust (OS3A.saAlertActionExecutionResults alert)
+      OS3A.saActionExecutionResultActionId action `shouldBe` Just "action_id_1"
+      OS3A.saActionExecutionResultLastExecutionTime action `shouldBe` Just 1665693544996
+
+    it "decodes an empty alerts array" $ do
+      let Just decoded = decode "{\"alerts\":[],\"total_alerts\":0}" :: Maybe OS3A.SAGetAlertsResponse
+      OS3A.saGetAlertsResponseAlerts decoded `shouldBe` []
+
+  describe "AcknowledgeSADetectorAlertsResponse decoding (ack fixture)" $ do
+    let reqFixture = LBS.pack "{\"alerts\":[\"id1\",\"id2\"]}"
+        respFixture =
+          LBS.pack
+            "{\"acknowledged\":[{\"id\":\"id1\",\"state\":\"ACTIVE\",\"severity\":\"1\"}],\
+            \\"failed\":[],\"missing\":[]}"
+
+    it "acknowledge request renders as {\"alerts\":[...]} (snake_case)" $ do
+      let Just decoded = decode reqFixture :: Maybe OS3A.AcknowledgeSADetectorAlertsRequest
+      OS3A.acknowledgeSADetectorAlertsRequestAlerts decoded `shouldBe` ["id1", "id2"]
+
+    it "decodes the documented ack-response fixture" $ do
+      let Just decoded = decode respFixture :: Maybe OS3A.AcknowledgeSADetectorAlertsResponse
+      let [alert] = OS3A.acknowledgeSADetectorAlertsResponseAcknowledged decoded
+      OS3A.saAlertId alert `shouldBe` Just "id1"
+      OS3A.saAlertSeverity alert `shouldBe` Just "1"
+
+  describe "SASearchFindingsResponse decoding (findings fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"total_findings\":1,\"findings\":[{\"detectorId\":\"d1\",\"id\":\"f1\",\
+            \\"related_doc_ids\":[\"1\"],\"index\":\"smallidx\",\
+            \\"queries\":[{\"id\":\"q1\",\"name\":\"q1\",\"fields\":[],\
+            \\"query\":\"field1: *value1*\",\"tags\":[\"high\",\"ad_ldap\"]}],\
+            \\"timestamp\":1708647166500,\
+            \\"document_list\":[{\"index\":\"smallidx\",\"id\":\"1\",\"found\":true,\
+            \\"document\":\"{\\\"field1\\\":\\\"value1\\\"}\"}]}]}"
+
+    it "decodes the documented findings fixture (camelCase detectorId)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SASearchFindingsResponse
+      OS3A.saSearchFindingsResponseTotalFindings decoded `shouldBe` Just 1
+      let [f] = OS3A.saSearchFindingsResponseFindings decoded
+      OS3A.saFindingDetectorId f `shouldBe` Just "d1"
+      OS3A.saFindingId f `shouldBe` Just "f1"
+      OS3A.saFindingTimestamp f `shouldBe` Just 1708647166500
+      let [q] = fromJust (OS3A.saFindingQueries f)
+      OS3A.saFindingQueryTags q `shouldBe` Just ["high", "ad_ldap"]
+      let [d] = fromJust (OS3A.saFindingDocumentList f)
+      OS3A.saFindingDocumentFound d `shouldBe` Just True
+      -- the @document@ field is a JSON-stringified source, NOT a nested object
+      OS3A.saFindingDocumentDocument d `shouldBe` Just "{\"field1\":\"value1\"}"
+
+  describe "CreateSACorrelationRuleResponse decoding (create fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"_id\":\"DxKEUIkBpIjg64IK4nXg\",\"_version\":1,\
+            \\"rule\":{\"name\":null,\"correlate\":[{\"index\":\"vpc_flow\",\
+            \\"query\":\"dstaddr:4.5.6.7\",\"category\":\"network\"}]}}"
+
+    it "decodes the documented create-correlation-rule fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.CreateSACorrelationRuleResponse
+      OS3A.createSACorrelationRuleResponseId decoded `shouldBe` "DxKEUIkBpIjg64IK4nXg"
+      OS3A.createSACorrelationRuleResponseVersion decoded `shouldBe` 1
+      let rule = OS3A.createSACorrelationRuleResponseRule decoded
+      OS3A.saCorrelationRuleName rule `shouldBe` Nothing
+      let [entry] = OS3A.saCorrelationRuleCorrelate rule
+      OS3A.saCorrelateEntryIndex entry `shouldBe` "vpc_flow"
+
+  describe "GetSACorrelationsResponse decoding (time-window fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"findings\":[{\"finding1\":\"f1\",\"logType1\":\"network\",\
+            \\"finding2\":\"f2\",\"logType2\":\"test_windows\",\
+            \\"rules\":[\"nqI2TokBgL5wWFPZ6Gfu\"]}]}"
+
+    it "decodes the documented correlations fixture (camelCase logType1/2)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.GetSACorrelationsResponse
+      let [cf] = OS3A.getSACorrelationsResponseFindings decoded
+      OS3A.saCorrelationFindingFinding1 cf `shouldBe` Just "f1"
+      OS3A.saCorrelationFindingLogType1 cf `shouldBe` Just "network"
+      OS3A.saCorrelationFindingFinding2 cf `shouldBe` Just "f2"
+      OS3A.saCorrelationFindingRules cf `shouldBe` Just ["nqI2TokBgL5wWFPZ6Gfu"]
+
+  describe "FindSACorrelationResponse decoding (correlate fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"findings\":[{\"finding\":\"5c661104-aaa9-484b-a91f-9cad4ae6d5f5\",\
+            \\"detector_type\":\"others_application\",\"score\":0.000015182109564193524}]}"
+
+    it "decodes the documented find-correlation fixture (snake_case detector_type)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.FindSACorrelationResponse
+      let [s] = OS3A.findSACorrelationResponseFindings decoded
+      OS3A.saCorrelationScoreFinding s `shouldBe` Just "5c661104-aaa9-484b-a91f-9cad4ae6d5f5"
+      OS3A.saCorrelationScoreDetectorType s `shouldBe` Just "others_application"
+      OS3A.saCorrelationScoreScore s `shouldSatisfy` maybe False (>= 0)
+
+  describe "SearchSACorrelationAlertsResponse decoding (list fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"correlationAlerts\":[{\"correlated_finding_ids\":[\"cf1\"],\
+            \\"correlation_rule_id\":\"cr1\",\"correlation_rule_name\":\"rule-corr\",\
+            \\"user\":null,\"id\":\"ca1\",\"version\":1,\"schema_version\":1,\
+            \\"trigger_name\":\"trigger1\",\"state\":\"ACTIVE\",\
+            \\"error_message\":null,\"severity\":\"1\",\
+            \\"action_execution_results\":[{\"action_id\":\"act1\",\
+            \\"last_execution_time\":1718824628257,\"throttled_count\":0}],\
+            \\"start_time\":\"2024-06-19T20:37:08.257Z\",\
+            \\"end_time\":\"2024-06-19T20:42:08.257Z\",\"acknowledged_time\":null}],\
+            \\"total_alerts\":1}"
+
+    it "decodes the documented correlation-alerts fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SearchSACorrelationAlertsResponse
+      OS3A.searchSACorrelationAlertsResponseTotalAlerts decoded `shouldBe` Just 1
+      let [ca] = OS3A.searchSACorrelationAlertsResponseCorrelationAlerts decoded
+      OS3A.saCorrelationAlertId ca `shouldBe` Just "ca1"
+      OS3A.saCorrelationAlertCorrelationRuleId ca `shouldBe` Just "cr1"
+      OS3A.saCorrelationAlertCorrelatedFindingIds ca `shouldBe` Just ["cf1"]
+      OS3A.saCorrelationAlertState ca `shouldBe` Just OS3A.SAAlertStateActive
+      OS3A.saCorrelationAlertSeverity ca `shouldBe` Just "1"
+      -- the typed action_execution_results (S4 fix: matches SAAlert's typing)
+      let [action] = fromJust (OS3A.saCorrelationAlertActionExecutionResults ca)
+      OS3A.saActionExecutionResultActionId action `shouldBe` Just "act1"
+      OS3A.saActionExecutionResultThrottledCount action `shouldBe` Just 0
+
+  describe "AcknowledgeSACorrelationAlerts (request + response) decoding" $ do
+    let reqFixture = LBS.pack "{\"alertIds\":[\"ca1\",\"ca2\"]}"
+        respFixture =
+          LBS.pack
+            "{\"acknowledged\":[{\"id\":\"ca1\",\"state\":\"ACTIVE\"}],\"failed\":[]}"
+
+    it "acknowledge request renders as {\"alertIds\":[...]} (camelCase, NOT alerts)" $ do
+      let Just decoded = decode reqFixture :: Maybe OS3A.AcknowledgeSACorrelationAlertsRequest
+      OS3A.acknowledgeSACorrelationAlertsRequestAlertIds decoded `shouldBe` ["ca1", "ca2"]
+      LBS.unpack (encode (OS3A.AcknowledgeSACorrelationAlertsRequest ["x"]))
+        `shouldContain` "\"alertIds\""
+
+    it "decodes the documented ack-correlation-alerts fixture (NO missing key)" $ do
+      let Just decoded = decode respFixture :: Maybe OS3A.AcknowledgeSACorrelationAlertsResponse
+      let [ca] = OS3A.acknowledgeSACorrelationAlertsResponseAcknowledged decoded
+      OS3A.saCorrelationAlertId ca `shouldBe` Just "ca1"
+
+  describe "SALogType / SALogTypeResponse decoding (create fixture)" $ do
+    let reqFixture =
+          LBS.pack
+            "{\"description\":\"custom-log-type-desc\",\"name\":\"custom-log-type4\",\
+            \\"source\":\"Custom\"}"
+        respFixture =
+          LBS.pack
+            "{\"_id\":\"m98uk4kBlb9cbROIpEj2\",\"_version\":1,\
+            \\"logType\":{\"name\":\"custom-log-type4\",\
+            \\"description\":\"custom-log-type-desc\",\"source\":\"Custom\",\
+            \\"tags\":{\"correlation_id\":27}}}"
+
+    it "decodes a documented log-type request body" $ do
+      let Just decoded = decode reqFixture :: Maybe OS3A.SALogType
+      OS3A.saLogTypeName decoded `shouldBe` "custom-log-type4"
+      OS3A.saLogTypeSource decoded `shouldBe` Just OS3A.SALogTypeSourceCustom
+
+    it "decodes the documented log-type create/update fixture (camelCase logType wrapper)" $ do
+      let Just decoded = decode respFixture :: Maybe OS3A.SALogTypeResponse
+      OS3A.saLogTypeResponseId decoded `shouldBe` "m98uk4kBlb9cbROIpEj2"
+      OS3A.saLogTypeResponseVersion decoded `shouldBe` 1
+      let lt = OS3A.saLogTypeResponseLogType decoded
+      OS3A.saLogTypeName lt `shouldBe` "custom-log-type4"
+      let tags = fromJust (OS3A.saLogTypeTags lt)
+      OS3A.saLogTypeTagsCorrelationId tags `shouldBe` Just 27
+
+  describe "SALogTypesSearchResponse decoding (search fixture)" $ do
+    let fixture =
+          LBS.pack
+            "{\"took\":3,\"timed_out\":false,\"_shards\":{\"total\":1,\
+            \\"successful\":1,\"skipped\":0,\"failed\":0},\
+            \\"hits\":{\"total\":{\"value\":26,\"relation\":\"eq\"},\
+            \\"max_score\":2.0,\"hits\":[{\"_index\":\".opensearch-sap-log-types-config\",\
+            \\"_id\":\"s3\",\"_score\":2.0,\
+            \\"_source\":{\"name\":\"s3\",\"description\":\"Windows logs\",\
+            \\"source\":\"Sigma\",\"tags\":{\"correlation_id\":21}}},{\
+            \\"_index\":\".opensearch-sap-log-types-config\",\"_id\":\"custom1\",\
+            \\"_score\":2.0,\"_source\":{\"name\":\"custom-lt\",\"description\":\"d\",\
+            \\"source\":\"Custom\",\"tags\":null}}]}}"
+
+    it "decodes the documented log-type search fixture (standard OS search envelope)" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SALogTypesSearchResponse
+      OS3A.saLogTypesSearchResponseTook decoded `shouldBe` Just 3
+      let total = fromJust (OS3A.saLogTypesSearchResponseHitsTotal decoded)
+      OS3A.saLogTypesTotalValue total `shouldBe` 26
+      OS3A.saLogTypesTotalRelation total `shouldBe` OS3A.SALogTypesTotalRelationEq
+      length (OS3A.saLogTypesSearchResponseHits decoded) `shouldBe` 2
+      let lts = OS3A.saLogTypesSearchResponseLogTypes decoded
+      length lts `shouldBe` 2
+      -- Check fields individually (the saLogTypeOther catch-all breaks structural equality)
+      OS3A.saLogTypeName (head lts) `shouldBe` "s3"
+      OS3A.saLogTypeDescription (head lts) `shouldBe` Just "Windows logs"
+      OS3A.saLogTypeSource (head lts) `shouldBe` Just OS3A.SALogTypeSourceSigma
+      let Just tags = OS3A.saLogTypeTags (head lts)
+      OS3A.saLogTypeTagsCorrelationId tags `shouldBe` Just 21
+
+    it "tolerates null tags on a custom log type" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.SALogTypesSearchResponse
+          lts = OS3A.saLogTypesSearchResponseLogTypes decoded
+      OS3A.saLogTypeTags (lts !! 1) `shouldBe` Nothing
+
+  describe "DeleteSALogTypeResponse decoding (delete fixture)" $ do
+    let fixture = LBS.pack "{\"_id\":\"m98uk4kBlb9cbROIpEj2\",\"_version\":1}"
+
+    it "decodes the documented delete-log-type fixture" $ do
+      let Just decoded = decode fixture :: Maybe OS3A.DeleteSALogTypeResponse
+      OS3A.deleteSALogTypeResponseId decoded `shouldBe` "m98uk4kBlb9cbROIpEj2"
+      OS3A.deleteSALogTypeResponseVersion decoded `shouldBe` 1
+
+  describe "Alerts/Findings/Correlation/LogType request rendering" $ do
+    it "CreateSACorrelationRuleRequest round-trips through encode/decode" $ do
+      let req = OS3A.CreateSACorrelationRuleRequest [OS3A.SACorrelateEntry "i" "q" "c"]
+      decode (encode req) `shouldBe` Just req
+
+    it "SACorrelateEntry round-trips" $ do
+      let e = OS3A.SACorrelateEntry "vpc_flow" "dstaddr:1.2.3.4" "network"
+      decode (encode e) `shouldBe` Just e
+
+    it "SALogType renders with documented fields (omits Nothing tags)" $ do
+      let req = OS3A.SALogType "n" (Just "d") (Just OS3A.SALogTypeSourceCustom) Nothing Null
+          body = encode req
+      LBS.unpack body `shouldContain` "\"name\""
+      LBS.unpack body `shouldContain` "\"Custom\""
+      LBS.unpack body `shouldNotContain` "\"tags\""
+
+    it "SALogType preserves an unknown forward-compat key via the catch-all" $ do
+      let lbs = LBS.pack "{\"name\":\"n\",\"future_key\":42}"
+          Just decoded = decode lbs :: Maybe OS3A.SALogType
+      OS3A.saLogTypeName decoded `shouldBe` "n"
+      LBS.unpack (encode decoded) `shouldContain` "\"future_key\""
+
+    it "defaultSALogTypeSearchQuery renders as {\"query\":{\"match_all\":{}}}" $ do
+      LBS.unpack (encode OS3A.defaultSALogTypeSearchQuery) `shouldContain` "match_all"
+
+    it "AcknowledgeSADetectorAlertsRequest round-trips" $ do
+      let req = OS3A.AcknowledgeSADetectorAlertsRequest ["a", "b"]
+      decode (encode req) `shouldBe` Just req
+
+    it "AcknowledgeSACorrelationAlertsRequest round-trips (camelCase alertIds)" $ do
+      let req = OS3A.AcknowledgeSACorrelationAlertsRequest ["a", "b"]
+      decode (encode req) `shouldBe` Just req
+      LBS.unpack (encode req) `shouldContain` "\"alertIds\""
+
+  describe "Alerts/Findings/Correlation/LogType live round-trip (gated)" $ do
+    os2It <- runIO os2OnlyIT
+    os3It <- runIO os3OnlyIT
+
+    os2It "OS2: getSAAlerts/Findings/Correlations/LogTypes stay pending (no live fixtures yet)" $
+      pendingWith
+        "Live round-trips for the alerts/findings/correlation/log-type \
+        \endpoints are not yet wired (require a Security Analytics \
+        \detector with findings/alerts set up). The endpoint shapes and \
+        \wire formats are pinned by the pure tests above; live \
+        \verification tracked as a follow-up."
+
+    os3It "OS3: getSAAlerts/Findings/Correlations/LogTypes stay pending (no live fixtures yet)" $
+      pendingWith
+        "Live round-trips for the alerts/findings/correlation/log-type \
+        \endpoints are not yet wired (require a Security Analytics \
+        \detector with findings/alerts set up). The endpoint shapes and \
+        \wire formats are pinned by the pure tests above; live \
+        \verification tracked as a follow-up."
+
+  -- =========================================================== --
   -- Live round-trip: gated per-OS with os{n}OnlyIT (the          --
   -- 'Test.NeuralClearCacheSpec' pattern). Wire shapes            --
   -- live-verified on OS 2.19.5 and 3.7.0 (bead bloodhound-z5j).  --

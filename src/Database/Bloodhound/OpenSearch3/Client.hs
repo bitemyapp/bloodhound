@@ -110,6 +110,19 @@ module Database.Bloodhound.OpenSearch3.Client
     createSAMappings,
     getSAMappings,
     updateSAMappings,
+    getSAAlertsWith,
+    getSAAlerts,
+    acknowledgeSADetectorAlerts,
+    searchSAFindings,
+    createSACorrelationRule,
+    getSACorrelations,
+    findSACorrelation,
+    searchSACorrelationAlerts,
+    acknowledgeSACorrelationAlerts,
+    createSALogType,
+    searchSALogTypes,
+    updateSALogType,
+    deleteSALogType,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -1411,6 +1424,117 @@ updateSAMappings ::
   SAUpdateMappingsRequest ->
   m Acknowledged
 updateSAMappings = performBHRequest . Requests.updateSAMappings
+
+-- | 'getSAAlertsWith' lists Security Analytics alert documents with the
+-- supplied options. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getSAAlertsWith'.
+getSAAlertsWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SAGetAlertsOptions ->
+  m SAGetAlertsResponse
+getSAAlertsWith = performBHRequest . Requests.getSAAlertsWith
+
+-- | 'getSAAlerts' lists the alert documents of a single detector. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getSAAlerts'.
+getSAAlerts ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  DetectorId ->
+  m [SAAlert]
+getSAAlerts = performBHRequest . Requests.getSAAlerts
+
+-- | 'acknowledgeSADetectorAlerts' acknowledges one or more active
+-- alerts of a detector. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.acknowledgeSADetectorAlerts'.
+acknowledgeSADetectorAlerts ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  DetectorId ->
+  [Text] ->
+  m AcknowledgeSADetectorAlertsResponse
+acknowledgeSADetectorAlerts = (performBHRequest .) . Requests.acknowledgeSADetectorAlerts
+
+-- | 'searchSAFindings' lists Security Analytics finding documents. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchSAFindings'.
+searchSAFindings ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SASearchFindingsOptions ->
+  m (ParsedEsResponse SASearchFindingsResponse)
+searchSAFindings = performBHRequest . Requests.searchSAFindings
+
+-- | 'createSACorrelationRule' creates a correlation rule. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createSACorrelationRule'.
+createSACorrelationRule ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  CreateSACorrelationRuleRequest ->
+  m CreateSACorrelationRuleResponse
+createSACorrelationRule = performBHRequest . Requests.createSACorrelationRule
+
+-- | 'getSACorrelations' lists pairwise finding correlations within a
+-- time window. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.getSACorrelations'.
+getSACorrelations ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  GetSACorrelationsOptions ->
+  m GetSACorrelationsResponse
+getSACorrelations = performBHRequest . Requests.getSACorrelations
+
+-- | 'findSACorrelation' lists correlated findings for a given finding.
+-- See
+-- 'Database.Bloodhound.OpenSearch3.Requests.findSACorrelation'.
+findSACorrelation ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  FindSACorrelationOptions ->
+  m FindSACorrelationResponse
+findSACorrelation = performBHRequest . Requests.findSACorrelation
+
+-- | 'searchSACorrelationAlerts' lists correlation alerts. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchSACorrelationAlerts'.
+searchSACorrelationAlerts ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SearchSACorrelationAlertsOptions ->
+  m SearchSACorrelationAlertsResponse
+searchSACorrelationAlerts = performBHRequest . Requests.searchSACorrelationAlerts
+
+-- | 'acknowledgeSACorrelationAlerts' acknowledges one or more
+-- correlation alerts. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.acknowledgeSACorrelationAlerts'.
+acknowledgeSACorrelationAlerts ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  [Text] ->
+  m AcknowledgeSACorrelationAlertsResponse
+acknowledgeSACorrelationAlerts = performBHRequest . Requests.acknowledgeSACorrelationAlerts
+
+-- | 'createSALogType' creates a custom log type. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.createSALogType'.
+createSALogType ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SALogType ->
+  m SALogTypeResponse
+createSALogType = performBHRequest . Requests.createSALogType
+
+-- | 'searchSALogTypes' searches the log type store. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.searchSALogTypes'.
+searchSALogTypes ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe SALogTypeSearchQuery ->
+  m (ParsedEsResponse SALogTypesSearchResponse)
+searchSALogTypes = performBHRequest . Requests.searchSALogTypes
+
+-- | 'updateSALogType' replaces a custom log type. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.updateSALogType'.
+updateSALogType ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Text ->
+  SALogType ->
+  m SALogTypeResponse
+updateSALogType = (performBHRequest .) . Requests.updateSALogType
+
+-- | 'deleteSALogType' deletes a custom log type. See
+-- 'Database.Bloodhound.OpenSearch3.Requests.deleteSALogType'.
+deleteSALogType ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Text ->
+  m DeleteSALogTypeResponse
+deleteSALogType = performBHRequest . Requests.deleteSALogType
 
 -- | 'getDestinations' lists every configured alerting destination.
 -- Returns the bare 'Destination' list (the paging envelope is

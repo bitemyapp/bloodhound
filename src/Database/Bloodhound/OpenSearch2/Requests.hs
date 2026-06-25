@@ -126,6 +126,19 @@ module Database.Bloodhound.OpenSearch2.Requests
     createSAMappings,
     getSAMappings,
     updateSAMappings,
+    getSAAlertsWith,
+    getSAAlerts,
+    acknowledgeSADetectorAlerts,
+    searchSAFindings,
+    createSACorrelationRule,
+    getSACorrelations,
+    findSACorrelation,
+    searchSACorrelationAlerts,
+    acknowledgeSACorrelationAlerts,
+    createSALogType,
+    searchSALogTypes,
+    updateSALogType,
+    deleteSALogType,
     getDestinations,
     getDestinationsWith,
     createDestination,
@@ -2583,6 +2596,320 @@ updateSAMappings ::
   BHRequest StatusDependant Acknowledged
 updateSAMappings req =
   put (mkEndpoint ["_plugins", "_security_analytics", "mappings"]) (encode req)
+
+-- =========================================================================
+-- Security Analytics plugin: alerts, findings, correlations, log types
+-- =========================================================================
+
+-- | 'getSAAlertsWith' lists Security Analytics alert documents via
+-- @GET /_plugins/_security_analytics/alerts@, forwarding the supplied
+-- 'SAGetAlertsOptions' as query-string parameters (filtering by
+-- @detector_id@ \/ @detectorType@ — one of which the server requires —
+-- plus @alertState@ \/ @severityLevel@, pagination via @size@ \/
+-- @startIndex@, sort via @sortString@ \/ @sortOrder@ \/ @missing@,
+-- free-text @searchString@). Pass 'defaultSAGetAlertsOptions' (with one
+-- of the two detector filters set via record update) for the plain
+-- GET. Returns the full 'SAGetAlertsResponse' envelope so callers can
+-- read @total_alerts@ (which differs from the page size when @size@
+-- truncates the result). Mirrors the Alerting 'getAlertsWith' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, missing required @detector_id@\/@detectorType@) decodes as an
+-- 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/alert-finding-api/#get-alerts>.
+getSAAlertsWith ::
+  SAGetAlertsOptions ->
+  BHRequest StatusDependant SAGetAlertsResponse
+getSAAlertsWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_security_analytics", "alerts"]
+        `withQueries` saGetAlertsOptionsParams opts
+
+-- | 'getSAAlerts' lists the alert documents of a single detector.
+-- Equivalent to 'getSAAlertsWith' with 'defaultSAGetAlertsOptions' (the
+-- @detector_id@ is set from the argument) and projects out the bare
+-- @['SAAlert']@ list (the paging envelope is discarded). Callers
+-- needing @total_alerts@ or custom filtering should use
+-- 'getSAAlertsWith'. Mirrors the Alerting 'getAlerts' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx decodes as an 'EsError'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/alert-finding-api/#get-alerts>.
+getSAAlerts ::
+  DetectorId ->
+  BHRequest StatusDependant [SAAlert]
+getSAAlerts did =
+  saGetAlertsResponseAlerts
+    <$> getSAAlertsWith
+      defaultSAGetAlertsOptions
+        { saGetAlertsOptionsDetectorId = Just (unDetectorId did)
+        }
+
+-- | 'acknowledgeSADetectorAlerts' acknowledges one or more active alerts
+-- of a Security Analytics detector via
+-- @POST /_plugins/_security_analytics/detectors/{detector_id}/_acknowledge/alerts@.
+-- The request body is the encoded 'AcknowledgeSADetectorAlertsRequest'
+-- (@{"alerts":[ids]}@). Alerts already in a terminal state are not
+-- transitioned and are echoed in the @failed@ array of the
+-- 'AcknowledgeSADetectorAlertsResponse'. Mirrors the Alerting
+-- 'acknowledgeAlert' precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid detector id, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/alert-finding-api/#acknowledge-alerts>.
+acknowledgeSADetectorAlerts ::
+  DetectorId ->
+  [Text] ->
+  BHRequest StatusDependant AcknowledgeSADetectorAlertsResponse
+acknowledgeSADetectorAlerts (DetectorId did) alertIds =
+  post
+    (mkEndpoint ["_plugins", "_security_analytics", "detectors", did, "_acknowledge", "alerts"])
+    (encode (AcknowledgeSADetectorAlertsRequest alertIds))
+
+-- | 'searchSAFindings' lists Security Analytics finding documents via
+-- @GET /_plugins/_security_analytics/findings/_search@, forwarding the
+-- supplied 'SASearchFindingsOptions' as query-string parameters
+-- (filtering by @detector_id@ \/ @detectorType@ \/ @severity@ \/
+-- @detectionType@, pagination via @size@ \/ @startIndex@, sort via
+-- @sortOrder@). Pass 'defaultSASearchFindingsOptions' for the plain
+-- no-arg GET that returns the first page of all findings.
+--
+-- Note: the @GET \/findings\/_search@ endpoint is the only documented
+-- findings-retrieval surface; per-id GET is not documented. The
+-- response envelope is plugin-specific (@{total_findings, findings}@)
+-- and is NOT the standard OpenSearch search envelope; the decoded
+-- 'SASearchFindingsResponse' reflects this.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/alert-finding-api/#get-findings>.
+searchSAFindings ::
+  SASearchFindingsOptions ->
+  BHRequest StatusDependant (ParsedEsResponse SASearchFindingsResponse)
+searchSAFindings opts =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_security_analytics", "findings", "_search"]
+        `withQueries` saSearchFindingsOptionsParams opts
+
+-- | 'createSACorrelationRule' creates a Security Analytics correlation
+-- rule via @POST /_plugins/_security_analytics/correlation/rules@. The
+-- request body carries the list of index\/query\/category triples
+-- ('SACorrelateEntry') that define the correlation; the server assigns
+-- an @_id@ and @_version@ and echoes the persisted 'SACorrelationRule'
+-- in 'createSACorrelationRuleResponseRule'.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/correlation-eng/#create-correlation-rule>.
+createSACorrelationRule ::
+  CreateSACorrelationRuleRequest ->
+  BHRequest StatusDependant CreateSACorrelationRuleResponse
+createSACorrelationRule req =
+  post (mkEndpoint ["_plugins", "_security_analytics", "correlation", "rules"]) (encode req)
+
+-- | 'getSACorrelations' lists pairwise finding correlations within a
+-- time window via @GET /_plugins/_security_analytics/correlations@. The
+-- two required query parameters @start_timestamp@ and @end_timestamp@
+-- (epoch-millis integers) are carried in 'GetSACorrelationsOptions';
+-- the caller MUST set both via record update on
+-- 'defaultGetSACorrelationsOptions'. Returns the
+-- 'GetSACorrelationsResponse' envelope (@{findings: [...]}@ of
+-- 'SACorrelationFinding' pairwise entries).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, missing required timestamps) decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/correlation-eng/#query-correlations>.
+getSACorrelations ::
+  GetSACorrelationsOptions ->
+  BHRequest StatusDependant GetSACorrelationsResponse
+getSACorrelations opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_security_analytics", "correlations"]
+        `withQueries` getSACorrelationsOptionsParams opts
+
+-- | 'findSACorrelation' lists correlated findings for a given finding
+-- via @GET /_plugins/_security_analytics/findings/correlate@. The two
+-- required query parameters @finding@ (a finding id) and
+-- @detector_type@ (a log type) are carried in 'FindSACorrelationOptions';
+-- the caller MUST set both via record update on
+-- 'defaultFindSACorrelationOptions'. The optional @nearby_findings@
+-- (int) and @time_window@ (e.g. @"10m"@) tune the correlation window.
+-- Returns the 'FindSACorrelationResponse' envelope (@{findings: [...]}@
+-- of 'SACorrelationScore' entries ranked by proximity score).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, missing required parameters) decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/correlation-eng/#find-correlation>.
+findSACorrelation ::
+  FindSACorrelationOptions ->
+  BHRequest StatusDependant FindSACorrelationResponse
+findSACorrelation opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_security_analytics", "findings", "correlate"]
+        `withQueries` findSACorrelationOptionsParams opts
+
+-- | 'searchSACorrelationAlerts' lists Security Analytics correlation
+-- alerts via @GET /_plugins/_security_analytics/correlationAlerts@.
+-- The optional @correlation_rule_id@ query parameter filters the result
+-- to alerts produced by a specific correlation rule. Pass
+-- 'defaultSearchSACorrelationAlertsOptions' for the plain no-arg GET
+-- that returns all correlation alerts. Returns the
+-- 'SearchSACorrelationAlertsResponse' envelope (@{correlationAlerts,
+-- total_alerts}@).
+--
+-- /Documentation gotcha/ (pinned in the Haddock on
+-- 'SearchSACorrelationAlertsOptions'): the endpoint is declared as
+-- @GET \/correlationAlerts@, but the docs' example request uses
+-- @GET \/correlations?correlation_rule_id=...@. This function ships
+-- the declared path.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/correlation-eng/#get-correlation-alerts>.
+searchSACorrelationAlerts ::
+  SearchSACorrelationAlertsOptions ->
+  BHRequest StatusDependant SearchSACorrelationAlertsResponse
+searchSACorrelationAlerts opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_security_analytics", "correlationAlerts"]
+        `withQueries` searchSACorrelationAlertsOptionsParams opts
+
+-- | 'acknowledgeSACorrelationAlerts' acknowledges one or more
+-- correlation alerts via
+-- @POST /_plugins/_security_analytics/_acknowledge/correlationAlerts@.
+-- The request body is the encoded
+-- 'AcknowledgeSACorrelationAlertsRequest' (@{"alertIds":[ids]}@ — note
+-- the camelCase key, contrast with 'acknowledgeSADetectorAlerts' which
+-- uses snake_case @alerts@). The unusual path (@\/_acknowledge\/...@,
+-- with @_acknowledge@ as a sibling of @correlationAlerts@ rather than
+-- nested under it) is documented and matches the live server.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid alert ids, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/correlation-eng/#acknowledge-correlation-alerts>.
+acknowledgeSACorrelationAlerts ::
+  [Text] ->
+  BHRequest StatusDependant AcknowledgeSACorrelationAlertsResponse
+acknowledgeSACorrelationAlerts alertIds =
+  post
+    (mkEndpoint ["_plugins", "_security_analytics", "_acknowledge", "correlationAlerts"])
+    (encode (AcknowledgeSACorrelationAlertsRequest alertIds))
+
+-- | 'createSALogType' creates a custom Security Analytics log type via
+-- @POST /_plugins/_security_analytics/logtype@. The request body is the
+-- encoded 'SALogType' (carrying @name@, @description@, @source@, and
+-- optional @tags@); the server assigns an @_id@ and @_version@ and
+-- echoes the persisted log type in the @logType@ wrapper of
+-- 'SALogTypeResponse'. Built-in log types (@source: "Sigma"@) cannot
+-- be created via this endpoint; pass @source = 'SALogTypeSourceCustom'@
+-- (or omit the field, which the server defaults to @"Custom"@).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/log-type-api/#create-custom-log-type>.
+createSALogType ::
+  SALogType ->
+  BHRequest StatusDependant SALogTypeResponse
+createSALogType logType =
+  post (mkEndpoint ["_plugins", "_security_analytics", "logtype"]) (encode logType)
+
+-- | 'searchSALogTypes' searches the Security Analytics log type store
+-- via @POST /_plugins/_security_analytics/logtype/_search@. Pass
+-- 'Nothing' for the plain @{"query": {"match_all": {}}}@ POST that
+-- returns the first page of all log types (built-in and custom); pass
+-- @'Just' query@ to filter by name, source, tags, ... using the
+-- standard OpenSearch query DSL carried opaquely in
+-- 'saLogTypeSearchQueryQuery'. Returns the full search envelope
+-- 'SALogTypesSearchResponse' so callers can drive pagination and
+-- inspect @_shards@ health; use 'saLogTypesSearchResponseLogTypes' to
+-- project out just the @['SALogType']@ list.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial, malformed query DSL) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/log-type-api/#search-custom-log-types>.
+searchSALogTypes ::
+  Maybe SALogTypeSearchQuery ->
+  BHRequest StatusDependant (ParsedEsResponse SALogTypesSearchResponse)
+searchSALogTypes mQuery =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_security_analytics", "logtype", "_search"]
+    body = encode (maybe defaultSALogTypeSearchQuery id mQuery)
+
+-- | 'updateSALogType' replaces a custom Security Analytics log type via
+-- @PUT /_plugins/_security_analytics/logtype/{log_type_id}@. The
+-- request body is the encoded 'SALogType'; the response is the same
+-- 'SALogTypeResponse' wrapper as 'createSALogType' (with the
+-- incremented @_version@). Built-in log types cannot be updated.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing log type id (or
+-- a 4xx for an invalid body, or an attempt to update a built-in log
+-- type) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/log-type-api/#update-custom-log-type>.
+updateSALogType ::
+  Text ->
+  SALogType ->
+  BHRequest StatusDependant SALogTypeResponse
+updateSALogType logTypeId logType =
+  put (mkEndpoint ["_plugins", "_security_analytics", "logtype", logTypeId]) (encode logType)
+
+-- | 'deleteSALogType' deletes a custom Security Analytics log type via
+-- @DELETE /_plugins/_security_analytics/logtype/{log_type_id}@.
+-- Built-in log types cannot be deleted — the server rejects the
+-- request; the resulting 'EsError' surfaces via 'StatusDependant'.
+-- Returns 'DeleteSALogTypeResponse' carrying just @_id@ and @_version@.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing log type id (or
+-- a 4xx for a built-in log type id) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/2.18/security-analytics/api-tools/log-type-api/#delete-custom-log-type>.
+deleteSALogType ::
+  Text ->
+  BHRequest StatusDependant DeleteSALogTypeResponse
+deleteSALogType logTypeId =
+  delete (mkEndpoint ["_plugins", "_security_analytics", "logtype", logTypeId])
 
 -- | 'getDestinations' lists every configured alerting destination via
 -- @GET /_plugins/_alerting/destinations@. The endpoint returns a
