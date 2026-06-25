@@ -140,11 +140,22 @@ module Database.Bloodhound.OpenSearch1.Requests
     getAutoFollowStats,
     createAutoFollowPattern,
     deleteAutoFollowPattern,
+    createTransform,
+    updateTransform,
+    updateTransformWith,
+    getTransform,
+    getTransforms,
+    startTransform,
+    stopTransform,
+    explainTransform,
+    previewTransform,
+    deleteTransform,
   )
 where
 
 import Data.Aeson (FromJSON, Value (..), encode, object, toJSON, (.=))
 import qualified Data.ByteString.Lazy as BL
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -2719,6 +2730,96 @@ createRollupWith rollupId rollup mOcc =
             ("if_primary_term", Just (showText primaryTerm))
           ]
 
+-- =========================================================================
+-- Index Transforms plugin
+-- =========================================================================
+
+-- | 'createTransform' creates or replaces an Index Transforms job via
+-- @PUT /_plugins/_transform/{transform_id}@. The body is the 'Transform'
+-- wrapped under the top-level @transform@ key (see 'TransformRequest');
+-- the response is the 'TransformDocumentResponse' document envelope
+-- (@_id@, @_version@, @_seq_no@, @_primary_term@, @transform@).
+--
+-- OpenSearch treats the PUT as upsert: the same call creates a new
+-- transform when @transform_id@ is unused and overwrites an existing one
+-- otherwise (without an optimistic-concurrency guard). Use
+-- 'updateTransformWith' to make the overwrite conditional on a prior
+-- @_seq_no@ \/ @_primary_term@.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, RBAC denial,
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+createTransform ::
+  TransformId ->
+  Transform ->
+  BHRequest StatusDependant (ParsedEsResponse TransformDocumentResponse)
+createTransform transformId transform =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode (TransformRequest transform))
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId]
+
+-- | 'updateTransform' replaces an Index Transforms job via
+-- @PUT /_plugins/_transform/{transform_id}@. Equivalent to
+-- 'updateTransformWith' with 'Nothing' (no optimistic-concurrency
+-- guard), so concurrent updates to the same @transform_id@ silently
+-- clobber each other. Mirrors the 'updateMonitor' / 'updateDetector'
+-- unconditional-update precedent.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, unknown
+-- @transform_id@, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+updateTransform ::
+  TransformId ->
+  Transform ->
+  BHRequest StatusDependant (ParsedEsResponse TransformDocumentResponse)
+updateTransform transformId transform = updateTransformWith transformId transform Nothing
+
+-- | 'updateTransformWith' replaces an Index Transforms job via
+-- @PUT /_plugins/_transform/{transform_id}@ with an optional
+-- optimistic-concurrency guard. Pass @'Just' (seqNo, primaryTerm)@ —
+-- both values read from a prior 'TransformDocumentResponse' — to make
+-- the PUT conditional on the transform being unchanged since you last
+-- read it; a stale pair causes OpenSearch to respond with HTTP 409
+-- instead of silently overwriting. Pass 'Nothing' for the unconditional
+-- semantics of 'updateTransform'. The two values must be supplied
+-- together (mirroring the 'updateMonitorWith' / 'updateDetectorWith' /
+-- 'putISMPolicyWith' precedent).
+--
+-- The plugin docs document @if_seq_no@ \/ @if_primary_term@ as required
+-- for the Update operation; OpenSearch still accepts an unparameterised
+-- PUT as an overwrite (the @Nothing@ form), which is why
+-- 'updateTransform' exists as a convenience.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing @transform_id@
+-- (or a 409 on a sequence-number mismatch) decodes as an 'EsError'
+-- rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+updateTransformWith ::
+  TransformId ->
+  Transform ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant (ParsedEsResponse TransformDocumentResponse)
+updateTransformWith transformId transform mOcc =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode (TransformRequest transform))
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries baseEndpoint $
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
+
 -- | 'getRollup' fetches a single rollup job by id via
 -- @GET /_plugins/_rollup/jobs/{rollup_id}@. The response is the same
 -- document-write envelope (@_id@, @_version@, @_seq_no@,
@@ -2744,6 +2845,40 @@ getRollup rollupId =
 -- @GET /_plugins/_rollup/jobs@. The response shape is not documented in
 -- the field tables, so the body is returned as an opaque 'Value' for the
 -- caller to inspect.
+-- | 'getTransform' fetches a single Index Transforms job by id via
+-- @GET /_plugins/_transform/{transform_id}@. The response is the
+-- 'TransformDocumentResponse' document envelope carrying the persisted
+-- 'TransformResponse' (with server-injected bookkeeping fields
+-- @schema_version@, @updated_at@, @enabled_at@, @roles@,
+-- @transform_id@) alongside the document-write metadata
+-- (@_id@, @_version@, @_seq_no@, @_primary_term@).
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing @transform_id@
+-- (or the plugin not installed) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+getTransform ::
+  TransformId ->
+  BHRequest StatusDependant (ParsedEsResponse TransformDocumentResponse)
+getTransform transformId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId]
+
+-- | 'getTransforms' lists Index Transforms jobs via
+-- @GET /_plugins/_transform\/@. Pass 'Nothing' for the plain no-arg
+-- list; pass @'Just' opts@ to filter by free-text @search@, paginate
+-- with @from@ \/ @size@, or sort by @sortField@ \/ @sortDirection@ (see
+-- 'TransformsListOptions').
+--
+-- The response is a 'GetTransformsResponse' carrying @total_transforms@
+-- (the count of all transforms the caller can see, independent of
+-- pagination) and the per-page @transforms@ array. Each entry is a
+-- 'GetTransformsListEntry' with the same document envelope +
+-- 'TransformResponse' payload as 'getTransform'.
 --
 -- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
 -- denial) decodes as an 'EsError' rather than throwing.
@@ -3047,3 +3182,130 @@ deleteAutoFollowPattern req =
     deleteWithBody @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_replication", "_autofollow"]
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+getTransforms ::
+  Maybe TransformsListOptions ->
+  BHRequest StatusDependant (ParsedEsResponse GetTransformsResponse)
+getTransforms mOpts =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_transform"]
+    endpoint = case mOpts of
+      Nothing -> baseEndpoint
+      Just opts -> withQueries baseEndpoint (transformsListOptionsParams opts)
+
+-- | 'startTransform' starts an Index Transforms job via
+-- @POST /_plugins/_transform/{transform_id}/_start@. The endpoint takes
+-- no request body and returns the 'Acknowledged' envelope on success.
+-- A non-continuous transform runs to completion and transitions to the
+-- @finished@ state; a continuous transform runs on the schedule until
+-- 'stopTransform' is called. Poll 'explainTransform' for the runtime
+-- state.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @transform_id@, the
+-- plugin not installed, RBAC denial) decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+startTransform ::
+  TransformId ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+startTransform transformId =
+  withBHResponseParsedEsResponse $
+    postNoBody @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId, "_start"]
+
+-- | 'stopTransform' stops an Index Transforms job via
+-- @POST /_plugins/_transform/{transform_id}/_stop@. The endpoint takes
+-- no request body and returns the 'Acknowledged' envelope on success.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @transform_id@, the
+-- plugin not installed, RBAC denial) decodes as an 'EsError' rather
+-- than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+stopTransform ::
+  TransformId ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+stopTransform transformId =
+  withBHResponseParsedEsResponse $
+    postNoBody @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId, "_stop"]
+
+-- | 'explainTransform' returns the runtime status and statistics of an
+-- Index Transforms job via
+-- @GET /_plugins/_transform/{transform_id}/_explain@. The response is
+-- keyed by @transform_id@ at the top level; the request builder
+-- projects out the lone entry as a 'Maybe' 'TransformExplain' so the
+-- public type reads as a plain per-id lookup. The 'Nothing' branch
+-- surfaces when the server returns HTTP 200 with no entry (a miss is
+-- more typically HTTP 404 via 'StatusDependant' before the body decode
+-- runs).
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @transform_id@, the
+-- plugin not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+explainTransform ::
+  TransformId ->
+  BHRequest StatusDependant (ParsedEsResponse (Maybe TransformExplain))
+explainTransform transformId =
+  fmap (fmap (Map.lookup (unTransformId transformId)))
+    . withBHResponseParsedEsResponse
+    $ get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId, "_explain"]
+
+-- | 'previewTransform' previews what the transformed target index would
+-- look like via @POST /_plugins/_transform/_preview@. The body is the
+-- same 'Transform' wrapper as 'createTransform'; no state is
+-- persisted. The response is a 'PreviewTransformResponse' carrying the
+-- would-be target documents as opaque aeson 'Value's (the row shape is
+-- caller-driven by @groups[].target_field@ names plus @aggregations@
+-- keys).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (invalid body, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+previewTransform ::
+  Transform ->
+  BHRequest StatusDependant (ParsedEsResponse PreviewTransformResponse)
+previewTransform transform =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (TransformRequest transform))
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", "_preview"]
+
+-- | 'deleteTransform' deletes an Index Transforms job by id via
+-- @DELETE /_plugins/_transform/{transform_id}@. The endpoint does NOT
+-- delete the source or target indexes — only the transform job itself.
+--
+-- The response is the bulk-response envelope (the transform is stored
+-- as a doc in @.opensearch-ism-config@, so DELETE surfaces through the
+-- bulk handler). The shared 'BulkResponse' from
+-- @Common.Types.Bulk@ matches that envelope byte-for-byte, so we reuse
+-- it rather than introducing a per-plugin wrapper.
+--
+-- Surfaced as 'StatusDependant' so a 404 for a missing @transform_id@
+-- (or the plugin not installed) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-transforms/transforms-apis/>.
+deleteTransform ::
+  TransformId ->
+  BHRequest StatusDependant (ParsedEsResponse BulkResponse)
+deleteTransform transformId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId]

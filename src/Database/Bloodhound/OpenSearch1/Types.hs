@@ -187,6 +187,31 @@ module Database.Bloodhound.OpenSearch1.Types
     SMExplainWorkflow (..),
     SMExplainEntry (..),
     SMExplainResponse (..),
+    TransformId (..),
+    TransformPeriodUnit (..),
+    transformPeriodUnitText,
+    TransformInterval (..),
+    TransformSchedule (..),
+    TransformGroup (..),
+    TermsGroup (..),
+    HistogramGroup (..),
+    DateHistogramGroup (..),
+    Transform (..),
+    TransformResponse (..),
+    TransformRequest (..),
+    TransformDocumentResponse (..),
+    TransformSortDirection (..),
+    transformSortDirectionText,
+    TransformsListOptions (..),
+    defaultTransformsListOptions,
+    transformsListOptionsParams,
+    GetTransformsResponse (..),
+    GetTransformsListEntry (..),
+    TransformExplain (..),
+    TransformMetadata (..),
+    TransformStats (..),
+    TransformContinuousStats (..),
+    PreviewTransformResponse (..),
   )
 where
 
@@ -195,4 +220,5 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Rollups as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.IndexTransforms as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics as Reexport

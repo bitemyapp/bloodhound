@@ -291,6 +291,31 @@ module Database.Bloodhound.OpenSearch2.Types
     SMExplainWorkflow (..),
     SMExplainEntry (..),
     SMExplainResponse (..),
+    TransformId (..),
+    TransformPeriodUnit (..),
+    transformPeriodUnitText,
+    TransformInterval (..),
+    TransformSchedule (..),
+    TransformGroup (..),
+    TermsGroup (..),
+    HistogramGroup (..),
+    DateHistogramGroup (..),
+    Transform (..),
+    TransformResponse (..),
+    TransformRequest (..),
+    TransformDocumentResponse (..),
+    TransformSortDirection (..),
+    transformSortDirectionText,
+    TransformsListOptions (..),
+    defaultTransformsListOptions,
+    transformsListOptionsParams,
+    GetTransformsResponse (..),
+    GetTransformsListEntry (..),
+    TransformExplain (..),
+    TransformMetadata (..),
+    TransformStats (..),
+    TransformContinuousStats (..),
+    PreviewTransformResponse (..),
   )
 where
 
@@ -299,6 +324,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexp
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.IndexTransforms as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain as Reexport

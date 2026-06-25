@@ -140,6 +140,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.IndexTransforms
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnTrain
@@ -155,6 +156,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.IndexTransforms
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain
@@ -178,6 +180,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.CCR
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.IndexTransforms
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
@@ -265,6 +268,7 @@ test-suite bloodhound-tests
       Test.HybridQuerySpec
       Test.ILMSpec
       Test.IndexDocumentParamsSpec
+      Test.IndexTransformsSpec
       Test.IndicesSpec
       Test.IngestPipelineSpec
       Test.IndexSettingsOptionsSpec

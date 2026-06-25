@@ -193,6 +193,16 @@ module Database.Bloodhound.OpenSearch2.Client
     getAutoFollowStats,
     createAutoFollowPattern,
     deleteAutoFollowPattern,
+    createTransform,
+    updateTransform,
+    updateTransformWith,
+    getTransform,
+    getTransforms,
+    startTransform,
+    stopTransform,
+    explainTransform,
+    previewTransform,
+    deleteTransform,
   )
 where
 
@@ -2181,3 +2191,109 @@ deleteAutoFollowPattern ::
   m (ParsedEsResponse Acknowledged)
 deleteAutoFollowPattern =
   performBHRequest . Requests.deleteAutoFollowPattern
+-- =========================================================================
+-- Index Transforms plugin
+-- =========================================================================
+
+-- | 'createTransform' creates or replaces a transform job. See
+-- 'Requests.createTransform' for semantics.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+createTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  Transform ->
+  m (ParsedEsResponse TransformDocumentResponse)
+createTransform transformId transform =
+  performBHRequest $ Requests.createTransform transformId transform
+
+-- | 'updateTransform' replaces a transform job (unconditional). See
+-- 'Requests.updateTransform' for semantics.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+updateTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  Transform ->
+  m (ParsedEsResponse TransformDocumentResponse)
+updateTransform transformId transform =
+  performBHRequest $ Requests.updateTransform transformId transform
+
+-- | 'updateTransformWith' replaces a transform job with an optional
+-- optimistic-concurrency guard. See 'Requests.updateTransformWith'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+updateTransformWith ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  Transform ->
+  Maybe (Word64, Word64) ->
+  m (ParsedEsResponse TransformDocumentResponse)
+updateTransformWith transformId transform mOcc =
+  performBHRequest $ Requests.updateTransformWith transformId transform mOcc
+
+-- | 'getTransform' fetches a single transform job by id. See
+-- 'Requests.getTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+getTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  m (ParsedEsResponse TransformDocumentResponse)
+getTransform transformId =
+  performBHRequest $ Requests.getTransform transformId
+
+-- | 'getTransforms' lists transform jobs, optionally filtered /
+-- paginated. See 'Requests.getTransforms'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+getTransforms ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Maybe TransformsListOptions ->
+  m (ParsedEsResponse GetTransformsResponse)
+getTransforms mOpts =
+  performBHRequest $ Requests.getTransforms mOpts
+
+-- | 'startTransform' starts a transform job. See
+-- 'Requests.startTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+startTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  m (ParsedEsResponse Acknowledged)
+startTransform transformId =
+  performBHRequest $ Requests.startTransform transformId
+
+-- | 'stopTransform' stops a transform job. See 'Requests.stopTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+stopTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  m (ParsedEsResponse Acknowledged)
+stopTransform transformId =
+  performBHRequest $ Requests.stopTransform transformId
+
+-- | 'explainTransform' returns the runtime status and statistics of a
+-- transform job. See 'Requests.explainTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+explainTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  m (ParsedEsResponse (Maybe TransformExplain))
+explainTransform transformId =
+  performBHRequest $ Requests.explainTransform transformId
+
+-- | 'previewTransform' previews what the transformed target index would
+-- look like. See 'Requests.previewTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+previewTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  Transform ->
+  m (ParsedEsResponse PreviewTransformResponse)
+previewTransform transform =
+  performBHRequest $ Requests.previewTransform transform
+
+-- | 'deleteTransform' deletes a transform job by id. See
+-- 'Requests.deleteTransform'.
+-- See <https://docs.opensearch.org/2.18/im-plugin/index-transforms/transforms-apis/>
+deleteTransform ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  TransformId ->
+  m (ParsedEsResponse BulkResponse)
+deleteTransform transformId =
+  performBHRequest $ Requests.deleteTransform transformId
