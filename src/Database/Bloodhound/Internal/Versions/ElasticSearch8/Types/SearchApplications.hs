@@ -39,6 +39,19 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplicat
     -- * POST /_search request body
     SearchApplicationSearchParams (..),
 
+    -- * GET (list) query parameters
+    SearchApplicationListOptions (..),
+    defaultSearchApplicationListOptions,
+    searchApplicationListOptionsParams,
+    searchApplicationListOptionsQLens,
+    searchApplicationListOptionsFromLens,
+    searchApplicationListOptionsSizeLens,
+
+    -- * GET (list) response
+    SearchApplicationListResponse (..),
+    searchApplicationListResponseCountLens,
+    searchApplicationListResponseResultsLens,
+
     -- * Lenses
     searchApplicationNameLens,
     searchApplicationTemplateScriptBodyLens,
@@ -60,7 +73,7 @@ where
 
 import Data.Aeson
 import Data.String (IsString)
-import Data.Word (Word64)
+import Data.Word (Word, Word64)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)
@@ -405,3 +418,94 @@ instance FromJSON SearchApplicationSearchParams where
 searchApplicationSearchParamsParamsLens :: Lens' SearchApplicationSearchParams (Maybe Object)
 searchApplicationSearchParamsParamsLens =
   lens saspParams (\x y -> x {saspParams = y})
+
+-- | Optional URI query parameters for
+-- @GET \/_application\/search_application@ (the list endpoint).
+-- Carries the three parameters documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-list>:
+--
+-- [@saloQ@] @q@ — a Lucene query-string filter on the search-application
+--   names (e.g. @"app*"@).
+-- [@saloFrom@] @from@ — the starting offset of the first result.
+-- [@saloSize@] @size@ — the maximum number of results to return.
+--
+-- 'defaultSearchApplicationListOptions' renders no query string, so
+-- 'listSearchApplicationsWith' with it is byte-for-byte identical to
+-- 'listSearchApplications'.
+data SearchApplicationListOptions = SearchApplicationListOptions
+  { saloQ :: Maybe Text,
+    saloFrom :: Maybe Word,
+    saloSize :: Maybe Word
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SearchApplicationListOptions' with every field set to 'Nothing'.
+-- Renders no query parameters.
+defaultSearchApplicationListOptions :: SearchApplicationListOptions
+defaultSearchApplicationListOptions =
+  SearchApplicationListOptions
+    { saloQ = Nothing,
+      saloFrom = Nothing,
+      saloSize = Nothing
+    }
+
+searchApplicationListOptionsQLens :: Lens' SearchApplicationListOptions (Maybe Text)
+searchApplicationListOptionsQLens =
+  lens saloQ (\x y -> x {saloQ = y})
+
+searchApplicationListOptionsFromLens :: Lens' SearchApplicationListOptions (Maybe Word)
+searchApplicationListOptionsFromLens =
+  lens saloFrom (\x y -> x {saloFrom = y})
+
+searchApplicationListOptionsSizeLens :: Lens' SearchApplicationListOptions (Maybe Word)
+searchApplicationListOptionsSizeLens =
+  lens saloSize (\x y -> x {saloSize = y})
+
+-- | Render 'SearchApplicationListOptions' as a list of @(key, value)@
+-- query parameters suitable for 'withQueries'. 'Nothing' fields are
+-- omitted, so 'defaultSearchApplicationListOptions' produces @[]@.
+-- Numeric fields render as their decimal representation (without a
+-- trailing @.0@, since they are 'Word').
+searchApplicationListOptionsParams :: SearchApplicationListOptions -> [(Text, Maybe Text)]
+searchApplicationListOptionsParams opts =
+  catMaybes
+    [ ("q",) . Just <$> saloQ opts,
+      ("from",) . Just . showText <$> saloFrom opts,
+      ("size",) . Just . showText <$> saloSize opts
+    ]
+
+-- | Response body of @GET \/_application\/search_application@ (the list
+-- endpoint). The server returns a @count@ of matching search
+-- applications plus a @results@ array. Each 'SearchApplicationInfo'
+-- element reuses the 'getSearchApplication' single-get shape: the list
+-- endpoint typically emits only @name@ and @updated_at_millis@ per item,
+-- but the OpenAPI schema permits the full 'SearchApplicationInfo' field
+-- set, and 'SearchApplicationInfo''s 'FromJSON' defaults the absent
+-- optional fields — so a single type covers both the per-item and
+-- single-get responses.
+data SearchApplicationListResponse = SearchApplicationListResponse
+  { salrCount :: Word,
+    salrResults :: [SearchApplicationInfo]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SearchApplicationListResponse where
+  toJSON SearchApplicationListResponse {..} =
+    object
+      [ "count" .= salrCount,
+        "results" .= salrResults
+      ]
+
+instance FromJSON SearchApplicationListResponse where
+  parseJSON = withObject "SearchApplicationListResponse" $ \o ->
+    SearchApplicationListResponse
+      <$> o .:? "count" .!= 0
+      <*> o .:? "results" .!= []
+
+searchApplicationListResponseCountLens :: Lens' SearchApplicationListResponse Word
+searchApplicationListResponseCountLens =
+  lens salrCount (\x y -> x {salrCount = y})
+
+searchApplicationListResponseResultsLens :: Lens' SearchApplicationListResponse [SearchApplicationInfo]
+searchApplicationListResponseResultsLens =
+  lens salrResults (\x y -> x {salrResults = y})

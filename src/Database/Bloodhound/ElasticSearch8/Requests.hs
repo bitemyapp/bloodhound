@@ -35,6 +35,9 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteSearchApplication,
     searchApplication,
     searchApplicationWith,
+    listSearchApplications,
+    listSearchApplicationsWith,
+    renderSearchApplicationQuery,
     putDataStreamLifecycle,
     putDataStreamsLifecycle,
     getDataStreamLifecycle,
@@ -52,7 +55,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
   )
 where
 
-import Data.Aeson (FromJSON, encode)
+import Data.Aeson (FromJSON, Value, encode)
 import qualified Data.ByteString.Lazy as L
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
@@ -1015,4 +1018,66 @@ searchApplicationWith appName mParams opts =
     endpoint =
       mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_search"]
         `withQueries` searchApplicationOptionsParams opts
+    body = maybe L.empty encode mParams
+
+-- | 'listSearchApplications' builds the 'BHRequest' for
+-- @GET \/_application\/search_application@ (Elasticsearch 8.6+), which
+-- lists configured search applications. Returns a
+-- 'SearchApplicationListResponse' whose @results@ each reuse the
+-- 'SearchApplicationInfo' shape (typically carrying only @name@ and
+-- @updated_at_millis@ per item). Passing
+-- 'listSearchApplicationsWith' with 'defaultSearchApplicationListOptions'
+-- is byte-for-byte identical to this function; use it to attach the
+-- @q@\/@from@\/@size@ query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/list-search-applications.html>.
+listSearchApplications ::
+  BHRequest StatusDependant SearchApplicationListResponse
+listSearchApplications =
+  listSearchApplicationsWith defaultSearchApplicationListOptions
+
+-- | 'listSearchApplicationsWith' is the fully-parameterised form of
+-- 'listSearchApplications'. 'SearchApplicationListOptions' carries the
+-- @q@ (Lucene query-string filter), @from@ (offset) and @size@ (max
+-- results) query parameters documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-list>.
+-- Passing 'defaultSearchApplicationListOptions' yields a request
+-- byte-for-byte identical to 'listSearchApplications'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/list-search-applications.html>.
+listSearchApplicationsWith ::
+  SearchApplicationListOptions ->
+  BHRequest StatusDependant SearchApplicationListResponse
+listSearchApplicationsWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_application", "search_application"]
+        `withQueries` searchApplicationListOptionsParams opts
+
+-- | 'renderSearchApplicationQuery' builds the 'BHRequest' for
+-- @POST \/_application\/search_application\/{name}\/_render_query@
+-- (Elasticsearch 8.6+), which renders the search application's stored
+-- template against the supplied parameters and returns the resulting
+-- Elasticsearch query body /without/ executing the search. The optional
+-- 'SearchApplicationSearchParams' carries per-request template parameter
+-- overrides — the same body shape as 'searchApplication' — and
+-- 'Nothing' renders the template with its defaults. The response is the
+-- rendered search-request body (e.g. @from@, @size@, @query@, @explain@)
+-- returned as an opaque 'Value', mirroring how
+-- 'SearchApplicationScriptBody' keeps inline search bodies untyped.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-render-query.html>.
+renderSearchApplicationQuery ::
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  BHRequest StatusDependant Value
+renderSearchApplicationQuery appName mParams =
+  post @StatusDependant endpoint body
+  where
+    endpoint =
+      mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_render_query"]
     body = maybe L.empty encode mParams

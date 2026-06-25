@@ -74,6 +74,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     deleteSearchApplication,
     searchApplication,
     searchApplicationWith,
+    listSearchApplications,
+    listSearchApplicationsWith,
+    renderSearchApplicationQuery,
     getTermsEnum,
     getTermsEnumWith,
     TermValue (..),
@@ -716,6 +719,49 @@ searchApplicationWith ::
   m (ParsedEsResponse (SearchResult a))
 searchApplicationWith appName mParams opts =
   performBHRequest $ Requests9.searchApplicationWith appName mParams opts
+
+-- | 'listSearchApplications' lists configured search applications via
+-- @GET \/_application\/search_application@ on Elasticsearch 9. The wire
+-- format is identical to ES8. Use 'listSearchApplicationsWith' to attach
+-- the @q@\/@from@\/@size@ query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list>.
+listSearchApplications ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m SearchApplicationListResponse
+listSearchApplications =
+  performBHRequest Requests9.listSearchApplications
+
+-- | Fully-parameterised form of 'listSearchApplications'. Pass
+-- 'SearchApplicationListOptions' to attach the @q@\/@from@\/@size@ query
+-- parameters; see 'Requests9.listSearchApplicationsWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list>.
+listSearchApplicationsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationListOptions ->
+  m SearchApplicationListResponse
+listSearchApplicationsWith opts =
+  performBHRequest $ Requests9.listSearchApplicationsWith opts
+
+-- | 'renderSearchApplicationQuery' renders a search application's stored
+-- template against the supplied parameters and returns the resulting
+-- Elasticsearch query body /without/ executing the search, via
+-- @POST \/_application\/search_application\/{name}\/_render_query@ on
+-- Elasticsearch 9. The wire format is identical to ES8. The response is
+-- the rendered search-request body as an opaque 'Value'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-render-query>.
+renderSearchApplicationQuery ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  m Value
+renderSearchApplicationQuery appName mParams =
+  performBHRequest $ Requests9.renderSearchApplicationQuery appName mParams
 
 -- | knnSearch executes a k-NN vector search request for Elasticsearch 9.
 --

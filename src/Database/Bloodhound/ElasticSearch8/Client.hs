@@ -69,6 +69,9 @@ module Database.Bloodhound.ElasticSearch8.Client
     deleteSearchApplication,
     searchApplication,
     searchApplicationWith,
+    listSearchApplications,
+    listSearchApplicationsWith,
+    renderSearchApplicationQuery,
     getTermsEnum,
     getTermsEnumWith,
     TermValue (..),
@@ -702,6 +705,54 @@ searchApplicationWith ::
   m (ParsedEsResponse (SearchResult a))
 searchApplicationWith appName mParams opts =
   performBHRequest $ Requests8.searchApplicationWith appName mParams opts
+
+-- | 'listSearchApplications' lists configured search applications via
+-- @GET \/_application\/search_application@ (Elasticsearch 8.6+). Returns
+-- a 'SearchApplicationListResponse' whose @results@ each reuse the
+-- 'SearchApplicationInfo' shape (typically carrying only @name@ and
+-- @updated_at_millis@ per item). Use 'listSearchApplicationsWith' to
+-- attach the @q@\/@from@\/@size@ query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/list-search-applications.html>.
+listSearchApplications ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  m SearchApplicationListResponse
+listSearchApplications =
+  performBHRequest Requests8.listSearchApplications
+
+-- | Fully-parameterised form of 'listSearchApplications'. Pass
+-- 'SearchApplicationListOptions' to attach the @q@ (Lucene query-string
+-- filter), @from@ (offset) and @size@ (max results) query parameters;
+-- see 'Requests.listSearchApplicationsWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/list-search-applications.html>.
+listSearchApplicationsWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationListOptions ->
+  m SearchApplicationListResponse
+listSearchApplicationsWith opts =
+  performBHRequest $ Requests8.listSearchApplicationsWith opts
+
+-- | 'renderSearchApplicationQuery' renders a search application's stored
+-- template against the supplied parameters and returns the resulting
+-- Elasticsearch query body /without/ executing the search, via
+-- @POST \/_application\/search_application\/{name}\/_render_query@
+-- (Elasticsearch 8.6+). The optional 'SearchApplicationSearchParams'
+-- carries per-request template parameter overrides; 'Nothing' renders
+-- the template with its defaults. The response is the rendered
+-- search-request body as an opaque 'Value'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-render-query.html>.
+renderSearchApplicationQuery ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  m Value
+renderSearchApplicationQuery appName mParams =
+  performBHRequest $ Requests8.renderSearchApplicationQuery appName mParams
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is

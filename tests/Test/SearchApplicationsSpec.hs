@@ -39,7 +39,7 @@ minimalApp =
 spec :: Spec
 spec =
   describe
-    "Search Applications API (PUT/GET/DELETE/POST-search on /_application/search_application/{name})"
+    "Search Applications API (PUT/GET/DELETE/POST-search/list/render on /_application/search_application)"
     $ do
       describe "SearchApplicationName JSON" $ do
         it "round-trips a SearchApplicationName" $ do
@@ -366,6 +366,119 @@ spec =
           getRawEndpoint (bhRequestEndpoint req)
             `shouldBe` ["_application", "search_application", "r", "_search"]
           getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("typed_keys", Just "true")]
+
+        it "searchApplicationListOptionsParams default emits no params" $
+          Types.searchApplicationListOptionsParams Types.defaultSearchApplicationListOptions
+            `shouldBe` []
+        it "searchApplicationListOptionsParams renders q only" $
+          Types.searchApplicationListOptionsParams
+            Types.defaultSearchApplicationListOptions {Types.saloQ = Just "app*"}
+            `shouldBe` [("q", Just "app*")]
+        it "searchApplicationListOptionsParams renders from + size" $
+          Types.searchApplicationListOptionsParams
+            Types.defaultSearchApplicationListOptions {Types.saloFrom = Just 0, Types.saloSize = Just 3}
+            `shouldBe` [("from", Just "0"), ("size", Just "3")]
+        it "searchApplicationListOptionsParams renders q + from + size" $
+          Types.searchApplicationListOptionsParams
+            Types.defaultSearchApplicationListOptions {Types.saloQ = Just "app*", Types.saloFrom = Just 0, Types.saloSize = Just 3}
+            `shouldBe` [("q", Just "app*"), ("from", Just "0"), ("size", Just "3")]
+
+        it "listSearchApplications GETs /_application/search_application with no body (ES8)" $ do
+          let req = RequestsES8.listSearchApplications
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application"]
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+          bhRequestBody req `shouldSatisfy` isNothing
+        it "listSearchApplications default opts is byte-identical to listSearchApplications (ES8)" $ do
+          let plain = RequestsES8.listSearchApplications
+              withDef = RequestsES8.listSearchApplicationsWith Types.defaultSearchApplicationListOptions
+          getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withDef)
+          getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+          getRawEndpointQueries (bhRequestEndpoint withDef) `shouldBe` []
+        it "listSearchApplicationsWith attaches ?from&size&q (ES8)" $ do
+          let opts = Types.defaultSearchApplicationListOptions {Types.saloQ = Just "app*", Types.saloFrom = Just 0, Types.saloSize = Just 3}
+              req = RequestsES8.listSearchApplicationsWith opts
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application"]
+          getRawEndpointQueries (bhRequestEndpoint req)
+            `shouldBe` [("q", Just "app*"), ("from", Just "0"), ("size", Just "3")]
+          bhRequestBody req `shouldSatisfy` isNothing
+        it "ES9 listSearchApplications hits the same path as ES8" $ do
+          let es8Req = RequestsES8.listSearchApplications
+              es9Req = RequestsES9.listSearchApplications
+          getRawEndpoint (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpoint (bhRequestEndpoint es8Req)
+          getRawEndpointQueries (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpointQueries (bhRequestEndpoint es8Req)
+        it "ES9 listSearchApplicationsWith matches ES8 with the same opts" $ do
+          let opts = Types.defaultSearchApplicationListOptions {Types.saloSize = Just 5}
+              es8Req = RequestsES8.listSearchApplicationsWith opts
+              es9Req = RequestsES9.listSearchApplicationsWith opts
+          getRawEndpoint (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpoint (bhRequestEndpoint es8Req)
+          getRawEndpointQueries (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpointQueries (bhRequestEndpoint es8Req)
+
+        it "renderSearchApplicationQuery POSTs to .../<name>/_render_query when params are omitted (ES8)" $ do
+          let req = RequestsES8.renderSearchApplicationQuery "my-app" Nothing
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app", "_render_query"]
+        it "renderSearchApplicationQuery POSTs with a body when params are supplied (ES8)" $ do
+          let params = Types.SearchApplicationSearchParams (Just KM.empty)
+              req = RequestsES8.renderSearchApplicationQuery "my-app" (Just params)
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app", "_render_query"]
+          bhRequestBody req `shouldSatisfy` isJust
+        it "renderSearchApplicationQuery emits no query params (ES8)" $ do
+          let req = RequestsES8.renderSearchApplicationQuery "my-app" Nothing
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+        it "ES9 renderSearchApplicationQuery hits the same path as ES8" $ do
+          let es8Req = RequestsES8.renderSearchApplicationQuery "r" Nothing
+              es9Req = RequestsES9.renderSearchApplicationQuery "r" Nothing
+          getRawEndpoint (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpoint (bhRequestEndpoint es8Req)
+          getRawEndpointQueries (bhRequestEndpoint es9Req)
+            `shouldBe` getRawEndpointQueries (bhRequestEndpoint es8Req)
+
+      describe "SearchApplicationListResponse wire shape" $ do
+        it "decodes the documented list example (name + updated_at_millis per item)" $ do
+          let raw =
+                "{\"count\":2,\"results\":[\
+                \{\"name\":\"app-1\",\"updated_at_millis\":1690981129366},\
+                \{\"name\":\"app-2\",\"updated_at_millis\":1691501823939}]}"
+          case decode raw :: Maybe Types.SearchApplicationListResponse of
+            Just resp -> do
+              Types.salrCount resp `shouldBe` 2
+              length (Types.salrResults resp) `shouldBe` 2
+              Types.saiName (Types.salrResults resp !! 0) `shouldBe` "app-1"
+              Types.saiUpdatedAtMillis (Types.salrResults resp !! 0) `shouldBe` Just 1690981129366
+              -- Absent optional fields default cleanly.
+              Types.saiIndices (Types.salrResults resp !! 0) `shouldBe` []
+              Types.saiTemplate (Types.salrResults resp !! 1) `shouldBe` Nothing
+            Nothing ->
+              expectationFailure "failed to decode SearchApplicationListResponse"
+
+        it "round-trips a response with full info items" $ do
+          let item =
+                Types.SearchApplicationInfo
+                  { Types.saiName = "app-1",
+                    Types.saiIndices = [[qqIndexName|logs|]],
+                    Types.saiAnalyticsCollectionName = Nothing,
+                    Types.saiTemplate = Nothing,
+                    Types.saiUpdatedAtMillis = Just 1690981129366
+                  }
+              resp = Types.SearchApplicationListResponse 1 [item]
+          decode (encode resp) `shouldBe` Just resp
+
+        it "decodes an empty results array" $
+          case decode "{\"count\":0,\"results\":[]}" :: Maybe Types.SearchApplicationListResponse of
+            Just resp -> Types.salrCount resp `shouldBe` 0
+            Nothing -> expectationFailure "failed to decode empty list response"
+
+        it "tolerates a missing count (defaults to 0)" $
+          case decode "{\"results\":[]}" :: Maybe Types.SearchApplicationListResponse of
+            Just resp -> Types.salrCount resp `shouldBe` 0
+            Nothing -> expectationFailure "failed to decode list response without count"
 
       describe "live integration (requires ES8+ backend)" $
         backendSpecific [ElasticSearch8, ElasticSearch9] $ do

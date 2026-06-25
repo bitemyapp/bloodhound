@@ -359,6 +359,10 @@ module Database.Bloodhound.ElasticSearch9.Types
     defaultSearchApplicationOptions,
     searchApplicationOptionsParams,
     SearchApplicationSearchParams (..),
+    SearchApplicationListOptions (..),
+    defaultSearchApplicationListOptions,
+    searchApplicationListOptionsParams,
+    SearchApplicationListResponse (..),
     searchApplicationNameLens,
     searchApplicationTemplateScriptBodyLens,
     searchApplicationTemplateScriptParamsLens,
@@ -377,6 +381,11 @@ module Database.Bloodhound.ElasticSearch9.Types
     searchApplicationPutResponseResultLens,
     searchApplicationPutOptionsCreateLens,
     searchApplicationOptionsTypedKeysLens,
+    searchApplicationListOptionsQLens,
+    searchApplicationListOptionsFromLens,
+    searchApplicationListOptionsSizeLens,
+    searchApplicationListResponseCountLens,
+    searchApplicationListResponseResultsLens,
 
     -- * Terms Enum
     TermValue (..),

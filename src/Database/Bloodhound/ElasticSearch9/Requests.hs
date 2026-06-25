@@ -43,6 +43,9 @@ module Database.Bloodhound.ElasticSearch9.Requests
     deleteSearchApplication,
     searchApplication,
     searchApplicationWith,
+    listSearchApplications,
+    listSearchApplicationsWith,
+    renderSearchApplicationQuery,
     putDataStreamLifecycle,
     putDataStreamsLifecycle,
     getDataStreamLifecycle,
@@ -812,6 +815,44 @@ searchApplicationWith ::
   SearchApplicationOptions ->
   BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
 searchApplicationWith = Requests8.searchApplicationWith
+
+-- | 'listSearchApplications' builds the 'BHRequest' for
+-- @GET \/_application\/search_application@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim. See 'Requests8.listSearchApplications' for semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list>.
+listSearchApplications ::
+  BHRequest StatusDependant SearchApplicationListResponse
+listSearchApplications = Requests8.listSearchApplications
+
+-- | 'listSearchApplicationsWith' is the fully-parameterised form of
+-- 'listSearchApplications' on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.listSearchApplicationsWith' for the semantics of the
+-- @q@\/@from@\/@size@ query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list>.
+listSearchApplicationsWith ::
+  SearchApplicationListOptions ->
+  BHRequest StatusDependant SearchApplicationListResponse
+listSearchApplicationsWith = Requests8.listSearchApplicationsWith
+
+-- | 'renderSearchApplicationQuery' builds the 'BHRequest' for
+-- @POST \/_application\/search_application\/{name}\/_render_query@ on
+-- Elasticsearch 9. The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim. See
+-- 'Requests8.renderSearchApplicationQuery' for semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-render-query>.
+renderSearchApplicationQuery ::
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  BHRequest StatusDependant Value
+renderSearchApplicationQuery = Requests8.renderSearchApplicationQuery
 
 -- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
 -- @POST \/{index}\/_terms_enum@ endpoint on Elasticsearch 9. The wire
