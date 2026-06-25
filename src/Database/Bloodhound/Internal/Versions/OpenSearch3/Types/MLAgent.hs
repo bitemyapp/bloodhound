@@ -12,6 +12,14 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
     ToolInlineConfig (..),
     RegisterAgentRequest (..),
     RegisterAgentResponse (..),
+    UpdateAgentRequest (..),
+    ExecuteAgentRequest (..),
+    ExecuteAgentResponse (..),
+    InferenceResult (..),
+    ExecuteOutput (..),
+    AgUIEvent (..),
+    ExecuteStreamChunk (..),
+    isStreamChunkLast,
     AgentInfo (..),
     AgentShards (..),
     AgentTotal (..),
@@ -271,6 +279,274 @@ instance FromJSON RegisterAgentResponse where
 instance ToJSON RegisterAgentResponse where
   toJSON (RegisterAgentResponse agentId) =
     object ["agent_id" .= agentId]
+
+-- | Request body for @PUT /_plugins/_ml/agents/{agent_id}@ (the Update
+-- Agent API, introduced in OpenSearch 3.1). Every field is 'Maybe'
+-- because the update is a partial write: only the supplied fields are
+-- patched onto the stored agent document, and 'Nothing' fields are
+-- dropped on encode (via 'omitNulls'). The field set is the subset of
+-- 'RegisterAgentRequest' fields the docs mark as updatable
+-- (<https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/update-agent/>):
+-- @name@, @description@, @tools@, @app_type@, @memory.type@ and the
+-- @llm@ binding (@llm.model_id@ and the documented @llm.parameters@
+-- keys). The @type@ field itself is /not/ updatable (an agent's kind
+-- is fixed at registration time), so this record has no
+-- @updateAgentType@.
+--
+-- The @tools@ / @memory@ / @llm@ sub-objects reuse the registration
+-- types ('ToolConfig', 'MemoryConfig', 'LlmConfig') verbatim: the
+-- update wire shape for each is identical to its registration
+-- counterpart, so callers can build the partial update with the same
+-- constructors.
+data UpdateAgentRequest = UpdateAgentRequest
+  { updateAgentName :: Maybe Text,
+    updateAgentDescription :: Maybe Text,
+    updateAgentTools :: Maybe [ToolConfig],
+    updateAgentAppType :: Maybe Text,
+    updateAgentMemory :: Maybe MemoryConfig,
+    updateAgentLlm :: Maybe LlmConfig
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON UpdateAgentRequest where
+  parseJSON = withObject "UpdateAgentRequest" $ \v -> do
+    updateAgentName <- v .:? "name"
+    updateAgentDescription <- v .:? "description"
+    updateAgentTools <- v .:? "tools"
+    updateAgentAppType <- v .:? "app_type"
+    updateAgentMemory <- v .:? "memory"
+    updateAgentLlm <- v .:? "llm"
+    pure UpdateAgentRequest {..}
+
+instance ToJSON UpdateAgentRequest where
+  toJSON UpdateAgentRequest {..} =
+    omitNulls
+      [ "name" .= updateAgentName,
+        "description" .= updateAgentDescription,
+        "tools" .= updateAgentTools,
+        "app_type" .= updateAgentAppType,
+        "memory" .= updateAgentMemory,
+        "llm" .= updateAgentLlm
+      ]
+
+-- | Request body for @POST /_plugins/_ml/agents/{agent_id}/_execute@
+-- (the Execute Agent API, introduced in OpenSearch 2.13). The body is
+-- intentionally permissive: @parameters@ is an opaque 'Value' map (the
+-- regular-registration method reads keys like @question@, @verbose@,
+-- @memory_id@, @memory_container_id@, @include_token_usage@ — the set
+-- grows across plugin releases and varies by agent kind), and @input@
+-- is the unified-registration entry point whose wire shape is
+-- polymorphic (a plain 'String' for text, an 'Array' of content blocks
+-- for multimodal, or an 'Array' of message objects for
+-- conversations). Carrying both as 'Value' — rather than a closed sum
+-- — keeps the type forward-compatible with future plugin releases and
+-- matches the precedent set by 'predict' and 'searchAgents'.
+--
+-- Both fields are optional: a bare @{}@ body is a legal execute
+-- request for an agent whose configuration supplies defaults.
+-- 'omitNulls' on encode means an unset field is omitted rather than
+-- sent as @null@.
+data ExecuteAgentRequest = ExecuteAgentRequest
+  { executeAgentParameters :: Maybe Value,
+    executeAgentInput :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteAgentRequest where
+  parseJSON = withObject "ExecuteAgentRequest" $ \v -> do
+    executeAgentParameters <- v .:? "parameters"
+    executeAgentInput <- v .:? "input"
+    pure ExecuteAgentRequest {..}
+
+instance ToJSON ExecuteAgentRequest where
+  toJSON ExecuteAgentRequest {..} =
+    omitNulls
+      [ "parameters" .= executeAgentParameters,
+        "input" .= executeAgentInput
+      ]
+
+-- | Response of @POST /_plugins/_ml/agents/{agent_id}/_execute@. The
+-- body is the @inference_results@ array; each element carries an
+-- @output@ list whose entries are discriminated by their @name@ field
+-- (@response@, @memory_id@, @parent_interaction_id@, @token_usage@).
+-- Each output carries /either/ a @result@ (a bare string, present for
+-- the @response@\/@memory_id@\/@parent_interaction_id@ names) /or/ a
+-- @dataAsMap@ (a structured object, present for the @response@ name on
+-- @conversational_v2@ agents and for @token_usage@). The two payload
+-- shapes are kept as 'Maybe' on a single record (rather than a sum
+-- type) so an unknown @name@ with either shape decodes cleanly —
+-- matching the 'AgentInfo' forward-compatibility precedent.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/>.
+newtype ExecuteAgentResponse = ExecuteAgentResponse
+  { executeAgentInferenceResults :: [InferenceResult]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteAgentResponse where
+  parseJSON = withObject "ExecuteAgentResponse" $ \v -> do
+    executeAgentInferenceResults <- v .:? "inference_results" .!= []
+    pure ExecuteAgentResponse {..}
+
+instance ToJSON ExecuteAgentResponse where
+  toJSON ExecuteAgentResponse {..} =
+    object ["inference_results" .= executeAgentInferenceResults]
+
+-- | A single element of @inference_results[]@. The wire object only
+-- ever carries the @output@ array; future plugin releases adding keys
+-- here would be dropped on round-trip (acceptable — the typed surface
+-- is the @output@ list).
+newtype InferenceResult = InferenceResult
+  { inferenceResultOutput :: [ExecuteOutput]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON InferenceResult where
+  parseJSON = withObject "InferenceResult" $ \v -> do
+    inferenceResultOutput <- v .:? "output" .!= []
+    pure InferenceResult {..}
+
+instance ToJSON InferenceResult where
+  toJSON InferenceResult {..} =
+    object ["output" .= inferenceResultOutput]
+
+-- | A single entry in an 'InferenceResult'\'s @output@ list. The
+-- @name@ discriminator ('executeOutputName') selects the payload kind:
+--
+--   [@response@] either a 'executeOutputResult' string (regular and
+--   message-based agents) or an 'executeOutputDataAsMap' object
+--   (@conversational_v2@ agents, where it carries @stop_reason@,
+--   @message@, @memory_id@, @metrics@).
+--   [@memory_id@ \/ @parent_interaction_id@] always a
+--   'executeOutputResult' string.
+--   [@token_usage@] an 'executeOutputDataAsMap' object (per-turn and
+--   per-model token usage arrays), emitted only when the request set
+--   @include_token_usage: true@.
+--
+-- The record tolerates both payloads being absent (an output with
+-- neither key decodes to 'Nothing' \/ 'Nothing'), and both being
+-- present (the server does not do this, but the decoder does not
+-- enforce mutual exclusion).
+data ExecuteOutput = ExecuteOutput
+  { executeOutputName :: Maybe Text,
+    executeOutputResult :: Maybe Text,
+    executeOutputDataAsMap :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteOutput where
+  parseJSON = withObject "ExecuteOutput" $ \v -> do
+    executeOutputName <- v .:? "name"
+    executeOutputResult <- v .:? "result"
+    executeOutputDataAsMap <- v .:? "dataAsMap"
+    pure ExecuteOutput {..}
+
+instance ToJSON ExecuteOutput where
+  toJSON ExecuteOutput {..} =
+    omitNulls
+      [ "name" .= executeOutputName,
+        "result" .= executeOutputResult,
+        "dataAsMap" .= executeOutputDataAsMap
+      ]
+
+-- =========================================================================
+-- Execute Stream Agent (POST .../{id}/_execute/stream, OS 3.3+)
+-- =========================================================================
+--
+-- The streaming endpoint emits one Server-Sent Event per chunk. The
+-- per-chunk JSON shape depends on the agent family:
+--
+--   [@conversational@ agents] each chunk is the same
+--   'ExecuteAgentResponse' envelope (@inference_results.output[]@)
+--   alongside a per-chunk @response.dataAsMap.is_last@ flag. The
+--   stream terminates when a chunk carries @is_last: true@.
+--
+--   [@AG-UI@ agents (3.5+)] each chunk is a flat object discriminated
+--   by a @type@ field (@RUN_STARTED@, @TEXT_MESSAGE_START@, ...,
+--   @RUN_FINISHED@). The stream terminates on @RUN_FINISHED@.
+--
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-stream-agent/>.
+
+-- | A decoded chunk of the conversational-agent stream. This is the
+-- regular 'ExecuteAgentResponse' payload paired with the per-chunk
+-- @is_last@ flag (extracted from the @response@ output's
+-- @dataAsMap@). Use 'isStreamChunkLast' to test for the terminator.
+data ExecuteStreamChunk = ExecuteStreamChunk
+  { executeStreamChunkPayload :: ExecuteAgentResponse,
+    executeStreamChunkIsLast :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'True' when the chunk is the terminal one for its stream (the
+-- conversational agent emits a final empty-content chunk with
+-- @is_last: true@). The streaming source stops after yielding a chunk
+-- for which this is 'True'.
+isStreamChunkLast :: ExecuteStreamChunk -> Bool
+isStreamChunkLast = executeStreamChunkIsLast
+
+-- | One event of the AG-UI protocol stream. The documented event set
+-- is @RUN_STARTED@, @TEXT_MESSAGE_START@, @TEXT_MESSAGE_CONTENT@,
+-- @TEXT_MESSAGE_END@, @RUN_FINISHED@; the 'AgUIOther' constructor is
+-- an escape hatch for event types the plugin adds in future releases
+-- (mirroring the 'AgentTypeOther'\/'AgentTotalRelationOther'
+-- precedent), carrying the raw @type@ string and the verbatim JSON
+-- object so unknown events round-trip rather than throwing.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-stream-agent/>
+-- and the AG-UI protocol spec.
+data AgUIEvent
+  = AgUIRunStarted {agUIRunStartedTimestamp :: Int64, agUIRunStartedThreadId :: Text, agUIRunStartedRunId :: Text}
+  | AgUITextMessageStart {agUITextMessageStartTimestamp :: Int64, agUITextMessageStartMessageId :: Text, agUITextMessageStartRole :: Text}
+  | AgUITextMessageContent {agUITextMessageContentTimestamp :: Int64, agUITextMessageContentMessageId :: Text, agUITextMessageContentDelta :: Text}
+  | AgUITextMessageEnd {agUITextMessageEndTimestamp :: Int64, agUITextMessageEndMessageId :: Text}
+  | AgUIRunFinished {agUIRunFinishedTimestamp :: Int64, agUIRunFinishedThreadId :: Text, agUIRunFinishedRunId :: Text}
+  | AgUIOther {agUIEventType :: Text, agUIEventFields :: Value}
+  deriving stock (Eq, Show)
+
+instance FromJSON AgUIEvent where
+  parseJSON = withObject "AgUIEvent" $ \v -> do
+    typ <- v .: "type"
+    case typ :: Text of
+      "RUN_STARTED" ->
+        AgUIRunStarted
+          <$> v .: "timestamp"
+          <*> v .: "threadId"
+          <*> v .: "runId"
+      "TEXT_MESSAGE_START" ->
+        AgUITextMessageStart
+          <$> v .: "timestamp"
+          <*> v .: "messageId"
+          <*> v .:? "role" .!= "assistant"
+      "TEXT_MESSAGE_CONTENT" ->
+        AgUITextMessageContent
+          <$> v .: "timestamp"
+          <*> v .: "messageId"
+          <*> v .: "delta"
+      "TEXT_MESSAGE_END" ->
+        AgUITextMessageEnd
+          <$> v .: "timestamp"
+          <*> v .: "messageId"
+      "RUN_FINISHED" ->
+        AgUIRunFinished
+          <$> v .: "timestamp"
+          <*> v .: "threadId"
+          <*> v .: "runId"
+      _ -> pure (AgUIOther typ (Object v))
+
+instance ToJSON AgUIEvent where
+  toJSON = \case
+    AgUIRunStarted ts tid rid ->
+      object ["type" .= ("RUN_STARTED" :: Text), "timestamp" .= ts, "threadId" .= tid, "runId" .= rid]
+    AgUITextMessageStart ts mid role ->
+      object ["type" .= ("TEXT_MESSAGE_START" :: Text), "timestamp" .= ts, "messageId" .= mid, "role" .= role]
+    AgUITextMessageContent ts mid delta ->
+      object ["type" .= ("TEXT_MESSAGE_CONTENT" :: Text), "timestamp" .= ts, "messageId" .= mid, "delta" .= delta]
+    AgUITextMessageEnd ts mid ->
+      object ["type" .= ("TEXT_MESSAGE_END" :: Text), "timestamp" .= ts, "messageId" .= mid]
+    AgUIRunFinished ts tid rid ->
+      object ["type" .= ("RUN_FINISHED" :: Text), "timestamp" .= ts, "threadId" .= tid, "runId" .= rid]
+    AgUIOther typ fields ->
+      case fields of
+        Object o -> Object (KM.insert "type" (toJSON typ) o)
+        _ -> object ["type" .= typ, "fields" .= fields]
 
 -- | Response of @GET /_plugins/_ml/agents/{agent_id}@. The body is
 -- the bare stored agent document (no envelope, no @_source@ wrapper).

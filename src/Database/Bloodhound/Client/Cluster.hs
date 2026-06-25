@@ -20,11 +20,13 @@ module Database.Bloodhound.Client.Cluster
     SBackendType (..),
     emptyBody,
     mkBHEnv,
+    mkHttpRequest,
     performBHRequest,
     runBH,
     tryPerformBHRequest,
     unsafePerformBH,
     withDynamicBH,
+    withStreamingResponse,
   )
 where
 
@@ -128,22 +130,7 @@ instance (Functor m, Applicative m, MonadIO m, MonadCatch m, MonadThrow m) => Mo
   dispatch request = BH $ do
     env <- ask @BHEnv
     liftIO $ do
-      initReq <- parseUrl' $ getEndpoint (bhServer env) (bhRequestEndpoint request)
-      let setQueryStrings =
-            case bhRequestQueryStrings request of
-              [] -> id
-              xs -> HTTP.setQueryString xs
-      req <-
-        bhRequestHook env $
-          HTTP.setRequestIgnoreStatus $
-            setQueryStrings $
-              initReq
-                { HTTP.method = bhRequestMethod request,
-                  HTTP.requestHeaders =
-                    ("Content-Type", "application/json") : HTTP.requestHeaders initReq,
-                  HTTP.requestBody = HTTP.RequestBodyLBS $ fromMaybe emptyBody $ bhRequestBody request
-                }
-
+      req <- mkHttpRequest env request
       let mgr = bhManager env
       rawResp <- HTTP.httpLbs req mgr
       BHResponse <$> bhResponseHook env rawResp
@@ -165,8 +152,88 @@ performBHRequest req = tryPerformBHRequest req >>= either throwEsError return
 emptyBody :: L.ByteString
 emptyBody = L.pack ""
 
+-- | Build an @http-client@ 'HTTP.Request' from a 'BHEnv' and a
+-- 'BHRequest'. This is the single source of truth for request
+-- construction: the buffering 'dispatch' path and the streaming
+-- 'withStreamingResponse' path both route through here, so any change
+-- to header \/ body \/ query wiring applies uniformly.
+--
+-- The function preserves both query mechanisms a 'BHRequest' carries:
+-- 'bhRequestEndpoint'\'s own 'getRawEndpointQueries' (rendered into the
+-- URL string by 'getEndpoint') and the separate 'bhRequestQueryStrings'
+-- (applied via 'HTTP.setQueryString' after parsing). The body defaults
+-- to 'emptyBody' when 'Nothing' (matching the historical wire shape).
+-- Status-code exceptions are suppressed
+-- ('HTTP.setRequestIgnoreStatus') because Bloodhound does its own
+-- status-based parsing in 'parseEsResponse'.
+mkHttpRequest :: BHEnv -> BHRequest contextualized body -> IO HTTP.Request
+mkHttpRequest env request = do
+  initReq <- parseUrl' endpointText
+  let setQueryStrings =
+        case bhRequestQueryStrings request of
+          [] -> id
+          xs -> HTTP.setQueryString xs
+  bhRequestHook env $
+    HTTP.setRequestIgnoreStatus $
+      setQueryStrings $
+        initReq
+          { HTTP.method = bhRequestMethod request,
+            HTTP.requestHeaders =
+              ("Content-Type", "application/json") : HTTP.requestHeaders initReq,
+            HTTP.requestBody = HTTP.RequestBodyLBS $ fromMaybe emptyBody $ bhRequestBody request
+          }
+  where
+    endpointText = getEndpoint (bhServer env) (bhRequestEndpoint request)
+
 parseUrl' :: (MonadThrow m) => Text -> m HTTP.Request
 parseUrl' t = HTTP.parseRequest (URI.escapeURIString URI.isAllowedInURI (T.unpack t))
+
+-- | Execute a 'BHRequest' against the cluster and hand the caller the
+-- streaming response body via a bracketed continuation, instead of
+-- buffering the entire body into memory as 'dispatch'\/'performBHRequest'
+-- do. This is the low-level primitive on which streaming endpoints
+-- (e.g. the ML Commons Execute Stream Agent API, which emits
+-- Server-Sent Events) are layered.
+--
+-- The continuation receives the @http-client@ 'HTTP.Response' whose
+-- 'HTTP.responseBody' is a 'HTTP.BodyReader' (an @IO 'BS.ByteString'@
+-- that yields the next chunk on each call, blocking until data is
+-- available, and returning an empty 'BS.ByteString' at end-of-stream).
+-- The bracket ensures the connection is released when the continuation
+-- exits, even on exception. Use 'HTTP.brRead' to pull chunks manually,
+-- or feed the 'HTTP.BodyReader' into a streaming parser (e.g. the SSE
+-- parser in "Database.Bloodhound.Internal.Utils.SSE").
+--
+-- The continuation runs in 'IO' (not the underlying monad @m@): the
+-- caller is responsible for any monad-lifting it needs inside the
+-- continuation. Higher-level streaming sources built on this primitive
+-- (e.g. a @conduit@ 'ConduitT') handle that lifting themselves.
+--
+-- /Behavioural differences from 'dispatch':/
+--
+-- * The 'bhResponseHook' is __not__ invoked. The hook's type
+--   ('bhResponseHook' :: 'HTTP.Response' 'L.ByteString' -> @…@)
+--   requires the body to be fully materialized, which defeats the
+--   purpose of streaming. Debug logging that relied on the response
+--   hook will not see streaming responses.
+-- * 'HTTP.setRequestIgnoreStatus' is still applied (so non-2xx is not
+--   raised as an 'HttpException' by @http-client@); the caller is
+--   responsible for inspecting 'HTTP.responseStatus' inside the
+--   continuation if it cares about the status.
+-- * The 'bhRequestHook' __is__ applied (it operates on the request,
+--   not the response), so custom authentication strategies continue to
+--   work for streaming requests.
+withStreamingResponse ::
+  (MonadIO m) =>
+  BHRequest contextualized body ->
+  (HTTP.Response HTTP.BodyReader -> IO a) ->
+  BH m a
+withStreamingResponse request inner =
+  BH $ do
+    env <- ask @BHEnv
+    liftIO $ do
+      req <- mkHttpRequest env request
+      HTTP.withResponse req (bhManager env) inner
 
 runBH :: BHEnv -> BH m a -> m (Either EsError a)
 runBH e f = runExceptT $ runReaderT (unBH f) e

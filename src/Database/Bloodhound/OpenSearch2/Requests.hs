@@ -72,6 +72,8 @@ module Database.Bloodhound.OpenSearch2.Requests
     getAgent,
     deleteAgent,
     searchAgents,
+    executeAgent,
+    executeAgentAsync,
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
@@ -708,6 +710,48 @@ searchAgents mQuery = withBHResponseParsedEsResponse innerReq
         && case eitherDecode (responseBody (getResponse resp)) of
           Right es -> "no such index" `T.isInfixOf` errorMessage (es :: EsError)
           Left _ -> False
+
+-- | 'executeAgent' runs a registered agent synchronously via
+-- @POST /_plugins/_ml/agents/{agent_id}/_execute@ (the Execute Agent
+-- API, introduced in OpenSearch 2.13 — available on OpenSearch 2.x).
+-- The agent runs its configured tools and returns an
+-- 'ExecuteAgentResponse' carrying the @inference_results.output[]@
+-- list. The request body is the permissive 'ExecuteAgentRequest'
+-- (opaque @parameters@ map and\/or polymorphic @input@).
+--
+-- For asynchronous execution (OpenSearch 3.0+; not available on OS 2.x)
+-- use 'executeAgentAsync' on an OpenSearch 3 client.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgent ::
+  AgentId ->
+  ExecuteAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse ExecuteAgentResponse)
+executeAgent agentId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"]
+
+-- | 'executeAgentAsync' is provided on OpenSearch 2 for API symmetry
+-- with OpenSearch 3, but the @?async=true@ query parameter requires
+-- OpenSearch 3.0+. On an OS 2.x cluster this request will be rejected
+-- by the server. OpenSearch 2 callers should use 'executeAgent' (the
+-- synchronous form); prefer the OpenSearch 3 client
+-- ('Database.Bloodhound.OpenSearch3.Client.executeAgentAsync') when
+-- targeting a 3.x cluster.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgentAsync ::
+  AgentId ->
+  ExecuteAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+executeAgentAsync agentId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      withQueries
+        (mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"])
+        [("async", Just "true")]
 
 -- | 'predict' invokes a deployed model. The path carries an
 -- @algorithm_name@ and a @model_id@; the request body and the response are

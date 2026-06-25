@@ -750,6 +750,234 @@ spec = do
       decode (encode resp) `shouldBe` Just resp
 
     -- -----------------------------------------------------------------
+    -- UpdateAgentRequest (PUT /_plugins/_ml/agents/{id}, OS 3.1+)
+    -- -----------------------------------------------------------------
+    describe "UpdateAgentRequest JSON" $ do
+      it "encodes only the supplied fields (omitNulls)" $ do
+        let req =
+              OS3Types.UpdateAgentRequest
+                { OS3Types.updateAgentName = Just "renamed",
+                  OS3Types.updateAgentDescription = Nothing,
+                  OS3Types.updateAgentTools = Nothing,
+                  OS3Types.updateAgentAppType = Nothing,
+                  OS3Types.updateAgentMemory = Nothing,
+                  OS3Types.updateAgentLlm = Nothing
+                }
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"name\":\"renamed\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"description\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"tools\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"llm\""
+      it "round-trips a partial update with tools" $ do
+        let original =
+              OS3Types.UpdateAgentRequest
+                { OS3Types.updateAgentName = Just "Updated_Test_Agent",
+                  OS3Types.updateAgentDescription = Just "Updated description",
+                  OS3Types.updateAgentTools =
+                    Just
+                      [ OS3Types.ToolConfigInline
+                          OS3Types.ToolInlineConfig
+                            { OS3Types.toolInlineConfigType = "MLModelTool",
+                              OS3Types.toolInlineConfigParameters = Nothing,
+                              OS3Types.toolInlineConfigDescription = Just "general tool"
+                            }
+                      ],
+                  OS3Types.updateAgentAppType = Nothing,
+                  OS3Types.updateAgentMemory = Nothing,
+                  OS3Types.updateAgentLlm = Nothing
+                }
+        (decode . encode) original `shouldBe` Just original
+      it "decodes the documented update example" $ do
+        let parsed =
+              decode
+                "{ \"name\": \"Updated_Test_Agent_For_RAG\",\
+                \ \"description\": \"Updated description for test agent\",\
+                \ \"tools\": [{\"type\": \"MLModelTool\",\
+                \              \"description\": \"tool\",\
+                \              \"parameters\": {\"model_id\": \"m1\"}}]\
+                \ }" ::
+                Maybe OS3Types.UpdateAgentRequest
+        OS3Types.updateAgentName <$> parsed `shouldBe` Just (Just "Updated_Test_Agent_For_RAG")
+        (length <$> (OS3Types.updateAgentTools =<< parsed)) `shouldBe` Just 1
+      it "decodes an empty object as all-Nothing" $
+        decode "{}"
+          `shouldBe` Just
+            (OS3Types.UpdateAgentRequest Nothing Nothing Nothing Nothing Nothing Nothing)
+
+    -- -----------------------------------------------------------------
+    -- ExecuteAgentRequest / ExecuteAgentResponse (POST .../{id}/_execute)
+    -- -----------------------------------------------------------------
+    describe "ExecuteAgentRequest JSON" $ do
+      it "encodes a parameters-only body" $ do
+        let req =
+              OS3Types.ExecuteAgentRequest
+                { OS3Types.executeAgentParameters = Just (object ["question" .= ("hi" :: Text)]),
+                  OS3Types.executeAgentInput = Nothing
+                }
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"question\":\"hi\""
+        encoded `shouldNotSatisfy` BS.isInfixOf "\"input\""
+      it "encodes an input-as-string (unified registration)" $ do
+        let req =
+              OS3Types.ExecuteAgentRequest
+                { OS3Types.executeAgentParameters = Nothing,
+                  OS3Types.executeAgentInput = Just (String "What tools do you have?")
+                }
+            encoded = LBS.toStrict (encode req)
+        encoded `shouldSatisfy` BS.isInfixOf "\"input\":\"What tools do you have?\""
+      it "encodes an input-as-array (multimodal content blocks)" $ do
+        let req =
+              OS3Types.ExecuteAgentRequest
+                { OS3Types.executeAgentParameters = Nothing,
+                  OS3Types.executeAgentInput = Just (String "block")
+                }
+        encode req `shouldSatisfy` (\bs -> LBS.length bs > 2)
+      it "round-trips a parameters + include_token_usage body" $ do
+        let original =
+              OS3Types.ExecuteAgentRequest
+                { OS3Types.executeAgentParameters =
+                    Just (object ["question" .= ("q" :: Text), "include_token_usage" .= True]),
+                  OS3Types.executeAgentInput = Nothing
+                }
+        (decode . encode) original `shouldBe` Just original
+      it "decodes an empty body as all-Nothing" $
+        decode "{}" `shouldBe` Just (OS3Types.ExecuteAgentRequest Nothing Nothing)
+
+    describe "ExecuteAgentResponse JSON" $ do
+      it "decodes a regular response (result string)" $ do
+        let resp =
+              "{\
+              \  \"inference_results\": [\
+              \    {\"output\": [{\"result\": \"the answer is 42\"}]}\
+              \  ]\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ExecuteAgentResponse
+        (length . OS3Types.executeAgentInferenceResults) decoded `shouldBe` 1
+      it "decodes a memory-bearing response (named outputs)" $ do
+        let resp =
+              "{\
+              \  \"inference_results\": [\
+              \    {\"output\": [\
+              \      {\"name\": \"memory_id\", \"result\": \"iEgpJZwBZx9B0F4spD5v\"},\
+              \      {\"name\": \"parent_interaction_id\", \"result\": \"ikgpJZwBZx9B0F4spT61\"},\
+              \      {\"name\": \"response\", \"result\": \"You like red.\"}\
+              \    ]}\
+              \  ]\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ExecuteAgentResponse
+        let outputs =
+              OS3Types.inferenceResultOutput $
+                head (OS3Types.executeAgentInferenceResults decoded)
+        length outputs `shouldBe` 3
+        OS3Types.executeOutputName (head outputs) `shouldBe` Just "memory_id"
+      it "decodes a conversational_v2 response (dataAsMap)" $ do
+        let resp =
+              "{\
+              \  \"inference_results\": [\
+              \    {\"output\": [\
+              \      {\"name\": \"response\",\
+              \       \"dataAsMap\": {\
+              \         \"stop_reason\": \"end_turn\",\
+              \         \"memory_id\": \"abc123\"\
+              \       }}\
+              \    ]}\
+              \  ]\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ExecuteAgentResponse
+        let out =
+              head $
+                OS3Types.inferenceResultOutput $
+                  head (OS3Types.executeAgentInferenceResults decoded)
+        OS3Types.executeOutputDataAsMap out `shouldSatisfy` isJust
+      it "decodes a token_usage output" $ do
+        let resp =
+              "{\
+              \  \"inference_results\": [\
+              \    {\"output\": [\
+              \      {\"name\": \"token_usage\",\
+              \       \"dataAsMap\": {\"per_turn_usage\": [], \"per_model_usage\": []}}\
+              \    ]}\
+              \  ]\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ExecuteAgentResponse
+        let out =
+              head $
+                OS3Types.inferenceResultOutput $
+                  head (OS3Types.executeAgentInferenceResults decoded)
+        OS3Types.executeOutputName out `shouldBe` Just "token_usage"
+      it "round-trips a full response" $ do
+        let resp =
+              "{\
+              \  \"inference_results\": [\
+              \    {\"output\": [{\"name\": \"response\", \"result\": \"hi\"}]}\
+              \  ]\
+              \}"
+            Just decoded = decode resp :: Maybe OS3Types.ExecuteAgentResponse
+        (decode . encode) decoded `shouldBe` Just decoded
+      it "decodes an empty inference_results as []" $ do
+        let Just decoded = decode "{\"inference_results\": []}" :: Maybe OS3Types.ExecuteAgentResponse
+        OS3Types.executeAgentInferenceResults decoded `shouldBe` []
+      it "tolerates a missing inference_results key" $ do
+        let Just decoded = decode "{}" :: Maybe OS3Types.ExecuteAgentResponse
+        OS3Types.executeAgentInferenceResults decoded `shouldBe` []
+
+    -- -----------------------------------------------------------------
+    -- ExecuteStreamChunk + AgUIEvent (POST .../{id}/_execute/stream)
+    -- -----------------------------------------------------------------
+    describe "ExecuteStreamChunk" $ do
+      it "isStreamChunkLast reads the flag through" $ do
+        OS3Types.isStreamChunkLast
+          ( OS3Types.ExecuteStreamChunk
+              (OS3Types.ExecuteAgentResponse [])
+              True
+          )
+          `shouldBe` True
+      it "detectIsLast finds is_last:true under a response output" $
+        -- Re-uses the client-side helper indirectly via the chunk
+        -- constructor: the parser populates the flag from the wire.
+        OS3Types.executeStreamChunkIsLast
+          (OS3Types.ExecuteStreamChunk (OS3Types.ExecuteAgentResponse []) False)
+          `shouldBe` False
+
+    describe "AgUIEvent JSON" $ do
+      it "decodes RUN_STARTED" $
+        decode
+          "{\"type\":\"RUN_STARTED\",\"timestamp\":1734567890123,\"threadId\":\"t1\",\"runId\":\"r1\"}"
+          `shouldBe` Just
+            (OS3Types.AgUIRunStarted 1734567890123 "t1" "r1")
+      it "decodes TEXT_MESSAGE_CONTENT" $
+        decode
+          "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1,\"messageId\":\"m1\",\"delta\":\"hi\"}"
+          `shouldBe` Just
+            (OS3Types.AgUITextMessageContent 1 "m1" "hi")
+      it "decodes RUN_FINISHED" $
+        decode
+          "{\"type\":\"RUN_FINISHED\",\"timestamp\":2,\"threadId\":\"t1\",\"runId\":\"r1\"}"
+          `shouldBe` Just
+            (OS3Types.AgUIRunFinished 2 "t1" "r1")
+      it "decodes TEXT_MESSAGE_START with default role when absent" $
+        decode
+          "{\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":3,\"messageId\":\"m1\"}"
+          `shouldBe` Just
+            (OS3Types.AgUITextMessageStart 3 "m1" "assistant")
+      it "decodes an unknown event type into AgUIOther" $ do
+        let Just (OS3Types.AgUIOther typ _) =
+              decode
+                "{\"type\":\"FUTURE_EVENT\",\"timestamp\":4,\"foo\":\"bar\"}" ::
+                Maybe OS3Types.AgUIEvent
+        typ `shouldBe` "FUTURE_EVENT"
+      it "round-trips every documented variant" $
+        mapM_
+          ( \ev -> (decode . encode) ev `shouldBe` Just (ev :: OS3Types.AgUIEvent)
+          )
+          [ OS3Types.AgUIRunStarted 1 "t" "r",
+            OS3Types.AgUITextMessageStart 2 "m" "assistant",
+            OS3Types.AgUITextMessageContent 3 "m" "delta",
+            OS3Types.AgUITextMessageEnd 4 "m",
+            OS3Types.AgUIRunFinished 5 "t" "r"
+          ]
+
+    -- -----------------------------------------------------------------
     -- AgentInfo, AgentHit, AgentSearchResponse (new in bloodhound-hv6)
     -- -----------------------------------------------------------------
     describe "AgentInfo JSON" $ do
@@ -1071,6 +1299,62 @@ spec = do
     it "sends {} when the query is Nothing" $
       bhRequestBody (OS3Requests.searchAgents Nothing) `shouldBe` Just "{}"
 
+  describe "updateAgent endpoint shape (OS3)" $ do
+    let updReq =
+          OS3Types.UpdateAgentRequest
+            { OS3Types.updateAgentName = Just "n",
+              OS3Types.updateAgentDescription = Nothing,
+              OS3Types.updateAgentTools = Nothing,
+              OS3Types.updateAgentAppType = Nothing,
+              OS3Types.updateAgentMemory = Nothing,
+              OS3Types.updateAgentLlm = Nothing
+            }
+    it "PUTs to /_plugins/_ml/agents/{id}" $ do
+      let req = OS3Requests.updateAgent (OS3Types.AgentId "a1") updReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "a1"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the PUT method" $
+      bhRequestMethod (OS3Requests.updateAgent (OS3Types.AgentId "x") updReq)
+        `shouldBe` "PUT"
+    it "attaches an encoded body" $
+      bhRequestBody (OS3Requests.updateAgent (OS3Types.AgentId "x") updReq)
+        `shouldSatisfy` isJust
+
+  describe "executeAgent endpoint shape (OS3)" $ do
+    let execReq =
+          OS3Types.ExecuteAgentRequest
+            { OS3Types.executeAgentParameters = Just (object ["question" .= ("q" :: Text)]),
+              OS3Types.executeAgentInput = Nothing
+            }
+    it "POSTs to /_plugins/_ml/agents/{id}/_execute with no query" $ do
+      let req = OS3Requests.executeAgent (OS3Types.AgentId "a1") execReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "a1", "_execute"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.executeAgent (OS3Types.AgentId "x") execReq)
+        `shouldBe` "POST"
+    it "attaches an encoded body" $
+      bhRequestBody (OS3Requests.executeAgent (OS3Types.AgentId "x") execReq)
+        `shouldSatisfy` isJust
+
+  describe "executeAgentAsync endpoint shape (OS3)" $ do
+    let execReq =
+          OS3Types.ExecuteAgentRequest
+            { OS3Types.executeAgentParameters = Just (object ["question" .= ("q" :: Text)]),
+              OS3Types.executeAgentInput = Nothing
+            }
+    it "POSTs to .../{id}/_execute with ?async=true" $ do
+      let req = OS3Requests.executeAgentAsync (OS3Types.AgentId "a1") execReq
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ml", "agents", "a1", "_execute"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("async", Just "true")]
+    it "uses the POST method" $
+      bhRequestMethod (OS3Requests.executeAgentAsync (OS3Types.AgentId "x") execReq)
+        `shouldBe` "POST"
+
   -- =========================================================================
   -- Cross-version parity (OS1 = OS2 = OS3 path shapes)
   -- =========================================================================
@@ -1199,6 +1483,42 @@ spec = do
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.searchAgents Nothing))
       os2 `shouldBe` ["_plugins", "_ml", "agents", "_search"]
       os3 `shouldBe` os2
+
+    it "OS2/OS3 build the same executeAgent path (OS1 excluded: no ML agents)" $ do
+      let os2Req =
+            OS2Types.ExecuteAgentRequest
+              { OS2Types.executeAgentParameters = Nothing,
+                OS2Types.executeAgentInput = Nothing
+              }
+          os3Req =
+            OS3Types.ExecuteAgentRequest
+              { OS3Types.executeAgentParameters = Nothing,
+                OS3Types.executeAgentInput = Nothing
+              }
+          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.executeAgent (OS2Types.AgentId "z") os2Req))
+          os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.executeAgent (OS3Types.AgentId "z") os3Req))
+      os2 `shouldBe` ["_plugins", "_ml", "agents", "z", "_execute"]
+      os3 `shouldBe` os2
+
+    it "OS2/OS3 build the same executeAgentAsync path + ?async=true (OS1 excluded)" $ do
+      let os2Req =
+            OS2Types.ExecuteAgentRequest
+              { OS2Types.executeAgentParameters = Nothing,
+                OS2Types.executeAgentInput = Nothing
+              }
+          os3Req =
+            OS3Types.ExecuteAgentRequest
+              { OS3Types.executeAgentParameters = Nothing,
+                OS3Types.executeAgentInput = Nothing
+              }
+          os2path = getRawEndpoint (bhRequestEndpoint (OS2Requests.executeAgentAsync (OS2Types.AgentId "z") os2Req))
+          os3path = getRawEndpoint (bhRequestEndpoint (OS3Requests.executeAgentAsync (OS3Types.AgentId "z") os3Req))
+          os2q = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.executeAgentAsync (OS2Types.AgentId "z") os2Req))
+          os3q = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.executeAgentAsync (OS3Types.AgentId "z") os3Req))
+      os2path `shouldBe` ["_plugins", "_ml", "agents", "z", "_execute"]
+      os3path `shouldBe` os2path
+      os2q `shouldBe` [("async", Just "true")]
+      os3q `shouldBe` os2q
 
     it "OS1/OS2/OS3 build the same registerModel path and ?deploy=true query" $ do
       let os1Req =

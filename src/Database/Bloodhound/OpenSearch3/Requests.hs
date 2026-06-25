@@ -76,6 +76,11 @@ module Database.Bloodhound.OpenSearch3.Requests
     getAgent,
     deleteAgent,
     searchAgents,
+    updateAgent,
+    executeAgent,
+    executeAgentAsync,
+    executeStreamAgentRequest,
+    executeStreamAgentAGUIRequest,
     knnSearch,
     getMLTask,
     putISMPolicy,
@@ -1151,6 +1156,112 @@ searchAgents mQuery = withBHResponseParsedEsResponse innerReq
         && case eitherDecode (responseBody (getResponse resp)) of
           Right es -> "no such index" `T.isInfixOf` errorMessage (es :: EsError)
           Left _ -> False
+
+-- | 'updateAgent' updates a subset of a registered agent's
+-- configuration via @PUT /_plugins/_ml/agents/{agent_id}@ (the Update
+-- Agent API, introduced in OpenSearch 3.1). The body is an
+-- 'UpdateAgentRequest' whose every field is 'Maybe'; only the supplied
+-- fields are written (partial update — 'omitNulls' drops 'Nothing'
+-- fields on encode). The agent's @type@ is /not/ updatable and is
+-- therefore absent from the request record. The response is the
+-- standard document-update envelope (parsed here as 'IndexedDocument'
+-- with @result = "updated"@), not an ack — identical to 'updateModel'
+-- and 'deleteModel'. An unknown @agent_id@ surfaces as an 'EsError'
+-- under 'StatusDependant' (HTTP 404).
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/update-agent/>
+updateAgent ::
+  AgentId ->
+  UpdateAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateAgent agentId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId]
+
+-- | 'executeAgent' runs a registered agent synchronously via
+-- @POST /_plugins/_ml/agents/{agent_id}/_execute@ (the Execute Agent
+-- API, introduced in OpenSearch 2.13). The agent runs its configured
+-- tools and returns an 'ExecuteAgentResponse' carrying the
+-- @inference_results.output[]@ list. The request body is the
+-- permissive 'ExecuteAgentRequest' (opaque @parameters@ map and\/or
+-- polymorphic @input@); see its docs for why those are 'Value'-typed.
+--
+-- For asynchronous execution (OpenSearch 3.0+) — which returns a
+-- @task_id@ to poll via 'getMLTask' instead of blocking until
+-- completion — use 'executeAgentAsync'.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgent ::
+  AgentId ->
+  ExecuteAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse ExecuteAgentResponse)
+executeAgent agentId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"]
+
+-- | 'executeAgentAsync' is the asynchronous variant of 'executeAgent'
+-- (OpenSearch 3.0+): it sets the @?async=true@ query parameter, so the
+-- server returns immediately with an 'MLTaskAck' carrying a @task_id@
+-- rather than blocking until the agent finishes. Poll the returned
+-- @task_id@ with 'getMLTask' until 'mlTaskInfoState' reaches
+-- 'MLTaskStateCompleted' or 'MLTaskStateFailed'.
+--
+-- The return type differs from 'executeAgent' (which yields
+-- 'ExecuteAgentResponse'), so the two are separate top-level functions
+-- rather than a @...With@ variant — mirroring the
+-- 'registerModel'\/'registerModelWith' split in shape, but with a
+-- genuinely different result type.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgentAsync ::
+  AgentId ->
+  ExecuteAgentRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+executeAgentAsync agentId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      withQueries
+        (mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"])
+        [("async", Just "true")]
+
+-- | 'executeStreamAgentRequest' builds the 'BHRequest' for the
+-- streaming Execute Stream Agent API
+-- (@POST /_plugins/_ml/agents/{agent_id}/_execute/stream@, OS 3.3+).
+-- The 'BHRequest' is consumed by
+-- 'Database.Bloodhound.OpenSearch3.Client.executeStreamAgent', which
+-- bypasses the buffering 'dispatch' path and reads the Server-Sent
+-- Events body incrementally via
+-- 'Database.Bloodhound.Client.Cluster.withStreamingResponse'. The
+-- 'BHRequest'\'s response-body type (@'BHRequest' 'StatusDependant'
+-- 'Value'@) is therefore never actually decoded through the normal
+-- parser — it is a placeholder so the request fits the existing
+-- 'BHRequest' shape that 'withStreamingResponse' requires.
+executeStreamAgentRequest ::
+  AgentId ->
+  ExecuteAgentRequest ->
+  BHRequest StatusDependant Value
+executeStreamAgentRequest agentId req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute", "stream"]
+
+-- | 'executeStreamAgentAGUIRequest' is the AG-UI-protocol variant of
+-- 'executeStreamAgentRequest' (OS 3.5+). The body is the AG-UI
+-- request object, passed opaquely as a 'Value' (the schema is defined
+-- by the AG-UI spec and varies across agent configurations).
+executeStreamAgentAGUIRequest ::
+  AgentId ->
+  Value ->
+  BHRequest StatusDependant Value
+executeStreamAgentAGUIRequest agentId body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute", "stream"]
 
 -- | 'predict' invokes a deployed or registered model. The path carries an
 -- @algorithm_name@ (e.g. @kmeans@, @text_embedding@, @remote@) and a

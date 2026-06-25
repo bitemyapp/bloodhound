@@ -12,6 +12,10 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
     ToolInlineConfig (..),
     RegisterAgentRequest (..),
     RegisterAgentResponse (..),
+    ExecuteAgentRequest (..),
+    ExecuteAgentResponse (..),
+    InferenceResult (..),
+    ExecuteOutput (..),
     AgentInfo (..),
     AgentShards (..),
     AgentTotal (..),
@@ -271,6 +275,108 @@ instance FromJSON RegisterAgentResponse where
 instance ToJSON RegisterAgentResponse where
   toJSON (RegisterAgentResponse agentId) =
     object ["agent_id" .= agentId]
+
+-- | Request body for @POST /_plugins/_ml/agents/{agent_id}/_execute@
+-- (the Execute Agent API, introduced in OpenSearch 2.13 — available on
+-- OpenSearch 2.x). The body is intentionally permissive: @parameters@
+-- is an opaque 'Value' map (the regular-registration method reads keys
+-- like @question@, @verbose@, @memory_id@ — the set grows across
+-- plugin releases and varies by agent kind), and @input@ is the
+-- unified-registration entry point whose wire shape is polymorphic (a
+-- plain 'String' for text, an 'Array' of content blocks for
+-- multimodal, or an 'Array' of message objects for conversations).
+-- Carrying both as 'Value' — rather than a closed sum — keeps the type
+-- forward-compatible and matches the precedent set by 'predict' and
+-- 'searchAgents'.
+--
+-- Both fields are optional: a bare @{}@ body is a legal execute
+-- request for an agent whose configuration supplies defaults.
+-- 'omitNulls' on encode means an unset field is omitted rather than
+-- sent as @null@.
+data ExecuteAgentRequest = ExecuteAgentRequest
+  { executeAgentParameters :: Maybe Value,
+    executeAgentInput :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteAgentRequest where
+  parseJSON = withObject "ExecuteAgentRequest" $ \v -> do
+    executeAgentParameters <- v .:? "parameters"
+    executeAgentInput <- v .:? "input"
+    pure ExecuteAgentRequest {..}
+
+instance ToJSON ExecuteAgentRequest where
+  toJSON ExecuteAgentRequest {..} =
+    omitNulls
+      [ "parameters" .= executeAgentParameters,
+        "input" .= executeAgentInput
+      ]
+
+-- | Response of @POST /_plugins/_ml/agents/{agent_id}/_execute@. The
+-- body is the @inference_results@ array; each element carries an
+-- @output@ list whose entries are discriminated by their @name@ field
+-- (@response@, @memory_id@, @parent_interaction_id@, @token_usage@).
+-- Each output carries /either/ a @result@ (a bare string, present for
+-- the @response@\/@memory_id@\/@parent_interaction_id@ names) /or/ a
+-- @dataAsMap@ (a structured object, present for the @response@ name on
+-- @conversational_v2@ agents and for @token_usage@). The two payload
+-- shapes are kept as 'Maybe' on a single record (rather than a sum
+-- type) so an unknown @name@ with either shape decodes cleanly —
+-- matching the 'AgentInfo' forward-compatibility precedent.
+newtype ExecuteAgentResponse = ExecuteAgentResponse
+  { executeAgentInferenceResults :: [InferenceResult]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteAgentResponse where
+  parseJSON = withObject "ExecuteAgentResponse" $ \v -> do
+    executeAgentInferenceResults <- v .:? "inference_results" .!= []
+    pure ExecuteAgentResponse {..}
+
+instance ToJSON ExecuteAgentResponse where
+  toJSON ExecuteAgentResponse {..} =
+    object ["inference_results" .= executeAgentInferenceResults]
+
+-- | A single element of @inference_results[]@.
+newtype InferenceResult = InferenceResult
+  { inferenceResultOutput :: [ExecuteOutput]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON InferenceResult where
+  parseJSON = withObject "InferenceResult" $ \v -> do
+    inferenceResultOutput <- v .:? "output" .!= []
+    pure InferenceResult {..}
+
+instance ToJSON InferenceResult where
+  toJSON InferenceResult {..} =
+    object ["output" .= inferenceResultOutput]
+
+-- | A single entry in an 'InferenceResult'\'s @output@ list. The
+-- @name@ discriminator ('executeOutputName') selects the payload kind;
+-- @result@ is a bare string, @dataAsMap@ is a structured object. The
+-- record tolerates both payloads being absent.
+data ExecuteOutput = ExecuteOutput
+  { executeOutputName :: Maybe Text,
+    executeOutputResult :: Maybe Text,
+    executeOutputDataAsMap :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ExecuteOutput where
+  parseJSON = withObject "ExecuteOutput" $ \v -> do
+    executeOutputName <- v .:? "name"
+    executeOutputResult <- v .:? "result"
+    executeOutputDataAsMap <- v .:? "dataAsMap"
+    pure ExecuteOutput {..}
+
+instance ToJSON ExecuteOutput where
+  toJSON ExecuteOutput {..} =
+    omitNulls
+      [ "name" .= executeOutputName,
+        "result" .= executeOutputResult,
+        "dataAsMap" .= executeOutputDataAsMap
+      ]
 
 -- | Response of @GET /_plugins/_ml/agents/{agent_id}@. The body is
 -- the bare stored agent document (no envelope, no @_source@ wrapper).

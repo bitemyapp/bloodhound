@@ -47,6 +47,8 @@ module Database.Bloodhound.OpenSearch2.Client
     getAgent,
     deleteAgent,
     searchAgents,
+    executeAgent,
+    executeAgentAsync,
     warmupNeuralIndex,
     warmupNeuralIndices,
     clearNeuralCache,
@@ -586,6 +588,27 @@ searchAgents ::
   Maybe Value ->
   m (ParsedEsResponse AgentSearchResponse)
 searchAgents = performBHRequest . Requests.searchAgents
+
+-- | 'executeAgent' runs a registered agent synchronously, returning
+-- its 'ExecuteAgentResponse'.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgent ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  AgentId ->
+  ExecuteAgentRequest ->
+  m (ParsedEsResponse ExecuteAgentResponse)
+executeAgent agentId = performBHRequest . Requests.executeAgent agentId
+
+-- | 'executeAgentAsync' is provided for API symmetry, but the
+-- @?async=true@ parameter requires OpenSearch 3.0+. On OS 2.x the
+-- server will reject this; use 'executeAgent' instead.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgentAsync ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  AgentId ->
+  ExecuteAgentRequest ->
+  m (ParsedEsResponse MLTaskAck)
+executeAgentAsync agentId = performBHRequest . Requests.executeAgentAsync agentId
 
 -- | 'warmupNeuralIndices' preloads the neural sparse data for the given
 -- indices into JVM memory on the data nodes, so the first neural sparse

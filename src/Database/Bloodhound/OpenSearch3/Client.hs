@@ -53,6 +53,11 @@ module Database.Bloodhound.OpenSearch3.Client
     getAgent,
     deleteAgent,
     searchAgents,
+    updateAgent,
+    executeAgent,
+    executeAgentAsync,
+    executeStreamAgent,
+    executeStreamAgentAGUI,
     knnSearch,
     getMLTask,
     deleteISMPolicy,
@@ -188,20 +193,28 @@ module Database.Bloodhound.OpenSearch3.Client
 where
 
 import Control.Monad
+import Control.Monad.IO.Class (MonadIO)
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Text (encodeToLazyText)
+import qualified Data.ByteString.Lazy as BL
 import Data.List.NonEmpty (NonEmpty)
+import Data.Maybe (fromMaybe)
 import Data.Monoid
 import Data.Text (Text)
+import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Lazy as TL
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Internal.Utils.Requests
+import Database.Bloodhound.Internal.Utils.SSE (newSSEState, readSSEEvent, sseData)
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
 import qualified Database.Bloodhound.OpenSearch3.Requests as Requests
 import Database.Bloodhound.OpenSearch3.Types
+import qualified Network.HTTP.Client as HTTP (responseBody, responseStatus)
+import qualified Network.HTTP.Types.Status as NHTS (statusCode)
 import Prelude hiding (filter, head)
 
 -- | 'pitSearch' uses the point in time (PIT) API of OpenSearch, for a given
@@ -796,6 +809,157 @@ searchAgents ::
   Maybe Value ->
   m (ParsedEsResponse AgentSearchResponse)
 searchAgents = performBHRequest . Requests.searchAgents
+
+-- | 'updateAgent' updates a subset of a registered agent's
+-- configuration via @PUT /_plugins/_ml/agents/{agent_id}@. The body is
+-- a partial update ('UpdateAgentRequest'); the response is the
+-- standard document-update envelope ('IndexedDocument' with
+-- @result = "updated"@).
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/update-agent/>
+updateAgent ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AgentId ->
+  UpdateAgentRequest ->
+  m (ParsedEsResponse IndexedDocument)
+updateAgent agentId = performBHRequest . Requests.updateAgent agentId
+
+-- | 'executeAgent' runs a registered agent synchronously, returning
+-- its 'ExecuteAgentResponse'. For the asynchronous variant (3.0+) use
+-- 'executeAgentAsync'.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgent ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AgentId ->
+  ExecuteAgentRequest ->
+  m (ParsedEsResponse ExecuteAgentResponse)
+executeAgent agentId = performBHRequest . Requests.executeAgent agentId
+
+-- | 'executeAgentAsync' runs a registered agent asynchronously
+-- (OpenSearch 3.0+), returning an 'MLTaskAck' carrying a @task_id@ to
+-- poll via 'getMLTask'. Sets @?async=true@.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/>
+executeAgentAsync ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  AgentId ->
+  ExecuteAgentRequest ->
+  m (ParsedEsResponse MLTaskAck)
+executeAgentAsync agentId = performBHRequest . Requests.executeAgentAsync agentId
+
+-- | 'executeStreamAgent' runs a conversational agent against the
+-- streaming Execute Stream Agent API
+-- (@POST /_plugins/_ml/agents/{agent_id}/_execute/stream@, OS 3.3+)
+-- and invokes the supplied callback once per Server-Sent Event chunk
+-- as it arrives — the response body is /not/ buffered, so partial
+-- results (token-by-token LLM output) are visible immediately.
+--
+-- Each chunk is decoded into an 'ExecuteStreamChunk' pairing the
+-- 'ExecuteAgentResponse' payload with its per-chunk @is_last@ flag.
+-- The stream terminates after yielding the chunk whose
+-- 'isStreamChunkLast' is 'True' (an empty-content chunk the server
+-- emits to signal completion); the callback is /not/ invoked for that
+-- final terminator unless you wish to handle it — it is yielded like
+-- any other chunk. If the body ends without a terminator (network
+-- error, server crash), parsing simply stops.
+--
+-- The callback runs in 'IO' (not the underlying monad @m@): lift into
+-- your monad inside the callback if needed
+-- (e.g. @liftIO . writeTBQueue chunk@). To collect chunks into a
+-- conduit, pipes, or an 'IO' list, adapt the callback accordingly —
+-- the raw conduit source 'Database.Bloodhound.Internal.Utils.SSE.sseSource'
+-- is also available for callers who want to drive framing themselves.
+--
+-- /Status errors are not parsed:/ unlike 'performBHRequest', a non-2xx
+-- response does not surface as an 'EsError' here — the body of a 4xx
+-- is not SSE-framed, so the decoder would yield nothing. Inspect the
+-- cluster settings if the callback is never invoked
+-- (@plugins.ml_commons.stream_enabled@, the @transport-reactor-netty4@
+-- and @arrow-flight-rpc@ plugins; see the endpoint docs).
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-stream-agent/>
+executeStreamAgent ::
+  (MonadIO m) =>
+  AgentId ->
+  ExecuteAgentRequest ->
+  (ExecuteStreamChunk -> IO ()) ->
+  BH m ()
+executeStreamAgent agentId req callback =
+  withStreamingResponse (Requests.executeStreamAgentRequest agentId req) $
+    \resp -> do
+      st <- newSSEState (HTTP.responseBody resp)
+      chunkLoop st
+  where
+    chunkLoop st = do
+      next <- readSSEEvent st
+      case next of
+        Nothing -> pure ()
+        Just ev ->
+          case decodeTextAsJson (sseData ev) of
+            Just payload -> do
+              let chunk = ExecuteStreamChunk payload (detectIsLast payload)
+              callback chunk
+              if executeStreamChunkIsLast chunk
+                then pure ()
+                else chunkLoop st
+            Nothing -> chunkLoop st
+
+-- | 'executeStreamAgentAGUI' is the AG-UI-protocol variant of
+-- 'executeStreamAgent' (OS 3.5+). The request body uses the AG-UI
+-- request format (@threadId@\/@runId@\/@messages@; passed opaquely as
+-- a 'Value' because the schema is defined by the AG-UI spec and
+-- varies across agent configurations), and the stream emits
+-- 'AgUIEvent's discriminated by @type@. The stream terminates after
+-- yielding an 'AgUIRunFinished'; an unknown event type decodes to
+-- 'AgUIOther' rather than throwing, so future plugin releases adding
+-- event kinds round-trip.
+-- See <https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-stream-agent/>
+executeStreamAgentAGUI ::
+  (MonadIO m) =>
+  AgentId ->
+  Value ->
+  (AgUIEvent -> IO ()) ->
+  BH m ()
+executeStreamAgentAGUI agentId body callback =
+  withStreamingResponse (Requests.executeStreamAgentAGUIRequest agentId body) $
+    \resp -> do
+      st <- newSSEState (HTTP.responseBody resp)
+      eventLoop st
+  where
+    eventLoop st = do
+      next <- readSSEEvent st
+      case next of
+        Nothing -> pure ()
+        Just ev ->
+          case decodeTextAsJson (sseData ev) of
+            Just agEv -> do
+              callback agEv
+              case agEv of
+                AgUIRunFinished {} -> pure ()
+                _ -> eventLoop st
+            Nothing -> eventLoop st
+
+-- | Decode a 'Text' (an SSE @data:@ payload, which is itself a JSON
+-- fragment) to a value via a strict UTF-8 encode + aeson 'decode'.
+decodeTextAsJson :: (FromJSON a) => Text -> Maybe a
+decodeTextAsJson = decode . BL.fromStrict . TE.encodeUtf8
+
+-- | Examine a decoded chunk's @response@ output for the @is_last@
+-- flag in its @dataAsMap@. The conversational agent emits
+-- @{\"content\": ..., \"is_last\": <bool>}@ under the @response@ name;
+-- the terminal chunk has empty @content@ and @is_last: true@. Returns
+-- 'False' if the flag is absent or not a boolean.
+detectIsLast :: ExecuteAgentResponse -> Bool
+detectIsLast resp =
+  any (any checkOutput . inferenceResultOutput) (executeAgentInferenceResults resp)
+  where
+    checkOutput out =
+      executeOutputName out == Just "response"
+        && fromMaybe False (executeOutputDataAsMap out >>= boolField "is_last")
+    boolField key value =
+      case value of
+        Object o ->
+          case KM.lookup key o of
+            Just (Bool b) -> Just b
+            _ -> Nothing
+        _ -> Nothing
 
 -- | 'knnSearch' executes a k-NN vector search request against a single index for OpenSearch 3+.
 --
