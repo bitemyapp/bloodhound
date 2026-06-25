@@ -133,6 +133,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
+      Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
@@ -314,6 +315,7 @@ test-suite bloodhound-tests
       Test.SortingSpec
       Test.SourceFilteringSpec
       Test.SuggestSpec
+      Test.SynonymsSpec
       Test.TasksSpec
       Test.TemplatesSpec
       Test.TermVectorsOptionsSpec

@@ -384,6 +384,27 @@ module Database.Bloodhound.ElasticSearch8.Types
     termsEnumResponseShardsLens,
     termsEnumResponseTermsLens,
     termsEnumResponseCompleteLens,
+
+    -- * Synonyms
+    SynonymsSetId (..),
+    unSynonymsSetId,
+    SynonymRule (..),
+    SynonymsSet (..),
+    SynonymsSetInfo (..),
+    SynonymsSetPutResponse (..),
+    SynonymsGetOptions (..),
+    defaultSynonymsGetOptions,
+    synonymsGetOptionsParams,
+    synonymsSetIdLens,
+    synonymRuleIdLens,
+    synonymRuleSynonymsLens,
+    synonymsSetRulesLens,
+    synonymsSetInfoCountLens,
+    synonymsSetInfoRulesLens,
+    synonymsSetPutResponseAcknowledgedLens,
+    synonymsSetPutResponseResultLens,
+    synonymsGetOptionsFromLens,
+    synonymsGetOptionsSizeLens,
   )
 where
 
@@ -395,3 +416,4 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms

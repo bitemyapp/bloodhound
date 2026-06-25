@@ -72,6 +72,10 @@ module Database.Bloodhound.ElasticSearch8.Client
     listSearchApplications,
     listSearchApplicationsWith,
     renderSearchApplicationQuery,
+    putSynonymsSet,
+    getSynonymsSet,
+    getSynonymsSetWith,
+    deleteSynonymsSet,
     getTermsEnum,
     getTermsEnumWith,
     TermValue (..),
@@ -753,6 +757,59 @@ renderSearchApplicationQuery ::
   m Value
 renderSearchApplicationQuery appName mParams =
   performBHRequest $ Requests8.renderSearchApplicationQuery appName mParams
+
+-- | 'putSynonymsSet' creates or updates a synonyms set via
+-- @PUT \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+). The
+-- 'SynonymsSet' body carries an ordered list of 'SynonymRule's.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/put-synonyms-set.html>.
+putSynonymsSet ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SynonymsSetId ->
+  SynonymsSet ->
+  m SynonymsSetPutResponse
+putSynonymsSet setId body =
+  performBHRequest $ Requests8.putSynonymsSet setId body
+
+-- | 'getSynonymsSet' fetches a synonyms set by id via
+-- @GET \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+),
+-- returning a 'SynonymsSetInfo' (@count@ and the @synonyms_set@
+-- rules). Equivalent to @'getSynonymsSetWith' setId
+-- 'defaultSynonymsGetOptions'@. A @404@ for a missing set surfaces as
+-- an 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant
+-- reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-synonyms-set.html>.
+getSynonymsSet ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SynonymsSetId ->
+  m SynonymsSetInfo
+getSynonymsSet = performBHRequest . Requests8.getSynonymsSet
+
+-- | 'getSynonymsSetWith' is the fully-parameterised variant of
+-- 'getSynonymsSet', accepting 'SynonymsGetOptions' (@from@\/@size@).
+getSynonymsSetWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SynonymsSetId ->
+  SynonymsGetOptions ->
+  m SynonymsSetInfo
+getSynonymsSetWith setId opts =
+  performBHRequest $ Requests8.getSynonymsSetWith setId opts
+
+-- | 'deleteSynonymsSet' deletes a synonyms set by id via
+-- @DELETE \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+).
+-- Deleting a non-existent set surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-synonyms-set.html>.
+deleteSynonymsSet ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  SynonymsSetId ->
+  m Acknowledged
+deleteSynonymsSet = performBHRequest . Requests8.deleteSynonymsSet
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is

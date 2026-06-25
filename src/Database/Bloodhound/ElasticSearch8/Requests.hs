@@ -52,6 +52,10 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
+    putSynonymsSet,
+    getSynonymsSet,
+    getSynonymsSetWith,
+    deleteSynonymsSet,
   )
 where
 
@@ -1081,3 +1085,68 @@ renderSearchApplicationQuery appName mParams =
     endpoint =
       mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_render_query"]
     body = maybe L.empty encode mParams
+
+-- | 'putSynonymsSet' builds the 'BHRequest' for
+-- @PUT \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+), which
+-- creates or replaces a synonyms set. The body is the encoded
+-- 'SynonymsSet'; the server returns a 'SynonymsSetPutResponse' whose
+-- @acknowledged@ and/or @result@ fields are populated depending on
+-- whether analyzer reloading occurred.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/put-synonyms-set.html>.
+putSynonymsSet ::
+  SynonymsSetId ->
+  SynonymsSet ->
+  BHRequest StatusDependant SynonymsSetPutResponse
+putSynonymsSet setId body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_synonyms", unSynonymsSetId setId]
+
+-- | 'getSynonymsSet' builds the 'BHRequest' for
+-- @GET \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+), which
+-- returns the stored synonyms set. Equivalent to
+-- @'getSynonymsSetWith' setId 'defaultSynonymsGetOptions'@ — emits no
+-- query string and relies on the server-side @from@\/@size@ defaults
+-- (@0@ and @10@). A @404@ for a missing set surfaces as an 'EsError';
+-- wrap with 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-synonyms-set.html>.
+getSynonymsSet ::
+  SynonymsSetId ->
+  BHRequest StatusDependant SynonymsSetInfo
+getSynonymsSet setId =
+  getSynonymsSetWith setId defaultSynonymsGetOptions
+
+-- | 'getSynonymsSetWith' is the fully-parameterised variant of
+-- 'getSynonymsSet'. 'SynonymsGetOptions' carries the @from@ (offset)
+-- and @size@ (max synonym rules) query parameters documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-synonyms-set.html>.
+-- Passing 'defaultSynonymsGetOptions' yields a request byte-for-byte
+-- identical to 'getSynonymsSet'.
+getSynonymsSetWith ::
+  SynonymsSetId ->
+  SynonymsGetOptions ->
+  BHRequest StatusDependant SynonymsSetInfo
+getSynonymsSetWith setId opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_synonyms", unSynonymsSetId setId]
+        `withQueries` synonymsGetOptionsParams opts
+
+-- | 'deleteSynonymsSet' builds the 'BHRequest' for
+-- @DELETE \/_synonyms\/{synonyms_set_id}@ (Elasticsearch 8.10+), which
+-- removes a synonyms set. Returns 'Acknowledged' on success. Deleting
+-- a non-existent set surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-synonyms-set.html>.
+deleteSynonymsSet ::
+  SynonymsSetId ->
+  BHRequest StatusDependant Acknowledged
+deleteSynonymsSet setId =
+  delete (mkEndpoint ["_synonyms", unSynonymsSetId setId])
