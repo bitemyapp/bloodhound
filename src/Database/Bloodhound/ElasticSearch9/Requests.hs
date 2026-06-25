@@ -469,7 +469,7 @@ streamChatCompletionInference = Requests8.streamChatCompletionInference
 -- verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   DataStreamName ->
   DataStreamLifecycle ->
@@ -481,7 +481,7 @@ putDataStreamLifecycle = Requests8.putDataStreamLifecycle
 -- is identical to ES8, so the ES8 request builder is reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   PutDataStreamsLifecycleRequest ->
   BHRequest StatusDependant Acknowledged
@@ -493,7 +493,7 @@ putDataStreamsLifecycle = Requests8.putDataStreamsLifecycle
 -- verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant GetDataStreamLifecyclesResponse
@@ -505,7 +505,7 @@ getDataStreamLifecycle = Requests8.getDataStreamLifecycle
 -- reused verbatim.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged

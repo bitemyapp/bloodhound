@@ -796,7 +796,7 @@ promoteDataStream = performBHRequest . Requests7.promoteDataStream
 -- client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->
@@ -810,7 +810,7 @@ putDataStreamLifecycle = (performBHRequest .) . Requests8.putDataStreamLifecycle
 -- the ES8 module and is re-exported by the ES9 client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   PutDataStreamsLifecycleRequest ->
@@ -830,7 +830,7 @@ putDataStreamsLifecycle = performBHRequest . Requests8.putDataStreamsLifecycle
 -- @lifecycle@ field decoded as 'Nothing'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   Maybe [DataStreamName] ->
@@ -843,7 +843,7 @@ getDataStreamLifecycle = performBHRequest . Requests8.getDataStreamLifecycle
 -- re-exported by the ES9 client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
   DataStreamName ->

@@ -467,7 +467,7 @@ streamChatCompletionInference inferenceId request =
 -- (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   DataStreamName ->
   DataStreamLifecycle ->
@@ -488,7 +488,7 @@ putDataStreamLifecycle (DataStreamName dsName) lifecycle =
 -- error (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   PutDataStreamsLifecycleRequest ->
   BHRequest StatusDependant Acknowledged
@@ -508,7 +508,7 @@ putDataStreamsLifecycle =
 -- with their @lifecycle@ field decoded as 'Nothing'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant GetDataStreamLifecyclesResponse
@@ -530,7 +530,7 @@ getDataStreamLifecycle mDataStreamNames =
 -- error (hence 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/data-stream-lifecycle.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   DataStreamName ->
   BHRequest StatusDependant Acknowledged

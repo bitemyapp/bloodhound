@@ -764,7 +764,7 @@ promoteDataStream = performBHRequest . Requests7.promoteDataStream
 -- is identical to ES8, so the ES9 request builder delegates to ES8.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-stream-lifecycle>.
 putDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   DataStreamName ->
@@ -778,7 +778,7 @@ putDataStreamLifecycle = (performBHRequest .) . Requests9.putDataStreamLifecycle
 -- ES8, so the ES9 request builder delegates to ES8.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#put-data-streams-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-streams-lifecycle>.
 putDataStreamsLifecycle ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   PutDataStreamsLifecycleRequest ->
@@ -798,7 +798,7 @@ putDataStreamsLifecycle = performBHRequest . Requests9.putDataStreamsLifecycle
 -- @lifecycle@ field decoded as 'Nothing'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#get-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#get-data-stream-lifecycle>.
 getDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   Maybe [DataStreamName] ->
@@ -811,7 +811,7 @@ getDataStreamLifecycle = performBHRequest . Requests9.getDataStreamLifecycle
 -- builder delegates to ES8.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle-api.html#delete-data-stream-lifecycle>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#delete-data-stream-lifecycle>.
 deleteDataStreamLifecycle ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   DataStreamName ->
