@@ -14,13 +14,17 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteAsyncESQL,
     stopAsyncESQL,
     putInferenceEndpoint,
+    putInferenceEndpointWith,
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     deleteInferenceEndpointWith,
     runInference,
+    runInferenceWith,
     streamCompletionInference,
+    streamCompletionInferenceWith,
     streamChatCompletionInference,
+    streamChatCompletionInferenceWith,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -30,6 +34,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
+    searchApplicationWith,
     putDataStreamLifecycle,
     putDataStreamsLifecycle,
     getDataStreamLifecycle,
@@ -243,6 +248,25 @@ putInferenceEndpoint ::
   InferenceConfig ->
   BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint taskType' inferenceId config =
+  putInferenceEndpointWith taskType' inferenceId config defaultPutInferenceOptions
+
+-- | 'putInferenceEndpointWith' is the fully-parameterised form of
+-- 'putInferenceEndpoint'. 'PutInferenceOptions' carries the @timeout@
+-- query parameter documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>:
+-- an upper bound on the time the server spends on the create\/update.
+-- Passing 'defaultPutInferenceOptions' yields a request byte-for-byte
+-- identical to 'putInferenceEndpoint'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
+putInferenceEndpointWith ::
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  PutInferenceOptions ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+putInferenceEndpointWith taskType' inferenceId config opts =
   withBHResponseParsedEsResponse $
     put @StatusDependant endpoint (encode config)
   where
@@ -252,6 +276,7 @@ putInferenceEndpoint taskType' inferenceId config =
           taskTypeToText taskType',
           unInferenceId inferenceId
         ]
+        `withQueries` putInferenceOptionsParams opts
 
 -- | 'updateInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@
@@ -385,6 +410,24 @@ runInference ::
   InferenceInput ->
   BHRequest StatusDependant (ParsedEsResponse InferenceResult)
 runInference taskType' inferenceId input =
+  runInferenceWith taskType' inferenceId input defaultRunInferenceOptions
+
+-- | 'runInferenceWith' is the fully-parameterised form of 'runInference'.
+-- 'RunInferenceOptions' carries the @timeout@ query parameter documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>:
+-- an upper bound on the time the server spends on the inference call (useful,
+-- as inference can be slow). Passing 'defaultRunInferenceOptions' yields a
+-- request byte-for-byte identical to 'runInference'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>.
+runInferenceWith ::
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  RunInferenceOptions ->
+  BHRequest StatusDependant (ParsedEsResponse InferenceResult)
+runInferenceWith taskType' inferenceId input opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode input)
   where
@@ -394,6 +437,7 @@ runInference taskType' inferenceId input =
           taskTypeToText taskType',
           unInferenceId inferenceId
         ]
+        `withQueries` runInferenceOptionsParams opts
 
 -- | 'streamCompletionInference' builds the 'BHRequest' for
 -- @POST \/_inference\/completion\/{inference_id}\/_stream@
@@ -412,6 +456,23 @@ streamCompletionInference ::
   InferenceInput ->
   BHRequest StatusDependant L.ByteString
 streamCompletionInference inferenceId input =
+  streamCompletionInferenceWith inferenceId input defaultStreamCompletionInferenceOptions
+
+-- | 'streamCompletionInferenceWith' is the fully-parameterised form of
+-- 'streamCompletionInference'. 'StreamCompletionInferenceOptions' carries
+-- the @timeout@ query parameter: an upper bound on the time the server
+-- spends establishing the stream. Passing
+-- 'defaultStreamCompletionInferenceOptions' yields a request byte-for-byte
+-- identical to 'streamCompletionInference'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInferenceWith ::
+  InferenceId ->
+  InferenceInput ->
+  StreamCompletionInferenceOptions ->
+  BHRequest StatusDependant L.ByteString
+streamCompletionInferenceWith inferenceId input opts =
   postRaw endpoint (encode input)
   where
     endpoint =
@@ -421,6 +482,7 @@ streamCompletionInference inferenceId input =
           unInferenceId inferenceId,
           "_stream"
         ]
+        `withQueries` streamCompletionInferenceOptionsParams opts
 
 -- | 'streamChatCompletionInference' builds the 'BHRequest' for
 -- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@
@@ -439,6 +501,23 @@ streamChatCompletionInference ::
   ChatCompletionRequest ->
   BHRequest StatusDependant L.ByteString
 streamChatCompletionInference inferenceId request =
+  streamChatCompletionInferenceWith inferenceId request defaultStreamChatCompletionInferenceOptions
+
+-- | 'streamChatCompletionInferenceWith' is the fully-parameterised form of
+-- 'streamChatCompletionInference'. 'StreamChatCompletionInferenceOptions'
+-- carries the @timeout@ query parameter: an upper bound on the time the
+-- server spends establishing the stream. Passing
+-- 'defaultStreamChatCompletionInferenceOptions' yields a request
+-- byte-for-byte identical to 'streamChatCompletionInference'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInferenceWith ::
+  InferenceId ->
+  ChatCompletionRequest ->
+  StreamChatCompletionInferenceOptions ->
+  BHRequest StatusDependant L.ByteString
+streamChatCompletionInferenceWith inferenceId request opts =
   postRaw endpoint (encode request)
   where
     endpoint =
@@ -448,6 +527,7 @@ streamChatCompletionInference inferenceId request =
           unInferenceId inferenceId,
           "_stream"
         ]
+        `withQueries` streamChatCompletionInferenceOptionsParams opts
 
 -- $dataStreamLifecycle
 --
@@ -909,8 +989,30 @@ searchApplication ::
   Maybe SearchApplicationSearchParams ->
   BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
 searchApplication appName mParams =
+  searchApplicationWith appName mParams defaultSearchApplicationOptions
+
+-- | 'searchApplicationWith' is the fully-parameterised form of
+-- 'searchApplication'. 'SearchApplicationOptions' carries the @typed_keys@
+-- query parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-search>:
+-- when @'Just' 'True'@ the response returns aggregation names prefixed with
+-- their type (e.g. @aggregations#terms@). Passing
+-- 'defaultSearchApplicationOptions' yields a request byte-for-byte identical
+-- to 'searchApplication'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-application-apis.html>.
+searchApplicationWith ::
+  (FromJSON a) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  SearchApplicationOptions ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchApplicationWith appName mParams opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint body
   where
-    endpoint = mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_search"]
+    endpoint =
+      mkEndpoint ["_application", "search_application", unSearchApplicationName appName, "_search"]
+        `withQueries` searchApplicationOptionsParams opts
     body = maybe L.empty encode mParams

@@ -336,6 +336,37 @@ spec =
           getRawEndpointQueries (bhRequestEndpoint es9Req)
             `shouldBe` [("create", Just "true")]
 
+        it "searchApplicationOptionsParams default emits no params" $
+          Types.searchApplicationOptionsParams Types.defaultSearchApplicationOptions
+            `shouldBe` []
+        it "searchApplicationOptionsParams renders typed_keys=true" $
+          Types.searchApplicationOptionsParams
+            Types.defaultSearchApplicationOptions {Types.saoTypedKeys = Just True}
+            `shouldBe` [("typed_keys", Just "true")]
+        it "searchApplicationOptionsParams renders typed_keys=false" $
+          Types.searchApplicationOptionsParams
+            Types.defaultSearchApplicationOptions {Types.saoTypedKeys = Just False}
+            `shouldBe` [("typed_keys", Just "false")]
+
+        it "searchApplicationWith default opts is byte-identical to searchApplication (ES8)" $ do
+          let plain = RequestsES8.searchApplication @() "my-app" Nothing
+              withOpts = RequestsES8.searchApplicationWith @() "my-app" Nothing Types.defaultSearchApplicationOptions
+          getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+          getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+          getRawEndpointQueries (bhRequestEndpoint withOpts) `shouldBe` []
+        it "searchApplicationWith attaches ?typed_keys=true (ES8)" $ do
+          let opts = Types.defaultSearchApplicationOptions {Types.saoTypedKeys = Just True}
+              req = RequestsES8.searchApplicationWith @() "my-app" Nothing opts
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "my-app", "_search"]
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("typed_keys", Just "true")]
+        it "ES9 searchApplicationWith reuses the ES8 builder" $ do
+          let opts = Types.defaultSearchApplicationOptions {Types.saoTypedKeys = Just True}
+              req = RequestsES9.searchApplicationWith @() "r" Nothing opts
+          getRawEndpoint (bhRequestEndpoint req)
+            `shouldBe` ["_application", "search_application", "r", "_search"]
+          getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("typed_keys", Just "true")]
+
       describe "live integration (requires ES8+ backend)" $
         backendSpecific [ElasticSearch8, ElasticSearch9] $ do
           -- Search Applications are gated behind a platinum/enterprise

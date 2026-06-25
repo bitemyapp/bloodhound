@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
   ( -- * Identity
@@ -28,6 +29,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplicat
     SearchApplicationPutOptions (..),
     defaultSearchApplicationPutOptions,
     searchApplicationPutOptionsCreateLens,
+
+    -- * POST /_search query parameters
+    SearchApplicationOptions (..),
+    defaultSearchApplicationOptions,
+    searchApplicationOptionsParams,
+    searchApplicationOptionsTypedKeysLens,
 
     -- * POST /_search request body
     SearchApplicationSearchParams (..),
@@ -341,6 +348,42 @@ defaultSearchApplicationPutOptions =
 searchApplicationPutOptionsCreateLens :: Lens' SearchApplicationPutOptions (Maybe Bool)
 searchApplicationPutOptionsCreateLens =
   lens sapoCreate (\x y -> x {sapoCreate = y})
+
+-- | Optional URI query parameters for
+-- @POST \/_application\/search_application\/{name}\/_search@.
+-- Currently carries only the @typed_keys@ parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/operation/operation-search-application-search>:
+-- when @'Just' 'True'@ the response returns aggregation names prefixed with
+-- their type (e.g. @aggregations#terms@). 'defaultSearchApplicationOptions'
+-- renders no query string, so 'searchApplicationWith' with it is byte-for-byte
+-- identical to 'searchApplication'.
+data SearchApplicationOptions = SearchApplicationOptions
+  { saoTypedKeys :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SearchApplicationOptions' with every field set to 'Nothing'.
+-- Renders no query parameters.
+defaultSearchApplicationOptions :: SearchApplicationOptions
+defaultSearchApplicationOptions =
+  SearchApplicationOptions {saoTypedKeys = Nothing}
+
+searchApplicationOptionsTypedKeysLens :: Lens' SearchApplicationOptions (Maybe Bool)
+searchApplicationOptionsTypedKeysLens =
+  lens saoTypedKeys (\x y -> x {saoTypedKeys = y})
+
+-- | Render 'SearchApplicationOptions' as a list of @(key, value)@ query
+-- parameters suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultSearchApplicationOptions' produces @[]@. Booleans render as the
+-- strings @"true"@\/@"false"@.
+searchApplicationOptionsParams :: SearchApplicationOptions -> [(Text, Maybe Text)]
+searchApplicationOptionsParams opts =
+  catMaybes
+    [ ("typed_keys",) . Just . boolQP <$> saoTypedKeys opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
 
 -- | Request body of @POST \/_application\/search_application\/{name}\/_search@. The body is
 -- optional (an empty POST runs the search application's template with

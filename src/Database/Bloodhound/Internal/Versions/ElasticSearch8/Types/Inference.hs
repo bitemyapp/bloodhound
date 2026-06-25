@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
   ( -- * Identity
@@ -176,6 +177,34 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     deleteInferenceOptionsParams,
     dioDryRunLens,
     dioForceLens,
+
+    -- * PUT inference options (PUT /_inference/{task_type}/{inference_id})
+    PutInferenceOptions (..),
+    defaultPutInferenceOptions,
+    putInferenceOptionsParams,
+    pioTimeoutLens,
+
+    -- * Run inference options (POST /_inference/{task_type}/{inference_id})
+    RunInferenceOptions (..),
+    defaultRunInferenceOptions,
+    runInferenceOptionsParams,
+    rnioTimeoutLens,
+
+    -- * Stream completion options
+
+    -- (POST /_inference/completion/{inference_id}/_stream)
+    StreamCompletionInferenceOptions (..),
+    defaultStreamCompletionInferenceOptions,
+    streamCompletionInferenceOptionsParams,
+    scioTimeoutLens,
+
+    -- * Stream chat completion options
+
+    -- (POST /_inference/chat_completion/{inference_id}/_stream)
+    StreamChatCompletionInferenceOptions (..),
+    defaultStreamChatCompletionInferenceOptions,
+    streamChatCompletionInferenceOptionsParams,
+    sccioTimeoutLens,
   )
 where
 
@@ -184,7 +213,12 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Map.Strict as M
 import Data.String (IsString)
 import qualified Data.Text as T
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Units
+  ( TimeUnits,
+    timeUnitsSuffix,
+  )
 
 -- | The @task_type@ segment of @\/_inference\/{task_type}\/{inference_id}@.
 --
@@ -2687,3 +2721,149 @@ deleteInferenceOptionsParams opts =
   where
     boolQP True = "true"
     boolQP False = "false"
+
+-- /Inference timeout options/ (ES 8.12+, also in ES 9.x). The four
+-- mutating inference operations — PUT (create\/update), POST (run), and the
+-- two @_stream@ POSTs (completion \/ chat completion) — each accept a single
+-- optional @timeout@ URI parameter. It is modelled as a
+-- @'Maybe' ('TimeUnits', 'Word32')@ pair rendered via 'timeUnitsSuffix'
+-- (e.g. @('TimeUnitSeconds', 30)@ → @"30s"@), matching the convention used by
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Reroute" and the
+-- cluster\/index option records.
+--
+-- Each operation gets its own record (mirroring the operation-scoped
+-- 'DeleteInferenceOptions') so the public API can grow operation-specific
+-- parameters later without a breaking rename. The four records are identical
+-- in shape today; they differ only in name. 'default*Options' renders no
+-- query string, so the @*With@ builder paired with it is byte-for-byte
+-- identical to the parameterless variant.
+
+-- | URI parameters accepted by @PUT /_inference/{task_type}/{inference_id}@.
+-- Currently carries only the @timeout@ query parameter documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>:
+-- an upper bound on the time the server spends on the create/update.
+-- 'defaultPutInferenceOptions' renders no query string, so
+-- 'putInferenceEndpointWith' with it is byte-for-byte identical to
+-- 'putInferenceEndpoint'.
+data PutInferenceOptions = PutInferenceOptions
+  { pioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'PutInferenceOptions' with @timeout@ set to 'Nothing'. Renders no
+-- query string.
+defaultPutInferenceOptions :: PutInferenceOptions
+defaultPutInferenceOptions =
+  PutInferenceOptions {pioTimeout = Nothing}
+
+pioTimeoutLens :: Lens' PutInferenceOptions (Maybe (TimeUnits, Word32))
+pioTimeoutLens =
+  lens pioTimeout (\x y -> x {pioTimeout = y})
+
+-- | Render 'PutInferenceOptions' as URI parameters. 'Nothing' fields are
+-- omitted, so 'defaultPutInferenceOptions' produces @[]@.
+putInferenceOptionsParams :: PutInferenceOptions -> [(Text, Maybe Text)]
+putInferenceOptionsParams opts =
+  catMaybes
+    [ ("timeout",) . Just . renderInferenceTimeout <$> pioTimeout opts
+    ]
+
+-- | URI parameters accepted by @POST /_inference/{task_type}/{inference_id}@.
+-- Currently carries only the @timeout@ query parameter documented at
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/inference-apis.html>:
+-- an upper bound on the time the server spends on the inference call (useful,
+-- as inference can be slow). 'defaultRunInferenceOptions' renders no query
+-- string, so 'runInferenceWith' with it is byte-for-byte identical to
+-- 'runInference'.
+data RunInferenceOptions = RunInferenceOptions
+  { rnioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'RunInferenceOptions' with @timeout@ set to 'Nothing'. Renders no
+-- query string.
+defaultRunInferenceOptions :: RunInferenceOptions
+defaultRunInferenceOptions =
+  RunInferenceOptions {rnioTimeout = Nothing}
+
+rnioTimeoutLens :: Lens' RunInferenceOptions (Maybe (TimeUnits, Word32))
+rnioTimeoutLens =
+  lens rnioTimeout (\x y -> x {rnioTimeout = y})
+
+-- | Render 'RunInferenceOptions' as URI parameters. 'Nothing' fields are
+-- omitted, so 'defaultRunInferenceOptions' produces @[]@.
+runInferenceOptionsParams :: RunInferenceOptions -> [(Text, Maybe Text)]
+runInferenceOptionsParams opts =
+  catMaybes
+    [ ("timeout",) . Just . renderInferenceTimeout <$> rnioTimeout opts
+    ]
+
+-- | URI parameters accepted by
+-- @POST /_inference/completion/{inference_id}/_stream@
+-- (see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>).
+-- Currently carries only the @timeout@ query parameter: an upper bound on the
+-- time the server spends establishing the stream. 'defaultStreamCompletionInferenceOptions'
+-- renders no query string, so 'streamCompletionInferenceWith' with it is
+-- byte-for-byte identical to 'streamCompletionInference'.
+data StreamCompletionInferenceOptions = StreamCompletionInferenceOptions
+  { scioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'StreamCompletionInferenceOptions' with @timeout@ set to 'Nothing'.
+-- Renders no query string.
+defaultStreamCompletionInferenceOptions :: StreamCompletionInferenceOptions
+defaultStreamCompletionInferenceOptions =
+  StreamCompletionInferenceOptions {scioTimeout = Nothing}
+
+scioTimeoutLens :: Lens' StreamCompletionInferenceOptions (Maybe (TimeUnits, Word32))
+scioTimeoutLens =
+  lens scioTimeout (\x y -> x {scioTimeout = y})
+
+-- | Render 'StreamCompletionInferenceOptions' as URI parameters. 'Nothing'
+-- fields are omitted, so 'defaultStreamCompletionInferenceOptions' produces @[]@.
+streamCompletionInferenceOptionsParams :: StreamCompletionInferenceOptions -> [(Text, Maybe Text)]
+streamCompletionInferenceOptionsParams opts =
+  catMaybes
+    [ ("timeout",) . Just . renderInferenceTimeout <$> scioTimeout opts
+    ]
+
+-- | URI parameters accepted by
+-- @POST /_inference/chat_completion/{inference_id}/_stream@
+-- (see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>).
+-- Currently carries only the @timeout@ query parameter: an upper bound on the
+-- time the server spends establishing the stream.
+-- 'defaultStreamChatCompletionInferenceOptions' renders no query string, so
+-- 'streamChatCompletionInferenceWith' with it is byte-for-byte identical to
+-- 'streamChatCompletionInference'.
+data StreamChatCompletionInferenceOptions = StreamChatCompletionInferenceOptions
+  { sccioTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'StreamChatCompletionInferenceOptions' with @timeout@ set to 'Nothing'.
+-- Renders no query string.
+defaultStreamChatCompletionInferenceOptions :: StreamChatCompletionInferenceOptions
+defaultStreamChatCompletionInferenceOptions =
+  StreamChatCompletionInferenceOptions {sccioTimeout = Nothing}
+
+sccioTimeoutLens :: Lens' StreamChatCompletionInferenceOptions (Maybe (TimeUnits, Word32))
+sccioTimeoutLens =
+  lens sccioTimeout (\x y -> x {sccioTimeout = y})
+
+-- | Render 'StreamChatCompletionInferenceOptions' as URI parameters.
+-- 'Nothing' fields are omitted, so
+-- 'defaultStreamChatCompletionInferenceOptions' produces @[]@.
+streamChatCompletionInferenceOptionsParams :: StreamChatCompletionInferenceOptions -> [(Text, Maybe Text)]
+streamChatCompletionInferenceOptionsParams opts =
+  catMaybes
+    [ ("timeout",) . Just . renderInferenceTimeout <$> sccioTimeout opts
+    ]
+
+-- | Shared renderer for an @(units, amount)@ timeout pair, e.g.
+-- @('TimeUnitSeconds', 30)@ → @"30s"@. Mirrors the local @renderDuration@
+-- helpers in the cluster\/index option modules.
+renderInferenceTimeout :: (TimeUnits, Word32) -> Text
+renderInferenceTimeout (u, n) = showText n <> timeUnitsSuffix u

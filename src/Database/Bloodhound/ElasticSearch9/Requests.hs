@@ -22,13 +22,17 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getESQLQuery,
     getESQLQueries,
     putInferenceEndpoint,
+    putInferenceEndpointWith,
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     deleteInferenceEndpointWith,
     runInference,
+    runInferenceWith,
     streamCompletionInference,
+    streamCompletionInferenceWith,
     streamChatCompletionInference,
+    streamChatCompletionInferenceWith,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -38,6 +42,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
+    searchApplicationWith,
     putDataStreamLifecycle,
     putDataStreamsLifecycle,
     getDataStreamLifecycle,
@@ -370,6 +375,22 @@ putInferenceEndpoint ::
   BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
 putInferenceEndpoint = Requests8.putInferenceEndpoint
 
+-- | 'putInferenceEndpointWith' is the fully-parameterised form of
+-- 'putInferenceEndpoint' on Elasticsearch 9. The wire format is identical
+-- to ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.putInferenceEndpointWith' for the semantics of the @timeout@
+-- query parameter.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpointWith ::
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  PutInferenceOptions ->
+  BHRequest StatusDependant (ParsedEsResponse InferencePutResponse)
+putInferenceEndpointWith = Requests8.putInferenceEndpointWith
+
 -- | 'updateInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}\/_update@ on Elasticsearch 9.
 -- The wire format is identical to ES8, so the ES8 request builder is reused
@@ -437,6 +458,21 @@ runInference ::
   BHRequest StatusDependant (ParsedEsResponse InferenceResult)
 runInference = Requests8.runInference
 
+-- | 'runInferenceWith' is the fully-parameterised form of 'runInference' on
+-- Elasticsearch 9. The wire format is identical to ES8, so the ES8 request
+-- builder is reused verbatim. See 'Requests8.runInferenceWith' for the
+-- semantics of the @timeout@ query parameter.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInferenceWith ::
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  RunInferenceOptions ->
+  BHRequest StatusDependant (ParsedEsResponse InferenceResult)
+runInferenceWith = Requests8.runInferenceWith
+
 -- | 'streamCompletionInference' builds the 'BHRequest' for
 -- @POST \/_inference\/completion\/{inference_id}\/_stream@ on Elasticsearch 9.
 -- The wire format is identical to ES8, so the ES8 request builder is reused
@@ -450,6 +486,21 @@ streamCompletionInference ::
   BHRequest StatusDependant L.ByteString
 streamCompletionInference = Requests8.streamCompletionInference
 
+-- | 'streamCompletionInferenceWith' is the fully-parameterised form of
+-- 'streamCompletionInference' on Elasticsearch 9. The wire format is identical
+-- to ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.streamCompletionInferenceWith' for the semantics of the @timeout@
+-- query parameter.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInferenceWith ::
+  InferenceId ->
+  InferenceInput ->
+  StreamCompletionInferenceOptions ->
+  BHRequest StatusDependant L.ByteString
+streamCompletionInferenceWith = Requests8.streamCompletionInferenceWith
+
 -- | 'streamChatCompletionInference' builds the 'BHRequest' for
 -- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@ on
 -- Elasticsearch 9. The wire format is identical to ES8, so the ES8 request
@@ -462,6 +513,21 @@ streamChatCompletionInference ::
   ChatCompletionRequest ->
   BHRequest StatusDependant L.ByteString
 streamChatCompletionInference = Requests8.streamChatCompletionInference
+
+-- | 'streamChatCompletionInferenceWith' is the fully-parameterised form of
+-- 'streamChatCompletionInference' on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.streamChatCompletionInferenceWith' for the semantics of the
+-- @timeout@ query parameter.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInferenceWith ::
+  InferenceId ->
+  ChatCompletionRequest ->
+  StreamChatCompletionInferenceOptions ->
+  BHRequest StatusDependant L.ByteString
+streamChatCompletionInferenceWith = Requests8.streamChatCompletionInferenceWith
 
 -- | 'putDataStreamLifecycle' builds the 'BHRequest' for
 -- @PUT /_data_stream\/{name}/_lifecycle@ on Elasticsearch 9. The wire
@@ -730,6 +796,22 @@ searchApplication ::
   Maybe SearchApplicationSearchParams ->
   BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
 searchApplication = Requests8.searchApplication
+
+-- | 'searchApplicationWith' is the fully-parameterised form of
+-- 'searchApplication' on Elasticsearch 9. The wire format is identical to
+-- ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.searchApplicationWith' for the semantics of the @typed_keys@
+-- query parameter.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplicationWith ::
+  (FromJSON a) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  SearchApplicationOptions ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchApplicationWith = Requests8.searchApplicationWith
 
 -- | 'getTermsEnum' builds the 'BHRequest' for the terms enum
 -- @POST \/{index}\/_terms_enum@ endpoint on Elasticsearch 9. The wire

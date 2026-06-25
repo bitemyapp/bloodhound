@@ -728,6 +728,121 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
                    ]
       bhRequestBody req `shouldSatisfy` isNothing
 
+  describe "inference timeout options URI rendering" $ do
+    it "putInferenceOptionsParams default emits no params" $
+      Types.putInferenceOptionsParams Types.defaultPutInferenceOptions
+        `shouldBe` []
+    it "putInferenceOptionsParams renders timeout (Seconds)" $
+      Types.putInferenceOptionsParams
+        Types.defaultPutInferenceOptions {Types.pioTimeout = Just (Types.TimeUnitSeconds, 30)}
+        `shouldBe` [("timeout", Just "30s")]
+    it "runInferenceOptionsParams renders timeout (Milliseconds)" $
+      Types.runInferenceOptionsParams
+        Types.defaultRunInferenceOptions {Types.rnioTimeout = Just (Types.TimeUnitMilliseconds, 500)}
+        `shouldBe` [("timeout", Just "500ms")]
+    it "streamCompletionInferenceOptionsParams renders timeout" $
+      Types.streamCompletionInferenceOptionsParams
+        Types.defaultStreamCompletionInferenceOptions {Types.scioTimeout = Just (Types.TimeUnitSeconds, 5)}
+        `shouldBe` [("timeout", Just "5s")]
+    it "streamChatCompletionInferenceOptionsParams renders timeout (Minutes)" $
+      Types.streamChatCompletionInferenceOptionsParams
+        Types.defaultStreamChatCompletionInferenceOptions {Types.sccioTimeout = Just (Types.TimeUnitMinutes, 2)}
+        `shouldBe` [("timeout", Just "2m")]
+
+  describe "putInferenceEndpointWith endpoint shape" $ do
+    let cfg =
+          Types.InferenceConfig
+            { Types.inferenceProvider =
+                Types.ElserProvider
+                  Types.ElserServiceSettings
+                    { Types.esserNumAllocations = 1,
+                      Types.esserNumThreads = 1,
+                      Types.esserAdaptiveAllocations = Nothing
+                    },
+              Types.inferenceChunkingSettings = Nothing
+            }
+    it "is byte-identical to putInferenceEndpoint with default opts (ES8)" $ do
+      let plain = RequestsES8.putInferenceEndpoint Types.SparseEmbeddingTaskType "my-elser" cfg
+          withOpts = RequestsES8.putInferenceEndpointWith Types.SparseEmbeddingTaskType "my-elser" cfg Types.defaultPutInferenceOptions
+      getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+      getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+      getRawEndpointQueries (bhRequestEndpoint withOpts) `shouldBe` []
+    it "attaches ?timeout=30s with opts (ES8)" $ do
+      let opts = Types.defaultPutInferenceOptions {Types.pioTimeout = Just (Types.TimeUnitSeconds, 30)}
+          req = RequestsES8.putInferenceEndpointWith Types.TextEmbeddingTaskType "my-openai" cfg opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding", "my-openai"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "30s")]
+    it "ES9 With reuses the ES8 builder" $ do
+      let opts = Types.defaultPutInferenceOptions {Types.pioTimeout = Just (Types.TimeUnitSeconds, 30)}
+          req = RequestsES9.putInferenceEndpointWith Types.RerankTaskType "r" cfg opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "30s")]
+
+  describe "runInferenceWith endpoint shape" $ do
+    let input = Types.InferenceInput ["q"] Nothing Nothing Nothing
+    it "is byte-identical to runInference with default opts (ES8)" $ do
+      let plain = RequestsES8.runInference Types.TextEmbeddingTaskType "my-openai" input
+          withOpts = RequestsES8.runInferenceWith Types.TextEmbeddingTaskType "my-openai" input Types.defaultRunInferenceOptions
+      getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+      getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+    it "attaches ?timeout=10s with opts (ES8)" $ do
+      let opts = Types.defaultRunInferenceOptions {Types.rnioTimeout = Just (Types.TimeUnitSeconds, 10)}
+          req = RequestsES8.runInferenceWith Types.TextEmbeddingTaskType "my-openai" input opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding", "my-openai"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "10s")]
+    it "ES9 With reuses the ES8 builder" $ do
+      let opts = Types.defaultRunInferenceOptions {Types.rnioTimeout = Just (Types.TimeUnitSeconds, 10)}
+          req = RequestsES9.runInferenceWith Types.RerankTaskType "r" input opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "10s")]
+
+  describe "streamCompletionInferenceWith endpoint shape" $ do
+    let input = Types.InferenceInput ["q"] Nothing Nothing Nothing
+    it "is byte-identical to streamCompletionInference with default opts (ES8)" $ do
+      let plain = RequestsES8.streamCompletionInference "my-openai" input
+          withOpts = RequestsES8.streamCompletionInferenceWith "my-openai" input Types.defaultStreamCompletionInferenceOptions
+      getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+      getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+    it "attaches ?timeout=5s with opts (ES8)" $ do
+      let opts = Types.defaultStreamCompletionInferenceOptions {Types.scioTimeout = Just (Types.TimeUnitSeconds, 5)}
+          req = RequestsES8.streamCompletionInferenceWith "my-openai" input opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "completion", "my-openai", "_stream"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "5s")]
+    it "ES9 With reuses the ES8 builder" $ do
+      let opts = Types.defaultStreamCompletionInferenceOptions {Types.scioTimeout = Just (Types.TimeUnitSeconds, 5)}
+          req = RequestsES9.streamCompletionInferenceWith "c" input opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "completion", "c", "_stream"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "5s")]
+
+  describe "streamChatCompletionInferenceWith endpoint shape" $ do
+    let chatReq =
+          Types.ChatCompletionRequest
+            { Types.ccrMessages = [Types.ChatMessage "user" (Just (toJSON ("hi" :: Text))) Nothing Nothing Nothing Nothing],
+              Types.ccrModel = Nothing,
+              Types.ccrMaxCompletionTokens = Nothing,
+              Types.ccrReasoning = Nothing,
+              Types.ccrStop = Nothing,
+              Types.ccrTemperature = Nothing,
+              Types.ccrToolChoice = Nothing,
+              Types.ccrTools = Nothing,
+              Types.ccrTopP = Nothing
+            }
+    it "is byte-identical to streamChatCompletionInference with default opts (ES8)" $ do
+      let plain = RequestsES8.streamChatCompletionInference "my-openai" chatReq
+          withOpts = RequestsES8.streamChatCompletionInferenceWith "my-openai" chatReq Types.defaultStreamChatCompletionInferenceOptions
+      getRawEndpoint (bhRequestEndpoint plain) `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+      getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+    it "attaches ?timeout=5s with opts (ES8)" $ do
+      let opts = Types.defaultStreamChatCompletionInferenceOptions {Types.sccioTimeout = Just (Types.TimeUnitSeconds, 5)}
+          req = RequestsES8.streamChatCompletionInferenceWith "my-openai" chatReq opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "chat_completion", "my-openai", "_stream"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "5s")]
+    it "ES9 With reuses the ES8 builder" $ do
+      let opts = Types.defaultStreamChatCompletionInferenceOptions {Types.sccioTimeout = Just (Types.TimeUnitSeconds, 5)}
+          req = RequestsES9.streamChatCompletionInferenceWith "c" chatReq opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "chat_completion", "c", "_stream"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("timeout", Just "5s")]
+
   describe "GET /_inference endpoint shape" $ do
     it "lists every endpoint when no filter is given (ES8)" $ do
       let req = RequestsES8.getInferenceEndpoints Nothing Nothing

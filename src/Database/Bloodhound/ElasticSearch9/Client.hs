@@ -53,13 +53,17 @@ module Database.Bloodhound.ElasticSearch9.Client
     updateDataStreamOptions,
     deleteDataStreamOptions,
     putInferenceEndpoint,
+    putInferenceEndpointWith,
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
     deleteInferenceEndpointWith,
     runInference,
+    runInferenceWith,
     streamCompletionInference,
+    streamCompletionInferenceWith,
     streamChatCompletionInference,
+    streamChatCompletionInferenceWith,
     putQueryRuleset,
     getQueryRuleset,
     deleteQueryRuleset,
@@ -69,6 +73,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     getSearchApplication,
     deleteSearchApplication,
     searchApplication,
+    searchApplicationWith,
     getTermsEnum,
     getTermsEnumWith,
     TermValue (..),
@@ -401,6 +406,22 @@ putInferenceEndpoint ::
 putInferenceEndpoint taskType' inferenceId config =
   performBHRequest $ Requests9.putInferenceEndpoint taskType' inferenceId config
 
+-- | Fully-parameterised form of 'putInferenceEndpoint'. The wire format is
+-- identical to ES8. Pass 'PutInferenceOptions' to attach the @timeout@ query
+-- parameter; see 'Requests9.putInferenceEndpointWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+putInferenceEndpointWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceConfig ->
+  PutInferenceOptions ->
+  m (ParsedEsResponse InferencePutResponse)
+putInferenceEndpointWith taskType' inferenceId config opts =
+  performBHRequest $ Requests9.putInferenceEndpointWith taskType' inferenceId config opts
+
 -- | 'updateInferenceEndpoint' partially updates an existing inference
 -- endpoint via @PUT \/_inference\/{task_type}\/{inference_id}\/_update@ on
 -- Elasticsearch 9. The wire format is identical to ES8.
@@ -477,6 +498,22 @@ runInference ::
 runInference taskType' inferenceId input =
   performBHRequest $ Requests9.runInference taskType' inferenceId input
 
+-- | Fully-parameterised form of 'runInference'. The wire format is identical
+-- to ES8. Pass 'RunInferenceOptions' to attach the @timeout@ query parameter;
+-- see 'Requests9.runInferenceWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html>.
+runInferenceWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  InferenceInput ->
+  RunInferenceOptions ->
+  m (ParsedEsResponse InferenceResult)
+runInferenceWith taskType' inferenceId input opts =
+  performBHRequest $ Requests9.runInferenceWith taskType' inferenceId input opts
+
 -- | 'streamCompletionInference' streams completion chunks from an existing
 -- completion endpoint via
 -- @POST \/_inference\/completion\/{inference_id}\/_stream@ on Elasticsearch 9.
@@ -492,6 +529,21 @@ streamCompletionInference ::
 streamCompletionInference inferenceId input =
   performBHRequest $ Requests9.streamCompletionInference inferenceId input
 
+-- | Fully-parameterised form of 'streamCompletionInference'. The wire format
+-- is identical to ES8. Pass 'StreamCompletionInferenceOptions' to attach the
+-- @timeout@ query parameter; see 'Requests9.streamCompletionInferenceWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion>.
+streamCompletionInferenceWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  InferenceId ->
+  InferenceInput ->
+  StreamCompletionInferenceOptions ->
+  m L.ByteString
+streamCompletionInferenceWith inferenceId input opts =
+  performBHRequest $ Requests9.streamCompletionInferenceWith inferenceId input opts
+
 -- | 'streamChatCompletionInference' streams chat-completion chunks from an
 -- existing chat endpoint via
 -- @POST \/_inference\/chat_completion\/{inference_id}\/_stream@ on
@@ -506,6 +558,22 @@ streamChatCompletionInference ::
   m L.ByteString
 streamChatCompletionInference inferenceId request =
   performBHRequest $ Requests9.streamChatCompletionInference inferenceId request
+
+-- | Fully-parameterised form of 'streamChatCompletionInference'. The wire
+-- format is identical to ES8. Pass 'StreamChatCompletionInferenceOptions' to
+-- attach the @timeout@ query parameter; see
+-- 'Requests9.streamChatCompletionInferenceWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified>.
+streamChatCompletionInferenceWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  InferenceId ->
+  ChatCompletionRequest ->
+  StreamChatCompletionInferenceOptions ->
+  m L.ByteString
+streamChatCompletionInferenceWith inferenceId request opts =
+  performBHRequest $ Requests9.streamChatCompletionInferenceWith inferenceId request opts
 
 -- | 'putQueryRuleset' creates or updates a query ruleset via
 -- @PUT \/_query_rules\/{ruleset_id}@ on Elasticsearch 9. The wire
@@ -633,6 +701,21 @@ searchApplication ::
   m (ParsedEsResponse (SearchResult a))
 searchApplication appName mParams =
   performBHRequest $ Requests9.searchApplication appName mParams
+
+-- | Fully-parameterised form of 'searchApplication'. The wire format is
+-- identical to ES8. Pass 'SearchApplicationOptions' to attach the @typed_keys@
+-- query parameter; see 'Requests9.searchApplicationWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html>.
+searchApplicationWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m, FromJSON a) =>
+  SearchApplicationName ->
+  Maybe SearchApplicationSearchParams ->
+  SearchApplicationOptions ->
+  m (ParsedEsResponse (SearchResult a))
+searchApplicationWith appName mParams opts =
+  performBHRequest $ Requests9.searchApplicationWith appName mParams opts
 
 -- | knnSearch executes a k-NN vector search request for Elasticsearch 9.
 --
