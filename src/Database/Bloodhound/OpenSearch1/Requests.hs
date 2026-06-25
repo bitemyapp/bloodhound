@@ -112,6 +112,14 @@ module Database.Bloodhound.OpenSearch1.Requests
     deleteDetectorResults,
     searchDetectorTasks,
     topAnomalies,
+    createRollup,
+    createRollupWith,
+    getRollup,
+    getAllRollups,
+    deleteRollup,
+    startRollup,
+    stopRollup,
+    explainRollup,
   )
 where
 
@@ -2519,3 +2527,175 @@ topAnomalies detectorId historical req =
       if historical
         then withQueries baseEndpoint [("historical", Just "true")]
         else withQueries baseEndpoint [("historical", Just "false")]
+
+-- ----------------------------------------------------------------------------
+-- Index Rollups plugin
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/>
+-- ----------------------------------------------------------------------------
+
+-- | 'createRollup' creates or replaces an index rollup job via
+-- @PUT /_plugins/_rollup/jobs/{rollup_id}@. The 'Rollup' body is wrapped
+-- in the @{"rollup": ...}@ envelope the endpoint expects. Equivalent to
+-- 'createRollupWith' with 'Nothing' (no optimistic-concurrency guard), so
+-- a concurrent update silently clobbers the prior job definition.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (malformed body, plugin not
+-- installed, RBAC denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job>.
+createRollup ::
+  RollupId ->
+  Rollup ->
+  BHRequest StatusDependant (ParsedEsResponse RollupResponse)
+createRollup rollupId rollup = createRollupWith rollupId rollup Nothing
+
+-- | 'createRollupWith' creates or replaces an index rollup job via
+-- @PUT /_plugins/_rollup/jobs/{rollup_id}@ with an optional
+-- optimistic-concurrency guard. Pass @'Just' (seqNo, primaryTerm)@ — both
+-- values read from a prior 'RollupResponse' — to make the PUT conditional
+-- on the job being unchanged since you last read it; a stale pair causes
+-- OpenSearch to respond with HTTP 409 instead of silently overwriting.
+-- Pass 'Nothing' for the unconditional semantics of 'createRollup'. The
+-- two values must be supplied together (mirroring the 'putISMPolicyWith'
+-- precedent).
+--
+-- Surfaced as 'StatusDependant' so a 4xx (or a 409 on a sequence-number
+-- mismatch) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job>.
+createRollupWith ::
+  RollupId ->
+  Rollup ->
+  Maybe (Word64, Word64) ->
+  BHRequest StatusDependant (ParsedEsResponse RollupResponse)
+createRollupWith rollupId rollup mOcc =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode (RollupWrapper rollup))
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId]
+    endpoint = case mOcc of
+      Nothing -> baseEndpoint
+      Just (seqNo, primaryTerm) ->
+        withQueries baseEndpoint $
+          [ ("if_seq_no", Just (showText seqNo)),
+            ("if_primary_term", Just (showText primaryTerm))
+          ]
+
+-- | 'getRollup' fetches a single rollup job by id via
+-- @GET /_plugins/_rollup/jobs/{rollup_id}@. The response is the same
+-- document-write envelope (@_id@, @_version@, @_seq_no@,
+-- @_primary_term@) wrapping the inner rollup that 'createRollup'
+-- returns, except the GET form emits @_seqNo@\/@_primaryTerm@ in
+-- camelCase; both spellings are decoded (see 'RollupResponse').
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @rollup_id@ or plugin
+-- not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#get-an-index-rollup-job>.
+getRollup ::
+  RollupId ->
+  BHRequest StatusDependant (ParsedEsResponse RollupResponse)
+getRollup rollupId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId]
+
+-- | 'getAllRollups' lists every rollup job via
+-- @GET /_plugins/_rollup/jobs@. The response shape is not documented in
+-- the field tables, so the body is returned as an opaque 'Value' for the
+-- caller to inspect.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (plugin not installed, RBAC
+-- denial) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/>.
+getAllRollups ::
+  BHRequest StatusDependant (ParsedEsResponse Value)
+getAllRollups =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs"]
+
+-- | 'deleteRollup' deletes a rollup job by id via
+-- @DELETE /_plugins/_rollup/jobs/{rollup_id}@. The plugin returns the bare
+-- Elasticsearch delete-document response (@_index@, @_id@, @_version@,
+-- @result@, @forced_refresh@, @_shards@, @_seq_no@, @_primary_term@, NO
+-- @acknowledged@ key), so the body is returned as an opaque 'Value'.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @rollup_id@ or plugin
+-- not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#delete-an-index-rollup-job>.
+deleteRollup ::
+  RollupId ->
+  BHRequest StatusDependant (ParsedEsResponse Value)
+deleteRollup rollupId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId]
+
+-- | 'startRollup' starts a rollup job by id via
+-- @POST /_plugins/_rollup/jobs/{rollup_id}/_start@. The plugin
+-- acknowledges with an 'Acknowledged' body.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (unknown @rollup_id@, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job>.
+startRollup ::
+  RollupId ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+startRollup rollupId =
+  withBHResponseParsedEsResponse $
+    postNoBody @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId, "_start"]
+
+-- | 'stopRollup' stops a rollup job by id via
+-- @POST /_plugins/_rollup/jobs/{rollup_id}/_stop@. The plugin
+-- acknowledges with an 'Acknowledged' body.
+--
+-- Surfaced as 'StatusDependant' so a 4xx (unknown @rollup_id@, plugin
+-- not installed, RBAC denial) decodes as an 'EsError' rather than
+-- throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job>.
+stopRollup ::
+  RollupId ->
+  BHRequest StatusDependant (ParsedEsResponse Acknowledged)
+stopRollup rollupId =
+  withBHResponseParsedEsResponse $
+    postNoBody @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId, "_stop"]
+
+-- | 'explainRollup' returns execution metadata for a rollup job by id
+-- via @GET /_plugins/_rollup/jobs/{rollup_id}/_explain@. The response is
+-- keyed by the rollup id; decode it into 'ExplainRollupResponse' and
+-- look up the entry with 'explainRollupResponseLookup'. Before the job
+-- has executed, both @metadata_id@ and @rollup_metadata@ are JSON @null@.
+--
+-- Surfaced as 'StatusDependant' so a 404 (unknown @rollup_id@ or plugin
+-- not installed) decodes as an 'EsError' rather than throwing.
+--
+-- For more information see
+-- <https://docs.opensearch.org/1.3/im-plugin/index-rollups/rollup-api/#explain-an-index-rollup-job>.
+explainRollup ::
+  RollupId ->
+  BHRequest StatusDependant (ParsedEsResponse ExplainRollupResponse)
+explainRollup rollupId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_rollup", "jobs", unRollupId rollupId, "_explain"]

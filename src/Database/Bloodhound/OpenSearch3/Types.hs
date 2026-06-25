@@ -286,6 +286,31 @@ module Database.Bloodhound.OpenSearch3.Types
     WorkflowStepsOptions (..),
     defaultWorkflowStepsOptions,
     workflowStepsOptionsParams,
+    RollupId (..),
+    Rollup (..),
+    RollupWrapper (..),
+    RollupSchedule (..),
+    RollupInterval (..),
+    RollupIntervalUnit (..),
+    rollupIntervalUnitText,
+    RollupCron (..),
+    RollupDimension (..),
+    RollupDateHistogram (..),
+    RollupTerms (..),
+    RollupHistogram (..),
+    RollupMetric (..),
+    RollupMetricAgg (..),
+    rollupMetricAggText,
+    RollupResponse (..),
+    RollupResponseInner (..),
+    ExplainRollupResponse (..),
+    explainRollupResponseLookup,
+    explainRollupResponseToList,
+    ExplainRollupEntry (..),
+    RollupMetadata (..),
+    RollupStatus (..),
+    rollupStatusText,
+    RollupStats (..),
   )
 where
 
@@ -309,6 +334,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask as Reexpor
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Notifications as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Rollups as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics as Reexport

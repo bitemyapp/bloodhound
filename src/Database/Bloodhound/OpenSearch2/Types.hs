@@ -222,6 +222,31 @@ module Database.Bloodhound.OpenSearch2.Types
     EmailTransport (..),
     EmailRecipient (..),
     transportConfigType,
+    RollupId (..),
+    Rollup (..),
+    RollupWrapper (..),
+    RollupSchedule (..),
+    RollupInterval (..),
+    RollupIntervalUnit (..),
+    rollupIntervalUnitText,
+    RollupCron (..),
+    RollupDimension (..),
+    RollupDateHistogram (..),
+    RollupTerms (..),
+    RollupHistogram (..),
+    RollupMetric (..),
+    RollupMetricAgg (..),
+    rollupMetricAggText,
+    RollupResponse (..),
+    RollupResponseInner (..),
+    ExplainRollupResponse (..),
+    explainRollupResponseLookup,
+    explainRollupResponseToList,
+    ExplainRollupEntry (..),
+    RollupMetadata (..),
+    RollupStatus (..),
+    rollupStatusText,
+    RollupStats (..),
   )
 where
 
@@ -243,6 +268,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Rollups as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SecurityAnalytics as Reexport

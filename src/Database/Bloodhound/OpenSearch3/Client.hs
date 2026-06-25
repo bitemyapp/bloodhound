@@ -191,6 +191,14 @@ module Database.Bloodhound.OpenSearch3.Client
     deleteDetectorResults,
     searchDetectorTasks,
     topAnomalies,
+    createRollup,
+    createRollupWith,
+    getRollup,
+    getAllRollups,
+    deleteRollup,
+    startRollup,
+    stopRollup,
+    explainRollup,
   )
 where
 
@@ -2322,3 +2330,84 @@ searchWorkflowState ::
   Search ->
   m (ParsedEsResponse (SearchResult a))
 searchWorkflowState = performBHRequest . Requests.searchWorkflowState
+
+-- Index Rollups plugin
+-- <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/>
+-- ----------------------------------------------------------------------------
+
+-- | 'createRollup' creates or replaces an index rollup job. See
+-- 'Requests.createRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job>
+createRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  Rollup ->
+  m (ParsedEsResponse RollupResponse)
+createRollup rollupId rollup =
+  performBHRequest $ Requests.createRollup rollupId rollup
+
+-- | 'createRollupWith' creates or replaces an index rollup job with an
+-- optional optimistic-concurrency guard. See 'Requests.createRollupWith'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job>
+createRollupWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  Rollup ->
+  Maybe (Word64, Word64) ->
+  m (ParsedEsResponse RollupResponse)
+createRollupWith rollupId rollup mOcc =
+  performBHRequest $ Requests.createRollupWith rollupId rollup mOcc
+
+-- | 'getRollup' fetches a rollup job by id. See 'Requests.getRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#get-an-index-rollup-job>
+getRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  m (ParsedEsResponse RollupResponse)
+getRollup rollupId =
+  performBHRequest $ Requests.getRollup rollupId
+
+-- | 'getAllRollups' lists every rollup job. See 'Requests.getAllRollups'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/>
+getAllRollups ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  m (ParsedEsResponse Value)
+getAllRollups =
+  performBHRequest $ Requests.getAllRollups
+
+-- | 'deleteRollup' deletes a rollup job by id. See 'Requests.deleteRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#delete-an-index-rollup-job>
+deleteRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  m (ParsedEsResponse Value)
+deleteRollup rollupId =
+  performBHRequest $ Requests.deleteRollup rollupId
+
+-- | 'startRollup' starts a rollup job by id. See 'Requests.startRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job>
+startRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  m (ParsedEsResponse Acknowledged)
+startRollup rollupId =
+  performBHRequest $ Requests.startRollup rollupId
+
+-- | 'stopRollup' stops a rollup job by id. See 'Requests.stopRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job>
+stopRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  m (ParsedEsResponse Acknowledged)
+stopRollup rollupId =
+  performBHRequest $ Requests.stopRollup rollupId
+
+-- | 'explainRollup' returns execution metadata for a rollup job by id.
+-- See 'Requests.explainRollup'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#explain-an-index-rollup-job>
+explainRollup ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  RollupId ->
+  m (ParsedEsResponse ExplainRollupResponse)
+explainRollup rollupId =
+  performBHRequest $ Requests.explainRollup rollupId
