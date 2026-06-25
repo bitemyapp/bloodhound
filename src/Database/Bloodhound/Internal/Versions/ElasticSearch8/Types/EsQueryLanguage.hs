@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE TupleSections #-}
@@ -16,6 +17,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     GetAsyncESQLOptions (..),
     defaultGetAsyncESQLOptions,
     getAsyncESQLOptionsParams,
+    EsqlClusters (..),
+    EsqlClusterDetails (..),
+    EsqlClusterStatus (..),
+    esqlClusterStatusToText,
+    esqlClusterStatusFromText,
+    EsqlProfile (..),
+    EsqlProfileSection (..),
     esqlQueryLens,
     esqlLocaleLens,
     esqlTimeZoneLens,
@@ -35,6 +43,27 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     esqlTookLens,
     esqlColumnNameLens,
     esqlColumnTypeLens,
+    esqlClustersTotalLens,
+    esqlClustersSuccessfulLens,
+    esqlClustersRunningLens,
+    esqlClustersSkippedLens,
+    esqlClustersPartialLens,
+    esqlClustersFailedLens,
+    esqlClustersDetailsLens,
+    esqlClustersOtherLens,
+    esqlClusterDetailsStatusLens,
+    esqlClusterDetailsIndicesLens,
+    esqlClusterDetailsShardsLens,
+    esqlClusterDetailsFailuresLens,
+    esqlClusterDetailsOtherLens,
+    esqlProfileShardsLens,
+    esqlProfileProfilesLens,
+    esqlProfileOtherLens,
+    esqlProfileSectionPhaseLens,
+    esqlProfileSectionDescriptionLens,
+    esqlProfileSectionTimeLens,
+    esqlProfileSectionChildrenLens,
+    esqlProfileSectionOtherLens,
     asyncESQLRequestBaseLens,
     asyncESQLRequestWaitForCompletionTimeoutLens,
     asyncESQLRequestKeepAliveLens,
@@ -57,12 +86,16 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     asyncESQLResultValuesLoadedLens,
     asyncESQLResultColumnsLens,
     asyncESQLResultValuesLens,
+    asyncESQLResultClustersLens,
+    asyncESQLResultProfileLens,
   )
 where
 
+import qualified Data.Aeson.Key as K
 import Data.Aeson.KeyMap (union)
 import qualified Data.Aeson.KeyMap as KM
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 
 -- | Request body for the ES|QL @POST /_query@ API (Elasticsearch 8.11+).
@@ -213,19 +246,24 @@ esqlColumnTypeLens = lens esqlColumnType (\x y -> x {esqlColumnType = y})
 --   Strict: the server always emits it on the synchronous endpoint.
 -- * @all_columns@ — @true@ when the @columns@ array reflects every column
 --   the query produced (no @drop_null_columns@ pruning was applied).
--- * @_clusters@ — cross-cluster search summary; opaque because the binding
---   does not model the per-cluster sub-document.
+-- * @_clusters@ — cross-cluster search summary. Typed as 'EsqlClusters'
+--   (six counters plus a per-cluster @details@ map); any future keys ES
+--   adds to the top-level object survive a round trip via
+--   'esqlClustersOther'.
 -- * @profile@ — execution profile; present only when the request set
 --   'esqlProfile' to @'Just' 'True'@. Kept as the field name
 --   @esqlProfileValue@ (and lens 'esqlProfileValueLens') to avoid clashing
 --   with 'esqlProfile' / 'esqlProfileLens' (the request-side flag) in this module.
+--   ES marks the inner shape as currently unstable; 'EsqlProfile' exposes the
+--   documented Lucene-profile projections (@shards@, @profiles[]@) and
+--   captures everything else verbatim in 'esqlProfileOther'.
 data ESQLResult = ESQLResult
   { esqlIsPartial :: Bool,
     esqlAllColumns :: Maybe Bool,
     esqlColumns :: [ESQLColumn],
     esqlValues :: [[Value]],
-    esqlClusters :: Maybe Value,
-    esqlProfileValue :: Maybe Value,
+    esqlClusters :: Maybe EsqlClusters,
+    esqlProfileValue :: Maybe EsqlProfile,
     esqlTook :: Maybe Int
   }
   deriving stock (Eq, Show)
@@ -266,10 +304,10 @@ esqlColumnsLens = lens esqlColumns (\x y -> x {esqlColumns = y})
 esqlValuesLens :: Lens' ESQLResult [[Value]]
 esqlValuesLens = lens esqlValues (\x y -> x {esqlValues = y})
 
-esqlClustersLens :: Lens' ESQLResult (Maybe Value)
+esqlClustersLens :: Lens' ESQLResult (Maybe EsqlClusters)
 esqlClustersLens = lens esqlClusters (\x y -> x {esqlClusters = y})
 
-esqlProfileValueLens :: Lens' ESQLResult (Maybe Value)
+esqlProfileValueLens :: Lens' ESQLResult (Maybe EsqlProfile)
 esqlProfileValueLens = lens esqlProfileValue (\x y -> x {esqlProfileValue = y})
 
 esqlTookLens :: Lens' ESQLResult (Maybe Int)
@@ -389,7 +427,11 @@ asyncESQLIdLens = lens unAsyncESQLId (\x y -> x {unAsyncESQLId = y})
 -- @is_running@, @is_partial@, @took@, @start_time_in_millis@,
 -- @expiration_time_in_millis@, @completion_time_in_millis@,
 -- @documents_found@, @values_loaded@, @columns@, @values@ and (when
--- requested) @profile@.
+-- requested) @profile@. The @_clusters@ object is also documented on the
+-- async @GET /_query/async/{id}@ response when @include_ccs_metadata@ was
+-- set on the submission and a cross-cluster search was performed; it is
+-- modelled here as 'asyncESQLResultClusters' for parity with the
+-- synchronous 'ESQLResult'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
@@ -405,7 +447,8 @@ data AsyncESQLResult = AsyncESQLResult
     asyncESQLResultValuesLoaded :: Maybe Int,
     asyncESQLResultColumns :: Maybe [ESQLColumn],
     asyncESQLResultValues :: Maybe [[Value]],
-    asyncESQLResultProfile :: Maybe Value
+    asyncESQLResultClusters :: Maybe EsqlClusters,
+    asyncESQLResultProfile :: Maybe EsqlProfile
   }
   deriving stock (Eq, Show)
 
@@ -423,6 +466,7 @@ instance FromJSON AsyncESQLResult where
       <*> v .:? "values_loaded"
       <*> v .:? "columns"
       <*> v .:? "values"
+      <*> v .:? "_clusters"
       <*> v .:? "profile"
 
 -- Note: no 'ToJSON' instance, by precedent with 'AsyncSearchResult' —
@@ -472,6 +516,14 @@ asyncESQLResultColumnsLens =
 asyncESQLResultValuesLens :: Lens' AsyncESQLResult (Maybe [[Value]])
 asyncESQLResultValuesLens =
   lens asyncESQLResultValues (\x y -> x {asyncESQLResultValues = y})
+
+asyncESQLResultClustersLens :: Lens' AsyncESQLResult (Maybe EsqlClusters)
+asyncESQLResultClustersLens =
+  lens asyncESQLResultClusters (\x y -> x {asyncESQLResultClusters = y})
+
+asyncESQLResultProfileLens :: Lens' AsyncESQLResult (Maybe EsqlProfile)
+asyncESQLResultProfileLens =
+  lens asyncESQLResultProfile (\x y -> x {asyncESQLResultProfile = y})
 
 -- | URI query parameters accepted by the synchronous ES|QL
 -- @POST /_query@ endpoint. Each field maps 1:1 to a query-string
@@ -624,3 +676,332 @@ omitNullsKeyMap = foldr go mempty
   where
     go (_, Null) acc = acc
     go (k, v) acc = KM.insert k v acc
+
+-- ------------------------------------------------------------------ --
+-- Cross-cluster search metadata (@_clusters@)                         --
+-- ------------------------------------------------------------------ --
+
+-- | The @_clusters@ object emitted by @POST /_query@ and
+-- @GET /_query/async/{id}@ when the request set @include_ccs_metadata@ (or
+-- @include_execution_metadata@) to @true@ /and/ a cross-cluster search was
+-- actually performed.
+--
+-- The Elasticsearch 9 OpenAPI spec marks the six counters and the
+-- @details@ map as required; real-world responses occasionally omit
+-- @details@ (and some counters) when no remote cluster participated, so
+-- every counter defaults to @0@ and @details@ defaults to @[]@ on decode.
+-- Any future top-level key ES introduces survives the round trip via
+-- 'esqlClustersOther', mirroring the strategy used by
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats.ClusterStatsIndices'.
+--
+-- Schema reference:
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-esql-query>.
+data EsqlClusters = EsqlClusters
+  { esqlClustersTotal :: Int,
+    esqlClustersSuccessful :: Int,
+    esqlClustersRunning :: Int,
+    esqlClustersSkipped :: Int,
+    esqlClustersPartial :: Int,
+    esqlClustersFailed :: Int,
+    esqlClustersDetails :: [(Text, EsqlClusterDetails)],
+    esqlClustersOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EsqlClusters where
+  parseJSON = withObject "EsqlClusters" $ \o -> do
+    total <- o .:? "total" .!= 0
+    successful <- o .:? "successful" .!= 0
+    running <- o .:? "running" .!= 0
+    skipped <- o .:? "skipped" .!= 0
+    partial <- o .:? "partial" .!= 0
+    failed <- o .:? "failed" .!= 0
+    details <-
+      case KM.lookup "details" o of
+        Just (Object d) -> traverse decodeClusterEntry (KM.toList d)
+        _ -> pure []
+    pure $
+      EsqlClusters
+        { esqlClustersTotal = total,
+          esqlClustersSuccessful = successful,
+          esqlClustersRunning = running,
+          esqlClustersSkipped = skipped,
+          esqlClustersPartial = partial,
+          esqlClustersFailed = failed,
+          esqlClustersDetails = details,
+          esqlClustersOther = Object o
+        }
+    where
+      decodeClusterEntry (k, v) = (K.toText k,) <$> parseJSON v
+
+instance ToJSON EsqlClusters where
+  toJSON clusters =
+    case esqlClustersOther clusters of
+      Object o -> Object (mergeIgnoringNulls typedFields o)
+      _ -> omitNulls typedFields
+    where
+      typedFields =
+        [ "total" .= esqlClustersTotal clusters,
+          "successful" .= esqlClustersSuccessful clusters,
+          "running" .= esqlClustersRunning clusters,
+          "skipped" .= esqlClustersSkipped clusters,
+          "partial" .= esqlClustersPartial clusters,
+          "failed" .= esqlClustersFailed clusters,
+          "details" .= KM.fromList (map (uncurry encodePair) (esqlClustersDetails clusters))
+        ]
+      encodePair name d = (K.fromText name, toJSON d)
+
+esqlClustersTotalLens :: Lens' EsqlClusters Int
+esqlClustersTotalLens =
+  lens esqlClustersTotal (\x y -> x {esqlClustersTotal = y})
+
+esqlClustersSuccessfulLens :: Lens' EsqlClusters Int
+esqlClustersSuccessfulLens =
+  lens esqlClustersSuccessful (\x y -> x {esqlClustersSuccessful = y})
+
+esqlClustersRunningLens :: Lens' EsqlClusters Int
+esqlClustersRunningLens =
+  lens esqlClustersRunning (\x y -> x {esqlClustersRunning = y})
+
+esqlClustersSkippedLens :: Lens' EsqlClusters Int
+esqlClustersSkippedLens =
+  lens esqlClustersSkipped (\x y -> x {esqlClustersSkipped = y})
+
+esqlClustersPartialLens :: Lens' EsqlClusters Int
+esqlClustersPartialLens =
+  lens esqlClustersPartial (\x y -> x {esqlClustersPartial = y})
+
+esqlClustersFailedLens :: Lens' EsqlClusters Int
+esqlClustersFailedLens =
+  lens esqlClustersFailed (\x y -> x {esqlClustersFailed = y})
+
+esqlClustersDetailsLens :: Lens' EsqlClusters [(Text, EsqlClusterDetails)]
+esqlClustersDetailsLens =
+  lens esqlClustersDetails (\x y -> x {esqlClustersDetails = y})
+
+esqlClustersOtherLens :: Lens' EsqlClusters Value
+esqlClustersOtherLens =
+  lens esqlClustersOther (\x y -> x {esqlClustersOther = y})
+
+-- | The per-cluster entry under @_clusters.details.<cluster_name>@. The
+-- ES9 sync @/_query@ response documents @status@, @indices@, @_shards@
+-- and @failures@; the async @GET /_query/async/{id}@ response documents
+-- only @indices@ and @failures@. Every field is therefore 'Maybe' and the
+-- full original object is preserved in 'esqlClusterDetailsOther' so
+-- callers can reach any not-yet-typed key (and so future ES additions
+-- round-trip without a library release).
+data EsqlClusterDetails = EsqlClusterDetails
+  { esqlClusterDetailsStatus :: Maybe EsqlClusterStatus,
+    esqlClusterDetailsIndices :: Maybe Text,
+    esqlClusterDetailsShards :: Maybe ShardResult,
+    esqlClusterDetailsFailures :: Maybe [Value],
+    esqlClusterDetailsOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EsqlClusterDetails where
+  parseJSON = withObject "EsqlClusterDetails" $ \o ->
+    EsqlClusterDetails
+      <$> o .:? "status"
+      <*> o .:? "indices"
+      <*> o .:? "_shards"
+      <*> o .:? "failures"
+      <*> pure (Object o)
+
+instance ToJSON EsqlClusterDetails where
+  toJSON d =
+    case esqlClusterDetailsOther d of
+      Object o -> Object (mergeIgnoringNulls typedFields o)
+      _ -> omitNulls typedFields
+    where
+      typedFields =
+        [ "status" .= esqlClusterDetailsStatus d,
+          "indices" .= esqlClusterDetailsIndices d,
+          "_shards" .= esqlClusterDetailsShards d,
+          "failures" .= esqlClusterDetailsFailures d
+        ]
+
+esqlClusterDetailsStatusLens :: Lens' EsqlClusterDetails (Maybe EsqlClusterStatus)
+esqlClusterDetailsStatusLens =
+  lens esqlClusterDetailsStatus (\x y -> x {esqlClusterDetailsStatus = y})
+
+esqlClusterDetailsIndicesLens :: Lens' EsqlClusterDetails (Maybe Text)
+esqlClusterDetailsIndicesLens =
+  lens esqlClusterDetailsIndices (\x y -> x {esqlClusterDetailsIndices = y})
+
+esqlClusterDetailsShardsLens :: Lens' EsqlClusterDetails (Maybe ShardResult)
+esqlClusterDetailsShardsLens =
+  lens esqlClusterDetailsShards (\x y -> x {esqlClusterDetailsShards = y})
+
+esqlClusterDetailsFailuresLens :: Lens' EsqlClusterDetails (Maybe [Value])
+esqlClusterDetailsFailuresLens =
+  lens esqlClusterDetailsFailures (\x y -> x {esqlClusterDetailsFailures = y})
+
+esqlClusterDetailsOtherLens :: Lens' EsqlClusterDetails Value
+esqlClusterDetailsOtherLens =
+  lens esqlClusterDetailsOther (\x y -> x {esqlClusterDetailsOther = y})
+
+-- | The @status@ enum of a per-cluster 'EsqlClusterDetails' entry. The
+-- ES9 spec enumerates @running@, @successful@, @partial@, @skipped@ and
+-- @failed@; any other value round-trips through 'OtherEsqlClusterStatus'
+-- so a future ES release adding a state does not require a library
+-- release. Matches the forward-compatibility pattern of
+-- 'Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules.RuleType'.
+data EsqlClusterStatus
+  = EsqlClusterStatusRunning
+  | EsqlClusterStatusSuccessful
+  | EsqlClusterStatusPartial
+  | EsqlClusterStatusSkipped
+  | EsqlClusterStatusFailed
+  | OtherEsqlClusterStatus Text
+  deriving stock (Eq, Show)
+
+esqlClusterStatusToText :: EsqlClusterStatus -> Text
+esqlClusterStatusToText = \case
+  EsqlClusterStatusRunning -> "running"
+  EsqlClusterStatusSuccessful -> "successful"
+  EsqlClusterStatusPartial -> "partial"
+  EsqlClusterStatusSkipped -> "skipped"
+  EsqlClusterStatusFailed -> "failed"
+  OtherEsqlClusterStatus t -> t
+
+esqlClusterStatusFromText :: Text -> EsqlClusterStatus
+esqlClusterStatusFromText t
+  | t == "running" = EsqlClusterStatusRunning
+  | t == "successful" = EsqlClusterStatusSuccessful
+  | t == "partial" = EsqlClusterStatusPartial
+  | t == "skipped" = EsqlClusterStatusSkipped
+  | t == "failed" = EsqlClusterStatusFailed
+  | otherwise = OtherEsqlClusterStatus t
+
+instance ToJSON EsqlClusterStatus where
+  toJSON = String . esqlClusterStatusToText
+
+instance FromJSON EsqlClusterStatus where
+  parseJSON = withText "EsqlClusterStatus" (pure . esqlClusterStatusFromText)
+
+-- ------------------------------------------------------------------ --
+-- Profile metadata (@profile@)                                        --
+-- ------------------------------------------------------------------ --
+
+-- | The @profile@ object emitted by both ES|QL endpoints when the request
+-- set 'esqlProfile' to @'Just' 'True'@.
+--
+-- The Elasticsearch 9 OpenAPI spec explicitly states that /"the contents
+-- of this field are currently unstable"/. Rather than commit to a shape
+-- the server refuses to document, 'EsqlProfile' exposes the projections
+-- described by the Lucene profile tree (@shards@, @profiles[]@ — see
+-- 'EsqlProfileSection') and captures /everything/ else verbatim in
+-- 'esqlProfileOther'. Observed ES|QL responses (which key the payload by
+-- @parsed@ or @query@) therefore round-trip losslessly through
+-- 'esqlProfileOther' while any future stabilisation can be promoted into
+-- typed fields without an API break.
+data EsqlProfile = EsqlProfile
+  { esqlProfileShards :: Maybe [Value],
+    esqlProfileProfiles :: Maybe [EsqlProfileSection],
+    esqlProfileOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EsqlProfile where
+  parseJSON = withObject "EsqlProfile" $ \o ->
+    EsqlProfile
+      <$> o .:? "shards"
+      <*> o .:? "profiles"
+      <*> pure (Object o)
+
+instance ToJSON EsqlProfile where
+  toJSON p =
+    case esqlProfileOther p of
+      Object o -> Object (mergeIgnoringNulls typedFields o)
+      _ -> omitNulls typedFields
+    where
+      typedFields =
+        [ "shards" .= esqlProfileShards p,
+          "profiles" .= esqlProfileProfiles p
+        ]
+
+esqlProfileShardsLens :: Lens' EsqlProfile (Maybe [Value])
+esqlProfileShardsLens =
+  lens esqlProfileShards (\x y -> x {esqlProfileShards = y})
+
+esqlProfileProfilesLens :: Lens' EsqlProfile (Maybe [EsqlProfileSection])
+esqlProfileProfilesLens =
+  lens esqlProfileProfiles (\x y -> x {esqlProfileProfiles = y})
+
+esqlProfileOtherLens :: Lens' EsqlProfile Value
+esqlProfileOtherLens =
+  lens esqlProfileOther (\x y -> x {esqlProfileOther = y})
+
+-- | A single entry of the @profiles[]@ array on an 'EsqlProfile'. The
+-- Lucene profile tree documents @phase@, @description@, @time@ and a
+-- recursive @children@ array; every field is 'Maybe' (the shape is
+-- unstable per the ES9 spec — see 'EsqlProfile') and the verbatim object
+-- is preserved in 'esqlProfileSectionOther'.
+data EsqlProfileSection = EsqlProfileSection
+  { esqlProfileSectionPhase :: Maybe Text,
+    esqlProfileSectionDescription :: Maybe Text,
+    esqlProfileSectionTime :: Maybe Value,
+    esqlProfileSectionChildren :: Maybe [EsqlProfileSection],
+    esqlProfileSectionOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON EsqlProfileSection where
+  parseJSON = withObject "EsqlProfileSection" $ \o ->
+    EsqlProfileSection
+      <$> o .:? "phase"
+      <*> o .:? "description"
+      <*> o .:? "time"
+      <*> o .:? "children"
+      <*> pure (Object o)
+
+instance ToJSON EsqlProfileSection where
+  toJSON s =
+    case esqlProfileSectionOther s of
+      Object o -> Object (mergeIgnoringNulls typedFields o)
+      _ -> omitNulls typedFields
+    where
+      typedFields =
+        [ "phase" .= esqlProfileSectionPhase s,
+          "description" .= esqlProfileSectionDescription s,
+          "time" .= esqlProfileSectionTime s,
+          "children" .= esqlProfileSectionChildren s
+        ]
+
+esqlProfileSectionPhaseLens :: Lens' EsqlProfileSection (Maybe Text)
+esqlProfileSectionPhaseLens =
+  lens esqlProfileSectionPhase (\x y -> x {esqlProfileSectionPhase = y})
+
+esqlProfileSectionDescriptionLens :: Lens' EsqlProfileSection (Maybe Text)
+esqlProfileSectionDescriptionLens =
+  lens esqlProfileSectionDescription (\x y -> x {esqlProfileSectionDescription = y})
+
+esqlProfileSectionTimeLens :: Lens' EsqlProfileSection (Maybe Value)
+esqlProfileSectionTimeLens =
+  lens esqlProfileSectionTime (\x y -> x {esqlProfileSectionTime = y})
+
+esqlProfileSectionChildrenLens :: Lens' EsqlProfileSection (Maybe [EsqlProfileSection])
+esqlProfileSectionChildrenLens =
+  lens esqlProfileSectionChildren (\x y -> x {esqlProfileSectionChildren = y})
+
+esqlProfileSectionOtherLens :: Lens' EsqlProfileSection Value
+esqlProfileSectionOtherLens =
+  lens esqlProfileSectionOther (\x y -> x {esqlProfileSectionOther = y})
+
+-- ------------------------------------------------------------------ --
+-- Internal helpers                                                    --
+-- ------------------------------------------------------------------ --
+
+-- | Merge a list of @(key, value)@ pairs into a 'KM.KeyMap', dropping any
+-- pair whose value is 'Null' (matching 'omitNulls' semantics). The typed
+-- pairs take precedence over stale duplicates already present in the
+-- @Other@ blob captured at decode time, ensuring round trips overwrite
+-- verbatim entries with the typed projections rather than the other way
+-- around. Mirrors the helper used by
+-- "Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats".
+mergeIgnoringNulls :: [(Key, Value)] -> KM.KeyMap Value -> KM.KeyMap Value
+mergeIgnoringNulls kvs o = KM.union (KM.fromList (filter notNull kvs)) o
+  where
+    notNull (_, Null) = False
+    notNull _ = True

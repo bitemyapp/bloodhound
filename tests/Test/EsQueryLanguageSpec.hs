@@ -150,6 +150,15 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
       ES8Types.esqlIsPartial result `shouldBe` False
       ES8Types.esqlClusters result `shouldSatisfy` isJust
       ES8Types.esqlProfileValue result `shouldSatisfy` isJust
+      let Just clusters = ES8Types.esqlClusters result
+      ES8Types.esqlClustersTotal clusters `shouldBe` 1
+      ES8Types.esqlClustersSuccessful clusters `shouldBe` 1
+      ES8Types.esqlClustersSkipped clusters `shouldBe` 0
+      -- The bare {"parsed":{}}} shape is captured verbatim in
+      -- esqlProfileOther since ES marks the profile payload as
+      -- unstable (no typed projections apply).
+      let Just profile = ES8Types.esqlProfileValue result
+      ES8Types.esqlProfileOther profile `shouldBe` object ["parsed" .= object []]
       ES8Types.esqlTook result `shouldBe` Just 7
 
     it "rejects a response missing the required is_partial key" $ do
@@ -189,17 +198,240 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
       json `shouldNotSatisfy` hasKey "is_running"
 
     it "round-trips a fully-populated ESQLResult through ToJSON/FromJSON" $ do
-      let r =
-            ES8Types.ESQLResult
-              { esqlIsPartial = False,
-                esqlAllColumns = Just True,
-                esqlColumns = [ES8Types.ESQLColumn "user" "keyword"],
-                esqlValues = [[String "alice", Number 30]],
-                esqlClusters = Just (object ["total" .= (1 :: Int)]),
-                esqlProfileValue = Just (object ["parsed" .= object []]),
-                esqlTook = Just 5
+      -- The @_clusters@/@profile@ records use the forward-compat @Other
+      -- Value@ pattern (see 'Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats'):
+      -- decode captures the whole input object in @*Other@, so the pair
+      -- is idempotent (decode . encode . decode == decode) rather than
+      -- equality-preserving from a hand-built value. Assert idempotency
+      -- plus typed-field survival, mirroring 'Test.ClusterStatsSpec'.
+      let raw =
+            LBS.pack
+              "{\"is_partial\":false,\"all_columns\":true,\"columns\":[{\"name\":\"user\",\"type\":\"keyword\"}],\"values\":[[\"alice\",30]],\"_clusters\":{\"total\":2,\"successful\":1,\"running\":0,\"skipped\":0,\"partial\":0,\"failed\":1,\"details\":{\"remote_one\":{\"status\":\"successful\",\"indices\":\"logs-*\"}},\"future_key\":99},\"profile\":{\"parsed\":{}},\"took\":5}"
+      case decode raw of
+        Nothing -> expectationFailure "initial decode failed"
+        Just (firstDecode :: ES8Types.ESQLResult) ->
+          case decode (encode firstDecode) of
+            Nothing -> expectationFailure "re-decode failed"
+            Just again -> do
+              ES8Types.esqlIsPartial again `shouldBe` False
+              ES8Types.esqlTook again `shouldBe` Just 5
+              -- Typed _clusters fields survive.
+              let Just clusters = ES8Types.esqlClusters again
+              ES8Types.esqlClustersTotal clusters `shouldBe` 2
+              ES8Types.esqlClustersFailed clusters `shouldBe` 1
+              -- Forward-compat key preserved via esqlClustersOther.
+              case ES8Types.esqlClustersOther clusters of
+                Object o
+                  | KM.member "future_key" o -> pure ()
+                _ -> expectationFailure "future_key dropped from _clusters round-trip"
+              -- Profile payload preserved verbatim.
+              let Just profile = ES8Types.esqlProfileValue again
+              case ES8Types.esqlProfileOther profile of
+                Object o
+                  | KM.member "parsed" o -> pure ()
+                _ -> expectationFailure "parsed dropped from profile round-trip"
+
+  describe "EsqlClusters JSON" $ do
+    it "decodes the full documented shape (6 counters + details map)" $ do
+      let raw =
+            LBS.pack
+              "{\"total\":3,\"successful\":2,\"running\":0,\"skipped\":1,\"partial\":0,\"failed\":0,\"details\":{\"remote_one\":{\"status\":\"successful\",\"indices\":\"logs-*\",\"_shards\":{\"total\":4,\"successful\":4,\"skipped\":0,\"failed\":0}},\"remote_two\":{\"status\":\"skipped\",\"indices\":\"audit-*\"}}}"
+          Just clusters = decode raw
+      ES8Types.esqlClustersTotal clusters `shouldBe` 3
+      ES8Types.esqlClustersSuccessful clusters `shouldBe` 2
+      ES8Types.esqlClustersRunning clusters `shouldBe` 0
+      ES8Types.esqlClustersSkipped clusters `shouldBe` 1
+      ES8Types.esqlClustersPartial clusters `shouldBe` 0
+      ES8Types.esqlClustersFailed clusters `shouldBe` 0
+      -- Per-cluster entries decode in document order.
+      let details = ES8Types.esqlClustersDetails clusters
+      length details `shouldBe` 2
+      fst (head details) `shouldBe` "remote_one"
+      snd (head details)
+        `shouldBe` ES8Types.EsqlClusterDetails
+          { esqlClusterDetailsStatus = Just ES8Types.EsqlClusterStatusSuccessful,
+            esqlClusterDetailsIndices = Just "logs-*",
+            esqlClusterDetailsShards =
+              Just
+                ( ShardResult
+                    { shardTotal = 4,
+                      shardsSuccessful = 4,
+                      shardsSkipped = 0,
+                      shardsFailed = 0
+                    }
+                ),
+            esqlClusterDetailsFailures = Nothing,
+            esqlClusterDetailsOther =
+              object
+                [ "status" .= ("successful" :: Text),
+                  "indices" .= ("logs-*" :: Text),
+                  "_shards"
+                    .= object
+                      [ "total" .= (4 :: Int),
+                        "successful" .= (4 :: Int),
+                        "skipped" .= (0 :: Int),
+                        "failed" .= (0 :: Int)
+                      ]
+                ]
+          }
+
+    it "decodes a minimal clusters object (missing counters and details default to 0/[])" $ do
+      let raw = LBS.pack "{\"total\":1,\"successful\":1,\"skipped\":0}"
+          Just clusters = decode raw
+      ES8Types.esqlClustersRunning clusters `shouldBe` 0
+      ES8Types.esqlClustersPartial clusters `shouldBe` 0
+      ES8Types.esqlClustersFailed clusters `shouldBe` 0
+      ES8Types.esqlClustersDetails clusters `shouldBe` []
+
+    it "preserves forward-compat keys through esqlClustersOther on a round trip" $ do
+      let raw =
+            LBS.pack
+              "{\"total\":1,\"successful\":1,\"running\":0,\"skipped\":0,\"partial\":0,\"failed\":0,\"details\":{},\"future_key\":42}"
+          Just clusters = decode raw :: Maybe ES8Types.EsqlClusters
+      -- Re-encoding must keep the unknown @future_key@ (captured in Other).
+      let roundTripped = encode clusters
+      roundTripped `shouldSatisfy` hasKey "future_key"
+      -- And the typed counters stay authoritative.
+      decode roundTripped `shouldBe` Just clusters
+
+    it "round-trips a fully-populated EsqlClusters (idempotent decode . encode . decode)" $ do
+      -- See the ESQLResult round-trip note: the forward-compat @Other
+      -- Value@ pattern is idempotent after the first decode, so we
+      -- verify (decode . encode . decode == decode) rather than
+      -- equality with a hand-built value.
+      let raw =
+            LBS.pack
+              "{\"total\":2,\"successful\":1,\"running\":0,\"skipped\":0,\"partial\":0,\"failed\":1,\"details\":{\"remote_one\":{\"status\":\"successful\",\"indices\":\"logs-*\"}},\"future_key\":99}"
+      case decode raw of
+        Nothing -> expectationFailure "initial decode failed"
+        Just (firstDecode :: ES8Types.EsqlClusters) -> do
+          case decode (encode firstDecode) of
+            Nothing -> expectationFailure "re-decode failed"
+            Just again -> do
+              again `shouldBe` firstDecode
+              ES8Types.esqlClustersTotal again `shouldBe` 2
+              ES8Types.esqlClustersFailed again `shouldBe` 1
+              case ES8Types.esqlClustersOther again of
+                Object o
+                  | KM.member "future_key" o -> pure ()
+                _ -> expectationFailure "future_key dropped from round-trip"
+
+  describe "EsqlClusterStatus JSON" $ do
+    it "decodes every documented enum value" $ do
+      decode (encode ES8Types.EsqlClusterStatusRunning)
+        `shouldBe` Just ES8Types.EsqlClusterStatusRunning
+      decode (encode ES8Types.EsqlClusterStatusSuccessful)
+        `shouldBe` Just ES8Types.EsqlClusterStatusSuccessful
+      decode (encode ES8Types.EsqlClusterStatusPartial)
+        `shouldBe` Just ES8Types.EsqlClusterStatusPartial
+      decode (encode ES8Types.EsqlClusterStatusSkipped)
+        `shouldBe` Just ES8Types.EsqlClusterStatusSkipped
+      decode (encode ES8Types.EsqlClusterStatusFailed)
+        `shouldBe` Just ES8Types.EsqlClusterStatusFailed
+
+    it "encodes enum values as the documented wire strings" $ do
+      encode ES8Types.EsqlClusterStatusRunning `shouldBe` "\"running\""
+      encode ES8Types.EsqlClusterStatusSuccessful `shouldBe` "\"successful\""
+      encode ES8Types.EsqlClusterStatusPartial `shouldBe` "\"partial\""
+      encode ES8Types.EsqlClusterStatusSkipped `shouldBe` "\"skipped\""
+      encode ES8Types.EsqlClusterStatusFailed `shouldBe` "\"failed\""
+
+    it "round-trips an unknown status through OtherEsqlClusterStatus" $ do
+      let s = ES8Types.OtherEsqlClusterStatus "queued"
+      decode (encode s) `shouldBe` Just s
+      encode s `shouldBe` "\"queued\""
+
+  describe "EsqlProfile JSON" $ do
+    it "captures an unstable-shape payload verbatim in esqlProfileOther" $ do
+      let raw = LBS.pack "{\"parsed\":{\"query_type\":\"command\"}}"
+          Just profile = decode raw
+      ES8Types.esqlProfileShards profile `shouldBe` Nothing
+      ES8Types.esqlProfileProfiles profile `shouldBe` Nothing
+      ES8Types.esqlProfileOther profile
+        `shouldBe` object ["parsed" .= object ["query_type" .= ("command" :: Text)]]
+
+    it "decodes the documented Lucene-style projections when present" $ do
+      let raw =
+            LBS.pack
+              "{\"shards\":[{\"id\":0}],\"profiles\":[{\"phase\":\"query\",\"description\":\"compute\",\"time\":\"1ms\",\"children\":[]}]}"
+          Just profile = decode raw
+      ES8Types.esqlProfileShards profile `shouldBe` Just [object ["id" .= (0 :: Int)]]
+      let Just sections = ES8Types.esqlProfileProfiles profile
+      length sections `shouldBe` 1
+      let section = head sections
+      ES8Types.esqlProfileSectionPhase section `shouldBe` Just "query"
+      ES8Types.esqlProfileSectionDescription section `shouldBe` Just "compute"
+      ES8Types.esqlProfileSectionChildren section `shouldBe` Just []
+
+    it "round-trips an EsqlProfile preserving both typed and Other keys" $ do
+      let profile =
+            ES8Types.EsqlProfile
+              { esqlProfileShards = Nothing,
+                esqlProfileProfiles = Nothing,
+                esqlProfileOther = object ["parsed" .= object []]
               }
-      decode (encode r) `shouldBe` Just r
+      decode (encode profile) `shouldBe` Just profile
+
+    it "preserves populated typed projections through a decode/encode cycle" $ do
+      -- Exercises the encode path when esqlProfileProfiles is populated
+      -- (the decode-only test above does not re-encode). Uses the
+      -- idempotency property of the Other-Value pattern.
+      let raw =
+            LBS.pack
+              "{\"shards\":[{\"id\":0}],\"profiles\":[{\"phase\":\"query\",\"description\":\"compute\",\"time\":\"1ms\",\"children\":[{\"phase\":\"aggregation\",\"description\":\"stats\",\"time\":\"0ms\",\"children\":[]}]}]}"
+      case decode raw of
+        Nothing -> expectationFailure "initial decode failed"
+        Just (firstDecode :: ES8Types.EsqlProfile) -> do
+          case decode (encode firstDecode) of
+            Nothing -> expectationFailure "re-decode failed"
+            Just again -> do
+              again `shouldBe` firstDecode
+              -- Recursive children survive the round trip with their
+              -- typed projections intact.
+              case ES8Types.esqlProfileProfiles again of
+                Just (topSection : _)
+                  | Just (child : _) <- ES8Types.esqlProfileSectionChildren topSection ->
+                      ES8Types.esqlProfileSectionPhase child `shouldBe` Just "aggregation"
+                _ -> expectationFailure "expected nested profile children"
+
+  describe "EsqlClusterDetails JSON" $ do
+    it "preserves a populated _shards block through a decode/encode cycle" $ do
+      -- Exercises the encode path for the ShardResult projection (the
+      -- parent EsqlClusters decode test covers decode only).
+      let raw =
+            LBS.pack
+              "{\"status\":\"successful\",\"indices\":\"logs-*\",\"_shards\":{\"total\":4,\"successful\":3,\"skipped\":0,\"failed\":1},\"failures\":[{\"type\":\"shard_failed\",\"reason\":\"corrupt\"}]}"
+      case decode raw of
+        Nothing -> expectationFailure "initial decode failed"
+        Just (firstDecode :: ES8Types.EsqlClusterDetails) -> do
+          case decode (encode firstDecode) of
+            Nothing -> expectationFailure "re-decode failed"
+            Just again -> do
+              again `shouldBe` firstDecode
+              ES8Types.esqlClusterDetailsStatus again `shouldBe` Just ES8Types.EsqlClusterStatusSuccessful
+              let Just shards = ES8Types.esqlClusterDetailsShards again
+              shardsFailed shards `shouldBe` 1
+              ES8Types.esqlClusterDetailsFailures again
+                `shouldBe` Just [object ["type" .= ("shard_failed" :: Text), "reason" .= ("corrupt" :: Text)]]
+
+    it "re-encodes an empty details map as an empty object (not dropped)" $ do
+      let clusters =
+            ES8Types.EsqlClusters
+              { esqlClustersTotal = 0,
+                esqlClustersSuccessful = 0,
+                esqlClustersRunning = 0,
+                esqlClustersSkipped = 0,
+                esqlClustersPartial = 0,
+                esqlClustersFailed = 0,
+                esqlClustersDetails = [],
+                esqlClustersOther = object ["details" .= object []]
+              }
+          encoded = encode clusters
+      encoded `shouldSatisfy` hasKey "details"
+      case decode encoded of
+        Just (again :: ES8Types.EsqlClusters) ->
+          ES8Types.esqlClustersDetails again `shouldBe` []
+        Nothing -> expectationFailure "re-decode failed"
 
   describe "endpoint shape" $ do
     it "esql POSTs to /_query with no query string" $ do
@@ -381,7 +613,36 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
                 "{\"is_running\":false,\"is_partial\":false,\"took\":1,\"columns\":[],\"values\":[],\"profile\":{\"query\":{\"took_millis\":1}}}"
             Just result = decode raw
         ES8Types.asyncESQLResultProfile result
-          `shouldSatisfy` (isJust :: Maybe Value -> Bool)
+          `shouldSatisfy` (isJust :: Maybe ES8Types.EsqlProfile -> Bool)
+        -- The {"query": {...}} payload has no typed projections (ES|QL
+        -- marks profile as unstable) so it round-trips via esqlProfileOther.
+        let Just profile = ES8Types.asyncESQLResultProfile result
+        ES8Types.esqlProfileOther profile
+          `shouldBe` object ["query" .= object ["took_millis" .= (1 :: Int)]]
+
+      it "decodes an attached _clusters object (async get CCS metadata)" $ do
+        let raw =
+              LBS.pack
+                "{\"is_running\":false,\"is_partial\":false,\"took\":1,\"columns\":[],\"values\":[],\"_clusters\":{\"total\":2,\"successful\":2,\"running\":0,\"skipped\":0,\"partial\":0,\"failed\":0,\"details\":{\"remote_one\":{\"status\":\"successful\",\"indices\":\"logs-*\"}}}}"
+            Just result = decode raw
+        let Just clusters = ES8Types.asyncESQLResultClusters result
+        ES8Types.esqlClustersTotal clusters `shouldBe` 2
+        ES8Types.esqlClustersSuccessful clusters `shouldBe` 2
+        ES8Types.esqlClustersDetails clusters
+          `shouldBe` [ ( "remote_one",
+                         ES8Types.EsqlClusterDetails
+                           { esqlClusterDetailsStatus = Just ES8Types.EsqlClusterStatusSuccessful,
+                             esqlClusterDetailsIndices = Just "logs-*",
+                             esqlClusterDetailsShards = Nothing,
+                             esqlClusterDetailsFailures = Nothing,
+                             esqlClusterDetailsOther =
+                               object
+                                 [ "status" .= ("successful" :: Text),
+                                   "indices" .= ("logs-*" :: Text)
+                                 ]
+                           }
+                       )
+                     ]
 
       it "defaults is_running to False and is_partial to True when keys are absent" $ do
         let raw = LBS.pack "{\"id\":\"Fm_==_RxD_123\"}"
