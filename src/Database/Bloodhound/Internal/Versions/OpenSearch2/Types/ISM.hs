@@ -149,7 +149,7 @@ instance ToJSON ISMPolicyResponse where
 -- | 'PolicyId' identifies an ISM policy in the
 -- @\/_plugins\/_ism\/policies\/{id}@ URL path. Wraps 'Text' so it round-trips
 -- through JSON as a bare string but is distinct at the Haskell type level.
--- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/api/>
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/>
 newtype PolicyId = PolicyId {unPolicyId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
