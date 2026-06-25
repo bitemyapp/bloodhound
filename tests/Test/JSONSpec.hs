@@ -9,6 +9,7 @@ import qualified Data.ByteString.Lazy.Char8 as BL8
 import qualified Data.List as L
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Text as T
+import Optics (view)
 import TestsUtils.ApproxEq
 import TestsUtils.Generators
 import TestsUtils.Import
@@ -345,6 +346,75 @@ spec = do
     it "TermVectors defaults a missing _id to empty DocId" $
       (termVectorsId <$> (decode "{\"_index\":\"i\"}" :: Maybe TermVectors))
         `shouldBe` Just (DocId "")
+
+  -- GET /{index}/_doc/{id} always returns _seq_no, _primary_term in
+  -- ES7+\/OpenSearch, plus _routing when the document was indexed with
+  -- routing. bloodhound-65e added these to 'EsResultFound' so callers
+  -- can feed them back into if_seq_no\/if_primary_term writes
+  -- (optimistic concurrency) and reconstruct the routing for follow-up
+  -- requests. Pure decode tests here pin the parse; the live round-trip
+  -- lives in DocumentsSpec.
+  describe "EsResultFound wire shape (65e)" $ do
+    let fullBody :: BL8.ByteString
+        fullBody =
+          "{\"_index\":\"twitter\",\"_id\":\"1\",\
+          \\"_version\":3,\"found\":true,\
+          \\"_seq_no\":42,\"_primary_term\":7,\"_routing\":\"user-42\",\
+          \\"_source\":{\"user\":\"bob\"}}"
+
+    it "decodes _seq_no, _primary_term, _routing on a found document" $ do
+      let Just (found :: EsResult Value) = decode fullBody
+          Just rf = foundResult found
+      view esResultFoundSeqNoLens rf `shouldBe` Just 42
+      view esResultFoundPrimaryTermLens rf `shouldBe` Just 7
+      view esResultFoundRoutingLens rf `shouldBe` Just "user-42"
+
+    it "decodes a body without the optional fields as Nothing" $ do
+      let Just (found :: EsResult Value) =
+            decode
+              "{\"_index\":\"twitter\",\"_id\":\"1\",\
+              \\"_version\":1,\"found\":true,\
+              \\"_source\":{\"user\":\"bob\"}}"
+          Just rf = foundResult found
+      view esResultFoundSeqNoLens rf `shouldBe` Nothing
+      view esResultFoundPrimaryTermLens rf `shouldBe` Nothing
+      view esResultFoundRoutingLens rf `shouldBe` Nothing
+
+    it "still exposes _version and _source alongside the new fields" $ do
+      let Just (found :: EsResult Value) = decode fullBody
+          Just rf = foundResult found
+      _version rf `shouldBe` DocVersion 3
+      getSource found `shouldBe` Just (object ["user" .= ("bob" :: Text)])
+
+    it "treats _seq_no, _primary_term, _routing as independently optional" $ do
+      -- Pin that the three new fields are not coupled: a body with
+      -- _routing present but _seq_no/_primary_term absent decodes with
+      -- the latter two as Nothing (some OpenSearch routed-GET shapes).
+      let Just (found :: EsResult Value) =
+            decode
+              "{\"_index\":\"twitter\",\"_id\":\"1\",\
+              \\"_version\":1,\"found\":true,\
+              \\"_routing\":\"user-42\",\
+              \\"_source\":{\"user\":\"bob\"}}"
+          Just rf = foundResult found
+      view esResultFoundSeqNoLens rf `shouldBe` Nothing
+      view esResultFoundPrimaryTermLens rf `shouldBe` Nothing
+      view esResultFoundRoutingLens rf `shouldBe` Just "user-42"
+
+    it "yields foundResult=Nothing when _source is absent (_source=false)" $ do
+      -- Documents the known footgun: when the caller sends _source=false
+      -- the server omits the _source key, the EsResultFound parser
+      -- fails, and the EsResult parser's 'optional' swallow fires —
+      -- so the new fields cannot be inspected in that case. The new
+      -- fields do not introduce a regression here (the swallow predates
+      -- them), but pinning the behavior protects callers from assuming
+      -- _seq_no is always reachable.
+      let Just (found :: EsResult Value) =
+            decode
+              "{\"_index\":\"twitter\",\"_id\":\"1\",\
+              \\"_version\":1,\"found\":true,\
+              \\"_seq_no\":5,\"_primary_term\":2}"
+      foundResult found `shouldBe` (Nothing :: Maybe (EsResultFound Value))
 
   describe "ClusterHealthStatus accepts both casings (41e)" $ do
     it "decodes uppercase GREEN/YELLOW/RED" $ do

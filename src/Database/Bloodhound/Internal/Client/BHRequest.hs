@@ -51,6 +51,9 @@ module Database.Bloodhound.Internal.Client.BHRequest
     EsProtocolException (..),
     EsResult (..),
     EsResultFound (..),
+    esResultFoundSeqNoLens,
+    esResultFoundPrimaryTermLens,
+    esResultFoundRoutingLens,
     EsError (..),
 
     -- * Common results
@@ -74,6 +77,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as T
 import Data.Typeable
 import Database.Bloodhound.Internal.Client.Doc
+import Database.Bloodhound.Internal.Utils.Imports (Lens', lens)
 import GHC.Exts
 import Network.HTTP.Client
 import qualified Network.HTTP.Types.Method as NHTM
@@ -374,9 +378,18 @@ data EsResult a = EsResult
 
 -- | 'EsResultFound' contains the document and its metadata inside of an
 --   'EsResult' when the document was successfully found.
+--
+--   @_seq_no@, @_primary_term@, and @_routing@ are 'Maybe' because they
+--   are not always present in every response shape Bloodhound parses as
+--   an 'EsResultFound' (e.g. test fixtures, the @_source=false@ case,
+--   older protocol variants). Real ES7+\/OpenSearch @GET _doc@ responses
+--   always include @_seq_no@ and @_primary_term@ on found documents.
 data EsResultFound a = EsResultFound
   { _version :: DocVersion,
-    _source :: a
+    _source :: a,
+    _seq_no :: Maybe Int,
+    _primary_term :: Maybe Int,
+    _routing :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -414,7 +427,22 @@ instance (FromJSON a) => FromJSON (EsResultFound a) where
         .: "_version"
       <*> v
         .: "_source"
+      <*> v
+        .:? "_seq_no"
+      <*> v
+        .:? "_primary_term"
+      <*> v
+        .:? "_routing"
   parseJSON _ = empty
+
+esResultFoundSeqNoLens :: Lens' (EsResultFound a) (Maybe Int)
+esResultFoundSeqNoLens = lens _seq_no (\x y -> x {_seq_no = y})
+
+esResultFoundPrimaryTermLens :: Lens' (EsResultFound a) (Maybe Int)
+esResultFoundPrimaryTermLens = lens _primary_term (\x y -> x {_primary_term = y})
+
+esResultFoundRoutingLens :: Lens' (EsResultFound a) (Maybe Text)
+esResultFoundRoutingLens = lens _routing (\x y -> x {_routing = y})
 
 -- | 'EsError' is the generic type that will be returned when there was a
 --   problem. If you can't parse the expected response, its a good idea to

@@ -239,6 +239,23 @@ spec =
           let opts = defaultGetDocumentOptions {gdoRouting = Just "rt-1"}
           result <- performBHRequest $ getDocumentWith @Tweet opts testIndex (DocId "rt-1")
           liftIO $ foundResult result `shouldSatisfy` isJust
+          -- bloodhound-65e: the parsed EsResultFound must surface the
+          -- _routing the document was indexed with, so callers can feed
+          -- it back into follow-up writes on the same shard.
+          let Just found = foundResult result
+          liftIO $ _routing found `shouldBe` Just "rt-1"
+
+      it "surfaces _seq_no and _primary_term on a fresh GET (65e)" $
+        withTestEnv $ do
+          (_, doc) <- insertData' defaultIndexDocumentSettings
+          result <- performBHRequest $ getDocument @Tweet testIndex (DocId "1")
+          let Just found = foundResult result
+          liftIO $ do
+            -- _seq_no / _primary_term must round-trip from the
+            -- IndexedDocument write response to the GET response so
+            -- callers can use them for if_seq_no / if_primary_term.
+            _seq_no found `shouldBe` Just (idxDocSeqNo doc)
+            _primary_term found `shouldBe` Just (idxDocPrimaryTerm doc)
 
     describe "getDocumentSource (GET /{index}/_source/{id})" $ do
       it "returns the source of an existing document as Just" $
