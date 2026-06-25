@@ -152,7 +152,12 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLConnectors
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLControllers
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModelGroups
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLMemory
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLProfile
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
@@ -168,7 +173,12 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLConnectors
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLControllers
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModelGroups
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLMemory
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLProfile
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats
@@ -254,6 +264,12 @@ test-suite bloodhound-tests
       Test.ClusterRemoteInfoSpec
       Test.MLStatsSpec
       Test.MLModelSpec
+      Test.MLTrainSpec
+      Test.MLModelGroupsSpec
+      Test.MLConnectorsSpec
+      Test.MLMemorySpec
+      Test.MLControllersSpec
+      Test.MLProfileSpec
       Test.MigrationSpec
       Test.MultiGetOptionsSpec
       Test.MultiGetSpec

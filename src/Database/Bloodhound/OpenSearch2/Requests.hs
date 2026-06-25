@@ -32,6 +32,42 @@ module Database.Bloodhound.OpenSearch2.Requests
     listModels,
     deleteModel,
     predict,
+    trainModel,
+    trainModelWith,
+    trainAndPredictModel,
+    searchMLTasks,
+    deleteMLTask,
+    registerModelGroup,
+    updateModelGroup,
+    getModelGroup,
+    searchModelGroups,
+    deleteModelGroup,
+    createConnector,
+    getConnector,
+    searchConnectors,
+    updateConnector,
+    deleteConnector,
+    createMemory,
+    updateMemory,
+    getMemory,
+    listMemories,
+    searchMemory,
+    deleteMemory,
+    createMemoryMessage,
+    updateMemoryMessage,
+    getMemoryMessage,
+    listMemoryMessages,
+    searchMemoryMessages,
+    getMemoryTraces,
+    createController,
+    updateController,
+    getController,
+    deleteController,
+    getMLProfile,
+    getMLProfileModels,
+    getMLProfileModel,
+    getMLProfileTasks,
+    getMLProfileTask,
     registerAgent,
     getAgent,
     deleteAgent,
@@ -140,7 +176,7 @@ where
 import Data.Aeson
 import qualified Data.ByteString.Lazy as BL
 import Data.List.NonEmpty (NonEmpty, toList)
-import Data.Maybe (listToMaybe)
+import Data.Maybe (catMaybes, listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -678,6 +714,558 @@ predict algo modelId body =
     endpoint =
       mkEndpoint
         ["_plugins", "_ml", "_predict", unAlgorithmName algo, unModelId modelId]
+
+-- =========================================================================
+-- ML Commons train and task APIs
+-- =========================================================================
+
+-- | 'trainModel' trains a classical algorithm (kmeans, RCF, ...) on a
+-- dataset, returning either a @model_id@ (sync, the default) or a
+-- @task_id@ (when 'trainModelWith' is called with @async = True@). The
+-- response shape is the same 'MLTaskAck' in both cases — sync populates
+-- 'mlTaskAckModelId', async populates 'mlTaskAckTaskId'.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/train-predict/train/>.
+trainModel ::
+  AlgorithmName ->
+  TrainModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+trainModel = trainModelWith False
+
+-- | 'trainModelWith' is the async-flagged variant of 'trainModel'. Pass
+-- @True@ to run training asynchronously (the call returns a @task_id@
+-- immediately; poll it via 'getMLTask').
+trainModelWith ::
+  Bool ->
+  AlgorithmName ->
+  TrainModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
+trainModelWith asyncFlag algorithm req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_ml", "_train", unAlgorithmName algorithm]
+    endpoint =
+      if asyncFlag
+        then withQueries baseEndpoint [("async", Just "true")]
+        else baseEndpoint
+
+-- | 'trainAndPredictModel' trains an unsupervised algorithm on a dataset
+-- and immediately runs prediction against the same data, returning the
+-- prediction payload as 'TrainAndPredictResponse'.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/train-predict/train-and-predict/>.
+trainAndPredictModel ::
+  AlgorithmName ->
+  TrainModelRequest ->
+  BHRequest StatusDependant (ParsedEsResponse TrainAndPredictResponse)
+trainAndPredictModel algorithm req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "_train_predict", unAlgorithmName algorithm]
+
+-- | 'searchMLTasks' searches the @.plugins-ml-task@ system index via
+-- @POST /_plugins/_ml/tasks/_search@. Pass 'Nothing' for the plain
+-- empty-body @{}@ POST; pass @'Just' query@ to filter (e.g. by
+-- @function_name@) or paginate. The @.plugins-ml-task@ index does not
+-- exist until the first asynchronous ML operation runs, so a 404
+-- @index_not_found@ is decoded as an empty result (mirroring
+-- 'searchAgents').
+searchMLTasks ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult MLTaskInfo))
+searchMLTasks mQuery =
+  withBHResponseParsedEsResponse $
+    searchMLWithEmptyIndex404 $
+      post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "tasks", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'deleteMLTask' deletes an ML task by id via
+-- @DELETE /_plugins/_ml/tasks/{task_id}@. The response is the standard
+-- document-delete envelope ('IndexedDocument'). The plugin does not
+-- check task status before deleting — a running task can be deleted.
+deleteMLTask ::
+  MLTaskId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteMLTask taskId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "tasks", unMLTaskId taskId]
+
+-- =========================================================================
+-- ML Commons model group APIs
+-- =========================================================================
+
+-- | 'registerModelGroup' registers a model group via
+-- @POST /_plugins/_ml/model_groups/_register@ (OS 2.12+).
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/model-group-apis/register-model-group/>.
+registerModelGroup ::
+  RegisterModelGroupRequest ->
+  BHRequest StatusDependant (ParsedEsResponse RegisterModelGroupResponse)
+registerModelGroup req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "model_groups", "_register"]
+
+-- | 'updateModelGroup' updates a model group via
+-- @PUT /_plugins/_ml/model_groups/{model_group_id}@. The body is a
+-- partial update; the response is the standard document-update envelope.
+updateModelGroup ::
+  ModelGroupId ->
+  UpdateModelGroupRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateModelGroup groupId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "model_groups", unModelGroupId groupId]
+
+-- | 'getModelGroup' fetches a model group by id via
+-- @GET /_plugins/_ml/model_groups/{model_group_id}@.
+getModelGroup ::
+  ModelGroupId ->
+  BHRequest StatusDependant (ParsedEsResponse ModelGroupInfo)
+getModelGroup groupId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "model_groups", unModelGroupId groupId]
+
+-- | 'searchModelGroups' searches the @.plugins-ml-model-group@ index via
+-- @POST /_plugins/_ml/model_groups/_search@. The backing index does not
+-- exist until the first group is registered, so a 404 is decoded as an
+-- empty result.
+searchModelGroups ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult ModelGroupInfo))
+searchModelGroups mQuery =
+  withBHResponseParsedEsResponse $
+    searchMLWithEmptyIndex404 $
+      post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "model_groups", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'deleteModelGroup' deletes a model group via
+-- @DELETE /_plugins/_ml/model_groups/{model_group_id}@. Idempotent: a
+-- missing group returns HTTP 200 with @result = "not_found"@ (not a
+-- 404). A group can only be manually deleted if it has no model
+-- versions.
+deleteModelGroup ::
+  ModelGroupId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteModelGroup groupId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "model_groups", unModelGroupId groupId]
+
+-- =========================================================================
+-- ML Commons connector APIs
+-- =========================================================================
+
+-- | 'createConnector' creates a remote-model connector via
+-- @POST /_plugins/_ml/connectors/_create@ (OS 2.12+). @credential@ is
+-- write-only and never returned by subsequent get\/search calls.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/connector-apis/create-connector/>.
+createConnector ::
+  CreateConnectorRequest ->
+  BHRequest StatusDependant (ParsedEsResponse CreateConnectorResponse)
+createConnector req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "connectors", "_create"]
+
+-- | 'getConnector' fetches a connector by id via
+-- @GET /_plugins/_ml/connectors/{connector_id}@. The @credential@ field
+-- is never present in the response.
+getConnector ::
+  ConnectorId ->
+  BHRequest StatusDependant (ParsedEsResponse ConnectorInfo)
+getConnector connId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "connectors", unConnectorId connId]
+
+-- | 'searchConnectors' searches the @.plugins-ml-connector@ index via
+-- @POST /_plugins/_ml/connectors/_search@. The backing index does not
+-- exist until the first connector is created, so a 404 is decoded as an
+-- empty result.
+searchConnectors ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult ConnectorInfo))
+searchConnectors mQuery =
+  withBHResponseParsedEsResponse $
+    searchMLWithEmptyIndex404 $
+      post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "connectors", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'updateConnector' updates a connector via
+-- @PUT /_plugins/_ml/connectors/{connector_id}@ (OS 2.12+). Partial
+-- update; omitted fields are preserved. All models using the connector
+-- must be undeployed before updating.
+updateConnector ::
+  ConnectorId ->
+  UpdateConnectorRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateConnector connId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "connectors", unConnectorId connId]
+
+-- | 'deleteConnector' deletes a connector via
+-- @DELETE /_plugins/_ml/connectors/{connector_id}@. Idempotent: a
+-- missing connector returns HTTP 200 with @result = "not_found"@.
+deleteConnector ::
+  ConnectorId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteConnector connId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "connectors", unConnectorId connId]
+
+-- =========================================================================
+-- ML Commons memory and message APIs
+-- =========================================================================
+
+-- | 'createMemory' creates a conversation memory via
+-- @POST /_plugins/_ml/memory/@ (OS 2.12+).
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/memory-apis/create-memory/>.
+createMemory ::
+  CreateMemoryRequest ->
+  BHRequest StatusDependant (ParsedEsResponse CreateMemoryResponse)
+createMemory req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory"]
+
+-- | 'updateMemory' updates a memory's @name@ via
+-- @PUT /_plugins/_ml/memory/{memory_id}@. The response is the standard
+-- document-update envelope.
+updateMemory ::
+  MemoryId ->
+  CreateMemoryRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateMemory memoryId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId]
+
+-- | 'getMemory' fetches a single memory by id via
+-- @GET /_plugins/_ml/memory/{memory_id}@.
+getMemory ::
+  MemoryId ->
+  BHRequest StatusDependant (ParsedEsResponse Memory)
+getMemory memoryId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId]
+
+-- | 'listMemories' lists memories (newest first) via
+-- @GET /_plugins/_ml/memory@. Both arguments are optional query
+-- parameters: @maxResults@ maps to @max_results@ (default 10) and
+-- @nextToken@ maps to @next_token@ (default 0, the index of the first
+-- memory to return).
+listMemories ::
+  Maybe Int ->
+  Maybe Int ->
+  BHRequest StatusDependant (ParsedEsResponse ListMemoriesResponse)
+listMemories mMaxResults mNextToken =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    baseEndpoint = mkEndpoint ["_plugins", "_ml", "memory"]
+    endpoint = withQueries baseEndpoint pairs
+    pairs =
+      catMaybes
+        [ fmap (\n -> ("max_results", Just (T.pack (show n)))) mMaxResults,
+          fmap (\n -> ("next_token", Just (T.pack (show n)))) mNextToken
+        ]
+
+-- | 'searchMemory' searches the @.plugins-ml-memory-meta@ index via
+-- @POST /_plugins/_ml/memory/_search@. The backing index does not exist
+-- until the first memory is created, so a 404 is decoded as an empty
+-- result.
+searchMemory ::
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult Memory))
+searchMemory mQuery =
+  withBHResponseParsedEsResponse $
+    searchMLWithEmptyIndex404 $
+      post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'deleteMemory' deletes a memory by id via
+-- @DELETE /_plugins/_ml/memory/{memory_id}@. The response is
+-- @{success: <bool>}@. Unlike connector \/ model-group delete, memory
+-- delete is /not/ idempotent — a missing memory returns HTTP 404.
+deleteMemory ::
+  MemoryId ->
+  BHRequest StatusDependant (ParsedEsResponse DeleteMemoryResponse)
+deleteMemory memoryId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId]
+
+-- | 'createMemoryMessage' appends a message to a memory via
+-- @POST /_plugins/_ml/memory/{memory_id}/messages@. At least one
+-- request field must be non-null.
+createMemoryMessage ::
+  MemoryId ->
+  CreateMemoryMessageRequest ->
+  BHRequest StatusDependant (ParsedEsResponse CreateMemoryMessageResponse)
+createMemoryMessage memoryId req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId, "messages"]
+
+-- | 'updateMemoryMessage' updates a message's @additional_info@ via
+-- @PUT /_plugins/_ml/memory/message/{message_id}@. Only @additional_info@
+-- is updatable; the other 'CreateMemoryMessageRequest' fields are
+-- write-once and ignored on update. The response is the standard
+-- document-update envelope.
+updateMemoryMessage ::
+  MessageId ->
+  CreateMemoryMessageRequest ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateMemoryMessage messageId req =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", "message", unMessageId messageId]
+
+-- | 'getMemoryMessage' fetches a single message by id via
+-- @GET /_plugins/_ml/memory/message/{message_id}@.
+getMemoryMessage ::
+  MessageId ->
+  BHRequest StatusDependant (ParsedEsResponse MemoryMessage)
+getMemoryMessage messageId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", "message", unMessageId messageId]
+
+-- | 'listMemoryMessages' lists the messages in a memory via
+-- @GET /_plugins/_ml/memory/{memory_id}/messages@.
+listMemoryMessages ::
+  MemoryId ->
+  BHRequest StatusDependant (ParsedEsResponse ListMemoryMessagesResponse)
+listMemoryMessages memoryId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId, "messages"]
+
+-- | 'searchMemoryMessages' searches the messages of a memory via
+-- @POST /_plugins/_ml/memory/{memory_id}/_search@. The backing
+-- @.plugins-ml-memory-message@ index does not exist until the first
+-- message is created, so a 404 is decoded as an empty result.
+searchMemoryMessages ::
+  MemoryId ->
+  Maybe Value ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult MemoryMessage))
+searchMemoryMessages memoryId mQuery =
+  withBHResponseParsedEsResponse $
+    searchMLWithEmptyIndex404 $
+      post @StatusDependant endpoint body
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", unMemoryId memoryId, "_search"]
+    body = encode (maybe (object []) id mQuery)
+
+-- | 'getMemoryTraces' fetches the trace messages of a message via
+-- @GET /_plugins/_ml/memory/message/{message_id}/traces@. Traces are
+-- diagnostic sub-messages recording an agent's intermediate tool calls.
+getMemoryTraces ::
+  MessageId ->
+  BHRequest StatusDependant (ParsedEsResponse MemoryMessageTraces)
+getMemoryTraces messageId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "memory", "message", unMessageId messageId, "traces"]
+
+-- =========================================================================
+-- ML Commons controller APIs
+-- =========================================================================
+
+-- | 'createController' creates a per-user rate-limit controller for a
+-- model via @POST /_plugins/_ml/controllers/{model_id}@ (OS 2.12+).
+-- POST overwrites the entire @user_rate_limiter@ map. The controller is
+-- keyed by the model's id.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/controller-apis/create-controller/>.
+createController ::
+  ModelId ->
+  ControllerConfig ->
+  BHRequest StatusDependant (ParsedEsResponse ControllerCreateResponse)
+createController modelId config =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode config)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "controllers", unModelId modelId]
+
+-- | 'updateController' updates a controller via
+-- @PUT /_plugins/_ml/controllers/{model_id}@. PUT updates individual
+-- user entries, preserving others. The response is the standard
+-- document-update envelope.
+updateController ::
+  ModelId ->
+  ControllerConfig ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+updateController modelId config =
+  withBHResponseParsedEsResponse $
+    put @StatusDependant endpoint (encode config)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "controllers", unModelId modelId]
+
+-- | 'getController' fetches a controller by model id via
+-- @GET /_plugins/_ml/controllers/{model_id}@. Returns HTTP 404 when no
+-- controller exists for the model.
+getController ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse ControllerConfig)
+getController modelId =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "controllers", unModelId modelId]
+
+-- | 'deleteController' deletes a controller via
+-- @DELETE /_plugins/_ml/controllers/{model_id}@. Returns HTTP 404 with
+-- @index_not_found_exception@ when the @.plugins-ml-controller@ index
+-- does not exist.
+deleteController ::
+  ModelId ->
+  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
+deleteController modelId =
+  withBHResponseParsedEsResponse $
+    delete @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "controllers", unModelId modelId]
+
+-- =========================================================================
+-- ML Commons profile API
+-- =========================================================================
+
+-- | 'getMLProfile' profiles ML models and tasks across all nodes via
+-- @GET /_plugins/_ml/profile@. Pass @'Just' body@ to filter by
+-- @node_ids@ \/ @model_ids@ \/ @task_ids@ or to toggle
+-- @return_all_tasks@ \/ @return_all_models@; pass 'Nothing' for the
+-- bodyless form that returns everything. Use 'getMLProfileModels',
+-- 'getMLProfileModel', 'getMLProfileTasks', or 'getMLProfileTask' for
+-- the path-scoped forms.
+-- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/profile/>.
+getMLProfile ::
+  Maybe MLProfileRequest ->
+  BHRequest StatusDependant (ParsedEsResponse MLProfileResponse)
+getMLProfile mReq =
+  withBHResponseParsedEsResponse $
+    case mReq of
+      Nothing -> get @StatusDependant endpoint
+      Just req -> getWithBody @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "profile"]
+
+-- | 'getMLProfileModels' profiles all deployed models via
+-- @GET /_plugins/_ml/profile/models@.
+getMLProfileModels ::
+  BHRequest StatusDependant (ParsedEsResponse MLProfileResponse)
+getMLProfileModels =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "profile", "models"]
+
+-- | 'getMLProfileModel' profiles one or more models via
+-- @GET /_plugins/_ml/profile/models/{model_id}@. Pass multiple ids to
+-- fetch several profiles at once (rendered as a single comma-separated
+-- path segment).
+getMLProfileModel ::
+  [ModelId] ->
+  BHRequest StatusDependant (ParsedEsResponse MLProfileResponse)
+getMLProfileModel modelIds =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    segment = T.intercalate "," (map unModelId modelIds)
+    endpoint = mkEndpoint ["_plugins", "_ml", "profile", "models", segment]
+
+-- | 'getMLProfileTasks' profiles all ML tasks via
+-- @GET /_plugins/_ml/profile/tasks@.
+getMLProfileTasks ::
+  BHRequest StatusDependant (ParsedEsResponse MLProfileResponse)
+getMLProfileTasks =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_plugins", "_ml", "profile", "tasks"]
+
+-- | 'getMLProfileTask' profiles one or more tasks via
+-- @GET /_plugins/_ml/profile/tasks/{task_id}@. Pass multiple ids to
+-- fetch several profiles at once (rendered as a single comma-separated
+-- path segment).
+getMLProfileTask ::
+  [MLTaskId] ->
+  BHRequest StatusDependant (ParsedEsResponse MLProfileResponse)
+getMLProfileTask taskIds =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    segment = T.intercalate "," (map unMLTaskId taskIds)
+    endpoint = mkEndpoint ["_plugins", "_ml", "profile", "tasks", segment]
+
+-- =========================================================================
+-- ML Commons search helpers
+-- =========================================================================
+
+-- | Empty 'SearchResult' substituted by 'searchMLWithEmptyIndex404' when
+-- a plugin's backing @.plugins-ml-*@ system index does not yet exist.
+emptyMLSearchResult :: SearchResult a
+emptyMLSearchResult =
+  SearchResult
+    { took = 0,
+      timedOut = False,
+      shards = ShardResult 0 0 0 0,
+      searchHits = mempty,
+      aggregations = Nothing,
+      scrollId = Nothing,
+      suggest = Nothing,
+      pitId = Nothing
+    }
+
+-- | Wrap a plugin search 'BHRequest' so that the HTTP 404
+-- @index_not_found_exception@ the plugin returns when its backing
+-- @.plugins-ml-*@ system index does not yet exist decodes as
+-- 'emptyMLSearchResult' instead of an 'EsError'. Mirrors the
+-- 'searchAgents' empty-cluster handling.
+searchMLWithEmptyIndex404 ::
+  BHRequest StatusDependant (SearchResult a) ->
+  BHRequest StatusDependant (SearchResult a)
+searchMLWithEmptyIndex404 base = base {bhRequestParser = parser}
+  where
+    parser resp
+      | isMLIndexMissing404 resp = Right (Right emptyMLSearchResult)
+      | otherwise = bhRequestParser base resp
+    isMLIndexMissing404 resp =
+      statusCodeIs (404, 404) resp
+        && case eitherDecode (responseBody (getResponse resp)) of
+          Right es -> "no such index" `T.isInfixOf` errorMessage (es :: EsError)
+          Left _ -> False
 
 -- =========================================================================
 -- Neural Search plugin

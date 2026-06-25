@@ -98,10 +98,44 @@ module Database.Bloodhound.OpenSearch3.Types
     ModelTotal (..),
     ModelTotalRelation (..),
     ModelHit (..),
+    ModelGroupId (..),
+    ModelGroupAccessMode (..),
+    RegisterModelGroupRequest (..),
+    RegisterModelGroupResponse (..),
+    UpdateModelGroupRequest (..),
+    ModelGroupInfo (..),
+    ConnectorId (..),
+    ConnectorProtocol (..),
+    MLConnectorAction (..),
+    CreateConnectorRequest (..),
+    CreateConnectorResponse (..),
+    UpdateConnectorRequest (..),
+    ConnectorInfo (..),
+    MemoryId (..),
+    MessageId (..),
+    Memory (..),
+    CreateMemoryRequest (..),
+    CreateMemoryResponse (..),
+    DeleteMemoryResponse (..),
+    ListMemoriesResponse (..),
+    MemoryMessage (..),
+    CreateMemoryMessageRequest (..),
+    CreateMemoryMessageResponse (..),
+    ListMemoryMessagesResponse (..),
+    MemoryMessageTraces (..),
+    ControllerConfig (..),
+    ControllerCreateResponse (..),
+    MLProfileRequest (..),
+    MLProfilePredictRequestStats (..),
+    MLProfileModel (..),
+    MLProfileNode (..),
+    MLProfileResponse (..),
     MLTaskId (..),
     MLTaskType (..),
     MLTaskState (..),
     MLTaskInfo (..),
+    TrainModelRequest (..),
+    TrainAndPredictResponse (..),
     AgentId (..),
     AgentType (..),
     LlmConfig (..),
@@ -252,7 +286,12 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexp
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLAgent as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLConnectors as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLControllers as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLMemory as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModelGroups as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLProfile as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.NeuralStats as Reexport

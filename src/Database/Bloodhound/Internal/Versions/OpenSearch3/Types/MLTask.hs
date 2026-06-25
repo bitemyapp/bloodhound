@@ -9,10 +9,12 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLTask
     MLTaskType (..),
     MLTaskState (..),
     MLTaskInfo (..),
+    TrainModelRequest (..),
+    TrainAndPredictResponse (..),
   )
 where
 
-import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), withObject, withText, (.:?), (.=))
+import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), withObject, withText, (.:), (.:?), (.=))
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Vector (toList)
@@ -176,4 +178,77 @@ instance ToJSON MLTaskInfo where
         "last_update_time" .= mlTaskInfoLastUpdateTime,
         "is_async" .= mlTaskInfoIsAsync,
         "error" .= mlTaskInfoError
+      ]
+
+-- =========================================================================
+-- Train and train-predict
+-- =========================================================================
+
+-- $train
+--
+-- The @POST /_plugins/_ml/_train/{algorithm}@ and
+-- @POST /_plugins/_ml/_train_predict/{algorithm}@ endpoints (see
+-- <https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/>)
+-- run a classical algorithm (kmeans, RCF, ...) against either an
+-- index-sourced dataset (@input_query@ + @input_index@) or inline data
+-- (@input_data@). The @parameters@ object is algorithm-specific.
+--
+-- /Responses:/ train is sync by default (returns @model_id@ + @status@)
+-- and async when @?async=true@ is set (returns @task_id@ + @status@).
+-- Both shapes are subsets of 'MLTaskAck', so the train request functions
+-- reuse 'MLTaskAck' as their response type. Train-predict is always sync
+-- and returns the prediction payload, modelled as
+-- 'TrainAndPredictResponse'.
+
+-- | Request body for @POST /_plugins/_ml/_train/{algorithm}@ and
+-- @POST /_plugins/_ml/_train_predict/{algorithm}@. Exactly one of
+-- @input_query@+@input_index@ or @input_data@ must be supplied; the
+-- plugin validates the combination. @parameters@ is required and
+-- algorithm-specific, so it is an opaque 'Value'.
+data TrainModelRequest = TrainModelRequest
+  { trainModelParameters :: Value,
+    trainModelInputQuery :: Maybe Value,
+    trainModelInputIndex :: Maybe [Text],
+    trainModelInputData :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TrainModelRequest where
+  parseJSON = withObject "TrainModelRequest" $ \v -> do
+    trainModelParameters <- v .: "parameters"
+    trainModelInputQuery <- v .:? "input_query"
+    trainModelInputIndex <- v .:? "input_index"
+    trainModelInputData <- v .:? "input_data"
+    pure TrainModelRequest {..}
+
+instance ToJSON TrainModelRequest where
+  toJSON TrainModelRequest {..} =
+    omitNulls
+      [ "parameters" .= trainModelParameters,
+        "input_query" .= trainModelInputQuery,
+        "input_index" .= trainModelInputIndex,
+        "input_data" .= trainModelInputData
+      ]
+
+-- | Response of @POST /_plugins/_ml/_train_predict/{algorithm}@:
+-- @{status, prediction_result}@. The @prediction_result@ payload carries
+-- @column_metas@ and @rows@ whose shape is algorithm-specific, so it is
+-- kept as an opaque 'Value'.
+data TrainAndPredictResponse = TrainAndPredictResponse
+  { trainAndPredictResponseStatus :: Maybe Text,
+    trainAndPredictResponsePredictionResult :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON TrainAndPredictResponse where
+  parseJSON = withObject "TrainAndPredictResponse" $ \v -> do
+    trainAndPredictResponseStatus <- v .:? "status"
+    trainAndPredictResponsePredictionResult <- v .:? "prediction_result"
+    pure TrainAndPredictResponse {..}
+
+instance ToJSON TrainAndPredictResponse where
+  toJSON TrainAndPredictResponse {..} =
+    omitNulls
+      [ "status" .= trainAndPredictResponseStatus,
+        "prediction_result" .= trainAndPredictResponsePredictionResult
       ]
