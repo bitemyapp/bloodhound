@@ -9,10 +9,10 @@ import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Maybe (isJust, isNothing)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
 import qualified Database.Bloodhound.ElasticSearch8.Types as ES8Types
 import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
 import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -25,18 +25,18 @@ spec :: Spec
 spec = describe "ES|QL Views and running-query APIs" $ do
   describe "ESQLViewName JSON" $ do
     it "round-trips as a bare JSON string" $ do
-      let n = ES8Types.ESQLViewName "my-view"
+      let n = ES9Types.ESQLViewName "my-view"
       decode (encode n) `shouldBe` Just n
       encode n `shouldBe` "\"my-view\""
 
     it "supports IsString literal syntax" $ do
-      let n = ("literal" :: ES8Types.ESQLViewName)
-      ES8Types.unESQLViewName n `shouldBe` "literal"
+      let n = ("literal" :: ES9Types.ESQLViewName)
+      ES9Types.unESQLViewName n `shouldBe` "literal"
 
   describe "ESQLView JSON" $ do
     it "encodes a minimal view (name + query required)" $ do
       let v =
-            ES8Types.ESQLView
+            ES9Types.ESQLView
               { esqlViewName = "logs-view",
                 esqlViewQuery = "FROM logs | KEEP @timestamp, message | LIMIT 10"
               }
@@ -49,7 +49,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
             LBS.pack
               "{\"name\":\"logs-view\",\"query\":\"FROM logs | LIMIT 10\"}"
       let expected =
-            ES8Types.ESQLView
+            ES9Types.ESQLView
               { esqlViewName = "logs-view",
                 esqlViewQuery = "FROM logs | LIMIT 10"
               }
@@ -62,7 +62,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
             LBS.pack
               "{\"views\":[{\"name\":\"logs-view\",\"query\":\"FROM logs | LIMIT 10\"}]}"
       let expected =
-            ES8Types.ESQLView
+            ES9Types.ESQLView
               { esqlViewName = "logs-view",
                 esqlViewQuery = "FROM logs | LIMIT 10"
               }
@@ -70,11 +70,11 @@ spec = describe "ES|QL Views and running-query APIs" $ do
 
     it "rejects an empty {\"views\":[]} envelope" $ do
       let raw = LBS.pack "{\"views\":[]}"
-      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLView -> Bool)
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLView -> Bool)
 
     it "round-trips through ToJSON/FromJSON" $ do
       let v =
-            ES8Types.ESQLView
+            ES9Types.ESQLView
               { esqlViewName = "v",
                 esqlViewQuery = "ROW x = 1"
               }
@@ -82,14 +82,14 @@ spec = describe "ES|QL Views and running-query APIs" $ do
 
     it "rejects a payload missing the required query field" $ do
       let raw = LBS.pack "{\"name\":\"v\"}"
-      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLView -> Bool)
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLView -> Bool)
 
     it "rejects a payload missing the required name field" $ do
       let raw = LBS.pack "{\"query\":\"ROW x = 1\"}"
-      decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLView -> Bool)
+      decode raw `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLView -> Bool)
 
     it "rejects malformed input (non-object)" $
-      decode (LBS.pack "[1,2,3]") `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLView -> Bool)
+      decode (LBS.pack "[1,2,3]") `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLView -> Bool)
 
   describe "ESQLQueryInfo JSON" $ do
     -- The OpenAPI spec lists id/node/coordinating_node/data_nodes as
@@ -102,7 +102,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
           LBS.pack
             "{\"start_time_millis\":1782072118262,\"running_time_nanos\":1032189,\"query\":\"ROW x = 1\"}"
         observedShapeExpected =
-          ES8Types.ESQLQueryInfo
+          ES9Types.ESQLQueryInfo
             { esqlQueryInfoId = Nothing,
               esqlQueryInfoNode = Nothing,
               esqlQueryInfoStartTimeMillis = Just 1782072118262,
@@ -118,7 +118,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
           LBS.pack
             "{\"id\":223601,\"node\":\"node-1\",\"start_time_millis\":1782071481880,\"running_time_nanos\":1500000,\"query\":\"FROM logs | LIMIT 10\",\"coordinating_node\":\"coord-1\",\"data_nodes\":[\"data-1\",\"data-2\"]}"
         fullSpecExpected =
-          ES8Types.ESQLQueryInfo
+          ES9Types.ESQLQueryInfo
             { esqlQueryInfoId = Just 223601,
               esqlQueryInfoNode = Just "node-1",
               esqlQueryInfoStartTimeMillis = Just 1782071481880,
@@ -136,27 +136,27 @@ spec = describe "ES|QL Views and running-query APIs" $ do
 
     it "exposes every field through its lens on the observed shape" $ do
       let Just parsed = decode observedShapeRaw
-      ES8Types.esqlQueryInfoId parsed `shouldSatisfy` isNothing
-      ES8Types.esqlQueryInfoNode parsed `shouldSatisfy` isNothing
-      ES8Types.esqlQueryInfoStartTimeMillis parsed `shouldBe` Just 1782072118262
-      ES8Types.esqlQueryInfoRunningTimeNanos parsed `shouldBe` Just 1032189
-      ES8Types.esqlQueryInfoQuery parsed `shouldBe` "ROW x = 1"
-      ES8Types.esqlQueryInfoCoordinatingNode parsed `shouldSatisfy` isNothing
-      ES8Types.esqlQueryInfoDataNodes parsed `shouldSatisfy` isNothing
+      ES9Types.esqlQueryInfoId parsed `shouldSatisfy` isNothing
+      ES9Types.esqlQueryInfoNode parsed `shouldSatisfy` isNothing
+      ES9Types.esqlQueryInfoStartTimeMillis parsed `shouldBe` Just 1782072118262
+      ES9Types.esqlQueryInfoRunningTimeNanos parsed `shouldBe` Just 1032189
+      ES9Types.esqlQueryInfoQuery parsed `shouldBe` "ROW x = 1"
+      ES9Types.esqlQueryInfoCoordinatingNode parsed `shouldSatisfy` isNothing
+      ES9Types.esqlQueryInfoDataNodes parsed `shouldSatisfy` isNothing
 
     it "exposes every field through its lens on the spec shape" $ do
       let Just parsed = decode fullSpecRaw
-      ES8Types.esqlQueryInfoId parsed `shouldBe` Just 223601
-      ES8Types.esqlQueryInfoNode parsed `shouldBe` Just "node-1"
-      ES8Types.esqlQueryInfoCoordinatingNode parsed `shouldBe` Just "coord-1"
-      ES8Types.esqlQueryInfoDataNodes parsed `shouldBe` Just ["data-1", "data-2"]
+      ES9Types.esqlQueryInfoId parsed `shouldBe` Just 223601
+      ES9Types.esqlQueryInfoNode parsed `shouldBe` Just "node-1"
+      ES9Types.esqlQueryInfoCoordinatingNode parsed `shouldBe` Just "coord-1"
+      ES9Types.esqlQueryInfoDataNodes parsed `shouldBe` Just ["data-1", "data-2"]
 
     it "rejects a payload missing the required query field" $
       let malformed = LBS.pack "{\"id\":1,\"node\":\"n\"}"
-       in decode malformed `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryInfo -> Bool)
+       in decode malformed `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLQueryInfo -> Bool)
 
     it "rejects malformed input (non-object)" $
-      decode (LBS.pack "42") `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryInfo -> Bool)
+      decode (LBS.pack "42") `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLQueryInfo -> Bool)
 
   describe "ESQLQueryListResponse JSON" $ do
     -- The live endpoint returns {"queries": {"<encoded-async-id>": {...}}}
@@ -164,7 +164,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
     -- flattens it into [(AsyncESQLId, ESQLQueryInfo)] so callers keep the
     -- id they need to act on a listed query.
     let observedInfo =
-          ES8Types.ESQLQueryInfo
+          ES9Types.ESQLQueryInfo
             { esqlQueryInfoId = Nothing,
               esqlQueryInfoNode = Nothing,
               esqlQueryInfoStartTimeMillis = Just 1782072118262,
@@ -174,7 +174,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
               esqlQueryInfoDataNodes = Nothing
             }
         specInfo =
-          ES8Types.ESQLQueryInfo
+          ES9Types.ESQLQueryInfo
             { esqlQueryInfoId = Just 223601,
               esqlQueryInfoNode = Just "node-1",
               esqlQueryInfoStartTimeMillis = Just 1782071481880,
@@ -190,35 +190,39 @@ spec = describe "ES|QL Views and running-query APIs" $ do
         liveAsyncId = "FmpYLUxnNVZyVE5pZ0gzNXZOdXpHYUEdZGhxczRoSWpUSWU5WEJrQ2ZaTzM0dzoxMjg1Nzc="
     it "decodes the live {\"queries\":{id:{...}}} keyed-map shape" $
       let raw = LBS.pack $ "{\"queries\":{\"" <> liveAsyncId <> "\":" <> observedJson <> "}}"
-       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+       in fmap ES9Types.unESQLQueryListResponse (decode raw)
             `shouldBe` Just [(ES8Types.AsyncESQLId (T.pack liveAsyncId), observedInfo)]
 
     it "decodes a bare keyed map (no queries wrapper)" $
       let raw = LBS.pack $ "{\"query-1\":" <> specJson <> "}"
-       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+       in fmap ES9Types.unESQLQueryListResponse (decode raw)
             `shouldBe` Just [(ES8Types.AsyncESQLId "query-1", specInfo)]
 
     it "decodes multiple entries under queries" $
       let raw =
             LBS.pack $
               "{\"queries\":{\"a\":" <> observedJson <> ",\"b\":" <> specJson <> "}}"
-       in fmap ES8Types.unESQLQueryListResponse (decode raw)
+       in fmap ES9Types.unESQLQueryListResponse (decode raw)
             `shouldBe` Just [(ES8Types.AsyncESQLId "a", observedInfo), (ES8Types.AsyncESQLId "b", specInfo)]
 
     it "decodes an empty queries object as []" $
-      fmap ES8Types.unESQLQueryListResponse (decode (LBS.pack "{\"queries\":{}}")) `shouldBe` Just []
+      fmap ES9Types.unESQLQueryListResponse (decode (LBS.pack "{\"queries\":{}}")) `shouldBe` Just []
 
     it "rejects a {\"queries\":[...]} array value" $
       let raw = LBS.pack "{\"queries\":[{\"query\":\"x\"}]}"
-       in decode raw `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryListResponse -> Bool)
+       in decode raw `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLQueryListResponse -> Bool)
 
     it "rejects a non-object top-level payload" $
       decode (LBS.pack "\"just a string\"")
-        `shouldSatisfy` (isNothing :: Maybe ES8Types.ESQLQueryListResponse -> Bool)
+        `shouldSatisfy` (isNothing :: Maybe ES9Types.ESQLQueryListResponse -> Bool)
 
   describe "endpoint shape" $ do
-    it "putESQLView PUTs to /_query/view/{name} with a query body (ES8)" $ do
-      let req = RequestsES8.putESQLView "my-view" "FROM logs | LIMIT 10"
+    -- These endpoints (ES 9.4+ views, ES 9.1+ running-query introspection)
+    -- do not exist on Elasticsearch 8.x, so the canonical request builders
+    -- live only in "Database.Bloodhound.ElasticSearch9.Requests". The
+    -- endpoint/path assertions below guard against any future drift.
+    it "putESQLView PUTs to /_query/view/{name} with a query body (ES9)" $ do
+      let req = RequestsES9.putESQLView "my-view" "FROM logs | LIMIT 10"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_query", "view", "my-view"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
@@ -227,45 +231,33 @@ spec = describe "ES|QL Views and running-query APIs" $ do
       -- Body must NOT carry a "name" field — name comes from the path.
       hasKey "name" bodyBytes `shouldBe` False
 
-    it "getESQLView GETs /_query/view/{name} with no body (ES8)" $ do
-      let req = RequestsES8.getESQLView "my-view"
+    it "getESQLView GETs /_query/view/{name} with no body (ES9)" $ do
+      let req = RequestsES9.getESQLView "my-view"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_query", "view", "my-view"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isNothing
 
-    it "deleteESQLView DELETEs /_query/view/{name} with no body (ES8)" $ do
-      let req = RequestsES8.deleteESQLView "my-view"
+    it "deleteESQLView DELETEs /_query/view/{name} with no body (ES9)" $ do
+      let req = RequestsES9.deleteESQLView "my-view"
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_query", "view", "my-view"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isNothing
 
-    it "getESQLQuery GETs /_query/queries/{id} with no body (ES8)" $ do
-      let req = RequestsES8.getESQLQuery (ES8Types.AsyncESQLId "Fm_==_RxD_123")
+    it "getESQLQuery GETs /_query/queries/{id} with no body (ES9)" $ do
+      let req = RequestsES9.getESQLQuery (ES8Types.AsyncESQLId "Fm_==_RxD_123")
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_query", "queries", "Fm_==_RxD_123"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isNothing
 
-    it "getESQLQueries GETs /_query/queries with no body (ES8)" $ do
-      let req = RequestsES8.getESQLQueries
+    it "getESQLQueries GETs /_query/queries with no body (ES9)" $ do
+      let req = RequestsES9.getESQLQueries
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_query", "queries"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldSatisfy` isNothing
-
-    it "ES9 request builders hit the same paths as ES8" $ do
-      let putReq = RequestsES9.putESQLView "r" "FROM x"
-          getReq = RequestsES9.getESQLView "r"
-          delReq = RequestsES9.deleteESQLView "r"
-          queryReq = RequestsES9.getESQLQuery (ES8Types.AsyncESQLId "qid")
-          queriesReq = RequestsES9.getESQLQueries
-      getRawEndpoint (bhRequestEndpoint putReq) `shouldBe` ["_query", "view", "r"]
-      getRawEndpoint (bhRequestEndpoint getReq) `shouldBe` ["_query", "view", "r"]
-      getRawEndpoint (bhRequestEndpoint delReq) `shouldBe` ["_query", "view", "r"]
-      getRawEndpoint (bhRequestEndpoint queryReq) `shouldBe` ["_query", "queries", "qid"]
-      getRawEndpoint (bhRequestEndpoint queriesReq) `shouldBe` ["_query", "queries"]
 
   describe "live integration (requires ES9.4+ for views; ES9.1+ for queries)" $ do
     -- ES|QL views are experimental, added in 9.4.0. The current
@@ -276,7 +268,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
     backendSpecific [ElasticSearch9] $ do
       it "round-trips an ES|QL view via PUT then GET then DELETE" $
         withTestEnv $ do
-          let viewName = ES8Types.ESQLViewName "bloodhound-test-esql-view"
+          let viewName = ES9Types.ESQLViewName "bloodhound-test-esql-view"
           -- Clean up any pre-existing view from a prior run.
           _ <- tryEsError $ ClientES9.deleteESQLView viewName
           putResp <- tryEsError $ ClientES9.putESQLView viewName "FROM logs | LIMIT 10"
@@ -292,8 +284,8 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                 case getResp of
                   Left e -> expectationFailure $ "getESQLView failed: " <> show e
                   Right v -> do
-                    ES8Types.esqlViewName v `shouldBe` ES8Types.unESQLViewName viewName
-                    ES8Types.esqlViewQuery v `shouldBe` "FROM logs | LIMIT 10"
+                    ES9Types.esqlViewName v `shouldBe` ES9Types.unESQLViewName viewName
+                    ES9Types.esqlViewQuery v `shouldBe` "FROM logs | LIMIT 10"
               delResp <- tryEsError $ ClientES9.deleteESQLView viewName
               liftIO $
                 case delResp of
@@ -339,9 +331,9 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                     | otherwise ->
                         liftIO $ expectationFailure $ "getESQLQuery failed: " <> show e
                   Right info -> liftIO $ do
-                    ES8Types.esqlQueryInfoQuery info `shouldBe` "ROW x = 1"
-                    ES8Types.esqlQueryInfoStartTimeMillis info `shouldSatisfy` isJust
-                    ES8Types.esqlQueryInfoRunningTimeNanos info `shouldSatisfy` isJust
+                    ES9Types.esqlQueryInfoQuery info `shouldBe` "ROW x = 1"
+                    ES9Types.esqlQueryInfoStartTimeMillis info `shouldSatisfy` isJust
+                    ES9Types.esqlQueryInfoRunningTimeNanos info `shouldSatisfy` isJust
                 -- Clean up.
                 void $ tryEsError $ ClientES9.deleteAsyncESQL aid
 
@@ -383,7 +375,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                     liftIO $ expectationFailure $ "getESQLQueries failed: " <> show e
                   Right infos ->
                     liftIO $
-                      if any (("ROW x = 1" ==) . ES8Types.esqlQueryInfoQuery . snd) infos
+                      if any (("ROW x = 1" ==) . ES9Types.esqlQueryInfoQuery . snd) infos
                         then pure ()
                         else
                           pendingWith

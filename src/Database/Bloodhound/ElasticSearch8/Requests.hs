@@ -13,11 +13,6 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getAsyncESQLWith,
     deleteAsyncESQL,
     stopAsyncESQL,
-    putESQLView,
-    getESQLView,
-    deleteESQLView,
-    getESQLQuery,
-    getESQLQueries,
     putInferenceEndpoint,
     updateInferenceEndpoint,
     getInferenceEndpoints,
@@ -51,7 +46,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
   )
 where
 
-import Data.Aeson (FromJSON, encode, object, (.=))
+import Data.Aeson (FromJSON, encode)
 import qualified Data.ByteString.Lazy as L
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
@@ -193,7 +188,7 @@ getAsyncESQLWith (AsyncESQLId searchId) opts =
 -- context. Returns 'Acknowledged' on success.
 --
 -- The endpoint is 'StatusDependant' — consistent with the other delete
--- functions in this module ('deleteESQLView', 'deleteInferenceEndpoint',
+-- functions in this module ('deleteInferenceEndpoint',
 -- 'deleteQueryRuleset', 'deleteSearchApplication'): deleting a
 -- non-existent or already-purged async id surfaces as an 'EsError'
 -- (a @404@ with an error body); wrap with 'tryPerformBHRequest' for
@@ -230,99 +225,6 @@ stopAsyncESQL (AsyncESQLId searchId) =
     post @StatusDependant endpoint emptyBody
   where
     endpoint = mkEndpoint ["_query", "async", searchId, "stop"]
-
--- | 'putESQLView' builds the 'BHRequest' for
--- @PUT \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
--- which creates or replaces an ES|QL view — a stored, named ES|QL
--- query string that can be referenced from other queries via
--- @FROM <view_name>@. The body is a single required @query@ field;
--- the response is the shared 'Acknowledged' wrapper
--- (@{\"acknowledged\": true\}@).
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
-putESQLView ::
-  ESQLViewName ->
-  Text ->
-  BHRequest StatusDependant Acknowledged
-putESQLView viewName query =
-  put @StatusDependant endpoint (encode (object ["query" .= query]))
-  where
-    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
-
--- | 'getESQLView' builds the 'BHRequest' for
--- @GET \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
--- which returns the stored 'ESQLView' — its @name@ (echoed from the
--- path) and @query@. A @404@ for a missing view surfaces as an
--- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant reads.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
-getESQLView ::
-  ESQLViewName ->
-  BHRequest StatusDependant ESQLView
-getESQLView viewName =
-  get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
-
--- | 'deleteESQLView' builds the 'BHRequest' for
--- @DELETE \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
--- which removes an ES|QL view. Returns 'Acknowledged' on success.
--- Deleting a non-existent view surfaces as an 'EsError'; wrap with
--- 'tryPerformBHRequest' for miss-tolerant deletion.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
-deleteESQLView ::
-  ESQLViewName ->
-  BHRequest StatusDependant Acknowledged
-deleteESQLView viewName =
-  delete (mkEndpoint ["_query", "view", unESQLViewName viewName])
-
--- | 'getESQLQuery' builds the 'BHRequest' for
--- @GET \/_query\/queries\/{id}@ (Elasticsearch 9.1+, experimental),
--- which returns information about a currently-running ES|QL query —
--- its numeric task id, the node running it, start time and running
--- time, the query source, and the coordinating\/data nodes involved.
---
--- The @id@ path segment is the same encoded async-id string returned
--- by @POST \/_query\/async@ (wrapped as 'AsyncESQLId' here); the
--- response's numeric @id@ field is the underlying task identifier, not
--- the encoded string. A query that has already completed and been
--- purged surfaces as a 500 'EsError'; callers typically use this
--- endpoint to inspect a specific query discovered via 'getESQLQueries'.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
-getESQLQuery ::
-  AsyncESQLId ->
-  BHRequest StatusDependant ESQLQueryInfo
-getESQLQuery (AsyncESQLId queryId) =
-  get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_query", "queries", queryId]
-
--- | 'getESQLQueries' builds the 'BHRequest' for
--- @GET \/_query\/queries@ (Elasticsearch 9.1+, experimental), the
--- list-all sibling of 'getESQLQuery'. It returns information about every
--- currently-running ES|QL query.
---
--- The response is a JSON object keyed by each query's encoded async-id
--- (the same string 'AsyncESQLId' wraps); each value carries the
--- 'ESQLQueryInfo' for that query. The decoder flattens this into
--- @[(AsyncESQLId, ESQLQueryInfo)]@ so the caller keeps the id it needs to
--- subsequently 'getESQLQuery', 'stopAsyncESQL' or 'deleteAsyncESQL' a
--- listed query.
---
--- For more information see
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries>.
-getESQLQueries ::
-  BHRequest StatusDependant [(AsyncESQLId, ESQLQueryInfo)]
-getESQLQueries =
-  unESQLQueryListResponse <$> get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_query", "queries"]
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ (Elasticsearch 8.12+),

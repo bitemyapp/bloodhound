@@ -54,7 +54,7 @@ esqlViewNameLens =
 -- segment, @query@ holds the stored ES|QL source. The PUT body for
 -- @PUT \/_query\/view\/{name}@ carries only the @query@ field (the name
 -- comes from the path); callers pass the query 'Text' directly to
--- 'Database.Bloodhound.ElasticSearch8.Requests.putESQLView' rather than
+-- 'Database.Bloodhound.ElasticSearch9.Requests.putESQLView' rather than
 -- going through this type.
 --
 -- ES|QL views are @Experimental; Added in 9.4.0@ per the OpenAPI spec.

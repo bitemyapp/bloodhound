@@ -877,8 +877,9 @@ deleteEQLSearch = performBHRequest . Requests9.deleteEQLSearch
 
 -- | 'putESQLView' creates or updates an ES|QL view via
 -- @PUT \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
--- experimental). The wire format is identical to ES8, so the ES8
--- request builder is reused verbatim.
+-- experimental). This endpoint does not exist on Elasticsearch 8.x, so
+-- the canonical request builder lives only in the ES9 module (see
+-- "Database.Bloodhound.ElasticSearch9.Requests").
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
@@ -892,8 +893,8 @@ putESQLView viewName query =
 
 -- | 'getESQLView' fetches an ES|QL view by name via
 -- @GET \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
--- experimental). The wire format is identical to ES8, so the ES8
--- request builder is reused verbatim.
+-- experimental). This endpoint does not exist on Elasticsearch 8.x, so
+-- the canonical request builder lives only in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
@@ -905,8 +906,8 @@ getESQLView = performBHRequest . Requests9.getESQLView
 
 -- | 'deleteESQLView' deletes an ES|QL view by name via
 -- @DELETE \/_query\/view\/{name}@ on Elasticsearch 9 (9.4+,
--- experimental). The wire format is identical to ES8, so the ES8
--- request builder is reused verbatim.
+-- experimental). This endpoint does not exist on Elasticsearch 8.x, so
+-- the canonical request builder lives only in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
@@ -918,8 +919,8 @@ deleteESQLView = performBHRequest . Requests9.deleteESQLView
 
 -- | 'getESQLQuery' fetches information about a currently-running ES|QL
 -- query via @GET \/_query\/queries\/{id}@ on Elasticsearch 9 (9.1+,
--- experimental). The wire format is identical to ES8, so the ES8
--- request builder is reused verbatim.
+-- experimental). This endpoint does not exist on Elasticsearch 8.x, so
+-- the canonical request builder lives only in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
@@ -930,11 +931,11 @@ getESQLQuery ::
 getESQLQuery = performBHRequest . Requests9.getESQLQuery
 
 -- | 'getESQLQueries' lists every currently-running ES|QL query via
--- @GET \/_query\/queries@ on Elasticsearch 9 (9.1+, experimental). The
--- wire format is identical to ES8, so the ES8 request builder is reused
--- verbatim (which itself delegates to the same builder as
--- 'getESQLQuery'). The response is keyed on the wire by each query's
--- encoded async-id; this wrapper flattens it into
+-- @GET \/_query\/queries@ on Elasticsearch 9 (9.1+, experimental).
+-- This endpoint does not exist on Elasticsearch 8.x, so the canonical
+-- request builder lives only in the ES9 module (and shares its builder
+-- with 'getESQLQuery'). The response is keyed on the wire by each
+-- query's encoded async-id; this wrapper flattens it into
 -- @[(AsyncESQLId, ESQLQueryInfo)]@.
 --
 -- For more information see

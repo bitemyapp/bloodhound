@@ -247,8 +247,17 @@ stopAsyncESQL ::
 stopAsyncESQL = Requests8.stopAsyncESQL
 
 -- | 'putESQLView' builds the 'BHRequest' for
--- @PUT \/_query\/view\/{name}@ on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
+-- @PUT \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which creates or replaces an ES|QL view — a stored, named ES|QL
+-- query string that can be referenced from other queries via
+-- @FROM <view_name>@. The body is a single required @query@ field;
+-- the response is the shared 'Acknowledged' wrapper
+-- (@{\"acknowledged\": true\}@).
+--
+-- This endpoint does not exist on Elasticsearch 8.x (it returns a
+-- @404@ against any ES8 cluster), so the canonical builder lives here
+-- in the ES9 module rather than in
+-- "Database.Bloodhound.ElasticSearch8.Requests".
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view>.
@@ -256,50 +265,96 @@ putESQLView ::
   ESQLViewName ->
   Text ->
   BHRequest StatusDependant Acknowledged
-putESQLView = Requests8.putESQLView
+putESQLView viewName query =
+  put @StatusDependant endpoint (encode (object ["query" .= query]))
+  where
+    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
 
 -- | 'getESQLView' builds the 'BHRequest' for
--- @GET \/_query\/view\/{name}@ on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
+-- @GET \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which returns the stored 'ESQLView' — its @name@ (echoed from the
+-- path) and @query@. A @404@ for a missing view surfaces as an
+-- 'EsError'; wrap with 'tryPerformBHRequest' for miss-tolerant reads.
+--
+-- This endpoint does not exist on Elasticsearch 8.x, so the canonical
+-- builder lives here in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view>.
 getESQLView ::
   ESQLViewName ->
   BHRequest StatusDependant ESQLView
-getESQLView = Requests8.getESQLView
+getESQLView viewName =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query", "view", unESQLViewName viewName]
 
 -- | 'deleteESQLView' builds the 'BHRequest' for
--- @DELETE \/_query\/view\/{name}@ on Elasticsearch 9. The wire format
--- is identical to ES8, so the ES8 request builder is reused verbatim.
+-- @DELETE \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),
+-- which removes an ES|QL view. Returns 'Acknowledged' on success.
+-- Deleting a non-existent view surfaces as an 'EsError'; wrap with
+-- 'tryPerformBHRequest' for miss-tolerant deletion.
+--
+-- This endpoint does not exist on Elasticsearch 8.x, so the canonical
+-- builder lives here in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view>.
 deleteESQLView ::
   ESQLViewName ->
   BHRequest StatusDependant Acknowledged
-deleteESQLView = Requests8.deleteESQLView
+deleteESQLView viewName =
+  delete (mkEndpoint ["_query", "view", unESQLViewName viewName])
 
 -- | 'getESQLQuery' builds the 'BHRequest' for
--- @GET \/_query\/queries\/{id}@ on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
+-- @GET \/_query\/queries\/{id}@ (Elasticsearch 9.1+, experimental),
+-- which returns information about a currently-running ES|QL query —
+-- its numeric task id, the node running it, start time and running
+-- time, the query source, and the coordinating\/data nodes involved.
+--
+-- The @id@ path segment is the same encoded async-id string returned
+-- by @POST \/_query\/async@ (wrapped as 'AsyncESQLId' here); the
+-- response's numeric @id@ field is the underlying task identifier, not
+-- the encoded string. A query that has already completed and been
+-- purged surfaces as a 500 'EsError'; callers typically use this
+-- endpoint to inspect a specific query discovered via 'getESQLQueries'.
+--
+-- This endpoint does not exist on Elasticsearch 8.x, so the canonical
+-- builder lives here in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query>.
 getESQLQuery ::
   AsyncESQLId ->
   BHRequest StatusDependant ESQLQueryInfo
-getESQLQuery = Requests8.getESQLQuery
+getESQLQuery (AsyncESQLId queryId) =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query", "queries", queryId]
 
 -- | 'getESQLQueries' builds the 'BHRequest' for
--- @GET \/_query\/queries@ on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
+-- @GET \/_query\/queries@ (Elasticsearch 9.1+, experimental), the
+-- list-all sibling of 'getESQLQuery'. It returns information about every
+-- currently-running ES|QL query.
+--
+-- The response is a JSON object keyed by each query's encoded async-id
+-- (the same string 'AsyncESQLId' wraps); each value carries the
+-- 'ESQLQueryInfo' for that query. The decoder flattens this into
+-- @[(AsyncESQLId, ESQLQueryInfo)]@ so the caller keeps the id it needs to
+-- subsequently 'getESQLQuery', 'stopAsyncESQL' or 'deleteAsyncESQL' a
+-- listed query.
+--
+-- This endpoint does not exist on Elasticsearch 8.x, so the canonical
+-- builder lives here in the ES9 module.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries>.
 getESQLQueries ::
   BHRequest StatusDependant [(AsyncESQLId, ESQLQueryInfo)]
-getESQLQueries = Requests8.getESQLQueries
+getESQLQueries =
+  unESQLQueryListResponse <$> get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_query", "queries"]
 
 -- | 'putInferenceEndpoint' builds the 'BHRequest' for
 -- @PUT \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The wire

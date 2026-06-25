@@ -129,22 +129,6 @@ module Database.Bloodhound.ElasticSearch8.Types
     asyncESQLResultValuesLoadedLens,
     asyncESQLResultColumnsLens,
     asyncESQLResultValuesLens,
-
-    -- * ES|QL Views (ES 9.4+, experimental)
-    ESQLViewName (..),
-    ESQLView (..),
-    ESQLQueryInfo (..),
-    ESQLQueryListResponse (..),
-    unESQLQueryListResponse,
-    esqlViewNameLens,
-    esqlViewQueryLens,
-    esqlQueryInfoIdLens,
-    esqlQueryInfoNodeLens,
-    esqlQueryInfoStartTimeMillisLens,
-    esqlQueryInfoRunningTimeNanosLens,
-    esqlQueryInfoQueryLens,
-    esqlQueryInfoCoordinatingNodeLens,
-    esqlQueryInfoDataNodesLens,
     TaskType (..),
     taskTypeToText,
     taskTypeFromText,
@@ -351,7 +335,6 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
   )
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
-import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
