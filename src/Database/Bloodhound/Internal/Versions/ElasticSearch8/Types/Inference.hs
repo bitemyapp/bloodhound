@@ -169,6 +169,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     inferenceInfoServiceSettingsLens,
     inferenceInfoTaskSettingsLens,
     inferenceInfoChunkingSettingsLens,
+
+    -- * Delete inference options (DELETE /_inference/{task_type}/{inference_id})
+    DeleteInferenceOptions (..),
+    defaultDeleteInferenceOptions,
+    deleteInferenceOptionsParams,
+    dioDryRunLens,
+    dioForceLens,
   )
 where
 
@@ -2637,3 +2644,46 @@ instance FromJSON InferenceEndpointsResponse where
         -- List envelope: object keyed by "<task_type>/<inference_id>"
         InferenceEndpointsResponse
           <$> traverse (uncurry parseInferenceInfoEntry) (KM.toList o)
+
+-- | URI parameters accepted by @DELETE /_inference/{task_type}/{inference_id}@.
+-- Both flags are optional on the server (omitted ≡ @false@); they are plain
+-- 'Bool's rather than @Maybe Bool@ so the wire format is always explicit.
+-- 'defaultDeleteInferenceOptions' sends @dry_run=false&force=false@, which is
+-- semantically identical to the bare @DELETE@ that 'deleteInferenceEndpoint'
+-- emits (that function stays hand-written with no query string for backward
+-- wire compatibility; use 'deleteInferenceEndpointWith' to send the flags).
+data DeleteInferenceOptions = DeleteInferenceOptions
+  { dioDryRun :: Bool,
+    dioForce :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | Both flags @False@ — a plain @DELETE@ that will fail if the endpoint is
+-- in use (referenced by other configurations). Flip 'dioForce' to @True@ to
+-- delete it anyway; flip 'dioDryRun' to @True@ to preview the deletion
+-- without performing it.
+defaultDeleteInferenceOptions :: DeleteInferenceOptions
+defaultDeleteInferenceOptions =
+  DeleteInferenceOptions
+    { dioDryRun = False,
+      dioForce = False
+    }
+
+dioDryRunLens :: Lens' DeleteInferenceOptions Bool
+dioDryRunLens =
+  lens dioDryRun (\x y -> x {dioDryRun = y})
+
+dioForceLens :: Lens' DeleteInferenceOptions Bool
+dioForceLens =
+  lens dioForce (\x y -> x {dioForce = y})
+
+-- | Render 'DeleteInferenceOptions' as URI parameters. Both flags are always
+-- emitted (as @true@ or @false@), in the fixed order @dry_run@ then @force@.
+deleteInferenceOptionsParams :: DeleteInferenceOptions -> [(Text, Maybe Text)]
+deleteInferenceOptionsParams opts =
+  [ ("dry_run", Just (boolQP (dioDryRun opts))),
+    ("force", Just (boolQP (dioForce opts)))
+  ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"

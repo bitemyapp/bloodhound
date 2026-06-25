@@ -56,6 +56,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
+    deleteInferenceEndpointWith,
     runInference,
     streamCompletionInference,
     streamChatCompletionInference,
@@ -444,6 +445,22 @@ deleteInferenceEndpoint ::
   m Acknowledged
 deleteInferenceEndpoint taskType' inferenceId =
   performBHRequest $ Requests9.deleteInferenceEndpoint taskType' inferenceId
+
+-- | Fully-parameterised form of 'deleteInferenceEndpoint'. Pass
+-- 'DeleteInferenceOptions' to attach the @dry_run@ and @force@ query
+-- parameters. The wire format is identical to ES8; see
+-- 'Requests9.deleteInferenceEndpointWith'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpointWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  TaskType ->
+  InferenceId ->
+  DeleteInferenceOptions ->
+  m Acknowledged
+deleteInferenceEndpointWith taskType' inferenceId opts =
+  performBHRequest $ Requests9.deleteInferenceEndpointWith taskType' inferenceId opts
 
 -- | 'runInference' performs inference against an existing endpoint via
 -- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The

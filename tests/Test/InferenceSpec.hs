@@ -671,6 +671,63 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
         (bhRequestEndpoint $ RequestsES9.streamChatCompletionInference "c" chatReq)
         `shouldBe` ["_inference", "chat_completion", "c", "_stream"]
 
+  describe "deleteInferenceOptionsParams URI rendering" $ do
+    it "default emits dry_run=false and force=false" $
+      Types.deleteInferenceOptionsParams Types.defaultDeleteInferenceOptions
+        `shouldBe` [ ("dry_run", Just "false"),
+                     ("force", Just "false")
+                   ]
+
+    it "renders dry_run=true when set" $
+      Types.deleteInferenceOptionsParams
+        Types.defaultDeleteInferenceOptions {Types.dioDryRun = True}
+        `shouldBe` [ ("dry_run", Just "true"),
+                     ("force", Just "false")
+                   ]
+
+    it "renders force=true when set" $
+      Types.deleteInferenceOptionsParams
+        Types.defaultDeleteInferenceOptions {Types.dioForce = True}
+        `shouldBe` [ ("dry_run", Just "false"),
+                     ("force", Just "true")
+                   ]
+
+    it "renders both flags true together" $
+      Types.deleteInferenceOptionsParams
+        Types.defaultDeleteInferenceOptions {Types.dioDryRun = True, Types.dioForce = True}
+        `shouldBe` [ ("dry_run", Just "true"),
+                     ("force", Just "true")
+                   ]
+
+  describe "deleteInferenceEndpointWith endpoint shape" $ do
+    it "attaches dry_run/force query params (ES8)" $ do
+      let opts = Types.defaultDeleteInferenceOptions {Types.dioForce = True}
+      let req = RequestsES8.deleteInferenceEndpointWith Types.TextEmbeddingTaskType "my-openai" opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_inference", "text_embedding", "my-openai"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [ ("dry_run", Just "false"),
+                     ("force", Just "true")
+                   ]
+      bhRequestBody req `shouldSatisfy` isNothing
+
+    it "shares the path of deleteInferenceEndpoint, which stays query-less (ES8)" $ do
+      let plain = RequestsES8.deleteInferenceEndpoint Types.RerankTaskType "r"
+      let withOpts = RequestsES8.deleteInferenceEndpointWith Types.RerankTaskType "r" Types.defaultDeleteInferenceOptions
+      getRawEndpoint (bhRequestEndpoint plain)
+        `shouldBe` getRawEndpoint (bhRequestEndpoint withOpts)
+      getRawEndpointQueries (bhRequestEndpoint plain) `shouldBe` []
+
+    it "ES9 With reuses the ES8 builder" $ do
+      let opts = Types.defaultDeleteInferenceOptions {Types.dioDryRun = True}
+      let req = RequestsES9.deleteInferenceEndpointWith Types.RerankTaskType "r" opts
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "rerank", "r"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [ ("dry_run", Just "true"),
+                     ("force", Just "false")
+                   ]
+      bhRequestBody req `shouldSatisfy` isNothing
+
   describe "GET /_inference endpoint shape" $ do
     it "lists every endpoint when no filter is given (ES8)" $ do
       let req = RequestsES8.getInferenceEndpoints Nothing Nothing

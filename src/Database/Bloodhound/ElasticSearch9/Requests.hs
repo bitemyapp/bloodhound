@@ -25,6 +25,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
+    deleteInferenceEndpointWith,
     runInference,
     streamCompletionInference,
     streamChatCompletionInference,
@@ -407,6 +408,21 @@ deleteInferenceEndpoint ::
   InferenceId ->
   BHRequest StatusDependant Acknowledged
 deleteInferenceEndpoint = Requests8.deleteInferenceEndpoint
+
+-- | 'deleteInferenceEndpointWith' is the fully-parameterised form of
+-- 'deleteInferenceEndpoint' on Elasticsearch 9. The wire format is identical
+-- to ES8, so the ES8 request builder is reused verbatim. See
+-- 'Requests8.deleteInferenceEndpointWith' for the semantics of the
+-- @dry_run@ and @force@ query parameters.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpointWith ::
+  TaskType ->
+  InferenceId ->
+  DeleteInferenceOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteInferenceEndpointWith = Requests8.deleteInferenceEndpointWith
 
 -- | 'runInference' builds the 'BHRequest' for
 -- @POST \/_inference\/{task_type}\/{inference_id}@ on Elasticsearch 9. The

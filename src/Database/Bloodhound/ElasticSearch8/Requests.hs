@@ -17,6 +17,7 @@ module Database.Bloodhound.ElasticSearch8.Requests
     updateInferenceEndpoint,
     getInferenceEndpoints,
     deleteInferenceEndpoint,
+    deleteInferenceEndpointWith,
     runInference,
     streamCompletionInference,
     streamChatCompletionInference,
@@ -296,6 +297,36 @@ deleteInferenceEndpoint ::
   BHRequest StatusDependant Acknowledged
 deleteInferenceEndpoint taskType' inferenceId =
   delete endpoint
+  where
+    endpoint =
+      mkEndpoint
+        [ "_inference",
+          taskTypeToText taskType',
+          unInferenceId inferenceId
+        ]
+
+-- | 'deleteInferenceEndpointWith' is the fully-parameterised form of
+-- 'deleteInferenceEndpoint'. It attaches the @dry_run@ and @force@ query
+-- parameters described by 'DeleteInferenceOptions':
+--
+-- * @dry_run=true@ previews the deletion (and the conflict checks) without
+--   actually removing the endpoint.
+-- * @force=true@ deletes the endpoint even when it is in use (referenced by
+--   other configurations); without it the delete can fail.
+--
+-- 'deleteInferenceEndpoint' emits no query string at all; the two are
+-- semantically equivalent when 'defaultDeleteInferenceOptions' is passed
+-- (the server treats an absent flag as @false@).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html>.
+deleteInferenceEndpointWith ::
+  TaskType ->
+  InferenceId ->
+  DeleteInferenceOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteInferenceEndpointWith taskType' inferenceId opts =
+  delete (endpoint `withQueries` deleteInferenceOptionsParams opts)
   where
     endpoint =
       mkEndpoint

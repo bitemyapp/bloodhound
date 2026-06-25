@@ -226,6 +226,11 @@ module Database.Bloodhound.ElasticSearch8.Types
     inferenceInfoServiceSettingsLens,
     inferenceInfoTaskSettingsLens,
     inferenceInfoChunkingSettingsLens,
+    DeleteInferenceOptions (..),
+    defaultDeleteInferenceOptions,
+    deleteInferenceOptionsParams,
+    dioDryRunLens,
+    dioForceLens,
 
     -- * Query Rules
     RulesetId (..),
