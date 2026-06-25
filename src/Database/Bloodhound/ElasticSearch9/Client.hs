@@ -86,6 +86,43 @@ module Database.Bloodhound.ElasticSearch9.Client
     defaultTermsEnumOptions,
     termsEnumOptionsParams,
     TermsEnumResponse (..),
+    getStreamsStatus,
+    enableStream,
+    enableStreamWith,
+    disableStream,
+    disableStreamWith,
+    StreamName (..),
+    StreamStatus (..),
+    StreamsStatusResponse (..),
+    streamStatusFor,
+    StreamsActionOptions (..),
+    defaultStreamsActionOptions,
+    getGeoIpStats,
+    getGeoIpDatabases,
+    getGeoIpDatabase,
+    putGeoIpDatabase,
+    deleteGeoIpDatabase,
+    getIpLocationDatabases,
+    getIpLocationDatabase,
+    putIpLocationDatabase,
+    deleteIpLocationDatabase,
+    GeoIpDatabaseId (..),
+    GeoIpDatabasePutBody (..),
+    GeoIpMaxmindConfig (..),
+    GeoIpDatabasesResponse (..),
+    GeoIpDatabaseInfo (..),
+    GeoIpStatsResponse (..),
+    GeoIpStats (..),
+    simulateIngest,
+    simulateIngestWith,
+    simulateIngestIndex,
+    simulateIngestIndexWith,
+    SimulateIngestRequest (..),
+    SimulateIngestDoc (..),
+    SimulateIngestOptions (..),
+    defaultSimulateIngestOptions,
+    SimulateIngestResponse (..),
+    SimulateIngestMergeType (..),
   )
 where
 
@@ -1121,3 +1158,200 @@ getTermsEnumWith ::
   m TermsEnumResponse
 getTermsEnumWith mIndices opts req =
   performBHRequest $ Requests9.getTermsEnumWith mIndices opts req
+
+-- | 'getStreamsStatus' returns the enabled state of every named stream
+-- (e.g. @logs@, @logs.otel@, @logs.ecs@) via @GET /_streams/status@
+-- (Elasticsearch 9.1+, experimental). The result is a
+-- 'StreamsStatusResponse' map; use 'streamStatusFor' to look up a
+-- specific stream.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status>.
+getStreamsStatus ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m StreamsStatusResponse
+getStreamsStatus = performBHRequest Requests9.getStreamsStatus
+
+-- | 'enableStream' enables a named stream via
+-- @POST /_streams/{name}/_enable@ (Elasticsearch 9.1+, experimental).
+-- Returns 'Acknowledged' on success. Equivalent to
+-- @'enableStreamWith' name 'defaultStreamsActionOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable>.
+enableStream ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  StreamName ->
+  m Acknowledged
+enableStream name = performBHRequest $ Requests9.enableStream name
+
+-- | 'enableStreamWith' is the fully-parameterised variant of
+-- 'enableStream', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'StreamsActionOptions'.
+enableStreamWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  StreamName ->
+  StreamsActionOptions ->
+  m Acknowledged
+enableStreamWith name opts =
+  performBHRequest $ Requests9.enableStreamWith name opts
+
+-- | 'disableStream' disables a named stream via
+-- @POST /_streams/{name}/_disable@ (Elasticsearch 9.1+, experimental).
+-- Returns 'Acknowledged' on success. Equivalent to
+-- @'disableStreamWith' name 'defaultStreamsActionOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable>.
+disableStream ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  StreamName ->
+  m Acknowledged
+disableStream name = performBHRequest $ Requests9.disableStream name
+
+-- | 'disableStreamWith' is the fully-parameterised variant of
+-- 'disableStream', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'StreamsActionOptions'.
+disableStreamWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  StreamName ->
+  StreamsActionOptions ->
+  m Acknowledged
+disableStreamWith name opts =
+  performBHRequest $ Requests9.disableStreamWith name opts
+
+-- | 'getGeoIpStats' returns GeoIP downloader statistics via
+-- @GET /_ingest/geoip/stats@: aggregate download counts plus the
+-- per-node list of cached database files.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-geo-ip-stats>.
+getGeoIpStats ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m GeoIpStatsResponse
+getGeoIpStats = performBHRequest Requests9.getGeoIpStats
+
+-- | 'getGeoIpDatabases' returns every GeoIP database configuration via
+-- @GET /_ingest/geoip/database@. For a single id use 'getGeoIpDatabase'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database>.
+getGeoIpDatabases ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m GeoIpDatabasesResponse
+getGeoIpDatabases = performBHRequest Requests9.getGeoIpDatabases
+
+-- | 'getGeoIpDatabase' returns one or more GeoIP database
+-- configurations via @GET /_ingest/geoip/database/{id}@. The
+-- 'GeoIpDatabaseId' may be a single id, a comma-separated list, or the
+-- wildcard @"*"@.
+getGeoIpDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  m GeoIpDatabasesResponse
+getGeoIpDatabase = performBHRequest . Requests9.getGeoIpDatabase
+
+-- | 'putGeoIpDatabase' creates or updates a GeoIP database configuration
+-- via @PUT /_ingest/geoip/database/{id}@. The 'GeoIpDatabasePutBody'
+-- should carry a @maxmind@ provider. Returns 'Acknowledged' on success.
+putGeoIpDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  GeoIpDatabasePutBody ->
+  m Acknowledged
+putGeoIpDatabase dbId body =
+  performBHRequest $ Requests9.putGeoIpDatabase dbId body
+
+-- | 'deleteGeoIpDatabase' deletes one or more GeoIP database
+-- configurations via @DELETE /_ingest/geoip/database/{id}@. The
+-- 'GeoIpDatabaseId' may be a single id, a comma-separated list, or the
+-- wildcard @"*"@.
+deleteGeoIpDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  m Acknowledged
+deleteGeoIpDatabase = performBHRequest . Requests9.deleteGeoIpDatabase
+
+-- | 'getIpLocationDatabases' returns every IP-location database
+-- configuration via @GET /_ingest/ip_location/database@.
+getIpLocationDatabases ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m GeoIpDatabasesResponse
+getIpLocationDatabases =
+  performBHRequest Requests9.getIpLocationDatabases
+
+-- | 'getIpLocationDatabase' returns one or more IP-location database
+-- configurations via @GET /_ingest/ip_location/database/{id}@.
+getIpLocationDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  m GeoIpDatabasesResponse
+getIpLocationDatabase = performBHRequest . Requests9.getIpLocationDatabase
+
+-- | 'putIpLocationDatabase' creates or updates an IP-location database
+-- configuration via @PUT /_ingest/ip_location/database/{id}@. The
+-- 'GeoIpDatabasePutBody' should carry exactly one of @maxmind@ or
+-- @ipinfo@. Returns 'Acknowledged' on success.
+putIpLocationDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  GeoIpDatabasePutBody ->
+  m Acknowledged
+putIpLocationDatabase dbId body =
+  performBHRequest $ Requests9.putIpLocationDatabase dbId body
+
+-- | 'deleteIpLocationDatabase' deletes one or more IP-location database
+-- configurations via @DELETE /_ingest/ip_location/database/{id}@.
+deleteIpLocationDatabase ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GeoIpDatabaseId ->
+  m Acknowledged
+deleteIpLocationDatabase =
+  performBHRequest . Requests9.deleteIpLocationDatabase
+
+-- | 'simulateIngest' runs the simulate-ingest v2 pipeline resolution
+-- against the supplied documents via @POST /_ingest/_simulate@.
+-- Equivalent to @'simulateIngestWith' body 'defaultSimulateIngestOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest>.
+simulateIngest ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SimulateIngestRequest ->
+  m SimulateIngestResponse
+simulateIngest body =
+  performBHRequest $ Requests9.simulateIngest body
+
+-- | 'simulateIngestWith' is the fully-parameterised variant of
+-- 'simulateIngest', forwarding the @pipeline@ and @merge_type@ query
+-- parameters via 'SimulateIngestOptions'.
+simulateIngestWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  m SimulateIngestResponse
+simulateIngestWith body opts =
+  performBHRequest $ Requests9.simulateIngestWith body opts
+
+-- | 'simulateIngestIndex' runs the index-scoped simulate-ingest v2
+-- resolution via @POST /_ingest/{index}/_simulate@. Equivalent to
+-- @'simulateIngestIndexWith' indexName body 'defaultSimulateIngestOptions'@.
+simulateIngestIndex ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  SimulateIngestRequest ->
+  m SimulateIngestResponse
+simulateIngestIndex indexName body =
+  performBHRequest $ Requests9.simulateIngestIndex indexName body
+
+-- | 'simulateIngestIndexWith' is the fully-parameterised variant of
+-- 'simulateIngestIndex', forwarding the @pipeline@ and @merge_type@
+-- query parameters via 'SimulateIngestOptions'.
+simulateIngestIndexWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  m SimulateIngestResponse
+simulateIngestIndexWith indexName body opts =
+  performBHRequest $ Requests9.simulateIngestIndexWith indexName body opts

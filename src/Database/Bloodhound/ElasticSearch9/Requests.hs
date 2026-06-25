@@ -60,6 +60,24 @@ module Database.Bloodhound.ElasticSearch9.Requests
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
+    getStreamsStatus,
+    enableStream,
+    enableStreamWith,
+    disableStream,
+    disableStreamWith,
+    getGeoIpStats,
+    getGeoIpDatabases,
+    getGeoIpDatabase,
+    putGeoIpDatabase,
+    deleteGeoIpDatabase,
+    getIpLocationDatabases,
+    getIpLocationDatabase,
+    putIpLocationDatabase,
+    deleteIpLocationDatabase,
+    simulateIngest,
+    simulateIngestWith,
+    simulateIngestIndex,
+    simulateIngestIndexWith,
   )
 where
 
@@ -877,3 +895,257 @@ getTermsEnumWith ::
   TermsEnumRequest ->
   BHRequest StatusDependant TermsEnumResponse
 getTermsEnumWith = Requests8.getTermsEnumWith
+
+-- | 'getStreamsStatus' builds the 'BHRequest' for
+-- @GET /_streams/status@ (Elasticsearch 9.1+, experimental), which
+-- returns the enabled state of every named stream (e.g. @logs@,
+-- @logs.otel@, @logs.ecs@). The response is decoded into a
+-- 'StreamsStatusResponse' (a 'Map' from stream name to 'StreamStatus').
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status>.
+getStreamsStatus ::
+  BHRequest StatusDependant StreamsStatusResponse
+getStreamsStatus =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_streams", "status"]
+
+-- | 'enableStream' builds the 'BHRequest' for
+-- @POST /_streams/{name}/_enable@ (Elasticsearch 9.1+, experimental),
+-- which enables a named stream. Equivalent to
+-- @'enableStreamWith' name 'defaultStreamsActionOptions'@ — emits no
+-- query string. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable>.
+enableStream ::
+  StreamName ->
+  BHRequest StatusDependant Acknowledged
+enableStream name = enableStreamWith name defaultStreamsActionOptions
+
+-- | 'enableStreamWith' is the fully-parameterised variant of
+-- 'enableStream', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'StreamsActionOptions'.
+enableStreamWith ::
+  StreamName ->
+  StreamsActionOptions ->
+  BHRequest StatusDependant Acknowledged
+enableStreamWith name opts =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_streams", unStreamName name, "_enable"]
+        `withQueries` streamsActionOptionsParams opts
+
+-- | 'disableStream' builds the 'BHRequest' for
+-- @POST /_streams/{name}/_disable@ (Elasticsearch 9.1+, experimental),
+-- which disables a named stream. Equivalent to
+-- @'disableStreamWith' name 'defaultStreamsActionOptions'@. Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable>.
+disableStream ::
+  StreamName ->
+  BHRequest StatusDependant Acknowledged
+disableStream name = disableStreamWith name defaultStreamsActionOptions
+
+-- | 'disableStreamWith' is the fully-parameterised variant of
+-- 'disableStream', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'StreamsActionOptions'.
+disableStreamWith ::
+  StreamName ->
+  StreamsActionOptions ->
+  BHRequest StatusDependant Acknowledged
+disableStreamWith name opts =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_streams", unStreamName name, "_disable"]
+        `withQueries` streamsActionOptionsParams opts
+
+-- | 'getGeoIpStats' builds the 'BHRequest' for
+-- @GET /_ingest/geoip/stats@, which returns GeoIP downloader
+-- statistics as a 'GeoIpStatsResponse' (aggregate counts plus per-node
+-- cached database files).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-geo-ip-stats>.
+getGeoIpStats ::
+  BHRequest StatusDependant GeoIpStatsResponse
+getGeoIpStats =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "geoip", "stats"]
+
+-- | 'getGeoIpDatabases' builds the 'BHRequest' for
+-- @GET /_ingest/geoip/database@ (no id), returning every GeoIP database
+-- configuration as a 'GeoIpDatabasesResponse'. For a single id, use
+-- 'getGeoIpDatabase'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database>.
+getGeoIpDatabases ::
+  BHRequest StatusDependant GeoIpDatabasesResponse
+getGeoIpDatabases =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "geoip", "database"]
+
+-- | 'getGeoIpDatabase' builds the 'BHRequest' for
+-- @GET /_ingest/geoip/database/{id}@. The 'GeoIpDatabaseId' may be a
+-- single id, a comma-separated list, or the wildcard @"*"@ (the latter
+-- is equivalent to 'getGeoIpDatabases').
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database>.
+getGeoIpDatabase ::
+  GeoIpDatabaseId ->
+  BHRequest StatusDependant GeoIpDatabasesResponse
+getGeoIpDatabase dbId =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "geoip", "database", unGeoIpDatabaseId dbId]
+
+-- | 'putGeoIpDatabase' builds the 'BHRequest' for
+-- @PUT /_ingest/geoip/database/{id}@, creating or updating a GeoIP
+-- database configuration. The 'GeoIpDatabasePutBody' should carry a
+-- @maxmind@ provider. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-geoip-database>.
+putGeoIpDatabase ::
+  GeoIpDatabaseId ->
+  GeoIpDatabasePutBody ->
+  BHRequest StatusDependant Acknowledged
+putGeoIpDatabase dbId body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ingest", "geoip", "database", unGeoIpDatabaseId dbId]
+
+-- | 'deleteGeoIpDatabase' builds the 'BHRequest' for
+-- @DELETE /_ingest/geoip/database/{id}@. The 'GeoIpDatabaseId' may be a
+-- single id, a comma-separated list, or the wildcard @"*"@. Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-geoip-database>.
+deleteGeoIpDatabase ::
+  GeoIpDatabaseId ->
+  BHRequest StatusDependant Acknowledged
+deleteGeoIpDatabase dbId =
+  delete endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "geoip", "database", unGeoIpDatabaseId dbId]
+
+-- | 'getIpLocationDatabases' builds the 'BHRequest' for
+-- @GET /_ingest/ip_location/database@ (no id), returning every
+-- IP-location database configuration.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database>.
+getIpLocationDatabases ::
+  BHRequest StatusDependant GeoIpDatabasesResponse
+getIpLocationDatabases =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "ip_location", "database"]
+
+-- | 'getIpLocationDatabase' builds the 'BHRequest' for
+-- @GET /_ingest/ip_location/database/{id}@. The 'GeoIpDatabaseId' may
+-- be a single id, a comma-separated list, or the wildcard @"*"@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database>.
+getIpLocationDatabase ::
+  GeoIpDatabaseId ->
+  BHRequest StatusDependant GeoIpDatabasesResponse
+getIpLocationDatabase dbId =
+  get @StatusDependant endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "ip_location", "database", unGeoIpDatabaseId dbId]
+
+-- | 'putIpLocationDatabase' builds the 'BHRequest' for
+-- @PUT /_ingest/ip_location/database/{id}@, creating or updating an
+-- IP-location database configuration. The 'GeoIpDatabasePutBody' should
+-- carry exactly one of @maxmind@ or @ipinfo@. Returns 'Acknowledged' on
+-- success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-ip-location-database>.
+putIpLocationDatabase ::
+  GeoIpDatabaseId ->
+  GeoIpDatabasePutBody ->
+  BHRequest StatusDependant Acknowledged
+putIpLocationDatabase dbId body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ingest", "ip_location", "database", unGeoIpDatabaseId dbId]
+
+-- | 'deleteIpLocationDatabase' builds the 'BHRequest' for
+-- @DELETE /_ingest/ip_location/database/{id}@. The 'GeoIpDatabaseId'
+-- may be a single id, a comma-separated list, or the wildcard @"*"@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-ip-location-database>.
+deleteIpLocationDatabase ::
+  GeoIpDatabaseId ->
+  BHRequest StatusDependant Acknowledged
+deleteIpLocationDatabase dbId =
+  delete endpoint
+  where
+    endpoint = mkEndpoint ["_ingest", "ip_location", "database", unGeoIpDatabaseId dbId]
+
+-- | 'simulateIngest' builds the 'BHRequest' for
+-- @POST /_ingest/_simulate@ (simulate-ingest v2), which resolves
+-- templates and mappings against the supplied documents. Equivalent to
+-- @'simulateIngestWith' body 'defaultSimulateIngestOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest>.
+simulateIngest ::
+  SimulateIngestRequest ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngest body =
+  simulateIngestWith body defaultSimulateIngestOptions
+
+-- | 'simulateIngestWith' is the fully-parameterised variant of
+-- 'simulateIngest', forwarding the @pipeline@ and @merge_type@ query
+-- parameters via 'SimulateIngestOptions'.
+simulateIngestWith ::
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestWith body opts =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ingest", "_simulate"]
+        `withQueries` simulateIngestOptionsParams opts
+
+-- | 'simulateIngestIndex' builds the 'BHRequest' for the index-scoped
+-- @POST /_ingest/{index}/_simulate@. Equivalent to
+-- @'simulateIngestIndexWith' indexName body 'defaultSimulateIngestOptions'@.
+simulateIngestIndex ::
+  IndexName ->
+  SimulateIngestRequest ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestIndex indexName body =
+  simulateIngestIndexWith indexName body defaultSimulateIngestOptions
+
+-- | 'simulateIngestIndexWith' is the fully-parameterised variant of
+-- 'simulateIngestIndex', forwarding the @pipeline@ and @merge_type@
+-- query parameters via 'SimulateIngestOptions'.
+simulateIngestIndexWith ::
+  IndexName ->
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestIndexWith indexName body opts =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ingest", unIndexName indexName, "_simulate"]
+        `withQueries` simulateIngestOptionsParams opts

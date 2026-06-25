@@ -408,6 +408,83 @@ module Database.Bloodhound.ElasticSearch9.Types
     termsEnumResponseShardsLens,
     termsEnumResponseTermsLens,
     termsEnumResponseCompleteLens,
+
+    -- * Streams (ES 9.1+, experimental)
+    StreamName (..),
+    unStreamName,
+    StreamStatus (..),
+    streamStatusEnabledLens,
+    StreamsStatusResponse (..),
+    streamsStatusResponseLens,
+    streamStatusFor,
+    StreamsActionOptions (..),
+    defaultStreamsActionOptions,
+    streamsActionOptionsParams,
+    streamsActionOptionsMasterTimeoutLens,
+    streamsActionOptionsTimeoutLens,
+
+    -- * Ingest GeoIP / IP-location databases (GA 8.15+)
+    GeoIpDatabaseId (..),
+    unGeoIpDatabaseId,
+    GeoIpMaxmindConfig (..),
+    geoIpMaxmindConfigAccountIdLens,
+    GeoIpDatabasePutBody (..),
+    geoIpDatabasePutBodyNameLens,
+    geoIpDatabasePutBodyMaxmindLens,
+    geoIpDatabasePutBodyIpInfoLens,
+    GeoIpDatabaseInfo (..),
+    geoIpDatabaseInfoIdLens,
+    geoIpDatabaseInfoVersionLens,
+    geoIpDatabaseInfoModifiedDateMillisLens,
+    geoIpDatabaseInfoDatabaseLens,
+    GeoIpDatabasesResponse (..),
+    geoIpDatabasesResponseDatabasesLens,
+    GeoIpStats (..),
+    geoIpStatsSuccessfulDownloadsLens,
+    geoIpStatsFailedDownloadsLens,
+    geoIpStatsTotalDownloadTimeLens,
+    geoIpStatsDatabasesCountLens,
+    geoIpStatsSkippedUpdatesLens,
+    geoIpStatsExpiredDatabasesLens,
+    GeoIpNodeDatabase (..),
+    geoIpNodeDatabaseNameLens,
+    GeoIpNodeStats (..),
+    geoIpNodeStatsDatabasesLens,
+    geoIpNodeStatsFilesInTempLens,
+    GeoIpStatsResponse (..),
+    geoIpStatsResponseStatsLens,
+    geoIpStatsResponseNodesLens,
+
+    -- * Simulate ingest v2 (experimental 8.12+)
+    SimulateIngestMergeType (..),
+    simulateIngestMergeTypeToText,
+    simulateIngestMergeTypeFromText,
+    SimulateIngestOptions (..),
+    defaultSimulateIngestOptions,
+    simulateIngestOptionsParams,
+    simulateIngestOptionsPipelineLens,
+    simulateIngestOptionsMergeTypeLens,
+    SimulateIngestDoc (..),
+    simulateIngestDocIdLens,
+    simulateIngestDocIndexLens,
+    simulateIngestDocSourceLens,
+    SimulateIngestRequest (..),
+    simulateIngestRequestDocsLens,
+    simulateIngestRequestComponentTemplateSubstitutionsLens,
+    simulateIngestRequestIndexTemplateSubstitutionsLens,
+    simulateIngestRequestMappingAdditionLens,
+    SimulateIngestResponseInner (..),
+    simulateIngestResponseInnerIdLens,
+    simulateIngestResponseInnerIndexLens,
+    simulateIngestResponseInnerSourceLens,
+    simulateIngestResponseInnerExecutedPipelinesLens,
+    simulateIngestResponseInnerIgnoredFieldsLens,
+    simulateIngestResponseInnerErrorLens,
+    simulateIngestResponseInnerEffectiveMappingLens,
+    SimulateIngestResponseDoc (..),
+    simulateIngestResponseDocDocLens,
+    SimulateIngestResponse (..),
+    simulateIngestResponseDocsLens,
   )
 where
 
@@ -420,4 +497,7 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams

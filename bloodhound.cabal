@@ -135,6 +135,9 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
@@ -271,6 +274,7 @@ test-suite bloodhound-tests
       Test.IndexTransformsSpec
       Test.IndicesSpec
       Test.IngestPipelineSpec
+      Test.IngestGeoIpSpec
       Test.IndexSettingsOptionsSpec
       Test.InferenceSpec
       Test.ISMSpec
@@ -311,6 +315,7 @@ test-suite bloodhound-tests
       Test.RenderTemplateSpec
       Test.RerouteSpec
       Test.SearchApplicationsSpec
+      Test.SimulateIngestSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec
       Test.ReindexResponseSpec
@@ -328,6 +333,7 @@ test-suite bloodhound-tests
       Test.SnapshotsSpec
       Test.SnapshotManagementSpec
       Test.SLMSpec
+      Test.StreamsSpec
       Test.SortingSpec
       Test.SourceFilteringSpec
       Test.SuggestSpec
