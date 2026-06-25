@@ -16,7 +16,7 @@
 -- OpenSearch implements the same endpoints (added in OpenSearch 1.0).
 --
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/dangling-index-apis.html>
--- <https://opensearch.org/docs/latest/api-reference/dangling-indices/>
+-- <https://docs.opensearch.org/docs/latest/api-reference/dangling-indices/>
 module Database.Bloodhound.Internal.Versions.Common.Types.Dangling
   ( -- * Core types
     DanglingIndexUuid (..),

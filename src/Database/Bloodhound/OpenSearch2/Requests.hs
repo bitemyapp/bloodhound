@@ -260,7 +260,7 @@ getMLTask mlTaskId =
 -- | 'putISMPolicy' creates or updates an ISM policy. Equivalent to
 -- 'putISMPolicyWith' with 'Nothing' (no optimistic-concurrency guard), so
 -- concurrent updates to the same policy id silently clobber each other.
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicy ::
   PolicyId ->
   ISMPolicyRequest ->
@@ -276,7 +276,7 @@ putISMPolicy policyId policy = putISMPolicyWith policyId policy Nothing
 -- 'putISMPolicy'. The two values must be supplied together: OpenSearch
 -- rejects a partial pair with HTTP 400 (mirroring the document-write
 -- @if_seq_no@ / @if_primary_term@ semantics).
--- See <https://opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
+-- See <https://docs.opensearch.org/docs/latest/im-plugin/ism/api/#create-policy>
 putISMPolicyWith ::
   PolicyId ->
   ISMPolicyRequest ->

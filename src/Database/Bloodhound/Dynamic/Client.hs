@@ -71,7 +71,7 @@ withFetchedBackendType f = do
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
 --
 -- For more information see
--- <https://opensearch.org/docs/latest/search-plugins/point-in-time/>.
+-- <https://docs.opensearch.org/docs/latest/search-plugins/point-in-time/>.
 pitSearch ::
   forall a m backend.
   (FromJSON a, MonadBH m) =>
