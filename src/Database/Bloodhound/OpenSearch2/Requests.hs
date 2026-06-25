@@ -1413,13 +1413,14 @@ updateMonitorWith (MonitorId mid) monitor mOcc =
 -- @DELETE /_plugins/_alerting/monitors/{monitor_id}@.
 --
 -- The return type 'DeleteMonitorResponse' deviates from the bead's
--- @m 'Acknowledged'@ acceptance: the OpenSearch alerting delete
--- endpoint returns the standard Elasticsearch delete-document response
--- (bare, with a @_shards@ report, NO @acknowledged@ key), so an
--- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime.
--- The deviation mirrors the bloodhound-04f.3.13 rethrottle precedent
--- (bead acceptance typed as @Acknowledged@ but the wire was different).
--- See the Haddock on 'DeleteMonitorResponse' for the wire shape.
+-- @m 'Acknowledged'@ acceptance: the body never carries an
+-- @acknowledged@ key, so an 'Acknowledged' decoder would raise
+-- 'EsProtocolException' at runtime (same deviation pattern as
+-- bloodhound-04f.3.13 rethrottle). The exact shape is version-dependent
+-- and live-verified on OS 1.3.19, 2.19.5 and 3.7.0 (bead
+-- bloodhound-z5j): OS 1.3.x returns the full bare Elasticsearch
+-- delete-document response; OS 2.x/3.x return only @_id@ + @_version@.
+-- See the Haddock on 'DeleteMonitorResponse' for the field-level detail.
 --
 -- Surfaced as 'StatusDependant' so a 404 for a missing monitor id
 -- decodes as an 'EsError' rather than throwing.
@@ -1566,11 +1567,13 @@ updateSADetector (DetectorId did) detector =
 
 -- | 'deleteSADetector' deletes a Security Analytics detector via
 -- @DELETE /_plugins/_security_analytics/detectors/{detector_id}@.
--- Returns the bare Elasticsearch delete-document response
--- ('DeleteSADetectorResponse', wire shape
--- @{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
--- — NOT an 'Acknowledged' ack, which would raise 'EsProtocolException'
--- at runtime. Same deviation pattern as the Alerting 'deleteMonitor'.
+-- Returns 'DeleteSADetectorResponse', which is NOT an 'Acknowledged'
+-- ack (an 'Acknowledged' decoder would raise 'EsProtocolException' at
+-- runtime — same deviation pattern as the Alerting 'deleteMonitor').
+-- The exact shape is version-dependent and live-verified on OS 2.19.5
+-- and 3.7.0 (bead bloodhound-z5j): OS 2.x/3.x return only
+-- @_id@ + @_version@. OS 1.3.x does not ship the Security Analytics
+-- plugin. See the Haddock on 'DeleteSADetectorResponse' for detail.
 --
 -- Surfaced as 'StatusDependant' so a 404 for a missing detector id
 -- decodes as an 'EsError' rather than throwing.
@@ -2225,9 +2228,10 @@ deleteEmailGroup (EmailGroupId gid) =
 -- Surfaced as 'StatusDependant' so a 404 for a missing destination id
 -- decodes as an 'EsError' rather than throwing.
 --
--- Note: the list-envelope response shape is inferred from the docs and
--- has not been verified against a live cluster. If the server actually
--- returns a single-object response, this will need to be retyped.
+-- The list-envelope response shape is live-verified on OS 1.3.19,
+-- 2.19.5 and 3.7.0 (bead bloodhound-z5j): the single-id GET returns
+-- @{totalDestinations: 1, destinations: [<that destination>]}@, not a
+-- bare single object.
 --
 -- For more information see
 -- <https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destination>.

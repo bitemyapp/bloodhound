@@ -1,15 +1,17 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.SecurityAnalyticsSpec (spec) where
 
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromJust, isJust)
-import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch1.Types as OS1A
+import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
 import TestsUtils.Common
@@ -657,17 +659,30 @@ spec = describe "Security Analytics detector and rule APIs" $ do
           LBS.pack
             "{\"_index\":\".opendistro-security-analytics-detectors\",\"_id\":\"abc123\",\"_version\":2,\"result\":\"deleted\",\"forced_refresh\":true,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"_seq_no\":3,\"_primary_term\":1}"
 
-    it "decodes the documented delete-detector fixture" $ do
+    it "decodes the documented delete-detector fixture (full shape)" $ do
       let Just decoded = decode fixture :: Maybe OS3A.DeleteSADetectorResponse
-      OS3A.deleteSADetectorResponseIndex decoded `shouldBe` ".opendistro-security-analytics-detectors"
+      OS3A.deleteSADetectorResponseIndex decoded `shouldBe` Just ".opendistro-security-analytics-detectors"
       OS3A.deleteSADetectorResponseId decoded `shouldBe` "abc123"
       OS3A.deleteSADetectorResponseVersion decoded `shouldBe` 2
-      OS3A.deleteSADetectorResponseResult decoded `shouldBe` "deleted"
-      OS3A.deleteSADetectorResponseForcedRefresh decoded `shouldBe` True
-      OS3A.saDetectorsShardsTotal (OS3A.deleteSADetectorResponseShards decoded) `shouldBe` 2
-      OS3A.saDetectorsShardsSuccessful (OS3A.deleteSADetectorResponseShards decoded) `shouldBe` 2
-      OS3A.deleteSADetectorResponseSeqNo decoded `shouldBe` 3
-      OS3A.deleteSADetectorResponsePrimaryTerm decoded `shouldBe` 1
+      OS3A.deleteSADetectorResponseResult decoded `shouldBe` Just "deleted"
+      OS3A.deleteSADetectorResponseForcedRefresh decoded `shouldBe` Just True
+      let Just sh = OS3A.deleteSADetectorResponseShards decoded
+      OS3A.saDetectorsShardsTotal sh `shouldBe` 2
+      OS3A.saDetectorsShardsSuccessful sh `shouldBe` 2
+      OS3A.deleteSADetectorResponseSeqNo decoded `shouldBe` Just 3
+      OS3A.deleteSADetectorResponsePrimaryTerm decoded `shouldBe` Just 1
+
+    it "decodes the minimal {_id,_version} fixture (OS 2.x/3.x shape, live-verified bead bloodhound-z5j)" $ do
+      let minimal = LBS.pack "{\"_id\":\"abc123\",\"_version\":1}"
+          Just decoded = decode minimal :: Maybe OS3A.DeleteSADetectorResponse
+      OS3A.deleteSADetectorResponseId decoded `shouldBe` "abc123"
+      OS3A.deleteSADetectorResponseVersion decoded `shouldBe` 1
+      OS3A.deleteSADetectorResponseIndex decoded `shouldBe` Nothing
+      OS3A.deleteSADetectorResponseResult decoded `shouldBe` Nothing
+      OS3A.deleteSADetectorResponseForcedRefresh decoded `shouldBe` Nothing
+      OS3A.deleteSADetectorResponseShards decoded `shouldBe` Nothing
+      OS3A.deleteSADetectorResponseSeqNo decoded `shouldBe` Nothing
+      OS3A.deleteSADetectorResponsePrimaryTerm decoded `shouldBe` Nothing
 
     it "round-trips through encode/decode" $ do
       let Just decoded = decode fixture :: Maybe OS3A.DeleteSADetectorResponse
@@ -959,21 +974,61 @@ spec = describe "Security Analytics detector and rule APIs" $ do
        in LBS.unpack (encode req) `shouldContain` "false"
 
   -- =========================================================== --
-  -- Live round-trip: gated on OpenSearch backends only.          --
-  -- SKIPPED with pendingWith because the CI docker-compose runs  --
-  -- Elasticsearch clusters only; the Security Analytics plugin   --
-  -- is OpenSearch-specific and not available in CI.              --
+  -- Live round-trip: gated per-OS with os{n}OnlyIT (the          --
+  -- 'Test.NeuralClearCacheSpec' pattern). Wire shapes            --
+  -- live-verified on OS 2.19.5 and 3.7.0 (bead bloodhound-z5j).  --
+  --                                                              --
+  -- The DELETE-detector response shape is version-dependent: OS    --
+  -- 2.x/3.x return only @{_id,_version}@. OS 1.3.x does not ship   --
+  -- the Security Analytics plugin, so the live round-trip cannot   --
+  -- run there. The detector input requires a pre-existing index,    --
+  -- so @windows@ is created in setup.                              --
   -- =========================================================== --
-  describe "live round-trip" $
-    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "createSADetector -> getSADetector -> updateSADetector -> searchSADetectors -> deleteSADetector round-trips against a live OS cluster" $
-        pendingWith $
-          "The CI docker-compose runs Elasticsearch clusters only; the \
-          \Security Analytics plugin is OpenSearch-specific and is not \
-          \available in CI. Re-enable once a live OpenSearch cluster with \
-          \the security-analytics plugin is wired into the test fixtures \
-          \(same deferral pattern as Test.AlertingSpec / Test.KnnWarmupSpec \
-          \/ Test.IsmSpec)."
+  describe "deleteSADetector live round-trip (version-dependent shape)" $ do
+    os1It <- runIO os1OnlyIT
+    os2It <- runIO os2OnlyIT
+    os3It <- runIO os3OnlyIT
+
+    let ensureWindowsIndex =
+          tryEsError
+            ( void $
+                performBHRequest $
+                  createIndex
+                    (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
+                    [qqIndexName|windows|]
+            )
+
+    os1It "OS1: Security Analytics plugin is not installed on OS 1.3.x" $
+      pendingWith $
+        "OS 1.3.x does not ship the opensearch-security-analytics plugin. \
+        \The /_plugins/_security_analytics/detectors endpoint is only \
+        \available on OS 2.x and 3.x."
+
+    os2It "OS2: create -> delete returns the minimal {_id,_version} body" $
+      withTestEnv $ do
+        _ <- ensureWindowsIndex
+        resp <- OS2.Client.createSADetector os2SampleDetector
+        let did = OS2A.DetectorId (OS2A.saDetectorResponseId resp)
+        del <- OS2.Client.deleteSADetector did
+        liftIO $ do
+          OS2A.deleteSADetectorResponseId del `shouldBe` OS2A.saDetectorResponseId resp
+          OS2A.deleteSADetectorResponseVersion del `shouldSatisfy` (>= 1)
+          OS2A.deleteSADetectorResponseIndex del `shouldBe` Nothing
+          OS2A.deleteSADetectorResponseShards del `shouldBe` Nothing
+          OS2A.deleteSADetectorResponseResult del `shouldBe` Nothing
+
+    os3It "OS3: create -> delete returns the minimal {_id,_version} body" $
+      withTestEnv $ do
+        _ <- ensureWindowsIndex
+        resp <- OS3.Client.createSADetector os3SampleDetector
+        let did = OS3A.DetectorId (OS3A.saDetectorResponseId resp)
+        del <- OS3.Client.deleteSADetector did
+        liftIO $ do
+          OS3A.deleteSADetectorResponseId del `shouldBe` OS3A.saDetectorResponseId resp
+          OS3A.deleteSADetectorResponseVersion del `shouldSatisfy` (>= 1)
+          OS3A.deleteSADetectorResponseIndex del `shouldBe` Nothing
+          OS3A.deleteSADetectorResponseShards del `shouldBe` Nothing
+          OS3A.deleteSADetectorResponseResult del `shouldBe` Nothing
 
 -- ---------------------------------------------------------------- --
 -- Sample fixtures (structurally identical across OS1/OS2/OS3;      --

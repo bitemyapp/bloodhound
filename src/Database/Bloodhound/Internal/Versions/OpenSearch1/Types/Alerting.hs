@@ -633,45 +633,54 @@ instance ToJSON AlertingShards where
 
 -- | Response shape for @DELETE /_plugins/_alerting/monitors/{id}@.
 --
--- Deviates from the bead's @m 'Acknowledged'@ acceptance: the
--- OpenSearch alerting delete endpoint returns the standard
--- Elasticsearch delete-document response — bare, no monitor echo, no
--- @acknowledged@ key, with a @_shards@ report. Typing it as
--- 'Acknowledged' would raise 'EsProtocolException' at runtime because
--- the body lacks the @acknowledged@ key. Modelled here verbatim. (Same
--- deviation pattern as bloodhound-04f.3.13 rethrottle, where the bead's
--- stated @Acknowledged@ return was wrong and a typed response was
--- shipped instead — see the Haddock on @rethrottleReindex@.)
+-- Deviates from the bead's @m 'Acknowledged'@ acceptance: the body
+-- never carries an @acknowledged@ key, so an 'Acknowledged' decoder
+-- would raise 'EsProtocolException' at runtime (same deviation pattern
+-- as bloodhound-04f.3.13 rethrottle).
+--
+-- The exact shape is version-dependent (live-verified in bead
+-- bloodhound-z5j on OS 1.3.19, 2.19.5 and 3.7.0):
+--
+-- * OS 1.3.x returns the full bare Elasticsearch delete-document
+--   response — @_index@, @_type@, @_id@, @_version@, @result@,
+--   @forced_refresh@, @_shards@, @_seq_no@, @_primary_term@.
+-- * OS 2.x and 3.x return a minimal @_id@ + @_version@ envelope; the
+--   indexing-metadata fields (@_index@, @result@, @_shards@,
+--   @_seq_no@, ...) are omitted entirely.
+--
+-- Only @_id@ and @_version@ are present on every version, so they are
+-- the sole required fields; the rest are 'Maybe' and decode as
+-- 'Nothing' on OS 2.x\/3.x.
 data DeleteMonitorResponse = DeleteMonitorResponse
-  { deleteMonitorResponseIndex :: Text,
-    deleteMonitorResponseId :: Text,
+  { deleteMonitorResponseId :: Text,
     deleteMonitorResponseVersion :: Int64,
-    deleteMonitorResponseResult :: Text,
-    deleteMonitorResponseForcedRefresh :: Bool,
-    deleteMonitorResponseShards :: AlertingShards,
-    deleteMonitorResponseSeqNo :: Int64,
-    deleteMonitorResponsePrimaryTerm :: Int64
+    deleteMonitorResponseIndex :: Maybe Text,
+    deleteMonitorResponseResult :: Maybe Text,
+    deleteMonitorResponseForcedRefresh :: Maybe Bool,
+    deleteMonitorResponseShards :: Maybe AlertingShards,
+    deleteMonitorResponseSeqNo :: Maybe Int64,
+    deleteMonitorResponsePrimaryTerm :: Maybe Int64
   }
   deriving stock (Eq, Show)
 
 instance FromJSON DeleteMonitorResponse where
   parseJSON = withObject "DeleteMonitorResponse" $ \o ->
     DeleteMonitorResponse
-      <$> o .: "_index"
-      <*> o .: "_id"
+      <$> o .: "_id"
       <*> o .: "_version"
-      <*> o .: "result"
-      <*> o .:? "forced_refresh" .!= False
-      <*> o .: "_shards"
-      <*> o .: "_seq_no"
-      <*> o .: "_primary_term"
+      <*> o .:? "_index"
+      <*> o .:? "result"
+      <*> o .:? "forced_refresh"
+      <*> o .:? "_shards"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
 
 instance ToJSON DeleteMonitorResponse where
   toJSON DeleteMonitorResponse {..} =
-    object
-      [ "_index" .= deleteMonitorResponseIndex,
-        "_id" .= deleteMonitorResponseId,
+    omitNulls
+      [ "_id" .= deleteMonitorResponseId,
         "_version" .= deleteMonitorResponseVersion,
+        "_index" .= deleteMonitorResponseIndex,
         "result" .= deleteMonitorResponseResult,
         "forced_refresh" .= deleteMonitorResponseForcedRefresh,
         "_shards" .= deleteMonitorResponseShards,

@@ -1081,46 +1081,54 @@ saDetectorsSearchResponseDetectors = map saDetectorHitSource . saDetectorsSearch
 -- | Response body for
 -- @DELETE /_plugins/_security_analytics/detectors/{detector_id}@. The
 -- Security Analytics plugin delegates the delete to the standard
--- OpenSearch delete-document operation, so the response is the bare
--- Elasticsearch delete-document body
--- (@{_index,_id,_version,result,forced_refresh,_shards,_seq_no,_primary_term}@)
--- with NO @acknowledged@ key. Modelled here verbatim — an
--- 'Acknowledged' decoder would raise 'EsProtocolException' at runtime
--- (same deviation pattern as the Alerting 'DeleteMonitorResponse' and
--- 'DeleteDestinationResponse', whose Haddock spells out the rationale,
--- and bloodhound-04f.3.13 rethrottle). Wire-identical to those types;
--- modelled distinctly under an @SA@-prefixed name so a
--- plugin-specific response shape belongs to its own type.
+-- OpenSearch delete-document operation, so the body never carries an
+-- @acknowledged@ key — an 'Acknowledged' decoder would raise
+-- 'EsProtocolException' at runtime (same deviation pattern as the
+-- Alerting 'DeleteMonitorResponse' and bloodhound-04f.3.13 rethrottle).
+--
+-- The exact shape is version-dependent (live-verified in bead
+-- bloodhound-z5j):
+--
+-- * OS 2.x and 3.x return a minimal @_id@ + @_version@ envelope; the
+--   indexing-metadata fields (@_index@, @result@, @_shards@,
+--   @_seq_no@, ...) are omitted entirely.
+-- * OS 1.3.x does not ship the Security Analytics plugin at all, so
+--   the endpoint is unreachable there.
+--
+-- Only @_id@ and @_version@ are present, so they are the sole required
+-- fields; the rest are 'Maybe'. Modelled distinctly under an
+-- @SA@-prefixed name so a plugin-specific response shape belongs to its
+-- own type.
 data DeleteSADetectorResponse = DeleteSADetectorResponse
-  { deleteSADetectorResponseIndex :: Text,
-    deleteSADetectorResponseId :: Text,
+  { deleteSADetectorResponseId :: Text,
     deleteSADetectorResponseVersion :: Int64,
-    deleteSADetectorResponseResult :: Text,
-    deleteSADetectorResponseForcedRefresh :: Bool,
-    deleteSADetectorResponseShards :: SADetectorsShards,
-    deleteSADetectorResponseSeqNo :: Int64,
-    deleteSADetectorResponsePrimaryTerm :: Int64
+    deleteSADetectorResponseIndex :: Maybe Text,
+    deleteSADetectorResponseResult :: Maybe Text,
+    deleteSADetectorResponseForcedRefresh :: Maybe Bool,
+    deleteSADetectorResponseShards :: Maybe SADetectorsShards,
+    deleteSADetectorResponseSeqNo :: Maybe Int64,
+    deleteSADetectorResponsePrimaryTerm :: Maybe Int64
   }
   deriving stock (Eq, Show)
 
 instance FromJSON DeleteSADetectorResponse where
   parseJSON = withObject "DeleteSADetectorResponse" $ \o ->
     DeleteSADetectorResponse
-      <$> o .: "_index"
-      <*> o .: "_id"
+      <$> o .: "_id"
       <*> o .: "_version"
-      <*> o .: "result"
-      <*> o .:? "forced_refresh" .!= False
-      <*> o .: "_shards"
-      <*> o .: "_seq_no"
-      <*> o .: "_primary_term"
+      <*> o .:? "_index"
+      <*> o .:? "result"
+      <*> o .:? "forced_refresh"
+      <*> o .:? "_shards"
+      <*> o .:? "_seq_no"
+      <*> o .:? "_primary_term"
 
 instance ToJSON DeleteSADetectorResponse where
   toJSON DeleteSADetectorResponse {..} =
-    object
-      [ "_index" .= deleteSADetectorResponseIndex,
-        "_id" .= deleteSADetectorResponseId,
+    omitNulls
+      [ "_id" .= deleteSADetectorResponseId,
         "_version" .= deleteSADetectorResponseVersion,
+        "_index" .= deleteSADetectorResponseIndex,
         "result" .= deleteSADetectorResponseResult,
         "forced_refresh" .= deleteSADetectorResponseForcedRefresh,
         "_shards" .= deleteSADetectorResponseShards,

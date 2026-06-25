@@ -6,12 +6,14 @@ module Test.AlertingSpec (spec) where
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.List (isInfixOf, sortOn)
-import Data.Maybe (fromJust)
-import Database.Bloodhound.Client.Cluster (BackendType (..))
+import Data.Maybe (fromJust, isJust)
+import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch1.Types as OS1A
+import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
 import Numeric.Natural (Natural)
@@ -216,19 +218,35 @@ spec = describe "Alerting monitor CRUD API" $ do
           LBS.pack
             "{\"_index\":\".opensearch-scheduled-jobs\",\"_id\":\"vd5k2GsBlQ5JUWWFxhsP\",\"_version\":2,\"result\":\"deleted\",\"forced_refresh\":false,\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0},\"_seq_no\":1,\"_primary_term\":1}"
 
-    it "decodes the bare delete-document fixture" $ do
+    it "decodes the full bare delete-document fixture (OS 1.3.x shape)" $ do
       let Just decoded = decode fixture :: Maybe OS3A.DeleteMonitorResponse
-      OS3A.deleteMonitorResponseIndex decoded `shouldBe` ".opensearch-scheduled-jobs"
+      OS3A.deleteMonitorResponseIndex decoded `shouldBe` Just ".opensearch-scheduled-jobs"
       OS3A.deleteMonitorResponseId decoded `shouldBe` "vd5k2GsBlQ5JUWWFxhsP"
       OS3A.deleteMonitorResponseVersion decoded `shouldBe` 2
-      OS3A.deleteMonitorResponseResult decoded `shouldBe` "deleted"
-      OS3A.deleteMonitorResponseForcedRefresh decoded `shouldBe` False
-      let sh = OS3A.deleteMonitorResponseShards decoded
+      OS3A.deleteMonitorResponseResult decoded `shouldBe` Just "deleted"
+      OS3A.deleteMonitorResponseForcedRefresh decoded `shouldBe` Just False
+      let Just sh = OS3A.deleteMonitorResponseShards decoded
       OS3A.alertingShardsTotal sh `shouldBe` 2
       OS3A.alertingShardsSuccessful sh `shouldBe` 1
       OS3A.alertingShardsFailed sh `shouldBe` 0
-      OS3A.deleteMonitorResponseSeqNo decoded `shouldBe` 1
-      OS3A.deleteMonitorResponsePrimaryTerm decoded `shouldBe` 1
+      OS3A.deleteMonitorResponseSeqNo decoded `shouldBe` Just 1
+      OS3A.deleteMonitorResponsePrimaryTerm decoded `shouldBe` Just 1
+
+    it "decodes the minimal {_id,_version} fixture (OS 2.x/3.x shape, live-verified bead bloodhound-z5j)" $ do
+      let minimal = LBS.pack "{\"_id\":\"abc123\",\"_version\":2}"
+          Just decoded = decode minimal :: Maybe OS3A.DeleteMonitorResponse
+      OS3A.deleteMonitorResponseId decoded `shouldBe` "abc123"
+      OS3A.deleteMonitorResponseVersion decoded `shouldBe` 2
+      OS3A.deleteMonitorResponseIndex decoded `shouldBe` Nothing
+      OS3A.deleteMonitorResponseResult decoded `shouldBe` Nothing
+      OS3A.deleteMonitorResponseForcedRefresh decoded `shouldBe` Nothing
+      OS3A.deleteMonitorResponseShards decoded `shouldBe` Nothing
+      OS3A.deleteMonitorResponseSeqNo decoded `shouldBe` Nothing
+      OS3A.deleteMonitorResponsePrimaryTerm decoded `shouldBe` Nothing
+
+    it "rejects a payload missing _id (the sole universally-required field)" $ do
+      let decoded = decode "{\"_version\":2}" :: Maybe OS3A.DeleteMonitorResponse
+      decoded `shouldBe` Nothing
 
   describe "Schedule decoding" $ do
     it "decodes a period schedule" $ do
@@ -1604,22 +1622,58 @@ spec = describe "Alerting monitor CRUD API" $ do
       lookup "sortOrder" params `shouldBe` Just (Just "desc")
 
   -- =========================================================== --
-  -- Live round-trip: gated on OpenSearch backends only.          --
-  -- SKIPPED with pendingWith because the CI docker-compose runs  --
-  -- Elasticsearch clusters only; the Alerting plugin is          --
-  -- OpenSearch-specific and not available in CI. Re-enable once  --
-  -- a live OS cluster is wired in (same precedent as             --
-  -- Test.KnnWarmupSpec / Test.IsmSpec live blocks).              --
+  -- Live round-trip: gated per-OS with os{n}OnlyIT (the          --
+  -- 'Test.NeuralClearCacheSpec' pattern). Wire shapes            --
+  -- live-verified on OS 1.3.19, 2.19.5 and 3.7.0 (bead           --
+  -- bloodhound-z5j).                                            --
+  --                                                              --
+  -- The DELETE-monitor response shape is version-dependent: OS    --
+  -- 1.3.x returns the full bare ES delete-document body (with     --
+  -- @_index@, @_shards@, @_seq_no@, ...); OS 2.x/3.x return only  --
+  -- @{_id,_version}@. The per-OS assertions pin that contract so  --
+  -- a regression to the old over-strict decoder (which failed on  --
+  -- OS 2.x/3.x) is caught immediately.                           --
   -- =========================================================== --
-  describe "live round-trip" $
-    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "createMonitor -> getMonitor -> deleteMonitor round-trips against a live OS cluster" $
-        pendingWith $
-          "The CI docker-compose runs Elasticsearch clusters only; the \
-          \Alerting plugin is OpenSearch-specific and is not available in \
-          \CI. Re-enable once a live OpenSearch cluster with the alerting \
-          \plugin is wired into the test fixtures (same deferral pattern \
-          \as Test.KnnWarmupSpec / Test.IsmSpec)."
+  describe "deleteMonitor live round-trip (version-dependent shape)" $ do
+    os1It <- runIO os1OnlyIT
+    os2It <- runIO os2OnlyIT
+    os3It <- runIO os3OnlyIT
+
+    os1It "OS1: create -> delete returns the full ES delete-document body" $
+      withTestEnv $ do
+        resp <- OS1.Client.createMonitor os1SampleMonitor
+        let mid = OS1A.MonitorId (OS1A.monitorResponseId resp)
+        del <- OS1.Client.deleteMonitor mid
+        liftIO $ do
+          OS1A.deleteMonitorResponseId del `shouldBe` OS1A.monitorResponseId resp
+          OS1A.deleteMonitorResponseVersion del `shouldSatisfy` (>= 1)
+          OS1A.deleteMonitorResponseIndex del `shouldSatisfy` isJust
+          OS1A.deleteMonitorResponseShards del `shouldSatisfy` isJust
+          OS1A.deleteMonitorResponseResult del `shouldBe` Just "deleted"
+
+    os2It "OS2: create -> delete returns the minimal {_id,_version} body" $
+      withTestEnv $ do
+        resp <- OS2.Client.createMonitor os2SampleMonitor
+        let mid = OS2A.MonitorId (OS2A.monitorResponseId resp)
+        del <- OS2.Client.deleteMonitor mid
+        liftIO $ do
+          OS2A.deleteMonitorResponseId del `shouldBe` OS2A.monitorResponseId resp
+          OS2A.deleteMonitorResponseVersion del `shouldSatisfy` (>= 1)
+          OS2A.deleteMonitorResponseIndex del `shouldBe` Nothing
+          OS2A.deleteMonitorResponseShards del `shouldBe` Nothing
+          OS2A.deleteMonitorResponseResult del `shouldBe` Nothing
+
+    os3It "OS3: create -> delete returns the minimal {_id,_version} body" $
+      withTestEnv $ do
+        resp <- OS3.Client.createMonitor os3SampleMonitor
+        let mid = OS3A.MonitorId (OS3A.monitorResponseId resp)
+        del <- OS3.Client.deleteMonitor mid
+        liftIO $ do
+          OS3A.deleteMonitorResponseId del `shouldBe` OS3A.monitorResponseId resp
+          OS3A.deleteMonitorResponseVersion del `shouldSatisfy` (>= 1)
+          OS3A.deleteMonitorResponseIndex del `shouldBe` Nothing
+          OS3A.deleteMonitorResponseShards del `shouldBe` Nothing
+          OS3A.deleteMonitorResponseResult del `shouldBe` Nothing
 
 -- ---------------------------------------------------------------- --
 -- Sample fixtures (structurally identical across OS1/OS2/OS3;      --
