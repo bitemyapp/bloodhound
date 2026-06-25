@@ -6,10 +6,13 @@ import Data.Aeson
   ( Value (..),
     decode,
     encode,
+    object,
     toJSON,
+    (.=),
   )
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Types (Object)
 import Data.HashMap.Strict (singleton)
 import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -17,7 +20,7 @@ import Data.Text (Text)
 import Database.Bloodhound.Common.Requests (mkSearch)
 import Database.Bloodhound.Common.Types
 import Optics ((&), (?~), (^.))
-import Test.Hspec (Spec, describe, it, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
 
 -- | Lookup helper: pull a single key's value from a rendered Search body.
 -- Fails loudly (returns @Nothing@) if the rendered JSON isn't an object or
@@ -538,15 +541,30 @@ specRetriever :: Spec
 specRetriever = do
   describe "StandardRetriever JSON instances" $ do
     it "round-trips an empty config (query=Nothing renders as omitNulls elision)" $ do
-      let sr = StandardRetriever {srQuery = Nothing}
+      let sr = mkStandardRetriever Nothing
       decode (encode sr) `shouldBe` Just sr
 
     it "round-trips a populated config" $ do
-      let sr = StandardRetriever {srQuery = Just (MatchAllQuery Nothing)}
+      let sr = mkStandardRetriever (Just (MatchAllQuery Nothing))
+      decode (encode sr) `shouldBe` Just sr
+
+    it "round-trips a fully-populated config (RetrieverBase + sort/collapse/search_after/terminate_after)" $ do
+      let sr =
+            (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+              { srBase =
+                  emptyRetrieverBase
+                    { rbMinScore = Just 0.5,
+                      rbName = Just "my-standard"
+                    },
+                srSearchAfter = Just [Number 1, String "abc"],
+                srTerminateAfter = Just 100,
+                srCollapse = Just (RetrieverCollapse (object ["field" .= String "user"])),
+                srSort = Just (toJSON ([DefaultSortSpec (mkSort (FieldName "ts") Descending)] :: Sort))
+              }
       decode (encode sr) `shouldBe` Just sr
 
     it "uses the query wire key and does not emit fields" $ do
-      let sr = StandardRetriever {srQuery = Just (MatchAllQuery Nothing)}
+      let sr = mkStandardRetriever (Just (MatchAllQuery Nothing))
       lookupKey "query" (toJSON sr) `shouldBe` Just (toJSON (MatchAllQuery Nothing :: Query))
       -- The ES _types.StandardRetriever has no "fields" property (it lives
       -- only on RRFRetriever); pin that it is never emitted.
@@ -557,33 +575,86 @@ specRetriever = do
       --   { "standard": { "query": { "match_all": {} } } }
       -- (Retriever wrapper tested under "Retriever sum-type wire shape")
       (decode "{\"query\":{\"match_all\":{}}}" :: Maybe StandardRetriever)
-        `shouldBe` Just (StandardRetriever (Just (MatchAllQuery Nothing)))
+        `shouldBe` Just (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+
+  describe "KnnRetriever JSON instances" $ do
+    it "round-trips a minimal config (field only)" $ do
+      let k = mkKnnRetriever (FieldName "embedding")
+      decode (encode k) `shouldBe` Just k
+
+    it "round-trips a fully-populated config" $ do
+      let k =
+            (mkKnnRetriever (FieldName "embedding"))
+              { knnrQueryVector = Just [0.1, 0.2, 0.3],
+                knnrK = Just 5,
+                knnrNumCandidates = Just 50,
+                knnrSimilarity = Just 0.9,
+                knnrVisitPercentage = Just 0.2,
+                knnrRescoreVector = Just (RescoreVector 3.0)
+              }
+      decode (encode k) `shouldBe` Just k
+
+    it "uses the field/query_vector/k/num_candidates wire keys" $ do
+      let k = (mkKnnRetriever (FieldName "v")) {knnrQueryVector = Just [0.1], knnrK = Just 5, knnrNumCandidates = Just 10}
+          rendered = toJSON k
+      lookupKey "field" rendered `shouldBe` Just (String "v")
+      lookupKey "query_vector" rendered `shouldBe` Just (toJSON [0.1 :: Double])
+      lookupKey "k" rendered `shouldBe` Just (Number 5)
+      lookupKey "num_candidates" rendered `shouldBe` Just (Number 10)
+      -- boost and inner_hits are NOT valid on the knn retriever.
+      hasKey "boost" rendered `shouldBe` False
+      hasKey "inner_hits" rendered `shouldBe` False
+
+    it "DECODER FIXTURE: knn retriever body from ES docs" $ do
+      (decode "{\"field\":\"v\",\"query_vector\":[0.1,0.2],\"k\":10,\"num_candidates\":100}" :: Maybe KnnRetriever)
+        `shouldBe` Just
+          ( (mkKnnRetriever (FieldName "v"))
+              { knnrQueryVector = Just [0.1, 0.2],
+                knnrK = Just 10,
+                knnrNumCandidates = Just 100
+              }
+          )
 
   describe "TextSimilarityRetriever JSON instances" $ do
     it "round-trips a minimal config (inference_id omitted)" $ do
       let ts =
-            TextSimilarityRetriever
-              { tsRetriever = RetrieverStandard (StandardRetriever Nothing),
-                tsField = FieldName "semantic_text",
-                tsInferenceText = "what is bloodhound?",
-                tsInferenceId = Nothing,
-                tsRankWindowSize = Nothing
-              }
+            mkTextSimilarityRetriever
+              (RetrieverStandard (mkStandardRetriever Nothing))
+              (FieldName "semantic_text")
+              "what is bloodhound?"
       decode (encode ts) `shouldBe` Just ts
 
-    it "round-trips a fully-populated config" $ do
+    it "round-trips a fully-populated config (incl. chunk_rescorer)" $ do
       let ts =
-            TextSimilarityRetriever
-              { tsRetriever = RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing))),
-                tsField = FieldName "semantic_text",
-                tsInferenceText = "what is bloodhound?",
-                tsInferenceId = Just ".rerank_v1",
-                tsRankWindowSize = Just 100
+            ( mkTextSimilarityRetriever
+                (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
+                (FieldName "semantic_text")
+                "what is bloodhound?"
+            )
+              { tsInferenceId = Just ".rerank_v1",
+                tsRankWindowSize = Just 100,
+                tsChunkRescorer =
+                  Just
+                    ( ChunkRescorer
+                        { crSize = Just 2,
+                          crChunkingSettings =
+                            Just
+                              ( ChunkRescorerChunkingSettings
+                                  { crcsMaxChunkSize = 250,
+                                    crcsOverlap = Just 50,
+                                    crcsSentenceOverlap = Nothing,
+                                    crcsSeparatorGroup = Nothing,
+                                    crcsSeparators = Nothing,
+                                    crcsStrategy = Just ChunkingStrategySentence
+                                  }
+                              )
+                        }
+                    )
               }
       decode (encode ts) `shouldBe` Just ts
 
     it "uses the retriever/field/inference_text/inference_id/rank_window_size wire keys" $ do
-      let ts = TextSimilarityRetriever (RetrieverStandard (StandardRetriever Nothing)) (FieldName "f") "query text" (Just "mid") (Just 50)
+      let ts = (mkTextSimilarityRetriever (RetrieverStandard (mkStandardRetriever Nothing)) (FieldName "f") "query text") {tsInferenceId = Just "mid", tsRankWindowSize = Just 50}
           rendered = toJSON ts
       hasKey "retriever" rendered `shouldBe` True
       lookupKey "field" rendered `shouldBe` Just (String "f")
@@ -592,23 +663,18 @@ specRetriever = do
       lookupKey "rank_window_size" rendered `shouldBe` Just (Number 50)
 
     it "DECODER FIXTURE: text_similarity_reranker body from ES docs" $ do
-      -- Matches the shape in the ES text_similarity_reranker docs.
-      -- inference_text is Required; inference_id is optional.
       ( decode
           "{\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"field\":\"semantic_text\",\"inference_text\":\"what is bloodhound?\"}" ::
           Maybe TextSimilarityRetriever
         )
         `shouldBe` Just
-          ( TextSimilarityRetriever
-              (RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing))))
+          ( mkTextSimilarityRetriever
+              (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
               (FieldName "semantic_text")
               "what is bloodhound?"
-              Nothing
-              Nothing
           )
 
     it "rejects a body missing the required inference_text field" $ do
-      -- inference_text is Required per the ES spec.
       ( decode
           "{\"retriever\":{\"standard\":{}},\"field\":\"f\",\"inference_id\":\".rerank\"}" ::
           Maybe TextSimilarityRetriever
@@ -616,51 +682,148 @@ specRetriever = do
         `shouldBe` Nothing
 
   describe "RrfRetriever JSON instances" $ do
-    it "round-trips a minimal config" $ do
-      let rrf =
-            RrfRetriever
-              { rrfRetrievers = RetrieverStandard (StandardRetriever Nothing) :| [],
-                rrfRankWindowSize = Nothing,
-                rrfRankConstant = Nothing
-              }
+    it "round-trips a minimal config with bare entries" $ do
+      let rrf = mkRrfRetriever (RrfRetrieverEntryBare (RetrieverStandard (mkStandardRetriever Nothing)) :| [])
       decode (encode rrf) `shouldBe` Just rrf
 
-    it "round-trips a fully-populated config" $ do
-      let rrf =
-            RrfRetriever
-              { rrfRetrievers =
-                  RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-                    :| [RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] (Just 5))],
-                rrfRankWindowSize = Just 100,
-                rrfRankConstant = Just 60
+    it "round-trips a fully-populated config (weighted + bare entries, query/fields)" $ do
+      let std = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          knn = RetrieverKnn ((mkKnnRetriever (FieldName "embedding")) {knnrQueryVector = Just [0.1, 0.2, 0.3], knnrK = Just 5})
+          rrf =
+            ( mkRrfRetriever
+                ( RrfRetrieverEntryWeighted std (Just 0.6)
+                    :| [ RrfRetrieverEntryBare knn
+                       ]
+                )
+            )
+              { rrfRankWindowSize = Just 100,
+                rrfRankConstant = Just 60,
+                rrfQuery = Just "elastic",
+                rrfFields = Just [FieldName "title"]
               }
       decode (encode rrf) `shouldBe` Just rrf
 
     it "uses the retrievers / rank_window_size / rank_constant wire keys (no window_size)" $ do
-      let rrf =
-            RrfRetriever
-              { rrfRetrievers = RetrieverStandard (StandardRetriever Nothing) :| [],
-                rrfRankWindowSize = Just 20,
-                rrfRankConstant = Just 60
-              }
+      let rrf = (mkRrfRetriever (RrfRetrieverEntryBare (RetrieverStandard (mkStandardRetriever Nothing)) :| [])) {rrfRankWindowSize = Just 20, rrfRankConstant = Just 60}
           rendered = toJSON rrf
       hasKey "retrievers" rendered `shouldBe` True
       lookupKey "rank_window_size" rendered `shouldBe` Just (Number 20)
       lookupKey "rank_constant" rendered `shouldBe` Just (Number 60)
-      -- window_size is NOT a valid RRF retriever field (it lives on the
-      -- top-level search body, not on the retriever).
       hasKey "window_size" rendered `shouldBe` False
 
     it "rejects an empty retrievers array (NonEmpty instance)" $ do
       (decode "{\"retrievers\":[]}" :: Maybe RrfRetriever) `shouldBe` Nothing
 
+    it "RRFRetrieverEntry: bare entry decodes from a bare retriever object" $ do
+      (decode "{\"standard\":{\"query\":{\"match_all\":{}}}}" :: Maybe RrfRetrieverEntry)
+        `shouldBe` Just (RrfRetrieverEntryBare (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))))
+
+    it "RRFRetrieverEntry: weighted entry decodes from {retriever, weight}" $ do
+      (decode "{\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"weight\":2.0}" :: Maybe RrfRetrieverEntry)
+        `shouldBe` Just (RrfRetrieverEntryWeighted (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))) (Just 2.0))
+
+  describe "RuleRetriever JSON instances" $ do
+    it "round-trips a populated config" $ do
+      let child = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          rule = mkRuleRetriever ("my-ruleset" :| []) (KM.fromList [(K.fromText "query", String "elastic")]) child
+      decode (encode rule) `shouldBe` Just rule
+
+    it "DECODER FIXTURE: decodes a single-string ruleset_ids into a NonEmpty" $ do
+      let body = "{\"ruleset_ids\":\"rs1\",\"match_criteria\":{},\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}}}"
+          expected =
+            mkRuleRetriever
+              ("rs1" :| [])
+              mempty
+              (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
+      (decode body :: Maybe RuleRetriever) `shouldBe` Just expected
+
+    it "DECODER FIXTURE: decodes an array ruleset_ids" $ do
+      let body = "{\"ruleset_ids\":[\"rs1\",\"rs2\"],\"match_criteria\":{\"k\":\"v\"},\"retriever\":{\"standard\":{}},\"rank_window_size\":50}"
+          expected =
+            ( mkRuleRetriever
+                ("rs1" :| ["rs2"])
+                (KM.fromList [(K.fromText "k", String "v")])
+                (RetrieverStandard (mkStandardRetriever Nothing))
+            )
+              { ruleRankWindowSize = Just 50
+              }
+      (decode body :: Maybe RuleRetriever) `shouldBe` Just expected
+
+  describe "RescorerRetriever JSON instances" $ do
+    it "round-trips a config with a single rescore clause" $ do
+      let child = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          rr = mkRescorerRetriever child (RetrieverRescore (object ["window_size" .= Number 10]) :| [])
+      decode (encode rr) `shouldBe` Just rr
+
+    it "DECODER FIXTURE: decodes a single-object rescore into a NonEmpty" $ do
+      let body = "{\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"rescore\":{\"window_size\":10}}"
+          expected =
+            mkRescorerRetriever
+              (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
+              (RetrieverRescore (object ["window_size" .= Number 10]) :| [])
+      (decode body :: Maybe RescorerRetriever) `shouldBe` Just expected
+
+    it "DECODER FIXTURE: decodes an array rescore" $ do
+      let body = "{\"retriever\":{\"standard\":{}},\"rescore\":[{\"window_size\":5},{\"window_size\":10}]}"
+      (decode body :: Maybe RescorerRetriever) `shouldNotBe` Nothing
+
+  describe "LinearRetriever JSON instances" $ do
+    it "round-trips a populated config" $ do
+      let child = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          entry = LinearRetrieverEntry child 0.7 MinMaxNormalizer
+          lin = (mkLinearRetriever [entry]) {linearRankWindowSize = Just 100, linearNormalizer = Just L2NormNormalizer}
+      decode (encode lin) `shouldBe` Just lin
+
+    it "uses the retrievers/weight/normalizer wire keys per entry" $ do
+      let child = RetrieverStandard (mkStandardRetriever Nothing)
+          rendered = toJSON (LinearRetrieverEntry child 0.5 NoNormalizer)
+      hasKey "retriever" rendered `shouldBe` True
+      lookupKey "weight" rendered `shouldBe` Just (Number 0.5)
+      lookupKey "normalizer" rendered `shouldBe` Just (String "none")
+
+    it "ScoreNormalizer round-trips every constructor" $ do
+      decode (encode NoNormalizer) `shouldBe` Just NoNormalizer
+      decode (encode MinMaxNormalizer) `shouldBe` Just MinMaxNormalizer
+      decode (encode L2NormNormalizer) `shouldBe` Just L2NormNormalizer
+
+  describe "PinnedRetriever JSON instances" $ do
+    it "round-trips a config with ids + docs" $ do
+      let Right idx = mkIndexName "my-index"
+          child = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          pin =
+            (mkPinnedRetriever child)
+              { pinnedIds = Just ["doc1", "doc2"],
+                pinnedDocs = Just [SpecifiedDocument (Just idx) (DocId "doc3")],
+                pinnedRankWindowSize = Just 50
+              }
+      decode (encode pin) `shouldBe` Just pin
+
+    it "SpecifiedDocument renders _id and _index wire keys" $ do
+      let Right idx = mkIndexName "my-index"
+          rendered = toJSON (SpecifiedDocument (Just idx) (DocId "doc1"))
+      lookupKey "_id" rendered `shouldBe` Just (String "doc1")
+      lookupKey "_index" rendered `shouldBe` Just (String "my-index")
+
+  describe "DiversifyRetriever JSON instances" $ do
+    it "round-trips a fully-populated MMR config" $ do
+      let child = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          div =
+            (mkDiversifyRetriever (FieldName "category") child)
+              { diversifySize = Just 10,
+                diversifyRankWindowSize = Just 100,
+                diversifyQueryVector = Just [0.1, 0.2],
+                diversifyLambda = Just 0.5
+              }
+      decode (encode div) `shouldBe` Just div
+
+    it "DiversifyType renders and parses mmr" $ do
+      toJSON DiversifyMMR `shouldBe` String "mmr"
+      decode "\"mmr\"" `shouldBe` Just DiversifyMMR
+      (decode "\"unknown\"" :: Maybe DiversifyType) `shouldBe` Nothing
+
   describe "Retriever sum-type wire shape" $ do
     it "ENCODER FIXTURE: standard retriever renders as the ES-doc shape" $ do
-      -- Compare via decode . encode rather than byte-for-byte, since
-      -- aeson's HashMap doesn't preserve insertion order across keys.
-      -- The fixture pins the SHAPE: single "standard" wrapper, with
-      -- "query" containing the inner MatchAllQuery.
-      decode (encode (RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))))
+      decode (encode (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))))
         `shouldBe` ( decode
                        "{\"standard\":{\"query\":{\"match_all\":{}}}}" ::
                        Maybe Value
@@ -669,18 +832,23 @@ specRetriever = do
     it "ENCODER FIXTURE: rrf retriever renders as the ES-doc shape" $ do
       let rrf =
             RetrieverRRF
-              ( RrfRetriever
-                  { rrfRetrievers =
-                      RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-                        :| [ RetrieverKnn
-                               ( mkKnnQuery (FieldName "my-vector") [0.1, 0.2] (Just 10)
-                               )
-                           ],
-                    rrfRankWindowSize = Just 50,
-                    rrfRankConstant = Just 60
-                  }
+              ( mkRrfRetriever
+                  ( RrfRetrieverEntryBare
+                      (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
+                      :| [ RrfRetrieverEntryBare
+                             ( RetrieverKnn
+                                 ( (mkKnnRetriever (FieldName "my-vector"))
+                                     { knnrQueryVector = Just [0.1, 0.2],
+                                       knnrK = Just 10
+                                     }
+                                 )
+                             )
+                         ]
+                  )
               )
-      -- Build the expected shape by hand to lock the wire structure.
+                { rrfRankWindowSize = Just 50,
+                  rrfRankConstant = Just 60
+                }
       decode (encode rrf)
         `shouldBe` ( decode
                        ( "{\"rrf\":"
@@ -697,7 +865,7 @@ specRetriever = do
 
     it "DECODER FIXTURE: standard retriever decodes from canonical ES JSON" $ do
       (decode "{\"standard\":{\"query\":{\"match_all\":{}}}}" :: Maybe Retriever)
-        `shouldBe` Just (RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing))))
+        `shouldBe` Just (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
 
     it "DECODER FIXTURE: text_similarity_reranker uses the post-8.14 key (not text_similarity)" $ do
       let body =
@@ -705,19 +873,43 @@ specRetriever = do
       (decode body :: Maybe Retriever)
         `shouldBe` Just
           ( RetrieverTextSimilarity
-              ( TextSimilarityRetriever
-                  (RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing))))
+              ( mkTextSimilarityRetriever
+                  (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
                   (FieldName "semantic_text")
                   "q"
-                  Nothing
-                  Nothing
               )
           )
 
+    it "DECODER FIXTURE: rule retriever decodes from canonical ES JSON" $ do
+      let body =
+            "{\"rule\":{\"ruleset_ids\":\"rs\",\"match_criteria\":{},\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}}}}"
+      (decode body :: Maybe Retriever)
+        `shouldBe` Just
+          ( RetrieverRule
+              ( mkRuleRetriever
+                  ("rs" :| [])
+                  mempty
+                  (RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing))))
+              )
+          )
+
+    it "DECODER FIXTURE: linear retriever decodes from canonical ES JSON" $ do
+      let body =
+            "{\"linear\":{\"retrievers\":[{\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"weight\":1.0,\"normalizer\":\"none\"}]}}"
+      (decode body :: Maybe Retriever)
+        `shouldNotBe` Nothing
+
+    it "DECODER FIXTURE: pinned retriever decodes from canonical ES JSON" $ do
+      let body =
+            "{\"pinned\":{\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"ids\":[\"a\",\"b\"]}}"
+      (decode body :: Maybe Retriever) `shouldNotBe` Nothing
+
+    it "DECODER FIXTURE: diversify retriever decodes from canonical ES JSON" $ do
+      let body =
+            "{\"diversify\":{\"type\":\"mmr\",\"field\":\"cat\",\"retriever\":{\"standard\":{\"query\":{\"match_all\":{}}}},\"lambda\":0.5}}"
+      (decode body :: Maybe Retriever) `shouldNotBe` Nothing
+
     it "REJECTS the pre-8.14 text_similarity key (renamed to text_similarity_reranker)" $ do
-      -- Pre-8.14 ES used "text_similarity" as the wire key. The modern
-      -- API (which this module targets) renamed it; the old key is no
-      -- longer accepted and decoding fails clearly.
       let body =
             "{\"text_similarity\":{\"retriever\":{\"standard\":{}},\"field\":\"f\",\"inference_text\":\"q\"}}"
       (decode body :: Maybe Retriever) `shouldBe` Nothing
@@ -725,6 +917,8 @@ specRetriever = do
     it "rejects the legacy text_expansion key (not a retriever type in modern ES)" $ do
       -- text_expansion is a Query DSL clause, not a retriever; it must
       -- be wrapped inside a standard retriever's `query` field instead.
+      -- Verified against the ES9 OpenAPI spec
+      -- (_types.RetrieverContainer does not list text_expansion).
       (decode "{\"text_expansion\":{\"query\":{}}}" :: Maybe Retriever) `shouldBe` Nothing
 
     it "rejects an unknown retriever tag" $ do
@@ -734,19 +928,35 @@ specRetriever = do
       (decode "{\"standard\":{},\"rrf\":{}}" :: Maybe Retriever) `shouldBe` Nothing
 
     it "round-trips every constructor through ToJSON/FromJSON" $ do
-      let standard = RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-          knn = RetrieverKnn (mkKnnQuery (FieldName "embedding") [0.1, 0.2, 0.3] (Just 5))
-          rrf = RetrieverRRF (RrfRetriever (standard :| [knn]) (Just 100) (Just 60))
-          ts = RetrieverTextSimilarity (TextSimilarityRetriever standard (FieldName "sem") "query text" (Just ".rerank") (Just 100))
+      let standard = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          knn = RetrieverKnn ((mkKnnRetriever (FieldName "embedding")) {knnrQueryVector = Just [0.1, 0.2, 0.3], knnrK = Just 5})
+          rrfInner = (mkRrfRetriever (RrfRetrieverEntryBare standard :| [RrfRetrieverEntryBare knn])) {rrfRankWindowSize = Just 100, rrfRankConstant = Just 60}
+          rrf = RetrieverRRF rrfInner
+          tsInner = (mkTextSimilarityRetriever standard (FieldName "sem") "query text") {tsInferenceId = Just ".rerank", tsRankWindowSize = Just 100}
+          ts = RetrieverTextSimilarity tsInner
+          rule = RetrieverRule (mkRuleRetriever ("rs" :| []) mempty standard)
+          rescorer = RetrieverRescorer (mkRescorerRetriever standard (RetrieverRescore (object ["window_size" .= Number 10]) :| []))
+          lin = RetrieverLinear (mkLinearRetriever [LinearRetrieverEntry standard 1.0 NoNormalizer])
+          pin = RetrieverPinned ((mkPinnedRetriever standard) {pinnedIds = Just ["a"]})
+          div = RetrieverDiversify ((mkDiversifyRetriever (FieldName "c") standard) {diversifyLambda = Just 0.5})
       decode (encode standard) `shouldBe` Just standard
       decode (encode knn) `shouldBe` Just knn
       decode (encode rrf) `shouldBe` Just rrf
       decode (encode ts) `shouldBe` Just ts
+      decode (encode rule) `shouldBe` Just rule
+      decode (encode rescorer) `shouldBe` Just rescorer
+      decode (encode lin) `shouldBe` Just lin
+      decode (encode pin) `shouldBe` Just pin
+      decode (encode div) `shouldBe` Just div
 
-    it "round-trips a 3-level nested tree (RRF -> text_similarity_reranker -> standard)" $ do
-      let leaf = RetrieverStandard (StandardRetriever (Just (MatchAllQuery Nothing)))
-          rerank = RetrieverTextSimilarity (TextSimilarityRetriever leaf (FieldName "sem") "query" Nothing (Just 50))
-          tree = RetrieverRRF (RrfRetriever (leaf :| [rerank]) (Just 100) (Just 42))
+    it "round-trips a 3-level nested tree (RRF(weighted) -> rule -> standard)" $ do
+      let leaf = RetrieverStandard (mkStandardRetriever (Just (MatchAllQuery Nothing)))
+          rule = RetrieverRule (mkRuleRetriever ("rs" :| []) mempty leaf)
+          tree =
+            RetrieverRRF
+              ( mkRrfRetriever
+                  (RrfRetrieverEntryWeighted leaf (Just 0.5) :| [RrfRetrieverEntryBare rule])
+              )
       decode (encode tree) `shouldBe` Just tree
 
   describe "Search body JSON: retriever field" $ do
@@ -756,7 +966,7 @@ specRetriever = do
       hasKey "retriever" (toJSON base) `shouldBe` False
 
     it "renders retriever when set" $ do
-      let s = base {retriever = Just (RetrieverStandard (StandardRetriever Nothing))}
+      let s = base {retriever = Just (RetrieverStandard (mkStandardRetriever Nothing))}
       hasKey "retriever" (toJSON s) `shouldBe` True
 
     it "mkSearch default shape is still byte-identical (retriever elided by omitNulls)" $ do
@@ -764,7 +974,7 @@ specRetriever = do
         `shouldBe` "{\"from\":0,\"size\":10,\"track_scores\":false}"
 
     it "retrieverLens round-trips" $ do
-      let r = RetrieverStandard (StandardRetriever Nothing)
+      let r = RetrieverStandard (mkStandardRetriever Nothing)
           s = mkSearch Nothing Nothing & retrieverLens ?~ r
       s ^. retrieverLens `shouldBe` Just r
 
