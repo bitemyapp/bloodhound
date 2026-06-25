@@ -179,7 +179,7 @@ import Prelude hiding (filter, head)
 --
 -- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
 -- optional URI parameters). See 'openPointInTimeWith' for the
--- parameterized variant (target, routing, preference, expand_wildcards,
+-- parameterized variant (routing, preference, expand_wildcards,
 -- allow_partial_pit_creation).
 --
 -- For more information see
@@ -194,10 +194,11 @@ openPointInTime indexName keepAlive =
 -- | 'openPointInTimeWith' is the parameterized variant of
 -- 'openPointInTime' on OpenSearch 3: it forwards the supplied
 -- 'PITOptions' as query-string parameters in addition to the mandatory
--- @keep_alive@. All five documented parameters are emitted (@routing@,
--- @preference@, @expand_wildcards@, @target@,
--- @allow_partial_pit_creation@); the last two are OpenSearch-only and
--- are silently dropped by the Elasticsearch request builders. Pass
+-- @keep_alive@. All four documented parameters are emitted (@routing@,
+-- @preference@, @expand_wildcards@, @allow_partial_pit_creation@); the
+-- last is OpenSearch-only and is silently dropped by the Elasticsearch
+-- request builders. The 'IndexName' is carried as a URL path segment
+-- (not a query parameter). Pass
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
 -- to reproduce the wire shape of 'openPointInTime'.
 --
