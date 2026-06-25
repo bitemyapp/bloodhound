@@ -354,8 +354,8 @@ deleteInferenceEndpoint taskType' inferenceId =
 -- inference endpoints. The path narrows the response server-side:
 --
 -- * @'Nothing'@  task type  → @GET \/_inference@ returns every endpoint.
--- * @'Just' tt@, no id      → @GET \/_inference\/{task_type}@ returns the
---   endpoints of that task type.
+-- * @'Just' tt@, no id      → @GET \/_inference\/{task_type}\/_all@ returns
+--   the endpoints of that task type.
 -- * @'Just' tt@, @'Just' iid@ → @GET \/_inference\/{task_type}\/{inference_id}@
 --   returns a single endpoint.
 --
@@ -381,7 +381,7 @@ getInferenceEndpoints mTaskType mInferenceId =
       (Just tt, Just iid) ->
         mkEndpoint ["_inference", taskTypeToText tt, unInferenceId iid]
       (Just tt, Nothing) ->
-        mkEndpoint ["_inference", taskTypeToText tt]
+        mkEndpoint ["_inference", taskTypeToText tt, "_all"]
       (Nothing, Just _) ->
         mkEndpoint ["_inference"]
       (Nothing, Nothing) ->

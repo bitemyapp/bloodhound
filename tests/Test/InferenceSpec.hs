@@ -679,7 +679,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
 
     it "narrows to a task type when only TaskType is given (ES8)" $ do
       let req = RequestsES8.getInferenceEndpoints (Just Types.TextEmbeddingTaskType) Nothing
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_inference", "text_embedding", "_all"]
       bhRequestBody req `shouldSatisfy` isNothing
 
     it "targets a specific endpoint when both are given (ES8)" $ do
@@ -694,7 +694,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
     it "encodes the snake_case task_type segment (ES8)" $ do
       let req = RequestsES8.getInferenceEndpoints (Just Types.ChatCompletionTaskType) Nothing
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_inference", "chat_completion"]
+        `shouldBe` ["_inference", "chat_completion", "_all"]
 
     it "falls back to list-all when only InferenceId is given (ES8)" $ do
       -- (Nothing, Just iid) is not a valid ES URL; the builder drops the
@@ -711,7 +711,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
         ( bhRequestEndpoint $
             RequestsES9.getInferenceEndpoints (Just Types.RerankTaskType) Nothing
         )
-        `shouldBe` ["_inference", "rerank"]
+        `shouldBe` ["_inference", "rerank", "_all"]
       getRawEndpoint
         ( bhRequestEndpoint $
             RequestsES9.getInferenceEndpoints
