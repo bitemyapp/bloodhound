@@ -319,10 +319,12 @@ deleteAllPITs ::
   m (ParsedEsResponse ClosePointInTimeResponse)
 deleteAllPITs = performBHRequest Requests.deleteAllPITs
 
--- | 'neuralSearchByIndices' executes a neural search against a list of indices.
+-- | 'neuralSearchByIndices' executes a neural search against a list of
+-- indices via the standard @POST \/{indices}\/_search@ endpoint; the
+-- neural behaviour comes from a @neural@ clause in the 'Search' body.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/>.
+-- <https://docs.opensearch.org/latest/vector-search/ai-search/index/>.
 neuralSearchByIndices ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   [IndexName] ->
@@ -330,7 +332,9 @@ neuralSearchByIndices ::
   m (ParsedEsResponse (SearchResult a))
 neuralSearchByIndices indices search = performBHRequest $ Requests.neuralSearch indices search
 
--- | 'neuralSearchByIndex' executes a neural search against a single index.
+-- | 'neuralSearchByIndex' executes a neural search against a single
+-- index (a 'neural' clause in the 'Search' body against
+-- @POST \/{index}\/_search@).
 neuralSearchByIndex ::
   (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
   IndexName ->

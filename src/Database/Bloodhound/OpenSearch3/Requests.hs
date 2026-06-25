@@ -261,10 +261,18 @@ deleteAllPITs =
   withBHResponseParsedEsResponse $
     delete @StatusDependant ["_search", "point_in_time", "_all"]
 
--- | 'neuralSearch' executes a neural search request.
+-- | 'neuralSearch' executes a neural search against the standard
+-- @POST \/{indices}\/_search@ endpoint (or @POST /_search@ when no
+-- indices are supplied, which searches every index on the cluster).
+-- Neural search is /not/ a dedicated route: it is distinguished by the
+-- presence of a @neural@ clause inside the @query@ of the 'Search' body
+-- (e.g. a 'NeuralQuery'); the server inspects the body, not the URL.
+-- The supplied index list is therefore rendered as a comma-joined path
+-- segment, exactly as in 'searchByIndices', rather than as a query
+-- parameter.
 --
 -- For more information see
--- <https://docs.opensearch.org/latest/search-plugins/neural-search/>.
+-- <https://docs.opensearch.org/latest/vector-search/ai-search/index/>.
 neuralSearch ::
   (FromJSON a) =>
   [IndexName] ->
@@ -274,11 +282,11 @@ neuralSearch indices search =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode search)
   where
-    baseEndpoint = mkEndpoint ["_plugins", "_neural", "search"]
     endpoint =
       if null indices
-        then baseEndpoint
-        else withQueries baseEndpoint [("index", Just $ T.intercalate "," $ map unIndexName indices)]
+        then mkEndpoint ["_search"]
+        else mkEndpoint [renderedIxs, "_search"]
+    renderedIxs = T.intercalate "," (map unIndexName indices)
 
 -- | 'getNeuralStats' calls the Neural Search plugin Stats API
 -- (@GET /_plugins/_neural/[{nodeId}/]stats[/{stat}]@). Both arguments are
