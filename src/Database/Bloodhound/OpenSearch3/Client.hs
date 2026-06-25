@@ -72,6 +72,14 @@ module Database.Bloodhound.OpenSearch3.Client
     simulateISMPolicy,
     getISMPolicy,
     getISMPolicies,
+    postSMPolicy,
+    putSMPolicyWith,
+    getSMPolicy,
+    getSMPolicies,
+    deleteSMPolicy,
+    startSMPolicy,
+    stopSMPolicy,
+    explainSMPolicies,
     submitOSAsyncSearch,
     submitOSAsyncSearchWith,
     getOSAsyncSearch,
@@ -1109,6 +1117,73 @@ deleteISMPolicy ::
   PolicyId ->
   m (ParsedEsResponse IndexedDocument)
 deleteISMPolicy policyId = performBHRequest $ Requests.deleteISMPolicy policyId
+
+-- =========================================================================
+-- Snapshot Management plugin
+-- =========================================================================
+
+-- | 'postSMPolicy' creates a new SM policy.
+postSMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  SMPolicyBody ->
+  m (ParsedEsResponse SMPolicyResponse)
+postSMPolicy policyName body = performBHRequest $ Requests.postSMPolicy policyName body
+
+-- | 'putSMPolicyWith' updates an existing SM policy with the @if_seq_no@
+-- / @if_primary_term@ optimistic-concurrency guard.
+putSMPolicyWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  SMPolicyBody ->
+  Word64 ->
+  Word64 ->
+  m (ParsedEsResponse SMPolicyResponse)
+putSMPolicyWith policyName body seqNo primaryTerm =
+  performBHRequest $ Requests.putSMPolicyWith policyName body seqNo primaryTerm
+
+-- | 'getSMPolicy' fetches a single SM policy by name.
+getSMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  m (ParsedEsResponse SMPolicyResponse)
+getSMPolicy policyName = performBHRequest $ Requests.getSMPolicy policyName
+
+-- | 'getSMPolicies' lists SM policies, optionally filtered / paginated.
+getSMPolicies ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Maybe GetSMPoliciesQuery ->
+  m (ParsedEsResponse GetSMPoliciesResponse)
+getSMPolicies mQuery = performBHRequest $ Requests.getSMPolicies mQuery
+
+-- | 'deleteSMPolicy' deletes an SM policy by name.
+deleteSMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  m (ParsedEsResponse DeleteSMPolicyResponse)
+deleteSMPolicy policyName = performBHRequest $ Requests.deleteSMPolicy policyName
+
+-- | 'startSMPolicy' enables an SM policy (sets @enabled=true@).
+startSMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  m (ParsedEsResponse Acknowledged)
+startSMPolicy policyName = performBHRequest $ Requests.startSMPolicy policyName
+
+-- | 'stopSMPolicy' disables an SM policy (sets @enabled=false@).
+stopSMPolicy ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  SMPolicyName ->
+  m (ParsedEsResponse Acknowledged)
+stopSMPolicy policyName = performBHRequest $ Requests.stopSMPolicy policyName
+
+-- | 'explainSMPolicies' returns the running state of policies matching a
+-- name expression (comma list / wildcard).
+explainSMPolicies ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  Text ->
+  m (ParsedEsResponse SMExplainResponse)
+explainSMPolicies policyNames = performBHRequest $ Requests.explainSMPolicies policyNames
 
 -- | 'submitOSAsyncSearch' submits a 'Search' for asynchronous execution via
 -- the OpenSearch async search plugin (@POST /_plugins/_asynchronous_search@),

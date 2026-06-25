@@ -147,6 +147,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Rollups
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SnapshotManagement
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting
@@ -168,6 +169,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Rollups
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SecurityAnalytics
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SnapshotManagement
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.SQLStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting
@@ -191,6 +193,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.PointInTime
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Rollups
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SnapshotManagement
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats
       Paths_bloodhound
@@ -315,6 +318,7 @@ test-suite bloodhound-tests
       Test.SearchIntegrationSpec
       Test.SearchShardsSpec
       Test.SnapshotsSpec
+      Test.SnapshotManagementSpec
       Test.SLMSpec
       Test.SortingSpec
       Test.SourceFilteringSpec

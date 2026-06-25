@@ -311,6 +311,32 @@ module Database.Bloodhound.OpenSearch3.Types
     RollupStatus (..),
     rollupStatusText,
     RollupStats (..),
+    SMPolicyName (..),
+    SMCron (..),
+    SMSchedule (..),
+    SMJobSchedulerInterval (..),
+    SMCreation (..),
+    SMDeleteCondition (..),
+    SMDeletion (..),
+    SMSnapshotConfig (..),
+    parseLenientBool,
+    SMNotificationChannel (..),
+    SMNotificationConditions (..),
+    SMNotification (..),
+    SMPolicyBody (..),
+    SMPolicy (..),
+    SMPolicyResponse (..),
+    GetSMPoliciesResponse (..),
+    GetSMPoliciesQuery (..),
+    defaultGetSMPoliciesQuery,
+    getSMPoliciesQueryParams,
+    DeleteSMPolicyResponse (..),
+    SMExplainExecution (..),
+    SMExplainTrigger (..),
+    SMExplainRetry (..),
+    SMExplainWorkflow (..),
+    SMExplainEntry (..),
+    SMExplainResponse (..),
   )
 where
 
@@ -338,3 +364,4 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Rollups as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLPPL as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SQLStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SnapshotManagement
