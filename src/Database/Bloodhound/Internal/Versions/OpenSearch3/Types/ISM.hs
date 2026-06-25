@@ -149,7 +149,7 @@ instance ToJSON ISMPolicyResponse where
 -- | 'PolicyId' identifies an ISM policy in the
 -- @\/_plugins\/_ism\/policies\/{id}@ URL path. Wraps 'Text' so it round-trips
 -- through JSON as a bare string but is distinct at the Haskell type level.
--- See <https://docs.opensearch.org/docs/3.7/im-plugin/ism/api/>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/>
 newtype PolicyId = PolicyId {unPolicyId :: Text}
   deriving stock (Eq, Ord, Show)
   deriving newtype (ToJSON, FromJSON)
@@ -761,7 +761,7 @@ instance ToJSON ISMRolloverConfig where
 -- @wait_for_completion@ (default @true@) and @task_execution_timeout@ (default
 -- @1h@, only meaningful when @wait_for_completion@ is @false@); both are
 -- optional and rendered as duration strings (e.g. @"1h"@), hence 'Text'.
--- See <https://docs.opensearch.org/docs/2.18/im-plugin/ism/policies/#force-merge>
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/policies/#force-merge>
 data ISMForceMergeConfig = ISMForceMergeConfig
   { ismForceMergeConfigMaxNumSegments :: Maybe Int,
     ismForceMergeConfigWaitForCompletion :: Maybe Bool,
