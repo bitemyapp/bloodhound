@@ -709,6 +709,10 @@ data DateHistogramAggregation = DateHistogramAggregation
 dateHistogramAggregationFieldLens :: Lens' DateHistogramAggregation FieldName
 dateHistogramAggregationFieldLens = lens dateField (\x y -> x {dateField = y})
 
+{-# WARNING
+  dateHistogramAggregationIntervalLens
+  "The \"interval\" field of date_histogram is deprecated since Elasticsearch 7.2 and removed in 8.x (it is rejected with \"unknown field [interval]\"). It still works (deprecated) on ES 7 and OpenSearch. Prefer dateHistogramAggregationCalendarIntervalLens / dateHistogramAggregationFixedIntervalLens."
+  #-}
 dateHistogramAggregationIntervalLens :: Lens' DateHistogramAggregation (Maybe Interval)
 dateHistogramAggregationIntervalLens = lens dateInterval (\x y -> x {dateInterval = y})
 
