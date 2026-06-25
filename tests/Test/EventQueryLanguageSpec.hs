@@ -8,7 +8,9 @@ import Data.Aeson.Key (Key)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.HashMap.Strict (singleton)
+import Data.List (sortOn)
 import qualified Data.Text as T
+import qualified Data.Text as Text
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
 import qualified Database.Bloodhound.ElasticSearch7.Requests as RequestsES7
@@ -24,6 +26,13 @@ hasKey :: Key -> LBS.ByteString -> Bool
 hasKey k bs = case decode bs of
   Just (Object obj) -> k `KM.member` obj
   _ -> False
+
+-- | Order-insensitive comparison helper for query-parameter lists, since
+-- 'withQueries' is order-insensitive and the two param renderers do not
+-- guarantee a stable inter-key ordering. Mirrors the helper in
+-- "Test.PointInTimeSpec".
+sortPairs :: [(Text.Text, Maybe Text.Text)] -> [(Text.Text, Maybe Text.Text)]
+sortPairs = sortOn fst
 
 -- | Minimal request value carrying only the required 'eqlQuery' field.
 minimalRequest :: ES7Types.EQLRequest
@@ -156,53 +165,138 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
     it "round-trips a fully-populated request through ToJSON/FromJSON" $
       decode (encode fullRequest) `shouldBe` Just fullRequest
 
-  describe "EQLSearchOptions params" $ do
+  describe "EQLRequest body version gating (EQLRequestBodyES7 / EQLRequestBodyES8)" $ do
+    -- The bare 'ToJSON' instance emits the full 8.x shape (every field,
+    -- including the three 8.x-only booleans). The two newtype wrappers
+    -- give the request builders version-specific wire shapes:
+    -- 'EQLRequestBodyES7' drops the 8.x-only keys so the body matches the
+    -- 7.17 spec; 'EQLRequestBodyES8' matches the bare instance so ES8/ES9
+    -- keep forwarding them. This mirrors the PIT precedent
+    -- ('pitOptionsParams' vs 'osPITOptionsParams').
+
+    it "EQLRequestBodyES7 omits the 8.x-only body keys even when set" $ do
+      let json = encode (ES7Types.EQLRequestBodyES7 fullRequest)
+      json `shouldNotSatisfy` hasKey "allow_partial_search_results"
+      json `shouldNotSatisfy` hasKey "allow_partial_sequence_results"
+      json `shouldNotSatisfy` hasKey "case_sensitive"
+
+    it "EQLRequestBodyES7 still emits every 7.17-documented body field" $ do
+      let json = encode (ES7Types.EQLRequestBodyES7 fullRequest)
+      json `shouldSatisfy` hasKey "query"
+      json `shouldSatisfy` hasKey "wait_for_completion_timeout"
+      json `shouldSatisfy` hasKey "keep_on_completion"
+      json `shouldSatisfy` hasKey "keep_alive"
+      json `shouldSatisfy` hasKey "size"
+      json `shouldSatisfy` hasKey "fetch_size"
+      json `shouldSatisfy` hasKey "fields"
+      json `shouldSatisfy` hasKey "filter"
+      json `shouldSatisfy` hasKey "result_position"
+      json `shouldSatisfy` hasKey "tiebreaker_field"
+      json `shouldSatisfy` hasKey "event_category_field"
+      json `shouldSatisfy` hasKey "timestamp_field"
+      json `shouldSatisfy` hasKey "runtime_mappings"
+
+    it "EQLRequestBodyES7 encodes runtime_mappings identically to the bare instance" $ do
+      let json = encode (ES7Types.EQLRequestBodyES7 fullRequest)
+      let Just (Object o) = decode json
+      KM.lookup "runtime_mappings" o `shouldSatisfy` isJust
+      let Just (Object rm) = KM.lookup "runtime_mappings" o
+      KM.lookup "day_of_week" rm `shouldSatisfy` isJust
+
+    it "EQLRequestBodyES7 on a minimal request is byte-identical to the bare instance" $
+      encode (ES7Types.EQLRequestBodyES7 minimalRequest) `shouldBe` encode minimalRequest
+
+    it "EQLRequestBodyES8 emits the 8.x-only body keys verbatim" $ do
+      let json = encode (ES7Types.EQLRequestBodyES8 fullRequest)
+      let Just (Object o) = decode json
+      KM.lookup "allow_partial_search_results" o `shouldBe` Just (Bool True)
+      KM.lookup "allow_partial_sequence_results" o `shouldBe` Just (Bool False)
+      KM.lookup "case_sensitive" o `shouldBe` Just (Bool True)
+
+    it "EQLRequestBodyES8 is byte-identical to the bare ToJSON instance" $
+      encode (ES7Types.EQLRequestBodyES8 fullRequest) `shouldBe` encode fullRequest
+
+  describe "eqlSearchOptionsParams7 (ES7 wire)" $ do
     it "renders nothing for defaultEQLSearchOptions" $
-      ES7Types.eqlSearchOptionsParams ES7Types.defaultEQLSearchOptions `shouldBe` []
+      ES7Types.eqlSearchOptionsParams7 ES7Types.defaultEQLSearchOptions `shouldBe` []
 
     it "renders allow_no_indices as a boolean string" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowNoIndices = Just False}
-       in lookup "allow_no_indices" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "false")
+       in lookup "allow_no_indices" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "false")
 
-    it "renders allow_partial_search_results as a boolean string" $
+    it "deliberately omits allow_partial_search_results even when set" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSearchResults = Just True}
-       in lookup "allow_partial_search_results" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+       in lookup "allow_partial_search_results" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Nothing
 
-    it "renders allow_partial_sequence_results as a boolean string" $
+    it "deliberately omits allow_partial_sequence_results even when set" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSequenceResults = Just True}
-       in lookup "allow_partial_sequence_results" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+       in lookup "allow_partial_sequence_results" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Nothing
 
     it "renders ignore_unavailable as a boolean string" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
-       in lookup "ignore_unavailable" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+       in lookup "ignore_unavailable" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "true")
 
     it "renders ccs_minimize_roundtrips as a boolean string" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoCcsMinimizeRoundtrips = Just False}
-       in lookup "ccs_minimize_roundtrips" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "false")
+       in lookup "ccs_minimize_roundtrips" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "false")
 
     it "renders keep_alive verbatim" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoKeepAlive = Just "1m"}
-       in lookup "keep_alive" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "1m")
+       in lookup "keep_alive" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "1m")
 
     it "renders keep_on_completion as a boolean string" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoKeepOnCompletion = Just True}
-       in lookup "keep_on_completion" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "true")
+       in lookup "keep_on_completion" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "true")
 
     it "renders wait_for_completion_timeout verbatim" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoWaitForCompletionTimeout = Just "5s"}
-       in lookup "wait_for_completion_timeout" (ES7Types.eqlSearchOptionsParams opts) `shouldBe` Just (Just "5s")
+       in lookup "wait_for_completion_timeout" (ES7Types.eqlSearchOptionsParams7 opts) `shouldBe` Just (Just "5s")
 
     it "renders expand_wildcards comma-joined" $
       let opts =
             ES7Types.defaultEQLSearchOptions
               { ES7Types.esoExpandWildcards = Just [ExpandWildcardsOpen, ExpandWildcardsClosed]
               }
-       in lookup "expand_wildcards" (ES7Types.eqlSearchOptionsParams opts)
+       in lookup "expand_wildcards" (ES7Types.eqlSearchOptionsParams7 opts)
             `shouldBe` Just (Just "open,closed")
 
     it "omits Nothing fields entirely (only sets render)" $
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
-       in ES7Types.eqlSearchOptionsParams opts `shouldBe` [("ignore_unavailable", Just "true")]
+       in ES7Types.eqlSearchOptionsParams7 opts `shouldBe` [("ignore_unavailable", Just "true")]
+
+  describe "eqlSearchOptionsParams8 (ES8/ES9 wire)" $ do
+    it "renders nothing for defaultEQLSearchOptions" $
+      ES7Types.eqlSearchOptionsParams8 ES7Types.defaultEQLSearchOptions `shouldBe` []
+
+    it "renders allow_partial_search_results as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSearchResults = Just True}
+       in lookup "allow_partial_search_results" (ES7Types.eqlSearchOptionsParams8 opts) `shouldBe` Just (Just "true")
+
+    it "renders allow_partial_sequence_results as a boolean string" $
+      let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoAllowPartialSequenceResults = Just True}
+       in lookup "allow_partial_sequence_results" (ES7Types.eqlSearchOptionsParams8 opts) `shouldBe` Just (Just "true")
+
+    it "emits every parameter that params7 emits (superset)" $
+      let opts =
+            ES7Types.defaultEQLSearchOptions
+              { ES7Types.esoIgnoreUnavailable = Just True,
+                ES7Types.esoAllowPartialSearchResults = Just False
+              }
+       in sortPairs (ES7Types.eqlSearchOptionsParams8 opts)
+            `shouldBe` sortPairs
+              [ ("ignore_unavailable", Just "true"),
+                ("allow_partial_search_results", Just "false")
+              ]
+
+    it "renders the 7.17-documented params identically to params7" $ do
+      let opts =
+            ES7Types.defaultEQLSearchOptions
+              { ES7Types.esoAllowNoIndices = Just True,
+                ES7Types.esoExpandWildcards = Just [ExpandWildcardsOpen]
+              }
+      -- params8 is a superset of params7; when the 8.x-only fields are
+      -- unset the two renderers must agree byte-for-byte.
+      ES7Types.eqlSearchOptionsParams8 opts `shouldBe` ES7Types.eqlSearchOptionsParams7 opts
 
   describe "EQLResult JSON" $ do
     it "decodes a complete synchronous response with one event" $ do
@@ -312,7 +406,7 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       let Just bodyBytes = body
       hasKey "query" bodyBytes `shouldBe` True
 
-    it "ES8 reuses the ES7 request builder (identical endpoint)" $ do
+    it "ES8 builds the same endpoint shape (own builder, 8.x body)" $ do
       let req8 = RequestsES8.eqlSearch @Value index minimalRequest
       getRawEndpoint (bhRequestEndpoint req8)
         `shouldBe` [unIndexName index, "_eql", "search"]
@@ -347,7 +441,48 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       let Just bodyBytes = bhRequestBody req
       hasKey "query" bodyBytes `shouldBe` True
 
-    it "ES8 eqlSearchWith reuses the ES7 request builder (identical query)" $ do
+    it "ES7 eqlSearchWith body omits 8.x-only keys even when the request sets them" $ do
+      -- The whole point of bloodhound-jbe: the ES7 wire body must not
+      -- carry allow_partial_search_results,
+      -- allow_partial_sequence_results or case_sensitive, even when the
+      -- caller populated them on the EQLRequest.
+      let req = RequestsES7.eqlSearchWith @Value index ES7Types.defaultEQLSearchOptions fullRequest
+      let Just bodyBytes = bhRequestBody req
+      hasKey "query" bodyBytes `shouldBe` True
+      hasKey "allow_partial_search_results" bodyBytes `shouldBe` False
+      hasKey "allow_partial_sequence_results" bodyBytes `shouldBe` False
+      hasKey "case_sensitive" bodyBytes `shouldBe` False
+      -- 7.17-documented fields still go through.
+      hasKey "runtime_mappings" bodyBytes `shouldBe` True
+
+    it "ES8 eqlSearchWith body emits the 8.x-only keys when the request sets them" $ do
+      -- The ES8 builder keeps the 8.x shape, so the three keys survive
+      -- on the wire. This pins the complementary behaviour to the ES7
+      -- test above and guards against an accidental over-eager drop.
+      let req = RequestsES8.eqlSearchWith @Value index ES7Types.defaultEQLSearchOptions fullRequest
+      let Just bodyBytes = bhRequestBody req
+      hasKey "allow_partial_search_results" bodyBytes `shouldBe` True
+      hasKey "allow_partial_sequence_results" bodyBytes `shouldBe` True
+      hasKey "case_sensitive" bodyBytes `shouldBe` True
+
+    it "ES8 eqlSearchWith surfaces the 8.x-only URI params (unlike ES7)" $ do
+      -- Symmetric gating on the query-string side: ES8 emits
+      -- allow_partial_search_results / allow_partial_sequence_results
+      -- as URI parameters, ES7 does not.
+      let opts =
+            ES7Types.defaultEQLSearchOptions
+              { ES7Types.esoAllowPartialSearchResults = Just True,
+                ES7Types.esoAllowPartialSequenceResults = Just False
+              }
+      let req7 = RequestsES7.eqlSearchWith @Value index opts minimalRequest
+      let req8 = RequestsES8.eqlSearchWith @Value index opts minimalRequest
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req7)) `shouldBe` []
+      sortPairs (getRawEndpointQueries (bhRequestEndpoint req8))
+        `shouldBe` [ ("allow_partial_search_results", Just "true"),
+                     ("allow_partial_sequence_results", Just "false")
+                   ]
+
+    it "ES8 eqlSearchWith uses its own builder but the 7.17 params still surface" $ do
       let opts = ES7Types.defaultEQLSearchOptions {ES7Types.esoIgnoreUnavailable = Just True}
       let req8 = RequestsES8.eqlSearchWith @Value index opts minimalRequest
       getRawEndpoint (bhRequestEndpoint req8)

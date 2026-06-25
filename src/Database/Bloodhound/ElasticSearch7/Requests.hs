@@ -317,10 +317,14 @@ modifyDataStream req =
 --
 -- /Event Query Language/ (EQL) is an event-based query language for
 -- sequences and time-series data. The synchronous search endpoint
--- @POST /{index}/_eql/search@ was added in Elasticsearch 7.10 and the
--- wire format is identical across ES 7.x, 8.x and 9.x, so the request
--- builder lives here and is re-exported by the ES8 and ES9 client
--- modules.
+-- @POST /{index}/_eql/search@ was added in Elasticsearch 7.10. The wire
+-- shape is /almost/ identical across ES 7.x, 8.x and 9.x: 8.x added the
+-- @allow_partial_search_results@, @allow_partial_sequence_results@ and
+-- @case_sensitive@ body fields plus the two URI parameters
+-- @allow_partial_search_results@ and @allow_partial_sequence_results@.
+-- The ES7 builder in this module gates those out via the
+-- 'EQLRequestBodyES7' newtype and 'eqlSearchOptionsParams7'; the ES8 and
+-- ES9 client modules ship their own 'eqlSearchWith' that emits them.
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
 -- @POST /{index}/_eql/search@ endpoint (Elasticsearch >= 7.10). The body
@@ -334,9 +338,10 @@ modifyDataStream req =
 -- Equivalent to @'eqlSearchWith' indexName 'defaultEQLSearchOptions' req@.
 -- For URI query parameters (@allow_no_indices@, @expand_wildcards@,
 -- @ignore_unavailable@, @ccs_minimize_roundtrips@, @keep_alive@,
--- @keep_on_completion@, @wait_for_completion_timeout@,
--- @allow_partial_search_results@, @allow_partial_sequence_results@), use
--- 'eqlSearchWith'.
+-- @keep_on_completion@, @wait_for_completion_timeout@), use
+-- 'eqlSearchWith'. The 8.x-only @allow_partial_search_results@ and
+-- @allow_partial_sequence_results@ URI parameters are not emitted on the
+-- ES7 wire; see 'eqlSearchWith' for details.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
@@ -354,6 +359,14 @@ eqlSearch indexName = eqlSearchWith indexName defaultEQLSearchOptions
 -- byte-for-byte identical to the simple form (modulo the extra body
 -- fields you set).
 --
+-- The body is encoded via the 'EQLRequestBodyES7' newtype, which omits
+-- the three 8.x-only body keys (@allow_partial_search_results@,
+-- @allow_partial_sequence_results@, @case_sensitive@) so the wire shape
+-- matches the 7.17 spec. The URI parameters are rendered with
+-- 'eqlSearchOptionsParams7', which likewise omits the 8.x-only URI
+-- parameters. The ES8\/ES9 'eqlSearchWith' variants use the 8-form
+-- encoders.
+--
 -- The result is parameterized by the document-source type @a@: pass the
 -- concrete type you want @_source@ decoded into (e.g.
 -- @eqlSearchWith \@MyEvent ...@).
@@ -368,11 +381,11 @@ eqlSearchWith ::
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
 eqlSearchWith indexName opts req =
   withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode req)
+    post @StatusDependant endpoint (encode (EQLRequestBodyES7 req))
   where
     endpoint =
       mkEndpoint [unIndexName indexName, "_eql", "search"]
-        `withQueries` eqlSearchOptionsParams opts
+        `withQueries` eqlSearchOptionsParams7 opts
 
 -- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
 -- @GET /_eql/search\/{id}@ endpoint (Elasticsearch >= 7.10), which

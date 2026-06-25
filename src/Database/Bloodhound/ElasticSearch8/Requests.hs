@@ -645,9 +645,12 @@ deleteDataStreamOptions mDataStreamNames =
     renderDataStreamName (DataStreamName dsName) = dsName
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
--- @POST /{index}/_eql/search@ endpoint (Elasticsearch 8.x). The wire
--- format is identical to ES 7.10+, so the ES7 request builder is reused
--- verbatim.
+-- @POST /{index}/_eql/search@ endpoint (Elasticsearch 8.x). The endpoint
+-- path is identical to ES 7.10+, but the 8.x spec adds the
+-- @allow_partial_search_results@, @allow_partial_sequence_results@ and
+-- @case_sensitive@ body fields (plus the matching URI parameters), so the
+-- ES8 builder uses the 'EQLRequestBodyES8' newtype and
+-- 'eqlSearchOptionsParams8' rather than the ES7 'Requests7.eqlSearch'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
@@ -656,12 +659,17 @@ eqlSearch ::
   IndexName ->
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
-eqlSearch = Requests7.eqlSearch
+eqlSearch indexName = eqlSearchWith indexName defaultEQLSearchOptions
 
 -- | 'eqlSearchWith' is the fully-parameterised form of 'eqlSearch'
--- (Elasticsearch 8.x). The wire format is identical to ES 7.10+, so the
--- ES7 request builder is reused verbatim. See 'Requests7.eqlSearchWith'
--- for the parameter semantics.
+-- (Elasticsearch 8.x). The endpoint path matches ES 7.10+, but the body
+-- is encoded via the 'EQLRequestBodyES8' newtype (which emits the 8.x
+-- body fields @allow_partial_search_results@,
+-- @allow_partial_sequence_results@ and @case_sensitive@) and the URI
+-- parameters are rendered with 'eqlSearchOptionsParams8' (which emits
+-- the 8.x-only @allow_partial_search_results@ and
+-- @allow_partial_sequence_results@). See 'Requests7.eqlSearchWith' for
+-- the ES7 variant that gates these out.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/eql-search-api.html>.
@@ -671,7 +679,13 @@ eqlSearchWith ::
   EQLSearchOptions ->
   EQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse (EQLResult a))
-eqlSearchWith = Requests7.eqlSearchWith
+eqlSearchWith indexName opts req =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (EQLRequestBodyES8 req))
+  where
+    endpoint =
+      mkEndpoint [unIndexName indexName, "_eql", "search"]
+        `withQueries` eqlSearchOptionsParams8 opts
 
 -- | 'getEQLSearch' builds the 'BHRequest' for the async EQL
 -- @GET /_eql/search\/{id}@ endpoint (Elasticsearch 8.x). The wire format

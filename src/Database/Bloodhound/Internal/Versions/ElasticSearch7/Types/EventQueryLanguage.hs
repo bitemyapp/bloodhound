@@ -16,7 +16,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     EQLStatus (..),
     EQLSearchOptions (..),
     defaultEQLSearchOptions,
-    eqlSearchOptionsParams,
+    eqlSearchOptionsParams7,
+    eqlSearchOptionsParams8,
+    EQLRequestBodyES7 (..),
+    EQLRequestBodyES8 (..),
     eqlQueryLens,
     eqlWaitForCompletionTimeoutLens,
     eqlKeepOnCompletionLens,
@@ -98,14 +101,25 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Search
 -- (e.g. @"process where process.name == \"cmd.exe\""@). Optional fields are
 -- forwarded verbatim to the server and rendered as JSON @null@-dropped keys.
 --
--- 'eqlRuntimeMappings', 'eqlAllowPartialSearchResults',
--- 'eqlAllowPartialSequenceResults' and 'eqlCaseSensitive' mirror the
--- corresponding body fields documented under
--- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-search>.
+-- 'eqlRuntimeMappings' is documented at every version. The three boolean
+-- fields 'eqlAllowPartialSearchResults',
+-- 'eqlAllowPartialSequenceResults' and 'eqlCaseSensitive' are
+-- /8.x-only/: they are absent from the
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html 7.17 spec>
+-- and first appear in the 8.x docs. They are kept on this record so a
+-- single type serves every backend, but the /wire/ emission is gated by
+-- version: the ES7 request builder encodes via 'EQLRequestBodyES7'
+-- (which omits them), while the ES8 and ES9 builders encode via
+-- 'EQLRequestBodyES8' (which emits them). The bare 'ToJSON' instance
+-- below emits the full (8.x) shape, so direct @encode req@ calls round-trip
+-- every field; use the newtype wrappers to control the on-the-wire shape.
+--
 -- Note that @allow_partial_search_results@ (default @true@) and
 -- @allow_partial_sequence_results@ (default @false@) are also accepted as
--- URI query parameters via 'EQLSearchOptions'; when both are supplied the
--- query parameter takes precedence server-side.
+-- URI query parameters via 'EQLSearchOptions' on 8.x+; when both are
+-- supplied the query parameter takes precedence server-side. The ES7 URI
+-- renderer 'eqlSearchOptionsParams7' omits them; the ES8\/ES9 renderer
+-- 'eqlSearchOptionsParams8' emits them.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
@@ -229,6 +243,45 @@ eqlCaseSensitiveLens :: Lens' EQLRequest (Maybe Bool)
 eqlCaseSensitiveLens =
   lens eqlCaseSensitive (\x y -> x {eqlCaseSensitive = y})
 
+-- | Newtype wrapper used by the Elasticsearch 7 request builder to render
+-- an 'EQLRequest' on the wire. It is byte-identical to 'EQLRequestBodyES8'
+-- /except/ that it omits the three 8.x-only body keys
+-- (@allow_partial_search_results@, @allow_partial_sequence_results@,
+-- @case_sensitive@), which are absent from the
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html 7.17 spec>.
+-- Wrap with 'EQLRequestBodyES7' before encoding for the ES7 wire path.
+newtype EQLRequestBodyES7 = EQLRequestBodyES7 {unEQLRequestBodyES7 :: EQLRequest}
+
+instance ToJSON EQLRequestBodyES7 where
+  toJSON (EQLRequestBodyES7 EQLRequest {..}) =
+    omitNulls
+      [ "query" .= eqlQuery,
+        "wait_for_completion_timeout" .= eqlWaitForCompletionTimeout,
+        "keep_on_completion" .= eqlKeepOnCompletion,
+        "keep_alive" .= eqlKeepAlive,
+        "size" .= eqlSize,
+        "fetch_size" .= eqlFetchSize,
+        "fields" .= eqlFields,
+        "filter" .= eqlFilter,
+        "result_position" .= eqlResultPosition,
+        "tiebreaker_field" .= eqlTiebreakerField,
+        "event_category_field" .= eqlEventCategoryField,
+        "timestamp_field" .= eqlTimestampField,
+        "runtime_mappings" .= eqlRuntimeMappings
+      ]
+
+-- | Newtype wrapper used by the Elasticsearch 8 and 9 request builders to
+-- render an 'EQLRequest' on the wire. It emits every field, including
+-- the 8.x-only @allow_partial_search_results@,
+-- @allow_partial_sequence_results@ and @case_sensitive@ keys. The output
+-- is identical to the bare 'ToJSON' instance of 'EQLRequest'; this
+-- wrapper exists only so the ES8\/ES9 request builders read symmetrically
+-- with 'EQLRequestBodyES7'.
+newtype EQLRequestBodyES8 = EQLRequestBodyES8 {unEQLRequestBodyES8 :: EQLRequest}
+
+instance ToJSON EQLRequestBodyES8 where
+  toJSON (EQLRequestBodyES8 req) = toJSON req
+
 -- | URI parameters accepted by @POST /{index}/_eql/search@:
 -- @allow_no_indices@, @allow_partial_search_results@,
 -- @allow_partial_sequence_results@, @expand_wildcards@ (comma-joined on
@@ -240,6 +293,12 @@ eqlCaseSensitiveLens =
 -- precedence. Every field is optional so 'defaultEQLSearchOptions' renders
 -- to no query string at all — byte-for-byte identical to a parameterless
 -- call, which is what 'eqlSearch' (the simple form) produces.
+--
+-- @allow_partial_search_results@ and @allow_partial_sequence_results@ are
+-- 8.x-only URI parameters; the ES7 renderer 'eqlSearchOptionsParams7'
+-- /omits/ them, the ES8\/ES9 renderer 'eqlSearchOptionsParams8' emits
+-- them. Both renderers share this single record type so callers configure
+-- options uniformly across backends.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>.
@@ -310,15 +369,22 @@ esoWaitForCompletionTimeoutLens =
   lens esoWaitForCompletionTimeout (\x y -> x {esoWaitForCompletionTimeout = y})
 
 -- | Render 'EQLSearchOptions' as a list of @(key, value)@ pairs suitable
--- for 'withQueries'. 'Nothing' fields are omitted, so
--- 'defaultEQLSearchOptions' produces an empty list (and therefore no
--- query string).
-eqlSearchOptionsParams :: EQLSearchOptions -> [(Text, Maybe Text)]
-eqlSearchOptionsParams opts =
+-- for 'withQueries', emitting only the URI parameters documented by the
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html 7.17 spec>:
+-- @allow_no_indices@, @expand_wildcards@, @ignore_unavailable@,
+-- @ccs_minimize_roundtrips@, @keep_alive@, @keep_on_completion@ and
+-- @wait_for_completion_timeout@. The 8.x-only @allow_partial_search_results@
+-- and @allow_partial_sequence_results@ parameters are /deliberately
+-- omitted/ so the ES7 request builder never emits undocumented
+-- parameters; use 'eqlSearchOptionsParams8' on the ES8\/ES9 path.
+-- 'Nothing' fields are omitted, so 'defaultEQLSearchOptions' produces an
+-- empty list (and therefore no query string). The order of the returned
+-- list is stable but /unspecified/ — callers (including tests) should
+-- treat it as a set; the underlying 'withQueries' is order-insensitive.
+eqlSearchOptionsParams7 :: EQLSearchOptions -> [(Text, Maybe Text)]
+eqlSearchOptionsParams7 opts =
   catMaybes
     [ ("allow_no_indices",) . Just . boolText <$> esoAllowNoIndices opts,
-      ("allow_partial_search_results",) . Just . boolText <$> esoAllowPartialSearchResults opts,
-      ("allow_partial_sequence_results",) . Just . boolText <$> esoAllowPartialSequenceResults opts,
       ("expand_wildcards",) . Just . renderExpandWildcards <$> esoExpandWildcards opts,
       ("ignore_unavailable",) . Just . boolText <$> esoIgnoreUnavailable opts,
       ("ccs_minimize_roundtrips",) . Just . boolText <$> esoCcsMinimizeRoundtrips opts,
@@ -330,6 +396,28 @@ eqlSearchOptionsParams opts =
     boolText True = "true"
     boolText False = "false"
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText
+
+-- | Render 'EQLSearchOptions' as a list of @(key, value)@ pairs suitable
+-- for 'withQueries', emitting the full set of URI parameters documented
+-- by the
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-search 8.x+ spec>:
+-- every parameter from 'eqlSearchOptionsParams7' /plus/ the 8.x-only
+-- @allow_partial_search_results@ and @allow_partial_sequence_results@.
+-- Used by the ES8 and ES9 request builders. 'Nothing' fields are omitted,
+-- so 'defaultEQLSearchOptions' produces an empty list (and therefore no
+-- query string). The order of the returned list is stable but
+-- /unspecified/ — callers (including tests) should treat it as a set; the
+-- underlying 'withQueries' is order-insensitive.
+eqlSearchOptionsParams8 :: EQLSearchOptions -> [(Text, Maybe Text)]
+eqlSearchOptionsParams8 opts =
+  eqlSearchOptionsParams7 opts
+    <> catMaybes
+      [ ("allow_partial_search_results",) . Just . boolText <$> esoAllowPartialSearchResults opts,
+        ("allow_partial_sequence_results",) . Just . boolText <$> esoAllowPartialSequenceResults opts
+      ]
+  where
+    boolText True = "true"
+    boolText False = "false"
 
 -- | Position of the matched events in the result set. @EQLHead@ returns
 -- the earliest matches, @EQLTail@ returns the most recent matches
