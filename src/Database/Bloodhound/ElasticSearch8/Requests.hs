@@ -1,4 +1,3 @@
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
@@ -9,7 +8,9 @@ module Database.Bloodhound.ElasticSearch8.Requests
     esql,
     esqlWith,
     esqlAsync,
+    esqlAsyncWith,
     getAsyncESQL,
+    getAsyncESQLWith,
     deleteAsyncESQL,
     stopAsyncESQL,
     putESQLView,
@@ -104,16 +105,39 @@ esqlWith req opts =
 -- @keep_alive@, @keep_on_completion@, etc. as JSON body fields, /not/
 -- as query parameters.
 --
+-- Equivalent to @'esqlAsyncWith' req 'defaultESQLQueryOptions'@ — emits
+-- no query string.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
 esqlAsync ::
   AsyncESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
-esqlAsync req =
+esqlAsync = flip esqlAsyncWith defaultESQLQueryOptions
+
+-- | 'esqlAsyncWith' builds the 'BHRequest' for the async ES|QL
+-- @POST /_query\/async@ endpoint (Elasticsearch 8.11+) with the
+-- documented URI query parameters ('ESQLQueryOptions') — the same
+-- parameter surface as the synchronous 'esqlWith', minus @format@
+-- (see the note at 'ESQLQueryOptions'). The body is the encoded
+-- 'AsyncESQLRequest'; the response is parsed into 'AsyncESQLResult'.
+--
+-- Pass 'defaultESQLQueryOptions' to emit no query string (identical
+-- wire shape to 'esqlAsync').
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsyncWith ::
+  AsyncESQLRequest ->
+  ESQLQueryOptions ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+esqlAsyncWith req opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode req)
   where
-    endpoint = mkEndpoint ["_query", "async"]
+    endpoint =
+      mkEndpoint ["_query", "async"]
+        `withQueries` esqlOptionsParams opts
 
 -- | 'getAsyncESQL' builds the 'BHRequest' for
 -- @GET /_query\/async\/{id}@ — polling the state and (partial or final)
@@ -122,19 +146,47 @@ esqlAsync req =
 -- such as @"5s"@); 'Nothing' uses the server default (return immediately
 -- with the current state).
 --
+-- This is the common-case convenience for the single most-used
+-- parameter; for the full polling parameter surface (@keep_alive@,
+-- @drop_null_columns@) see 'getAsyncESQLWith'.
+--
+-- Equivalent to
+-- @'getAsyncESQLWith' id ('defaultGetAsyncESQLOptions' { 'gaesqloWaitForCompletionTimeout' = mTimeout })@.
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
 getAsyncESQL ::
   AsyncESQLId ->
   Maybe Text ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
-getAsyncESQL (AsyncESQLId searchId) mTimeout =
+getAsyncESQL searchId mTimeout =
+  getAsyncESQLWith
+    searchId
+    ( defaultGetAsyncESQLOptions
+        { gaesqloWaitForCompletionTimeout = mTimeout
+        }
+    )
+
+-- | 'getAsyncESQLWith' is the fully-parameterised form of
+-- 'getAsyncESQL', exposing every URI parameter accepted by
+-- @GET /_query\/async\/{id}@ via 'GetAsyncESQLOptions'
+-- (@wait_for_completion_timeout@, @keep_alive@, @drop_null_columns@).
+-- Pass 'defaultGetAsyncESQLOptions' to reproduce the legacy behaviour
+-- (no query string).
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQLWith ::
+  AsyncESQLId ->
+  GetAsyncESQLOptions ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+getAsyncESQLWith (AsyncESQLId searchId) opts =
   withBHResponseParsedEsResponse $
     get @StatusDependant endpoint
   where
     endpoint =
       mkEndpoint ["_query", "async", searchId]
-        `withQueries` waitForCompletionTimeoutQuery mTimeout
+        `withQueries` getAsyncESQLOptionsParams opts
 
 -- | 'deleteAsyncESQL' builds the 'BHRequest' for
 -- @DELETE /_query\/async\/{id}@ — deleting an async ES|QL result and its
@@ -178,14 +230,6 @@ stopAsyncESQL (AsyncESQLId searchId) =
     post @StatusDependant endpoint emptyBody
   where
     endpoint = mkEndpoint ["_query", "async", searchId, "stop"]
-
--- | Render the @wait_for_completion_timeout@ query parameter used by
--- @GET /_query\/async\/{id}@. 'Nothing' omits the parameter entirely,
--- letting Elasticsearch apply its own default.
-waitForCompletionTimeoutQuery :: Maybe Text -> [(Text, Maybe Text)]
-waitForCompletionTimeoutQuery = \case
-  Nothing -> []
-  Just t -> [("wait_for_completion_timeout", Just t)]
 
 -- | 'putESQLView' builds the 'BHRequest' for
 -- @PUT \/_query\/view\/{name}@ (Elasticsearch 9.4+, experimental),

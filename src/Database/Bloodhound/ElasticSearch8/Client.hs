@@ -21,7 +21,9 @@ module Database.Bloodhound.ElasticSearch8.Client
     getEQLStatus,
     deleteEQLSearch,
     esqlAsync,
+    esqlAsyncWith,
     getAsyncESQL,
+    getAsyncESQLWith,
     deleteAsyncESQL,
     stopAsyncESQL,
     putESQLView,
@@ -290,6 +292,22 @@ esqlAsync ::
   m (ParsedEsResponse AsyncESQLResult)
 esqlAsync = performBHRequest . Requests8.esqlAsync
 
+-- | 'esqlAsyncWith' submits a long-running ES|QL query via
+-- @POST /_query/async@ (Elasticsearch 8.11+) with the documented URI
+-- query parameters ('ESQLQueryOptions') — the same parameter surface as
+-- the synchronous 'esqlWith', minus @format@. The body is built as for
+-- 'esqlAsync'. Pass 'defaultESQLQueryOptions' to behave identically to
+-- 'esqlAsync'.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsyncWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLRequest ->
+  ESQLQueryOptions ->
+  m (ParsedEsResponse AsyncESQLResult)
+esqlAsyncWith req = performBHRequest . Requests8.esqlAsyncWith req
+
 -- | 'getAsyncESQL' polls an async ES|QL query by id, returning its current
 -- state and (partial or final) results. Maps to
 -- @GET /_query/async/{id}@. The optional 'Text' sets
@@ -304,6 +322,21 @@ getAsyncESQL ::
   Maybe Text ->
   m (ParsedEsResponse AsyncESQLResult)
 getAsyncESQL = (performBHRequest .) . Requests8.getAsyncESQL
+
+-- | 'getAsyncESQLWith' is the fully-parameterised form of 'getAsyncESQL',
+-- exposing every URI parameter accepted by @GET /_query/async/{id}@ via
+-- 'GetAsyncESQLOptions' (@wait_for_completion_timeout@, @keep_alive@,
+-- @drop_null_columns@). Pass 'defaultGetAsyncESQLOptions' to reproduce
+-- the behaviour of @'getAsyncESQL' id 'Nothing'@.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQLWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AsyncESQLId ->
+  GetAsyncESQLOptions ->
+  m (ParsedEsResponse AsyncESQLResult)
+getAsyncESQLWith = (performBHRequest .) . Requests8.getAsyncESQLWith
 
 -- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id.
 -- Maps to @DELETE /_query/async/{id}@ and returns 'Acknowledged' on success.

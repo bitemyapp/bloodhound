@@ -407,8 +407,9 @@ getEQLSearch (EQLSearchId searchId) mTimeout =
 
 -- | Render the @wait_for_completion_timeout@ query parameter used by
 -- @GET /_eql/search\/{id}@. 'Nothing' omits the parameter entirely,
--- letting Elasticsearch apply its own default. Mirrors the
--- 'waitForCompletionTimeoutQuery' helper used by 'getAsyncESQL'.
+-- letting Elasticsearch apply its own default. The analogous async
+-- ES|QL poll ('Database.Bloodhound.ElasticSearch8.Requests.getAsyncESQLWith')
+-- renders its parameters via 'Database.Bloodhound.ElasticSearch8.Types.GetAsyncESQLOptions'.
 eqlWaitForCompletionTimeoutQuery :: Maybe T.Text -> [(T.Text, Maybe T.Text)]
 eqlWaitForCompletionTimeoutQuery = \case
   Nothing -> []

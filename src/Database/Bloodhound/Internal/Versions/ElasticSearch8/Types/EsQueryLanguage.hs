@@ -13,6 +13,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     ESQLQueryOptions (..),
     defaultESQLQueryOptions,
     esqlOptionsParams,
+    GetAsyncESQLOptions (..),
+    defaultGetAsyncESQLOptions,
+    getAsyncESQLOptionsParams,
     esqlQueryLens,
     esqlLocaleLens,
     esqlTimeZoneLens,
@@ -39,6 +42,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     esqloDelimiterLens,
     esqloDropNullColumnsLens,
     esqloAllowPartialResultsLens,
+    gaesqloWaitForCompletionTimeoutLens,
+    gaesqloKeepAliveLens,
+    gaesqloDropNullColumnsLens,
     asyncESQLIdLens,
     asyncESQLResultIdLens,
     asyncESQLResultIsRunningLens,
@@ -531,6 +537,79 @@ esqlOptionsParams opts =
     [ ("delimiter",) . Just <$> esqloDelimiter opts,
       ("drop_null_columns",) . Just . boolQP <$> esqloDropNullColumns opts,
       ("allow_partial_results",) . Just . boolQP <$> esqloAllowPartialResults opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+
+-- | URI query parameters accepted by the async ES|QL
+-- @GET /_query\/async\/{id}@ polling endpoint. Each field maps 1:1 to a
+-- query-string parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-async-query>.
+--
+-- This is a distinct type from 'ESQLQueryOptions' because the GET polling
+-- operation exposes a different parameter surface than the POST
+-- submission: @wait_for_completion_timeout@ and @keep_alive@ (both
+-- duration strings, modelled as 'Text') and @drop_null_columns@. The
+-- @delimiter@\/@allow_partial_results@ parameters are not accepted by the
+-- GET operation, and @format@ is deliberately omitted for the same
+-- reason as in 'ESQLQueryOptions' (a non-JSON format would break the
+-- typed 'AsyncESQLResult' decoder — see the note at 'ESQLQueryOptions').
+--
+-- 'Nothing' fields are omitted, so 'defaultGetAsyncESQLOptions' produces
+-- an empty query string and a call made with it is byte-identical to the
+-- legacy parameterless 'Database.Bloodhound.ElasticSearch8.Requests.getAsyncESQL'
+-- wire shape (passing @'Nothing'@ for the timeout).
+data GetAsyncESQLOptions = GetAsyncESQLOptions
+  { -- | @wait_for_completion_timeout@ — how long to wait for the query
+    -- to complete before returning the current state, as a duration
+    -- string such as @"5s"@. 'Nothing' returns immediately.
+    gaesqloWaitForCompletionTimeout :: Maybe Text,
+    -- | @keep_alive@ — how long to keep the async result available for
+    -- subsequent polling, as a duration string such as @"10d"@. Extends
+    -- the retention of a still-running or completed result.
+    gaesqloKeepAlive :: Maybe Text,
+    -- | @drop_null_columns@ — remove columns whose every value is @null@
+    -- from the (partial or final) result.
+    gaesqloDropNullColumns :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'GetAsyncESQLOptions' with every parameter set to 'Nothing'.
+-- Produces no query string, so a call made with this value is
+-- byte-identical to a parameterless poll.
+defaultGetAsyncESQLOptions :: GetAsyncESQLOptions
+defaultGetAsyncESQLOptions =
+  GetAsyncESQLOptions
+    { gaesqloWaitForCompletionTimeout = Nothing,
+      gaesqloKeepAlive = Nothing,
+      gaesqloDropNullColumns = Nothing
+    }
+
+gaesqloWaitForCompletionTimeoutLens :: Lens' GetAsyncESQLOptions (Maybe Text)
+gaesqloWaitForCompletionTimeoutLens =
+  lens gaesqloWaitForCompletionTimeout (\x y -> x {gaesqloWaitForCompletionTimeout = y})
+
+gaesqloKeepAliveLens :: Lens' GetAsyncESQLOptions (Maybe Text)
+gaesqloKeepAliveLens =
+  lens gaesqloKeepAlive (\x y -> x {gaesqloKeepAlive = y})
+
+gaesqloDropNullColumnsLens :: Lens' GetAsyncESQLOptions (Maybe Bool)
+gaesqloDropNullColumnsLens =
+  lens gaesqloDropNullColumns (\x y -> x {gaesqloDropNullColumns = y})
+
+-- | Render 'GetAsyncESQLOptions' as a list of @(key, value)@ query
+-- parameters suitable for 'withQueries'. 'Nothing' fields are omitted,
+-- so 'defaultGetAsyncESQLOptions' produces @[]@. Booleans render as the
+-- strings @"true"@\/@"false"@. The order is stable but /unspecified/ —
+-- callers (including tests) should treat it as a set; 'withQueries' is
+-- order-insensitive.
+getAsyncESQLOptionsParams :: GetAsyncESQLOptions -> [(Text, Maybe Text)]
+getAsyncESQLOptionsParams opts =
+  catMaybes
+    [ ("wait_for_completion_timeout",) . Just <$> gaesqloWaitForCompletionTimeout opts,
+      ("keep_alive",) . Just <$> gaesqloKeepAlive opts,
+      ("drop_null_columns",) . Just . boolQP <$> gaesqloDropNullColumns opts
     ]
   where
     boolQP True = "true"

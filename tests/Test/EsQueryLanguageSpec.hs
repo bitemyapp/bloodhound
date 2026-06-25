@@ -422,6 +422,34 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         let Just bodyBytes = bhRequestBody req
         hasKey "query" bodyBytes `shouldBe` True
 
+      it "esqlAsyncWith with default options is byte-identical to esqlAsync (no query string)" $ do
+        let base = ES8Types.mkAsyncESQLRequest (minimalReq "FROM x")
+            r1 = RequestsES8.esqlAsync base
+            r2 = RequestsES8.esqlAsyncWith base ES8Types.defaultESQLQueryOptions
+        getRawEndpoint (bhRequestEndpoint r1) `shouldBe` getRawEndpoint (bhRequestEndpoint r2)
+        getRawEndpointQueries (bhRequestEndpoint r1)
+          `shouldBe` getRawEndpointQueries (bhRequestEndpoint r2)
+        bhRequestBody r1 `shouldBe` bhRequestBody r2
+
+      it "esqlAsyncWith emits delimiter/drop_null_columns/allow_partial_results as query params" $ do
+        let opts =
+              ES8Types.defaultESQLQueryOptions
+                { ES8Types.esqloDelimiter = Just "|",
+                  ES8Types.esqloDropNullColumns = Just True,
+                  ES8Types.esqloAllowPartialResults = Just False
+                }
+            req =
+              RequestsES8.esqlAsyncWith
+                (ES8Types.mkAsyncESQLRequest (minimalReq "FROM x"))
+                opts
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async"]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldContain` [("delimiter", Just "|")]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldContain` [("drop_null_columns", Just "true")]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldContain` [("allow_partial_results", Just "false")]
+
       it "getAsyncESQL GETs /_query/async/{id} with no query when timeout is Nothing" $ do
         let req = RequestsES8.getAsyncESQL (ES8Types.AsyncESQLId "Fm_==_RxD_123") Nothing
         getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "Fm_==_RxD_123"]
@@ -432,6 +460,33 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
         getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "abc"]
         getRawEndpointQueries (bhRequestEndpoint req)
           `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+      it "getAsyncESQLWith with default options matches getAsyncESQL with no timeout" $ do
+        let r1 = RequestsES8.getAsyncESQL (ES8Types.AsyncESQLId "abc") Nothing
+            r2 = RequestsES8.getAsyncESQLWith (ES8Types.AsyncESQLId "abc") ES8Types.defaultGetAsyncESQLOptions
+        getRawEndpoint (bhRequestEndpoint r1) `shouldBe` getRawEndpoint (bhRequestEndpoint r2)
+        getRawEndpointQueries (bhRequestEndpoint r1)
+          `shouldBe` getRawEndpointQueries (bhRequestEndpoint r2)
+
+      it "getAsyncESQLWith forwards wait_for_completion_timeout from the options record" $ do
+        let opts = ES8Types.defaultGetAsyncESQLOptions {ES8Types.gaesqloWaitForCompletionTimeout = Just "5s"}
+            req = RequestsES8.getAsyncESQLWith (ES8Types.AsyncESQLId "abc") opts
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "abc"]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldBe` [("wait_for_completion_timeout", Just "5s")]
+
+      it "getAsyncESQLWith emits keep_alive and drop_null_columns as query params" $ do
+        let opts =
+              ES8Types.defaultGetAsyncESQLOptions
+                { ES8Types.gaesqloKeepAlive = Just "10d",
+                  ES8Types.gaesqloDropNullColumns = Just True
+                }
+            req = RequestsES8.getAsyncESQLWith (ES8Types.AsyncESQLId "abc") opts
+        getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_query", "async", "abc"]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldContain` [("keep_alive", Just "10d")]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldContain` [("drop_null_columns", Just "true")]
 
       it "deleteAsyncESQL DELETEs /_query/async/{id} with no query" $ do
         let req = RequestsES8.deleteAsyncESQL (ES8Types.AsyncESQLId "FmRleEct")

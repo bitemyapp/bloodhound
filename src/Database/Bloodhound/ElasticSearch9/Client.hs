@@ -27,7 +27,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     getEQLStatus,
     deleteEQLSearch,
     esqlAsync,
+    esqlAsyncWith,
     getAsyncESQL,
+    getAsyncESQLWith,
     deleteAsyncESQL,
     stopAsyncESQL,
     putESQLView,
@@ -314,6 +316,20 @@ esqlAsync ::
   m (ParsedEsResponse AsyncESQLResult)
 esqlAsync = performBHRequest . Requests9.esqlAsync
 
+-- | 'esqlAsyncWith' submits a long-running ES|QL query via
+-- @POST /_query/async@ on Elasticsearch 9 with the documented URI query
+-- parameters. The wire format is identical to ES8. See
+-- "Database.Bloodhound.ElasticSearch8.Client"#esqlAsyncWith for details.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsyncWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLRequest ->
+  ESQLQueryOptions ->
+  m (ParsedEsResponse AsyncESQLResult)
+esqlAsyncWith req = performBHRequest . Requests9.esqlAsyncWith req
+
 -- | 'getAsyncESQL' polls an async ES|QL query by id on Elasticsearch 9.
 -- The wire format is identical to ES8. See
 -- "Database.Bloodhound.ElasticSearch8.Client"#getAsyncESQL for details.
@@ -326,6 +342,19 @@ getAsyncESQL ::
   Maybe Text ->
   m (ParsedEsResponse AsyncESQLResult)
 getAsyncESQL = (performBHRequest .) . Requests9.getAsyncESQL
+
+-- | 'getAsyncESQLWith' is the fully-parameterised form of 'getAsyncESQL'
+-- on Elasticsearch 9. The wire format is identical to ES8. See
+-- "Database.Bloodhound.ElasticSearch8.Client"#getAsyncESQLWith for details.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQLWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  AsyncESQLId ->
+  GetAsyncESQLOptions ->
+  m (ParsedEsResponse AsyncESQLResult)
+getAsyncESQLWith = (performBHRequest .) . Requests9.getAsyncESQLWith
 
 -- | 'deleteAsyncESQL' deletes an async ES|QL result and its context by id
 -- on Elasticsearch 9. The wire format is identical to ES8. Deleting a

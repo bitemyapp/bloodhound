@@ -11,7 +11,9 @@ module Database.Bloodhound.ElasticSearch9.Requests
     esql,
     esqlWith,
     esqlAsync,
+    esqlAsyncWith,
     getAsyncESQL,
+    getAsyncESQLWith,
     deleteAsyncESQL,
     stopAsyncESQL,
     putESQLView,
@@ -181,6 +183,19 @@ esqlAsync ::
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
 esqlAsync = Requests8.esqlAsync
 
+-- | 'esqlAsyncWith' builds the 'BHRequest' for the async ES|QL
+-- @POST /_query\/async@ endpoint on Elasticsearch 9 with the documented
+-- URI query parameters. The wire format is identical to ES8, so the ES8
+-- request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+esqlAsyncWith ::
+  AsyncESQLRequest ->
+  ESQLQueryOptions ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+esqlAsyncWith = Requests8.esqlAsyncWith
+
 -- | 'getAsyncESQL' builds the 'BHRequest' for
 -- @GET /_query\/async\/{id}@ on Elasticsearch 9. The wire format is
 -- identical to ES8, so the ES8 request builder is reused verbatim.
@@ -192,6 +207,18 @@ getAsyncESQL ::
   Maybe Text ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
 getAsyncESQL = Requests8.getAsyncESQL
+
+-- | 'getAsyncESQLWith' is the fully-parameterised form of
+-- 'getAsyncESQL' on Elasticsearch 9. The wire format is identical to
+-- ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+getAsyncESQLWith ::
+  AsyncESQLId ->
+  GetAsyncESQLOptions ->
+  BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
+getAsyncESQLWith = Requests8.getAsyncESQLWith
 
 -- | 'deleteAsyncESQL' builds the 'BHRequest' for
 -- @DELETE /_query\/async\/{id}@ on Elasticsearch 9. The wire format is
