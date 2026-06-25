@@ -11,7 +11,7 @@
 -- replica choice ahead of issuing the actual search.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-shards.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-shards.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/search/"/>.
 module Database.Bloodhound.Internal.Versions.Common.Types.SearchShards

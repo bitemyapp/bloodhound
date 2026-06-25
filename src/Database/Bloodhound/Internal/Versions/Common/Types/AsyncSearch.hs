@@ -270,7 +270,7 @@ asyncSearchStatusCompletionTimeInMillisLens =
 -- "Database.Bloodhound.OpenSearch3.Requests".
 --
 -- The Elasticsearch endpoint documents five parameters
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>):
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#submit-async-search>):
 --
 -- [@wait_for_completion@] @'Just' 'True'@ blocks until the search
 --   completes (or the wait window elapses) instead of returning

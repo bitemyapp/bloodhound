@@ -14,7 +14,7 @@
 -- endpoints, shared verbatim by Elasticsearch (7.x\/8.x\/9.x) and
 -- OpenSearch (1.x\/2.x\/3.x). See
 --
---   * <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES _rank_eval docs>
+--   * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-rank-eval.html ES _rank_eval docs>
 --   * <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch _rank_eval docs>
 module Database.Bloodhound.Internal.Versions.Common.Types.RankEval
   ( -- * Request body
@@ -184,7 +184,7 @@ data RankEvalRequestItem = RankEvalRequestItem
     -- | Known relevance judgements: documents in the target index
     -- with a numerical @rating@ (the higher the more relevant).
     -- Metrics interpret the scale differently — see
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html#rank-eval-metric-spec the metric spec docs>.
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-rank-eval.html#rank-eval-metric-spec the metric spec docs>.
     reiRatings :: [DocumentRating],
     -- | Optional stored search template id. When set, 'reiRequest'
     -- is ignored and 'reiParams' is fed to the template instead.
@@ -703,7 +703,7 @@ rehRatingLens = lens rehRating (\x y -> x {rehRating = y})
 -- | URI parameters accepted by @_rank_eval@ and @/{index}\/_rank_eval@.
 -- Each field maps 1:1 to a query-string parameter of the endpoint
 -- (see the
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-rank-eval.html ES docs>
 -- and the
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch docs>).
 data RankEvalOptions = RankEvalOptions

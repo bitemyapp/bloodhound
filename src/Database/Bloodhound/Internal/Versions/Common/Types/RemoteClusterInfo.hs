@@ -46,7 +46,7 @@ newtype RemoteClustersInfo = RemoteClustersInfo
 -- kept verbatim in 'remoteClusterInfoOther' so new ES fields decode
 -- cleanly rather than failing the whole parser.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-remote-info.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-remote-info.html>)
 data RemoteClusterInfo = RemoteClusterInfo
   { remoteClusterInfoSeeds :: [Text],
     remoteClusterInfoConnected :: Bool,

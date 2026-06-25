@@ -30,7 +30,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- keys of the ES response; anything else the server reports is kept
 -- verbatim in 'pendingTaskOther' so future ES additions decode cleanly.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-pending.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-pending.html>)
 data PendingTask = PendingTask
   { pendingTaskInsertOrder :: Int,
     pendingTaskPriority :: PendingTaskPriority,

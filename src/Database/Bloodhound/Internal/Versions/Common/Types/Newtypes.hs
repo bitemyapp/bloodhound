@@ -123,7 +123,7 @@ unFieldName :: FieldName -> Text
 unFieldName (FieldName x) = x
 
 -- | 'RelationName' describes a relation role between parend and child Documents
---    in a Join relarionship: https://www.elastic.co/guide/en/elasticsearch/reference/current/parent-join.html
+--    in a Join relarionship: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/parent-join.html
 newtype RelationName
   = RelationName Text
   deriving newtype (Eq, Read, Show, ToJSON, FromJSON)
@@ -481,7 +481,7 @@ newtype RangeTimeZone = RangeTimeZone Text
 --   (e.g. @"now-1d"@, @"now/d"@, @"2020-01-01||+1d"@). Carried opaquely:
 --   ES evaluates the expression server-side, so the library does not
 --   parse or interpret it. See
---   <https://www.elastic.co/guide/en/elasticsearch/reference/current/common-options.html#date-math>.
+--   <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/common-options.html#date-math>.
 --
 --   Note: do not wrap a plain ISO-8601 timestamp in this newtype — the
 --   'RangeValue' decoder tries 'UTCTime' before date-math, so an ISO value

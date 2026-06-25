@@ -23,7 +23,7 @@
 -- @vector-tile@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-vector-tile-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-vector-tile-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/search-plugins/search-vector-tile-api/>.
 module Database.Bloodhound.Internal.Versions.Common.Types.VectorTile

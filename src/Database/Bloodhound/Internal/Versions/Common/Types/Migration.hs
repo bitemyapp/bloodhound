@@ -32,7 +32,7 @@
 -- no request-specific type is defined here.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api.html>.
 module Database.Bloodhound.Internal.Versions.Common.Types.Migration
   ( -- * Deprecations endpoint
     DeprecationLevel (..),

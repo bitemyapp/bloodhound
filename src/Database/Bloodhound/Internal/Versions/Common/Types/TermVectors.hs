@@ -11,7 +11,7 @@
 -- particular document.
 --
 -- The endpoint is documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html>
 -- (Elasticsearch) and
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/term-vectors/>
 -- (OpenSearch). Both backends share the same wire shape, so this
@@ -183,7 +183,7 @@ instance ToJSON TermVectorsRequest where
 
 -- | Optional filter applied to the terms returned. Every field
 -- corresponds to a constraint documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html#docs-termvectors-api-request-body>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html#docs-termvectors-api-request-body>.
 -- All fields are 'Maybe' to mirror the request-shape convention used
 -- elsewhere in this package.
 data TermVectorsFilter = TermVectorsFilter
@@ -270,9 +270,9 @@ termVectorsFilterMaxDocFreqLens =
 --
 -- The @POST \/{index}\/_termvectors\/{id}@ and @POST \/_mtermvectors@
 -- endpoints accept a small set of URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html docs-termvectors>
 -- and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>:
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-termvectors.html docs-multi-termvectors>:
 -- @preference@, @realtime@, @routing@, @version@, and @version_type@.
 -- These select the shard, freshness window, and optimistic-concurrency
 -- contract for the lookup; they are distinct from the request-body
@@ -282,7 +282,7 @@ termVectorsFilterMaxDocFreqLens =
 -- | URI parameters of the @POST \/{index}\/_termvectors\/{id}@,
 -- @POST \/_mtermvectors@, and @POST \/{index}\/_mtermvectors@
 -- endpoints. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html docs-termvectors>.
 --
 -- Every field is 'Maybe'; 'defaultTermVectorsOptions' leaves them all
 -- @Nothing@ so the legacy parameterless 'Database.Bloodhound.Common.Requests.getTermVectors'
@@ -371,7 +371,7 @@ boolText False = "false"
 -- is supplied in the URL path (@POST \/{index}\/_mtermvectors@),
 -- the per-doc @_index@ may be omitted.
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-termvectors.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/multi-term-vectors/>.
 

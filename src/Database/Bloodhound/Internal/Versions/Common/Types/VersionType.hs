@@ -14,9 +14,9 @@
 -- (@[internal,external,external_gte]@) and the server rejects it.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html#docs-index-api-version-type>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-index_.html#docs-index-api-version-type>
 -- (Index API) and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html#bulk-api-request-body docs-bulk>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html#bulk-api-request-body docs-bulk>
 -- (Bulk API @_version_type@ per-op metadata).
 module Database.Bloodhound.Internal.Versions.Common.Types.VersionType
   ( VersionType (..),

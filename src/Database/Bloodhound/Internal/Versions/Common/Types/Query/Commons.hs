@@ -48,7 +48,7 @@ instance FromJSON BooleanOperator where
 
 -- | Fuzziness value as a number or 'AUTO'.
 -- See:
--- https://www.elastic.co/guide/en/elasticsearch/reference/current/common-options.html#fuzziness
+-- https://www.elastic.co/guide/en/elasticsearch/reference/7.17/common-options.html#fuzziness
 data Fuzziness = Fuzziness Double | FuzzinessAuto
   deriving stock (Eq, Show, Generic)
 

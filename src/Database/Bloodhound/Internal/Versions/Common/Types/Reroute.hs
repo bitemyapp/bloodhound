@@ -57,7 +57,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Units
 -- via 'RerouteCmdOther' (which holds the whole single-key object
 -- unchanged).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-reroute.html>)
 data RerouteCommand
   = -- | @move@ — manually move a started shard between nodes.
     RerouteMove
@@ -237,7 +237,7 @@ rerouteOptionsParams opts =
 -- shallow-\@Value@ approach used by
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.Cluster.AllocationExplanation'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-reroute.html>)
 data RerouteResponse = RerouteResponse
   { rrAcknowledged :: Bool,
     rrState :: Maybe Value,

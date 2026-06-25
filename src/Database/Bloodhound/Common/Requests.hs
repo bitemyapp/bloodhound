@@ -593,7 +593,7 @@ verifySnapshotRepoWith (SnapshotRepoName n) opts =
 -- OpenSearch, so this builder is shared by every versioned client
 -- via "Database.Bloodhound.Common.Client".
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/clean-up-snapshot-repo-api.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/clean-up-snapshot-repo-api.html>,
 -- <https://docs.opensearch.org/latest/api-reference/snapshots/clean-up-snapshot-repository/>)
 cleanupSnapshotRepo ::
   SnapshotRepoName ->
@@ -664,7 +664,7 @@ indexSelectionName (IndexList (i :| is)) = T.intercalate "," (unIndexName <$> (i
 -- Elasticsearch and OpenSearch, so this builder is shared by every
 -- versioned client via "Database.Bloodhound.Common.Client".
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/clone-snapshot-api.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/clone-snapshot-api.html>,
 -- <https://docs.opensearch.org/latest/api-reference/snapshots/clone-snapshot/>)
 cloneSnapshot ::
   SnapshotRepoName ->
@@ -704,7 +704,7 @@ getSnapshots repoName sel = getSnapshotsWith repoName sel defaultSnapshotSelecti
 -- parameters. Calling with 'defaultSnapshotSelectionOptions' is
 -- byte-for-byte identical to 'getSnapshots'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/get-snapshot-api.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-snapshot-api.html>)
 getSnapshotsWith ::
   SnapshotRepoName ->
   SnapshotSelection ->
@@ -768,7 +768,7 @@ instance FromJSON SIs where
 -- (files copied, sizes, stages) for monitoring non-blocking snapshot
 -- workflows.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/get-snapshot-status-api.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-snapshot-status-api.html>)
 getSnapshotStatus ::
   SnapshotRepoName ->
   SnapshotName ->
@@ -812,7 +812,7 @@ deleteSnapshotWith (SnapshotRepoName repoName) (SnapshotName snapName) opts =
   delete (["_snapshot", repoName, snapName] `withQueries` snapshotMasterTimeoutOptionsParams opts)
 
 -- | Restore a snapshot to the cluster See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/modules-snapshots.html#_restore>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/modules-snapshots.html#_restore>
 -- for more details.
 restoreSnapshot ::
   SnapshotRepoName ->
@@ -858,7 +858,7 @@ getNodesInfo sel = getNodesInfoWith sel defaultNodeInfoOptions
 -- Passing 'defaultNodeInfoOptions' yields a request byte-for-byte
 -- identical to 'getNodesInfo'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-info.html>)
 getNodesInfoWith ::
   NodeSelection ->
   NodeInfoOptions ->
@@ -890,7 +890,7 @@ getNodesStats sel = getNodesStatsWith sel defaultNodeStatsOptions
 -- Passing 'defaultNodeStatsOptions' yields a request byte-for-byte
 -- identical to 'getNodesStats'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-stats.html>)
 getNodesStatsWith ::
   NodeSelection ->
   NodeStatsOptions ->
@@ -922,7 +922,7 @@ getNodesUsage sel = getNodesUsageWith sel defaultNodeUsageOptions
 -- Passing 'defaultNodeUsageOptions' yields a request byte-for-byte
 -- identical to 'getNodesUsage'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-usage.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-usage.html>)
 getNodesUsageWith ::
   NodeSelection ->
   NodeUsageOptions ->
@@ -981,7 +981,7 @@ nodeSelectorSeg (NodeByAttribute (NodeAttrName a) v) = a <> ":" <> v
 -- @type@, @ignore_idle_threads@, @master_timeout@, @timeout@), use
 -- 'getNodesHotThreadsWith'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-hot-threads.html>)
 getNodesHotThreads ::
   Maybe NodeSelector ->
   Maybe ThreadCount ->
@@ -999,7 +999,7 @@ getNodesHotThreads mSel mThreadCount =
 -- * @Nothing@ selector → @GET /_nodes/hot_threads@ (server picks a node).
 -- * @Just sel@ → @GET /_nodes/{seg}/hot_threads@ restricted to that node.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-hot-threads.html>)
 getNodesHotThreadsWith ::
   Maybe NodeSelector ->
   HotThreadsOptions ->
@@ -1054,7 +1054,7 @@ hotThreadsOptionsParams opts =
 -- not exposed here. Callers who need it should file a follow-up.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-reload-secure.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-reload-secure.html>
 -- (or the OpenSearch equivalent).
 reloadSecureSettings ::
   Maybe NodeSelection ->
@@ -1076,7 +1076,7 @@ getClusterHealth = getClusterHealthWith defaultClusterHealthOptions
 -- (no parameters). See 'clusterHealthOptionsParams' for the rendering of
 -- each field.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-health.html>)
 getClusterHealthWith :: ClusterHealthOptions -> BHRequest StatusDependant ClusterHealth
 getClusterHealthWith opts =
   get $ ["_cluster", "health"] `withQueries` clusterHealthOptionsParams opts
@@ -1085,7 +1085,7 @@ getClusterHealthWith opts =
 -- single index — the @GET /_cluster/health/{index}@ form. It is the
 -- per-index counterpart to 'getClusterHealth'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-health.html>)
 getClusterHealthForIndex :: IndexName -> BHRequest StatusDependant ClusterHealth
 getClusterHealthForIndex = getClusterHealthForIndexWith defaultClusterHealthOptions
 
@@ -1142,7 +1142,7 @@ clusterHealthOptionsParams opts =
 -- 'getClusterStateWith' to pass metric\/index filters or
 -- @local@\/@master_timeout@\/@wait_for_metadata_version@\/@filter_path@.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-state.html>)
 getClusterState :: BHRequest StatusDependant ClusterState
 getClusterState = getClusterStateWith defaultClusterStateOptions
 
@@ -1161,7 +1161,7 @@ getClusterState = getClusterStateWith defaultClusterStateOptions
 -- Pass 'defaultClusterStateOptions' to reproduce the bare behaviour
 -- (no path segments beyond @/_cluster/state@, no query string).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-state.html>)
 getClusterStateWith ::
   ClusterStateOptions ->
   BHRequest StatusDependant ClusterState
@@ -1177,7 +1177,7 @@ getClusterStateWith opts =
 -- fields are typed; the rest is preserved verbatim in the @*Other@
 -- 'Value' fields of 'ClusterStatsIndices' and 'ClusterStatsNodes'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-stats.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-stats.html>)
 getClusterStats :: BHRequest StatusDependant ClusterStats
 getClusterStats = get ["_cluster", "stats"]
 
@@ -1188,7 +1188,7 @@ getClusterStats = get ["_cluster", "stats"]
 -- @tasks@ array; 'getPendingTasks' unwraps it so callers receive the
 -- plain list of 'PendingTask' values (empty when the cluster is idle).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-pending.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-pending.html>)
 getPendingTasks :: BHRequest StatusDependant [PendingTask]
 getPendingTasks = unPendingTasksResponse <$> get ["_cluster", "pending_tasks"]
 
@@ -1220,7 +1220,7 @@ instance FromJSON PendingTasksResponse where
 -- 'aeUnassignedInfo', 'aeCurrentNode') are kept as 'Data.Aeson.Value'
 -- for inspection with aeson combinators.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-allocation-explain.html>)
 explainAllocation ::
   Maybe AllocationExplainRequest ->
   BHRequest StatusDependant AllocationExplanation
@@ -1247,7 +1247,7 @@ explainAllocation (Just body) =
 -- targeting ES 7.x should hit @GET /_remote/info@ directly via the
 -- lower-level client rather than this builder.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-remote-info.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-remote-info.html>)
 getRemoteClusterInfo :: BHRequest StatusDependant RemoteClustersInfo
 getRemoteClusterInfo = get ["_cluster", "remote", "info"]
 
@@ -1277,7 +1277,7 @@ getRemoteClusterInfo = get ["_cluster", "remote", "info"]
 -- @Test.ParseEsResponseSpec@ pins the 'Acknowledged' @null@→@True@
 -- mapping.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-post-voting-config-exclusions.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-post-voting-config-exclusions.html>)
 updateVotingConfigExclusions ::
   VotingConfigExclusionOptions ->
   BHRequest StatusDependant Acknowledged
@@ -1302,7 +1302,7 @@ updateVotingConfigExclusions opts =
 -- 'Acknowledged' @True@ via 'parseEsResponse' (empty body →
 -- @null@ → 'Acknowledged' @True@).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-delete-voting-config-exclusions.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-delete-voting-config-exclusions.html>)
 clearVotingConfigExclusions :: BHRequest StatusDependant Acknowledged
 clearVotingConfigExclusions = delete ["_cluster", "voting_config_exclusions"]
 
@@ -1312,7 +1312,7 @@ clearVotingConfigExclusions = delete ["_cluster", "voting_config_exclusions"]
 -- 'csoIncludeDefaults' option is set. Use 'getClusterSettingsWith' to
 -- pass URI parameters.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-get-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-get-settings.html>)
 getClusterSettings :: BHRequest StatusDependant ClusterSettings
 getClusterSettings = getClusterSettingsWith defaultClusterSettingsOptions
 
@@ -1323,7 +1323,7 @@ getClusterSettings = getClusterSettingsWith defaultClusterSettingsOptions
 -- behaviour (no parameters). See 'clusterSettingsOptionsParams' for the
 -- rendering of each field.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-get-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-get-settings.html>)
 getClusterSettingsWith :: ClusterSettingsOptions -> BHRequest StatusDependant ClusterSettings
 getClusterSettingsWith opts =
   get $ ["_cluster", "settings"] `withQueries` clusterSettingsOptionsParams opts
@@ -1338,7 +1338,7 @@ getClusterSettingsWith opts =
 -- /Note/: this builder is 'StatusDependant'. A malformed or rejected
 -- setting surfaces as an 'EsError' rather than being swallowed.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-update-settings.html>)
 updateClusterSettings ::
   ClusterSettingsUpdate ->
   BHRequest StatusDependant Acknowledged
@@ -1352,7 +1352,7 @@ updateClusterSettings = updateClusterSettingsWith defaultClusterSettingsUpdateOp
 -- (no parameters). See 'clusterSettingsUpdateOptionsParams' for the
 -- rendering of each field.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-update-settings.html>)
 updateClusterSettingsWith ::
   ClusterSettingsUpdateOptions ->
   ClusterSettingsUpdate ->
@@ -1378,7 +1378,7 @@ updateClusterSettingsWith opts update =
 -- /Note/: this builder is 'StatusDependant'. A rejected command surfaces
 -- as an 'EsError' rather than being swallowed.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-reroute.html>)
 rerouteCluster ::
   [RerouteCommand] ->
   BHRequest StatusDependant Acknowledged
@@ -1396,7 +1396,7 @@ rerouteCluster cmds = post ["_cluster", "reroute"] (encode body)
 -- when @explain\@true@. See 'rerouteOptionsParams' for the rendering of
 -- each field.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-reroute.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-reroute.html>)
 rerouteClusterWith ::
   RerouteOptions ->
   [RerouteCommand] ->
@@ -1433,7 +1433,7 @@ createIndexWith updates shards indexName =
 -- every body field (@settings@, @mappings@, @aliases@) and URI parameter
 -- (@wait_for_active_shards@, @master_timeout@, @timeout@) accepted by
 -- @PUT \/\<index\>@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-create-index.html>).
 -- This is a superset of 'createIndex' \/ 'createIndexWith'.
 --
 -- Passing @'defaultCreateIndexOptions' { 'cioSettings' = 'Just' s }@ is
@@ -1500,7 +1500,7 @@ flushIndex = flushIndexWith defaultFlushIndexOptions
 -- 'FlushIndexOptions'; pass 'defaultFlushIndexOptions' to reproduce the
 -- legacy behaviour (no parameters).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-flush.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-flush.html>)
 flushIndexWith ::
   FlushIndexOptions ->
   IndexName ->
@@ -1522,7 +1522,7 @@ flushIndexWith opts indexName =
 -- exposed.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clearcache.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-clearcache.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/clear-cache/>.
 --
@@ -1566,7 +1566,7 @@ updateIndexSettings updates indexName =
 -- pass 'defaultUpdateIndexSettingsOptions' to reproduce the legacy
 -- behaviour (no parameters).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-update-settings.html>)
 updateIndexSettingsWith ::
   NonEmpty UpdatableIndexSetting ->
   IndexName ->
@@ -1596,7 +1596,7 @@ getIndexSettings indexName =
 -- pass 'defaultGetIndexSettingsOptions' to reproduce the legacy
 -- behaviour (no parameters).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-settings.html>)
 getIndexSettingsWith ::
   IndexName ->
   GetIndexSettingsOptions ->
@@ -1606,7 +1606,7 @@ getIndexSettingsWith indexName opts =
 
 -- | 'getIndexStats' returns statistics for a single index — the
 -- @GET \/\<index\>\/_stats@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-stats.html>).
 -- The response covers indexing, search, get, merge, flush, refresh,
 -- query_cache, fielddata, docs, store, translog, segments and completion
 -- stats; only 'docs' and 'store' are typed on this first cut, the rest
@@ -1618,7 +1618,7 @@ getIndexStats indexName =
 -- | 'getIndex' fetches the full definition of a single index — its
 -- @aliases@, @mappings@ and @settings@ — in one request. Wraps the
 -- @GET \/\<index\>@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-index.html>).
 -- Use 'getIndexSettings' when only the settings are needed; 'getIndex'
 -- is the right choice when mappings or aliases are also required.
 getIndex :: IndexName -> BHRequest StatusDependant IndexInfo
@@ -1629,7 +1629,7 @@ getIndex indexName =
 -- shard recoveries for the given index (e.g. after snapshot restore,
 -- replica allocation or peer recovery on node restart). Wraps the
 -- @GET \/\<index\>\/_recovery@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-recovery.html>).
 getIndexRecovery :: IndexName -> BHRequest StatusDependant IndexRecovery
 getIndexRecovery indexName =
   get [unIndexName indexName, "_recovery"]
@@ -1637,7 +1637,7 @@ getIndexRecovery indexName =
 -- | 'getIndexSegments' returns low-level Lucene segment information
 -- (one entry per shard copy: primary and each replica) for the given
 -- index. Wraps the @GET \/\<index\>\/_segments@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-segments.html>,
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
 getIndexSegments :: IndexName -> BHRequest StatusDependant IndexSegments
@@ -1648,7 +1648,7 @@ getIndexSegments indexName =
 -- (primary and each replica) of the given index — where each copy is
 -- allocated and its allocation state. Wraps the
 -- @GET \/\<index\>\/_shard_stores@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shards-stores.html>,
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
 --
@@ -1671,7 +1671,7 @@ getShardStoresWith indexName opts =
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps the @GET /_resolve/index\/{name}@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-resolve-index-api.html>,
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
 --
@@ -1727,7 +1727,7 @@ resolveIndexWith opts patterns =
 -- to the cluster — indices whose shard data exists on disk but that
 -- have no cluster-state metadata, e.g. after a partial master-node
 -- loss. Wraps @GET /_dangling@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/dangling-index-apis.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/dangling-index-apis.html>).
 --
 -- A healthy cluster returns an empty list. /Not/ implemented by
 -- OpenSearch — a request against an OS backend surfaces as an
@@ -1797,7 +1797,7 @@ deleteDanglingIndexWith uuid opts =
 -- block until the previous force merge is complete.
 
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-forcemerge.html#indices-forcemerge>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-forcemerge.html#indices-forcemerge>.
 -- Nothing
 -- worthwhile comes back in the response body, so matching on the status
 -- should suffice.
@@ -1869,7 +1869,7 @@ refreshIndex = refreshIndexWith defaultRefreshIndexOptions
 -- legacy behaviour (no parameters). (@force@ has been a no-op server-side
 -- since ES 2.1 but is still accepted by every backend.)
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-refresh.html>)
 refreshIndexWith ::
   RefreshIndexOptions ->
   IndexName ->
@@ -1917,7 +1917,7 @@ waitForYellowIndex indexName =
 -- parameters (@dry_run@, @master_timeout@, @timeout@,
 -- @wait_for_active_shards@) are not modelled here.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-rollover-index.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-rollover-index.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/rollover-index/>.
 --
 -- @since 0.26.0.0
@@ -1953,7 +1953,7 @@ rolloverIndex alias mConditions =
 -- must be a divisor of the source's. Pass @settings@ via
 -- 'shrinkSettingsOptions' to override the target's shard count.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shrink-index.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shrink-index.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/shrink-index/>.
 --
 -- @since 0.26.0.0
@@ -1974,7 +1974,7 @@ shrinkIndex source target =
 -- Pass @settings@ via 'splitSettingsOptions' to set the target shard
 -- count.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-split-index.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-split-index.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/split-index/>.
 --
 -- @since 0.26.0.0
@@ -1992,7 +1992,7 @@ splitIndex source target =
 -- (@index.blocks.write: true@); the target inherits the source's
 -- @number_of_shards@.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clone-index.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-clone-index.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/clone-index/>.
 --
 -- @since 0.26.0.0
@@ -2048,7 +2048,7 @@ openOrCloseIndexesWith oci opts indexName =
 -- 'OpenCloseIndexOptions'; pass 'defaultOpenCloseIndexOptions' to
 -- reproduce the legacy behaviour (no parameters).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>)
 openIndexWith ::
   OpenCloseIndexOptions ->
   IndexName ->
@@ -2060,7 +2060,7 @@ openIndexWith = openOrCloseIndexesWith OpenIndex
 -- 'OpenCloseIndexOptions'; pass 'defaultOpenCloseIndexOptions' to
 -- reproduce the legacy behaviour (no parameters).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>)
 closeIndexWith ::
   OpenCloseIndexOptions ->
   IndexName ->
@@ -2068,7 +2068,7 @@ closeIndexWith ::
 closeIndexWith = openOrCloseIndexesWith CloseIndex
 
 -- | 'openIndex' opens an index given a 'Server' and an 'IndexName'. Explained in further detail at
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>
 --
 -- >>> response <- runBH' $ openIndex testIndex
 --
@@ -2079,7 +2079,7 @@ openIndex :: IndexName -> BHRequest StatusIndependant Acknowledged
 openIndex = openOrCloseIndexes OpenIndex
 
 -- | 'closeIndex' closes an index given a 'Server' and an 'IndexName'. Explained in further detail at
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>
 --
 -- >>> response <- runBH' $ closeIndex testIndex
 --
@@ -2125,7 +2125,7 @@ instance FromJSON ListedIndexNameWithCount where
 -- future columns preserved verbatim in 'cirOther'.
 --
 -- See 'catIndicesOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-indices.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-indices.html>
 -- for the upstream documentation.
 catIndicesWith :: CatIndicesOptions -> BHRequest StatusDependant [CatIndicesRow]
 catIndicesWith opts =
@@ -2136,7 +2136,7 @@ catIndicesWith opts =
 -- @'catAliasesWith' 'Nothing' 'defaultCatAliasesOptions'@.
 --
 -- See 'catAliasesWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-aliases.html>
 -- for the upstream documentation.
 catAliases :: BHRequest StatusDependant [CatAliasesRow]
 catAliases = catAliasesWith Nothing defaultCatAliasesOptions
@@ -2155,7 +2155,7 @@ catAliases = catAliasesWith Nothing defaultCatAliasesOptions
 -- preserved verbatim in 'carOther'.
 --
 -- See 'catAliasesOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-aliases.html>
 -- for the upstream documentation.
 catAliasesWith ::
   Maybe AliasName ->
@@ -2174,7 +2174,7 @@ catAliasesWith mAlias opts =
 -- @'catAllocationWith' 'Nothing' 'defaultCatAllocationOptions'@.
 --
 -- See 'catAllocationWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-allocation.html>
 -- for the upstream documentation.
 catAllocation :: BHRequest StatusDependant [CatAllocationRow]
 catAllocation = catAllocationWith Nothing defaultCatAllocationOptions
@@ -2194,7 +2194,7 @@ catAllocation = catAllocationWith Nothing defaultCatAllocationOptions
 -- sentinel) and any future columns preserved verbatim in 'calrOther'.
 --
 -- See 'catAllocationOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-allocation.html>
 -- for the upstream documentation.
 catAllocationWith ::
   Maybe NodeName ->
@@ -2212,7 +2212,7 @@ catAllocationWith mNode opts =
 -- @'catCountWith' 'Nothing' 'defaultCatCountOptions'@.
 --
 -- See 'catCountWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-count.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2232,7 +2232,7 @@ catCount = catCountWith Nothing defaultCatCountOptions
 -- preserved verbatim in 'ccrOther'.
 --
 -- See 'catCountOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-count.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2252,7 +2252,7 @@ catCountWith mIndex opts =
 -- @'catMasterWith' 'defaultCatMasterOptions'@.
 --
 -- See 'catMasterWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-master.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2267,7 +2267,7 @@ catMaster = catMasterWith defaultCatMasterOptions
 -- any future columns preserved verbatim in 'cmrOther'.
 --
 -- See 'catMasterOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-master.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2282,7 +2282,7 @@ catMasterWith opts =
 -- @'catHealthWith' 'defaultCatHealthOptions'@.
 --
 -- See 'catHealthWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-health.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2297,7 +2297,7 @@ catHealth = catHealthWith defaultCatHealthOptions
 -- any future columns preserved verbatim in 'chrOther'.
 --
 -- See 'catHealthOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-health.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2313,7 +2313,7 @@ catHealthWith opts =
 -- list is empty when the cluster is idle.
 --
 -- See 'catPendingTasksWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-pending-tasks.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2331,7 +2331,7 @@ catPendingTasks = catPendingTasksWith defaultCatPendingTasksOptions
 --
 -- See 'catPendingTasksOptionsParams' for the rendering of each field,
 -- and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-pending-tasks.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2347,7 +2347,7 @@ catPendingTasksWith opts =
 -- empty on a cluster with no plugins installed.
 --
 -- See 'catPluginsWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-plugins.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2362,7 +2362,7 @@ catPlugins = catPluginsWith defaultCatPluginsOptions
 -- typed and any future columns preserved verbatim in 'cprOther'.
 --
 -- See 'catPluginsOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-plugins.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2377,7 +2377,7 @@ catPluginsWith opts =
 -- @'catTemplatesWith' 'Nothing' 'defaultCatTemplatesOptions'@.
 --
 -- See 'catTemplatesWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-templates.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2399,7 +2399,7 @@ catTemplates = catTemplatesWith Nothing defaultCatTemplatesOptions
 -- 'ctprOther'.
 --
 -- See 'catTemplatesOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-templates.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2419,7 +2419,7 @@ catTemplatesWith mName opts =
 -- @'catThreadPoolWith' 'Nothing' 'defaultCatThreadPoolOptions'@.
 --
 -- See 'catThreadPoolWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-thread-pool.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2444,7 +2444,7 @@ catThreadPool = catThreadPoolWith Nothing defaultCatThreadPoolOptions
 -- verbatim in 'ctprlOther'.
 --
 -- See 'catThreadPoolOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-thread-pool.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2465,7 +2465,7 @@ catThreadPoolWith mPool opts =
 -- @'catFielddataWith' 'Nothing' 'defaultCatFielddataOptions'@.
 --
 -- See 'catFielddataWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-fielddata.html>
 -- for the upstream documentation.
 catFielddata :: BHRequest StatusDependant [CatFielddataRow]
 catFielddata = catFielddataWith Nothing defaultCatFielddataOptions
@@ -2484,7 +2484,7 @@ catFielddata = catFielddataWith Nothing defaultCatFielddataOptions
 -- preserved verbatim in 'cfdrOther'.
 --
 -- See 'catFielddataOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-fielddata.html>
 -- for the upstream documentation.
 catFielddataWith ::
   Maybe FieldName ->
@@ -2503,7 +2503,7 @@ catFielddataWith mField opts =
 -- empty when no custom node attributes are configured.
 --
 -- See 'catNodeattrsWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodeattrs.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2519,7 +2519,7 @@ catNodeattrs = catNodeattrsWith defaultCatNodeattrsOptions
 -- typed and any future columns preserved verbatim in 'cnarOther'.
 --
 -- See 'catNodeattrsOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodeattrs.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2535,7 +2535,7 @@ catNodeattrsWith opts =
 -- list is empty when no repositories are registered.
 --
 -- See 'catRepositoriesWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-repositories.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2553,7 +2553,7 @@ catRepositories = catRepositoriesWith defaultCatRepositoriesOptions
 --
 -- See 'catRepositoriesOptionsParams' for the rendering of each field,
 -- and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-repositories.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2568,7 +2568,7 @@ catRepositoriesWith opts =
 -- @'catShardsWith' 'Nothing' 'defaultCatShardsOptions'@.
 --
 -- See 'catShardsWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-shards.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2589,7 +2589,7 @@ catShards = catShardsWith Nothing defaultCatShardsOptions
 -- preserved verbatim in 'csrOther'.
 --
 -- See 'catShardsOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-shards.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2610,7 +2610,7 @@ catShardsWith mIndex opts =
 -- when the cluster is idle.
 --
 -- See 'catTasksWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-tasks.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2625,7 +2625,7 @@ catTasks = catTasksWith defaultCatTasksOptions
 -- typed and any future columns preserved verbatim in 'ctrrOther'.
 --
 -- See 'catTasksOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-tasks.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2641,7 +2641,7 @@ catTasksWith opts =
 -- @'catSnapshotsWith' 'Nothing' 'defaultCatSnapshotsOptions'@.
 --
 -- See 'catSnapshotsWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-snapshots.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2662,7 +2662,7 @@ catSnapshots = catSnapshotsWith Nothing defaultCatSnapshotsOptions
 -- any future columns preserved verbatim in 'csnrOther'.
 --
 -- See 'catSnapshotsOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-snapshots.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2683,7 +2683,7 @@ catSnapshotsWith mRepo opts =
 -- @'catNodesWith' 'defaultCatNodesOptions'@.
 --
 -- See 'catNodesWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodes.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2707,7 +2707,7 @@ catNodes = catNodesWith defaultCatNodesOptions
 -- the returned list client-side.
 --
 -- See 'catNodesOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodes.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2722,7 +2722,7 @@ catNodesWith opts =
 -- @'catSegmentsWith' 'Nothing' 'defaultCatSegmentsOptions'@.
 --
 -- See 'catSegmentsWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-segments.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2739,7 +2739,7 @@ catSegments = catSegmentsWith Nothing defaultCatSegmentsOptions
 -- future columns preserved verbatim in 'cserOther'.
 --
 -- See 'catSegmentsOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-segments.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2759,7 +2759,7 @@ catSegmentsWith mIndex opts =
 -- @'catRecoveryWith' 'Nothing' 'defaultCatRecoveryOptions'@.
 --
 -- See 'catRecoveryWith' for the parameterised form, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-recovery.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2776,7 +2776,7 @@ catRecovery = catRecoveryWith Nothing defaultCatRecoveryOptions
 -- any future columns preserved verbatim in 'cryrOther'.
 --
 -- See 'catRecoveryOptionsParams' for the rendering of each field, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-recovery.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -2796,7 +2796,7 @@ catRecoveryWith mIndex opts =
 -- success. Useful for cluster maintenance: temporarily disabling
 -- writes, reads, or metadata operations without closing the index.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-blocks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
 --
 -- @since 0.26.0.0
@@ -2821,7 +2821,7 @@ addIndexBlock indexName block =
 -- encapsulates that routing so callers see a single,
 -- 'IndexBlock'-parameterised teardown.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-blocks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>.
 --
 -- @since 0.26.0.0
@@ -2836,7 +2836,7 @@ removeIndexBlock indexName block =
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>
 --
 -- >>> let src = IndexName "a-real-index"
 -- >>> let aliasName = IndexName "an-alias"
@@ -2861,7 +2861,7 @@ updateIndexAliases = updateIndexAliasesWith defaultUpdateAliasesOptions
 -- reproduce the bare behaviour (no parameters). See
 -- 'updateAliasesOptionsParams' for the rendering of each field.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>)
 updateIndexAliasesWith ::
   UpdateAliasesOptions ->
   NonEmpty IndexAliasAction ->
@@ -2890,7 +2890,7 @@ getIndexAliases =
 -- not attached to that index) surfaces as an 'EsError' rather than an
 -- empty list — wrap with 'tryEsError' for a miss-tolerant variant.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>)
 getIndexAlias ::
   IndexName ->
   Maybe AliasName ->
@@ -2919,7 +2919,7 @@ deleteIndexAlias (IndexAliasName name) =
 -- uses the @_all@ wildcard), this leaves any other index that happens
 -- to publish the same alias name untouched.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>)
 deleteIndexAliasFrom ::
   IndexName ->
   IndexAliasName ->
@@ -2937,7 +2937,7 @@ deleteIndexAliasFrom srcIndex (IndexAliasName name) =
 --
 -- >>> _ <- runBH' $ createIndexAlias (IndexName "my-index") (IndexAliasName (IndexName "my-alias")) defaultIndexAliasCreate
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>)
 createIndexAlias ::
   IndexName ->
   IndexAliasName ->
@@ -2953,14 +2953,14 @@ createIndexAlias srcIndex (IndexAliasName name) body =
 --
 -- >>> present <- runBH' $ aliasExists (IndexAliasName (IndexName "my-alias"))
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-alias-exists.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-alias-exists.html>)
 aliasExists :: IndexAliasName -> BHRequest StatusDependant Bool
 aliasExists (IndexAliasName name) =
   doesExist ["_alias", unIndexName name]
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at
---  <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/indices-templates.html>
+--  <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-templates.html>
 --
 --  >>> let idxTpl = IndexTemplate [IndexPattern "tweet-*"] (Just (IndexSettings (ShardCount 1) (ReplicaCount 1))) [toJSON TweetMapping]
 --  >>> resp <- runBH' $ putTemplate idxTpl (TemplateName "tweet-tpl")
@@ -2997,7 +2997,7 @@ templateExists (TemplateName templateName) =
 -- server-normalised @settings@ \/ @mappings@ fields; see 'TemplateInfo'
 -- for why those are not typed.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 getTemplate ::
   Maybe TemplateNamePattern ->
   BHRequest StatusDependant [TemplateInfo]
@@ -3032,7 +3032,7 @@ deleteTemplate (TemplateName templateName) =
 -- template with the given name already exists, use
 -- 'putIndexTemplateWith' with @'ctoCreate' = 'Just' True@.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-put-index-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-put-index-template.html>)
 putIndexTemplate ::
   TemplateName ->
   ComposableTemplate ->
@@ -3077,7 +3077,7 @@ putIndexTemplateWith (TemplateName templateName) template opts =
 -- pattern matches exactly one template. The body of each
 -- 'IndexTemplateInfo' is decoded into a 'ComposableTemplate'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 getIndexTemplate ::
   Maybe TemplateNamePattern ->
   BHRequest StatusDependant [IndexTemplateInfo]
@@ -3100,7 +3100,7 @@ getIndexTemplate mPattern =
 -- swallowed. Callers that want miss-tolerant deletion should use
 -- 'tryPerformBHRequest'.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-delete-index-template.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-delete-index-template.html>
 deleteIndexTemplate ::
   TemplateName ->
   BHRequest StatusDependant Acknowledged
@@ -3128,7 +3128,7 @@ deleteIndexTemplate (TemplateName templateName) =
 -- 4xx (e.g. an invalid body) is surfaced as an 'EsError' rather than
 -- swallowed.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-simulate-template.html>)
 simulateIndexTemplate ::
   ComposableTemplate ->
   BHRequest StatusDependant SimulatedTemplate
@@ -3183,7 +3183,7 @@ simulateIndexTemplateWith template opts =
 --
 -- This builder is 'StatusDependant', matching 'simulateIndexTemplate'.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-index-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-simulate-index-api.html>
 simulateIndex ::
   IndexName ->
   BHRequest StatusDependant SimulatedTemplate
@@ -3225,7 +3225,7 @@ simulateIndexWith indexName opts =
 -- already exists, issue the request with a @create=true@ query
 -- parameter (not modelled here — use the underlying 'put' if needed).
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-component-template.html>)
 putComponentTemplate ::
   TemplateName ->
   ComponentTemplate ->
@@ -3244,7 +3244,7 @@ putComponentTemplate (TemplateName templateName) template =
 -- swallowed. Callers that want miss-tolerant deletion should use
 -- 'tryPerformBHRequest'.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-component-template.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-component-template.html>
 deleteComponentTemplate ::
   TemplateName ->
   BHRequest StatusDependant Acknowledged
@@ -3271,7 +3271,7 @@ deleteComponentTemplate (TemplateName templateName) =
 -- pattern matches exactly one template. The body of each
 -- 'ComponentTemplateInfo' is decoded into a 'ComponentTemplate'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/getting-component-templates.html>)
 getComponentTemplate ::
   Maybe TemplateNamePattern ->
   BHRequest StatusDependant [ComponentTemplateInfo]
@@ -3299,7 +3299,7 @@ putMapping indexName mapping =
 
 -- | 'getMapping' fetches the mapping for a given index. Wraps the
 -- @GET \/\<index\>\/_mapping@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-mapping.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-mapping.html>).
 --
 -- The response is generic over any 'FromJSON' @r@, mirroring
 -- 'putMapping'. Decode into a 'Value' for an untyped view of
@@ -3312,7 +3312,7 @@ getMapping indexName =
 
 -- | 'getFieldMapping' fetches the mapping for specific fields of a given
 -- index. Wraps the @GET \/\<index\>\/_mapping\/field\/\<fields\>@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-field-mapping.html>).
 --
 -- The response is generic over any 'FromJSON' @r', mirroring 'getMapping'.
 -- Decode into a 'Value' for an untyped view, or into
@@ -3400,7 +3400,7 @@ updateDocument indexName cfg patch (DocId docId) =
 -- @op_type@, …) shared with the Index API.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update.html docs-update>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update.html docs-update>.
 updateDocumentWith ::
   IndexName ->
   IndexDocumentSettings ->
@@ -3422,7 +3422,7 @@ updateByQuery = updateByQueryWith defaultByQueryOptions
 
 -- | Like 'updateByQuery' but accepts 'ByQueryOptions' carrying the
 -- URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-query-params docs-update-by-query>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update-by-query.html#docs-update-by-query-api-query-params docs-update-by-query>.
 -- 'defaultByQueryOptions' makes this byte-for-byte equivalent to
 -- 'updateByQuery'.
 updateByQueryWith ::
@@ -3463,7 +3463,7 @@ updateByQueryWith opts indexName q mScript =
 -- batch completes (to prevent scroll timeouts).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-rethrottle-api docs-update-by-query-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update-by-query.html#docs-update-by-query-rethrottle-api docs-update-by-query-rethrottle-api>.
 rethrottleUpdateByQuery ::
   TaskNodeId ->
   RethrottleRate ->
@@ -3529,7 +3529,7 @@ indexQueryString cfg (DocId docId) =
     -- HTTP 400, which is much louder than silently dropping the check
     -- (the previous behaviour would have indexed without OCC, hiding
     -- the caller's mistake). See
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html#docs-index-api-if-seq-no>.
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-index_.html#docs-index-api-if-seq-no>.
     ifSeqNoParams = case (idsIfSeqNo cfg, idsIfPrimaryTerm cfg) of
       (Just seqNo, Just primaryTerm) ->
         [ ("if_seq_no", Just (showText seqNo)),
@@ -3566,7 +3566,7 @@ deleteDocument = deleteDocumentWith defaultDeleteDocumentOptions
 
 -- | Like 'deleteDocument' but accepts 'DeleteDocumentOptions' carrying
 -- the URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete.html#docs-delete-api-query-params docs-delete>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-delete.html#docs-delete-api-query-params docs-delete>
 -- (@wait_for_active_shards@, @refresh@, @routing@, @timeout@,
 -- @version@, @version_type@, @if_seq_no@, @if_primary_term@).
 -- 'defaultDeleteDocumentOptions' makes this byte-for-byte equivalent
@@ -3592,7 +3592,7 @@ deleteByQuery = deleteByQueryWith defaultByQueryOptions
 
 -- | Like 'deleteByQuery' but accepts 'ByQueryOptions' carrying the
 -- URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-api-query-params docs-delete-by-query>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-delete-by-query.html#docs-delete-by-query-api-query-params docs-delete-by-query>.
 -- 'defaultByQueryOptions' makes this byte-for-byte equivalent to
 -- 'deleteByQuery'. Like 'updateByQueryWith' the response type is
 -- polymorphic: callers that pass @bqoWaitForCompletion = Just False@
@@ -3630,7 +3630,7 @@ deleteByQueryWith opts indexName query =
 -- batch completes (to prevent scroll timeouts).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api docs-delete-by-query-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api docs-delete-by-query-rethrottle-api>.
 rethrottleDeleteByQuery ::
   TaskNodeId ->
   RethrottleRate ->
@@ -3643,7 +3643,7 @@ rethrottleDeleteByQuery (TaskNodeId task) rate =
         `withQueries` [("requests_per_second", Just (renderRethrottleRate rate))]
 
 -- | 'bulk' uses
---   <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html Elasticsearch's bulk API>
+--   <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html Elasticsearch's bulk API>
 --   to perform bulk operations. The 'BulkOperation' data type encodes the
 --   index\/update\/delete\/create operations. You pass a 'V.Vector' of 'BulkOperation's
 --   and a 'Server' to 'bulk' in order to send those operations up to your Elasticsearch
@@ -3823,7 +3823,7 @@ getDocumentWith opts indexName (DocId docId) =
 -- >>> yourSource <- runBH' $ getDocumentSource testIndex (DocId "1")
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#get-source-api>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/get-documents/>.
 getDocumentSource ::
@@ -3926,7 +3926,7 @@ getDocumentsMultiWith opts body =
 -- parameterless form.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/term-vectors/>.
 getTermVectors ::
@@ -3938,7 +3938,7 @@ getTermVectors = getTermVectorsWith defaultTermVectorsOptions
 
 -- | Like 'getTermVectors' but accepts 'TermVectorsOptions' carrying
 -- the URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-termvectors.html docs-termvectors>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-termvectors.html docs-termvectors>
 -- (@preference@, @realtime@, @routing@, @version@, @version_type@).
 -- 'defaultTermVectorsOptions' makes the wire output byte-identical to
 -- 'getTermVectors'.
@@ -3961,7 +3961,7 @@ getTermVectorsWith opts indexName (DocId docId) body =
 -- 'getMultiTermVectorsByIndex'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-termvectors.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/multi-term-vectors/>.
 getMultiTermVectors ::
@@ -3971,7 +3971,7 @@ getMultiTermVectors = getMultiTermVectorsWith defaultTermVectorsOptions
 
 -- | Like 'getMultiTermVectors' but accepts 'TermVectorsOptions'
 -- carrying the URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-termvectors.html docs-multi-termvectors>.
 -- 'defaultTermVectorsOptions' makes the wire output byte-identical to
 -- 'getMultiTermVectors'.
 getMultiTermVectorsWith ::
@@ -3996,7 +3996,7 @@ getMultiTermVectorsByIndex = getMultiTermVectorsByIndexWith defaultTermVectorsOp
 
 -- | Like 'getMultiTermVectorsByIndex' but accepts 'TermVectorsOptions'
 -- carrying the URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-termvectors.html docs-multi-termvectors>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-termvectors.html docs-multi-termvectors>.
 -- 'defaultTermVectorsOptions' makes the wire output byte-identical to
 -- 'getMultiTermVectorsByIndex'.
 getMultiTermVectorsByIndexWith ::
@@ -4016,7 +4016,7 @@ documentExists = documentExistsWith defaultDocumentExistsOptions
 
 -- | Like 'documentExists' but accepts 'DocumentExistsOptions' carrying
 -- the URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get-api-query-params>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#docs-get-api-query-params docs-get-api-query-params>
 -- (@stored_fields@, @preference@, @realtime@, @refresh@, @routing@,
 -- @version@, @version_type@). 'defaultDocumentExistsOptions' makes
 -- this byte-for-byte equivalent to 'documentExists'.
@@ -4042,7 +4042,7 @@ documentExistsWith opts indexName (DocId docId) =
 -- Like the other @*Exists@ helpers built on 'doesExist', this never
 -- throws on absence: any non-2xx status decodes to 'False'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#get-source-api>,
 -- <https://docs.opensearch.org/latest/api-reference/document-apis/get-documents/>)
 documentSourceExists :: IndexName -> DocId -> BHRequest StatusDependant Bool
 documentSourceExists = documentSourceExistsWith defaultDocumentSourceExistsOptions
@@ -4050,7 +4050,7 @@ documentSourceExists = documentSourceExistsWith defaultDocumentSourceExistsOptio
 -- | Like 'documentSourceExists' but accepts
 -- 'DocumentSourceExistsOptions' carrying the URI-level parameters
 -- documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#get-source-api docs-get-source-api>
 -- (@preference@, @realtime@, @refresh@, @routing@, @version@,
 -- @version_type@). Note that @stored_fields@ is not honoured by the
 -- source endpoint and is therefore absent from this record; use
@@ -4075,7 +4075,7 @@ dispatchSearch endpoint search =
 -- | Like 'dispatchSearch' but accepts a 'SearchOptions' record carrying the
 -- URI-level search parameters (@preference@, @routing@, @request_cache@,
 -- @expand_wildcards@, etc.) documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-search-api-query-params the ES docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-search.html#search-search-api-query-params the ES docs>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/search/ the OpenSearch docs>.
 --
@@ -4236,7 +4236,7 @@ searchByIndicesWith ixs opts =
 -- parameters (@default_operator@, @analyzer@, @df@,
 -- @analyze_wildcard@, @lenient@).
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES docs>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-explain.html ES docs>,
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch docs>.
 explainDocument ::
   IndexName ->
@@ -4294,7 +4294,7 @@ multiSearch = multiSearchWith defaultSearchOptions
 -- semantics) so set 'multiSearchItemSearchType' to choose
 -- @query_then_fetch@ vs @dfs_query_then_fetch@ per sub-request.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-multi-search.html>
 -- and <https://docs.opensearch.org/latest/api-reference/multi-search/>.
 multiSearchWith ::
   (FromJSON a) =>
@@ -4362,7 +4362,7 @@ dispatchMultiSearchTemplate endpoint opts items =
 -- routing, ...) with a 'SearchTemplate' body. The response shape is the
 -- same as @_msearch@ — a 'MultiSearchResponse' of 'SearchResult's.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search-template.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-multi-search-template.html>
 -- and <https://docs.opensearch.org/latest/api-reference/multi-search-template/>.
 multiSearchTemplate ::
   (FromJSON a) =>
@@ -4379,7 +4379,7 @@ multiSearchTemplate = multiSearchTemplateWith defaultSearchOptions
 -- 'multiSearchTemplateItemSearchType' to choose @query_then_fetch@ vs
 -- @dfs_query_then_fetch@ per sub-request.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search-template.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-multi-search-template.html>
 -- and <https://docs.opensearch.org/latest/api-reference/multi-search-template/>.
 multiSearchTemplateWith ::
   (FromJSON a) =>
@@ -4504,7 +4504,7 @@ deleteSearchTemplate (SearchTemplateId tid) =
 -- parse error in the template source, a missing stored id, ...) is
 -- surfaced as @'Left' 'EsError'@ rather than thrown.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-render-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-render-template.html>)
 renderTemplate ::
   SearchTemplate ->
   BHRequest StatusDependant (ParsedEsResponse Value)
@@ -4571,7 +4571,7 @@ advanceScroll =
 -- @'advanceScrollWith' 'defaultAdvanceScrollOptions'@ is byte-for-byte
 -- identical to 'advanceScroll'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/scroll-search.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/scroll-search.html>)
 advanceScrollWith ::
   (FromJSON a) =>
   AdvanceScrollOptions ->
@@ -4600,7 +4600,7 @@ advanceScrollWith opts (ScrollId sid) scroll =
 -- array. Use this to avoid leaking contexts up to the
 -- @search.max_open_scroll_context@ limit (default 500).
 --
--- Doc: https://www.elastic.co/guide/en/elasticsearch/reference/current/clear-scroll-api.html
+-- Doc: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/clear-scroll-api.html
 clearScroll ::
   ScrollId ->
   BHRequest StatusDependant ClearScrollResponse
@@ -4775,7 +4775,7 @@ boolQP False = "false"
 
 -- | 'countByIndex' counts the documents matching 'CountQuery' in a
 -- single index. Wraps @POST \/{index}\/_count@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-count.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-count.html>,
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/count/>).
 --
 -- This is the simple, parameterless form; it is byte-for-byte
@@ -4829,7 +4829,7 @@ countAll q = countByIndexWith Nothing defaultCountOptions q
 -- verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
 -- (1.x\/2.x\/3.x).
 --
---   * <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-rank-eval.html ES docs>
+--   * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-rank-eval.html ES docs>
 --   * <https://docs.opensearch.org/latest/api-reference/search-apis/rank-eval/ OpenSearch docs>
 
 -- | 'evaluateRank' runs a rank-evaluation request against every index
@@ -4995,7 +4995,7 @@ getSearchShardsWith mIndices opts =
 -- (which takes precedence over the body value per the ES docs).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-vector-tile-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-vector-tile-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/search-plugins/search-vector-tile-api/>.
 searchVectorTile ::
@@ -5065,7 +5065,7 @@ searchVectorTileWith indexName (FieldName field) (TileZoom zoom) (TileX x) (Tile
 -- @explain@ response variant are not supported by this function.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-analyze.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-analyze.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/analyze/>.
 analyzeText ::
@@ -5087,7 +5087,7 @@ reindex = reindexWith defaultReindexOptions
 
 -- | Like 'reindex' but accepts 'ReindexOptions' carrying the URI-level
 -- parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
 -- 'defaultReindexOptions' makes this byte-for-byte equivalent to
 -- 'reindex'.
 reindexWith ::
@@ -5106,7 +5106,7 @@ reindexAsync = reindexAsyncWith defaultReindexOptions
 
 -- | Like 'reindexAsync' but accepts 'ReindexOptions' carrying the
 -- URI-level parameters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
 -- 'defaultReindexOptions' makes this byte-for-byte equivalent to
 -- 'reindexAsync'. @wait_for_completion=false@ is always appended
 -- (overriding any value the caller might supply via a future option),
@@ -5144,7 +5144,7 @@ reindexAsyncWith opts req =
 -- batch completes (to prevent scroll timeouts).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
 rethrottleReindex ::
   TaskNodeId ->
   RethrottleRate ->
@@ -5170,7 +5170,7 @@ getTask = getTaskWith defaultTaskGetOptions
 -- (how long to wait).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#get-task>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/tasks.html#get-task>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/tasks/#get-a-task>.
 getTaskWith ::
@@ -5208,7 +5208,7 @@ taskGetOptionsParams opts =
 -- 'listTasks' or 'getTask'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks-cancel.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/tasks-cancel.html>.
 cancelTask ::
   TaskNodeId ->
   BHRequest StatusDependant TaskListResponse
@@ -5225,7 +5225,7 @@ cancelTask (TaskNodeId task) =
 -- server's default @group_by=nodes@; flatten it with 'taskListFlat'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#list-tasks>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/tasks.html#list-tasks>.
 listTasks ::
   Maybe TaskListOptions ->
   BHRequest StatusDependant TaskListResponse
@@ -5270,7 +5270,7 @@ taskListOptionsParams opts =
 -- 'Nothing'; once complete, they are populated.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#get-async-search>.
 getAsyncSearch ::
   (FromJSON a) =>
   AsyncSearchId ->
@@ -5287,7 +5287,7 @@ getAsyncSearch (AsyncSearchId searchId) =
 -- materialising the result set on each call.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search-status>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#get-async-search-status>.
 getAsyncSearchStatus ::
   AsyncSearchId ->
   BHRequest StatusDependant AsyncSearchStatus
@@ -5311,7 +5311,7 @@ getAsyncSearchStatus (AsyncSearchId searchId) =
 -- walks the keys and folds each one into the corresponding 'ILMPolicyInfo'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-get-lifecycle.html>.
 getILMPolicy ::
   Maybe ILMPolicyId ->
   BHRequest StatusDependant [ILMPolicyInfo]
@@ -5328,7 +5328,7 @@ getILMPolicy mPolicyId =
 -- 'ToJSON' instance.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-put-lifecycle.html>.
 putILMPolicy ::
   ILMPolicyId ->
   ILMPolicy ->
@@ -5345,7 +5345,7 @@ putILMPolicy (ILMPolicyId pid) policy =
 -- client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-delete-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-delete-lifecycle.html>.
 deleteILMPolicy ::
   ILMPolicyId ->
   BHRequest StatusDependant Acknowledged
@@ -5359,7 +5359,7 @@ deleteILMPolicy (ILMPolicyId pid) =
 -- ['ILMExplanation'] (each of which carries its own 'ilmExplanationIndex').
 --
 -- Equivalent to @'explainILMWith' 'defaultILMExplainOptions'@. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-explain-lifecycle.html>.
 explainILM ::
   IndexName ->
   BHRequest StatusDependant ILMExplanations
@@ -5406,7 +5406,7 @@ ilmExplainOptionsParams opts =
 -- only needed to resume after a 'stopILM'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-start.html>.
 startILM :: BHRequest StatusDependant Acknowledged
 startILM = post ["_ilm", "start"] emptyBody
 
@@ -5415,7 +5415,7 @@ startILM = post ["_ilm", "start"] emptyBody
 -- any indices; use 'startILM' to resume.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-stop.html>.
 stopILM :: BHRequest StatusDependant Acknowledged
 stopILM = post ["_ilm", "stop"] emptyBody
 
@@ -5423,7 +5423,7 @@ stopILM = post ["_ilm", "stop"] emptyBody
 -- Maps to @GET /_ilm/status@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-get-status.html>.
 getILMStatus :: BHRequest StatusDependant ILMStatus
 getILMStatus = get ["_ilm", "status"]
 
@@ -5434,7 +5434,7 @@ getILMStatus = get ["_ilm", "status"]
 -- Returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-move-to-step.html>.
 moveILMStep ::
   IndexName ->
   MoveStepRequest ->
@@ -5447,7 +5447,7 @@ moveILMStep indexName body =
 -- returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-retry-policy.html>.
 retryILMStep ::
   IndexName ->
   BHRequest StatusDependant Acknowledged
@@ -5459,7 +5459,7 @@ retryILMStep indexName =
 -- The index keeps its current state but ILM stops driving it.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-remove-policy.html>.
 removeILM ::
   IndexName ->
   BHRequest StatusDependant Acknowledged
@@ -5556,7 +5556,7 @@ migrateDataTiersOptionsParams opts =
 -- module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-slm-lifecycle-policy.html>.
 putSLMPolicy ::
   SLMPolicyId ->
   SLMPolicy ->
@@ -5576,7 +5576,7 @@ putSLMPolicy (SLMPolicyId pid) policy =
 -- 'SLMPolicyInfo' decoder).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-slm-lifecycle-policy.html>.
 getSLMPolicy ::
   Maybe SLMPolicyId ->
   BHRequest StatusDependant [SLMPolicyInfo]
@@ -5593,7 +5593,7 @@ getSLMPolicy mPolicyId =
 -- 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-slm-lifecycle-policy.html>.
 deleteSLMPolicy ::
   SLMPolicyId ->
   BHRequest StatusDependant Acknowledged
@@ -5605,7 +5605,7 @@ deleteSLMPolicy (SLMPolicyId pid) =
 -- 'SnapshotName' of the newly-created snapshot on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/execute-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-slm-lifecycle-policy.html>.
 executeSLMPolicy ::
   SLMPolicyId ->
   BHRequest StatusDependant SnapshotName
@@ -5618,7 +5618,7 @@ executeSLMPolicy (SLMPolicyId pid) =
 -- deletion counters. Maps to @GET /_slm/status@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/slm-get-status.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/slm-get-status.html>.
 getSLMStatus ::
   BHRequest StatusDependant SLMStatus
 getSLMStatus = get ["_slm", "status"]
@@ -5630,7 +5630,7 @@ getSLMStatus = get ["_slm", "status"]
 -- here, or the next cluster restart).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-slm.html>.
 stopSLM :: BHRequest StatusDependant Acknowledged
 stopSLM = post ["_slm", "stop"] emptyBody
 
@@ -5666,7 +5666,7 @@ stopSLM = post ["_slm", "stop"] emptyBody
 -- ES client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-deprecation.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-deprecation.html>.
 getMigrationDeprecations ::
   Maybe IndexName ->
   BHRequest StatusDependant MigrationDeprecations
@@ -5683,7 +5683,7 @@ getMigrationDeprecations mIndex =
 -- @GET /_migration/system_features@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-feature-upgrade.html>.
 getSystemFeatures ::
   BHRequest StatusDependant FeatureUpgradeStatus
 getSystemFeatures = get ["_migration", "system_features"]
@@ -5695,7 +5695,7 @@ getSystemFeatures = get ["_migration", "system_features"]
 -- call deliberately.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-feature-upgrade.html>.
 upgradeSystemFeatures :: BHRequest StatusDependant Acknowledged
 upgradeSystemFeatures = post ["_migration", "system_features"] emptyBody
 
@@ -5732,7 +5732,7 @@ upgradeSystemFeatures = post ["_migration", "system_features"] emptyBody
 -- re-exported by every client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-pipeline-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-pipeline-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/ingest-apis/create-pipeline/>.
 putIngestPipeline ::
@@ -5762,7 +5762,7 @@ putIngestPipeline (PipelineId pid) pipeline =
 -- unknown id is genuinely an error there).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-pipeline-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-pipeline-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/ingest-apis/get-pipeline/>.
 getIngestPipeline ::
@@ -5787,7 +5787,7 @@ getIngestPipeline mPipelineId = baseReq {bhRequestParser = parser}
 -- 'StatusDependant'), surfaced as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-pipeline-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-pipeline-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/ingest-apis/delete-pipeline/>.
 deleteIngestPipeline ::
@@ -5818,7 +5818,7 @@ deleteIngestPipeline (PipelineId pid) =
 -- all.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/simulate-pipeline-api.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/simulate-pipeline-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/ingest-apis/run-pipeline/>.
 simulateIngestPipeline ::
@@ -5846,7 +5846,7 @@ simulateIngestPipeline mPipelineId pipeline docs =
 -- here — tracked as a follow-up.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/grok-processor.html#grok-processor-get>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/grok-processor.html#grok-processor-get>.
 getGrokPatterns ::
   BHRequest StatusDependant GrokPatterns
 getGrokPatterns = get ["_ingest", "processor", "grok"]
@@ -5862,7 +5862,7 @@ getGrokPatterns = get ["_ingest", "processor", "grok"]
 -- Common layer and is re-exported by every ES client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#delete-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#delete-async-search>.
 deleteAsyncSearch ::
   AsyncSearchId ->
   BHRequest StatusIndependant Acknowledged
@@ -5883,7 +5883,7 @@ deleteAsyncSearch (AsyncSearchId i) =
 -- Common layer and is re-exported by every ES client module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#submit-async-search>.
 submitAsyncSearch ::
   (FromJSON a) =>
   Search ->
@@ -5900,7 +5900,7 @@ submitAsyncSearch = submitAsyncSearchWith defaultAsyncSearchSubmitOptions
 -- to 'submitAsyncSearch'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#submit-async-search>.
 submitAsyncSearchWith ::
   (FromJSON a) =>
   AsyncSearchSubmitOptions ->

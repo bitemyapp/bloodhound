@@ -14,7 +14,7 @@
 -- verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
 -- (1.x\/2.x\/3.x). See
 --
---   * <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES _explain docs>
+--   * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-explain.html ES _explain docs>
 --   * <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch _explain docs>
 module Database.Bloodhound.Internal.Versions.Common.Types.Explain
   ( -- * Response types
@@ -188,7 +188,7 @@ instance ToJSON ExplainQuery where
   toJSON (ExplainQuery q) = object ["query" .= q]
 
 -- | URI parameters of the @POST \/{index}\/_explain\/{id}@ endpoint. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES _explain docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-explain.html ES _explain docs>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch _explain docs>.
 --

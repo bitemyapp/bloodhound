@@ -17,7 +17,7 @@
 -- into account when computing capabilities).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-field-caps.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-field-caps.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/field-caps/>.
 module Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps

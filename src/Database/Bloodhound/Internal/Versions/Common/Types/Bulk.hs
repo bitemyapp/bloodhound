@@ -81,7 +81,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
 -- a bulk NDJSON stream. These are the @routing@, @version@,
 -- @version_type@, @if_seq_no@, @if_primary_term@, @require_alias@,
 -- @retry_on_conflict@ entries documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html docs-bulk>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html docs-bulk>.
 --
 -- Note that the bulk action-line field names /do not/ carry the leading
 -- underscore — only the core identity fields (@_index@, @_id@, @_source@)
@@ -134,7 +134,7 @@ data UpsertPayload
 -- | 'BulkOperation' is a sum type for expressing the four kinds of bulk
 --   operation index, create, delete, and update. 'BulkIndex' behaves like an
 --   "upsert", 'BulkCreate' will fail if a document already exists at the DocId.
---   Consult the <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html#docs-bulk Bulk API documentation>
+--   Consult the <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html#docs-bulk Bulk API documentation>
 --   for further explanation.
 --
 --   Every constructor takes a final @[UpsertActionMetadata]@ argument
@@ -169,7 +169,7 @@ data BulkOperation
   deriving stock (Eq, Show)
 
 -- | URI-level parameters for the @POST /_bulk@ endpoint, documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html docs-bulk>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html docs-bulk>.
 --
 -- All fields are 'Maybe'; 'defaultBulkSettings' leaves every field
 -- @Nothing@ so that 'Database.Bloodhound.Common.Requests.bulk'

@@ -18,7 +18,7 @@
 -- separately.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-analyze.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-analyze.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/analyze/>.
 module Database.Bloodhound.Internal.Versions.Common.Types.Analyze

@@ -161,7 +161,7 @@ instance ToJSON ClusterState where
 -- | Metric filter segment for @GET /_cluster/state\/{metric}@. Each
 -- constructor renders to the wire name ES\/OS expect between the
 -- @state@ and @index@ path segments. The full set documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-state.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-state.html>
 -- is modelled except for the catch-all @_all@, which is what
 -- 'ClusterStateOptions' emits by omission (when 'cstoMetrics' is
 -- 'Nothing'). The enum is closed — no @OtherClusterStateMetric Text@

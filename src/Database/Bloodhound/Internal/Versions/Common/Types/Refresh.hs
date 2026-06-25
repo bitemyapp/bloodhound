@@ -14,7 +14,7 @@
 --     otherwise wait for the next in-flight refresh to complete. Combines
 --     low cost with eventually-consistent visibility.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-refresh.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-refresh.html>
 module Database.Bloodhound.Internal.Versions.Common.Types.Refresh
   ( RefreshPolicy (..),
     renderRefreshPolicy,

@@ -454,7 +454,7 @@ nodeAttrFilterValuesLens = lens nodeAttrFilterValues (\x y -> x {nodeAttrFilterV
 
 newtype NodeAttrName = NodeAttrName Text deriving stock (Eq, Ord, Show)
 
--- | 'NodeSelection' is used for most cluster APIs. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster.html#cluster-nodes here> for more details.
+-- | 'NodeSelection' is used for most cluster APIs. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster.html#cluster-nodes here> for more details.
 data NodeSelection
   = -- | Whatever node receives this request
     LocalNode
@@ -501,7 +501,7 @@ newtype ThreadCount = ThreadCount {threadCount :: Int}
 -- 'FromJSON' rejects unknown strings, matching 'NodeInfoMetric').
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-hot-threads.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-hot-threads.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-hot-threads/>.
 data HotThreadsDocType
   = HotThreadsDocTypeCPU
@@ -621,7 +621,7 @@ htoTimeoutLens = lens htoTimeout (\x y -> x {htoTimeout = y})
 -- metric names) is preserved verbatim via 'OtherNodeInfoMetric'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-info.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-info.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-info/>.
 data NodeInfoMetric
   = NodeInfoMetricSettings
@@ -669,7 +669,7 @@ renderNodeInfoMetric (OtherNodeInfoMetric t) = t
 -- metric names) is preserved verbatim via 'OtherNodeStatsMetric'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-stats.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-stats.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-stats/>.
 data NodeStatsMetric
   = NodeStatsMetricIndices
@@ -896,7 +896,7 @@ nodeUsageAggregationsLens = lens nodeUsageAggregations (\x y -> x {nodeUsageAggr
 -- preserved verbatim via 'OtherNodeUsageMetric'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-nodes-usage.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-usage.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cluster-api/nodes-info/>.
 data NodeUsageMetric
   = NodeUsageMetricRestActions
@@ -2141,7 +2141,7 @@ cpuInfoVendorLens :: Lens' CPUInfo Text
 cpuInfoVendorLens = lens cpuVendor (\x y -> x {cpuVendor = y})
 
 data NodeProcessInfo = NodeProcessInfo
-  { -- | See <https://www.elastic.co/guide/en/elasticsearch/reference/current/setup-configuration.html>
+  { -- | See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/setup-configuration.html>
     nodeProcessMLockAll :: Bool,
     nodeProcessMaxFileDescriptors :: Maybe Int,
     nodeProcessId :: PID,

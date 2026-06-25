@@ -803,7 +803,7 @@ import Optics.Lens
 -- @tb@, @pb@) forms are accepted. The choice only affects how the
 -- server /renders/ sizes; it does not affect the underlying byte count.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat.html#cat-bytes>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat.html#cat-bytes>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/index/>.
 data CatBytesSize
   = CatBytesBytes
@@ -914,7 +914,7 @@ catIndexStatusFromText t = Just (CatIndexStatusOther t)
 -- endpoints. Every documented @_cat\/indices@ column is enumerated;
 -- anything else is captured verbatim by 'CatIndicesColumnOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-indices.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-indices.html>
 data CatIndicesColumn
   = CatColHealth
   | CatColStatus
@@ -976,7 +976,7 @@ catSortSpecText (CatSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/indices@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-indices.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-indices.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-indices/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatIndicesOptions' to
@@ -1237,7 +1237,7 @@ parseCatBool v = typeMismatch "Bool" v
 --
 -- Both base-10 (@k@, @m@, @g@, ...) and base-2 (@kb@, @mb@, ...) units
 -- are handled, matching the
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat.html#cat-bytes ES docs>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat.html#cat-bytes ES docs>.
 catSizeInBytes :: (Bytes, CatBytesSize) -> Bytes
 catSizeInBytes (Bytes n, unit) = Bytes (n * multiplier unit)
   where
@@ -1271,7 +1271,7 @@ parseCatSize raw =
 -- =========================================================================
 --
 -- The @_cat\/aliases@ endpoint lists the cluster's index aliases. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-aliases.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-aliases/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -1328,7 +1328,7 @@ catAliasesSortSpecText (CatAliasesSortSpec col mDir) =
 -- 'CatIndicesOptions' — @_cat\/aliases@ has no byte-sized columns,
 -- no health bucket, and no primary-shard toggle, so those fields are
 -- absent. Every parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-aliases.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-aliases.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-aliases/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatAliasesOptions' to
@@ -1516,7 +1516,7 @@ instance FromJSON CatAliasesRow where
 --
 -- The @_cat\/allocation@ endpoint lists the allocation of disk space for
 -- indexes and the number of shards on each data node. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-allocation.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-allocation/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including
@@ -1530,7 +1530,7 @@ instance FromJSON CatAliasesRow where
 -- of @_cat\/allocation@. Every documented column is enumerated;
 -- anything else is captured verbatim by 'CatAllocColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-allocation.html>
 data CatAllocationColumn
   = CatAllocColShards
   | CatAllocColShardsUndesired
@@ -1593,7 +1593,7 @@ catAllocationSortSpecText (CatAllocationSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/allocation@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-allocation.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-allocation.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-allocation/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatAllocationOptions' to
@@ -1859,7 +1859,7 @@ instance FromJSON CatAllocationRow where
 --
 -- The @_cat\/count@ endpoint reports the document count for the whole
 -- cluster (or for one index when @/<index>@ is appended). See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-count.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-count/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -1872,7 +1872,7 @@ instance FromJSON CatAllocationRow where
 -- @_cat\/count@. Every documented column is enumerated; anything else
 -- is captured verbatim by 'CatCountColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-count.html>
 data CatCountColumn
   = CatCountColEpoch
   | CatCountColTimestamp
@@ -1892,7 +1892,7 @@ catCountColumnText (CatCountColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/count@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-count.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-count.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-count/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatCountOptions' to
@@ -2021,7 +2021,7 @@ instance FromJSON CatCountRow where
 --
 -- The @_cat\/master@ endpoint reports the identity of the elected
 -- master node. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-master.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-master/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -2033,7 +2033,7 @@ instance FromJSON CatCountRow where
 -- @_cat\/master@. Every documented column is enumerated; anything else
 -- is captured verbatim by 'CatMasterColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-master.html>
 data CatMasterColumn
   = CatMasterColId
   | CatMasterColHost
@@ -2053,7 +2053,7 @@ catMasterColumnText (CatMasterColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/master@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-master.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-master.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-master/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatMasterOptions' to
@@ -2182,7 +2182,7 @@ instance FromJSON CatMasterRow where
 --
 -- The @_cat\/health@ endpoint reports a one-row-per-snapshot summary of
 -- cluster health. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-health.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-health/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -2217,7 +2217,7 @@ catHealthStatusFromText _ = Nothing
 -- @_cat\/health@. Every documented column is enumerated; anything else
 -- is captured verbatim by 'CatHealthColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-health.html>
 data CatHealthColumn
   = CatHealthColEpoch
   | CatHealthColTimestamp
@@ -2258,7 +2258,7 @@ catHealthColumnText (CatHealthColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/health@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-health.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-health.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-health/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatHealthOptions' to
@@ -2466,7 +2466,7 @@ instance FromJSON CatHealthRow where
 --
 -- The @_cat\/pending_tasks@ endpoint lists the cluster-level tasks
 -- waiting to be executed. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-pending-tasks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-pending-tasks/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -2479,7 +2479,7 @@ instance FromJSON CatHealthRow where
 -- @_cat\/pending_tasks@. Every documented column is enumerated;
 -- anything else is captured verbatim by 'CatPendingTasksColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-pending-tasks.html>
 data CatPendingTasksColumn
   = CatPendingTasksColInsertOrder
   | CatPendingTasksColTimeInQueue
@@ -2499,7 +2499,7 @@ catPendingTasksColumnText (CatPendingTasksColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/pending_tasks@. Every
 -- parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-pending-tasks.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-pending-tasks.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-pending-tasks/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatPendingTasksOptions'
@@ -2632,7 +2632,7 @@ instance FromJSON CatPendingTasksRow where
 --
 -- The @_cat\/plugins@ endpoint lists the plugins installed on each
 -- node. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-plugins.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-plugins/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -2644,7 +2644,7 @@ instance FromJSON CatPendingTasksRow where
 -- is captured verbatim by 'CatPluginsColOther'. The @type@ column is
 -- ES-only on newer versions and absent on OS.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-plugins.html>
 data CatPluginsColumn
   = CatPluginsColId
   | CatPluginsColName
@@ -2668,7 +2668,7 @@ catPluginsColumnText (CatPluginsColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/plugins@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-plugins.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-plugins.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-plugins/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatPluginsOptions' to
@@ -2810,7 +2810,7 @@ instance FromJSON CatPluginsRow where
 --
 -- The @_cat\/templates@ endpoint lists the cluster's index templates.
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-templates.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-templates/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -2826,7 +2826,7 @@ instance FromJSON CatPluginsRow where
 -- @_cat\/templates@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatTemplatesColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-templates.html>
 data CatTemplatesColumn
   = CatTemplatesColName
   | CatTemplatesColIndexPatterns
@@ -2848,7 +2848,7 @@ catTemplatesColumnText (CatTemplatesColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/templates@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-templates.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-templates.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-templates/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatTemplatesOptions' to
@@ -2987,7 +2987,7 @@ instance FromJSON CatTemplatesRow where
 --
 -- The @_cat\/thread_pool@ endpoint lists the thread pools of each node.
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-thread-pool.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-thread-pool/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including all
@@ -3001,7 +3001,7 @@ instance FromJSON CatTemplatesRow where
 -- @_cat\/thread_pool@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatThreadPoolColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-thread-pool.html>
 data CatThreadPoolColumn
   = CatThreadPoolColNodeName
   | CatThreadPoolColNodeId
@@ -3053,7 +3053,7 @@ catThreadPoolColumnText (CatThreadPoolColOther t) = t
 
 -- | URI parameters accepted by @GET /_cat\/thread_pool@. Every
 -- parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-thread-pool.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-thread-pool.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-thread-pool/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatThreadPoolOptions' to
@@ -3281,7 +3281,7 @@ instance FromJSON CatThreadPoolRow where
 --
 -- The @_cat\/fielddata@ endpoint lists the amount of heap memory
 -- currently used by the field data cache, per field per node. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-fielddata.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-fielddata/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -3336,7 +3336,7 @@ catFielddataSortSpecText (CatFielddataSortSpec col mDir) =
 -- 'CatAllocationOptions' — @_cat\/fielddata@ is not index-scoped, so it
 -- has no wildcard-expansion parameter. Every parameter documented by
 -- both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-fielddata.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-fielddata.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-fielddata/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatFielddataOptions' to
@@ -3498,7 +3498,7 @@ instance FromJSON CatFielddataRow where
 -- The @_cat\/nodeattrs@ endpoint lists custom node attributes (the
 -- attributes that drive shard-allocation filtering, e.g.
 -- @box_type@). See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodeattrs.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-nodeattrs/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including the
@@ -3511,7 +3511,7 @@ instance FromJSON CatFielddataRow where
 -- of @_cat\/nodeattrs@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatNodeattrsColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodeattrs.html>
 data CatNodeattrsColumn
   = CatNodeattrsColNode
   | CatNodeattrsColId
@@ -3563,7 +3563,7 @@ catNodeattrsSortSpecText (CatNodeattrsSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/nodeattrs@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodeattrs.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodeattrs.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-nodeattrs/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatNodeattrsOptions' to
@@ -3734,7 +3734,7 @@ instance FromJSON CatNodeattrsRow where
 --
 -- The @_cat\/repositories@ endpoint lists snapshot repositories
 -- registered on the cluster. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-repositories.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-repositories/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -3748,7 +3748,7 @@ instance FromJSON CatNodeattrsRow where
 -- of @_cat\/repositories@. Every documented column is enumerated;
 -- anything else is captured verbatim by 'CatRepositoriesColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-repositories.html>
 data CatRepositoriesColumn
   = CatRepositoriesColId
   | CatRepositoriesColType
@@ -3785,7 +3785,7 @@ catRepositoriesSortSpecText (CatRepositoriesSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/repositories@. Every
 -- parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-repositories.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-repositories.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-repositories/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatRepositoriesOptions'
@@ -3917,7 +3917,7 @@ instance FromJSON CatRepositoriesRow where
 -- The @_cat\/shards@ endpoint lists the state of every primary and
 -- replica shard in the cluster, optionally narrowed to a single index
 -- (or index pattern) via @GET /_cat\/shards\/<index>@. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-shards.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-shards/ OS>.
 --
@@ -3983,7 +3983,7 @@ catShardsSortSpecText (CatShardsSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/shards@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-shards.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-shards.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-shards/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatShardsOptions' to
@@ -4196,7 +4196,7 @@ instance FromJSON CatShardsRow where
 --
 -- The @_cat\/tasks@ endpoint lists the tasks currently executing on the
 -- cluster. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-tasks.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-tasks/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -4210,7 +4210,7 @@ instance FromJSON CatShardsRow where
 -- @version@, @x_opaque_id@, @description@ and @running_time_ns@ are
 -- ES-only on newer versions and absent on OS.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-tasks.html>
 data CatTasksColumn
   = CatTasksColId
   | CatTasksColAction
@@ -4274,7 +4274,7 @@ catTasksSortSpecText (CatTasksSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/tasks@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-tasks.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-tasks.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-tasks/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatTasksOptions' to
@@ -4533,7 +4533,7 @@ instance FromJSON CatTasksRow where
 --
 -- The @_cat\/snapshots@ endpoint lists the snapshots stored in one or
 -- more snapshot repositories. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-snapshots.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-snapshots/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -4546,7 +4546,7 @@ instance FromJSON CatTasksRow where
 -- @_cat\/snapshots@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatSnapshotsColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-snapshots.html>
 data CatSnapshotsColumn
   = CatSnapshotsColId
   | CatSnapshotsColRepository
@@ -4606,7 +4606,7 @@ catSnapshotsSortSpecText (CatSnapshotsSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/snapshots@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-snapshots.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-snapshots.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-snapshots/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatSnapshotsOptions' to
@@ -4825,7 +4825,7 @@ instance FromJSON CatSnapshotsRow where
 --
 -- The @_cat\/nodes@ endpoint lists the cluster's topology: one row per
 -- node with its identity, resource usage, and elected-master flag. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodes.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-nodes/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell — including
@@ -4843,7 +4843,7 @@ instance FromJSON CatSnapshotsRow where
 -- are intentionally routed through 'CatNodesColOther' so the column
 -- space can grow without churning the sum type.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodes.html>
 data CatNodesColumn
   = CatNodesColIp
   | CatNodesColPort
@@ -4926,7 +4926,7 @@ catNodesSortSpecText (CatNodesSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/nodes@. Every parameter
 -- documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-nodes.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-nodes.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-nodes/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatNodesOptions' to
@@ -5278,7 +5278,7 @@ instance FromJSON CatNodesRow where
 --
 -- The @_cat\/segments@ endpoint lists the low-level Lucene segments
 -- of each shard of each index. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-segments.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-segments/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -5291,7 +5291,7 @@ instance FromJSON CatNodesRow where
 -- of @_cat\/segments@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatSegmentsColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-segments.html>
 data CatSegmentsColumn
   = CatSegmentsColIndex
   | CatSegmentsColShard
@@ -5354,7 +5354,7 @@ catSegmentsSortSpecText (CatSegmentsSortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/segments@. Every
 -- parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-segments.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-segments.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-segments/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatSegmentsOptions'
@@ -5571,7 +5571,7 @@ instance FromJSON CatSegmentsRow where
 --
 -- The @_cat\/recovery@ endpoint lists shard recovery progress for each
 -- shard of each index. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-recovery.html>
 -- and <https://docs.opensearch.org/latest/api-reference/cat/cat-recovery/>.
 --
 -- The wire shape mirrors @_cat\/indices@: every cell is rendered as a
@@ -5582,7 +5582,7 @@ instance FromJSON CatSegmentsRow where
 -- of @_cat\/recovery@. Every documented column is enumerated; anything
 -- else is captured verbatim by 'CatRecoveryColOther'.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-recovery.html>
 data CatRecoveryColumn
   = CatRecoveryColIndex
   | CatRecoveryColShard
@@ -5665,7 +5665,7 @@ catRecoverySortSpecText (CatRecoverySortSpec col mDir) =
 
 -- | URI parameters accepted by @GET /_cat\/recovery@. Every
 -- parameter documented by both
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-recovery.html ES>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cat-recovery.html ES>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/cat/cat-recovery/ OS>
 -- is exposed via a 'Maybe' field. Pass 'defaultCatRecoveryOptions'

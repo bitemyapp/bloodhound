@@ -106,7 +106,7 @@ pitSummaryKeepAliveLens = lens pitSummaryKeepAlive (\x y -> x {pitSummaryKeepAli
 --
 -- Each field maps 1:1 to a query-string parameter of
 -- @POST /<index>/_pit@ (Elasticsearch 7.10+, see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>)
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html>)
 -- and\/or
 -- @POST /<index>/_search/point_in_time@ (OpenSearch 2+, see
 -- <https://docs.opensearch.org/latest/search-plugins/point-in-time/#create-a-pit>).

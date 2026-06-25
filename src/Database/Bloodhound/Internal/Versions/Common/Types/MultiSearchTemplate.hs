@@ -29,7 +29,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Search
 --
 -- The header line of each NDJSON pair carries the same per-search hints
 -- as 'MultiSearchItem' (see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search-template.html>):
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-multi-search-template.html>):
 --
 --   [@index@]                 target index, optional at the request level
 --   [@routing@]               custom routing value(s)

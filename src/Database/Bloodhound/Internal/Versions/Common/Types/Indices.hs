@@ -439,7 +439,7 @@ import GHC.Generics
 -- | 'Status' is a data type for describing the JSON body returned by
 --   Elasticsearch when you query its status. This was deprecated in 1.2.0.
 --
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-status.html#indices-status>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-status.html#indices-status>
 data Status = Status
   { name :: Text,
     cluster_name :: Text,
@@ -482,7 +482,7 @@ statusTaglineLens = lens tagline (\x y -> x {tagline = y})
 -- | 'IndexSettings' is used to configure the shards and replicas when
 --   you create an Elasticsearch Index.
 --
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-create-index.html>
 data IndexSettings = IndexSettings
   { indexShards :: ShardCount,
     indexReplicas :: ReplicaCount,
@@ -583,7 +583,7 @@ defaultIndexMappingsLimits :: IndexMappingsLimits
 defaultIndexMappingsLimits = IndexMappingsLimits Nothing Nothing Nothing Nothing
 
 -- | 'ForceMergeIndexSettings' is used to configure index optimization. See
---   <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-forcemerge.html>
+--   <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-forcemerge.html>
 --   for more info.
 --
 --   /NOTE/ (added @bloodhound-04f.7.17@, 2026-06-20): this record
@@ -626,7 +626,7 @@ defaultForceMergeIndexSettings = ForceMergeIndexSettings Nothing False True
 -- (matching 'timeUnitsSuffix'). Used by settings such as slowlog
 -- thresholds and @index.search.idle.after@.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/api-conventions.html#time-units>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/api-conventions.html#time-units>
 data EsDuration = EsDuration
   { edMagnitude :: Word,
     edUnit :: TimeUnits
@@ -681,7 +681,7 @@ parseEsDuration t = go unitsBySuffixLength
 -- settings. Elasticsearch accepts either a percentage string
 -- (e.g. @"85%"@) or a fixed byte size (e.g. @"500gb"@).
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/disk-allocator.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/disk-allocator.html>
 data DiskWatermark
   = -- | Render as @"<n>%"@ (e.g. @DiskWatermarkPercent 85@ → @"85%"@).
     DiskWatermarkPercent Double
@@ -739,7 +739,7 @@ parseByteSize t =
 
 -- | 'UpdatableIndexSetting' are settings which may be updated after an index is created.
 --
---  <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>
+--  <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-update-settings.html>
 data UpdatableIndexSetting
   = -- | The number of replicas each shard has.
     NumberOfReplicas ReplicaCount
@@ -1252,7 +1252,7 @@ instance FromJSON IndexSettingsSummary where
 -- by the index name — the same shape as 'IndexSettingsSummary' — but
 -- additionally surfaces aliases and mappings alongside the settings.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-index.html>
 data IndexInfo = IndexInfo
   { iiIndexName :: IndexName,
     iiAliases :: [IndexAliasSummary],
@@ -1308,12 +1308,12 @@ iiUpdateableSettingsLens = lens iiUpdateableSettings (\x y -> x {iiUpdateableSet
 
 -- | 'OpenCloseIndex' is a sum type for opening and closing indices.
 --
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>
 data OpenCloseIndex = OpenIndex | CloseIndex deriving stock (Eq, Show)
 
 -- | The block kind passed as the last path segment of
 -- @PUT /\<index\>/_block/\<block\>@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>,
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-blocks.html>,
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/block-index/>).
 --
 -- Each constructor maps to a documented wire string rendered by
@@ -1400,7 +1400,7 @@ fieldDefinitionTypeLens = lens fieldType (\x y -> x {fieldType = y})
 --   controls if the template will be applied to the index created.
 --   Specify mappings as follows: @[toJSON TweetMapping, ...]@
 --
---   https://www.elastic.co/guide/en/elasticsearch/reference/1.7/indices-templates.html
+--   https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-templates.html
 data IndexTemplate = IndexTemplate
   { templatePatterns :: [IndexPattern],
     templateSettings :: Maybe IndexSettings,
@@ -1440,7 +1440,7 @@ indexTemplateMappingsLens = lens templateMappings (\x y -> x {templateMappings =
 -- (@priority@, @version@, @composed_of@, @allow_auto_create@).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/index-templates.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-templates.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/composable-templates/>.
 
@@ -1580,7 +1580,7 @@ ctAllowAutoCreateLens = lens ctAllowAutoCreate (\x y -> x {ctAllowAutoCreate = y
 -- applied when referenced by a composable template.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-component-template.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/composable-templates/>.
 
@@ -1642,7 +1642,7 @@ cpDeprecatedLens = lens cpDeprecated (\x y -> x {cpDeprecated = y})
 -- $indexTemplateInfo
 --
 -- The @GET /_index_template@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 -- returns a @{"index_templates": [...]}@ envelope in which each entry
 -- pairs a template name with its decoded 'ComposableTemplate' body. The
 -- same envelope is returned whether the request names a single template,
@@ -1705,7 +1705,7 @@ getIndexTemplatesResponseTemplatesLens =
 -- $simulatedTemplate
 --
 -- The @POST /_index_template/_simulate@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-simulate-template.html>)
 -- resolves a hypothetical 'ComposableTemplate' against the templates
 -- already registered on the cluster and returns the merged
 -- @settings@\/@mappings@\/@aliases@ that would be applied to a new
@@ -1838,7 +1838,7 @@ stOtherLens = lens stOther (\x y -> x {stOther = y})
 -- $templateInfo
 --
 -- The /legacy/ @GET /_template[\/{name}]@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 -- is the read-side counterpart of 'putTemplate'. Unlike the composable
 -- @GET /_index_template@ shape (which wraps entries in an
 -- @index_templates@ array — see 'GetIndexTemplatesResponse'), the legacy
@@ -1964,7 +1964,7 @@ getTemplatesResponseTemplatesLens =
 -- $componentTemplateInfo
 --
 -- The @GET /_component_template@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/getting-component-templates.html>)
 -- returns a @{"component_templates": [...]}@ envelope in which each
 -- entry pairs a template name with its decoded 'ComponentTemplate' body.
 -- The same envelope is returned whether the request names a single
@@ -2112,7 +2112,7 @@ mappingFieldsLens :: Lens' Mapping [MappingField]
 mappingFieldsLens = lens mappingFields (\x y -> x {mappingFields = y})
 
 -- | Response shape for @GET \/\<index\>\/_mapping\/field\/\<fields\>@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-field-mapping.html>).
 --
 -- The server returns one entry per requested index. Use this type when you
 -- want a structured view of the response; decode into a 'Value' instead if
@@ -2236,7 +2236,7 @@ data IndexAliasAction
 --
 -- Beyond the legacy 'aliasCreateRouting' and 'aliasCreateFilter' fields,
 -- the record also models the body fields documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>:
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>:
 --
 --   * 'aliasCreateIsWriteIndex' — @is_write_index@ (ES 6.4+). Marks the
 --     alias as the write target when several indices share it. Required
@@ -2434,7 +2434,7 @@ indexAliasSummaryCreateLens :: Lens' IndexAliasSummary IndexAliasCreate
 indexAliasSummaryCreateLens = lens indexAliasSummaryCreate (\x y -> x {indexAliasSummaryCreate = y})
 
 -- | The URI parameters accepted by @POST /_aliases@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>):
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>):
 -- @master_timeout@ (the pre-7.16 alias of @cluster_manager_timeout@,
 -- still accepted by every supported backend) and @timeout@. Both are
 -- modelled as a magnitude paired with a 'TimeUnits' suffix (e.g.
@@ -2491,7 +2491,7 @@ data JoinRelation
 --
 -- Beyond the legacy 'idsVersionControl' and 'idsJoinRelation' fields,
 -- the record now also carries every documented URI parameter of the
--- Index API (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html>):
+-- Index API (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-index_.html>):
 --
 --   * 'idsOpType' — @op_type@ (=@index@/=@create@)
 --   * 'idsPipeline' — @pipeline@
@@ -2604,7 +2604,7 @@ defaultIndexDocumentSettings =
 -- parameter. The server accepts the literal string @"all"@ or any positive
 -- integer up to @number_of_replicas + 1@.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html#index-create-wait-for-active-shards>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-create-index.html#index-create-wait-for-active-shards>
 data ActiveShardCount
   = -- | Render as @"all"@: wait for every shard copy to be active.
     AllActiveShards
@@ -2622,7 +2622,7 @@ renderActiveShardCount (ActiveShards n) = showText n
 
 -- | 'CreateIndexOptions' is the full set of inputs accepted by the
 -- @PUT \/\<index\>@ (create-index) endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-create-index.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-create-index.html>).
 -- It carries both the body (@settings@, @mappings@, @aliases@) and the
 -- URI parameters (@wait_for_active_shards@, @master_timeout@, @timeout@).
 --
@@ -2711,7 +2711,7 @@ cioTimeoutLens = lens cioTimeout (\x y -> x {cioTimeout = y})
 -- | 'IndexSelection' is used for APIs which take a single index, a list of
 --   indexes, or the special @_all@ index.
 
--- TODO: this does not fully support <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/multi-index.html multi-index syntax>. It wouldn't be too hard to implement but you'd have to add the optional parameters (ignore_unavailable, allow_no_indices, expand_wildcards) to any APIs using it. Also would be a breaking API.
+-- TODO: this does not fully support <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/multi-index.html multi-index syntax>. It wouldn't be too hard to implement but you'd have to add the optional parameters (ignore_unavailable, allow_no_indices, expand_wildcards) to any APIs using it. Also would be a breaking API.
 data IndexSelection
   = IndexList (NonEmpty IndexName)
   | AllIndexes
@@ -2745,7 +2745,7 @@ newtype IndexPattern = IndexPattern {unIndexPattern :: Text} deriving newtype (E
 -- Elasticsearch and OpenSearch. 'rolloverConditionsMaxDocs' is a plain
 -- integer.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-rollover-index.html>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-rollover-index.html>
 -- and <https://docs.opensearch.org/latest/api-reference/index-apis/rollover-index/>.
 --
 -- @since 0.26.0.0
@@ -2902,9 +2902,9 @@ rolloverResponseConditionsLens =
 --
 -- See
 --
--- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shrink-index.html>
--- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-split-index.html>
--- * <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clone-index.html>
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shrink-index.html>
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-split-index.html>
+-- * <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-clone-index.html>
 -- * <https://docs.opensearch.org/latest/api-reference/index-apis/shrink-index/>
 -- * <https://docs.opensearch.org/latest/api-reference/index-apis/split-index/>
 -- * <https://docs.opensearch.org/latest/api-reference/index-apis/clone-index/>
@@ -2986,7 +2986,7 @@ jsonObject x =
 
 --
 -- Response shape for @GET \/\<index\>\/_stats@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-stats.html>).
 --
 -- The endpoint returns an enormous payload (indexing, search, get, merge,
 -- flush, refresh, query_cache, fielddata, docs, store, translog, segments,
@@ -3196,7 +3196,7 @@ parseOrDefault p = do
 
 --
 -- Response shape for @GET \/\<index\>\/_recovery@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-recovery.html>).
 --
 -- The endpoint reports ongoing and completed shard recoveries (e.g. after
 -- snapshot restore, replica allocation, or peer recovery on node restart).
@@ -3390,7 +3390,7 @@ instance FromJSON ShardRecoveryFiles where
 
 --
 -- Response shape for @GET /{index}/_segments@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-segments.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
 --
@@ -3662,7 +3662,7 @@ instance FromJSON SegmentInfo where
 
 --
 -- Response and option shapes for @GET /{index}/_shard_stores@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shards-stores.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
 --
@@ -3998,7 +3998,7 @@ instance FromJSON ShardStoreException where
 -- copy. Wire values are lowercase strings. The server-side default is
 -- @yellow,red@ (i.e. only shards that are unassigned or have one or
 -- more unassigned replica shards) — see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html#indices-shard-stores-path-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shards-stores.html#indices-shard-stores-path-params>.
 data ShardStoresStatus
   = ShardStoresStatusGreen
   | ShardStoresStatusYellow
@@ -4095,7 +4095,7 @@ shardStoresOptionsParams opts =
 
 --
 -- Response and option shapes for @GET /_resolve/index\/{name}@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-resolve-index-api.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
 --
@@ -4166,7 +4166,7 @@ resolveIndexOptionsParams opts =
 
 -- | URI parameters accepted by @POST /<index>/_open@ and
 -- @POST /<index>/_close@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>).
 -- All six documented parameters are modelled: @wait_for_active_shards@,
 -- @ignore_unavailable@, @allow_no_indices@, @expand_wildcards@,
 -- @master_timeout@ (deprecated alias @cluster_manager_timeout@ on ES
@@ -4247,7 +4247,7 @@ openCloseIndexOptionsParams opts =
     renderBool False = "false"
 
 -- | URI parameters accepted by @POST /<index>/_flush@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-flush.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-flush.html>).
 -- All five documented parameters are modelled: @wait_if_ongoing@, @force@,
 -- @ignore_unavailable@, @allow_no_indices@ and @expand_wildcards@. Every
 -- field is optional so 'defaultFlushIndexOptions' renders to no query
@@ -4309,7 +4309,7 @@ flushIndexOptionsParams opts =
     renderBool False = "false"
 
 -- | URI parameters accepted by @POST /<index>/_refresh@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-refresh.html>).
 -- The four documented parameters are modelled: @ignore_unavailable@,
 -- @allow_no_indices@, @expand_wildcards@ and @force@. (@force@ has been a
 -- no-op since ES 2.1 but is still accepted by every backend, so it is
@@ -4367,7 +4367,7 @@ refreshIndexOptionsParams opts =
     renderBool False = "false"
 
 -- | URI parameters accepted by @PUT /<index>/_settings@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-update-settings.html>).
 -- The four documented parameters are modelled: @master_timeout@,
 -- @timeout@, @preserve_existing@ and @flat_settings@. Every field is
 -- optional so 'defaultUpdateIndexSettingsOptions' renders to no query
@@ -4426,7 +4426,7 @@ updateIndexSettingsOptionsParams opts =
     renderBool False = "false"
 
 -- | URI parameters accepted by @GET /<index>/_settings@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-settings.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-settings.html>).
 -- The four documented parameters are modelled: @master_timeout@,
 -- @flat_settings@, @include_defaults@ and @local@. Every field is
 -- optional so 'defaultGetIndexSettingsOptions' renders to no query

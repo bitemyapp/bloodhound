@@ -167,9 +167,9 @@ import Numeric.Natural (Natural)
 
 -- | URI parameters of the @GET \/{index}\/_doc\/{id}@ endpoint and its
 -- multi-get siblings. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#docs-get-api-query-params docs-get>
 -- and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html docs-multi-get>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-get.html docs-multi-get>.
 data GetDocumentOptions = GetDocumentOptions
   { -- | @_source@ — when @Just False@ the source is omitted from the
     -- response entirely. @Just True@ emits @_source=true@ explicitly
@@ -248,7 +248,7 @@ getDocumentOptionsParams GetDocumentOptions {..} =
 -- meaningless for a source-only endpoint (the whole response is the
 -- @_source@ object), and @stored_fields@ is not honoured by the
 -- source API (it belongs to the full GET envelope). See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#get-source-api docs-get-source-api>.
 data GetDocumentSourceOptions = GetDocumentSourceOptions
   { -- | @_source_includes@ — comma-separated field globs to include.
     gdsoSourceIncludes :: Maybe Text,
@@ -310,7 +310,7 @@ getDocumentSourceOptionsParams GetDocumentSourceOptions {..} =
     ]
 
 -- | URI parameters of the @DELETE \/{index}\/_doc\/{id}@ endpoint. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete.html#docs-delete-api-query-params docs-delete>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-delete.html#docs-delete-api-query-params docs-delete>.
 --
 -- This is a hybrid of 'GetDocumentOptions' (for the read-side
 -- @version@\/@version_type@\/@routing@ parameters, which use the
@@ -400,7 +400,7 @@ deleteDocumentOptionsParams DeleteDocumentOptions {..} =
 
 -- | URI parameters of the @HEAD \/{index}\/_doc\/{id}@ existence
 -- check. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#docs-get-api-query-params docs-get-api-query-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#docs-get-api-query-params docs-get-api-query-params>.
 --
 -- This is the HEAD counterpart of 'GetDocumentOptions' restricted to
 -- the parameters that influence shard selection / freshness / OCC on
@@ -472,7 +472,7 @@ documentExistsOptionsParams DocumentExistsOptions {..} =
 
 -- | URI parameters of the @HEAD \/{index}\/_doc\/{id}\/_source@
 -- existence check. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-get.html#get-source-api docs-get-source-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-get.html#get-source-api docs-get-source-api>.
 --
 -- This is the HEAD counterpart of 'GetDocumentSourceOptions': a
 -- strict subset of 'DocumentExistsOptions' that drops @stored_fields@
@@ -535,7 +535,7 @@ documentSourceExistsParams DocumentSourceExistsOptions {..} =
 
 -- | How the @update_by_query@ \/ @delete_by_query@ @conflicts@ URI
 -- parameter should behave when a version conflict occurs. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-query-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update-by-query.html#docs-update-by-query-api-query-params>.
 data ConflictsPolicy
   = -- | @conflicts=proceed@ — continue processing the remaining
     -- documents when a version conflict is encountered.
@@ -552,7 +552,7 @@ renderConflictsPolicy = \case
 
 -- | The @slices@ parameter — the number of sub-tasks to parallelise the
 -- by-query work across. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-api-slices>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update-by-query.html#docs-update-by-query-api-slices>.
 data Slices
   = -- | @slices=auto@ — let the server pick (typically one per shard).
     -- Recommended in the docs.
@@ -645,7 +645,7 @@ byQueryOptionsParams ByQueryOptions {..} =
 -- API takes either a partial document (the @doc@ form) or a script
 -- (the @script@ form); the two cannot be mixed in the same request.
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update.html docs-update>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update.html docs-update>.
 --
 -- The legacy 'Database.Bloodhound.Common.Requests.updateDocument'
 -- function constructs the 'UpdateDoc' form from its @patch@ argument;

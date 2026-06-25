@@ -137,7 +137,7 @@ instance ToJSON FixedInterval where
 -- | Coarse time units accepted in URI parameters such as @timeout@,
 -- @master_timeout@, or @cancel_after_time_interval@. The set matches
 -- both the Elasticsearch and OpenSearch time-unit grammars
--- (e.g. <https://www.elastic.co/guide/en/elasticsearch/reference/current/api-conventions.html#time-units>).
+-- (e.g. <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/api-conventions.html#time-units>).
 data TimeUnits
   = TimeUnitDays
   | TimeUnitHours

@@ -838,7 +838,7 @@ deleteSnapshotWith ::
 deleteSnapshotWith repoName snapName opts = performBHRequest $ Requests.deleteSnapshotWith repoName snapName opts
 
 -- | Restore a snapshot to the cluster See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/modules-snapshots.html#_restore>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/modules-snapshots.html#_restore>
 -- for more details.
 restoreSnapshot ::
   (MonadBH m) =>
@@ -1090,7 +1090,7 @@ flushIndexWith opts indexName = performBHRequest $ Requests.flushIndexWith opts 
 -- exposed.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-clearcache.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-clearcache.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/clear-cache/>.
 --
@@ -1155,13 +1155,13 @@ getIndexSettingsWith indexName opts =
 -- | 'getIndex' fetches the full definition of a single index — its
 -- @aliases@, @mappings@ and @settings@ — in one request. Wraps the
 -- @GET \/\<index\>@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-index.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-index.html>).
 getIndex :: (MonadBH m) => IndexName -> m IndexInfo
 getIndex indexName = performBHRequest $ Requests.getIndex indexName
 
 -- | 'getIndexStats' returns statistics for a single index — the
 -- @GET \/\<index\>\/_stats@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-stats.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-stats.html>).
 getIndexStats :: (MonadBH m) => IndexName -> m IndexStats
 getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
 
@@ -1169,14 +1169,14 @@ getIndexStats indexName = performBHRequest $ Requests.getIndexStats indexName
 -- shard recoveries for the given index (e.g. after snapshot restore,
 -- replica allocation or peer recovery on node restart). Wraps the
 -- @GET \/\<index\>\/_recovery@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-recovery.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-recovery.html>).
 getIndexRecovery :: (MonadBH m) => IndexName -> m IndexRecovery
 getIndexRecovery indexName = performBHRequest $ Requests.getIndexRecovery indexName
 
 -- | 'getIndexSegments' returns low-level Lucene segment information
 -- for the given index, one entry per shard copy (primary and each
 -- replica). Wraps the @GET \/\<index\>\/_segments@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-segments.html>;
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-segments.html>;
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/segments/>).
 getIndexSegments :: (MonadBH m) => IndexName -> m IndexSegments
@@ -1186,7 +1186,7 @@ getIndexSegments indexName = performBHRequest $ Requests.getIndexSegments indexN
 -- (primary and each replica) of the given index, one entry per copy
 -- describing where it is allocated and its allocation state. Wraps the
 -- @GET \/\<index\>\/_shard_stores@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-shards-stores.html>;
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-shards-stores.html>;
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/shard-stores/>).
 --
@@ -1211,7 +1211,7 @@ getShardStoresWith indexName opts =
 
 -- | 'resolveIndex' resolves indices, aliases and data streams matching
 -- the given patterns. Wraps @GET /_resolve/index\/{name}@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-resolve-index-api.html>;
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-resolve-index-api.html>;
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/index-apis/resolve-index/>).
 --
@@ -1310,7 +1310,7 @@ deleteDanglingIndexWith uuid opts =
 -- block until the previous force merge is complete.
 
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-forcemerge.html#indices-forcemerge>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-forcemerge.html#indices-forcemerge>.
 -- Nothing
 -- worthwhile comes back in the response body, so matching on the status
 -- should suffice.
@@ -1430,7 +1430,7 @@ cloneIndex source target settings =
   performBHRequest $ Requests.cloneIndex source target settings
 
 -- | 'openIndex' opens an index given a 'Server' and an 'IndexName'. Explained in further detail at
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>
 --
 -- >>> response <- runBH' $ openIndex testIndex
 openIndex :: (MonadBH m) => IndexName -> m Acknowledged
@@ -1442,7 +1442,7 @@ openIndexWith :: (MonadBH m) => OpenCloseIndexOptions -> IndexName -> m Acknowle
 openIndexWith opts indexName = performBHRequest $ Requests.openIndexWith opts indexName
 
 -- | 'closeIndex' closes an index given a 'Server' and an 'IndexName'. Explained in further detail at
---  <http://www.elastic.co/guide/en/elasticsearch/reference/current/indices-open-close.html>
+--  <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-open-close.html>
 --
 -- >>> response <- runBH' $ closeIndex testIndex
 closeIndex :: (MonadBH m) => IndexName -> m Acknowledged
@@ -1795,7 +1795,7 @@ catRecoveryWith mIndex opts =
 --
 -- See 'Database.Bloodhound.Common.Requests.addIndexBlock' for the
 -- underlying request builder, and
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-blocks.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-blocks.html>
 -- for the upstream documentation.
 --
 -- @since 0.26.0.0
@@ -1818,7 +1818,7 @@ removeIndexBlock indexName block = performBHRequest $ Requests.removeIndexBlock 
 
 -- | 'updateIndexAliases' updates the server's index alias
 -- table. Operations are atomic. Explained in further detail at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-aliases.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-aliases.html>
 --
 -- >>> let src = IndexName "a-real-index"
 -- >>> let aliasName = IndexName "an-alias"
@@ -1910,7 +1910,7 @@ aliasExists aliasName = performBHRequest $ Requests.aliasExists aliasName
 
 -- | 'putTemplate' creates a template given an 'IndexTemplate' and a 'TemplateName'.
 --  Explained in further detail at
---  <https://www.elastic.co/guide/en/elasticsearch/reference/1.7/indices-templates.html>
+--  <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-templates.html>
 --
 --  >>> let idxTpl = IndexTemplate [IndexPattern "tweet-*"] (Just (IndexSettings (ShardCount 1) (ReplicaCount 1))) [toJSON TweetMapping]
 --  >>> resp <- runBH' $ putTemplate idxTpl (TemplateName "tweet-tpl")
@@ -1928,7 +1928,7 @@ templateExists templateName = performBHRequest $ Requests.templateExists templat
 -- 'Database.Bloodhound.Common.Requests.getTemplate' for the wire
 -- envelope details and the 'TemplateInfo' body shape.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 getTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [TemplateInfo]
 getTemplate = performBHRequest . Requests.getTemplate
 
@@ -1952,7 +1952,7 @@ deleteTemplate templateName = performBHRequest $ Requests.deleteTemplate templat
 -- 'EsError's. To fail when a template with the given name already
 -- exists, use 'putIndexTemplateWith' with @'ctoCreate' = 'Just' True@.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-put-index-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-put-index-template.html>)
 putIndexTemplate :: (MonadBH m) => TemplateName -> ComposableTemplate -> m Acknowledged
 putIndexTemplate templateName template = performBHRequest $ Requests.putIndexTemplate templateName template
 
@@ -1977,7 +1977,7 @@ putIndexTemplateWith templateName template opts = performBHRequest $ Requests.pu
 -- The body of each returned 'IndexTemplateInfo' is decoded into a
 -- 'ComposableTemplate'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-template.html>)
 getIndexTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [IndexTemplateInfo]
 getIndexTemplate = performBHRequest . Requests.getIndexTemplate
 
@@ -1999,7 +1999,7 @@ deleteIndexTemplate templateName = performBHRequest $ Requests.deleteIndexTempla
 --
 -- Like 'putIndexTemplate', this surfaces 4xx responses as 'EsError's.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-simulate-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-simulate-template.html>)
 simulateIndexTemplate :: (MonadBH m) => ComposableTemplate -> m SimulatedTemplate
 simulateIndexTemplate = performBHRequest . Requests.simulateIndexTemplate
 
@@ -2038,7 +2038,7 @@ simulateIndexWith indexName opts = performBHRequest $ Requests.simulateIndexWith
 --
 -- Like 'putIndexTemplate', this surfaces 4xx responses as 'EsError's.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-component-template.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-component-template.html>)
 putComponentTemplate :: (MonadBH m) => TemplateName -> ComponentTemplate -> m Acknowledged
 putComponentTemplate templateName template = performBHRequest $ Requests.putComponentTemplate templateName template
 
@@ -2061,7 +2061,7 @@ deleteComponentTemplate templateName = performBHRequest $ Requests.deleteCompone
 -- is surfaced as an 'EsError'. Callers that want miss-tolerant lookup
 -- should use 'tryPerformBHRequest'.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/getting-component-templates.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/getting-component-templates.html>)
 getComponentTemplate :: (MonadBH m) => Maybe TemplateNamePattern -> m [ComponentTemplateInfo]
 getComponentTemplate = performBHRequest . Requests.getComponentTemplate
 
@@ -2077,7 +2077,7 @@ putMapping indexName mapping = performBHRequest $ Requests.putMapping indexName 
 
 -- | 'getMapping' fetches the mapping for a given index. Wraps the
 -- @GET \/\<index\>\/_mapping@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-mapping.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-mapping.html>).
 --
 -- The response is generic over any 'FromJSON' @r@, mirroring
 -- 'putMapping'. Decode into a 'Value' for an untyped view of the mapping
@@ -2089,7 +2089,7 @@ getMapping indexName = performBHRequest $ Requests.getMapping indexName
 
 -- | 'getFieldMapping' fetches the mapping for specific fields of a given
 -- index. Wraps the @GET \/\<index\>\/_mapping\/field\/\<fields\>@ endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-get-field-mapping.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-get-field-mapping.html>).
 --
 -- The response is generic over any 'FromJSON' @r', mirroring 'getMapping'.
 -- Decode into a 'Value' for an untyped view, or into
@@ -2179,7 +2179,7 @@ updateByQueryWith opts indexName q mScript = performBHRequest $ Requests.updateB
 -- decimal rate.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-update-by-query.html#docs-update-by-query-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-update-by-query.html#docs-update-by-query-rethrottle-api>.
 rethrottleUpdateByQuery :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
 rethrottleUpdateByQuery tid = performBHRequest . Requests.rethrottleUpdateByQuery tid
 
@@ -2234,12 +2234,12 @@ deleteByQueryWith opts indexName query = performBHRequest $ Requests.deleteByQue
 -- decimal rate.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-delete-by-query.html#docs-delete-by-query-rethrottle-api>.
 rethrottleDeleteByQuery :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
 rethrottleDeleteByQuery tid = performBHRequest . Requests.rethrottleDeleteByQuery tid
 
 -- | 'bulk' uses
---   <http://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html Elasticsearch's bulk API>
+--   <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-bulk.html Elasticsearch's bulk API>
 --   to perform bulk operations. The 'BulkOperation' data type encodes the
 --   index\/update\/delete\/create operations. You pass a 'V.Vector' of 'BulkOperation's
 --   and a 'Server' to 'bulk' in order to send those operations up to your Elasticsearch
@@ -2533,7 +2533,7 @@ searchByIndicesWith ixs opts search = performBHRequest $ Requests.searchByIndice
 
 -- | 'explainDocument' computes a score explanation for a single
 -- document under a given 'Query' (see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-explain.html ES docs>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-explain.html ES docs>,
 -- <https://docs.opensearch.org/latest/api-reference/search-apis/explain/ OpenSearch docs>).
 --
 -- See 'Requests.explainDocument' for the full semantics, in
@@ -2871,7 +2871,7 @@ getFieldCapsWith mIndices opts req =
 -- | 'getSearchShards' returns the shards and nodes that a search
 -- request would be executed against, without running the search
 -- itself. Wraps @GET \/{indices}\/_search_shards@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-shards.html>;
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-shards.html>;
 -- also implemented by OpenSearch — see
 -- <https://docs.opensearch.org/latest/api-reference/search/>). Pass
 -- 'Nothing' or @'Just' []@ to target every index; pass a non-empty
@@ -2904,7 +2904,7 @@ reindex = performBHRequest . Requests.reindex
 
 -- | Like 'reindex' but accepts 'ReindexOptions' carrying the URI-level
 -- parameters documented for @POST /_reindex@
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-query-params>).
 -- Pass 'defaultReindexOptions' to reproduce the legacy behaviour.
 reindexWith :: (MonadBH m) => ReindexOptions -> ReindexRequest -> m ReindexResponse
 reindexWith opts = performBHRequest . Requests.reindexWith opts
@@ -2929,7 +2929,7 @@ reindexAsyncWith opts = performBHRequest . Requests.reindexAsyncWith opts
 -- or @'RethrottlePerSecond' n@ for any non-negative decimal rate.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-rethrottle-api>.
 rethrottleReindex :: (MonadBH m) => TaskNodeId -> RethrottleRate -> m TaskListResponse
 rethrottleReindex tid = performBHRequest . Requests.rethrottleReindex tid
 
@@ -2952,7 +2952,7 @@ getTaskWith opts = performBHRequest . Requests.getTaskWith opts
 -- observed via 'listTasks' or 'getTask'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks-cancel.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/tasks-cancel.html>.
 cancelTask :: (MonadBH m) => TaskNodeId -> m TaskListResponse
 cancelTask = performBHRequest . Requests.cancelTask
 
@@ -2970,7 +2970,7 @@ listTasks = performBHRequest . Requests.listTasks
 -- @GET /_async_search/{id}@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#get-async-search>.
 getAsyncSearch :: (MonadBH m, FromJSON a) => AsyncSearchId -> m (AsyncSearchResult a)
 getAsyncSearch = performBHRequest . Requests.getAsyncSearch
 
@@ -2979,7 +2979,7 @@ getAsyncSearch = performBHRequest . Requests.getAsyncSearch
 -- set. Maps to @GET /_async_search/status/{id}@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#get-async-search-status>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#get-async-search-status>.
 getAsyncSearchStatus :: (MonadBH m) => AsyncSearchId -> m AsyncSearchStatus
 getAsyncSearchStatus = performBHRequest . Requests.getAsyncSearchStatus
 
@@ -2990,7 +2990,7 @@ getAsyncSearchStatus = performBHRequest . Requests.getAsyncSearchStatus
 --   singleton list).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-get-lifecycle.html>.
 getILMPolicy :: (MonadBH m) => Maybe ILMPolicyId -> m [ILMPolicyInfo]
 getILMPolicy = performBHRequest . Requests.getILMPolicy
 
@@ -2998,7 +2998,7 @@ getILMPolicy = performBHRequest . Requests.getILMPolicy
 -- @PUT /_ilm/policy/{id}@ and returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-put-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-put-lifecycle.html>.
 putILMPolicy :: (MonadBH m) => ILMPolicyId -> ILMPolicy -> m Acknowledged
 putILMPolicy policyId policy = performBHRequest $ Requests.putILMPolicy policyId policy
 
@@ -3007,7 +3007,7 @@ putILMPolicy policyId policy = performBHRequest $ Requests.putILMPolicy policyId
 -- Deleting a policy that does not exist surfaces as an 'EsError'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-delete-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-delete-lifecycle.html>.
 deleteILMPolicy :: (MonadBH m) => ILMPolicyId -> m Acknowledged
 deleteILMPolicy = performBHRequest . Requests.deleteILMPolicy
 
@@ -3020,7 +3020,7 @@ deleteILMPolicy = performBHRequest . Requests.deleteILMPolicy
 -- Equivalent to @'explainILMWith' 'defaultILMExplainOptions'@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-explain-lifecycle.html>.
 explainILM :: (MonadBH m) => IndexName -> m ILMExplanations
 explainILM indexName = performBHRequest $ Requests.explainILM indexName
 
@@ -3041,7 +3041,7 @@ explainILMWith opts indexName =
 -- needed to resume after 'stopILM'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-start.html>.
 startILM :: (MonadBH m) => m Acknowledged
 startILM = performBHRequest Requests.startILM
 
@@ -3049,7 +3049,7 @@ startILM = performBHRequest Requests.startILM
 -- returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-stop.html>.
 stopILM :: (MonadBH m) => m Acknowledged
 stopILM = performBHRequest Requests.stopILM
 
@@ -3057,7 +3057,7 @@ stopILM = performBHRequest Requests.stopILM
 -- Maps to @GET /_ilm/status@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-get-status.html>.
 getILMStatus :: (MonadBH m) => m ILMStatus
 getILMStatus = performBHRequest Requests.getILMStatus
 
@@ -3066,7 +3066,7 @@ getILMStatus = performBHRequest Requests.getILMStatus
 -- success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-move-to-step.html>.
 moveILMStep ::
   (MonadBH m) =>
   IndexName ->
@@ -3080,7 +3080,7 @@ moveILMStep indexName body =
 -- success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-retry-policy.html>.
 retryILMStep :: (MonadBH m) => IndexName -> m Acknowledged
 retryILMStep indexName =
   performBHRequest $ Requests.retryILMStep indexName
@@ -3089,7 +3089,7 @@ retryILMStep indexName =
 -- @POST /_ilm/remove/{index}@ and returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-remove-policy.html>.
 removeILM :: (MonadBH m) => IndexName -> m Acknowledged
 removeILM indexName =
   performBHRequest $ Requests.removeILM indexName
@@ -3126,7 +3126,7 @@ migrateDataTiersWith opts body =
 -- key.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-slm-lifecycle-policy.html>.
 putSLMPolicy :: (MonadBH m) => SLMPolicyId -> SLMPolicy -> m Acknowledged
 putSLMPolicy policyId policy =
   performBHRequest $ Requests.putSLMPolicy policyId policy
@@ -3142,7 +3142,7 @@ putSLMPolicy policyId policy =
 -- module.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/put-pipeline-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-pipeline-api.html>.
 putIngestPipeline ::
   (MonadBH m) =>
   PipelineId ->
@@ -3157,7 +3157,7 @@ putIngestPipeline pipelineId pipeline =
 -- of 'IngestPipelineInfo' values (the same shape 'getILMPolicy' uses).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-pipeline-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-pipeline-api.html>.
 getIngestPipeline ::
   (MonadBH m) =>
   Maybe PipelineId ->
@@ -3168,7 +3168,7 @@ getIngestPipeline = performBHRequest . Requests.getIngestPipeline
 -- @DELETE /_ingest/pipeline/{id}@ and returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-pipeline-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-pipeline-api.html>.
 deleteIngestPipeline :: (MonadBH m) => PipelineId -> m Acknowledged
 deleteIngestPipeline = performBHRequest . Requests.deleteIngestPipeline
 
@@ -3179,7 +3179,7 @@ deleteIngestPipeline = performBHRequest . Requests.deleteIngestPipeline
 -- inline-only form (@POST /_ingest/pipeline/_simulate@).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/simulate-pipeline-api.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/simulate-pipeline-api.html>.
 simulateIngestPipeline ::
   (MonadBH m) =>
   Maybe PipelineId ->
@@ -3195,7 +3195,7 @@ simulateIngestPipeline mPipelineId pipeline docs =
 -- returns a 'GrokPatterns'.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/grok-processor.html#grok-processor-get>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/grok-processor.html#grok-processor-get>.
 getGrokPatterns :: (MonadBH m) => m GrokPatterns
 getGrokPatterns = performBHRequest Requests.getGrokPatterns
 
@@ -3206,7 +3206,7 @@ getGrokPatterns = performBHRequest Requests.getGrokPatterns
 --   singleton list).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/get-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-slm-lifecycle-policy.html>.
 getSLMPolicy :: (MonadBH m) => Maybe SLMPolicyId -> m [SLMPolicyInfo]
 getSLMPolicy = performBHRequest . Requests.getSLMPolicy
 
@@ -3214,7 +3214,7 @@ getSLMPolicy = performBHRequest . Requests.getSLMPolicy
 -- @DELETE /_slm/policy/{id}@ and returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-slm-lifecycle-policy.html>.
 deleteSLMPolicy :: (MonadBH m) => SLMPolicyId -> m Acknowledged
 deleteSLMPolicy = performBHRequest . Requests.deleteSLMPolicy
 
@@ -3223,7 +3223,7 @@ deleteSLMPolicy = performBHRequest . Requests.deleteSLMPolicy
 -- 'SnapshotName' of the newly-created snapshot on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/execute-slm-lifecycle-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-slm-lifecycle-policy.html>.
 executeSLMPolicy :: (MonadBH m) => SLMPolicyId -> m SnapshotName
 executeSLMPolicy = performBHRequest . Requests.executeSLMPolicy
 
@@ -3232,7 +3232,7 @@ executeSLMPolicy = performBHRequest . Requests.executeSLMPolicy
 -- deletion counters. Maps to @GET /_slm/status@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/slm-get-status.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/slm-get-status.html>.
 getSLMStatus :: (MonadBH m) => m SLMStatus
 getSLMStatus = performBHRequest Requests.getSLMStatus
 
@@ -3240,7 +3240,7 @@ getSLMStatus = performBHRequest Requests.getSLMStatus
 -- returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/stop-slm.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-slm.html>.
 stopSLM :: (MonadBH m) => m Acknowledged
 stopSLM = performBHRequest Requests.stopSLM
 
@@ -3253,7 +3253,7 @@ stopSLM = performBHRequest Requests.stopSLM
 --   @index_settings@ section to the supplied index.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-deprecation.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-deprecation.html>.
 getMigrationDeprecations ::
   (MonadBH m) =>
   Maybe IndexName ->
@@ -3265,7 +3265,7 @@ getMigrationDeprecations = performBHRequest . Requests.getMigrationDeprecations
 -- @GET /_migration/system_features@.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-feature-upgrade.html>.
 getSystemFeatures :: (MonadBH m) => m FeatureUpgradeStatus
 getSystemFeatures = performBHRequest Requests.getSystemFeatures
 
@@ -3275,7 +3275,7 @@ getSystemFeatures = performBHRequest Requests.getSystemFeatures
 -- to observe progress. Mutates cluster state — call deliberately.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/migration-api-feature-upgrade.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/migration-api-feature-upgrade.html>.
 upgradeSystemFeatures :: (MonadBH m) => m Acknowledged
 upgradeSystemFeatures = performBHRequest Requests.upgradeSystemFeatures
 
@@ -3283,13 +3283,13 @@ upgradeSystemFeatures = performBHRequest Requests.upgradeSystemFeatures
 -- Maps to @DELETE /_async_search/{id}@ and returns 'Acknowledged' on success.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#delete-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#delete-async-search>.
 deleteAsyncSearch :: (MonadBH m) => AsyncSearchId -> m Acknowledged
 deleteAsyncSearch = performBHRequest . Requests.deleteAsyncSearch
 
 -- | 'submitAsyncSearch' submits a 'Search' for asynchronous execution,
 -- returning immediately with an id and partial results. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/async-search.html#submit-async-search>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/async-search.html#submit-async-search>.
 submitAsyncSearch ::
   forall a m.
   (FromJSON a, MonadBH m) =>

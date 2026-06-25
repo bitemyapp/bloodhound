@@ -8,7 +8,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query
 
 -- | 'SortMode' prescribes how to handle sorting array/multi-valued fields.
 --
--- http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#_sort_mode_option
+-- http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#_sort_mode_option
 data SortMode
   = SortMin
   | SortMax
@@ -52,7 +52,7 @@ type Sort = [SortSpec]
 --   'GeoDistanceSortSpec'. The latter wraps a 'GeoDistanceSort' to express
 --   "nearness" to a single geographical point as a sort specification.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#search-request-sort>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#search-request-sort>
 data SortSpec
   = DefaultSortSpec DefaultSort
   | GeoDistanceSortSpec GeoDistanceSort
@@ -104,7 +104,7 @@ instance ToJSON SortSpec where
 --   7.0 removed the flat @nested_filter@\/@nested_path@\/@nested_offset@ keys
 --   in favour of the @nested@ object modelled by 'NestedSortValue'.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#search-request-sort>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#search-request-sort>
 data DefaultSort = DefaultSort
   { sortFieldName :: FieldName,
     sortOrder :: SortOrder,
@@ -140,7 +140,7 @@ defaultSortNestedSortLens = lens nestedSort (\x y -> x {nestedSort = y})
 --   and the 'LatLon' reference point. The @distance_type@/@mode@/@unit@/@ignore_unmapped@/@nested@
 --   fields are optional and dropped from the wire when 'Nothing'.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#geo-distance-sorting>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#geo-distance-sorting>
 data GeoDistanceSort = GeoDistanceSort
   { gdsSortOrder :: SortOrder,
     gdsGeoPoint :: GeoPoint,
@@ -178,7 +178,7 @@ geoDistanceSortNestedLens = lens gdsNested (\x y -> x {gdsNested = y})
 --   replaced the flat @nested_filter@/@nested_path@/@nested_offset@ keys
 --   removed in Elasticsearch 7.0.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#sort-nested-objects>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#sort-nested-objects>
 data NestedSortValue = NestedSortValue
   { nestedSortPath :: FieldName,
     nestedSortFilter :: Maybe Filter,
@@ -211,7 +211,7 @@ nestedSortValueNestedLens = lens nestedSortNested (\x y -> x {nestedSortNested =
 -- | 'SortOrder' is 'Ascending' or 'Descending', as you might expect. These get
 --   encoded into "asc" or "desc" when turned into JSON.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#search-request-sort>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#search-request-sort>
 data SortOrder
   = Ascending
   | Descending
@@ -224,7 +224,7 @@ instance ToJSON SortOrder where
 -- | 'Missing' prescribes how to handle missing fields. A missing field can be
 --   sorted last, first, or using a custom value as a substitute.
 --
--- <http://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#_missing_values>
+-- <http://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-request-sort.html#_missing_values>
 data SortMissingValue
   = LastMissing
   | FirstMissing

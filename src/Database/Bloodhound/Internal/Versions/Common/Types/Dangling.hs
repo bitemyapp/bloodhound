@@ -15,8 +15,8 @@
 -- @DELETE /_dangling/{uuid}@), available since Elasticsearch 7.16.
 -- OpenSearch implements the same endpoints (added in OpenSearch 1.0).
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/dangling-index-apis.html>
--- <https://docs.opensearch.org/docs/latest/api-reference/dangling-indices/>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/dangling-index-apis.html>
+-- <https://docs.opensearch.org/latest/api-reference/dangling-indices/>
 module Database.Bloodhound.Internal.Versions.Common.Types.Dangling
   ( -- * Core types
     DanglingIndexUuid (..),

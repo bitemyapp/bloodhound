@@ -236,7 +236,7 @@ instance ToJSON ClusterHealth where
       ]
 
 -- | @level@ URI parameter for the cluster-health endpoint
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-health.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-health.html>).
 -- Controls how much detail the response carries: the base fields always
 -- present ('ClusterHealthLevelCluster'), plus per-index
 -- ('ClusterHealthLevelIndices') or per-shard
@@ -352,7 +352,7 @@ choTimeoutLens = lens choTimeout (\x y -> x {choTimeout = y})
 -- explanation for a shard currently on the named node (e.g. during a
 -- relocation).
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-allocation-explain.html>
 data AllocationExplainRequest = AllocationExplainRequest
   { aerIndex :: Maybe IndexName,
     aerShard :: Maybe ShardId,
@@ -433,7 +433,7 @@ aerCurrentNodeLens = lens aerCurrentNode (\x y -> x {aerCurrentNode = y})
 -- 'ToJSON'\/'FromJSON' without loss; the 'aeXxxTyped' helpers below
 -- lift the most useful of those keys into typed views.
 --
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-allocation-explain.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-allocation-explain.html>
 data AllocationExplanation = AllocationExplanation
   { aeIndex :: Maybe IndexName,
     aeShard :: Maybe ShardId,

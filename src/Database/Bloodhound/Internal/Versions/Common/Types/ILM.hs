@@ -397,7 +397,7 @@ instance ToJSON ILMExplanations where
 --   'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-explain-lifecycle.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-explain-lifecycle.html>.
 data ILMExplainOptions = ILMExplainOptions
   { ilmeoOnlyErrors :: Maybe Bool,
     ilmeoOnlyManaged :: Maybe Bool,
@@ -507,12 +507,12 @@ ilmeoMasterTimeoutLens = lens ilmeoMasterTimeout (\x y -> x {ilmeoMasterTimeout 
 --   'MigrateDataTiersResponse').
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-start.html>,
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-stop.html>,
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-get-status.html>,
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-move-to-step.html>,
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-retry-policy.html>,
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/ilm-remove-policy.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-start.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-stop.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-get-status.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-move-to-step.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-retry-policy.html>,
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ilm-remove-policy.html>.
 
 -- | A single step identifier inside a 'MoveStepRequest' body. Each of the
 -- @current_step@ and @next_step@ objects in the @POST /_ilm/move/{index}@

@@ -8,7 +8,7 @@
 --     @_source@\/@stored_fields@ filtering lives on each 'MultiGetDoc'
 --     (and overrides the URI-level setting for that one document).
 --   * 'MultiGetOptions' — the URI-level parameters documented at
---     <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html docs-multi-get>:
+--     <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-get.html docs-multi-get>:
 --     @_source@, @_source_includes@\/@_source_excludes@,
 --     @stored_fields@, @preference@, @realtime@, @refresh@, @routing@.
 --     These apply uniformly to every document in the 'MultiGet' body.
@@ -71,7 +71,7 @@ data MultiGetDoc = MultiGetDoc
     -- request-level @_source@ URI parameter for this single document
     -- only. Accepts the same 'Source' shape as the @\_search@ body
     -- field: disable entirely, include\/exclude by pattern, etc. See
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html docs-multi-get>.
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-get.html docs-multi-get>.
     multiGetDocSource :: Maybe Source,
     -- | Per-document @stored_fields@ — comma-separated list of stored
     -- fields to return for this document.
@@ -128,7 +128,7 @@ instance ToJSON MultiGet where
 
 -- | URI parameters of the @POST /_mget@ and @POST /{index}/_mget@
 -- endpoints. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-multi-get.html docs-multi-get>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-multi-get.html docs-multi-get>.
 --
 -- Every field is 'Maybe'; 'defaultMultiGetOptions' leaves them all
 -- @Nothing@ so the legacy parameterless 'Database.Bloodhound.Common.Requests.getDocuments'

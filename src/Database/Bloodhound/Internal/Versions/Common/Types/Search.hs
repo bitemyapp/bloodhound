@@ -209,7 +209,7 @@ data Search = Search
     -- | Runtime field definitions evaluated at query time. Renders the
     -- top-level @\"runtime_mappings\"@ body field as a JSON object keyed
     -- by field name. See the
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/runtime-search-request.html ES docs>.
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/runtime-search-request.html ES docs>.
     --
     -- /Warning/: OpenSearch does not accept @runtime_mappings@ in the
     -- search body — runtime fields are configured via the index mappings
@@ -221,13 +221,13 @@ data Search = Search
     runtimeMappings :: Maybe RuntimeMappings,
     -- | Multi-level rescoring. Renders the top-level @\"rescore\"@ body
     -- field as a JSON array of 'Rescore' clauses. See the
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-api-body-rescore ES docs>
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-search.html#search-api-body-rescore ES docs>
     -- and the
     -- <https://docs.opensearch.org/latest/api-reference/search/ OpenSearch docs>.
     rescore :: Maybe [Rescore],
     -- | Field collapsing for result grouping. Renders the top-level
     -- @\"collapse\"@ body field. See the
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/collapse-search-results.html ES docs>
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/collapse-search-results.html ES docs>
     -- and the
     -- <https://docs.opensearch.org/latest/search-plugins/collapse/ OpenSearch docs>.
     collapse :: Maybe Collapse,
@@ -320,7 +320,7 @@ instance FromJSON SearchType where
 -- These are distinct from the request @body@ (which lives in 'Search') and
 -- control server-side behaviour such as shard routing, result formatting,
 -- and error semantics. See the Elasticsearch
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#search-search-api-query-params search docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-search.html#search-search-api-query-params search docs>
 -- and the OpenSearch
 -- <https://docs.opensearch.org/latest/api-reference/search/ search docs>
 -- for the canonical list. Where the two backends disagree, the field Haddock
@@ -377,7 +377,7 @@ data SearchOptions = SearchOptions
     -- | Cap the number of concurrent @_msearch@ sub-requests the
     -- coordinator will fan out. Rendered as @max_concurrent_searches@.
     -- Documented for @\/_msearch@ and @\/{index}\/_msearch@ only
-    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/search-multi-search.html>);
+    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-multi-search.html>);
     -- regular @\/_search@ ignores it. Defaults to the product of
     -- @node.search.concurrent_segment_search_threshold@ and
     -- @data_nodes@ server-side.
@@ -636,7 +636,7 @@ retrieverLens = lens retriever (\x y -> x {retriever = y})
 -- accept three shapes for this field: a boolean (@true@ = exact count,
 -- @false@ = skip counting) or a positive integer (accurate up to @N@,
 -- estimated beyond). See the
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-search.html#track-total-hits ES docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-search.html#track-total-hits ES docs>
 -- and the
 -- <https://docs.opensearch.org/latest/api-reference/search/ OpenSearch docs>.
 data TrackTotalHits
@@ -689,7 +689,7 @@ newtype ScrollId
 -- /not/ already part of the request body.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/scroll-search.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/scroll-search.html>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/scroll-search/>.
 --
@@ -1068,7 +1068,7 @@ data CollapseInnerHits = CollapseInnerHits
     collapseInnerHitsSize :: Maybe Int,
     collapseInnerHitsFrom :: Maybe From,
     -- | Second-level collapse applied to this inner_hits group. Per the
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/collapse-search-results.html ES docs>,
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/collapse-search-results.html ES docs>,
     -- nested collapse lives inside @inner_hits@, not at the top level.
     collapseInnerHitsCollapse :: Maybe Collapse
   }

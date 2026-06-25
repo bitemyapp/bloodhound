@@ -352,7 +352,7 @@ taskListOptionsGroupByLens = lens taskListOptionsGroupBy (\x y -> x {taskListOpt
 -- single task. Unlike the list endpoint, it cannot be filtered by node
 -- or action, so 'TaskGetOptions' exposes only the URI parameters
 -- documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/tasks.html#get-task>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/tasks.html#get-task>
 -- and
 -- <https://docs.opensearch.org/latest/api-reference/tasks/#get-a-task>:
 -- @wait_for_completion@ and @timeout@.

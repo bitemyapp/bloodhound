@@ -17,7 +17,7 @@
 -- @
 --
 -- See the
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-retrieve.html ES docs>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-retrieve.html ES docs>.
 --
 -- /Scope note/: this module models the three most common retriever types —
 -- @standard@, @knn@, @rrf@, and @text_similarity_reranker@. The remaining
@@ -119,7 +119,7 @@ standardRetrieverQueryLens = lens srQuery (\x y -> x {srQuery = y})
 -- for fusion to be meaningful; the 'NonEmpty' encodes \"at least one\"
 -- but the ES-side invariant is @>= 2@. Send a singleton and ES will
 -- reject the request at query time. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-retrieve.html#retriever-rrf>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-retrieve.html#retriever-rrf>.
 data RrfRetriever = RrfRetriever
   { rrfRetrievers :: NonEmpty Retriever,
     -- | Cap on the number of candidates pulled from each input retriever
@@ -165,7 +165,7 @@ rrfRankConstantLens = lens rrfRankConstant (\x y -> x {rrfRankConstant = y})
 -- | @text_similarity_reranker@ retriever body. Reranks the output of an
 -- input retriever using a learned model exposed via an inference
 -- endpoint. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-retrieve.html#retriever-text-similarity-reranker>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-retrieve.html#retriever-text-similarity-reranker>.
 data TextSimilarityRetriever = TextSimilarityRetriever
   { -- | Input retriever whose output is reranked. Required.
     tsRetriever :: Retriever,

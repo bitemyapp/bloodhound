@@ -147,7 +147,7 @@ data ReindexRequest = ReindexRequest
     -- Available since ES 7.9; the older 'reindexSourceMaxDocs' form is
     -- kept for backwards compatibility but new code should prefer this
     -- field. See
-    -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-request-body>.
+    -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-request-body>.
     reindexMaxDocs :: Maybe Natural
   }
   deriving stock (Eq, Show, Generic)
@@ -366,7 +366,7 @@ data ReindexResponse = ReindexResponse
     reindexResponseThrottledMillis :: Maybe Int,
     -- | The fields below were silently discarded by the previous
     -- decoder. They are documented on the reindex response body
-    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-response-body>);
+    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-response-body>);
     -- see <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex>
     -- for the canonical field list.
     reindexResponseTotal :: Maybe Int,
@@ -567,7 +567,7 @@ reindexFailureCauseLens = lens reindexFailureCause (\x y -> x {reindexFailureCau
 -- single nested 'ReindexFailureCause', @root_cause@ and @suppressed@
 -- are lists. All fields are 'Maybe' so partial payloads from any
 -- backend round-trip. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-response-body>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-response-body>.
 data ReindexFailureCause = ReindexFailureCause
   { reindexFailureCauseType :: Maybe Text,
     reindexFailureCauseReason :: Maybe Text,
@@ -736,7 +736,7 @@ reindexSliceStatusCancelledLens = lens reindexSliceStatusCancelled (\x y -> x {r
 -- 'Database.Bloodhound.Common.Requests.reindexAsync') remain
 -- byte-for-byte identical on the wire, and the renderer drops @Nothing@
 -- fields via 'Data.Maybe.catMaybes'. See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-api-query-params docs-reindex-api-query-params>.
 --
 -- @wait_for_completion@ is deliberately omitted: the synchronous
 -- 'Database.Bloodhound.Common.Requests.reindexWith' returns a
@@ -872,7 +872,7 @@ rioMaxDocsLens = lens rioMaxDocs (\x y -> x {rioMaxDocs = y})
 -- wire and ES will treat it as unlimited.
 --
 -- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#docs-reindex-rethrottle-api docs-reindex-rethrottle-api>.
 data RethrottleRate
   = -- | @requests_per_second=-1@ — disable throttling.
     RethrottleUnlimited

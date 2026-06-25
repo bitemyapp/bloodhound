@@ -9,8 +9,8 @@
 --   * @create@ — fail with HTTP 409 (@version_conflict_engine_exception@)
 --     if a document with the same @_id@ already exists.
 --
--- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html#docs-index-api-op-type>
--- (Index API) and <https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html#_reindexing_from_many_sources>
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-index_.html#docs-index-api-op-type>
+-- (Index API) and <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/docs-reindex.html#_reindexing_from_many_sources>
 -- (Reindex API).
 module Database.Bloodhound.Internal.Versions.Common.Types.OpType
   ( OpType (..),

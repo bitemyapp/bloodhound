@@ -99,7 +99,7 @@ countShardsFailedLens = lens csFailed (\x y -> x {csFailed = y})
 
 -- | URI parameters accepted by @/<index>/_count@ and @/_count@. Each
 -- field maps 1:1 to a query-string parameter of the count endpoint (see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-count.html>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-count.html>
 -- and <https://docs.opensearch.org/latest/api-reference/search-apis/count/>).
 -- Field shapes mirror 'Database.Bloodhound.Internal.Versions.Common.Types.Search.SearchOptions'
 -- where the parameter exists on both endpoints, so callers can reuse

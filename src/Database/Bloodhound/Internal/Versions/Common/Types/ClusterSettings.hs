@@ -56,7 +56,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Units (TimeUnits, time
 -- individual settings should reach for the @UpdatableIndexSetting@ type
 -- (for writes) or decode the relevant sub-object themselves.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-get-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-get-settings.html>)
 data ClusterSettings = ClusterSettings
   { clusterSettingsPersistent :: HashMap Text Value,
     clusterSettingsTransient :: HashMap Text Value,
@@ -160,7 +160,7 @@ clusterSettingsOptionsParams opts =
 -- @GET /_cluster/settings@ response should be decoded into
 -- 'ClusterSettings', which models the additional @defaults@ layer.
 --
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-update-settings.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-update-settings.html>)
 data ClusterSettingsUpdate = ClusterSettingsUpdate
   { clusterSettingsUpdatePersistent :: Maybe (HashMap Text Value),
     clusterSettingsUpdateTransient :: Maybe (HashMap Text Value)

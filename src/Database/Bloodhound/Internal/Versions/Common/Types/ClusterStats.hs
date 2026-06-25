@@ -63,7 +63,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Cluster (ClusterHealthStatus)
 
 -- | Top-level envelope of the @GET /_cluster/stats@ response
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/cluster-stats.html>).
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-stats.html>).
 --
 -- The endpoint returns a large payload describing the cluster as a whole:
 -- indices counts/shards/docs/store/versions/segments/mappings/... and

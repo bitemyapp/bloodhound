@@ -50,7 +50,7 @@ suggestTypeLens = lens suggestType (\x y -> x {suggestType = y})
 
 -- | The suggester body of a 'Suggest' request. Each constructor wraps
 -- a typed record for one of the suggesters documented at
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-suggesters.html ES search-suggesters>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-suggesters.html ES search-suggesters>
 -- (and identically by OpenSearch). On the wire each variant renders as
 -- a single-key object whose key names the suggester (@"phrase"@,
 -- @"term"@, @"completion"@); the wrapping 'Suggest' places that object
@@ -62,7 +62,7 @@ data SuggestType
   | SuggestTypeCompletionSuggester CompletionSuggester
   | -- | 'SuggestTypeContextSuggester' is a documentation-flavoured wrapper
     -- around 'CompletionSuggester'. The ES \"context suggester\"
-    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/suggester-context.html>)
+    -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/suggester-context.html>)
     -- is not a separate wire endpoint: it is a completion suggester that
     -- carries @contexts@ filters. This constructor therefore serialises
     -- identically to 'SuggestTypeCompletionSuggester' (as
@@ -306,7 +306,7 @@ phraseSuggesterCollatePruneLens = lens phraseSuggesterCollatePrune (\x y -> x {p
 -- | Sort order for the term suggester's candidate ranking, rendered as
 -- @score@ (the server default; rank by similarity) or @frequency@ (rank
 -- by document frequency first, then similarity). See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/suggester-term.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/suggester-term.html>.
 data TermSuggesterSort
   = TermSuggesterSortScore
   | TermSuggesterSortFrequency
@@ -355,7 +355,7 @@ instance FromJSON TermSuggesterStringDistance where
 -- | The @term@ suggester, the simplest of the four documented suggester
 -- types. It offers term-level corrections for a single field based on
 -- edit distance. The field set mirrors
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/suggester-term.html the ES docs>
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/suggester-term.html the ES docs>
 -- and is identical in OpenSearch. Many fields overlap with
 -- 'DirectGenerators' (the per-candidate body of a phrase suggester's
 -- @direct_generator@); they are repeated here because the term
@@ -579,7 +579,7 @@ completionSuggesterFuzzyUnicodeAwareLens = lens completionSuggesterFuzzyUnicodeA
 
 -- | The @completion@ suggester, an auto-complete style suggester backed
 -- by an in-memory FST. Field set mirrors
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/suggester-completion.html the ES docs>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/suggester-completion.html the ES docs>.
 -- The @contexts@ field carries the context filters used by the sibling
 -- \"context suggester\" — modelled here (rather than as a separate wire
 -- shape) because the two are wire-identical apart from intent. See
@@ -669,7 +669,7 @@ completionSuggesterContextsLens = lens completionSuggesterContexts (\x y -> x {c
 
 -- | Intent-signalling wrapper around 'CompletionSuggester'. The ES
 -- \"context suggester\"
--- (<https://www.elastic.co/guide/en/elasticsearch/reference/current/suggester-context.html>)
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/suggester-context.html>)
 -- is not a separate wire shape: it is a completion suggester that
 -- carries @contexts@ filters. This newtype therefore derives its JSON
 -- instances from 'CompletionSuggester', and 'SuggestTypeContextSuggester'

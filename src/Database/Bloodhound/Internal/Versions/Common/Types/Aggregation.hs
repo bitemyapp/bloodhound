@@ -801,13 +801,13 @@ instance ToJSON DateRangeAggRange where
   toJSON (DateRangeTo e) = object ["to" .= e]
   toJSON (DateRangeFromAndTo f t) = object ["from" .= f, "to" .= t]
 
--- | See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-valuecount-aggregation.html> for more information.
+-- | See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-metrics-valuecount-aggregation.html> for more information.
 data ValueCountAggregation
   = FieldValueCount FieldName
   | ScriptValueCount Script
   deriving stock (Eq, Show)
 
--- | Single-bucket filter aggregations. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-filter-aggregation.html#search-aggregations-bucket-filter-aggregation> for more information.
+-- | Single-bucket filter aggregations. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-bucket-filter-aggregation.html#search-aggregations-bucket-filter-aggregation> for more information.
 data FilterAggregation = FilterAggregation
   { faFilter :: Filter,
     faAggs :: Maybe Aggregations
@@ -1043,7 +1043,7 @@ mkHistogramHardBoundsMin = HistogramHardBoundsMin
 mkHistogramHardBoundsMax :: Double -> HistogramHardBounds
 mkHistogramHardBoundsMax = HistogramHardBoundsMax
 
--- | Single-value metrics aggregation that returns the minimum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-min-aggregation.html>
+-- | Single-value metrics aggregation that returns the minimum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-metrics-min-aggregation.html>
 data MinAggregation = MinAggregation
   { minAggregationField :: FieldName,
     minAggregationMissing :: Maybe Missing
@@ -1056,7 +1056,7 @@ minAggregationFieldLens = lens minAggregationField (\x y -> x {minAggregationFie
 minAggregationMissingLens :: Lens' MinAggregation (Maybe Missing)
 minAggregationMissingLens = lens minAggregationMissing (\x y -> x {minAggregationMissing = y})
 
--- | Single-value metrics aggregation that returns the maximum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-max-aggregation.html>
+-- | Single-value metrics aggregation that returns the maximum value. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-metrics-max-aggregation.html>
 data MaxAggregation = MaxAggregation
   { maxAggregationField :: FieldName,
     maxAggregationMissing :: Maybe Missing
@@ -1069,7 +1069,7 @@ maxAggregationFieldLens = lens maxAggregationField (\x y -> x {maxAggregationFie
 maxAggregationMissingLens :: Lens' MaxAggregation (Maybe Missing)
 maxAggregationMissingLens = lens maxAggregationMissing (\x y -> x {maxAggregationMissing = y})
 
--- | Multi-bucket values source based aggregation for numeric values. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-histogram-aggregation.html>
+-- | Multi-bucket values source based aggregation for numeric values. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-bucket-histogram-aggregation.html>
 data HistogramAggregation = HistogramAggregation
   { histogramField :: FieldName,
     histogramInterval :: Double,
@@ -1116,7 +1116,7 @@ data HistogramExtendedBounds = HistogramExtendedBoundsMin Double | HistogramExte
 data HistogramHardBounds = HistogramHardBoundsMin Double | HistogramHardBoundsMax Double
   deriving stock (Eq, Show)
 
--- | Multi-bucket value source based aggregation for numeric ranges. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-range-aggregation.html>
+-- | Multi-bucket value source based aggregation for numeric ranges. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-bucket-range-aggregation.html>
 data RangeAggregationRange = RangeFrom Double | RangeTo Double | RangeFromTo Double Double | RangeFromAndTo Double Double
   deriving stock (Eq, Show)
 
@@ -1144,7 +1144,7 @@ rangeAggregationRangesLens = lens rangeAggregationRanges (\x y -> x {rangeAggreg
 rangeAggregationAggsLens :: Lens' RangeAggregation (Maybe Aggregations)
 rangeAggregationAggsLens = lens rangeAggregationAggs (\x y -> x {rangeAggregationAggs = y})
 
--- | Bucket aggregation for nested documents. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-nested-aggregation.html>
+-- | Bucket aggregation for nested documents. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-bucket-nested-aggregation.html>
 data NestedAggregation = NestedAggregation
   { nestedPath :: FieldName,
     nestedAggs :: Maybe Aggregations
@@ -1157,7 +1157,7 @@ nestedPathLens = lens nestedPath (\x y -> x {nestedPath = y})
 nestedAggsLens :: Lens' NestedAggregation (Maybe Aggregations)
 nestedAggsLens = lens nestedAggs (\x y -> x {nestedAggs = y})
 
--- | Multi-value metrics aggregation for percentiles. See <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-metrics-percentile-aggregation.html>
+-- | Multi-value metrics aggregation for percentiles. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-aggregations-metrics-percentile-aggregation.html>
 data Tdigested = Tdigested
   { tdigestCompression :: Maybe Int,
     tdigestExecutionHint :: Maybe Text
@@ -1290,7 +1290,7 @@ instance ToJSON ExecutionHint where
   toJSON GlobalOrdinals = "global_ordinals"
   toJSON Map = "map"
 
--- | See <https://www.elastic.co/guide/en/elasticsearch/reference/current/common-options.html#date-math> for more information.
+-- | See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/common-options.html#date-math> for more information.
 data DateMathExpr
   = DateMathExpr DateMathAnchor [DateMathModifier]
   deriving stock (Eq, Show)
