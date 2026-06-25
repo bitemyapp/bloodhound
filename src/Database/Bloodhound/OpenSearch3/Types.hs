@@ -390,6 +390,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.IndexTransforms as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.JobScheduler as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain as Reexport

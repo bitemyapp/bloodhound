@@ -325,6 +325,7 @@ import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection 
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.IndexTransforms as Reexport
+import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.JobScheduler as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain as Reexport

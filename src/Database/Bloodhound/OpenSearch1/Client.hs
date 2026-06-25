@@ -161,6 +161,9 @@ module Database.Bloodhound.OpenSearch1.Client
     explainTransform,
     previewTransform,
     deleteTransform,
+    getJobSchedulerJobs,
+    getJobSchedulerLocks,
+    getJobSchedulerLock,
   )
 where
 
@@ -1549,6 +1552,7 @@ explainRollup ::
   m (ParsedEsResponse ExplainRollupResponse)
 explainRollup rollupId =
   performBHRequest $ Requests.explainRollup rollupId
+
 -- =========================================================================
 -- Cross-Cluster Replication (CCR) plugin
 -- =========================================================================
@@ -1662,6 +1666,7 @@ deleteAutoFollowPattern ::
   m (ParsedEsResponse Acknowledged)
 deleteAutoFollowPattern =
   performBHRequest . Requests.deleteAutoFollowPattern
+
 -- =========================================================================
 -- Index Transforms plugin
 -- =========================================================================
@@ -1768,3 +1773,36 @@ deleteTransform ::
   m (ParsedEsResponse BulkResponse)
 deleteTransform transformId =
   performBHRequest $ Requests.deleteTransform transformId
+
+-- =========================================================================
+-- Job Scheduler plugin
+-- <https://docs.opensearch.org/1.3/monitoring-your-cluster/job-scheduler/>
+-- =========================================================================
+
+-- | 'getJobSchedulerJobs' lists every scheduled job. See
+-- 'Requests.getJobSchedulerJobs'.
+-- See <https://docs.opensearch.org/1.3/monitoring-your-cluster/job-scheduler/>
+getJobSchedulerJobs ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse JobsResponse)
+getJobSchedulerJobs =
+  performBHRequest $ Requests.getJobSchedulerJobs
+
+-- | 'getJobSchedulerLocks' lists every distributed lock. See
+-- 'Requests.getJobSchedulerLocks'.
+-- See <https://docs.opensearch.org/1.3/monitoring-your-cluster/job-scheduler/>
+getJobSchedulerLocks ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  m (ParsedEsResponse LocksResponse)
+getJobSchedulerLocks =
+  performBHRequest $ Requests.getJobSchedulerLocks
+
+-- | 'getJobSchedulerLock' looks up a single lock by id. See
+-- 'Requests.getJobSchedulerLock'.
+-- See <https://docs.opensearch.org/1.3/monitoring-your-cluster/job-scheduler/>
+getJobSchedulerLock ::
+  (MonadBH m, WithBackend OpenSearch1 m) =>
+  LockId ->
+  m (ParsedEsResponse LocksResponse)
+getJobSchedulerLock lockId =
+  performBHRequest $ Requests.getJobSchedulerLock lockId

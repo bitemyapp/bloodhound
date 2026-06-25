@@ -144,6 +144,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.IndexTransforms
+      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.JobScheduler
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.KnnTrain
@@ -160,6 +161,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.ISM
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.IndexTransforms
+      Database.Bloodhound.Internal.Versions.OpenSearch2.Types.JobScheduler
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch2.Types.KnnTrain
@@ -185,6 +187,7 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.IndexTransforms
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.ISM
+      Database.Bloodhound.Internal.Versions.OpenSearch3.Types.JobScheduler
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnModel
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnStats
       Database.Bloodhound.Internal.Versions.OpenSearch3.Types.KnnTrain
@@ -279,6 +282,7 @@ test-suite bloodhound-tests
       Test.InferenceSpec
       Test.ISMSpec
       Test.JSONSpec
+      Test.JobSchedulerSpec
       Test.ClusterAllocationExplainSpec
       Test.ClusterHealthSpec
       Test.ClusterSettingsSpec
