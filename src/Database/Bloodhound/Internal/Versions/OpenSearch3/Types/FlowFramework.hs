@@ -42,6 +42,11 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
     defaultWorkflowStateOptions,
     workflowStateOptionsParams,
     WorkflowStateResponse (..),
+    WorkflowStep (..),
+    WorkflowStepsResponse (..),
+    WorkflowStepsOptions (..),
+    defaultWorkflowStepsOptions,
+    workflowStepsOptionsParams,
   )
 where
 
@@ -957,3 +962,81 @@ instance FromJSON WorkflowStateResponse where
     workflowStateResponseResourcesCreated <- v .:? "resources_created"
     let workflowStateResponseOther = Object v
     pure WorkflowStateResponse {..}
+
+-- =========================================================================
+-- Get workflow steps response + options
+-- =========================================================================
+
+-- | A single workflow-step descriptor returned by the Get Workflow Steps
+-- API (@GET /_plugins/_flow_framework/workflow/_steps@). The plugin
+-- reports the step's @inputs@ (the @user_inputs@ keys the step reads),
+-- @outputs@ (the field names it injects into downstream nodes via
+-- 'workflowNodePreviousInputs'), and @required_plugins@ (the plugin(s)
+-- that register the step, e.g. @opensearch-ml@). The docs also promise a
+-- \"default timeout value\" per step but never name or show the field, so
+-- any additional keys survive verbatim in 'workflowStepOther' (mirrors the
+-- 'workflowStateResponseOther' forward-compat convention).
+--
+-- This is a read-only server response, so only a 'FromJSON' instance is
+-- provided.
+data WorkflowStep = WorkflowStep
+  { workflowStepInputs :: [Text],
+    workflowStepOutputs :: [Text],
+    workflowStepRequiredPlugins :: [Text],
+    workflowStepOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON WorkflowStep where
+  parseJSON = withObject "WorkflowStep" $ \v -> do
+    workflowStepInputs <- v .:? "inputs" .!= []
+    workflowStepOutputs <- v .:? "outputs" .!= []
+    workflowStepRequiredPlugins <- v .:? "required_plugins" .!= []
+    let workflowStepOther = Object v
+    pure WorkflowStep {..}
+
+-- | The response of the Get Workflow Steps API: a map keyed by step name
+-- (e.g. @create_connector@, @register_remote_model@) to its
+-- 'WorkflowStep' descriptor. Wrapped as a newtype so the response has a
+-- discoverable type name (matching the module's named-response
+-- convention) while delegating (de)serialization to the underlying 'Map'.
+newtype WorkflowStepsResponse = WorkflowStepsResponse
+  { unWorkflowStepsResponse :: Map Text WorkflowStep
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON WorkflowStepsResponse where
+  parseJSON v = WorkflowStepsResponse <$> parseJSON v
+
+-- | Query-string parameters accepted by 'getWorkflowStepsWith'. The single
+-- @workflow_step@ field is a comma-separated list of step names to fetch
+-- (e.g. @"create_connector,deploy_model"@); omitted, the endpoint returns
+-- every registered step.
+--
+-- Doc ambiguity: the OpenSearch docs site is internally inconsistent about
+-- the query parameter name — the \"Endpoints\" section documents
+-- @workflow_step@ (singular) while one sample request writes
+-- @workflow_steps@ (plural). The @RestGetWorkflowStepAction@ plugin entry
+-- point reads @workflow_step@, which is modelled here; revisit if a future
+-- plugin release widens the surface.
+data WorkflowStepsOptions = WorkflowStepsOptions
+  { workflowStepsStep :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The empty options record — no query parameters. Reproduces the bare
+-- @GET /_plugins/_flow_framework/workflow/_steps@ when passed to
+-- 'getWorkflowStepsWith'.
+defaultWorkflowStepsOptions :: WorkflowStepsOptions
+defaultWorkflowStepsOptions =
+  WorkflowStepsOptions
+    { workflowStepsStep = Nothing
+    }
+
+-- | Render a 'WorkflowStepsOptions' to the query-string pairs accepted by
+-- the Get Workflow Steps endpoint. Fields set to 'Nothing' are omitted.
+workflowStepsOptionsParams :: WorkflowStepsOptions -> [(Text, Maybe Text)]
+workflowStepsOptionsParams WorkflowStepsOptions {..} =
+  catMaybes
+    [ (("workflow_step",) . Just) <$> workflowStepsStep
+    ]

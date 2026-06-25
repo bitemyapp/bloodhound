@@ -151,6 +151,9 @@ module Database.Bloodhound.OpenSearch3.Client
     deprovisionWorkflowWith,
     getWorkflowState,
     getWorkflowStateWith,
+    getWorkflowSteps,
+    getWorkflowStepsWith,
+    searchWorkflowState,
     createDetector,
     getDetector,
     previewDetector,
@@ -1989,3 +1992,28 @@ getWorkflowStateWith ::
   m (ParsedEsResponse WorkflowStateResponse)
 getWorkflowStateWith workflowId opts =
   performBHRequest $ Requests.getWorkflowStateWith workflowId opts
+
+-- | 'getWorkflowSteps' lists the registered workflow step types. See
+-- 'Requests.getWorkflowSteps'.
+getWorkflowSteps ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  m (ParsedEsResponse WorkflowStepsResponse)
+getWorkflowSteps = performBHRequest Requests.getWorkflowSteps
+
+-- | 'getWorkflowStepsWith' is the parameterized variant of
+-- 'getWorkflowSteps'. See 'Requests.getWorkflowStepsWith'.
+getWorkflowStepsWith ::
+  (MonadBH m, WithBackend OpenSearch3 m) =>
+  WorkflowStepsOptions ->
+  m (ParsedEsResponse WorkflowStepsResponse)
+getWorkflowStepsWith opts =
+  performBHRequest $ Requests.getWorkflowStepsWith opts
+
+-- | 'searchWorkflowState' searches the stored workflow-state documents.
+-- See 'Requests.searchWorkflowState'.
+searchWorkflowState ::
+  forall a m.
+  (MonadBH m, WithBackend OpenSearch3 m, FromJSON a) =>
+  Search ->
+  m (ParsedEsResponse (SearchResult a))
+searchWorkflowState = performBHRequest . Requests.searchWorkflowState

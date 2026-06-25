@@ -235,6 +235,11 @@ module Database.Bloodhound.OpenSearch3.Types
     defaultWorkflowStateOptions,
     workflowStateOptionsParams,
     WorkflowStateResponse (..),
+    WorkflowStep (..),
+    WorkflowStepsResponse (..),
+    WorkflowStepsOptions (..),
+    defaultWorkflowStepsOptions,
+    workflowStepsOptionsParams,
   )
 where
 

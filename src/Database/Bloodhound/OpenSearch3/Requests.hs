@@ -122,6 +122,9 @@ module Database.Bloodhound.OpenSearch3.Requests
     deprovisionWorkflowWith,
     getWorkflowState,
     getWorkflowStateWith,
+    getWorkflowSteps,
+    getWorkflowStepsWith,
+    searchWorkflowState,
     createSADetector,
     getSADetector,
     updateSADetector,
@@ -2602,6 +2605,69 @@ getWorkflowStateWith workflowId opts =
     endpoint =
       mkEndpoint ["_plugins", "_flow_framework", "workflow", unWorkflowId workflowId, "_status"]
         `withQueries` workflowStateOptionsParams opts
+
+-- | 'getWorkflowSteps' calls the Flow Framework plugin Get Workflow Steps
+-- API (@GET /_plugins/_flow_framework/workflow/_steps@) with no optional
+-- query parameters. Returns the catalogue of workflow step @type@s
+-- registered by the plugin, each with its @inputs@, @outputs@ and
+-- @required_plugins@. Useful for introspecting which step types a given
+-- cluster supports before authoring a 'WorkflowTemplate'.
+--
+-- Equivalent to 'getWorkflowStepsWith' with
+-- 'defaultWorkflowStepsOptions'.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/get-workflow-steps/>.
+getWorkflowSteps ::
+  BHRequest StatusDependant (ParsedEsResponse WorkflowStepsResponse)
+getWorkflowSteps = getWorkflowStepsWith defaultWorkflowStepsOptions
+
+-- | 'getWorkflowStepsWith' is the parameterized variant of
+-- 'getWorkflowSteps': the supplied 'WorkflowStepsOptions' are forwarded
+-- as query-string parameters. Pass @step = Just \"create_connector\"@
+-- (or a comma-separated list) to fetch a subset of steps rather than the
+-- full catalogue.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/get-workflow-steps/>.
+getWorkflowStepsWith ::
+  WorkflowStepsOptions ->
+  BHRequest StatusDependant (ParsedEsResponse WorkflowStepsResponse)
+getWorkflowStepsWith opts =
+  withBHResponseParsedEsResponse $
+    get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", "_steps"]
+        `withQueries` workflowStepsOptionsParams opts
+
+-- | 'searchWorkflowState' calls the Flow Framework plugin Search Workflow
+-- State API (@GET\/POST /_plugins/_flow_framework/workflow/state/_search@)
+-- with the supplied 'Search' body (the implementation uses @POST@ so a
+-- query body can be supplied, matching 'searchWorkflows'). Returns a
+-- standard 'SearchResult' whose hits are the stored workflow-state
+-- documents — the same shape returned by the Get Workflow State API
+-- ('WorkflowStateResponse'), whose field names (@state@,
+-- @resources_created@, ...) are the searchable terms.
+--
+-- The response body shape is undocumented on the OpenSearch site, but the
+-- plugin (@RestSearchWorkflowStateAction@) builds a standard OpenSearch
+-- search response envelope, so the conventional 'SearchResult' decode
+-- applies. Verify against a live cluster if you depend on a field the
+-- search envelope does not normally carry.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/automating-configurations/api/search-workflow-state/>.
+searchWorkflowState ::
+  (FromJSON a) =>
+  Search ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+searchWorkflowState search =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode search)
+  where
+    endpoint =
+      mkEndpoint ["_plugins", "_flow_framework", "workflow", "state", "_search"]
 
 -- =========================================================================
 -- Security Analytics plugin

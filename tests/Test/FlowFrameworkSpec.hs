@@ -684,6 +684,90 @@ spec = describe "Flow Framework plugin" $ do
         defaultWorkflowStateOptions {workflowStateOptionsAll = Just False}
         `shouldBe` [("all", Just "false")]
 
+  -- =======================================================================
+  -- WorkflowStep (GET _steps descriptor entry)
+  -- =======================================================================
+  describe "WorkflowStep JSON" $ do
+    it "decodes the register_remote_model sample from the docs" $ do
+      let lbs =
+            "{\"inputs\":[\"name\",\"connector_id\"],\
+            \ \"outputs\":[\"model_id\",\"register_model_status\"],\
+            \ \"required_plugins\":[\"opensearch-ml\"]}" ::
+              LBS.ByteString
+          decoded = decode lbs :: Maybe WorkflowStep
+      workflowStepInputs <$> decoded `shouldBe` Just ["name", "connector_id"]
+      workflowStepOutputs <$> decoded `shouldBe` Just ["model_id", "register_model_status"]
+      workflowStepRequiredPlugins <$> decoded `shouldBe` Just ["opensearch-ml"]
+    it "decodes a step carrying an undocumented field (forward-compat)" $ do
+      let lbs =
+            "{\"inputs\":[\"a\"],\"outputs\":[\"b\"],\
+            \ \"required_plugins\":[\"opensearch-ml\"],\"default_timeout\":60}" ::
+              LBS.ByteString
+          decoded = decode lbs :: Maybe WorkflowStep
+      workflowStepInputs <$> decoded `shouldBe` Just ["a"]
+      -- The catch-all captures the whole original object verbatim, so the
+      -- undocumented @default_timeout@ key survives a round-trip.
+      (workflowStepOther <$> decoded) `shouldBe` (decode lbs :: Maybe Value)
+    it "decodes a step missing the optional arrays as empty lists" $ do
+      let decoded = decode "{}" :: Maybe WorkflowStep
+      workflowStepInputs <$> decoded `shouldBe` Just []
+      workflowStepOutputs <$> decoded `shouldBe` Just []
+      workflowStepRequiredPlugins <$> decoded `shouldBe` Just []
+
+  -- =======================================================================
+  -- WorkflowStepsResponse (GET _steps top-level map)
+  -- =======================================================================
+  describe "WorkflowStepsResponse JSON" $ do
+    it "decodes a multi-step map keyed by step name" $ do
+      let lbs =
+            "{\"register_remote_model\":\
+            \  {\"inputs\":[\"name\"],\"outputs\":[\"model_id\"],\"required_plugins\":[\"opensearch-ml\"]},\
+            \ \"deploy_model\":\
+            \  {\"inputs\":[\"model_id\"],\"outputs\":[],\"required_plugins\":[\"opensearch-ml\"]}}" ::
+              LBS.ByteString
+          decoded = unWorkflowStepsResponse <$> (decode lbs :: Maybe WorkflowStepsResponse)
+      (Map.size <$> decoded) `shouldBe` Just 2
+      let outputs =
+            workflowStepOutputs
+              <$> (decoded >>= Map.lookup "register_remote_model")
+      outputs `shouldBe` Just ["model_id"]
+    it "decodes an empty object as an empty map" $
+      unWorkflowStepsResponse
+        <$> (decode "{}" :: Maybe WorkflowStepsResponse)
+          `shouldBe` Just Map.empty
+
+  -- =======================================================================
+  -- Options rendering (workflowStepsOptionsParams)
+  -- =======================================================================
+  describe "workflowStepsOptionsParams" $ do
+    it "renders nothing for the default options" $
+      workflowStepsOptionsParams defaultWorkflowStepsOptions `shouldBe` []
+    it "renders workflow_step verbatim when set" $
+      workflowStepsOptionsParams
+        defaultWorkflowStepsOptions {workflowStepsStep = Just "create_connector,deploy_model"}
+        `shouldBe` [("workflow_step", Just "create_connector,deploy_model")]
+
+  -- =======================================================================
+  -- searchWorkflowState hit shape (SearchResult WorkflowStateResponse)
+  -- =======================================================================
+  describe "searchWorkflowState hit (SearchResult WorkflowStateResponse)" $
+    it "decodes a standard search envelope wrapping workflow-state documents" $ do
+      let lbs =
+            "{\"took\":1,\"timed_out\":false,\"_shards\":{},\
+            \ \"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\
+            \ \"hits\":[{\"_index\":\"workflow-state\",\"_id\":\"w\",\
+            \ \"_source\":{\"workflow_id\":\"w\",\"state\":\"NOT_STARTED\"}}]}}" ::
+              LBS.ByteString
+          decoded = decode lbs :: Maybe (SearchResult WorkflowStateResponse)
+          -- If decode failed this whole chain yields Nothing.
+          hitCount = fmap (length . hits . searchHits) decoded
+          firstSrcWorkflowId =
+            decoded >>= \r -> case hits (searchHits r) of
+              (h : _) -> workflowStateResponseWorkflowId <$> hitSource h
+              [] -> Nothing
+      hitCount `shouldBe` Just 1
+      firstSrcWorkflowId `shouldBe` Just (WorkflowId "w")
+
 -- QuickCheck instance: drives the WorkflowState round-trip property above.
 -- Includes the four documented states plus a generator for the Other
 -- escape hatch (so the property exercises forward-compat decode).
