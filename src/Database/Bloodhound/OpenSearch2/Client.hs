@@ -568,22 +568,22 @@ searchAgents ::
   m (ParsedEsResponse AgentSearchResponse)
 searchAgents = performBHRequest . Requests.searchAgents
 
--- | 'warmupNeuralIndices' preloads the neural models backing the given
--- indices into native memory on the data nodes, so the first neural query
--- against each index does not pay the model-load latency. Maps to
+-- | 'warmupNeuralIndices' preloads the neural sparse data for the given
+-- indices into JVM memory on the data nodes, so the first neural sparse
+-- search against each index does not pay the cache-load latency. Maps to
 -- @POST /_plugins/_neural/warmup/{index}@ (the index segment is rendered
 -- as a comma-separated list, matching the OpenSearch multi-target syntax)
 -- and returns 'ShardsResult' (the @{\"_shards\":{...}}@ envelope) on
 -- success. The warmup is asynchronous — the response is returned as soon
 -- as the load is scheduled.
 --
--- Wire shape inferred from the sibling k-NN warmup and clear-cache APIs;
--- see 'Database.Bloodhound.OpenSearch2.Requests.warmupNeuralIndex' for
--- the verification status.
+-- Wire shape live-verified on OS 3.7.0 (bead bloodhound-at5); note that
+-- OS 2.19.5 does not register this route. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.warmupNeuralIndex' for
+-- details.
 --
--- For more information see the Neural Search plugin source at
--- <https://github.com/opensearch-project/neural-search> (the endpoint is
--- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/neural/#warm-up-sparse-indexes>.
 warmupNeuralIndices ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->
@@ -607,13 +607,13 @@ warmupNeuralIndex indexName = warmupNeuralIndices [indexName]
 -- multi-target syntax) and returns 'ShardsResult' (the
 -- @{\"_shards\":{...}}@ envelope) on success.
 --
--- Wire shape inferred from the sibling k-NN clear-cache API; see
--- 'Database.Bloodhound.OpenSearch2.Requests.clearNeuralCache' for the
--- verification status.
+-- Wire shape live-verified on OS 3.7.0 (bead bloodhound-at5); note that
+-- OS 2.19.5 does not register this route. See
+-- 'Database.Bloodhound.OpenSearch2.Requests.clearNeuralCache' for
+-- details.
 --
--- For more information see the Neural Search plugin source at
--- <https://github.com/opensearch-project/neural-search> (the endpoint is
--- not publicly documented; the OpenSearch docs site covers no warmup/clear-cache API).
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/neural/#clear-cache>.
 clearNeuralCaches ::
   (MonadBH m, WithBackend OpenSearch2 m) =>
   [IndexName] ->

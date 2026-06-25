@@ -467,6 +467,66 @@ insertOsKnnData = do
   _ <- performBHRequest $ refreshIndex osKnnTestIndex
   return ()
 
+-- ---------------------------------------------------------------------------
+-- - OpenSearch neural-sparse test fixtures
+-- ---------------------------------------------------------------------------
+
+-- | Dedicated index for OpenSearch neural-sparse warmup/cache tests. OS 3.x
+-- requires @index.sparse: true@ for the neural warmup and clear-cache
+-- endpoints to accept an index.
+osNeuralSparseTestIndex :: IndexName
+osNeuralSparseTestIndex = [qqIndexName|bloodhound-tests-os-neural-sparse-1|]
+
+-- | Mapping declaring @sparse_embedding@ as an OpenSearch @sparse_vector@
+-- field. OS 3.x requires a @method@ parameter on @sparse_vector@ fields.
+osNeuralSparseDocMapping :: Value
+osNeuralSparseDocMapping =
+  object
+    [ "properties"
+        .= object
+          [ "sparse_embedding"
+              .= object
+                [ "type" .= ("sparse_vector" :: Text),
+                  "method" .= object ["name" .= ("seismic" :: Text)]
+                ]
+          ]
+    ]
+
+-- | OpenSearch-specific index settings that enable neural sparse search.
+-- The @index.sparse@ setting is required for the warmup and clear-cache
+-- endpoints (live-verified on OS 3.7.0, bead bloodhound-at5).
+osNeuralSparseIndexSettings :: Value
+osNeuralSparseIndexSettings =
+  object
+    [ "settings"
+        .= object ["index" .= object ["sparse" .= True]],
+      "mappings" .= osNeuralSparseDocMapping
+    ]
+
+-- | Reset the OpenSearch neural-sparse test index. Uses a raw JSON body
+-- because the common 'IndexSettings' type does not model @index.sparse@.
+resetOsNeuralSparseIndex :: BH IO ()
+resetOsNeuralSparseIndex = do
+  _ <- tryEsError deleteOsNeuralSparseExampleIndex
+  _ <- createOsNeuralSparseExampleIndex
+  return ()
+
+deleteOsNeuralSparseExampleIndex :: BH IO (BHResponse StatusDependant Acknowledged, Acknowledged)
+deleteOsNeuralSparseExampleIndex =
+  performBHRequest $ keepBHResponse $ deleteIndex osNeuralSparseTestIndex
+
+createOsNeuralSparseExampleIndex :: BH IO (BHResponse StatusDependant Value, Value)
+createOsNeuralSparseExampleIndex = do
+  result <-
+    tryPerformBHRequest $
+      keepBHResponse $
+        mkFullRequest @StatusDependant @Value NHTM.methodPut (mkEndpoint [unIndexName osNeuralSparseTestIndex]) (encode osNeuralSparseIndexSettings)
+  case result of
+    Left e
+      | T.isSuffixOf "already exists" (errorMessage e) -> return (error "TODO rewrite this part too", object ["acknowledged" .= True])
+      | otherwise -> throwEsError e
+    Right ack -> return ack
+
 is :: Versions.Version -> IO Bool
 is v = getServerVersion >>= \x -> return $ x == v
 

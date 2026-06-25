@@ -3,9 +3,9 @@
 
 module Test.NeuralWarmupSpec (spec) where
 
-import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
 import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
 import TestsUtils.Common
 import TestsUtils.Import
@@ -18,10 +18,9 @@ import Prelude
 -- body, and cross-backend parity. JSON decoding of the shared
 -- 'ShardsResult' response is re-verified here on the warmup response
 -- shape (@{\"_shards\":{...}}@). The wire shape for the neural warmup
--- API is inferred from the sibling k-NN warmup API (live-verified
--- against OS 2.19.5 \/ 3.7.0 in bead bloodhound-vvj); live confirmation
--- against a neural-sparse index is still pending (see beads
--- bloodhound-04f.6.2.7 and bloodhound-fxn).
+-- API is live-verified against OS 3.7.0 in bead bloodhound-at5; OS 1
+-- and OS 2 do not expose the route (the neural-search plugin is absent
+-- on OS 1.3.x, and OS 2.19.5 does not register the warmup handler).
 spec :: Spec
 spec = describe "Neural Warmup API" $ do
   describe "warmupNeuralIndex endpoint shape (OpenSearch 3)" $ do
@@ -158,13 +157,12 @@ spec = describe "Neural Warmup API" $ do
 
   describe "ShardsResult response decoding" $ do
     -- Pure unit tests (no OS round-trip): lock the 'FromJSON ShardsResult'
-    -- decoder against the wire shape inferred for
-    -- @POST /_plugins/_neural/warmup\/{index}@. The sibling k-NN warmup
-    -- API returns the @_shards@ envelope against live OS 2.19.5 \/ 3.7.0,
-    -- so by analogy 'warmupNeuralIndex' is typed as 'ShardsResult'. Live
-    -- confirmation against a neural-sparse index is still pending (see
-    -- bead bloodhound-04f.6.2.7); these tests pin the assumed shape so
-    -- any future change has to update them.
+    -- decoder against the wire shape returned by
+    -- @POST /_plugins/_neural/warmup\/{index}@. Live OS 3.7.0 confirmed
+    -- the response is the @_shards@ envelope
+    -- (@{"_shards":{"total":2,"successful":1,"failed":0}}@), matching
+    -- @flushIndex@ \/ @refreshIndex@ \/ @clearIndexCache@ (bead
+    -- bloodhound-at5).
     it "decodes {\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}} into ShardsResult" $ do
       let payload = "{\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0}}"
           Just decoded = decode payload :: Maybe ShardsResult
@@ -176,37 +174,46 @@ spec = describe "Neural Warmup API" $ do
       decoded `shouldBe` Nothing
 
   -- ---------------------------------------------------------------- --
-  -- Live round-trip: gated on OpenSearch backends only (the Neural    --
-  -- Search plugin is OS-specific). Still SKIPPED with explicit        --
-  -- pendingWith because the wire shape cannot be captured against     --
-  -- the existing 'osKnnTestIndex' fixture:                            --
+  -- Live round-trip: gated per-OS with os{n}OnlyIT (the              --
+  -- 'Test.KnnWarmupSpec' pattern).                                     --
   --                                                                    --
-  -- The endpoint exists, but live OS rejects POST against a knn-      --
-  -- vector index with @Request rejected. Indices [...] don't          --
-  -- support neural_sparse_warmup_action operation@ (HTTP 400). The    --
-  -- warmup API targets the neural-sparse caches, which require an     --
-  -- index with the right field type / search pipeline —              --
-  -- 'osKnnTestIndex' is the wrong shape. The library's test           --
-  -- fixtures don't model a neural-sparse index, so the live           --
-  -- round-trip can't be exercised without new fixtures.               --
+  -- Wire shape live-verified against OS 3.7.0 (port 9205) in bead     --
+  -- bloodhound-at5: the response is                                    --
+  -- @{"_shards":{"total":2,"successful":1,"failed":0}}@ — the         --
+  -- @_shards@ envelope, decoded into 'ShardsResult'. The endpoint     --
+  -- requires an index with @index.sparse: true@ and a @sparse_vector@  --
+  -- field mapping.                                                     --
   --                                                                    --
-  -- The return type has nevertheless been switched from               --
-  -- 'Acknowledged' to 'ShardsResult' by analogy with the sibling      --
-  -- k-NN warmup API (live-verified to return @{\"_shards\":{...}}@).  --
-  -- Live confirmation of the wire shape is pending new               --
-  -- fixtures (tracked in bead bloodhound-04f.6.2.7).                  --
+  -- OS 1.3.x does not ship the neural-search plugin at all, and OS     --
+  -- 2.19.5's neural-search plugin does not register the warmup route   --
+  -- or the @sparse_vector@ field type, so the live round-trip cannot   --
+  -- be exercised on those backends.                                    --
   -- ---------------------------------------------------------------- --
-  describe "warmupNeuralIndex live round-trip" $
-    backendSpecific [OpenSearch1, OpenSearch2, OpenSearch3] $
-      it "returns ShardsResult against a freshly-created neural-sparse index" $
-        pendingWith $
-          "Live OS 2.19.5 / 3.7.0 reject POST /_plugins/_neural/"
-            <> "warmup/{index} with HTTP 400 'Request rejected. "
-            <> "Indices [...] don't support neural_sparse_warmup_"
-            <> "action operation.' The endpoint requires a neural-"
-            <> "sparse index, not the knn_vector index the test "
-            <> "fixtures create. The return type is now ShardsResult "
-            <> "(inferred from the sibling k-NN warmup API); live "
-            <> "confirmation of the wire shape is pending new neural-"
-            <> "sparse fixtures (tracked in bloodhound-fxn and "
-            <> "bloodhound-04f.6.2.7)."
+  describe "warmupNeuralIndex live round-trip" $ do
+    os1It <- runIO os1OnlyIT
+    os2It <- runIO os2OnlyIT
+    os3It <- runIO os3OnlyIT
+
+    let assertShards :: ShardsResult -> IO ()
+        assertShards (ShardsResult sr) = do
+          shardTotal sr `shouldSatisfy` (>= 1)
+          shardsFailed sr `shouldBe` 0
+
+    os3It "OS3: returns a ShardsResult with at least one shard and no failures" $
+      withTestEnv $ do
+        _ <- tryEsError resetOsNeuralSparseIndex
+        result <- OS3.Client.warmupNeuralIndex osNeuralSparseTestIndex
+        liftIO $ assertShards result
+
+    os2It "OS2: neural sparse warmup route is not registered on OS 2.19.5" $
+      pendingWith $
+        "OS 2.19.5's neural-search plugin does not register the "
+          <> "/_plugins/_neural/warmup route or the sparse_vector "
+          <> "field type. The endpoint is only available on OS 3.x."
+
+    os1It "OS1: neural-search plugin is not installed on OS 1.3.x" $
+      pendingWith $
+        "OS 1.3.x does not ship the neural-search plugin. The "
+          <> "/_plugins/_neural/warmup endpoint is only available on "
+          <> "OS 3.x (and OS 2.x builds that include neural sparse "
+          <> "support)."

@@ -678,9 +678,9 @@ predict algo modelId body =
 
 -- | 'warmupNeuralIndex' targets the Neural Search plugin warmup route
 -- (@POST /_plugins/_neural/warmup/{index}@), which preloads the neural
--- models backing the supplied indices into native memory on the data
--- nodes so the first neural query against each index does not pay the
--- model-load latency. The request body is an empty JSON object (@{}@);
+-- sparse data for the supplied indices into JVM memory on the data nodes
+-- so the first neural sparse search against each index does not pay the
+-- cache-load latency. The request body is an empty JSON object (@{}@);
 -- the response is typed as 'ShardsResult' (@{\"_shards\":{...}}@
 -- envelope).
 --
@@ -689,29 +689,21 @@ predict algo modelId body =
 -- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
 -- segment and the server will respond with an error.
 --
--- Warning: speculative response shape. The warmup route is confirmed
--- registered on live OpenSearch clusters (OS 2.19.5 \/ 3.7.0 return
--- HTTP 400 @Request rejected. Indices [...] don't support
--- neural_sparse_warmup_action operation.@ — a registered-route
--- rejection, not a 404 — when called against a non-neural-sparse index,
--- but it is not publicly documented: the OpenSearch docs site documents
--- no warmup API for the Neural Search plugin, and no successful 200
--- response has been captured (the test fixtures model a @knn_vector@
--- index, not the @neural_sparse@ index the endpoint requires). The
--- 'ShardsResult' success shape is inferred from the sibling k-NN warmup
--- API (@GET /_plugins/_knn/warmup\/{index}@), which is live-verified to
--- return @{\"_shards\":{...}}@ (bead bloodhound-04f.6.2.7). Treat the
--- response type as provisional until a neural-sparse fixture captures
--- the real success body (tracked in bead bloodhound-fxn).
+-- The wire shape is live-verified on OS 3.7.0 (bead bloodhound-at5):
+-- the response is
+-- @{"_shards":{"total":2,"successful":1,"failed":0}}@. However, OS
+-- 2.19.5 (the default docker image) does not register this route or the
+-- @sparse_vector@ field type — the neural sparse warmup feature is only
+-- available on OS 3.x. Calling this function against a default OS 2.x
+-- cluster returns @no handler found for uri@.
 --
 -- The warmup is asynchronous: the response is returned as soon as the
 -- load is scheduled, not when it completes. OpenSearch 2.x does not
 -- expose a neural-stats endpoint, so progress must be observed
 -- out-of-band.
 --
--- For more information see the Neural Search plugin source at
--- <https://github.com/opensearch-project/neural-search> (the OpenSearch
--- docs site does not document this endpoint).
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/neural/#warm-up-sparse-indexes>.
 warmupNeuralIndex ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
@@ -732,20 +724,16 @@ warmupNeuralIndex indexNames =
 -- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
 -- segment and the server will respond with an error.
 --
--- Warning: speculative response shape. Like the sibling
--- 'warmupNeuralIndex', this route is not publicly documented: the
--- OpenSearch docs site documents no clear-cache API for the Neural
--- Search plugin, and no successful 200 response has been captured (the
--- test fixtures lack a @neural_sparse@ index). The 'ShardsResult'
--- success shape is inferred from the sibling k-NN clear-cache API
--- (@POST /_plugins/_knn/clear_cache\/{index}@), which is live-verified
--- to return @{\"_shards\":{...}}@ (bead bloodhound-04f.6.2.7). Treat the
--- response type as provisional until a neural-sparse fixture captures
--- the real success body (tracked in bead bloodhound-uf5).
+-- The wire shape is live-verified on OS 3.7.0 (bead bloodhound-at5):
+-- the response is
+-- @{"_shards":{"total":2,"successful":1,"failed":0}}@. However, OS
+-- 2.19.5 (the default docker image) does not register this route or the
+-- @sparse_vector@ field type — the neural sparse clear-cache feature is
+-- only available on OS 3.x. Calling this function against a default OS
+-- 2.x cluster returns @no handler found for uri@.
 --
--- For more information see the Neural Search plugin source at
--- <https://github.com/opensearch-project/neural-search> (the OpenSearch
--- docs site does not document this endpoint).
+-- For more information see
+-- <https://docs.opensearch.org/latest/vector-search/api/neural/#clear-cache>.
 clearNeuralCache ::
   [IndexName] ->
   BHRequest StatusIndependant ShardsResult
