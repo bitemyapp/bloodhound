@@ -319,7 +319,11 @@ module Database.Bloodhound.OpenSearch2.Types
   )
 where
 
-import Database.Bloodhound.Common.Types as Reexport
+-- Hide the Common Security 'User' so it does not collide with the
+-- OpenSearch anomaly-detection 'User' re-exported below. OpenSearch
+-- implements security at /_plugins/_security (a different API) and
+-- never references the ES Security 'User'.
+import Database.Bloodhound.Common.Types as Reexport hiding (User)
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR as Reexport

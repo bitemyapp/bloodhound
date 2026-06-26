@@ -417,6 +417,38 @@ module Database.Bloodhound.Common.Requests
     deleteAutoscalingPolicy,
     getAutoscalingCapacity,
 
+    -- ** Security — roles (/_security/role/*)
+    putRole,
+    getRole,
+    getRoles,
+    deleteRole,
+    clearRoleCache,
+
+    -- ** Security — role mappings (/_security/role_mapping/*)
+    putRoleMapping,
+    getRoleMapping,
+    getRoleMappings,
+    deleteRoleMapping,
+
+    -- ** Security — users (/_security/user/*)
+    putUser,
+    getUser,
+    getUsers,
+    deleteUser,
+    enableUser,
+    disableUser,
+    changeUserPassword,
+    userHasPrivileges,
+    selfHasPrivileges,
+    getUserPrivileges,
+
+    -- ** Security — API keys (/_security/api_key)
+    createApiKey,
+    grantApiKey,
+    getApiKey,
+    invalidateApiKey,
+    updateApiKey,
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -7210,6 +7242,187 @@ getAutoscalingCapacity ::
   BHRequest StatusDependant AutoscalingCapacity
 getAutoscalingCapacity =
   get ["_autoscaling", "capacity"]
+
+------------------------------------------------------------------------------
+-- Security API (/_security/*)
+--
+-- X-Pack Security covers users, roles, role mappings and API keys. The
+-- surface is shared across ES 7.x\/8.x\/9.x, so these live in the Common
+-- layer (OpenSearch implements security via a separate plugin at
+-- @/_plugins/_security@, not covered here). Privileges, Service
+-- Accounts, OIDC\/SAML tokens and the ES 8.8+ @/_query_api_key@\/
+-- @_authenticate@ endpoints are tracked in follow-up beads.
+
+------------------------------------------------------------------------------
+-- Security — roles (/_security/role/*)
+
+-- | 'putRole' creates or replaces a role by name. Maps to
+-- @PUT /_security/role/{name}@ and returns 'RoleCreatedResponse'.
+putRole :: RoleName -> Role -> BHRequest StatusDependant RoleCreatedResponse
+putRole (RoleName name) role =
+  put ["_security", "role", name] (encode role)
+
+-- | 'getRoles' lists every role on the cluster. Maps to
+-- @GET /_security/role@.
+getRoles :: BHRequest StatusDependant RolesListResponse
+getRoles = get ["_security", "role"]
+
+-- | 'getRole' fetches a single role by name. Maps to
+-- @GET /_security/role/{name}@; the response is a singleton
+-- 'RolesListResponse' (empty if the role does not exist).
+getRole :: RoleName -> BHRequest StatusDependant RolesListResponse
+getRole (RoleName name) = get ["_security", "role", name]
+
+-- | 'deleteRole' deletes a role by name. Maps to
+-- @DELETE /_security/role/{name}@.
+deleteRole ::
+  RoleName -> BHRequest StatusDependant RoleDeletedResponse
+deleteRole (RoleName name) = delete ["_security", "role", name]
+
+-- | 'clearRoleCache' evicts a role from the security cache. Maps to
+-- @POST /_security/role/{name}/_clear_cache@.
+clearRoleCache ::
+  RoleName -> BHRequest StatusDependant ClearRoleCacheResponse
+clearRoleCache (RoleName name) =
+  post ["_security", "role", name, "_clear_cache"] emptyBody
+
+------------------------------------------------------------------------------
+-- Security — role mappings (/_security/role_mapping/*)
+
+-- | 'putRoleMapping' creates or replaces a role mapping. Maps to
+-- @PUT /_security/role_mapping/{name}@.
+putRoleMapping ::
+  RoleMappingName ->
+  RoleMapping ->
+  BHRequest StatusDependant Acknowledged
+putRoleMapping (RoleMappingName name) rm =
+  put ["_security", "role_mapping", name] (encode rm)
+
+-- | 'getRoleMappings' lists every role mapping.
+getRoleMappings ::
+  BHRequest StatusDependant RoleMappingsListResponse
+getRoleMappings = get ["_security", "role_mapping"]
+
+-- | 'getRoleMapping' fetches a single role mapping by name.
+getRoleMapping ::
+  RoleMappingName ->
+  BHRequest StatusDependant RoleMappingsListResponse
+getRoleMapping (RoleMappingName name) = get ["_security", "role_mapping", name]
+
+-- | 'deleteRoleMapping' deletes a role mapping by name.
+deleteRoleMapping :: RoleMappingName -> BHRequest StatusDependant Acknowledged
+deleteRoleMapping (RoleMappingName name) =
+  delete ["_security", "role_mapping", name]
+
+------------------------------------------------------------------------------
+-- Security — users (/_security/user/*)
+
+-- | 'putUser' creates or updates a user. Maps to
+-- @PUT /_security/user/{username}@ and returns 'UserCreatedResponse'.
+putUser ::
+  UserName ->
+  UserCreateBody ->
+  BHRequest StatusDependant UserCreatedResponse
+putUser (UserName username) body =
+  put ["_security", "user", username] (encode body)
+
+-- | 'getUsers' lists every user. Maps to @GET /_security/user@.
+getUsers :: BHRequest StatusDependant UsersListResponse
+getUsers = get ["_security", "user"]
+
+-- | 'getUser' fetches a single user by username.
+getUser :: UserName -> BHRequest StatusDependant UsersListResponse
+getUser (UserName username) = get ["_security", "user", username]
+
+-- | 'deleteUser' deletes a user by username. Maps to
+-- @DELETE /_security/user/{username}@.
+deleteUser ::
+  UserName -> BHRequest StatusDependant UserDeletedResponse
+deleteUser (UserName username) = delete ["_security", "user", username]
+
+-- | 'enableUser' enables a user. Maps to
+-- @PUT /_security/user/{username}/_enable@.
+enableUser :: UserName -> BHRequest StatusDependant Acknowledged
+enableUser (UserName username) =
+  put ["_security", "user", username, "_enable"] emptyBody
+
+-- | 'disableUser' disables a user. Maps to
+-- @PUT /_security/user/{username}/_disable@.
+disableUser :: UserName -> BHRequest StatusDependant Acknowledged
+disableUser (UserName username) =
+  put ["_security", "user", username, "_disable"] emptyBody
+
+-- | 'changeUserPassword' changes a user's password. Maps to
+-- @POST /_security/user/{username}/_password@.
+changeUserPassword ::
+  UserName ->
+  ChangePasswordBody ->
+  BHRequest StatusDependant Acknowledged
+changeUserPassword (UserName username) body =
+  post ["_security", "user", username, "_password"] (encode body)
+
+-- | 'userHasPrivileges' checks the privileges held by a named user.
+-- Maps to @POST /_security/user/{username}/_has_privileges@.
+userHasPrivileges ::
+  UserName ->
+  HasPrivilegesRequest ->
+  BHRequest StatusDependant HasPrivilegesResponse
+userHasPrivileges (UserName username) req =
+  post ["_security", "user", username, "_has_privileges"] (encode req)
+
+-- | 'selfHasPrivileges' checks the privileges held by the current user.
+-- Maps to @POST /_security/user/_has_privileges@.
+selfHasPrivileges ::
+  HasPrivilegesRequest ->
+  BHRequest StatusDependant HasPrivilegesResponse
+selfHasPrivileges req =
+  post ["_security", "user", "_has_privileges"] (encode req)
+
+-- | 'getUserPrivileges' lists the current user's effective privileges.
+-- Maps to @GET /_security/user/_privileges@.
+getUserPrivileges :: BHRequest StatusDependant UserPrivileges
+getUserPrivileges = get ["_security", "user", "_privileges"]
+
+------------------------------------------------------------------------------
+-- Security — API keys (/_security/api_key)
+
+-- | 'createApiKey' mints a new API key. Maps to @POST /_security/api_key@.
+createApiKey ::
+  CreateApiKeyRequest ->
+  BHRequest StatusDependant ApiKeyCreatedResponse
+createApiKey req = post ["_security", "api_key"] (encode req)
+
+-- | 'grantApiKey' mints an API key on behalf of another principal. Maps
+-- to @POST /_security/api_key/grant@.
+grantApiKey ::
+  GrantApiKeyRequest ->
+  BHRequest StatusDependant ApiKeyCreatedResponse
+grantApiKey req = post ["_security", "api_key", "grant"] (encode req)
+
+-- | 'getApiKey' retrieves API keys matching the filter. Maps to
+-- @GET /_security/api_key@. The request is sent as a body (ES accepts a
+-- GET body here), so this uses 'getWithBody'.
+getApiKey ::
+  RetrieveApiKeyRequest ->
+  BHRequest StatusDependant ApiKeyRetrievalResponse
+getApiKey req = getWithBody ["_security", "api_key"] (encode req)
+
+-- | 'invalidateApiKey' revokes API keys matching the filter. Maps to
+-- @DELETE /_security/api_key@ with a body, so this uses 'deleteWithBody'.
+invalidateApiKey ::
+  InvalidateApiKeyRequest ->
+  BHRequest StatusDependant InvalidateApiKeyResponse
+invalidateApiKey req =
+  deleteWithBody ["_security", "api_key"] (encode req)
+
+-- | 'updateApiKey' updates a key's role descriptors and/or metadata.
+-- Maps to @PUT /_security/api_key/{id}@.
+updateApiKey ::
+  ApiKeyId ->
+  UpdateApiKeyRequest ->
+  BHRequest StatusDependant Acknowledged
+updateApiKey (ApiKeyId apiKeyId) body =
+  put ["_security", "api_key", apiKeyId] (encode body)
 
 ------------------------------------------------------------------------------
 -- Fleet API

@@ -158,6 +158,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Rollup as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SLM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Security as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SearchShards as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots as Reexport

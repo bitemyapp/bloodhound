@@ -121,6 +121,12 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Script
       Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts
       Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages
+      Database.Bloodhound.Internal.Versions.Common.Types.Security
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.ApiKeys
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.RoleMappings
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.Users
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearchTemplate
@@ -369,6 +375,11 @@ test-suite bloodhound-tests
       Test.RollupSpec
       Test.SearchApplicationsSpec
       Test.SearchableSnapshotsSpec
+      Test.SecurityApiKeysSpec
+      Test.SecurityPrivilegesSpec
+      Test.SecurityRoleMappingsSpec
+      Test.SecurityRolesSpec
+      Test.SecurityUsersSpec
       Test.SimulateIngestSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec

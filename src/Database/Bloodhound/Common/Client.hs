@@ -605,6 +605,98 @@ module Database.Bloodhound.Common.Client
     AutoscalingCurrentNode (..),
     AutoscalingDeciderResult (..),
 
+    -- ** Security — shared privilege vocabulary
+    ClusterPrivilege (..),
+    IndexPrivilegeName (..),
+    ApplicationName (..),
+    ApplicationPrivilegeName (..),
+    ResourceName (..),
+    FieldSecurity (..),
+    defaultFieldSecurity,
+    IndexPrivilege (..),
+    defaultIndexPrivilege,
+    ApplicationPrivilege (..),
+    defaultApplicationPrivilege,
+
+    -- ** Security — roles (/_security/role/*)
+    putRole,
+    getRole,
+    getRoles,
+    deleteRole,
+    clearRoleCache,
+    RoleName (..),
+    Role (..),
+    defaultRole,
+    RoleCreatedResponse (..),
+    RoleDeletedResponse (..),
+    RolesListResponse (..),
+    ClearRoleCacheResponse (..),
+
+    -- ** Security — role mappings (/_security/role_mapping/*)
+    putRoleMapping,
+    getRoleMapping,
+    getRoleMappings,
+    deleteRoleMapping,
+    RoleMappingName (..),
+    RoleMapping (..),
+    defaultRoleMapping,
+    RoleMappingRule (..),
+    RoleMappingsListResponse (..),
+
+    -- ** Security — users (/_security/user/*)
+    putUser,
+    getUser,
+    getUsers,
+    deleteUser,
+    enableUser,
+    disableUser,
+    changeUserPassword,
+    userHasPrivileges,
+    selfHasPrivileges,
+    getUserPrivileges,
+    UserName (..),
+    User (..),
+    UserCreateBody (..),
+    defaultUserCreateBody,
+    UserCreatedResponse (..),
+    UserDeletedResponse (..),
+    UsersListResponse (..),
+    ChangePasswordBody (..),
+    HasPrivilegesRequest (..),
+    defaultHasPrivilegesRequest,
+    HasPrivilegesResponse (..),
+    HasPrivilegesIndexResult (..),
+    HasPrivilegesApplicationResult (..),
+    UserPrivileges (..),
+    UserIndexPrivileges (..),
+    UserApplicationPrivileges (..),
+
+    -- ** Security — API keys (/_security/api_key)
+    createApiKey,
+    grantApiKey,
+    getApiKey,
+    invalidateApiKey,
+    updateApiKey,
+    ApiKeyId (..),
+    ApiKeyName (..),
+    CreateApiKeyRequest (..),
+    defaultCreateApiKeyRequest,
+    ApiKeyCreatedResponse (..),
+    GrantApiKeyRequest (..),
+    GrantType (..),
+    ApiKeySpec (..),
+    defaultApiKeySpec,
+    RetrieveApiKeyRequest (..),
+    defaultRetrieveApiKeyRequest,
+    ApiKeyInfo (..),
+    apiKeyInfoExtrasLens,
+    ApiKeyRetrievalResponse (..),
+    InvalidateApiKeyRequest (..),
+    defaultInvalidateApiKeyRequest,
+    InvalidateApiKeyResponse (..),
+    InvalidateApiKeyError (..),
+    UpdateApiKeyRequest (..),
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -4014,6 +4106,234 @@ deleteAutoscalingPolicy =
 getAutoscalingCapacity :: (MonadBH m) => m AutoscalingCapacity
 getAutoscalingCapacity =
   performBHRequest Requests.getAutoscalingCapacity
+
+------------------------------------------------------------------------------
+-- Security — roles API (/_security/role/*)
+
+-- | 'putRole' creates or replaces a role by name. Maps to
+-- @PUT /_security/role/{name}@; 'RoleCreatedResponse' reports whether
+-- the role was newly created (@created=True@) or updated.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-put-role.html>.
+putRole :: (MonadBH m) => RoleName -> Role -> m RoleCreatedResponse
+putRole name role = performBHRequest $ Requests.putRole name role
+
+-- | 'getRoles' lists every role on the cluster. Maps to
+-- @GET /_security/role@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-roles.html>.
+getRoles :: (MonadBH m) => m RolesListResponse
+getRoles = performBHRequest Requests.getRoles
+
+-- | 'getRole' fetches a single role by name. Maps to
+-- @GET /_security/role/{name}@; the result is a singleton
+-- 'RolesListResponse' (possibly empty if the role is absent).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-roles.html>.
+getRole :: (MonadBH m) => RoleName -> m RolesListResponse
+getRole = performBHRequest . Requests.getRole
+
+-- | 'deleteRole' deletes a role by name. Maps to
+-- @DELETE /_security/role/{name}@; 'RoleDeletedResponse' reports
+-- whether the role existed.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-delete-role.html>.
+deleteRole :: (MonadBH m) => RoleName -> m RoleDeletedResponse
+deleteRole = performBHRequest . Requests.deleteRole
+
+-- | 'clearRoleCache' evicts a role from the security cache. Maps to
+-- @POST /_security/role/{name}/_clear_cache@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-clear-role-cache.html>.
+clearRoleCache :: (MonadBH m) => RoleName -> m ClearRoleCacheResponse
+clearRoleCache = performBHRequest . Requests.clearRoleCache
+
+------------------------------------------------------------------------------
+-- Security — role mappings API (/_security/role_mapping/*)
+
+-- | 'putRoleMapping' creates or replaces a role mapping. Maps to
+-- @PUT /_security/role_mapping/{name}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-create-role-mapping.html>.
+putRoleMapping ::
+  (MonadBH m) =>
+  RoleMappingName ->
+  RoleMapping ->
+  m Acknowledged
+putRoleMapping name rm = performBHRequest $ Requests.putRoleMapping name rm
+
+-- | 'getRoleMappings' lists every role mapping. Maps to
+-- @GET /_security/role_mapping@.
+getRoleMappings :: (MonadBH m) => m RoleMappingsListResponse
+getRoleMappings = performBHRequest Requests.getRoleMappings
+
+-- | 'getRoleMapping' fetches a single role mapping by name.
+getRoleMapping ::
+  (MonadBH m) =>
+  RoleMappingName ->
+  m RoleMappingsListResponse
+getRoleMapping = performBHRequest . Requests.getRoleMapping
+
+-- | 'deleteRoleMapping' deletes a role mapping by name. Maps to
+-- @DELETE /_security/role_mapping/{name}@.
+deleteRoleMapping :: (MonadBH m) => RoleMappingName -> m Acknowledged
+deleteRoleMapping = performBHRequest . Requests.deleteRoleMapping
+
+------------------------------------------------------------------------------
+-- Security — users API (/_security/user/*)
+
+-- | 'putUser' creates or updates a user. Maps to
+-- @PUT /_security/user/{username}@; 'UserCreatedResponse' reports
+-- whether the user was newly created (@created=True@) or updated.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-put-user.html>.
+putUser ::
+  (MonadBH m) =>
+  UserName ->
+  UserCreateBody ->
+  m UserCreatedResponse
+putUser username body = performBHRequest $ Requests.putUser username body
+
+-- | 'getUsers' lists every user on the cluster. Maps to
+-- @GET /_security/user@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-users.html>.
+getUsers :: (MonadBH m) => m UsersListResponse
+getUsers = performBHRequest Requests.getUsers
+
+-- | 'getUser' fetches a single user by username. Maps to
+-- @GET /_security/user/{username}@.
+getUser :: (MonadBH m) => UserName -> m UsersListResponse
+getUser = performBHRequest . Requests.getUser
+
+-- | 'deleteUser' deletes a user by username. Maps to
+-- @DELETE /_security/user/{username}@; 'UserDeletedResponse' reports
+-- whether the user existed.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-delete-user.html>.
+deleteUser :: (MonadBH m) => UserName -> m UserDeletedResponse
+deleteUser = performBHRequest . Requests.deleteUser
+
+-- | 'enableUser' enables a user. Maps to
+-- @PUT /_security/user/{username}/_enable@.
+enableUser :: (MonadBH m) => UserName -> m Acknowledged
+enableUser = performBHRequest . Requests.enableUser
+
+-- | 'disableUser' disables a user. Maps to
+-- @PUT /_security/user/{username}/_disable@.
+disableUser :: (MonadBH m) => UserName -> m Acknowledged
+disableUser = performBHRequest . Requests.disableUser
+
+-- | 'changeUserPassword' changes a user's password. Maps to
+-- @POST /_security/user/{username}/_password@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-change-password.html>.
+changeUserPassword ::
+  (MonadBH m) =>
+  UserName ->
+  ChangePasswordBody ->
+  m Acknowledged
+changeUserPassword username body =
+  performBHRequest $ Requests.changeUserPassword username body
+
+-- | 'userHasPrivileges' checks the privileges held by a named user.
+-- Maps to @POST /_security/user/{username}/_has_privileges@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-has-privileges.html>.
+userHasPrivileges ::
+  (MonadBH m) =>
+  UserName ->
+  HasPrivilegesRequest ->
+  m HasPrivilegesResponse
+userHasPrivileges username req =
+  performBHRequest $ Requests.userHasPrivileges username req
+
+-- | 'selfHasPrivileges' checks the privileges held by the current
+-- (authenticated) user. Maps to @POST /_security/user/_has_privileges@.
+selfHasPrivileges ::
+  (MonadBH m) =>
+  HasPrivilegesRequest ->
+  m HasPrivilegesResponse
+selfHasPrivileges = performBHRequest . Requests.selfHasPrivileges
+
+-- | 'getUserPrivileges' lists the current user's effective privileges.
+-- Maps to @GET /_security/user/_privileges@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-privileges.html>.
+getUserPrivileges :: (MonadBH m) => m UserPrivileges
+getUserPrivileges = performBHRequest Requests.getUserPrivileges
+
+------------------------------------------------------------------------------
+-- Security — API keys (/_security/api_key)
+
+-- | 'createApiKey' mints a new API key. Maps to @POST /_security/api_key@.
+-- The plaintext 'ApiKeyCreatedResponse' secret is returned exactly once.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-create-api-key.html>.
+createApiKey ::
+  (MonadBH m) =>
+  CreateApiKeyRequest ->
+  m ApiKeyCreatedResponse
+createApiKey = performBHRequest . Requests.createApiKey
+
+-- | 'grantApiKey' mints an API key on behalf of another principal. Maps
+-- to @POST /_security/api_key/grant@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-grant-api-key.html>.
+grantApiKey ::
+  (MonadBH m) =>
+  GrantApiKeyRequest ->
+  m ApiKeyCreatedResponse
+grantApiKey = performBHRequest . Requests.grantApiKey
+
+-- | 'getApiKey' retrieves API keys matching the filter. Maps to
+-- @GET /_security/api_key@. The plaintext key is NOT included.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-api-key.html>.
+getApiKey ::
+  (MonadBH m) =>
+  RetrieveApiKeyRequest ->
+  m ApiKeyRetrievalResponse
+getApiKey = performBHRequest . Requests.getApiKey
+
+-- | 'invalidateApiKey' revokes API keys matching the filter. Maps to
+-- @DELETE /_security/api_key@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-invalidate-api-key.html>.
+invalidateApiKey ::
+  (MonadBH m) =>
+  InvalidateApiKeyRequest ->
+  m InvalidateApiKeyResponse
+invalidateApiKey = performBHRequest . Requests.invalidateApiKey
+
+-- | 'updateApiKey' updates a key's role descriptors and/or metadata.
+-- Maps to @PUT /_security/api_key/{id}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-update-api-key.html>.
+updateApiKey ::
+  (MonadBH m) =>
+  ApiKeyId ->
+  UpdateApiKeyRequest ->
+  m Acknowledged
+updateApiKey apiKeyId body =
+  performBHRequest $ Requests.updateApiKey apiKeyId body
 
 ------------------------------------------------------------------------------
 -- Fleet API
