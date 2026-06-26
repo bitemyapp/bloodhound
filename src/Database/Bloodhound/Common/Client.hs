@@ -579,6 +579,20 @@ module Database.Bloodhound.Common.Client
     EnrichExecuteStatsResponse (..),
     EnrichExecuteOptions (..),
     defaultEnrichExecuteOptions,
+
+    -- ** Fleet
+    getFleetGlobalCheckpoints,
+    getFleetGlobalCheckpointsWith,
+    fleetSearch,
+    fleetSearchWith,
+    fleetMultiSearch,
+    fleetMultiSearchWith,
+    GlobalCheckpoint (..),
+    FleetGlobalCheckpointsResponse (..),
+    FleetGlobalCheckpointsOptions (..),
+    defaultFleetGlobalCheckpointsOptions,
+    FleetSearchOptions (..),
+    defaultFleetSearchOptions,
     SLMPolicyId (..),
     SLMPolicy (..),
     SLMPolicyInfo (..),
@@ -3749,6 +3763,93 @@ getEnrichPolicyExecuteStats =
   performBHRequest . Requests.getEnrichPolicyExecuteStats
 
 ------------------------------------------------------------------------------
+-- Fleet API
+
+-- | 'getFleetGlobalCheckpoints' returns the current global checkpoints for
+-- a single index. Maps to @GET /{index}/_fleet/global_checkpoints@ with
+-- 'defaultFleetGlobalCheckpointsOptions'. Use 'getFleetGlobalCheckpointsWith'
+-- to poll until the checkpoints advance.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-global-checkpoints.html>.
+getFleetGlobalCheckpoints ::
+  (MonadBH m) =>
+  IndexName ->
+  m FleetGlobalCheckpointsResponse
+getFleetGlobalCheckpoints indexName =
+  performBHRequest $ Requests.getFleetGlobalCheckpoints indexName
+
+-- | Like 'getFleetGlobalCheckpoints' but accepts 'FleetGlobalCheckpointsOptions'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-global-checkpoints.html>.
+getFleetGlobalCheckpointsWith ::
+  (MonadBH m) =>
+  IndexName ->
+  FleetGlobalCheckpointsOptions ->
+  m FleetGlobalCheckpointsResponse
+getFleetGlobalCheckpointsWith indexName opts =
+  performBHRequest $ Requests.getFleetGlobalCheckpointsWith indexName opts
+
+-- | 'fleetSearch' runs a checkpoint-aware search against a single index.
+-- Maps to @POST /{index}/_fleet/_fleet_search@ with
+-- 'defaultFleetSearchOptions'. The request body and response are the
+-- standard 'Search' \/ 'SearchResult' shapes.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-search.html>.
+fleetSearch ::
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  Search ->
+  m (SearchResult a)
+fleetSearch indexName =
+  performBHRequest . Requests.fleetSearch indexName
+
+-- | Like 'fleetSearch' but accepts 'FleetSearchOptions' carrying the
+-- documented URI parameters @wait_for_checkpoints@ and
+-- @allow_partial_search_results@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-search.html>.
+fleetSearchWith ::
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  FleetSearchOptions ->
+  Search ->
+  m (SearchResult a)
+fleetSearchWith indexName opts =
+  performBHRequest . Requests.fleetSearchWith indexName opts
+
+-- | 'fleetMultiSearch' runs several fleet searches in a single request,
+-- following the same NDJSON body shape as @_msearch@. Maps to
+-- @POST /{index}/_fleet/_fleet_msearch@ with 'defaultFleetSearchOptions'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-multi-search.html>.
+fleetMultiSearch ::
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  NonEmpty MultiSearchItem ->
+  m (MultiSearchResponse a)
+fleetMultiSearch indexName =
+  performBHRequest . Requests.fleetMultiSearch indexName
+
+-- | Like 'fleetMultiSearch' but accepts 'FleetSearchOptions' carrying the
+-- documented URI parameters @wait_for_checkpoints@ and
+-- @allow_partial_search_results@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-multi-search.html>.
+fleetMultiSearchWith ::
+  (MonadBH m, FromJSON a) =>
+  IndexName ->
+  FleetSearchOptions ->
+  NonEmpty MultiSearchItem ->
+  m (MultiSearchResponse a)
+fleetMultiSearchWith indexName opts =
+  performBHRequest . Requests.fleetMultiSearchWith indexName opts
+
 -- Repositories metering API
 
 -- | 'getRepositoriesMetering' reports the repository metering counters
@@ -3926,6 +4027,7 @@ startWatcher = performBHRequest Requests.startWatcher
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
 stopWatcher :: (MonadBH m) => m Acknowledged
 stopWatcher = performBHRequest Requests.stopWatcher
+
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.

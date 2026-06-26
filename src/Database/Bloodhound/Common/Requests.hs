@@ -401,6 +401,18 @@ module Database.Bloodhound.Common.Requests
     getEnrichExecuteStats,
     getEnrichPolicyExecuteStats,
 
+    -- ** Fleet
+    getFleetGlobalCheckpoints,
+    getFleetGlobalCheckpointsWith,
+    fleetSearch,
+    fleetSearchWith,
+    fleetMultiSearch,
+    fleetMultiSearchWith,
+    FleetGlobalCheckpointsOptions (..),
+    defaultFleetGlobalCheckpointsOptions,
+    FleetSearchOptions (..),
+    defaultFleetSearchOptions,
+
     -- ** Repositories Metering
     getRepositoriesMetering,
     deleteRepositoriesMetering,
@@ -6798,6 +6810,123 @@ getEnrichPolicyExecuteStats (EnrichPolicyId pid) =
   get ["_enrich", "policy", pid, "_execute_stats"]
 
 ------------------------------------------------------------------------------
+-- Fleet API
+--
+-- The Fleet endpoints are experimental and exist so Fleet Server can use
+-- Elasticsearch as its data store. They share the ES 7.x\/8.x\/9.x wire
+-- surface, so the requests live in the Common layer alongside SLM\/Enrich.
+-- Endpoint reference (see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Fleet" for the
+-- request/response shapes):
+--
+
+-- * @GET /{index}/_fleet/global_checkpoints@ — 'getFleetGlobalCheckpoints'
+
+-- * @POST /{index}/_fleet/_fleet_search@ — 'fleetSearch'
+
+-- * @POST /{index}/_fleet/_fleet_msearch@ — 'fleetMultiSearch'
+
+-- | 'getFleetGlobalCheckpoints' returns the current global checkpoints for
+-- a single index. Maps to @GET /{index}/_fleet/global_checkpoints@ with
+-- 'defaultFleetGlobalCheckpointsOptions' (returns immediately). Use
+-- 'getFleetGlobalCheckpointsWith' to poll until the checkpoints advance.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-global-checkpoints.html>.
+getFleetGlobalCheckpoints ::
+  IndexName ->
+  BHRequest StatusDependant FleetGlobalCheckpointsResponse
+getFleetGlobalCheckpoints indexName =
+  getFleetGlobalCheckpointsWith indexName defaultFleetGlobalCheckpointsOptions
+
+-- | Like 'getFleetGlobalCheckpoints' but accepts 'FleetGlobalCheckpointsOptions'.
+-- Set 'fgcoWaitForAdvance' to poll until the checkpoints advance past
+-- 'fgcoCheckpoints' (up to 'fgcoTimeout').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-global-checkpoints.html>.
+getFleetGlobalCheckpointsWith ::
+  IndexName ->
+  FleetGlobalCheckpointsOptions ->
+  BHRequest StatusDependant FleetGlobalCheckpointsResponse
+getFleetGlobalCheckpointsWith indexName opts =
+  get
+    ( [unIndexName indexName, "_fleet", "global_checkpoints"]
+        `withQueries` fleetGlobalCheckpointsOptionsParams opts
+    )
+
+-- | 'fleetSearch' runs a search against a single index that is only
+-- executed once the supplied checkpoints are visible for search. Maps to
+-- @POST /{index}/_fleet/_fleet_search@ with 'defaultFleetSearchOptions'
+-- (no query parameters). The request body and response are the standard
+-- 'Search' \/ 'SearchResult' shapes. The target index must resolve to a
+-- single concrete index.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-search.html>.
+fleetSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+fleetSearch indexName =
+  fleetSearchWith indexName defaultFleetSearchOptions
+
+-- | Like 'fleetSearch' but accepts 'FleetSearchOptions' carrying the
+-- documented URI parameters @wait_for_checkpoints@ and
+-- @allow_partial_search_results@. 'defaultFleetSearchOptions' makes this
+-- byte-for-byte equivalent to 'fleetSearch'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-search.html>.
+fleetSearchWith ::
+  (FromJSON a) =>
+  IndexName ->
+  FleetSearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+fleetSearchWith indexName opts search =
+  post url' (encode search)
+  where
+    url' =
+      [unIndexName indexName, "_fleet", "_fleet_search"]
+        `withQueries` fleetSearchOptionsParams opts
+
+-- | 'fleetMultiSearch' runs several fleet searches in a single request,
+-- following the same NDJSON body shape as @_msearch@. Maps to
+-- @POST /{index}/_fleet/_fleet_msearch@ with 'defaultFleetSearchOptions'.
+-- Each sub-request is a 'MultiSearchItem' (header + 'Search'); the index
+-- pinned by the URL applies to every sub-request.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-multi-search.html>.
+fleetMultiSearch ::
+  (FromJSON a) =>
+  IndexName ->
+  NonEmpty MultiSearchItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+fleetMultiSearch indexName =
+  fleetMultiSearchWith indexName defaultFleetSearchOptions
+
+-- | Like 'fleetMultiSearch' but accepts 'FleetSearchOptions' carrying the
+-- documented URI parameters @wait_for_checkpoints@ and
+-- @allow_partial_search_results@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/fleet-multi-search.html>.
+fleetMultiSearchWith ::
+  (FromJSON a) =>
+  IndexName ->
+  FleetSearchOptions ->
+  NonEmpty MultiSearchItem ->
+  BHRequest StatusDependant (MultiSearchResponse a)
+fleetMultiSearchWith indexName opts items =
+  post url' (encodeMultiSearchItems items)
+  where
+    url' =
+      [unIndexName indexName, "_fleet", "_fleet_msearch"]
+        `withQueries` fleetSearchOptionsParams opts
+
 -- Repositories metering API
 --
 
@@ -6867,3 +6996,4 @@ deleteRepositoriesMetering mSelection =
     endpoint = case mSelection of
       Nothing -> ["_nodes", "_repositories_metering"]
       Just sel -> ["_nodes", nodeSelectionSeg sel, "_repositories_metering"]
+

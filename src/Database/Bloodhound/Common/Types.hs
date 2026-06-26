@@ -125,6 +125,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Enrich as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Explain as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldUsageStats as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Fleet as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ILM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport

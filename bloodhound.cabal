@@ -78,6 +78,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
       Database.Bloodhound.Internal.Versions.Common.Types.FieldUsageStats
+      Database.Bloodhound.Internal.Versions.Common.Types.Fleet
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
       Database.Bloodhound.Internal.Versions.Common.Types.ILM
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -295,6 +296,7 @@ test-suite bloodhound-tests
       Test.FieldUsageStatsSpec
       Test.FeaturesSpec
       Test.FindStructureSpec
+      Test.FleetSpec
       Test.FreezeIndexSpec
       Test.GraphExploreSpec
       Test.HighlightsSpec
