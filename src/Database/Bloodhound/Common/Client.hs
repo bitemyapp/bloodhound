@@ -116,6 +116,21 @@ module Database.Bloodhound.Common.Client
     catSegmentsWith,
     catRecovery,
     catRecoveryWith,
+    catComponentTemplates,
+    catComponentTemplatesWith,
+    catCircuitBreakers,
+    catCircuitBreakersWith,
+    catMlJobs,
+    catMlJobsWith,
+    catMlDataFrameAnalytics,
+    catMlDataFrameAnalyticsWith,
+    catMlDatafeeds,
+    catMlDatafeedsWith,
+    catMlTrainedModels,
+    catMlTrainedModelsWith,
+    catTransforms,
+    catTransformsWith,
+    catHelp,
     addIndexBlock,
     removeIndexBlock,
     IndexBlock (..),
@@ -1795,6 +1810,153 @@ catRecoveryWith ::
   m [CatRecoveryRow]
 catRecoveryWith mIndex opts =
   performBHRequest $ Requests.catRecoveryWith mIndex opts
+
+-- | 'catComponentTemplates' lists the component templates.
+-- See 'Database.Bloodhound.Common.Requests.catComponentTemplates' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatComponentTemplatesRow'.
+--
+-- @since 0.26.0.0
+catComponentTemplates :: (MonadBH m) => m [CatComponentTemplatesRow]
+catComponentTemplates = performBHRequest $ Requests.catComponentTemplates
+
+-- | 'catComponentTemplatesWith' is the fully-parameterised form of
+-- 'catComponentTemplates'.
+--
+-- @since 0.26.0.0
+catComponentTemplatesWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatComponentTemplatesOptions ->
+  m [CatComponentTemplatesRow]
+catComponentTemplatesWith mName opts =
+  performBHRequest $ Requests.catComponentTemplatesWith mName opts
+
+-- | 'catCircuitBreakers' lists the JVM circuit breakers.
+-- See 'Database.Bloodhound.Common.Requests.catCircuitBreakers' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatCircuitBreakersRow'.
+--
+-- @since 0.26.0.0
+catCircuitBreakers :: (MonadBH m) => m [CatCircuitBreakersRow]
+catCircuitBreakers = performBHRequest $ Requests.catCircuitBreakers
+
+-- | 'catCircuitBreakersWith' is the fully-parameterised form of
+-- 'catCircuitBreakers'.
+--
+-- @since 0.26.0.0
+catCircuitBreakersWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatCircuitBreakersOptions ->
+  m [CatCircuitBreakersRow]
+catCircuitBreakersWith mPatterns opts =
+  performBHRequest $ Requests.catCircuitBreakersWith mPatterns opts
+
+-- | 'catMlJobs' lists the ML anomaly-detection jobs.
+-- See 'Database.Bloodhound.Common.Requests.catMlJobs' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatMlJobsRow'.
+--
+-- @since 0.26.0.0
+catMlJobs :: (MonadBH m) => m [CatMlJobsRow]
+catMlJobs = performBHRequest $ Requests.catMlJobs
+
+-- | 'catMlJobsWith' is the fully-parameterised form of 'catMlJobs'.
+--
+-- @since 0.26.0.0
+catMlJobsWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatMlJobsOptions ->
+  m [CatMlJobsRow]
+catMlJobsWith mJobId opts =
+  performBHRequest $ Requests.catMlJobsWith mJobId opts
+
+-- | 'catMlDataFrameAnalytics' lists the ML data frame analytics jobs.
+-- See 'Database.Bloodhound.Common.Requests.catMlDataFrameAnalytics' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatMlDataFrameAnalyticsRow'.
+--
+-- @since 0.26.0.0
+catMlDataFrameAnalytics :: (MonadBH m) => m [CatMlDataFrameAnalyticsRow]
+catMlDataFrameAnalytics =
+  performBHRequest $ Requests.catMlDataFrameAnalytics
+
+-- | 'catMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'catMlDataFrameAnalytics'.
+--
+-- @since 0.26.0.0
+catMlDataFrameAnalyticsWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatMlDataFrameAnalyticsOptions ->
+  m [CatMlDataFrameAnalyticsRow]
+catMlDataFrameAnalyticsWith mId opts =
+  performBHRequest $ Requests.catMlDataFrameAnalyticsWith mId opts
+
+-- | 'catMlDatafeeds' lists the ML datafeeds.
+-- See 'Database.Bloodhound.Common.Requests.catMlDatafeeds' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatMlDatafeedsRow'.
+--
+-- @since 0.26.0.0
+catMlDatafeeds :: (MonadBH m) => m [CatMlDatafeedsRow]
+catMlDatafeeds = performBHRequest $ Requests.catMlDatafeeds
+
+-- | 'catMlDatafeedsWith' is the fully-parameterised form of
+-- 'catMlDatafeeds'.
+--
+-- @since 0.26.0.0
+catMlDatafeedsWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatMlDatafeedsOptions ->
+  m [CatMlDatafeedsRow]
+catMlDatafeedsWith mDatafeedId opts =
+  performBHRequest $ Requests.catMlDatafeedsWith mDatafeedId opts
+
+-- | 'catMlTrainedModels' lists the ML trained models.
+-- See 'Database.Bloodhound.Common.Requests.catMlTrainedModels' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatMlTrainedModelsRow'.
+--
+-- @since 0.26.0.0
+catMlTrainedModels :: (MonadBH m) => m [CatMlTrainedModelsRow]
+catMlTrainedModels = performBHRequest $ Requests.catMlTrainedModels
+
+-- | 'catMlTrainedModelsWith' is the fully-parameterised form of
+-- 'catMlTrainedModels'.
+--
+-- @since 0.26.0.0
+catMlTrainedModelsWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatMlTrainedModelsOptions ->
+  m [CatMlTrainedModelsRow]
+catMlTrainedModelsWith mModelId opts =
+  performBHRequest $ Requests.catMlTrainedModelsWith mModelId opts
+
+-- | 'catTransforms' lists the transforms.
+-- See 'Database.Bloodhound.Common.Requests.catTransforms' and
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Cat.CatTransformsRow'.
+--
+-- @since 0.26.0.0
+catTransforms :: (MonadBH m) => m [CatTransformsRow]
+catTransforms = performBHRequest $ Requests.catTransforms
+
+-- | 'catTransformsWith' is the fully-parameterised form of 'catTransforms'.
+--
+-- @since 0.26.0.0
+catTransformsWith ::
+  (MonadBH m) =>
+  Maybe Text ->
+  CatTransformsOptions ->
+  m [CatTransformsRow]
+catTransformsWith mTransformId opts =
+  performBHRequest $ Requests.catTransformsWith mTransformId opts
+
+-- | 'catHelp' fetches the @GET /_cat@ report, which lists the
+-- available cat commands as plain text. See
+-- 'Database.Bloodhound.Common.Requests.catHelp'.
+--
+-- @since 0.26.0.0
+catHelp :: (MonadBH m) => m Text
+catHelp = performBHRequest $ Requests.catHelp
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

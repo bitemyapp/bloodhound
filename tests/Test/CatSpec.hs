@@ -7,6 +7,7 @@ import Control.Monad.Catch (bracket_)
 import Data.Aeson.Key (fromText)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Text as T
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import qualified Database.Bloodhound.Common.Client as Client
 import TestsUtils.Common
 import TestsUtils.Import
@@ -3382,6 +3383,317 @@ spec = do
       withTestEnv $ do
         _ <- Client.catRecovery
         pure ()
+
+  -- ------------------------------------------------------------------ --
+  -- catComponentTemplatesOptionsParams: pure URI rendering               --
+  -- ------------------------------------------------------------------ --
+  describe "catComponentTemplatesOptionsParams URI rendering" $ do
+    it "default emits only format=json" $
+      catComponentTemplatesOptionsParams defaultCatComponentTemplatesOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatComponentTemplatesOptions
+              { cctoColumns = Just (CatComponentTemplatesColName :| [CatComponentTemplatesColIncludedIn])
+              }
+      catComponentTemplatesOptionsParams opts
+        `shouldContain` [("h", Just "name,included_in")]
+
+    it "renders sort (s) as a comma-joined list" $ do
+      let opts = defaultCatComponentTemplatesOptions {cctoSort = Just ("name" :| ["version:desc"])}
+      catComponentTemplatesOptionsParams opts
+        `shouldContain` [("s", Just "name,version:desc")]
+
+    it "renders booleans and master_timeout" $ do
+      let opts =
+            defaultCatComponentTemplatesOptions
+              { cctoHelp = Just True,
+                cctoLocal = Just False,
+                cctoVerbose = Just True,
+                cctoMasterTimeout = Just (TimeUnitSeconds, 30)
+              }
+      let ps = catComponentTemplatesOptionsParams opts
+      ps `shouldContain` [("help", Just "true")]
+      ps `shouldContain` [("local", Just "false")]
+      ps `shouldContain` [("v", Just "true")]
+      ps `shouldContain` [("master_timeout", Just "30s")]
+
+  describe "catComponentTemplatesColumnText rendering" $
+    it "covers documented columns" $
+      map
+        catComponentTemplatesColumnText
+        [CatComponentTemplatesColName, CatComponentTemplatesColAliasCount, CatComponentTemplatesColIncludedIn]
+        `shouldBe` ["name", "alias_count", "included_in"]
+
+  describe "CatComponentTemplatesRow FromJSON" $ do
+    let fullRow =
+          "[{\"name\":\"my-template-1\",\"version\":\"null\",\"alias_count\":\"0\",\
+          \\"mapping_count\":\"0\",\"settings_count\":\"1\",\"metadata_count\":\"0\",\
+          \\"included_in\":\"[my-index-template]\"}]"
+
+    it "parses a fully-populated row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatComponentTemplatesRow] of
+        Right (row : _) -> do
+          cctrName row `shouldBe` Just "my-template-1"
+          cctrVersion row `shouldBe` Just "null"
+          cctrAliasCount row `shouldBe` Just 0
+          cctrSettingsCount row `shouldBe` Just 1
+          cctrIncludedIn row `shouldBe` Just "[my-index-template]"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "maps a native JSON null version to Nothing" $
+      case parseEither parseJSON =<< eitherDecode "[{\"name\":\"t2\",\"version\":null}]" :: Either String [CatComponentTemplatesRow] of
+        Right (row : _) -> cctrVersion row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in cctrOther" $
+      case parseEither parseJSON =<< eitherDecode "[{\"name\":\"t3\",\"future.col\":\"x\"}]" :: Either String [CatComponentTemplatesRow] of
+        Right (row : _) ->
+          case cctrOther row of
+            Object o -> do
+              KM.keys o `shouldSatisfy` ("name" `elem`)
+              KM.keys o `shouldSatisfy` ("future.col" `elem`)
+            _ -> expectationFailure "expected cctrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers for counts" $
+      case parseEither parseJSON =<< eitherDecode "[{\"alias_count\":5,\"mapping_count\":2}]" :: Either String [CatComponentTemplatesRow] of
+        Right (row : _) -> do
+          cctrAliasCount row `shouldBe` Just 5
+          cctrMappingCount row `shouldBe` Just 2
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  describe "catComponentTemplates integration" $
+    backendSpecific [ElasticSearch8, ElasticSearch9] $
+      it "returns a (possibly empty) list without throwing" $
+        withTestEnv $ do
+          _ <- Client.catComponentTemplates
+          pure ()
+
+  -- ------------------------------------------------------------------ --
+  -- catCircuitBreakersOptionsParams: pure URI rendering                  --
+  -- ------------------------------------------------------------------ --
+  describe "catCircuitBreakersOptionsParams URI rendering" $ do
+    it "default emits only format=json" $
+      catCircuitBreakersOptionsParams defaultCatCircuitBreakersOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders columns (h) as a comma-joined list" $ do
+      let opts =
+            defaultCatCircuitBreakersOptions
+              { ccboColumns = Just (CatCircuitBreakersColBreaker :| [CatCircuitBreakersColTripped])
+              }
+      catCircuitBreakersOptionsParams opts
+        `shouldContain` [("h", Just "breaker,tripped")]
+
+    it "renders booleans and master_timeout" $ do
+      let opts =
+            defaultCatCircuitBreakersOptions
+              { ccboLocal = Just True,
+                ccboMasterTimeout = Just (TimeUnitMinutes, 1)
+              }
+      let ps = catCircuitBreakersOptionsParams opts
+      ps `shouldContain` [("local", Just "true")]
+      ps `shouldContain` [("master_timeout", Just "1m")]
+
+  describe "CatCircuitBreakersRow FromJSON" $ do
+    let fullRow =
+          "[{\"node_id\":\"ozKxpP9oS3SL0Sp-Mfxc6w\",\"node_name\":\"node-1\",\
+          \\"breaker\":\"request\",\"limit\":\"614.3mb\",\"limit_bytes\":\"644245094\",\
+          \\"estimated\":\"0b\",\"estimated_bytes\":\"0\",\"tripped\":\"0\",\"overhead\":\"1.03\"}]"
+
+    it "parses a fully-populated row" $
+      case parseEither parseJSON =<< eitherDecode fullRow :: Either String [CatCircuitBreakersRow] of
+        Right (row : _) -> do
+          ccbrBreaker row `shouldBe` Just "request"
+          ccbrLimit row `shouldBe` Just "614.3mb"
+          ccbrLimitBytes row `shouldBe` Just 644245094
+          ccbrEstimatedBytes row `shouldBe` Just 0
+          ccbrTripped row `shouldBe` Just 0
+          ccbrOverhead row `shouldBe` Just "1.03"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers for bytes/tripped" $
+      case parseEither parseJSON =<< eitherDecode "[{\"tripped\":3,\"limit_bytes\":1024}]" :: Either String [CatCircuitBreakersRow] of
+        Right (row : _) -> do
+          ccbrTripped row `shouldBe` Just 3
+          ccbrLimitBytes row `shouldBe` Just 1024
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "captures unknown columns verbatim in ccbrOther" $
+      case parseEither parseJSON =<< eitherDecode "[{\"breaker\":\"x\",\"future.col\":\"y\"}]" :: Either String [CatCircuitBreakersRow] of
+        Right (row : _) ->
+          case ccbrOther row of
+            Object o -> do
+              KM.keys o `shouldSatisfy` ("breaker" `elem`)
+              KM.keys o `shouldSatisfy` ("future.col" `elem`)
+            _ -> expectationFailure "expected ccbrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  describe "catCircuitBreakers integration" $
+    backendSpecific [ElasticSearch9] $
+      it "returns a non-empty list on any cluster" $
+        withTestEnv $ do
+          rows <- Client.catCircuitBreakers
+          liftIO $ rows `shouldSatisfy` (not . null)
+
+  -- ------------------------------------------------------------------ --
+  -- catMlJobsOptionsParams / CatMlJobsRow                               --
+  -- ------------------------------------------------------------------ --
+  describe "catMlJobsOptionsParams URI rendering" $ do
+    it "default emits only format=json" $
+      catMlJobsOptionsParams defaultCatMlJobsOptions
+        `shouldBe` [("format", Just "json")]
+
+    it "renders allow_no_match and columns" $ do
+      let opts =
+            defaultCatMlJobsOptions
+              { cmjoAllowNoMatch = Just True,
+                cmjoColumns = Just (CatMlJobsColId :| [CatMlJobsColState])
+              }
+      let ps = catMlJobsOptionsParams opts
+      ps `shouldContain` [("allow_no_match", Just "true")]
+      ps `shouldContain` [("h", Just "id,state")]
+
+  describe "CatMlJobsRow FromJSON" $ do
+    it "parses a row with dotted keys" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"high_sum_total_sales\",\"state\":\"closed\",\"data.processed_records\":\"14022\",\"model.bytes\":\"1600000\"}]" :: Either String [CatMlJobsRow] of
+        Right (row : _) -> do
+          cmjrId row `shouldBe` Just "high_sum_total_sales"
+          cmjrState row `shouldBe` Just "closed"
+          cmjrDataProcessedRecords row `shouldBe` Just 14022
+          cmjrModelBytes row `shouldBe` Just 1600000
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "tolerates native JSON numbers and captures extras in cmjrOther" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"j\",\"buckets.count\":10,\"model.memory_status\":\"ok\",\"future.col\":\"z\"}]" :: Either String [CatMlJobsRow] of
+        Right (row : _) -> do
+          cmjrBucketsCount row `shouldBe` Just 10
+          cmjrModelMemoryStatus row `shouldBe` Just "ok"
+          case cmjrOther row of
+            Object o -> KM.keys o `shouldContain` ["future.col"]
+            _ -> expectationFailure "expected cmjrOther to be an Object"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catMlDataFrameAnalyticsOptionsParams / CatMlDataFrameAnalyticsRow    --
+  -- ------------------------------------------------------------------ --
+  describe "catMlDataFrameAnalyticsOptionsParams URI rendering" $
+    it "renders allow_no_match" $ do
+      let opts = defaultCatMlDataFrameAnalyticsOptions {cmfaoAllowNoMatch = Just False}
+      catMlDataFrameAnalyticsOptionsParams opts
+        `shouldContain` [("allow_no_match", Just "false")]
+
+  describe "CatMlDataFrameAnalyticsRow FromJSON" $
+    it "parses a documented row" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"classifier_job_1\",\"type\":\"classification\",\"create_time\":\"2020-02-12T11:49:09.594Z\",\"state\":\"stopped\"}]" :: Either String [CatMlDataFrameAnalyticsRow] of
+        Right (row : _) -> do
+          cmfaId row `shouldBe` Just "classifier_job_1"
+          cmfaType row `shouldBe` Just "classification"
+          cmfaState row `shouldBe` Just "stopped"
+          cmfaCreateTime row `shouldBe` Just "2020-02-12T11:49:09.594Z"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catMlDatafeedsOptionsParams / CatMlDatafeedsRow                     --
+  -- ------------------------------------------------------------------ --
+  describe "catMlDatafeedsOptionsParams URI rendering" $
+    it "renders sort" $ do
+      let opts = defaultCatMlDatafeedsOptions {cmdfoSort = Just ("id" :| [])}
+      catMlDatafeedsOptionsParams opts
+        `shouldContain` [("s", Just "id")]
+
+  describe "CatMlDatafeedsRow FromJSON" $
+    it "parses dotted search/buckets keys" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"datafeed-high_sum_total_sales\",\"state\":\"stopped\",\"buckets.count\":\"743\",\"search.count\":\"7\"}]" :: Either String [CatMlDatafeedsRow] of
+        Right (row : _) -> do
+          cmdfId row `shouldBe` Just "datafeed-high_sum_total_sales"
+          cmdfBucketsCount row `shouldBe` Just 743
+          cmdfSearchCount row `shouldBe` Just 7
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catMlTrainedModelsOptionsParams / CatMlTrainedModelsRow             --
+  -- ------------------------------------------------------------------ --
+  describe "catMlTrainedModelsOptionsParams URI rendering" $ do
+    it "renders from/size pagination" $ do
+      let opts =
+            defaultCatMlTrainedModelsOptions
+              { cmtoFrom = Just 10,
+                cmtoSize = Just 25
+              }
+      let ps = catMlTrainedModelsOptionsParams opts
+      ps `shouldContain` [("from", Just "10")]
+      ps `shouldContain` [("size", Just "25")]
+
+  describe "CatMlTrainedModelsRow FromJSON" $
+    it "parses a documented row including the __none__ sentinel" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"lang_ident_model_1\",\"heap_size\":\"1mb\",\"operations\":\"39629\",\"create_time\":\"2019-12-05T12:28:34.594Z\",\"type\":\"lang_ident\",\"ingest.pipelines\":\"0\",\"data_frame.id\":\"__none__\"}]" :: Either String [CatMlTrainedModelsRow] of
+        Right (row : _) -> do
+          ctmrId row `shouldBe` Just "lang_ident_model_1"
+          ctmrHeapSize row `shouldBe` Just "1mb"
+          ctmrType row `shouldBe` Just "lang_ident"
+          ctmrIngestPipelines row `shouldBe` Just "0"
+          ctmrDataFrameId row `shouldBe` Just "__none__"
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catTransformsOptionsParams / CatTransformsRow                       --
+  -- ------------------------------------------------------------------ --
+  describe "catTransformsOptionsParams URI rendering" $
+    it "renders from/size pagination" $ do
+      let opts = defaultCatTransformsOptions {ctxoSize = Just 50}
+      catTransformsOptionsParams opts
+        `shouldContain` [("size", Just "50")]
+
+  describe "CatTransformsRow FromJSON" $ do
+    it "parses a documented row" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"ecommerce_transform\",\"state\":\"started\",\"checkpoint\":\"1\",\"documents_processed\":\"705\",\"checkpoint_progress\":\"100.00\",\"changes_last_detection_time\":null}]" :: Either String [CatTransformsRow] of
+        Right (row : _) -> do
+          ctxrId row `shouldBe` Just "ecommerce_transform"
+          ctxrState row `shouldBe` Just "started"
+          ctxrCheckpoint row `shouldBe` Just "1"
+          ctxrDocumentsProcessed row `shouldBe` Just 705
+          ctxrCheckpointProgress row `shouldBe` Just "100.00"
+          ctxrChangesLastDetectionTime row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+    it "maps a native JSON null last_search_time to Nothing" $
+      case parseEither parseJSON =<< eitherDecode "[{\"id\":\"t\",\"last_search_time\":null}]" :: Either String [CatTransformsRow] of
+        Right (row : _) -> ctxrLastSearchTime row `shouldBe` Nothing
+        Right [] -> expectationFailure "expected at least one row"
+        Left e -> expectationFailure ("expected parse, got " <> e)
+
+  -- ------------------------------------------------------------------ --
+  -- catHelp: plain-text meta endpoint (no params, non-JSON body)         --
+  -- ------------------------------------------------------------------ --
+  describe "catHelp endpoint shape" $ do
+    let path req = getRawEndpoint (bhRequestEndpoint req)
+        queries req = getRawEndpointQueries (bhRequestEndpoint req)
+    it "targets /_cat (the cross-version help root)" $
+      path catHelp `shouldBe` ["_cat"]
+    it "carries no query string" $
+      queries catHelp `shouldBe` []
+
+  describe "catHelp integration" $
+    it "returns a non-empty plain-text help listing" $
+      withTestEnv $ do
+        help <- Client.catHelp
+        liftIO $ help `shouldSatisfy` (not . T.null)
   where
     -- \| Create a freshly-emptied cat-test index, run the action with
     -- the index name, and delete the index afterwards even if the

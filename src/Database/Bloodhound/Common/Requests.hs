@@ -86,6 +86,21 @@ module Database.Bloodhound.Common.Requests
     catSegmentsWith,
     catRecovery,
     catRecoveryWith,
+    catComponentTemplates,
+    catComponentTemplatesWith,
+    catCircuitBreakers,
+    catCircuitBreakersWith,
+    catMlJobs,
+    catMlJobsWith,
+    catMlDataFrameAnalytics,
+    catMlDataFrameAnalyticsWith,
+    catMlDatafeeds,
+    catMlDatafeedsWith,
+    catMlTrainedModels,
+    catMlTrainedModelsWith,
+    catTransforms,
+    catTransformsWith,
+    catHelp,
     addIndexBlock,
     removeIndexBlock,
     waitForYellowIndex,
@@ -2795,6 +2810,291 @@ catRecoveryWith mIndex opts =
     path = case mIndex of
       Nothing -> ["_cat", "recovery"]
       Just idx -> [unIndexName idx, "_cat", "recovery"]
+
+-- | 'catComponentTemplates' lists the component templates via
+-- @GET /_cat\/component_templates?format=json@. Equivalent to
+-- @'catComponentTemplatesWith' 'Nothing' 'defaultCatComponentTemplatesOptions'@.
+-- The optional name narrows the result (and accepts wildcards).
+--
+-- See 'catComponentTemplatesWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-component-templates.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catComponentTemplates :: BHRequest StatusDependant [CatComponentTemplatesRow]
+catComponentTemplates =
+  catComponentTemplatesWith Nothing defaultCatComponentTemplatesOptions
+
+-- | 'catComponentTemplatesWith' is the fully-parameterised form of
+-- 'catComponentTemplates'. The optional 'Text' narrows the result to a
+-- component template name (comma-separated lists and wildcards are
+-- accepted by the server; pass them through verbatim). Every URI
+-- parameter accepted by @GET /_cat\/component_templates@ is exposed via
+-- 'CatComponentTemplatesOptions'. The response is a structured
+-- 'CatComponentTemplatesRow' per template; the @version@ column is
+-- emitted either as the literal string @"null"@ or as a native JSON
+-- @null@ (both decode safely), and any future columns are preserved
+-- verbatim in 'cctrOther'.
+--
+-- See 'catComponentTemplatesOptionsParams' for the rendering of each
+-- field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-component-templates.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catComponentTemplatesWith ::
+  Maybe Text ->
+  CatComponentTemplatesOptions ->
+  BHRequest StatusDependant [CatComponentTemplatesRow]
+catComponentTemplatesWith mName opts =
+  get $ path `withQueries` catComponentTemplatesOptionsParams opts
+  where
+    path = case mName of
+      Nothing -> ["_cat", "component_templates"]
+      Just name -> ["_cat", "component_templates", name]
+
+-- | 'catCircuitBreakers' lists the JVM circuit breakers via
+-- @GET /_cat\/circuit_breaker?format=json@. Equivalent to
+-- @'catCircuitBreakersWith' 'Nothing' 'defaultCatCircuitBreakersOptions'@.
+--
+-- See 'catCircuitBreakersWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-circuit-breaker.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catCircuitBreakers :: BHRequest StatusDependant [CatCircuitBreakersRow]
+catCircuitBreakers =
+  catCircuitBreakersWith Nothing defaultCatCircuitBreakersOptions
+
+-- | 'catCircuitBreakersWith' is the fully-parameterised form of
+-- 'catCircuitBreakers'. The optional 'Text' is a comma-separated list of
+-- regular expressions filtering the breaker names. Every URI parameter
+-- accepted by @GET /_cat\/circuit_breaker@ is exposed via
+-- 'CatCircuitBreakersOptions'. The response is a structured
+-- 'CatCircuitBreakersRow' per breaker, with humanised @limit@\/@estimated
+-- sizes, raw-byte @_bytes@ counts, and any future columns preserved
+-- verbatim in 'ccbrOther'.
+--
+-- See 'catCircuitBreakersOptionsParams' for the rendering of each field,
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-circuit-breaker.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catCircuitBreakersWith ::
+  Maybe Text ->
+  CatCircuitBreakersOptions ->
+  BHRequest StatusDependant [CatCircuitBreakersRow]
+catCircuitBreakersWith mPatterns opts =
+  get $ path `withQueries` catCircuitBreakersOptionsParams opts
+  where
+    path = case mPatterns of
+      Nothing -> ["_cat", "circuit_breaker"]
+      Just patterns -> ["_cat", "circuit_breaker", patterns]
+
+-- | 'catMlJobs' lists the ML anomaly-detection jobs via
+-- @GET /_cat\/ml\/anomaly_detectors?format=json@. Equivalent to
+-- @'catMlJobsWith' 'Nothing' 'defaultCatMlJobsOptions'@.
+--
+-- See 'catMlJobsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-anomaly-detectors.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlJobs :: BHRequest StatusDependant [CatMlJobsRow]
+catMlJobs = catMlJobsWith Nothing defaultCatMlJobsOptions
+
+-- | 'catMlJobsWith' is the fully-parameterised form of 'catMlJobs'. The
+-- optional 'Text' narrows the result to a job id (wildcards accepted).
+-- Every URI parameter accepted by
+-- @GET /_cat\/ml\/anomaly_detectors@ is exposed via 'CatMlJobsOptions'.
+-- The response is a structured 'CatMlJobsRow' per job; the commonly-used
+-- columns are typed and anything else is preserved verbatim in
+-- 'cmjrOther'.
+--
+-- See 'catMlJobsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-anomaly-detectors.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlJobsWith ::
+  Maybe Text ->
+  CatMlJobsOptions ->
+  BHRequest StatusDependant [CatMlJobsRow]
+catMlJobsWith mJobId opts =
+  get $ path `withQueries` catMlJobsOptionsParams opts
+  where
+    path = case mJobId of
+      Nothing -> ["_cat", "ml", "anomaly_detectors"]
+      Just jobId -> ["_cat", "ml", "anomaly_detectors", jobId]
+
+-- | 'catMlDataFrameAnalytics' lists the ML data frame analytics jobs via
+-- @GET /_cat\/ml\/data_frame\/analytics?format=json@. Equivalent to
+-- @'catMlDataFrameAnalyticsWith' 'Nothing' 'defaultCatMlDataFrameAnalyticsOptions'@.
+--
+-- See 'catMlDataFrameAnalyticsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-data-frame-analytics.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlDataFrameAnalytics ::
+  BHRequest StatusDependant [CatMlDataFrameAnalyticsRow]
+catMlDataFrameAnalytics =
+  catMlDataFrameAnalyticsWith Nothing defaultCatMlDataFrameAnalyticsOptions
+
+-- | 'catMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'catMlDataFrameAnalytics'. The optional 'Text' narrows the result to an
+-- analytics job id (wildcards accepted). Every URI parameter accepted by
+-- @GET /_cat\/ml\/data_frame\/analytics@ is exposed via
+-- 'CatMlDataFrameAnalyticsOptions'. The response is a structured
+-- 'CatMlDataFrameAnalyticsRow' per job, with every default column typed
+-- and any future columns preserved verbatim in 'cmfaOther'.
+--
+-- See 'catMlDataFrameAnalyticsOptionsParams' for the rendering of each
+-- field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-data-frame-analytics.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlDataFrameAnalyticsWith ::
+  Maybe Text ->
+  CatMlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant [CatMlDataFrameAnalyticsRow]
+catMlDataFrameAnalyticsWith mId opts =
+  get $ path `withQueries` catMlDataFrameAnalyticsOptionsParams opts
+  where
+    path = case mId of
+      Nothing -> ["_cat", "ml", "data_frame", "analytics"]
+      Just i -> ["_cat", "ml", "data_frame", "analytics", i]
+
+-- | 'catMlDatafeeds' lists the ML datafeeds via
+-- @GET /_cat\/ml\/datafeeds?format=json@. Equivalent to
+-- @'catMlDatafeedsWith' 'Nothing' 'defaultCatMlDatafeedsOptions'@.
+--
+-- See 'catMlDatafeedsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-datafeeds.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlDatafeeds :: BHRequest StatusDependant [CatMlDatafeedsRow]
+catMlDatafeeds = catMlDatafeedsWith Nothing defaultCatMlDatafeedsOptions
+
+-- | 'catMlDatafeedsWith' is the fully-parameterised form of
+-- 'catMlDatafeeds'. The optional 'Text' narrows the result to a datafeed
+-- id (wildcards accepted). Every URI parameter accepted by
+-- @GET /_cat\/ml\/datafeeds@ is exposed via 'CatMlDatafeedsOptions'. The
+-- response is a structured 'CatMlDatafeedsRow' per datafeed, with every
+-- default column typed and any future columns preserved verbatim in
+-- 'cmdfOther'.
+--
+-- See 'catMlDatafeedsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-datafeeds.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlDatafeedsWith ::
+  Maybe Text ->
+  CatMlDatafeedsOptions ->
+  BHRequest StatusDependant [CatMlDatafeedsRow]
+catMlDatafeedsWith mDatafeedId opts =
+  get $ path `withQueries` catMlDatafeedsOptionsParams opts
+  where
+    path = case mDatafeedId of
+      Nothing -> ["_cat", "ml", "datafeeds"]
+      Just datafeedId -> ["_cat", "ml", "datafeeds", datafeedId]
+
+-- | 'catMlTrainedModels' lists the ML trained models via
+-- @GET /_cat\/ml\/trained_models?format=json@. Equivalent to
+-- @'catMlTrainedModelsWith' 'Nothing' 'defaultCatMlTrainedModelsOptions'@.
+--
+-- See 'catMlTrainedModelsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-trained-models.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlTrainedModels :: BHRequest StatusDependant [CatMlTrainedModelsRow]
+catMlTrainedModels =
+  catMlTrainedModelsWith Nothing defaultCatMlTrainedModelsOptions
+
+-- | 'catMlTrainedModelsWith' is the fully-parameterised form of
+-- 'catMlTrainedModels'. The optional 'Text' narrows the result to a model
+-- id (wildcards accepted). Every URI parameter accepted by
+-- @GET /_cat\/ml\/trained_models@ — including the @from@\/@size@
+-- pagination — is exposed via 'CatMlTrainedModelsOptions'. The response
+-- is a structured 'CatMlTrainedModelsRow' per model, with every default
+-- column typed and any future columns preserved verbatim in 'ctmrOther'.
+--
+-- See 'catMlTrainedModelsOptionsParams' for the rendering of each field,
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-trained-models.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catMlTrainedModelsWith ::
+  Maybe Text ->
+  CatMlTrainedModelsOptions ->
+  BHRequest StatusDependant [CatMlTrainedModelsRow]
+catMlTrainedModelsWith mModelId opts =
+  get $ path `withQueries` catMlTrainedModelsOptionsParams opts
+  where
+    path = case mModelId of
+      Nothing -> ["_cat", "ml", "trained_models"]
+      Just modelId -> ["_cat", "ml", "trained_models", modelId]
+
+-- | 'catTransforms' lists the transforms via
+-- @GET /_cat\/transforms?format=json@. Equivalent to
+-- @'catTransformsWith' 'Nothing' 'defaultCatTransformsOptions'@.
+--
+-- See 'catTransformsWith' for the parameterised form, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-transforms.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTransforms :: BHRequest StatusDependant [CatTransformsRow]
+catTransforms = catTransformsWith Nothing defaultCatTransformsOptions
+
+-- | 'catTransformsWith' is the fully-parameterised form of
+-- 'catTransforms'. The optional 'Text' narrows the result to a transform
+-- id (wildcards accepted). Every URI parameter accepted by
+-- @GET /_cat\/transforms@ — including the @from@\/@size@ pagination — is
+-- exposed via 'CatTransformsOptions'. The response is a structured
+-- 'CatTransformsRow' per transform, with every default column typed (the
+-- natively-nullable @checkpoint_progress@\/@last_search_time@\/
+-- @changes_last_detection_time@ columns decode to 'Nothing') and any
+-- future columns preserved verbatim in 'ctxrOther'.
+--
+-- See 'catTransformsOptionsParams' for the rendering of each field, and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-transforms.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catTransformsWith ::
+  Maybe Text ->
+  CatTransformsOptions ->
+  BHRequest StatusDependant [CatTransformsRow]
+catTransformsWith mTransformId opts =
+  get $ path `withQueries` catTransformsOptionsParams opts
+  where
+    path = case mTransformId of
+      Nothing -> ["_cat", "transforms"]
+      Just transformId -> ["_cat", "transforms", transformId]
+
+-- | 'catHelp' shows help for the CAT APIs via @GET /_cat@, returning the
+-- available cat commands as a plain-text report (the @=^.^=@ banner
+-- followed by the endpoint list, the same output @curl /_cat@ produces).
+-- This targets the cat root rather than the @/_cat/help@ alias because
+-- the root is the only path accepted across every supported backend
+-- (@/_cat/help@ 405s on ES 7.x). Unlike the other @cat*@ requests, this
+-- endpoint takes no URI parameters and returns a non-JSON body, so it
+-- uses 'Database.Bloodhound.Internal.Utils.Requests.getText' and yields
+-- 'Text' rather than a structured row list.
+--
+-- See <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat.html>
+-- for the upstream documentation.
+--
+-- @since 0.26.0.0
+catHelp :: BHRequest StatusDependant Text
+catHelp = getText ["_cat"]
 
 -- | 'addIndexBlock' applies an 'IndexBlock' to an index via
 -- @PUT /\<index\>/_block/\<block\>@, returning 'Acknowledged' on

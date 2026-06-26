@@ -764,6 +764,290 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cat
     cryrTranslogOpsPercentLens,
     cryrTranslogOpsRecoveredLens,
     cryrTypeLens,
+
+    -- * @_cat\/component_templates@ URI parameters
+    CatComponentTemplatesOptions (..),
+    defaultCatComponentTemplatesOptions,
+    catComponentTemplatesOptionsParams,
+
+    -- ** Parameter renderers
+    catComponentTemplatesColumnText,
+
+    -- ** Optics
+    cctoColumnsLens,
+    cctoHelpLens,
+    cctoLocalLens,
+    cctoMasterTimeoutLens,
+    cctoSortLens,
+    cctoVerboseLens,
+
+    -- ** @_cat\/component_templates@ URI parameter types
+    CatComponentTemplatesColumn (..),
+
+    -- * @_cat\/component_templates@ response row
+    CatComponentTemplatesRow (..),
+
+    -- ** Optics
+    cctrAliasCountLens,
+    cctrIncludedInLens,
+    cctrMappingCountLens,
+    cctrMetadataCountLens,
+    cctrNameLens,
+    cctrOtherLens,
+    cctrSettingsCountLens,
+    cctrVersionLens,
+
+    -- * @_cat\/circuit_breaker@ URI parameters
+    CatCircuitBreakersOptions (..),
+    defaultCatCircuitBreakersOptions,
+    catCircuitBreakersOptionsParams,
+
+    -- ** Parameter renderers
+    catCircuitBreakersColumnText,
+
+    -- ** Optics
+    ccboColumnsLens,
+    ccboHelpLens,
+    ccboLocalLens,
+    ccboMasterTimeoutLens,
+    ccboSortLens,
+    ccboVerboseLens,
+
+    -- ** @_cat\/circuit_breaker@ URI parameter types
+    CatCircuitBreakersColumn (..),
+
+    -- * @_cat\/circuit_breaker@ response row
+    CatCircuitBreakersRow (..),
+
+    -- ** Optics
+    ccbrBreakerLens,
+    ccbrEstimatedBytesLens,
+    ccbrEstimatedLens,
+    ccbrLimitBytesLens,
+    ccbrLimitLens,
+    ccbrNodeIdLens,
+    ccbrNodeNameLens,
+    ccbrOtherLens,
+    ccbrOverheadLens,
+    ccbrTrippedLens,
+
+    -- * @_cat\/ml\/anomaly_detectors@ URI parameters
+    CatMlJobsOptions (..),
+    defaultCatMlJobsOptions,
+    catMlJobsOptionsParams,
+
+    -- ** Parameter renderers
+    catMlJobsColumnText,
+
+    -- ** Optics
+    cmjoAllowNoMatchLens,
+    cmjoColumnsLens,
+    cmjoHelpLens,
+    cmjoSortLens,
+    cmjoVerboseLens,
+
+    -- ** @_cat\/ml\/anomaly_detectors@ URI parameter types
+    CatMlJobsColumn (..),
+
+    -- * @_cat\/ml\/anomaly_detectors@ response row
+    CatMlJobsRow (..),
+
+    -- ** Optics
+    cmjrAssignmentExplanationLens,
+    cmjrBucketsCountLens,
+    cmjrDataInputBytesLens,
+    cmjrDataProcessedRecordsLens,
+    cmjrFailureReasonLens,
+    cmjrIdLens,
+    cmjrModelBytesLens,
+    cmjrModelMemoryLimitLens,
+    cmjrModelMemoryStatusLens,
+    cmjrNodeAddressLens,
+    cmjrNodeEphemeralIdLens,
+    cmjrNodeIdLens,
+    cmjrNodeNameLens,
+    cmjrOpenedTimeLens,
+    cmjrOtherLens,
+    cmjrStateLens,
+
+    -- * @_cat\/ml\/data_frame\/analytics@ URI parameters
+    CatMlDataFrameAnalyticsOptions (..),
+    defaultCatMlDataFrameAnalyticsOptions,
+    catMlDataFrameAnalyticsOptionsParams,
+
+    -- ** Parameter renderers
+    catMlDataFrameAnalyticsColumnText,
+
+    -- ** Optics
+    cmfaoAllowNoMatchLens,
+    cmfaoColumnsLens,
+    cmfaoHelpLens,
+    cmfaoSortLens,
+    cmfaoVerboseLens,
+
+    -- ** @_cat\/ml\/data_frame\/analytics@ URI parameter types
+    CatMlDataFrameAnalyticsColumn (..),
+
+    -- * @_cat\/ml\/data_frame\/analytics@ response row
+    CatMlDataFrameAnalyticsRow (..),
+
+    -- ** Optics
+    cmfaAssignmentExplanationLens,
+    cmfaCreateTimeLens,
+    cmfaDescriptionLens,
+    cmfaDestIndexLens,
+    cmfaFailureReasonLens,
+    cmfaIdLens,
+    cmfaModelMemoryLimitLens,
+    cmfaNodeAddressLens,
+    cmfaNodeEphemeralIdLens,
+    cmfaNodeIdLens,
+    cmfaNodeNameLens,
+    cmfaOtherLens,
+    cmfaProgressLens,
+    cmfaSourceIndexLens,
+    cmfaStateLens,
+    cmfaTypeLens,
+    cmfaVersionLens,
+
+    -- * @_cat\/ml\/datafeeds@ URI parameters
+    CatMlDatafeedsOptions (..),
+    defaultCatMlDatafeedsOptions,
+    catMlDatafeedsOptionsParams,
+
+    -- ** Parameter renderers
+    catMlDatafeedsColumnText,
+
+    -- ** Optics
+    cmdfoAllowNoMatchLens,
+    cmdfoColumnsLens,
+    cmdfoHelpLens,
+    cmdfoSortLens,
+    cmdfoVerboseLens,
+
+    -- ** @_cat\/ml\/datafeeds@ URI parameter types
+    CatMlDatafeedsColumn (..),
+
+    -- * @_cat\/ml\/datafeeds@ response row
+    CatMlDatafeedsRow (..),
+
+    -- ** Optics
+    cmdfAssignmentExplanationLens,
+    cmdfBucketsCountLens,
+    cmdfIdLens,
+    cmdfNodeAddressLens,
+    cmdfNodeEphemeralIdLens,
+    cmdfNodeIdLens,
+    cmdfNodeNameLens,
+    cmdfOtherLens,
+    cmdfSearchBucketAvgLens,
+    cmdfSearchCountLens,
+    cmdfSearchExpAvgHourLens,
+    cmdfSearchTimeLens,
+    cmdfStateLens,
+
+    -- * @_cat\/ml\/trained_models@ URI parameters
+    CatMlTrainedModelsOptions (..),
+    defaultCatMlTrainedModelsOptions,
+    catMlTrainedModelsOptionsParams,
+
+    -- ** Parameter renderers
+    catMlTrainedModelsColumnText,
+
+    -- ** Optics
+    cmtoAllowNoMatchLens,
+    cmtoColumnsLens,
+    cmtoFromLens,
+    cmtoHelpLens,
+    cmtoSizeLens,
+    cmtoSortLens,
+    cmtoVerboseLens,
+
+    -- ** @_cat\/ml\/trained_models@ URI parameter types
+    CatMlTrainedModelsColumn (..),
+
+    -- * @_cat\/ml\/trained_models@ response row
+    CatMlTrainedModelsRow (..),
+
+    -- ** Optics
+    ctmrCreateTimeLens,
+    ctmrCreatedByLens,
+    ctmrDataFrameAnalysisLens,
+    ctmrDataFrameCreateTimeLens,
+    ctmrDataFrameIdLens,
+    ctmrDataFrameSourceIndexLens,
+    ctmrDescriptionLens,
+    ctmrHeapSizeLens,
+    ctmrIdLens,
+    ctmrIngestCountLens,
+    ctmrIngestCurrentLens,
+    ctmrIngestFailedLens,
+    ctmrIngestPipelinesLens,
+    ctmrIngestTimeLens,
+    ctmrLicenseLens,
+    ctmrOperationsLens,
+    ctmrOtherLens,
+    ctmrTypeLens,
+    ctmrVersionLens,
+
+    -- * @_cat\/transforms@ URI parameters
+    CatTransformsOptions (..),
+    defaultCatTransformsOptions,
+    catTransformsOptionsParams,
+
+    -- ** Parameter renderers
+    catTransformsColumnText,
+
+    -- ** Optics
+    ctxoAllowNoMatchLens,
+    ctxoColumnsLens,
+    ctxoFromLens,
+    ctxoHelpLens,
+    ctxoSizeLens,
+    ctxoSortLens,
+    ctxoVerboseLens,
+
+    -- ** @_cat\/transforms@ URI parameter types
+    CatTransformsColumn (..),
+
+    -- * @_cat\/transforms@ response row
+    CatTransformsRow (..),
+
+    -- ** Optics
+    ctxrChangesLastDetectionTimeLens,
+    ctxrCheckpointDurationTimeExpAvgLens,
+    ctxrCheckpointLens,
+    ctxrCheckpointProgressLens,
+    ctxrCreateTimeLens,
+    ctxrDeleteTimeLens,
+    ctxrDescriptionLens,
+    ctxrDestIndexLens,
+    ctxrDocsPerSecondLens,
+    ctxrDocumentsDeletedLens,
+    ctxrDocumentsIndexedLens,
+    ctxrDocumentsProcessedLens,
+    ctxrDocumentsProcessedExpAvgLens,
+    ctxrFrequencyLens,
+    ctxrIdLens,
+    ctxrIndexedDocumentsExpAvgLens,
+    ctxrIndexFailureLens,
+    ctxrIndexTimeLens,
+    ctxrIndexTotalLens,
+    ctxrLastSearchTimeLens,
+    ctxrMaxPageSearchSizeLens,
+    ctxrOtherLens,
+    ctxrPagesProcessedLens,
+    ctxrPipelineLens,
+    ctxrProcessingTimeLens,
+    ctxrReasonLens,
+    ctxrSearchFailureLens,
+    ctxrSearchTimeLens,
+    ctxrSearchTotalLens,
+    ctxrSourceIndexLens,
+    ctxrStateLens,
+    ctxrTransformTypeLens,
+    ctxrTriggerCountLens,
+    ctxrVersionLens,
   )
 where
 
@@ -5972,3 +6256,1412 @@ instance FromJSON CatRecoveryRow where
         pair <- parseCatSize t
         let Bytes n = catSizeInBytes pair
         pure (fromIntegral n)
+
+-- =========================================================================
+-- @_cat\/component_templates@
+-- =========================================================================
+--
+-- The @_cat\/component_templates@ endpoint lists the component templates
+-- known to the cluster. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-component-templates.html>.
+--
+-- Path: @GET /_cat/component_templates[\/{name}]@, where @name@ accepts
+-- wildcards. The wire shape mirrors the rest of the cat family: with
+-- @format=json@ every cell is a JSON string, and @version@ is emitted
+-- either as the literal string @"null"@ or as a native JSON @null@ (both
+-- decode to 'Nothing' or @'Just' "null"@ respectively).
+
+-- | A column accepted by the @h@ (header) URI parameter of
+-- @_cat\/component_templates@. Every default column is enumerated;
+-- anything else is captured verbatim by 'CatComponentTemplatesColOther'.
+data CatComponentTemplatesColumn
+  = CatComponentTemplatesColName
+  | CatComponentTemplatesColVersion
+  | CatComponentTemplatesColAliasCount
+  | CatComponentTemplatesColMappingCount
+  | CatComponentTemplatesColSettingsCount
+  | CatComponentTemplatesColMetadataCount
+  | CatComponentTemplatesColIncludedIn
+  | CatComponentTemplatesColOther Text
+  deriving stock (Eq, Show)
+
+catComponentTemplatesColumnText :: CatComponentTemplatesColumn -> Text
+catComponentTemplatesColumnText CatComponentTemplatesColName = "name"
+catComponentTemplatesColumnText CatComponentTemplatesColVersion = "version"
+catComponentTemplatesColumnText CatComponentTemplatesColAliasCount = "alias_count"
+catComponentTemplatesColumnText CatComponentTemplatesColMappingCount = "mapping_count"
+catComponentTemplatesColumnText CatComponentTemplatesColSettingsCount = "settings_count"
+catComponentTemplatesColumnText CatComponentTemplatesColMetadataCount = "metadata_count"
+catComponentTemplatesColumnText CatComponentTemplatesColIncludedIn = "included_in"
+catComponentTemplatesColumnText (CatComponentTemplatesColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/component_templates@. The
+-- @s@ (sort) field is a list of raw sort tokens so a caller can request
+-- descending order by embedding the suffix (e.g. @"name:desc"@).
+data CatComponentTemplatesOptions = CatComponentTemplatesOptions
+  { cctoColumns :: Maybe (NonEmpty CatComponentTemplatesColumn),
+    cctoHelp :: Maybe Bool,
+    cctoSort :: Maybe (NonEmpty Text),
+    cctoLocal :: Maybe Bool,
+    cctoMasterTimeout :: Maybe (TimeUnits, Word32),
+    cctoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatComponentTemplatesOptions :: CatComponentTemplatesOptions
+defaultCatComponentTemplatesOptions =
+  CatComponentTemplatesOptions
+    { cctoColumns = Nothing,
+      cctoHelp = Nothing,
+      cctoSort = Nothing,
+      cctoLocal = Nothing,
+      cctoMasterTimeout = Nothing,
+      cctoVerbose = Nothing
+    }
+
+cctoColumnsLens :: Lens' CatComponentTemplatesOptions (Maybe (NonEmpty CatComponentTemplatesColumn))
+cctoColumnsLens = lens cctoColumns (\x y -> x {cctoColumns = y})
+
+cctoHelpLens :: Lens' CatComponentTemplatesOptions (Maybe Bool)
+cctoHelpLens = lens cctoHelp (\x y -> x {cctoHelp = y})
+
+cctoSortLens :: Lens' CatComponentTemplatesOptions (Maybe (NonEmpty Text))
+cctoSortLens = lens cctoSort (\x y -> x {cctoSort = y})
+
+cctoLocalLens :: Lens' CatComponentTemplatesOptions (Maybe Bool)
+cctoLocalLens = lens cctoLocal (\x y -> x {cctoLocal = y})
+
+cctoMasterTimeoutLens :: Lens' CatComponentTemplatesOptions (Maybe (TimeUnits, Word32))
+cctoMasterTimeoutLens = lens cctoMasterTimeout (\x y -> x {cctoMasterTimeout = y})
+
+cctoVerboseLens :: Lens' CatComponentTemplatesOptions (Maybe Bool)
+cctoVerboseLens = lens cctoVerbose (\x y -> x {cctoVerbose = y})
+
+catComponentTemplatesOptionsParams :: CatComponentTemplatesOptions -> [(Text, Maybe Text)]
+catComponentTemplatesOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> cctoColumns opts,
+        ("help",) . Just . boolQP <$> cctoHelp opts,
+        ("s",) . Just . renderSort <$> cctoSort opts,
+        ("local",) . Just . boolQP <$> cctoLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> cctoMasterTimeout opts,
+        ("v",) . Just . boolQP <$> cctoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catComponentTemplatesColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+-- | The @version@ column is emitted either as the literal string @"null"@
+-- or as a native JSON @null@; the parser maps the latter to 'Nothing' and
+-- keeps the former verbatim.
+data CatComponentTemplatesRow = CatComponentTemplatesRow
+  { cctrName :: Maybe Text,
+    cctrVersion :: Maybe Text,
+    cctrAliasCount :: Maybe Int64,
+    cctrMappingCount :: Maybe Int64,
+    cctrSettingsCount :: Maybe Int64,
+    cctrMetadataCount :: Maybe Int64,
+    cctrIncludedIn :: Maybe Text,
+    cctrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cctrNameLens :: Lens' CatComponentTemplatesRow (Maybe Text)
+cctrNameLens = lens cctrName (\x y -> x {cctrName = y})
+
+cctrVersionLens :: Lens' CatComponentTemplatesRow (Maybe Text)
+cctrVersionLens = lens cctrVersion (\x y -> x {cctrVersion = y})
+
+cctrAliasCountLens :: Lens' CatComponentTemplatesRow (Maybe Int64)
+cctrAliasCountLens = lens cctrAliasCount (\x y -> x {cctrAliasCount = y})
+
+cctrMappingCountLens :: Lens' CatComponentTemplatesRow (Maybe Int64)
+cctrMappingCountLens = lens cctrMappingCount (\x y -> x {cctrMappingCount = y})
+
+cctrSettingsCountLens :: Lens' CatComponentTemplatesRow (Maybe Int64)
+cctrSettingsCountLens = lens cctrSettingsCount (\x y -> x {cctrSettingsCount = y})
+
+cctrMetadataCountLens :: Lens' CatComponentTemplatesRow (Maybe Int64)
+cctrMetadataCountLens = lens cctrMetadataCount (\x y -> x {cctrMetadataCount = y})
+
+cctrIncludedInLens :: Lens' CatComponentTemplatesRow (Maybe Text)
+cctrIncludedInLens = lens cctrIncludedIn (\x y -> x {cctrIncludedIn = y})
+
+cctrOtherLens :: Lens' CatComponentTemplatesRow Value
+cctrOtherLens = lens cctrOther (\x y -> x {cctrOther = y})
+
+instance FromJSON CatComponentTemplatesRow where
+  parseJSON = withObject "CatComponentTemplatesRow" $ \o ->
+    CatComponentTemplatesRow
+      <$> o .:? "name"
+      <*> o .:? "version"
+      <*> (o .:? "alias_count" >>= traverse parseInt64)
+      <*> (o .:? "mapping_count" >>= traverse parseInt64)
+      <*> (o .:? "settings_count" >>= traverse parseInt64)
+      <*> (o .:? "metadata_count" >>= traverse parseInt64)
+      <*> o .:? "included_in"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/circuit_breaker@
+-- =========================================================================
+--
+-- The @_cat\/circuit_breaker@ endpoint lists the JVM circuit breakers
+-- registered on each node. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-circuit-breaker.html>.
+--
+-- Path: @GET /_cat/circuit_breaker[\/{patterns}]@, where @patterns@ is a
+-- comma-separated list of regular expressions filtering the breaker
+-- names. The @limit@\/@estimated@ columns are humanised sizes
+-- (e.g. @"614.3mb"@); the matching @_bytes@ columns carry the raw byte
+-- count as a string-encoded integer (or, defensively, a native number).
+
+data CatCircuitBreakersColumn
+  = CatCircuitBreakersColNodeId
+  | CatCircuitBreakersColNodeName
+  | CatCircuitBreakersColBreaker
+  | CatCircuitBreakersColLimit
+  | CatCircuitBreakersColLimitBytes
+  | CatCircuitBreakersColEstimated
+  | CatCircuitBreakersColEstimatedBytes
+  | CatCircuitBreakersColTripped
+  | CatCircuitBreakersColOverhead
+  | CatCircuitBreakersColOther Text
+  deriving stock (Eq, Show)
+
+catCircuitBreakersColumnText :: CatCircuitBreakersColumn -> Text
+catCircuitBreakersColumnText CatCircuitBreakersColNodeId = "node_id"
+catCircuitBreakersColumnText CatCircuitBreakersColNodeName = "node_name"
+catCircuitBreakersColumnText CatCircuitBreakersColBreaker = "breaker"
+catCircuitBreakersColumnText CatCircuitBreakersColLimit = "limit"
+catCircuitBreakersColumnText CatCircuitBreakersColLimitBytes = "limit_bytes"
+catCircuitBreakersColumnText CatCircuitBreakersColEstimated = "estimated"
+catCircuitBreakersColumnText CatCircuitBreakersColEstimatedBytes = "estimated_bytes"
+catCircuitBreakersColumnText CatCircuitBreakersColTripped = "tripped"
+catCircuitBreakersColumnText CatCircuitBreakersColOverhead = "overhead"
+catCircuitBreakersColumnText (CatCircuitBreakersColOther t) = t
+
+data CatCircuitBreakersOptions = CatCircuitBreakersOptions
+  { ccboColumns :: Maybe (NonEmpty CatCircuitBreakersColumn),
+    ccboHelp :: Maybe Bool,
+    ccboSort :: Maybe (NonEmpty Text),
+    ccboLocal :: Maybe Bool,
+    ccboMasterTimeout :: Maybe (TimeUnits, Word32),
+    ccboVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatCircuitBreakersOptions :: CatCircuitBreakersOptions
+defaultCatCircuitBreakersOptions =
+  CatCircuitBreakersOptions
+    { ccboColumns = Nothing,
+      ccboHelp = Nothing,
+      ccboSort = Nothing,
+      ccboLocal = Nothing,
+      ccboMasterTimeout = Nothing,
+      ccboVerbose = Nothing
+    }
+
+ccboColumnsLens :: Lens' CatCircuitBreakersOptions (Maybe (NonEmpty CatCircuitBreakersColumn))
+ccboColumnsLens = lens ccboColumns (\x y -> x {ccboColumns = y})
+
+ccboHelpLens :: Lens' CatCircuitBreakersOptions (Maybe Bool)
+ccboHelpLens = lens ccboHelp (\x y -> x {ccboHelp = y})
+
+ccboSortLens :: Lens' CatCircuitBreakersOptions (Maybe (NonEmpty Text))
+ccboSortLens = lens ccboSort (\x y -> x {ccboSort = y})
+
+ccboLocalLens :: Lens' CatCircuitBreakersOptions (Maybe Bool)
+ccboLocalLens = lens ccboLocal (\x y -> x {ccboLocal = y})
+
+ccboMasterTimeoutLens :: Lens' CatCircuitBreakersOptions (Maybe (TimeUnits, Word32))
+ccboMasterTimeoutLens = lens ccboMasterTimeout (\x y -> x {ccboMasterTimeout = y})
+
+ccboVerboseLens :: Lens' CatCircuitBreakersOptions (Maybe Bool)
+ccboVerboseLens = lens ccboVerbose (\x y -> x {ccboVerbose = y})
+
+catCircuitBreakersOptionsParams :: CatCircuitBreakersOptions -> [(Text, Maybe Text)]
+catCircuitBreakersOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("h",) . Just . renderColumns <$> ccboColumns opts,
+        ("help",) . Just . boolQP <$> ccboHelp opts,
+        ("s",) . Just . renderSort <$> ccboSort opts,
+        ("local",) . Just . boolQP <$> ccboLocal opts,
+        ("master_timeout",) . Just . renderDuration <$> ccboMasterTimeout opts,
+        ("v",) . Just . boolQP <$> ccboVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderColumns = T.intercalate "," . map catCircuitBreakersColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatCircuitBreakersRow = CatCircuitBreakersRow
+  { ccbrNodeId :: Maybe Text,
+    ccbrNodeName :: Maybe Text,
+    ccbrBreaker :: Maybe Text,
+    ccbrLimit :: Maybe Text,
+    ccbrLimitBytes :: Maybe Int64,
+    ccbrEstimated :: Maybe Text,
+    ccbrEstimatedBytes :: Maybe Int64,
+    ccbrTripped :: Maybe Int64,
+    ccbrOverhead :: Maybe Text,
+    ccbrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ccbrNodeIdLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrNodeIdLens = lens ccbrNodeId (\x y -> x {ccbrNodeId = y})
+
+ccbrNodeNameLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrNodeNameLens = lens ccbrNodeName (\x y -> x {ccbrNodeName = y})
+
+ccbrBreakerLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrBreakerLens = lens ccbrBreaker (\x y -> x {ccbrBreaker = y})
+
+ccbrLimitLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrLimitLens = lens ccbrLimit (\x y -> x {ccbrLimit = y})
+
+ccbrLimitBytesLens :: Lens' CatCircuitBreakersRow (Maybe Int64)
+ccbrLimitBytesLens = lens ccbrLimitBytes (\x y -> x {ccbrLimitBytes = y})
+
+ccbrEstimatedLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrEstimatedLens = lens ccbrEstimated (\x y -> x {ccbrEstimated = y})
+
+ccbrEstimatedBytesLens :: Lens' CatCircuitBreakersRow (Maybe Int64)
+ccbrEstimatedBytesLens = lens ccbrEstimatedBytes (\x y -> x {ccbrEstimatedBytes = y})
+
+ccbrTrippedLens :: Lens' CatCircuitBreakersRow (Maybe Int64)
+ccbrTrippedLens = lens ccbrTripped (\x y -> x {ccbrTripped = y})
+
+ccbrOverheadLens :: Lens' CatCircuitBreakersRow (Maybe Text)
+ccbrOverheadLens = lens ccbrOverhead (\x y -> x {ccbrOverhead = y})
+
+ccbrOtherLens :: Lens' CatCircuitBreakersRow Value
+ccbrOtherLens = lens ccbrOther (\x y -> x {ccbrOther = y})
+
+instance FromJSON CatCircuitBreakersRow where
+  parseJSON = withObject "CatCircuitBreakersRow" $ \o ->
+    CatCircuitBreakersRow
+      <$> o .:? "node_id"
+      <*> o .:? "node_name"
+      <*> o .:? "breaker"
+      <*> o .:? "limit"
+      <*> (o .:? "limit_bytes" >>= traverse parseInt64)
+      <*> o .:? "estimated"
+      <*> (o .:? "estimated_bytes" >>= traverse parseInt64)
+      <*> (o .:? "tripped" >>= traverse parseInt64)
+      <*> o .:? "overhead"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/ml\/anomaly_detectors@
+-- =========================================================================
+--
+-- The @_cat\/ml\/anomaly_detectors@ endpoint lists the machine-learning
+-- anomaly-detection jobs. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-anomaly-detectors.html>.
+--
+-- Path: @GET /_cat/ml/anomaly_detectors[\/{job_id}]@. The full column
+-- surface is very large (60+ columns); the row below types the
+-- commonly-used subset and preserves anything else verbatim in
+-- 'cmjrOther'. Use the 'CatMlJobsColOther' escape hatch to request
+-- additional columns via the @h@ parameter.
+
+data CatMlJobsColumn
+  = CatMlJobsColId
+  | CatMlJobsColState
+  | CatMlJobsColAssignmentExplanation
+  | CatMlJobsColFailureReason
+  | CatMlJobsColOpenedTime
+  | CatMlJobsColDataProcessedRecords
+  | CatMlJobsColDataInputBytes
+  | CatMlJobsColModelBytes
+  | CatMlJobsColModelMemoryStatus
+  | CatMlJobsColModelMemoryLimit
+  | CatMlJobsColBucketsCount
+  | CatMlJobsColNodeId
+  | CatMlJobsColNodeName
+  | CatMlJobsColNodeEphemeralId
+  | CatMlJobsColNodeAddress
+  | CatMlJobsColOther Text
+  deriving stock (Eq, Show)
+
+catMlJobsColumnText :: CatMlJobsColumn -> Text
+catMlJobsColumnText CatMlJobsColId = "id"
+catMlJobsColumnText CatMlJobsColState = "state"
+catMlJobsColumnText CatMlJobsColAssignmentExplanation = "assignment_explanation"
+catMlJobsColumnText CatMlJobsColFailureReason = "failure_reason"
+catMlJobsColumnText CatMlJobsColOpenedTime = "opened_time"
+catMlJobsColumnText CatMlJobsColDataProcessedRecords = "data.processed_records"
+catMlJobsColumnText CatMlJobsColDataInputBytes = "data.input_bytes"
+catMlJobsColumnText CatMlJobsColModelBytes = "model.bytes"
+catMlJobsColumnText CatMlJobsColModelMemoryStatus = "model.memory_status"
+catMlJobsColumnText CatMlJobsColModelMemoryLimit = "model.memory_limit"
+catMlJobsColumnText CatMlJobsColBucketsCount = "buckets.count"
+catMlJobsColumnText CatMlJobsColNodeId = "node.id"
+catMlJobsColumnText CatMlJobsColNodeName = "node.name"
+catMlJobsColumnText CatMlJobsColNodeEphemeralId = "node.ephemeral_id"
+catMlJobsColumnText CatMlJobsColNodeAddress = "node.address"
+catMlJobsColumnText (CatMlJobsColOther t) = t
+
+-- | URI parameters accepted by @GET /_cat\/ml\/anomaly_detectors@. The
+-- ML cat endpoints do not accept @local@\/@master_timeout@.
+data CatMlJobsOptions = CatMlJobsOptions
+  { cmjoAllowNoMatch :: Maybe Bool,
+    cmjoColumns :: Maybe (NonEmpty CatMlJobsColumn),
+    cmjoHelp :: Maybe Bool,
+    cmjoSort :: Maybe (NonEmpty Text),
+    cmjoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatMlJobsOptions :: CatMlJobsOptions
+defaultCatMlJobsOptions =
+  CatMlJobsOptions
+    { cmjoAllowNoMatch = Nothing,
+      cmjoColumns = Nothing,
+      cmjoHelp = Nothing,
+      cmjoSort = Nothing,
+      cmjoVerbose = Nothing
+    }
+
+cmjoAllowNoMatchLens :: Lens' CatMlJobsOptions (Maybe Bool)
+cmjoAllowNoMatchLens = lens cmjoAllowNoMatch (\x y -> x {cmjoAllowNoMatch = y})
+
+cmjoColumnsLens :: Lens' CatMlJobsOptions (Maybe (NonEmpty CatMlJobsColumn))
+cmjoColumnsLens = lens cmjoColumns (\x y -> x {cmjoColumns = y})
+
+cmjoHelpLens :: Lens' CatMlJobsOptions (Maybe Bool)
+cmjoHelpLens = lens cmjoHelp (\x y -> x {cmjoHelp = y})
+
+cmjoSortLens :: Lens' CatMlJobsOptions (Maybe (NonEmpty Text))
+cmjoSortLens = lens cmjoSort (\x y -> x {cmjoSort = y})
+
+cmjoVerboseLens :: Lens' CatMlJobsOptions (Maybe Bool)
+cmjoVerboseLens = lens cmjoVerbose (\x y -> x {cmjoVerbose = y})
+
+catMlJobsOptionsParams :: CatMlJobsOptions -> [(Text, Maybe Text)]
+catMlJobsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("allow_no_match",) . Just . boolQP <$> cmjoAllowNoMatch opts,
+        ("h",) . Just . renderColumns <$> cmjoColumns opts,
+        ("help",) . Just . boolQP <$> cmjoHelp opts,
+        ("s",) . Just . renderSort <$> cmjoSort opts,
+        ("v",) . Just . boolQP <$> cmjoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderColumns = T.intercalate "," . map catMlJobsColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatMlJobsRow = CatMlJobsRow
+  { cmjrId :: Maybe Text,
+    cmjrState :: Maybe Text,
+    cmjrAssignmentExplanation :: Maybe Text,
+    cmjrFailureReason :: Maybe Text,
+    cmjrOpenedTime :: Maybe Text,
+    cmjrDataProcessedRecords :: Maybe Int64,
+    cmjrDataInputBytes :: Maybe Int64,
+    cmjrModelBytes :: Maybe Int64,
+    cmjrModelMemoryStatus :: Maybe Text,
+    cmjrModelMemoryLimit :: Maybe Text,
+    cmjrBucketsCount :: Maybe Int64,
+    cmjrNodeId :: Maybe Text,
+    cmjrNodeName :: Maybe Text,
+    cmjrNodeEphemeralId :: Maybe Text,
+    cmjrNodeAddress :: Maybe Text,
+    cmjrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cmjrIdLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrIdLens = lens cmjrId (\x y -> x {cmjrId = y})
+
+cmjrStateLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrStateLens = lens cmjrState (\x y -> x {cmjrState = y})
+
+cmjrAssignmentExplanationLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrAssignmentExplanationLens = lens cmjrAssignmentExplanation (\x y -> x {cmjrAssignmentExplanation = y})
+
+cmjrFailureReasonLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrFailureReasonLens = lens cmjrFailureReason (\x y -> x {cmjrFailureReason = y})
+
+cmjrOpenedTimeLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrOpenedTimeLens = lens cmjrOpenedTime (\x y -> x {cmjrOpenedTime = y})
+
+cmjrDataProcessedRecordsLens :: Lens' CatMlJobsRow (Maybe Int64)
+cmjrDataProcessedRecordsLens = lens cmjrDataProcessedRecords (\x y -> x {cmjrDataProcessedRecords = y})
+
+cmjrDataInputBytesLens :: Lens' CatMlJobsRow (Maybe Int64)
+cmjrDataInputBytesLens = lens cmjrDataInputBytes (\x y -> x {cmjrDataInputBytes = y})
+
+cmjrModelBytesLens :: Lens' CatMlJobsRow (Maybe Int64)
+cmjrModelBytesLens = lens cmjrModelBytes (\x y -> x {cmjrModelBytes = y})
+
+cmjrModelMemoryStatusLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrModelMemoryStatusLens = lens cmjrModelMemoryStatus (\x y -> x {cmjrModelMemoryStatus = y})
+
+cmjrModelMemoryLimitLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrModelMemoryLimitLens = lens cmjrModelMemoryLimit (\x y -> x {cmjrModelMemoryLimit = y})
+
+cmjrBucketsCountLens :: Lens' CatMlJobsRow (Maybe Int64)
+cmjrBucketsCountLens = lens cmjrBucketsCount (\x y -> x {cmjrBucketsCount = y})
+
+cmjrNodeIdLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrNodeIdLens = lens cmjrNodeId (\x y -> x {cmjrNodeId = y})
+
+cmjrNodeNameLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrNodeNameLens = lens cmjrNodeName (\x y -> x {cmjrNodeName = y})
+
+cmjrNodeEphemeralIdLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrNodeEphemeralIdLens = lens cmjrNodeEphemeralId (\x y -> x {cmjrNodeEphemeralId = y})
+
+cmjrNodeAddressLens :: Lens' CatMlJobsRow (Maybe Text)
+cmjrNodeAddressLens = lens cmjrNodeAddress (\x y -> x {cmjrNodeAddress = y})
+
+cmjrOtherLens :: Lens' CatMlJobsRow Value
+cmjrOtherLens = lens cmjrOther (\x y -> x {cmjrOther = y})
+
+instance FromJSON CatMlJobsRow where
+  parseJSON = withObject "CatMlJobsRow" $ \o ->
+    CatMlJobsRow
+      <$> o .:? "id"
+      <*> o .:? "state"
+      <*> o .:? "assignment_explanation"
+      <*> o .:? "failure_reason"
+      <*> o .:? "opened_time"
+      <*> (o .:? "data.processed_records" >>= traverse parseInt64)
+      <*> (o .:? "data.input_bytes" >>= traverse parseInt64)
+      <*> (o .:? "model.bytes" >>= traverse parseInt64)
+      <*> o .:? "model.memory_status"
+      <*> o .:? "model.memory_limit"
+      <*> (o .:? "buckets.count" >>= traverse parseInt64)
+      <*> o .:? "node.id"
+      <*> o .:? "node.name"
+      <*> o .:? "node.ephemeral_id"
+      <*> o .:? "node.address"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/ml\/data_frame\/analytics@
+-- =========================================================================
+--
+-- The @_cat\/ml\/data_frame\/analytics@ endpoint lists the machine-learning
+-- data frame analytics jobs. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-data-frame-analytics.html>.
+--
+-- Path: @GET /_cat/ml/data_frame/analytics[\/{id}]@. Note the slash in
+-- @data_frame\/analytics@ — distinct from the bead's shorthand label.
+
+data CatMlDataFrameAnalyticsColumn
+  = CatMlDataFrameAnalyticsColId
+  | CatMlDataFrameAnalyticsColType
+  | CatMlDataFrameAnalyticsColCreateTime
+  | CatMlDataFrameAnalyticsColVersion
+  | CatMlDataFrameAnalyticsColSourceIndex
+  | CatMlDataFrameAnalyticsColDestIndex
+  | CatMlDataFrameAnalyticsColDescription
+  | CatMlDataFrameAnalyticsColModelMemoryLimit
+  | CatMlDataFrameAnalyticsColState
+  | CatMlDataFrameAnalyticsColFailureReason
+  | CatMlDataFrameAnalyticsColProgress
+  | CatMlDataFrameAnalyticsColAssignmentExplanation
+  | CatMlDataFrameAnalyticsColNodeId
+  | CatMlDataFrameAnalyticsColNodeName
+  | CatMlDataFrameAnalyticsColNodeEphemeralId
+  | CatMlDataFrameAnalyticsColNodeAddress
+  | CatMlDataFrameAnalyticsColOther Text
+  deriving stock (Eq, Show)
+
+catMlDataFrameAnalyticsColumnText :: CatMlDataFrameAnalyticsColumn -> Text
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColId = "id"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColType = "type"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColCreateTime = "create_time"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColVersion = "version"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColSourceIndex = "source_index"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColDestIndex = "dest_index"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColDescription = "description"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColModelMemoryLimit = "model_memory_limit"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColState = "state"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColFailureReason = "failure_reason"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColProgress = "progress"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColAssignmentExplanation = "assignment_explanation"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColNodeId = "node.id"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColNodeName = "node.name"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColNodeEphemeralId = "node.ephemeral_id"
+catMlDataFrameAnalyticsColumnText CatMlDataFrameAnalyticsColNodeAddress = "node.address"
+catMlDataFrameAnalyticsColumnText (CatMlDataFrameAnalyticsColOther t) = t
+
+data CatMlDataFrameAnalyticsOptions = CatMlDataFrameAnalyticsOptions
+  { cmfaoAllowNoMatch :: Maybe Bool,
+    cmfaoColumns :: Maybe (NonEmpty CatMlDataFrameAnalyticsColumn),
+    cmfaoHelp :: Maybe Bool,
+    cmfaoSort :: Maybe (NonEmpty Text),
+    cmfaoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatMlDataFrameAnalyticsOptions :: CatMlDataFrameAnalyticsOptions
+defaultCatMlDataFrameAnalyticsOptions =
+  CatMlDataFrameAnalyticsOptions
+    { cmfaoAllowNoMatch = Nothing,
+      cmfaoColumns = Nothing,
+      cmfaoHelp = Nothing,
+      cmfaoSort = Nothing,
+      cmfaoVerbose = Nothing
+    }
+
+cmfaoAllowNoMatchLens :: Lens' CatMlDataFrameAnalyticsOptions (Maybe Bool)
+cmfaoAllowNoMatchLens = lens cmfaoAllowNoMatch (\x y -> x {cmfaoAllowNoMatch = y})
+
+cmfaoColumnsLens :: Lens' CatMlDataFrameAnalyticsOptions (Maybe (NonEmpty CatMlDataFrameAnalyticsColumn))
+cmfaoColumnsLens = lens cmfaoColumns (\x y -> x {cmfaoColumns = y})
+
+cmfaoHelpLens :: Lens' CatMlDataFrameAnalyticsOptions (Maybe Bool)
+cmfaoHelpLens = lens cmfaoHelp (\x y -> x {cmfaoHelp = y})
+
+cmfaoSortLens :: Lens' CatMlDataFrameAnalyticsOptions (Maybe (NonEmpty Text))
+cmfaoSortLens = lens cmfaoSort (\x y -> x {cmfaoSort = y})
+
+cmfaoVerboseLens :: Lens' CatMlDataFrameAnalyticsOptions (Maybe Bool)
+cmfaoVerboseLens = lens cmfaoVerbose (\x y -> x {cmfaoVerbose = y})
+
+catMlDataFrameAnalyticsOptionsParams :: CatMlDataFrameAnalyticsOptions -> [(Text, Maybe Text)]
+catMlDataFrameAnalyticsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("allow_no_match",) . Just . boolQP <$> cmfaoAllowNoMatch opts,
+        ("h",) . Just . renderColumns <$> cmfaoColumns opts,
+        ("help",) . Just . boolQP <$> cmfaoHelp opts,
+        ("s",) . Just . renderSort <$> cmfaoSort opts,
+        ("v",) . Just . boolQP <$> cmfaoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderColumns = T.intercalate "," . map catMlDataFrameAnalyticsColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatMlDataFrameAnalyticsRow = CatMlDataFrameAnalyticsRow
+  { cmfaId :: Maybe Text,
+    cmfaType :: Maybe Text,
+    cmfaCreateTime :: Maybe Text,
+    cmfaVersion :: Maybe Text,
+    cmfaSourceIndex :: Maybe Text,
+    cmfaDestIndex :: Maybe Text,
+    cmfaDescription :: Maybe Text,
+    cmfaModelMemoryLimit :: Maybe Text,
+    cmfaState :: Maybe Text,
+    cmfaFailureReason :: Maybe Text,
+    cmfaProgress :: Maybe Text,
+    cmfaAssignmentExplanation :: Maybe Text,
+    cmfaNodeId :: Maybe Text,
+    cmfaNodeName :: Maybe Text,
+    cmfaNodeEphemeralId :: Maybe Text,
+    cmfaNodeAddress :: Maybe Text,
+    cmfaOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cmfaIdLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaIdLens = lens cmfaId (\x y -> x {cmfaId = y})
+
+cmfaTypeLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaTypeLens = lens cmfaType (\x y -> x {cmfaType = y})
+
+cmfaCreateTimeLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaCreateTimeLens = lens cmfaCreateTime (\x y -> x {cmfaCreateTime = y})
+
+cmfaVersionLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaVersionLens = lens cmfaVersion (\x y -> x {cmfaVersion = y})
+
+cmfaSourceIndexLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaSourceIndexLens = lens cmfaSourceIndex (\x y -> x {cmfaSourceIndex = y})
+
+cmfaDestIndexLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaDestIndexLens = lens cmfaDestIndex (\x y -> x {cmfaDestIndex = y})
+
+cmfaDescriptionLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaDescriptionLens = lens cmfaDescription (\x y -> x {cmfaDescription = y})
+
+cmfaModelMemoryLimitLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaModelMemoryLimitLens = lens cmfaModelMemoryLimit (\x y -> x {cmfaModelMemoryLimit = y})
+
+cmfaStateLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaStateLens = lens cmfaState (\x y -> x {cmfaState = y})
+
+cmfaFailureReasonLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaFailureReasonLens = lens cmfaFailureReason (\x y -> x {cmfaFailureReason = y})
+
+cmfaProgressLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaProgressLens = lens cmfaProgress (\x y -> x {cmfaProgress = y})
+
+cmfaAssignmentExplanationLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaAssignmentExplanationLens = lens cmfaAssignmentExplanation (\x y -> x {cmfaAssignmentExplanation = y})
+
+cmfaNodeIdLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaNodeIdLens = lens cmfaNodeId (\x y -> x {cmfaNodeId = y})
+
+cmfaNodeNameLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaNodeNameLens = lens cmfaNodeName (\x y -> x {cmfaNodeName = y})
+
+cmfaNodeEphemeralIdLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaNodeEphemeralIdLens = lens cmfaNodeEphemeralId (\x y -> x {cmfaNodeEphemeralId = y})
+
+cmfaNodeAddressLens :: Lens' CatMlDataFrameAnalyticsRow (Maybe Text)
+cmfaNodeAddressLens = lens cmfaNodeAddress (\x y -> x {cmfaNodeAddress = y})
+
+cmfaOtherLens :: Lens' CatMlDataFrameAnalyticsRow Value
+cmfaOtherLens = lens cmfaOther (\x y -> x {cmfaOther = y})
+
+instance FromJSON CatMlDataFrameAnalyticsRow where
+  parseJSON = withObject "CatMlDataFrameAnalyticsRow" $ \o ->
+    CatMlDataFrameAnalyticsRow
+      <$> o .:? "id"
+      <*> o .:? "type"
+      <*> o .:? "create_time"
+      <*> o .:? "version"
+      <*> o .:? "source_index"
+      <*> o .:? "dest_index"
+      <*> o .:? "description"
+      <*> o .:? "model_memory_limit"
+      <*> o .:? "state"
+      <*> o .:? "failure_reason"
+      <*> o .:? "progress"
+      <*> o .:? "assignment_explanation"
+      <*> o .:? "node.id"
+      <*> o .:? "node.name"
+      <*> o .:? "node.ephemeral_id"
+      <*> o .:? "node.address"
+      <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/ml\/datafeeds@
+-- =========================================================================
+--
+-- The @_cat\/ml\/datafeeds@ endpoint lists the machine-learning datafeeds.
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-datafeeds.html>.
+--
+-- Path: @GET /_cat/ml/datafeeds[\/{datafeed_id}]@. Several columns carry
+-- dotted JSON keys (@buckets.count@, @search.count@, @search.time@,
+-- @search.bucket_avg@, @search.exp_avg_hour@).
+
+data CatMlDatafeedsColumn
+  = CatMlDatafeedsColId
+  | CatMlDatafeedsColState
+  | CatMlDatafeedsColAssignmentExplanation
+  | CatMlDatafeedsColBucketsCount
+  | CatMlDatafeedsColSearchCount
+  | CatMlDatafeedsColSearchTime
+  | CatMlDatafeedsColSearchBucketAvg
+  | CatMlDatafeedsColSearchExpAvgHour
+  | CatMlDatafeedsColNodeId
+  | CatMlDatafeedsColNodeName
+  | CatMlDatafeedsColNodeEphemeralId
+  | CatMlDatafeedsColNodeAddress
+  | CatMlDatafeedsColOther Text
+  deriving stock (Eq, Show)
+
+catMlDatafeedsColumnText :: CatMlDatafeedsColumn -> Text
+catMlDatafeedsColumnText CatMlDatafeedsColId = "id"
+catMlDatafeedsColumnText CatMlDatafeedsColState = "state"
+catMlDatafeedsColumnText CatMlDatafeedsColAssignmentExplanation = "assignment_explanation"
+catMlDatafeedsColumnText CatMlDatafeedsColBucketsCount = "buckets.count"
+catMlDatafeedsColumnText CatMlDatafeedsColSearchCount = "search.count"
+catMlDatafeedsColumnText CatMlDatafeedsColSearchTime = "search.time"
+catMlDatafeedsColumnText CatMlDatafeedsColSearchBucketAvg = "search.bucket_avg"
+catMlDatafeedsColumnText CatMlDatafeedsColSearchExpAvgHour = "search.exp_avg_hour"
+catMlDatafeedsColumnText CatMlDatafeedsColNodeId = "node.id"
+catMlDatafeedsColumnText CatMlDatafeedsColNodeName = "node.name"
+catMlDatafeedsColumnText CatMlDatafeedsColNodeEphemeralId = "node.ephemeral_id"
+catMlDatafeedsColumnText CatMlDatafeedsColNodeAddress = "node.address"
+catMlDatafeedsColumnText (CatMlDatafeedsColOther t) = t
+
+data CatMlDatafeedsOptions = CatMlDatafeedsOptions
+  { cmdfoAllowNoMatch :: Maybe Bool,
+    cmdfoColumns :: Maybe (NonEmpty CatMlDatafeedsColumn),
+    cmdfoHelp :: Maybe Bool,
+    cmdfoSort :: Maybe (NonEmpty Text),
+    cmdfoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatMlDatafeedsOptions :: CatMlDatafeedsOptions
+defaultCatMlDatafeedsOptions =
+  CatMlDatafeedsOptions
+    { cmdfoAllowNoMatch = Nothing,
+      cmdfoColumns = Nothing,
+      cmdfoHelp = Nothing,
+      cmdfoSort = Nothing,
+      cmdfoVerbose = Nothing
+    }
+
+cmdfoAllowNoMatchLens :: Lens' CatMlDatafeedsOptions (Maybe Bool)
+cmdfoAllowNoMatchLens = lens cmdfoAllowNoMatch (\x y -> x {cmdfoAllowNoMatch = y})
+
+cmdfoColumnsLens :: Lens' CatMlDatafeedsOptions (Maybe (NonEmpty CatMlDatafeedsColumn))
+cmdfoColumnsLens = lens cmdfoColumns (\x y -> x {cmdfoColumns = y})
+
+cmdfoHelpLens :: Lens' CatMlDatafeedsOptions (Maybe Bool)
+cmdfoHelpLens = lens cmdfoHelp (\x y -> x {cmdfoHelp = y})
+
+cmdfoSortLens :: Lens' CatMlDatafeedsOptions (Maybe (NonEmpty Text))
+cmdfoSortLens = lens cmdfoSort (\x y -> x {cmdfoSort = y})
+
+cmdfoVerboseLens :: Lens' CatMlDatafeedsOptions (Maybe Bool)
+cmdfoVerboseLens = lens cmdfoVerbose (\x y -> x {cmdfoVerbose = y})
+
+catMlDatafeedsOptionsParams :: CatMlDatafeedsOptions -> [(Text, Maybe Text)]
+catMlDatafeedsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("allow_no_match",) . Just . boolQP <$> cmdfoAllowNoMatch opts,
+        ("h",) . Just . renderColumns <$> cmdfoColumns opts,
+        ("help",) . Just . boolQP <$> cmdfoHelp opts,
+        ("s",) . Just . renderSort <$> cmdfoSort opts,
+        ("v",) . Just . boolQP <$> cmdfoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderColumns = T.intercalate "," . map catMlDatafeedsColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatMlDatafeedsRow = CatMlDatafeedsRow
+  { cmdfId :: Maybe Text,
+    cmdfState :: Maybe Text,
+    cmdfAssignmentExplanation :: Maybe Text,
+    cmdfBucketsCount :: Maybe Int64,
+    cmdfSearchCount :: Maybe Int64,
+    cmdfSearchTime :: Maybe Text,
+    cmdfSearchBucketAvg :: Maybe Text,
+    cmdfSearchExpAvgHour :: Maybe Text,
+    cmdfNodeId :: Maybe Text,
+    cmdfNodeName :: Maybe Text,
+    cmdfNodeEphemeralId :: Maybe Text,
+    cmdfNodeAddress :: Maybe Text,
+    cmdfOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+cmdfIdLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfIdLens = lens cmdfId (\x y -> x {cmdfId = y})
+
+cmdfStateLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfStateLens = lens cmdfState (\x y -> x {cmdfState = y})
+
+cmdfAssignmentExplanationLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfAssignmentExplanationLens = lens cmdfAssignmentExplanation (\x y -> x {cmdfAssignmentExplanation = y})
+
+cmdfBucketsCountLens :: Lens' CatMlDatafeedsRow (Maybe Int64)
+cmdfBucketsCountLens = lens cmdfBucketsCount (\x y -> x {cmdfBucketsCount = y})
+
+cmdfSearchCountLens :: Lens' CatMlDatafeedsRow (Maybe Int64)
+cmdfSearchCountLens = lens cmdfSearchCount (\x y -> x {cmdfSearchCount = y})
+
+cmdfSearchTimeLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfSearchTimeLens = lens cmdfSearchTime (\x y -> x {cmdfSearchTime = y})
+
+cmdfSearchBucketAvgLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfSearchBucketAvgLens = lens cmdfSearchBucketAvg (\x y -> x {cmdfSearchBucketAvg = y})
+
+cmdfSearchExpAvgHourLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfSearchExpAvgHourLens = lens cmdfSearchExpAvgHour (\x y -> x {cmdfSearchExpAvgHour = y})
+
+cmdfNodeIdLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfNodeIdLens = lens cmdfNodeId (\x y -> x {cmdfNodeId = y})
+
+cmdfNodeNameLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfNodeNameLens = lens cmdfNodeName (\x y -> x {cmdfNodeName = y})
+
+cmdfNodeEphemeralIdLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfNodeEphemeralIdLens = lens cmdfNodeEphemeralId (\x y -> x {cmdfNodeEphemeralId = y})
+
+cmdfNodeAddressLens :: Lens' CatMlDatafeedsRow (Maybe Text)
+cmdfNodeAddressLens = lens cmdfNodeAddress (\x y -> x {cmdfNodeAddress = y})
+
+cmdfOtherLens :: Lens' CatMlDatafeedsRow Value
+cmdfOtherLens = lens cmdfOther (\x y -> x {cmdfOther = y})
+
+instance FromJSON CatMlDatafeedsRow where
+  parseJSON = withObject "CatMlDatafeedsRow" $ \o ->
+    CatMlDatafeedsRow
+      <$> o .:? "id"
+      <*> o .:? "state"
+      <*> o .:? "assignment_explanation"
+      <*> (o .:? "buckets.count" >>= traverse parseInt64)
+      <*> (o .:? "search.count" >>= traverse parseInt64)
+      <*> o .:? "search.time"
+      <*> o .:? "search.bucket_avg"
+      <*> o .:? "search.exp_avg_hour"
+      <*> o .:? "node.id"
+      <*> o .:? "node.name"
+      <*> o .:? "node.ephemeral_id"
+      <*> o .:? "node.address"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
+
+-- =========================================================================
+-- @_cat\/ml\/trained_models@
+-- =========================================================================
+--
+-- The @_cat\/ml\/trained_models@ endpoint lists the trained machine-learning
+-- models. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-trained-models.html>.
+--
+-- Path: @GET /_cat/ml/trained_models[\/{model_id}]@. Supports pagination
+-- via @from@\/@size@. The @heap_size@ column is a humanised size; the
+-- @data_frame.id@ column carries the @"__none__"@ sentinel when the model
+-- was not produced by a data frame analytics job.
+
+data CatMlTrainedModelsColumn
+  = CatMlTrainedModelsColId
+  | CatMlTrainedModelsColCreatedBy
+  | CatMlTrainedModelsColHeapSize
+  | CatMlTrainedModelsColOperations
+  | CatMlTrainedModelsColLicense
+  | CatMlTrainedModelsColCreateTime
+  | CatMlTrainedModelsColVersion
+  | CatMlTrainedModelsColDescription
+  | CatMlTrainedModelsColIngestPipelines
+  | CatMlTrainedModelsColIngestCount
+  | CatMlTrainedModelsColIngestTime
+  | CatMlTrainedModelsColIngestCurrent
+  | CatMlTrainedModelsColIngestFailed
+  | CatMlTrainedModelsColDataFrameId
+  | CatMlTrainedModelsColDataFrameCreateTime
+  | CatMlTrainedModelsColDataFrameSourceIndex
+  | CatMlTrainedModelsColDataFrameAnalysis
+  | CatMlTrainedModelsColType
+  | CatMlTrainedModelsColOther Text
+  deriving stock (Eq, Show)
+
+catMlTrainedModelsColumnText :: CatMlTrainedModelsColumn -> Text
+catMlTrainedModelsColumnText CatMlTrainedModelsColId = "id"
+catMlTrainedModelsColumnText CatMlTrainedModelsColCreatedBy = "created_by"
+catMlTrainedModelsColumnText CatMlTrainedModelsColHeapSize = "heap_size"
+catMlTrainedModelsColumnText CatMlTrainedModelsColOperations = "operations"
+catMlTrainedModelsColumnText CatMlTrainedModelsColLicense = "license"
+catMlTrainedModelsColumnText CatMlTrainedModelsColCreateTime = "create_time"
+catMlTrainedModelsColumnText CatMlTrainedModelsColVersion = "version"
+catMlTrainedModelsColumnText CatMlTrainedModelsColDescription = "description"
+catMlTrainedModelsColumnText CatMlTrainedModelsColIngestPipelines = "ingest.pipelines"
+catMlTrainedModelsColumnText CatMlTrainedModelsColIngestCount = "ingest.count"
+catMlTrainedModelsColumnText CatMlTrainedModelsColIngestTime = "ingest.time"
+catMlTrainedModelsColumnText CatMlTrainedModelsColIngestCurrent = "ingest.current"
+catMlTrainedModelsColumnText CatMlTrainedModelsColIngestFailed = "ingest.failed"
+catMlTrainedModelsColumnText CatMlTrainedModelsColDataFrameId = "data_frame.id"
+catMlTrainedModelsColumnText CatMlTrainedModelsColDataFrameCreateTime = "data_frame.create_time"
+catMlTrainedModelsColumnText CatMlTrainedModelsColDataFrameSourceIndex = "data_frame.source_index"
+catMlTrainedModelsColumnText CatMlTrainedModelsColDataFrameAnalysis = "data_frame.analysis"
+catMlTrainedModelsColumnText CatMlTrainedModelsColType = "type"
+catMlTrainedModelsColumnText (CatMlTrainedModelsColOther t) = t
+
+data CatMlTrainedModelsOptions = CatMlTrainedModelsOptions
+  { cmtoAllowNoMatch :: Maybe Bool,
+    cmtoFrom :: Maybe Word32,
+    cmtoSize :: Maybe Word32,
+    cmtoColumns :: Maybe (NonEmpty CatMlTrainedModelsColumn),
+    cmtoHelp :: Maybe Bool,
+    cmtoSort :: Maybe (NonEmpty Text),
+    cmtoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatMlTrainedModelsOptions :: CatMlTrainedModelsOptions
+defaultCatMlTrainedModelsOptions =
+  CatMlTrainedModelsOptions
+    { cmtoAllowNoMatch = Nothing,
+      cmtoFrom = Nothing,
+      cmtoSize = Nothing,
+      cmtoColumns = Nothing,
+      cmtoHelp = Nothing,
+      cmtoSort = Nothing,
+      cmtoVerbose = Nothing
+    }
+
+cmtoAllowNoMatchLens :: Lens' CatMlTrainedModelsOptions (Maybe Bool)
+cmtoAllowNoMatchLens = lens cmtoAllowNoMatch (\x y -> x {cmtoAllowNoMatch = y})
+
+cmtoFromLens :: Lens' CatMlTrainedModelsOptions (Maybe Word32)
+cmtoFromLens = lens cmtoFrom (\x y -> x {cmtoFrom = y})
+
+cmtoSizeLens :: Lens' CatMlTrainedModelsOptions (Maybe Word32)
+cmtoSizeLens = lens cmtoSize (\x y -> x {cmtoSize = y})
+
+cmtoColumnsLens :: Lens' CatMlTrainedModelsOptions (Maybe (NonEmpty CatMlTrainedModelsColumn))
+cmtoColumnsLens = lens cmtoColumns (\x y -> x {cmtoColumns = y})
+
+cmtoHelpLens :: Lens' CatMlTrainedModelsOptions (Maybe Bool)
+cmtoHelpLens = lens cmtoHelp (\x y -> x {cmtoHelp = y})
+
+cmtoSortLens :: Lens' CatMlTrainedModelsOptions (Maybe (NonEmpty Text))
+cmtoSortLens = lens cmtoSort (\x y -> x {cmtoSort = y})
+
+cmtoVerboseLens :: Lens' CatMlTrainedModelsOptions (Maybe Bool)
+cmtoVerboseLens = lens cmtoVerbose (\x y -> x {cmtoVerbose = y})
+
+catMlTrainedModelsOptionsParams :: CatMlTrainedModelsOptions -> [(Text, Maybe Text)]
+catMlTrainedModelsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("allow_no_match",) . Just . boolQP <$> cmtoAllowNoMatch opts,
+        ("from",) . Just . showText <$> cmtoFrom opts,
+        ("size",) . Just . showText <$> cmtoSize opts,
+        ("h",) . Just . renderColumns <$> cmtoColumns opts,
+        ("help",) . Just . boolQP <$> cmtoHelp opts,
+        ("s",) . Just . renderSort <$> cmtoSort opts,
+        ("v",) . Just . boolQP <$> cmtoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderColumns = T.intercalate "," . map catMlTrainedModelsColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatMlTrainedModelsRow = CatMlTrainedModelsRow
+  { ctmrId :: Maybe Text,
+    ctmrCreatedBy :: Maybe Text,
+    ctmrHeapSize :: Maybe Text,
+    ctmrOperations :: Maybe Text,
+    ctmrLicense :: Maybe Text,
+    ctmrCreateTime :: Maybe Text,
+    ctmrVersion :: Maybe Text,
+    ctmrDescription :: Maybe Text,
+    ctmrIngestPipelines :: Maybe Text,
+    ctmrIngestCount :: Maybe Text,
+    ctmrIngestTime :: Maybe Text,
+    ctmrIngestCurrent :: Maybe Text,
+    ctmrIngestFailed :: Maybe Text,
+    ctmrDataFrameId :: Maybe Text,
+    ctmrDataFrameCreateTime :: Maybe Text,
+    ctmrDataFrameSourceIndex :: Maybe Text,
+    ctmrDataFrameAnalysis :: Maybe Text,
+    ctmrType :: Maybe Text,
+    ctmrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ctmrIdLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIdLens = lens ctmrId (\x y -> x {ctmrId = y})
+
+ctmrCreatedByLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrCreatedByLens = lens ctmrCreatedBy (\x y -> x {ctmrCreatedBy = y})
+
+ctmrHeapSizeLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrHeapSizeLens = lens ctmrHeapSize (\x y -> x {ctmrHeapSize = y})
+
+ctmrOperationsLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrOperationsLens = lens ctmrOperations (\x y -> x {ctmrOperations = y})
+
+ctmrLicenseLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrLicenseLens = lens ctmrLicense (\x y -> x {ctmrLicense = y})
+
+ctmrCreateTimeLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrCreateTimeLens = lens ctmrCreateTime (\x y -> x {ctmrCreateTime = y})
+
+ctmrVersionLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrVersionLens = lens ctmrVersion (\x y -> x {ctmrVersion = y})
+
+ctmrDescriptionLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrDescriptionLens = lens ctmrDescription (\x y -> x {ctmrDescription = y})
+
+ctmrIngestPipelinesLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIngestPipelinesLens = lens ctmrIngestPipelines (\x y -> x {ctmrIngestPipelines = y})
+
+ctmrIngestCountLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIngestCountLens = lens ctmrIngestCount (\x y -> x {ctmrIngestCount = y})
+
+ctmrIngestTimeLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIngestTimeLens = lens ctmrIngestTime (\x y -> x {ctmrIngestTime = y})
+
+ctmrIngestCurrentLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIngestCurrentLens = lens ctmrIngestCurrent (\x y -> x {ctmrIngestCurrent = y})
+
+ctmrIngestFailedLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrIngestFailedLens = lens ctmrIngestFailed (\x y -> x {ctmrIngestFailed = y})
+
+ctmrDataFrameIdLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrDataFrameIdLens = lens ctmrDataFrameId (\x y -> x {ctmrDataFrameId = y})
+
+ctmrDataFrameCreateTimeLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrDataFrameCreateTimeLens = lens ctmrDataFrameCreateTime (\x y -> x {ctmrDataFrameCreateTime = y})
+
+ctmrDataFrameSourceIndexLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrDataFrameSourceIndexLens = lens ctmrDataFrameSourceIndex (\x y -> x {ctmrDataFrameSourceIndex = y})
+
+ctmrDataFrameAnalysisLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrDataFrameAnalysisLens = lens ctmrDataFrameAnalysis (\x y -> x {ctmrDataFrameAnalysis = y})
+
+ctmrTypeLens :: Lens' CatMlTrainedModelsRow (Maybe Text)
+ctmrTypeLens = lens ctmrType (\x y -> x {ctmrType = y})
+
+ctmrOtherLens :: Lens' CatMlTrainedModelsRow Value
+ctmrOtherLens = lens ctmrOther (\x y -> x {ctmrOther = y})
+
+instance FromJSON CatMlTrainedModelsRow where
+  parseJSON = withObject "CatMlTrainedModelsRow" $ \o ->
+    CatMlTrainedModelsRow
+      <$> o .:? "id"
+      <*> o .:? "created_by"
+      <*> o .:? "heap_size"
+      <*> o .:? "operations"
+      <*> o .:? "license"
+      <*> o .:? "create_time"
+      <*> o .:? "version"
+      <*> o .:? "description"
+      <*> o .:? "ingest.pipelines"
+      <*> o .:? "ingest.count"
+      <*> o .:? "ingest.time"
+      <*> o .:? "ingest.current"
+      <*> o .:? "ingest.failed"
+      <*> o .:? "data_frame.id"
+      <*> o .:? "data_frame.create_time"
+      <*> o .:? "data_frame.source_index"
+      <*> o .:? "data_frame.analysis"
+      <*> o .:? "type"
+      <*> pure (Object o)
+
+-- =========================================================================
+-- @_cat\/transforms@
+-- =========================================================================
+--
+-- The @_cat\/transforms@ endpoint lists the transforms. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/current/cat-transforms.html>.
+--
+-- Path: @GET /_cat/transforms[\/{transform_id}]@. Supports pagination
+-- via @from@\/@size@. Several columns are emitted as native JSON @null@
+-- when not yet populated (@checkpoint_progress@, @last_search_time@,
+-- @changes_last_detection_time@); the parser maps those to 'Nothing'.
+
+data CatTransformsColumn
+  = CatTransformsColId
+  | CatTransformsColState
+  | CatTransformsColCheckpoint
+  | CatTransformsColDocumentsProcessed
+  | CatTransformsColCheckpointProgress
+  | CatTransformsColLastSearchTime
+  | CatTransformsColChangesLastDetectionTime
+  | CatTransformsColCreateTime
+  | CatTransformsColVersion
+  | CatTransformsColSourceIndex
+  | CatTransformsColDestIndex
+  | CatTransformsColPipeline
+  | CatTransformsColDescription
+  | CatTransformsColTransformType
+  | CatTransformsColFrequency
+  | CatTransformsColMaxPageSearchSize
+  | CatTransformsColDocsPerSecond
+  | CatTransformsColReason
+  | CatTransformsColSearchTotal
+  | CatTransformsColSearchFailure
+  | CatTransformsColSearchTime
+  | CatTransformsColIndexTotal
+  | CatTransformsColIndexFailure
+  | CatTransformsColIndexTime
+  | CatTransformsColDocumentsIndexed
+  | CatTransformsColDeleteTime
+  | CatTransformsColDocumentsDeleted
+  | CatTransformsColTriggerCount
+  | CatTransformsColPagesProcessed
+  | CatTransformsColProcessingTime
+  | CatTransformsColCheckpointDurationTimeExpAvg
+  | CatTransformsColIndexedDocumentsExpAvg
+  | CatTransformsColProcessedDocumentsExpAvg
+  | CatTransformsColOther Text
+  deriving stock (Eq, Show)
+
+catTransformsColumnText :: CatTransformsColumn -> Text
+catTransformsColumnText CatTransformsColId = "id"
+catTransformsColumnText CatTransformsColState = "state"
+catTransformsColumnText CatTransformsColCheckpoint = "checkpoint"
+catTransformsColumnText CatTransformsColDocumentsProcessed = "documents_processed"
+catTransformsColumnText CatTransformsColCheckpointProgress = "checkpoint_progress"
+catTransformsColumnText CatTransformsColLastSearchTime = "last_search_time"
+catTransformsColumnText CatTransformsColChangesLastDetectionTime = "changes_last_detection_time"
+catTransformsColumnText CatTransformsColCreateTime = "create_time"
+catTransformsColumnText CatTransformsColVersion = "version"
+catTransformsColumnText CatTransformsColSourceIndex = "source_index"
+catTransformsColumnText CatTransformsColDestIndex = "dest_index"
+catTransformsColumnText CatTransformsColPipeline = "pipeline"
+catTransformsColumnText CatTransformsColDescription = "description"
+catTransformsColumnText CatTransformsColTransformType = "transform_type"
+catTransformsColumnText CatTransformsColFrequency = "frequency"
+catTransformsColumnText CatTransformsColMaxPageSearchSize = "max_page_search_size"
+catTransformsColumnText CatTransformsColDocsPerSecond = "docs_per_second"
+catTransformsColumnText CatTransformsColReason = "reason"
+catTransformsColumnText CatTransformsColSearchTotal = "search_total"
+catTransformsColumnText CatTransformsColSearchFailure = "search_failure"
+catTransformsColumnText CatTransformsColSearchTime = "search_time"
+catTransformsColumnText CatTransformsColIndexTotal = "index_total"
+catTransformsColumnText CatTransformsColIndexFailure = "index_failure"
+catTransformsColumnText CatTransformsColIndexTime = "index_time"
+catTransformsColumnText CatTransformsColDocumentsIndexed = "documents_indexed"
+catTransformsColumnText CatTransformsColDeleteTime = "delete_time"
+catTransformsColumnText CatTransformsColDocumentsDeleted = "documents_deleted"
+catTransformsColumnText CatTransformsColTriggerCount = "trigger_count"
+catTransformsColumnText CatTransformsColPagesProcessed = "pages_processed"
+catTransformsColumnText CatTransformsColProcessingTime = "processing_time"
+catTransformsColumnText CatTransformsColCheckpointDurationTimeExpAvg = "checkpoint_duration_time_exp_avg"
+catTransformsColumnText CatTransformsColIndexedDocumentsExpAvg = "indexed_documents_exp_avg"
+catTransformsColumnText CatTransformsColProcessedDocumentsExpAvg = "processed_documents_exp_avg"
+catTransformsColumnText (CatTransformsColOther t) = t
+
+data CatTransformsOptions = CatTransformsOptions
+  { ctxoAllowNoMatch :: Maybe Bool,
+    ctxoFrom :: Maybe Word32,
+    ctxoSize :: Maybe Word32,
+    ctxoColumns :: Maybe (NonEmpty CatTransformsColumn),
+    ctxoHelp :: Maybe Bool,
+    ctxoSort :: Maybe (NonEmpty Text),
+    ctxoVerbose :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+defaultCatTransformsOptions :: CatTransformsOptions
+defaultCatTransformsOptions =
+  CatTransformsOptions
+    { ctxoAllowNoMatch = Nothing,
+      ctxoFrom = Nothing,
+      ctxoSize = Nothing,
+      ctxoColumns = Nothing,
+      ctxoHelp = Nothing,
+      ctxoSort = Nothing,
+      ctxoVerbose = Nothing
+    }
+
+ctxoAllowNoMatchLens :: Lens' CatTransformsOptions (Maybe Bool)
+ctxoAllowNoMatchLens = lens ctxoAllowNoMatch (\x y -> x {ctxoAllowNoMatch = y})
+
+ctxoFromLens :: Lens' CatTransformsOptions (Maybe Word32)
+ctxoFromLens = lens ctxoFrom (\x y -> x {ctxoFrom = y})
+
+ctxoSizeLens :: Lens' CatTransformsOptions (Maybe Word32)
+ctxoSizeLens = lens ctxoSize (\x y -> x {ctxoSize = y})
+
+ctxoColumnsLens :: Lens' CatTransformsOptions (Maybe (NonEmpty CatTransformsColumn))
+ctxoColumnsLens = lens ctxoColumns (\x y -> x {ctxoColumns = y})
+
+ctxoHelpLens :: Lens' CatTransformsOptions (Maybe Bool)
+ctxoHelpLens = lens ctxoHelp (\x y -> x {ctxoHelp = y})
+
+ctxoSortLens :: Lens' CatTransformsOptions (Maybe (NonEmpty Text))
+ctxoSortLens = lens ctxoSort (\x y -> x {ctxoSort = y})
+
+ctxoVerboseLens :: Lens' CatTransformsOptions (Maybe Bool)
+ctxoVerboseLens = lens ctxoVerbose (\x y -> x {ctxoVerbose = y})
+
+catTransformsOptionsParams :: CatTransformsOptions -> [(Text, Maybe Text)]
+catTransformsOptionsParams opts =
+  ("format", Just "json")
+    : catMaybes
+      [ ("allow_no_match",) . Just . boolQP <$> ctxoAllowNoMatch opts,
+        ("from",) . Just . showText <$> ctxoFrom opts,
+        ("size",) . Just . showText <$> ctxoSize opts,
+        ("h",) . Just . renderColumns <$> ctxoColumns opts,
+        ("help",) . Just . boolQP <$> ctxoHelp opts,
+        ("s",) . Just . renderSort <$> ctxoSort opts,
+        ("v",) . Just . boolQP <$> ctxoVerbose opts
+      ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+    renderColumns = T.intercalate "," . map catTransformsColumnText . toList
+    renderSort = T.intercalate "," . toList
+
+data CatTransformsRow = CatTransformsRow
+  { ctxrId :: Maybe Text,
+    ctxrState :: Maybe Text,
+    ctxrCheckpoint :: Maybe Text,
+    ctxrDocumentsProcessed :: Maybe Int64,
+    ctxrCheckpointProgress :: Maybe Text,
+    ctxrLastSearchTime :: Maybe Text,
+    ctxrChangesLastDetectionTime :: Maybe Text,
+    ctxrCreateTime :: Maybe Text,
+    ctxrVersion :: Maybe Text,
+    ctxrSourceIndex :: Maybe Text,
+    ctxrDestIndex :: Maybe Text,
+    ctxrPipeline :: Maybe Text,
+    ctxrDescription :: Maybe Text,
+    ctxrTransformType :: Maybe Text,
+    ctxrFrequency :: Maybe Text,
+    ctxrMaxPageSearchSize :: Maybe Text,
+    ctxrDocsPerSecond :: Maybe Text,
+    ctxrReason :: Maybe Text,
+    ctxrSearchTotal :: Maybe Int64,
+    ctxrSearchFailure :: Maybe Int64,
+    ctxrSearchTime :: Maybe Text,
+    ctxrIndexTotal :: Maybe Int64,
+    ctxrIndexFailure :: Maybe Int64,
+    ctxrIndexTime :: Maybe Text,
+    ctxrDocumentsIndexed :: Maybe Int64,
+    ctxrDeleteTime :: Maybe Text,
+    ctxrDocumentsDeleted :: Maybe Int64,
+    ctxrTriggerCount :: Maybe Int64,
+    ctxrPagesProcessed :: Maybe Int64,
+    ctxrProcessingTime :: Maybe Text,
+    ctxrCheckpointDurationTimeExpAvg :: Maybe Text,
+    ctxrIndexedDocumentsExpAvg :: Maybe Text,
+    ctxrDocumentsProcessedExpAvg :: Maybe Text,
+    ctxrOther :: Value
+  }
+  deriving stock (Eq, Show)
+
+ctxrIdLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrIdLens = lens ctxrId (\x y -> x {ctxrId = y})
+
+ctxrStateLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrStateLens = lens ctxrState (\x y -> x {ctxrState = y})
+
+ctxrCheckpointLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrCheckpointLens = lens ctxrCheckpoint (\x y -> x {ctxrCheckpoint = y})
+
+ctxrDocumentsProcessedLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrDocumentsProcessedLens = lens ctxrDocumentsProcessed (\x y -> x {ctxrDocumentsProcessed = y})
+
+ctxrCheckpointProgressLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrCheckpointProgressLens = lens ctxrCheckpointProgress (\x y -> x {ctxrCheckpointProgress = y})
+
+ctxrLastSearchTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrLastSearchTimeLens = lens ctxrLastSearchTime (\x y -> x {ctxrLastSearchTime = y})
+
+ctxrChangesLastDetectionTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrChangesLastDetectionTimeLens = lens ctxrChangesLastDetectionTime (\x y -> x {ctxrChangesLastDetectionTime = y})
+
+ctxrCreateTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrCreateTimeLens = lens ctxrCreateTime (\x y -> x {ctxrCreateTime = y})
+
+ctxrVersionLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrVersionLens = lens ctxrVersion (\x y -> x {ctxrVersion = y})
+
+ctxrSourceIndexLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrSourceIndexLens = lens ctxrSourceIndex (\x y -> x {ctxrSourceIndex = y})
+
+ctxrDestIndexLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrDestIndexLens = lens ctxrDestIndex (\x y -> x {ctxrDestIndex = y})
+
+ctxrPipelineLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrPipelineLens = lens ctxrPipeline (\x y -> x {ctxrPipeline = y})
+
+ctxrDescriptionLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrDescriptionLens = lens ctxrDescription (\x y -> x {ctxrDescription = y})
+
+ctxrTransformTypeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrTransformTypeLens = lens ctxrTransformType (\x y -> x {ctxrTransformType = y})
+
+ctxrFrequencyLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrFrequencyLens = lens ctxrFrequency (\x y -> x {ctxrFrequency = y})
+
+ctxrMaxPageSearchSizeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrMaxPageSearchSizeLens = lens ctxrMaxPageSearchSize (\x y -> x {ctxrMaxPageSearchSize = y})
+
+ctxrDocsPerSecondLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrDocsPerSecondLens = lens ctxrDocsPerSecond (\x y -> x {ctxrDocsPerSecond = y})
+
+ctxrReasonLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrReasonLens = lens ctxrReason (\x y -> x {ctxrReason = y})
+
+ctxrSearchTotalLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrSearchTotalLens = lens ctxrSearchTotal (\x y -> x {ctxrSearchTotal = y})
+
+ctxrSearchFailureLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrSearchFailureLens = lens ctxrSearchFailure (\x y -> x {ctxrSearchFailure = y})
+
+ctxrSearchTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrSearchTimeLens = lens ctxrSearchTime (\x y -> x {ctxrSearchTime = y})
+
+ctxrIndexTotalLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrIndexTotalLens = lens ctxrIndexTotal (\x y -> x {ctxrIndexTotal = y})
+
+ctxrIndexFailureLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrIndexFailureLens = lens ctxrIndexFailure (\x y -> x {ctxrIndexFailure = y})
+
+ctxrIndexTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrIndexTimeLens = lens ctxrIndexTime (\x y -> x {ctxrIndexTime = y})
+
+ctxrDocumentsIndexedLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrDocumentsIndexedLens = lens ctxrDocumentsIndexed (\x y -> x {ctxrDocumentsIndexed = y})
+
+ctxrDeleteTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrDeleteTimeLens = lens ctxrDeleteTime (\x y -> x {ctxrDeleteTime = y})
+
+ctxrDocumentsDeletedLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrDocumentsDeletedLens = lens ctxrDocumentsDeleted (\x y -> x {ctxrDocumentsDeleted = y})
+
+ctxrTriggerCountLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrTriggerCountLens = lens ctxrTriggerCount (\x y -> x {ctxrTriggerCount = y})
+
+ctxrPagesProcessedLens :: Lens' CatTransformsRow (Maybe Int64)
+ctxrPagesProcessedLens = lens ctxrPagesProcessed (\x y -> x {ctxrPagesProcessed = y})
+
+ctxrProcessingTimeLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrProcessingTimeLens = lens ctxrProcessingTime (\x y -> x {ctxrProcessingTime = y})
+
+ctxrCheckpointDurationTimeExpAvgLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrCheckpointDurationTimeExpAvgLens = lens ctxrCheckpointDurationTimeExpAvg (\x y -> x {ctxrCheckpointDurationTimeExpAvg = y})
+
+ctxrIndexedDocumentsExpAvgLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrIndexedDocumentsExpAvgLens = lens ctxrIndexedDocumentsExpAvg (\x y -> x {ctxrIndexedDocumentsExpAvg = y})
+
+ctxrDocumentsProcessedExpAvgLens :: Lens' CatTransformsRow (Maybe Text)
+ctxrDocumentsProcessedExpAvgLens = lens ctxrDocumentsProcessedExpAvg (\x y -> x {ctxrDocumentsProcessedExpAvg = y})
+
+ctxrOtherLens :: Lens' CatTransformsRow Value
+ctxrOtherLens = lens ctxrOther (\x y -> x {ctxrOther = y})
+
+instance FromJSON CatTransformsRow where
+  parseJSON = withObject "CatTransformsRow" $ \o ->
+    CatTransformsRow
+      <$> o .:? "id"
+      <*> o .:? "state"
+      <*> o .:? "checkpoint"
+      <*> (o .:? "documents_processed" >>= traverse parseInt64)
+      <*> o .:? "checkpoint_progress"
+      <*> o .:? "last_search_time"
+      <*> o .:? "changes_last_detection_time"
+      <*> o .:? "create_time"
+      <*> o .:? "version"
+      <*> o .:? "source_index"
+      <*> o .:? "dest_index"
+      <*> o .:? "pipeline"
+      <*> o .:? "description"
+      <*> o .:? "transform_type"
+      <*> o .:? "frequency"
+      <*> o .:? "max_page_search_size"
+      <*> o .:? "docs_per_second"
+      <*> o .:? "reason"
+      <*> (o .:? "search_total" >>= traverse parseInt64)
+      <*> (o .:? "search_failure" >>= traverse parseInt64)
+      <*> o .:? "search_time"
+      <*> (o .:? "index_total" >>= traverse parseInt64)
+      <*> (o .:? "index_failure" >>= traverse parseInt64)
+      <*> o .:? "index_time"
+      <*> (o .:? "documents_indexed" >>= traverse parseInt64)
+      <*> o .:? "delete_time"
+      <*> (o .:? "documents_deleted" >>= traverse parseInt64)
+      <*> (o .:? "trigger_count" >>= traverse parseInt64)
+      <*> (o .:? "pages_processed" >>= traverse parseInt64)
+      <*> o .:? "processing_time"
+      <*> o .:? "checkpoint_duration_time_exp_avg"
+      <*> o .:? "indexed_documents_exp_avg"
+      <*> o .:? "processed_documents_exp_avg"
+      <*> pure (Object o)
+    where
+      parseInt64 = parseAsString "Int64" parseReadText
