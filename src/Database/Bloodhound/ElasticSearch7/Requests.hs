@@ -30,10 +30,19 @@ module Database.Bloodhound.ElasticSearch7.Requests
     syncedFlushIndexWith,
     freezeIndex,
     unfreezeIndex,
+    findStructure,
+    findStructureWith,
+    xpackUsage,
+    xpackUsageWith,
+    nodeLifecycle,
+    nodeLifecycleWith,
+    graphExplore,
+    graphExploreWith,
   )
 where
 
 import Data.Aeson
+import Data.ByteString.Lazy qualified as L
 import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
@@ -592,3 +601,126 @@ freezeIndex indexName =
 unfreezeIndex :: IndexName -> BHRequest StatusDependant ShardsResult
 unfreezeIndex indexName =
   post [unIndexName indexName, "_unfreeze"] emptyBody
+
+-- $xpack
+--
+-- /X-Pack niche endpoints/ surfaced in the L3 audit: text-structure
+-- finder, xpack usage stats, node lifecycle and graph explore. These
+-- are ES-only features under the @Xpack@ type subtree; calls against
+-- an OpenSearch cluster (or, for graph\/lifecycle, against a
+-- basic-license ES cluster) will fail at runtime.
+
+-- | 'findStructure' inspects a sample of plain-text or NDJSON data and
+-- returns the structure the server inferred (format, charset,
+-- delimiter, suggested ES mappings, etc.). Maps to
+-- @POST /_text_structure/find_structure@.
+--
+-- The /request body/ is the raw sample (a lazy 'L.ByteString'), not
+-- JSON — it is forwarded verbatim, so callers should hand the function
+-- an NDJSON or plain-text stream directly. The /response/ is JSON and
+-- is decoded into 'FindStructureResponse'.
+--
+-- Equivalent to @'findStructureWith' 'defaultFindStructureOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/find-structure.html>.
+findStructure ::
+  L.ByteString ->
+  BHRequest StatusDependant FindStructureResponse
+findStructure = findStructureWith defaultFindStructureOptions
+
+-- | 'findStructureWith' is the fully-parameterised form of
+-- 'findStructure'. Every URI parameter accepted by
+-- @POST /_text_structure/find_structure@ is exposed via
+-- 'FindStructureOptions'.
+findStructureWith ::
+  FindStructureOptions ->
+  L.ByteString ->
+  BHRequest StatusDependant FindStructureResponse
+findStructureWith opts sample =
+  post @StatusDependant endpoint sample
+  where
+    endpoint =
+      ["_text_structure", "find_structure"]
+        `withQueries` findStructureOptionsParams opts
+
+-- | 'xpackUsage' reports per-feature availability and adoption stats
+-- for the cluster's X-Pack surface. Maps to @GET /_xpack/usage@.
+--
+-- Equivalent to @'xpackUsageWith' 'defaultXpackUsageOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/info-api.html>.
+xpackUsage ::
+  BHRequest StatusDependant XpackUsageResponse
+xpackUsage = xpackUsageWith defaultXpackUsageOptions
+
+-- | 'xpackUsageWith' is the fully-parameterised form of 'xpackUsage'.
+xpackUsageWith ::
+  XpackUsageOptions ->
+  BHRequest StatusDependant XpackUsageResponse
+xpackUsageWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      ["_xpack", "usage"]
+        `withQueries` xpackUsageOptionsParams opts
+
+-- | 'nodeLifecycle' returns per-node data-tier lifecycle state. Maps
+-- to @GET /_nodes/lifecycle@.
+--
+-- /Important:/ on a basic-license cluster the endpoint returns 200
+-- with an empty @nodes@ map; see
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.NodeLifecycle"
+-- for the implications.
+--
+-- Equivalent to @'nodeLifecycleWith' 'defaultNodeLifecycleOptions'@.
+nodeLifecycle ::
+  BHRequest StatusDependant NodeLifecycleResponse
+nodeLifecycle = nodeLifecycleWith defaultNodeLifecycleOptions
+
+-- | 'nodeLifecycleWith' is the fully-parameterised form of
+-- 'nodeLifecycle'.
+nodeLifecycleWith ::
+  NodeLifecycleOptions ->
+  BHRequest StatusDependant NodeLifecycleResponse
+nodeLifecycleWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      ["_nodes", "lifecycle"]
+        `withQueries` nodeLifecycleOptionsParams opts
+
+-- | 'graphExplore' surfaces significant term co-occurrences in a
+-- result set as a graph of vertices and connections. Maps to
+-- @POST /{index}/_graph/explore@.
+--
+-- /Important:/ the Graph API is a paid X-Pack feature. On a
+-- basic-license cluster the endpoint returns @403@ (@current license
+-- is non-compliant for [graph]@); see
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.GraphExplore"
+-- for the implications.
+--
+-- Equivalent to @'graphExploreWith' 'defaultGraphExploreOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/graph-explore-api.html>.
+graphExplore ::
+  IndexName ->
+  GraphExploreRequest ->
+  BHRequest StatusDependant GraphExploreResponse
+graphExplore = graphExploreWith defaultGraphExploreOptions
+
+-- | 'graphExploreWith' is the fully-parameterised form of
+-- 'graphExplore'.
+graphExploreWith ::
+  GraphExploreOptions ->
+  IndexName ->
+  GraphExploreRequest ->
+  BHRequest StatusDependant GraphExploreResponse
+graphExploreWith opts indexName req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      [unIndexName indexName, "_graph", "explore"]
+        `withQueries` graphExploreOptionsParams opts

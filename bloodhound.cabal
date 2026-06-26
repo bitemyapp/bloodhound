@@ -135,6 +135,10 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.SyncedFlush
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.FindStructure
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.GraphExplore
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.NodeLifecycle
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.XpackUsage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
@@ -288,7 +292,9 @@ test-suite bloodhound-tests
       Test.FieldCapsSpec
       Test.FieldUsageStatsSpec
       Test.FeaturesSpec
+      Test.FindStructureSpec
       Test.FreezeIndexSpec
+      Test.GraphExploreSpec
       Test.HighlightsSpec
       Test.HealthReportSpec
       Test.HybridQuerySpec
@@ -332,6 +338,7 @@ test-suite bloodhound-tests
       Test.NeuralStatsSpec
       Test.NeuralWarmupSpec
       Test.NeuralClearCacheSpec
+      Test.NodeLifecycleSpec
       Test.NodesSpec
       Test.OSAsyncSearchSpec
       Test.ParseEsResponseSpec
@@ -397,6 +404,7 @@ test-suite bloodhound-tests
       Test.ValidateSpec
       Test.VectorTileSpec
       Test.VotingConfigExclusionsSpec
+      Test.XpackUsageSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
       TestsUtils.Generators
