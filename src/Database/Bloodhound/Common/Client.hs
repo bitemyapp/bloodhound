@@ -709,6 +709,24 @@ module Database.Bloodhound.Common.Client
     AuthenticateResponse (..),
     SecurityRealm (..),
 
+    -- ** Security — service accounts (/_security/service/*)
+    getServiceAccounts,
+    getServiceAccountsInNamespace,
+    getServiceAccount,
+    createServiceToken,
+    getServiceCredentials,
+    deleteServiceToken,
+    ServiceAccountNamespace (..),
+    ServiceAccountService (..),
+    ServiceTokenName (..),
+    ServiceAccount (..),
+    defaultServiceAccount,
+    ServiceAccountsListResponse (..),
+    ServiceTokenSecret (..),
+    CreateServiceTokenResponse (..),
+    GetServiceCredentialsResponse (..),
+    ServiceTokenDeletedResponse (..),
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -4432,6 +4450,69 @@ queryApiKeyWith req opts =
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
 authenticate :: (MonadBH m) => m AuthenticateResponse
 authenticate = performBHRequest Requests.authenticate
+
+------------------------------------------------------------------------------
+-- Security — service accounts (/_security/service/*)
+
+-- | 'getServiceAccounts' lists every service account. Maps to
+-- @GET /_security/service@.
+getServiceAccounts :: (MonadBH m) => m ServiceAccountsListResponse
+getServiceAccounts = performBHRequest Requests.getServiceAccounts
+
+-- | 'getServiceAccountsInNamespace' lists the service accounts in a
+-- namespace. Maps to @GET /_security/service/{namespace}@.
+getServiceAccountsInNamespace ::
+  (MonadBH m) =>
+  ServiceAccountNamespace ->
+  m ServiceAccountsListResponse
+getServiceAccountsInNamespace =
+  performBHRequest . Requests.getServiceAccountsInNamespace
+
+-- | 'getServiceAccount' retrieves a single service account. Maps to
+-- @GET /_security/service/{namespace}/{service}@.
+getServiceAccount ::
+  (MonadBH m) =>
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  m ServiceAccountsListResponse
+getServiceAccount namespace service =
+  performBHRequest $ Requests.getServiceAccount namespace service
+
+-- | 'createServiceToken' creates a service account token. The secret
+-- token @value@ is returned exactly once. Maps to
+-- @POST /_security/service/{namespace}/{service}/credential/token[/{token_name}]@.
+createServiceToken ::
+  (MonadBH m) =>
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  Maybe ServiceTokenName ->
+  m CreateServiceTokenResponse
+createServiceToken namespace service maybeTokenName =
+  performBHRequest $
+    Requests.createServiceToken namespace service maybeTokenName
+
+-- | 'getServiceCredentials' lists the credentials (tokens) of a service
+-- account. Maps to
+-- @GET /_security/service/{namespace}/{service}/credential@.
+getServiceCredentials ::
+  (MonadBH m) =>
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  m GetServiceCredentialsResponse
+getServiceCredentials namespace service =
+  performBHRequest $ Requests.getServiceCredentials namespace service
+
+-- | 'deleteServiceToken' deletes a service account token. Maps to
+-- @DELETE /_security/service/{namespace}/{service}/credential/token/{token_name}@.
+deleteServiceToken ::
+  (MonadBH m) =>
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  ServiceTokenName ->
+  m ServiceTokenDeletedResponse
+deleteServiceToken namespace service tokenName =
+  performBHRequest $
+    Requests.deleteServiceToken namespace service tokenName
 
 ------------------------------------------------------------------------------
 -- Fleet API

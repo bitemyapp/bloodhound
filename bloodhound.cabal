@@ -127,6 +127,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges
       Database.Bloodhound.Internal.Versions.Common.Types.Security.RoleMappings
       Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.ServiceAccounts
       Database.Bloodhound.Internal.Versions.Common.Types.Security.Users
       Database.Bloodhound.Internal.Versions.Common.Types.MultiGet
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
@@ -382,6 +383,7 @@ test-suite bloodhound-tests
       Test.SecurityPrivilegesSpec
       Test.SecurityRoleMappingsSpec
       Test.SecurityRolesSpec
+      Test.SecurityServiceAccountsSpec
       Test.SecurityUsersSpec
       Test.SimulateIngestSpec
       Test.ReindexSpec

@@ -456,6 +456,14 @@ module Database.Bloodhound.Common.Requests
     -- ** Security — authentication (/_security/_authenticate)
     authenticate,
 
+    -- ** Security — service accounts (/_security/service/*)
+    getServiceAccounts,
+    getServiceAccountsInNamespace,
+    getServiceAccount,
+    createServiceToken,
+    getServiceCredentials,
+    deleteServiceToken,
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -7794,6 +7802,90 @@ queryApiKeyOptionsParams opts =
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
 authenticate :: BHRequest StatusDependant AuthenticateResponse
 authenticate = get ["_security", "_authenticate"]
+
+------------------------------------------------------------------------------
+-- Security — service accounts (/_security/service/*)
+--
+-- Service accounts are reserved principals (@<namespace>/<service>@, e.g.
+-- @elastic/fleet-server@) authenticated by service tokens. The ES 7.17
+-- wire path is @/_security/service*@ with a @credential@ segment for
+-- tokens. Service tokens never expire.
+
+-- | 'getServiceAccounts' lists every service account. Maps to
+-- @GET /_security/service@.
+getServiceAccounts ::
+  BHRequest StatusDependant ServiceAccountsListResponse
+getServiceAccounts = get ["_security", "service"]
+
+-- | 'getServiceAccountsInNamespace' lists the service accounts in a
+-- namespace. Maps to @GET /_security/service/{namespace}@.
+getServiceAccountsInNamespace ::
+  ServiceAccountNamespace ->
+  BHRequest StatusDependant ServiceAccountsListResponse
+getServiceAccountsInNamespace (ServiceAccountNamespace namespace) =
+  get ["_security", "service", namespace]
+
+-- | 'getServiceAccount' retrieves a single service account. Maps to
+-- @GET /_security/service/{namespace}/{service}@.
+getServiceAccount ::
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  BHRequest StatusDependant ServiceAccountsListResponse
+getServiceAccount
+  (ServiceAccountNamespace namespace)
+  (ServiceAccountService service) =
+    get ["_security", "service", namespace, service]
+
+-- | 'createServiceToken' creates a service account token. Maps to
+-- @POST /_security/service/{namespace}/{service}/credential/token@ when
+-- the token name is 'Nothing' (ES assigns a random name), or
+-- @.../credential/token/{token_name}@ when it is 'Just'. The secret token
+-- @value@ is returned exactly once in the response.
+createServiceToken ::
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  Maybe ServiceTokenName ->
+  BHRequest StatusDependant CreateServiceTokenResponse
+createServiceToken
+  (ServiceAccountNamespace namespace)
+  (ServiceAccountService service)
+  maybeTokenName =
+    post endpoint emptyBody
+    where
+      endpoint =
+        case maybeTokenName of
+          Nothing -> ["_security", "service", namespace, service, "credential", "token"]
+          Just (ServiceTokenName tokenName) ->
+            ["_security", "service", namespace, service, "credential", "token", tokenName]
+
+-- | 'getServiceCredentials' lists the credentials (tokens) of a service
+-- account. Maps to
+-- @GET /_security/service/{namespace}/{service}/credential@. Secret token
+-- values are not returned; only the index-backed @tokens@ names and the
+-- file-backed @nodes_credentials@.
+getServiceCredentials ::
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  BHRequest StatusDependant GetServiceCredentialsResponse
+getServiceCredentials
+  (ServiceAccountNamespace namespace)
+  (ServiceAccountService service) =
+    get ["_security", "service", namespace, service, "credential"]
+
+-- | 'deleteServiceToken' deletes a service account token. Maps to
+-- @DELETE /_security/service/{namespace}/{service}/credential/token/{token_name}@.
+-- A missing token yields 404 with @found=false@ (surfaced via
+-- 'StatusDependant').
+deleteServiceToken ::
+  ServiceAccountNamespace ->
+  ServiceAccountService ->
+  ServiceTokenName ->
+  BHRequest StatusDependant ServiceTokenDeletedResponse
+deleteServiceToken
+  (ServiceAccountNamespace namespace)
+  (ServiceAccountService service)
+  (ServiceTokenName tokenName) =
+    delete ["_security", "service", namespace, service, "credential", "token", tokenName]
 
 ------------------------------------------------------------------------------
 -- Fleet API
