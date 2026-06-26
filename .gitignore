@@ -18,6 +18,7 @@ build-docs.*
 .direnv
 .env
 result
+result-*
 test-failure-report
 test-results/
 AGENTS.md

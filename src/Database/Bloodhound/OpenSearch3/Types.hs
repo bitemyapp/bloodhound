@@ -273,7 +273,7 @@ module Database.Bloodhound.OpenSearch3.Types
     NodeInputs (..),
     nodeInputsType,
     CreateConnectorUserInputs (..),
-    ConnectorAction (..),
+    WorkflowConnectorAction (..),
     RegisterRemoteModelUserInputs (..),
     DeployModelUserInputs (..),
     CreateIndexUserInputs (..),

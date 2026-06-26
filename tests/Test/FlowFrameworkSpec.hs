@@ -3,10 +3,10 @@
 module Test.FlowFrameworkSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (isInfixOf)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude
@@ -193,43 +193,43 @@ spec = describe "Flow Framework plugin" $ do
       LBS.unpack lbs `shouldSatisfy` isInfixOf "\"configurations\":\"{}\""
 
   -- =======================================================================
-  -- ConnectorAction (sub-record of CreateConnectorUserInputs)
+  -- WorkflowConnectorAction (sub-record of CreateConnectorUserInputs)
   -- =======================================================================
-  describe "ConnectorAction JSON" $ do
+  describe "WorkflowConnectorAction JSON" $ do
     it "round-trips a minimal action (required fields only)" $ do
       let a =
-            ConnectorAction
-              { connectorActionActionType = "predict",
-                connectorActionMethod = "POST",
-                connectorActionUrl = "https://api.example.com",
-                connectorActionHeaders = Nothing,
-                connectorActionRequestBody = Nothing,
-                connectorActionPreProcessFunction = Nothing,
-                connectorActionPostProcessFunction = Nothing
+            WorkflowConnectorAction
+              { workflowConnectorActionType = "predict",
+                workflowConnectorActionMethod = "POST",
+                workflowConnectorActionUrl = "https://api.example.com",
+                workflowConnectorActionHeaders = Nothing,
+                workflowConnectorActionRequestBody = Nothing,
+                workflowConnectorActionPreProcessFunction = Nothing,
+                workflowConnectorActionPostProcessFunction = Nothing
               }
       (decode . encode) a `shouldBe` Just a
     it "round-trips a fully-populated action" $ do
       let a =
-            ConnectorAction
-              { connectorActionActionType = "predict",
-                connectorActionMethod = "POST",
-                connectorActionUrl = "https://api.example.com",
-                connectorActionHeaders = Just Map.empty,
-                connectorActionRequestBody = Just (object ["foo" .= (1 :: Int)]),
-                connectorActionPreProcessFunction = Just "return params;",
-                connectorActionPostProcessFunction = Just "return params;"
+            WorkflowConnectorAction
+              { workflowConnectorActionType = "predict",
+                workflowConnectorActionMethod = "POST",
+                workflowConnectorActionUrl = "https://api.example.com",
+                workflowConnectorActionHeaders = Just Map.empty,
+                workflowConnectorActionRequestBody = Just (object ["foo" .= (1 :: Int)]),
+                workflowConnectorActionPreProcessFunction = Just "return params;",
+                workflowConnectorActionPostProcessFunction = Just "return params;"
               }
       (decode . encode) a `shouldBe` Just a
     it "omits optional fields when Nothing" $
       encode
-        ( ConnectorAction
-            { connectorActionActionType = "predict",
-              connectorActionMethod = "POST",
-              connectorActionUrl = "https://x",
-              connectorActionHeaders = Nothing,
-              connectorActionRequestBody = Nothing,
-              connectorActionPreProcessFunction = Nothing,
-              connectorActionPostProcessFunction = Nothing
+        ( WorkflowConnectorAction
+            { workflowConnectorActionType = "predict",
+              workflowConnectorActionMethod = "POST",
+              workflowConnectorActionUrl = "https://x",
+              workflowConnectorActionHeaders = Nothing,
+              workflowConnectorActionRequestBody = Nothing,
+              workflowConnectorActionPreProcessFunction = Nothing,
+              workflowConnectorActionPostProcessFunction = Nothing
             }
         )
         `shouldBe` "{\"action_type\":\"predict\",\"method\":\"POST\",\"url\":\"https://x\"}"
@@ -247,14 +247,14 @@ spec = describe "Flow Framework plugin" $ do
               createConnectorUserInputsParameters = Map.fromList [("endpoint", "https://api.openai.com/v1"), ("model", "gpt-3.5-turbo")],
               createConnectorUserInputsCredential = Map.fromList [("openAI_key", "12345")],
               createConnectorUserInputsActions =
-                [ ConnectorAction
-                    { connectorActionActionType = "predict",
-                      connectorActionMethod = "POST",
-                      connectorActionUrl = "https://api.openai.com/v1/chat/completions",
-                      connectorActionHeaders = Nothing,
-                      connectorActionRequestBody = Nothing,
-                      connectorActionPreProcessFunction = Nothing,
-                      connectorActionPostProcessFunction = Nothing
+                [ WorkflowConnectorAction
+                    { workflowConnectorActionType = "predict",
+                      workflowConnectorActionMethod = "POST",
+                      workflowConnectorActionUrl = "https://api.openai.com/v1/chat/completions",
+                      workflowConnectorActionHeaders = Nothing,
+                      workflowConnectorActionRequestBody = Nothing,
+                      workflowConnectorActionPreProcessFunction = Nothing,
+                      workflowConnectorActionPostProcessFunction = Nothing
                     }
                 ],
               createConnectorUserInputsBackendRoles = Nothing,

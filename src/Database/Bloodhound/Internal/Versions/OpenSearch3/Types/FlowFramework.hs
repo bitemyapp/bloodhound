@@ -16,7 +16,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.FlowFramework
     NodeInputs (..),
     nodeInputsType,
     CreateConnectorUserInputs (..),
-    ConnectorAction (..),
+    WorkflowConnectorAction (..),
     RegisterRemoteModelUserInputs (..),
     DeployModelUserInputs (..),
     CreateIndexUserInputs (..),
@@ -52,8 +52,8 @@ where
 
 import Data.Aeson
 import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema
@@ -361,7 +361,7 @@ data CreateConnectorUserInputs = CreateConnectorUserInputs
     createConnectorUserInputsProtocol :: Text,
     createConnectorUserInputsParameters :: Map Text Value,
     createConnectorUserInputsCredential :: Map Text Value,
-    createConnectorUserInputsActions :: [ConnectorAction],
+    createConnectorUserInputsActions :: [WorkflowConnectorAction],
     createConnectorUserInputsBackendRoles :: Maybe [Text],
     createConnectorUserInputsAddAllBackendRoles :: Maybe Bool,
     createConnectorUserInputsAccessMode :: Maybe Text,
@@ -413,38 +413,38 @@ instance ToJSON CreateConnectorUserInputs where
 -- respectively. @pre_process_function@ and @post_process_function@
 -- are kept as 'Maybe' 'Text' because they are documented as
 -- script strings, not structured code.
-data ConnectorAction = ConnectorAction
-  { connectorActionActionType :: Text,
-    connectorActionMethod :: Text,
-    connectorActionUrl :: Text,
-    connectorActionHeaders :: Maybe (Map Text Value),
-    connectorActionRequestBody :: Maybe Value,
-    connectorActionPreProcessFunction :: Maybe Text,
-    connectorActionPostProcessFunction :: Maybe Text
+data WorkflowConnectorAction = WorkflowConnectorAction
+  { workflowConnectorActionType :: Text,
+    workflowConnectorActionMethod :: Text,
+    workflowConnectorActionUrl :: Text,
+    workflowConnectorActionHeaders :: Maybe (Map Text Value),
+    workflowConnectorActionRequestBody :: Maybe Value,
+    workflowConnectorActionPreProcessFunction :: Maybe Text,
+    workflowConnectorActionPostProcessFunction :: Maybe Text
   }
   deriving stock (Eq, Show)
 
-instance FromJSON ConnectorAction where
-  parseJSON = withObject "ConnectorAction" $ \v -> do
-    connectorActionActionType <- v .: "action_type"
-    connectorActionMethod <- v .: "method"
-    connectorActionUrl <- v .: "url"
-    connectorActionHeaders <- v .:? "headers"
-    connectorActionRequestBody <- v .:? "request_body"
-    connectorActionPreProcessFunction <- v .:? "pre_process_function"
-    connectorActionPostProcessFunction <- v .:? "post_process_function"
-    pure ConnectorAction {..}
+instance FromJSON WorkflowConnectorAction where
+  parseJSON = withObject "WorkflowConnectorAction" $ \v -> do
+    workflowConnectorActionType <- v .: "action_type"
+    workflowConnectorActionMethod <- v .: "method"
+    workflowConnectorActionUrl <- v .: "url"
+    workflowConnectorActionHeaders <- v .:? "headers"
+    workflowConnectorActionRequestBody <- v .:? "request_body"
+    workflowConnectorActionPreProcessFunction <- v .:? "pre_process_function"
+    workflowConnectorActionPostProcessFunction <- v .:? "post_process_function"
+    pure WorkflowConnectorAction {..}
 
-instance ToJSON ConnectorAction where
-  toJSON ConnectorAction {..} =
+instance ToJSON WorkflowConnectorAction where
+  toJSON WorkflowConnectorAction {..} =
     omitNulls
-      [ "action_type" .= connectorActionActionType,
-        "method" .= connectorActionMethod,
-        "url" .= connectorActionUrl,
-        "headers" .= connectorActionHeaders,
-        "request_body" .= connectorActionRequestBody,
-        "pre_process_function" .= connectorActionPreProcessFunction,
-        "post_process_function" .= connectorActionPostProcessFunction
+      [ "action_type" .= workflowConnectorActionType,
+        "method" .= workflowConnectorActionMethod,
+        "url" .= workflowConnectorActionUrl,
+        "headers" .= workflowConnectorActionHeaders,
+        "request_body" .= workflowConnectorActionRequestBody,
+        "pre_process_function" .= workflowConnectorActionPreProcessFunction,
+        "post_process_function" .= workflowConnectorActionPostProcessFunction
       ]
 
 -- =========================================================================
