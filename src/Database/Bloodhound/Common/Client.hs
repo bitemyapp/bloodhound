@@ -680,8 +680,10 @@ module Database.Bloodhound.Common.Client
     queryApiKey,
     queryApiKeyWith,
 
-    -- ** Security — authentication (/_security/_authenticate)
+    -- ** Security — authentication (/_security/_authenticate, _whoami, _logout)
     authenticate,
+    whoami,
+    logout,
     ApiKeyId (..),
     ApiKeyName (..),
     CreateApiKeyRequest (..),
@@ -708,6 +710,11 @@ module Database.Bloodhound.Common.Client
     Requests.defaultQueryApiKeyOptions,
     AuthenticateResponse (..),
     SecurityRealm (..),
+    WhoAmIResponse (..),
+    whoAmIResponseExtrasLens,
+    LogoutRequest (..),
+    defaultLogoutRequest,
+    LogoutResponse (..),
 
     -- ** Security — service accounts (/_security/service/*)
     getServiceAccounts,
@@ -4486,6 +4493,22 @@ queryApiKeyWith req opts =
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
 authenticate :: (MonadBH m) => m AuthenticateResponse
 authenticate = performBHRequest Requests.authenticate
+
+-- | 'whoami' returns the identity of the current authenticated user
+-- (ES 7.16+). Maps to @GET /_security/_whoami@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-whoami.html>.
+whoami :: (MonadBH m) => m WhoAmIResponse
+whoami = performBHRequest Requests.whoami
+
+-- | 'logout' logs out of a SAML/OIDC SSO token. Maps to
+-- @POST /_security/_logout@ with the SSO token to invalidate.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-logout.html>.
+logout :: (MonadBH m) => LogoutRequest -> m LogoutResponse
+logout = performBHRequest . Requests.logout
 
 ------------------------------------------------------------------------------
 -- Security — service accounts (/_security/service/*)

@@ -26,6 +26,19 @@ sampleAuthenticateBytes =
   \  \"api_key\": {\"id\": \"k1\", \"name\": \"key\"}\
   \}"
 
+-- | @GET /_security/_whoami@ response (ES 7.16+) carrying the optional
+-- @principal@ / @delegate@ fields.
+sampleWhoAmIBytes :: L.ByteString
+sampleWhoAmIBytes =
+  "{\
+  \  \"username\": \"radmin\",\
+  \  \"roles\": [\"superuser\"],\
+  \  \"principal\": \"radmin\",\
+  \  \"delegate\": false,\
+  \  \"authentication_realm\": {\"name\": \"file\", \"type\": \"file\"},\
+  \  \"lookup_realm\": {\"name\": \"file\", \"type\": \"file\"}\
+  \}"
+
 spec :: Spec
 spec = do
   describe "AuthenticateResponse" $ do
@@ -53,3 +66,58 @@ spec = do
       authUsername r `shouldBe` "u"
       authRoles r `shouldBe` []
       authAuthenticationRealm r `shouldBe` Nothing
+
+  describe "WhoAmIResponse" $ do
+    it "decodes principal / delegate / realms" $ do
+      let Just resp = decode sampleWhoAmIBytes :: Maybe WhoAmIResponse
+      wmUsername resp `shouldBe` "radmin"
+      wmPrincipal resp `shouldBe` Just "radmin"
+      wmDelegate resp `shouldBe` Just False
+      case wmAuthenticationRealm resp of
+        SecurityRealm {..} -> do
+          srName `shouldBe` Just "file"
+          srType `shouldBe` Just "file"
+
+    it "tolerates an absent delegate / principal / lookup_realm" $ do
+      let bytes =
+            "{\
+            \  \"username\": \"x\",\
+            \  \"roles\": [],\
+            \  \"authentication_realm\": {\"name\":\"n\",\"type\":\"t\"}\
+            \}"
+      let Just resp = decode bytes :: Maybe WhoAmIResponse
+      wmPrincipal resp `shouldBe` Nothing
+      wmDelegate resp `shouldBe` Nothing
+      wmLookupRealm resp `shouldBe` Nothing
+
+    it "round-trips" $ do
+      let Just resp = decode sampleWhoAmIBytes :: Maybe WhoAmIResponse
+      let Just rt = decode (encode resp) :: Maybe WhoAmIResponse
+      wmUsername rt `shouldBe` wmUsername resp
+      wmDelegate rt `shouldBe` wmDelegate resp
+
+  describe "LogoutRequest" $ do
+    it "encodes the token and omits an absent refresh_token" $ do
+      encode (defaultLogoutRequest "abc123") `shouldBe` "{\"token\":\"abc123\"}"
+
+    it "round-trips with an optional refresh_token" $ do
+      let req =
+            (defaultLogoutRequest "abc123")
+              { lrRefreshToken = Just "rt456"
+              }
+      let Just rt = decode (encode req) :: Maybe LogoutRequest
+      lrToken rt `shouldBe` "abc123"
+      lrRefreshToken rt `shouldBe` Just "rt456"
+
+  describe "LogoutResponse" $ do
+    it "decodes {changed: true}" $ do
+      let Just resp = decode "{\"changed\":true}" :: Maybe LogoutResponse
+      loChanged resp `shouldBe` True
+
+    it "decodes {changed: false}" $ do
+      let Just resp = decode "{\"changed\":false}" :: Maybe LogoutResponse
+      loChanged resp `shouldBe` False
+
+    it "round-trips" $ do
+      let resp = LogoutResponse {loChanged = True}
+      decode (encode resp) `shouldBe` Just resp

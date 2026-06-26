@@ -3,7 +3,7 @@
 
 -- |
 -- Module      : Database.Bloodhound.Internal.Versions.Common.Types.Security.Authentication
--- Description : Types for the ES X-Pack Security authenticate API (/_security/_authenticate)
+-- Description : Types for the ES X-Pack Security authentication APIs (/_security/_authenticate, _whoami, _logout)
 --
 -- Response shape for @GET /_security/_authenticate@, which returns
 -- information about the credentials the request was made with. The same
@@ -20,11 +20,23 @@
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-whoami.html>
+-- and
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-logout.html>.
 module Database.Bloodhound.Internal.Versions.Common.Types.Security.Authentication
   ( -- * Authenticate
     AuthenticateResponse (..),
     SecurityRealm (..),
     authenticateResponseExtrasLens,
+
+    -- * GET /_security/_whoami
+    WhoAmIResponse (..),
+    whoAmIResponseExtrasLens,
+
+    -- * POST /_security/_logout
+    LogoutRequest (..),
+    defaultLogoutRequest,
+    LogoutResponse (..),
   )
 where
 
@@ -164,9 +176,130 @@ instance ToJSON AuthenticateResponse where
       toPair (k, v) = k .= v
 
 ------------------------------------------------------------------------------
+-- GET /_security/_whoami
+------------------------------------------------------------------------------
+
+-- | Response of @GET /_security/_whoami@ (ES 7.16+): a slimmer view of the
+-- current authenticated user than 'AuthenticateResponse'. The wire object
+-- carries @username@, @roles@, the optional @principal@ \/ @delegate@
+-- fields, the @authentication_realm@ (and optionally the @lookup_realm@).
+-- @principal@, @delegate@ and @lookup_realm@ are 'Maybe' for cross-version
+-- robustness; unknown sibling fields survive a round-trip in 'wmExtras'.
+data WhoAmIResponse = WhoAmIResponse
+  { wmUsername :: UserName,
+    wmRoles :: [RoleName],
+    wmPrincipal :: Maybe Text,
+    wmDelegate :: Maybe Bool,
+    wmAuthenticationRealm :: SecurityRealm,
+    wmLookupRealm :: Maybe SecurityRealm,
+    wmExtras :: KeyMap Value
+  }
+  deriving stock (Eq, Show)
+
+whoAmIResponseKnownKeys :: [Text]
+whoAmIResponseKnownKeys =
+  [ "username",
+    "roles",
+    "principal",
+    "delegate",
+    "authentication_realm",
+    "lookup_realm"
+  ]
+
+instance FromJSON WhoAmIResponse where
+  parseJSON = withObject "WhoAmIResponse" $ \o -> do
+    username <- o .: "username"
+    roles <- fromMaybe [] <$> o .:? "roles"
+    principal <- o .:? "principal"
+    delegate <- o .:? "delegate"
+    authRealm <- o .: "authentication_realm"
+    lookupRealm <- o .:? "lookup_realm"
+    let extras =
+          KM.fromList $
+            filter ((`notElem` whoAmIResponseKnownKeys) . toText . fst) $
+              KM.toList o
+    pure
+      WhoAmIResponse
+        { wmUsername = username,
+          wmRoles = roles,
+          wmPrincipal = principal,
+          wmDelegate = delegate,
+          wmAuthenticationRealm = authRealm,
+          wmLookupRealm = lookupRealm,
+          wmExtras = extras
+        }
+
+instance ToJSON WhoAmIResponse where
+  toJSON WhoAmIResponse {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("username" .= wmUsername),
+          Just ("roles" .= wmRoles),
+          ("principal" .=) <$> wmPrincipal,
+          ("delegate" .=) <$> wmDelegate,
+          Just ("authentication_realm" .= wmAuthenticationRealm),
+          ("lookup_realm" .=) <$> wmLookupRealm
+        ]
+        <> [toPair kv | kv <- KM.toList wmExtras]
+    where
+      toPair (k, v) = k .= v
+
+------------------------------------------------------------------------------
+-- POST /_security/_logout
+------------------------------------------------------------------------------
+
+-- | Request body for @POST /_security/_logout@: the SAML\/OIDC SSO access
+-- @token@ to invalidate (and, optionally, its @refresh_token@). ES rejects
+-- an empty body, so the @token@ is required; pass 'defaultLogoutRequest'
+-- and set 'lrToken'.
+data LogoutRequest = LogoutRequest
+  { lrToken :: Text,
+    lrRefreshToken :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+-- | Minimal logout request carrying only the access token.
+defaultLogoutRequest :: Text -> LogoutRequest
+defaultLogoutRequest token =
+  LogoutRequest {lrToken = token, lrRefreshToken = Nothing}
+
+instance ToJSON LogoutRequest where
+  toJSON LogoutRequest {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("token" .= lrToken),
+          ("refresh_token" .=) <$> lrRefreshToken
+        ]
+
+instance FromJSON LogoutRequest where
+  parseJSON = withObject "LogoutRequest" $ \o -> do
+    token <- o .: "token"
+    refreshToken <- o .:? "refresh_token"
+    pure LogoutRequest {lrToken = token, lrRefreshToken = refreshToken}
+
+-- | Response of @POST /_security/_logout@: @{"changed":true}@ when a
+-- SAML\/OIDC SSO token was found and removed, @{"changed":false}@ when no
+-- token matched.
+newtype LogoutResponse = LogoutResponse
+  { loChanged :: Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON LogoutResponse where
+  parseJSON = withObject "LogoutResponse" $ \o ->
+    LogoutResponse <$> o .: "changed"
+
+instance ToJSON LogoutResponse where
+  toJSON LogoutResponse {..} = object ["changed" .= loChanged]
+
+------------------------------------------------------------------------------
 -- Lenses
 ------------------------------------------------------------------------------
 
 authenticateResponseExtrasLens :: Lens' AuthenticateResponse (KeyMap Value)
 authenticateResponseExtrasLens =
   lens authExtras (\x y -> x {authExtras = y})
+
+whoAmIResponseExtrasLens :: Lens' WhoAmIResponse (KeyMap Value)
+whoAmIResponseExtrasLens =
+  lens wmExtras (\x y -> x {wmExtras = y})

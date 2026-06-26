@@ -453,8 +453,10 @@ module Database.Bloodhound.Common.Requests
     QueryApiKeyOptions (..),
     defaultQueryApiKeyOptions,
 
-    -- ** Security — authentication (/_security/_authenticate)
+    -- ** Security — authentication (/_security/_authenticate, _whoami, _logout)
     authenticate,
+    whoami,
+    logout,
 
     -- ** Security — service accounts (/_security/service/*)
     getServiceAccounts,
@@ -7571,9 +7573,8 @@ getAutoscalingCapacity =
 -- X-Pack Security covers users, roles, role mappings and API keys. The
 -- surface is shared across ES 7.x\/8.x\/9.x, so these live in the Common
 -- layer (OpenSearch implements security via a separate plugin at
--- @/_plugins/_security@, not covered here). Privileges, Service
--- Accounts, OIDC\/SAML tokens and the ES 8.8+ @/_query_api_key@\/
--- @_authenticate@ endpoints are tracked in follow-up beads.
+-- @/_plugins/_security@, not covered here). Privileges and OIDC/SAML tokens
+-- are tracked in follow-up beads.
 
 ------------------------------------------------------------------------------
 -- Security — roles (/_security/role/*)
@@ -7812,6 +7813,26 @@ queryApiKeyOptionsParams opts =
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
 authenticate :: BHRequest StatusDependant AuthenticateResponse
 authenticate = get ["_security", "_authenticate"]
+
+-- | 'whoami' returns the identity of the current authenticated user
+-- (ES 7.16+). Maps to @GET /_security/_whoami@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-whoami.html>.
+whoami :: BHRequest StatusDependant WhoAmIResponse
+whoami = get ["_security", "_whoami"]
+
+-- | 'logout' logs out of a SAML/OIDC SSO token. Maps to
+-- @POST /_security/_logout@ with the 'LogoutRequest' body (the SSO access
+-- token to invalidate); 'loChanged' is @false@ when no token matched.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-logout.html>.
+logout ::
+  LogoutRequest ->
+  BHRequest StatusDependant LogoutResponse
+logout req =
+  post ["_security", "_logout"] (encode req)
 
 ------------------------------------------------------------------------------
 -- Security — service accounts (/_security/service/*)
