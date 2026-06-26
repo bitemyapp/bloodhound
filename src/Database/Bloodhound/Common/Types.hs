@@ -132,6 +132,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Ingest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Logstash as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Migration as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch as Reexport
