@@ -423,6 +423,19 @@ module Database.Bloodhound.ElasticSearch9.Types
     streamsActionOptionsMasterTimeoutLens,
     streamsActionOptionsTimeoutLens,
 
+    -- * Downsample index (ES 9.x)
+    DownsampleRequest (..),
+    downsampleRequestFixedIntervalLens,
+    downsampleRequestWaitForActiveShardsLens,
+    DownsampleResponse (..),
+    downsampleResponseAcknowledgedLens,
+    downsampleResponseShardsAcknowledgedLens,
+    DownsampleOptions (..),
+    defaultDownsampleOptions,
+    downsampleOptionsParams,
+    downsampleOptionsMasterTimeoutLens,
+    downsampleOptionsTimeoutLens,
+
     -- * Ingest GeoIP / IP-location databases (GA 8.15+)
     GeoIpDatabaseId (..),
     unGeoIpDatabaseId,
@@ -497,6 +510,7 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest

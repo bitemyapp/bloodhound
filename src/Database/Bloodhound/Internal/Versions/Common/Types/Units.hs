@@ -23,6 +23,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Units
   )
 where
 
+import Data.Char (isDigit)
 import Data.Int
 import qualified Data.Text as T
 import Data.Word
@@ -133,6 +134,20 @@ fixedIntervalUnitLens = lens fixedIntervalUnit (\x y -> x {fixedIntervalUnit = y
 
 instance ToJSON FixedInterval where
   toJSON (FixedInterval duration unit) = String (showText duration <> T.pack (show unit))
+
+-- | Parses the wire form produced by the 'ToJSON' instance (e.g. @\"1h\"@,
+-- @\"30m\"@, @\"7d\"@): a leading decimal duration followed by a single
+-- 'TimeInterval' suffix. The complement of the 'ToJSON' instance, so a
+-- 'FixedInterval' round-trips through JSON.
+instance FromJSON FixedInterval where
+  parseJSON = withText "FixedInterval" $ \t ->
+    case T.span isDigit t of
+      (d, u)
+        | T.null d -> fail ("FixedInterval: missing duration in " <> show t)
+        | otherwise -> case (TR.readMaybe (T.unpack d), TR.readMaybe (T.unpack u)) of
+            (Just duration, Just unit) ->
+              return FixedInterval {fixedIntervalDuration = duration, fixedIntervalUnit = unit}
+            _ -> fail ("FixedInterval: cannot parse " <> show t)
 
 -- | Coarse time units accepted in URI parameters such as @timeout@,
 -- @master_timeout@, or @cancel_after_time_interval@. The set matches

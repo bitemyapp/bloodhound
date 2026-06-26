@@ -138,6 +138,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
@@ -263,6 +264,7 @@ test-suite bloodhound-tests
       Test.CountSpec
       Test.DocumentOptionsSpec
       Test.DocumentsSpec
+      Test.DownsampleSpec
       Test.DataStreamsSpec
       Test.EsQueryLanguageSpec
       Test.EsQueryViewsSpec

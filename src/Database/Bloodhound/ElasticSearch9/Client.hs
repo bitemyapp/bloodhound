@@ -91,6 +91,8 @@ module Database.Bloodhound.ElasticSearch9.Client
     enableStreamWith,
     disableStream,
     disableStreamWith,
+    downsampleIndex,
+    downsampleIndexWith,
     StreamName (..),
     StreamStatus (..),
     StreamsStatusResponse (..),
@@ -1219,6 +1221,34 @@ disableStreamWith ::
   m Acknowledged
 disableStreamWith name opts =
   performBHRequest $ Requests9.disableStreamWith name opts
+
+-- | 'downsampleIndex' rolls up an existing time-series index into a new,
+-- coarser-grained index via @POST /{index}/_downsample@ (Elasticsearch
+-- 9.x). The 'DownsampleRequest' carries the rollup 'FixedInterval' (and
+-- optionally @wait_for_active_shards@). Equivalent to
+-- @'downsampleIndexWith' index body 'defaultDownsampleOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample>.
+downsampleIndex ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  DownsampleRequest ->
+  m DownsampleResponse
+downsampleIndex index body =
+  performBHRequest $ Requests9.downsampleIndex index body
+
+-- | 'downsampleIndexWith' is the fully-parameterised variant of
+-- 'downsampleIndex', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'DownsampleOptions'.
+downsampleIndexWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  DownsampleRequest ->
+  DownsampleOptions ->
+  m DownsampleResponse
+downsampleIndexWith index body opts =
+  performBHRequest $ Requests9.downsampleIndexWith index body opts
 
 -- | 'getGeoIpStats' returns GeoIP downloader statistics via
 -- @GET /_ingest/geoip/stats@: aggregate download counts plus the

@@ -2620,6 +2620,23 @@ renderActiveShardCount :: ActiveShardCount -> Text
 renderActiveShardCount AllActiveShards = "all"
 renderActiveShardCount (ActiveShards n) = showText n
 
+-- | JSON encoding of 'ActiveShardCount': @"all"@ (a JSON string) for
+-- 'AllActiveShards', and a bare JSON number for 'ActiveShards'. Used by
+-- request bodies that carry @wait_for_active_shards@ (e.g. the ES9
+-- downsample endpoint), where the wire form distinguishes the literal
+-- string @"all"@ from an integer shard count.
+instance ToJSON ActiveShardCount where
+  toJSON AllActiveShards = String "all"
+  toJSON (ActiveShards n) = toJSON n
+
+-- | Parses the wire form produced by 'ToJSON': @"all"@ (a JSON string)
+-- for 'AllActiveShards', or a JSON number for 'ActiveShards'. The
+-- complement of 'ToJSON', so 'ActiveShardCount' round-trips through
+-- JSON.
+instance FromJSON ActiveShardCount where
+  parseJSON (String "all") = pure AllActiveShards
+  parseJSON other = ActiveShards <$> (parseJSON other :: Parser Word)
+
 -- | 'CreateIndexOptions' is the full set of inputs accepted by the
 -- @PUT \/\<index\>@ (create-index) endpoint
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-create-index.html>).

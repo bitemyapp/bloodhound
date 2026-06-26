@@ -65,6 +65,8 @@ module Database.Bloodhound.ElasticSearch9.Requests
     enableStreamWith,
     disableStream,
     disableStreamWith,
+    downsampleIndex,
+    downsampleIndexWith,
     getGeoIpStats,
     getGeoIpDatabases,
     getGeoIpDatabase,
@@ -964,6 +966,37 @@ disableStreamWith name opts =
     endpoint =
       mkEndpoint ["_streams", unStreamName name, "_disable"]
         `withQueries` streamsActionOptionsParams opts
+
+-- | 'downsampleIndex' builds the 'BHRequest' for
+-- @POST /{index}/_downsample@ (Elasticsearch 9.x), which rolls up an
+-- existing time-series index into a new, coarser-grained index at the
+-- supplied 'FixedInterval'. Equivalent to
+-- @'downsampleIndexWith' index body 'defaultDownsampleOptions'@ — emits
+-- no query string. Returns 'DownsampleResponse' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample>.
+downsampleIndex ::
+  IndexName ->
+  DownsampleRequest ->
+  BHRequest StatusDependant DownsampleResponse
+downsampleIndex index body =
+  downsampleIndexWith index body defaultDownsampleOptions
+
+-- | 'downsampleIndexWith' is the fully-parameterised variant of
+-- 'downsampleIndex', forwarding the @master_timeout@ \/ @timeout@ query
+-- parameters via 'DownsampleOptions'.
+downsampleIndexWith ::
+  IndexName ->
+  DownsampleRequest ->
+  DownsampleOptions ->
+  BHRequest StatusDependant DownsampleResponse
+downsampleIndexWith index body opts =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint [unIndexName index, "_downsample"]
+        `withQueries` downsampleOptionsParams opts
 
 -- | 'getGeoIpStats' builds the 'BHRequest' for
 -- @GET /_ingest/geoip/stats@, which returns GeoIP downloader
