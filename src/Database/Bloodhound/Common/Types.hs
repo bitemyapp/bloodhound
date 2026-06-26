@@ -119,9 +119,11 @@ import Database.Bloodhound.Internal.Versions.Common.Types.ClusterState as Reexpo
 import Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Dangling as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.DiskUsage as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Document as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Explain as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.FieldUsageStats as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ILM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport
@@ -141,6 +143,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.RankEval as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Refresh as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reindex as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.ReloadSearchAnalyzers as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reroute as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport

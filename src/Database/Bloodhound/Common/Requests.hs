@@ -26,6 +26,12 @@ module Database.Bloodhound.Common.Requests
     flushIndex,
     flushIndexWith,
     clearIndexCache,
+    reloadSearchAnalyzers,
+    reloadSearchAnalyzersWith,
+    diskUsage,
+    diskUsageWith,
+    fieldUsageStats,
+    fieldUsageStatsWith,
     deleteIndex,
     updateIndexSettings,
     updateIndexSettingsWith,
@@ -381,6 +387,7 @@ module Database.Bloodhound.Common.Requests
     deleteSLMPolicy,
     executeSLMPolicy,
     getSLMStatus,
+    startSLM,
     stopSLM,
 
     -- ** Migration
@@ -1550,6 +1557,111 @@ flushIndexWith opts indexName =
 clearIndexCache :: IndexName -> BHRequest StatusDependant ShardsResult
 clearIndexCache indexName =
   post [unIndexName indexName, "_cache", "clear"] emptyBody
+
+-- | 'reloadSearchAnalyzers' reloads an index's updateable search
+-- analyzers (picking up changes to synonym files used by
+-- @updateable@ @synonym@\/@synonym_graph@ filters). Maps to
+-- @POST \/{index}/_reload_search_analyzers@ and returns a
+-- 'ReloadSearchAnalyzersResponse'.
+--
+-- Equivalent to
+-- @'reloadSearchAnalyzersWith' 'defaultReloadSearchAnalyzersOptions'@.
+-- Use the @With@ variant to pass @ignore_unavailable@,
+-- @allow_no_indices@ or @expand_wildcards@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-reload-analyzers.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/reload-search-analyzers/>.
+--
+-- @since 0.26.0.0
+reloadSearchAnalyzers ::
+  IndexName ->
+  BHRequest StatusDependant ReloadSearchAnalyzersResponse
+reloadSearchAnalyzers = reloadSearchAnalyzersWith defaultReloadSearchAnalyzersOptions
+
+-- | 'reloadSearchAnalyzersWith' is the fully-parameterised form of
+-- 'reloadSearchAnalyzers'. Every URI parameter accepted by
+-- @POST \/{index}/_reload_search_analyzers@ is exposed via
+-- 'ReloadSearchAnalyzersOptions'; pass
+-- 'defaultReloadSearchAnalyzersOptions' to reproduce the
+-- parameterless behaviour.
+reloadSearchAnalyzersWith ::
+  ReloadSearchAnalyzersOptions ->
+  IndexName ->
+  BHRequest StatusDependant ReloadSearchAnalyzersResponse
+reloadSearchAnalyzersWith opts indexName =
+  post endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_reload_search_analyzers"]
+        `withQueries` reloadSearchAnalyzersOptionsParams opts
+
+-- | 'diskUsage' analyses the disk usage of each field of an index (or
+-- the latest backing index of a data stream). Maps to
+-- @POST \/{index}/_disk_usage@ and returns a 'DiskUsageResponse'.
+--
+-- This is an ES-only feature (core since 7.15, technical preview) and a
+-- resource-intensive operation; the API requires
+-- @run_expensive_tasks=true@, which 'defaultDiskUsageOptions' sets for
+-- you. Equivalent to @'diskUsageWith' 'defaultDiskUsageOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-disk-usage.html>.
+--
+-- @since 0.26.0.0
+diskUsage ::
+  IndexName ->
+  BHRequest StatusDependant DiskUsageResponse
+diskUsage = diskUsageWith defaultDiskUsageOptions
+
+-- | 'diskUsageWith' is the fully-parameterised form of 'diskUsage'.
+-- Every URI parameter accepted by @POST \/{index}/_disk_usage@ is
+-- exposed via 'DiskUsageOptions'; @run_expensive_tasks@ is always
+-- rendered (it is required by the API).
+diskUsageWith ::
+  DiskUsageOptions ->
+  IndexName ->
+  BHRequest StatusDependant DiskUsageResponse
+diskUsageWith opts indexName =
+  post endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_disk_usage"]
+        `withQueries` diskUsageOptionsParams opts
+
+-- | 'fieldUsageStats' reports, per shard and field, how often each
+-- structure (inverted index, stored fields, doc values, ...) was
+-- accessed by searches. Maps to
+-- @GET \/{index}/_field_usage_stats@ and returns a
+-- 'FieldUsageStatsResponse'.
+--
+-- This is an ES-only feature (technical preview). Equivalent to
+-- @'fieldUsageStatsWith' 'defaultFieldUsageStatsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/field-usage-stats.html>.
+--
+-- @since 0.26.0.0
+fieldUsageStats ::
+  IndexName ->
+  BHRequest StatusDependant FieldUsageStatsResponse
+fieldUsageStats = fieldUsageStatsWith defaultFieldUsageStatsOptions
+
+-- | 'fieldUsageStatsWith' is the fully-parameterised form of
+-- 'fieldUsageStats'. Every URI parameter accepted by
+-- @GET \/{index}/_field_usage_stats@ is exposed via
+-- 'FieldUsageStatsOptions'.
+fieldUsageStatsWith ::
+  FieldUsageStatsOptions ->
+  IndexName ->
+  BHRequest StatusDependant FieldUsageStatsResponse
+fieldUsageStatsWith opts indexName =
+  get endpoint
+  where
+    endpoint =
+      [unIndexName indexName, "_field_usage_stats"]
+        `withQueries` fieldUsageStatsOptionsParams opts
 
 -- | 'deleteIndex' will delete an index given a 'Server' and an 'IndexName'.
 --
@@ -6004,13 +6116,24 @@ getSLMStatus = get ["_slm", "status"]
 -- | 'stopSLM' stops all SLM scheduling. Maps to @POST /_slm/stop@ and
 -- returns 'Acknowledged' on success. In-flight snapshot executions are
 -- allowed to finish; no new snapshots will be scheduled until SLM is
--- restarted (via the corresponding @POST /_slm/start@, not yet wrapped
--- here, or the next cluster restart).
+-- restarted (via the corresponding 'startSLM', or the next cluster
+-- restart).
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-slm.html>.
 stopSLM :: BHRequest StatusDependant Acknowledged
 stopSLM = post ["_slm", "stop"] emptyBody
+
+-- | 'startSLM' (re)starts SLM scheduling after a 'stopSLM' (or a managed
+-- halt). Maps to @POST /_slm/start@ and returns 'Acknowledged' on
+-- success. This is the inverse of 'stopSLM'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/slm-api-start.html>.
+--
+-- @since 0.26.0.0
+startSLM :: BHRequest StatusDependant Acknowledged
+startSLM = post ["_slm", "start"] emptyBody
 
 -- --------------------------------------------------------------------------
 -- Migration

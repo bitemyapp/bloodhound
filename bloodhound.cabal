@@ -71,10 +71,12 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats
       Database.Bloodhound.Internal.Versions.Common.Types.Count
       Database.Bloodhound.Internal.Versions.Common.Types.Dangling
+      Database.Bloodhound.Internal.Versions.Common.Types.DiskUsage
       Database.Bloodhound.Internal.Versions.Common.Types.Document
       Database.Bloodhound.Internal.Versions.Common.Types.Explain
       Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
+      Database.Bloodhound.Internal.Versions.Common.Types.FieldUsageStats
       Database.Bloodhound.Internal.Versions.Common.Types.Highlight
       Database.Bloodhound.Internal.Versions.Common.Types.ILM
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -104,6 +106,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.RankEval
       Database.Bloodhound.Internal.Versions.Common.Types.Reindex
       Database.Bloodhound.Internal.Versions.Common.Types.Refresh
+      Database.Bloodhound.Internal.Versions.Common.Types.ReloadSearchAnalyzers
       Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo
       Database.Bloodhound.Internal.Versions.Common.Types.Reroute
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever
@@ -273,14 +276,16 @@ test-suite bloodhound-tests
       Test.CountSpec
       Test.DocumentOptionsSpec
       Test.DocumentsSpec
-      Test.DownsampleSpec
       Test.DataStreamsSpec
+      Test.DiskUsageSpec
+      Test.DownsampleSpec
       Test.EsQueryLanguageSpec
       Test.EsQueryViewsSpec
       Test.EventQueryLanguageSpec
       Test.ExplainSpec
       Test.ExplainOptionsSpec
       Test.FieldCapsSpec
+      Test.FieldUsageStatsSpec
       Test.FeaturesSpec
       Test.HighlightsSpec
       Test.HealthReportSpec
@@ -335,6 +340,7 @@ test-suite bloodhound-tests
       Test.RankEvalSpec
       Test.RenderTemplateSpec
       Test.RerouteSpec
+      Test.ReloadSearchAnalyzersSpec
       Test.ResolveClusterSpec
       Test.SearchApplicationsSpec
       Test.SimulateIngestSpec

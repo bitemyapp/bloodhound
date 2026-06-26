@@ -374,3 +374,18 @@ spec = describe "Snapshot Lifecycle Management (SLM) API" $ do
 
     it "carries no query string" $ do
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+  describe "startSLM endpoint shape" $ do
+    let req = Common.startSLM
+
+    it "POSTs /_slm/start" $ do
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_slm", "start"]
+
+    it "uses the POST method" $ do
+      bhRequestMethod req `shouldBe` "POST"
+
+    it "sends an empty body" $ do
+      bhRequestBody req `shouldBe` Just ""
+
+    it "carries no query string" $ do
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []

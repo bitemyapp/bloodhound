@@ -34,6 +34,34 @@ module Database.Bloodhound.Common.Client
     FlushIndexOptions (..),
     defaultFlushIndexOptions,
     clearIndexCache,
+    reloadSearchAnalyzers,
+    reloadSearchAnalyzersWith,
+    ReloadSearchAnalyzersResponse (..),
+    ReloadDetail (..),
+    ReloadSearchAnalyzersOptions (..),
+    defaultReloadSearchAnalyzersOptions,
+    reloadSearchAnalyzersOptionsParams,
+    diskUsage,
+    diskUsageWith,
+    DiskUsageResponse (..),
+    DiskUsageIndex (..),
+    DiskUsageFieldBreakdown (..),
+    DiskUsageInvertedIndex (..),
+    DiskUsageOptions (..),
+    defaultDiskUsageOptions,
+    diskUsageOptionsParams,
+    fieldUsageStats,
+    fieldUsageStatsWith,
+    FieldUsageStatsResponse (..),
+    FieldUsageStatsIndex (..),
+    FieldUsageShard (..),
+    FieldUsageRouting (..),
+    FieldUsageStats (..),
+    FieldUsageBreakdown (..),
+    FieldUsageInvertedIndex (..),
+    FieldUsageStatsOptions (..),
+    defaultFieldUsageStatsOptions,
+    fieldUsageStatsOptionsParams,
     deleteIndex,
     updateIndexSettings,
     updateIndexSettingsWith,
@@ -522,6 +550,7 @@ module Database.Bloodhound.Common.Client
     executeSLMPolicy,
     getSLMStatus,
     stopSLM,
+    startSLM,
     SLMPolicyId (..),
     SLMPolicy (..),
     SLMPolicyInfo (..),
@@ -1120,6 +1149,89 @@ flushIndexWith opts indexName = performBHRequest $ Requests.flushIndexWith opts 
 -- @since 0.26.0.0
 clearIndexCache :: (MonadBH m) => IndexName -> m ShardsResult
 clearIndexCache indexName = performBHRequest $ Requests.clearIndexCache indexName
+
+-- | 'reloadSearchAnalyzers' reloads an index's updateable search
+-- analyzers (e.g. @updateable@ @synonym@\/@synonym_graph@ filters),
+-- picking up changes to the underlying synonym files. Maps to
+-- @POST \/{index}/_reload_search_analyzers@.
+--
+-- Equivalent to
+-- @'reloadSearchAnalyzersWith' 'defaultReloadSearchAnalyzersOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-reload-analyzers.html>
+-- and
+-- <https://docs.opensearch.org/latest/api-reference/index-apis/reload-search-analyzers/>.
+--
+-- @since 0.26.0.0
+reloadSearchAnalyzers ::
+  (MonadBH m) =>
+  IndexName ->
+  m ReloadSearchAnalyzersResponse
+reloadSearchAnalyzers = reloadSearchAnalyzersWith defaultReloadSearchAnalyzersOptions
+
+-- | 'reloadSearchAnalyzersWith' is the fully-parameterised form of
+-- 'reloadSearchAnalyzers'.
+reloadSearchAnalyzersWith ::
+  (MonadBH m) =>
+  ReloadSearchAnalyzersOptions ->
+  IndexName ->
+  m ReloadSearchAnalyzersResponse
+reloadSearchAnalyzersWith opts indexName =
+  performBHRequest $ Requests.reloadSearchAnalyzersWith opts indexName
+
+-- | 'diskUsage' analyses the disk usage of each field of an index. Maps
+-- to @POST \/{index}/_disk_usage@. ES-only feature (technical preview)
+-- and resource-intensive; 'defaultDiskUsageOptions' sets the required
+-- @run_expensive_tasks=true@.
+--
+-- Equivalent to @'diskUsageWith' 'defaultDiskUsageOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-disk-usage.html>.
+--
+-- @since 0.26.0.0
+diskUsage ::
+  (MonadBH m) =>
+  IndexName ->
+  m DiskUsageResponse
+diskUsage = diskUsageWith defaultDiskUsageOptions
+
+-- | 'diskUsageWith' is the fully-parameterised form of 'diskUsage'.
+diskUsageWith ::
+  (MonadBH m) =>
+  DiskUsageOptions ->
+  IndexName ->
+  m DiskUsageResponse
+diskUsageWith opts indexName =
+  performBHRequest $ Requests.diskUsageWith opts indexName
+
+-- | 'fieldUsageStats' reports per-shard, per-field access counts. Maps
+-- to @GET \/{index}/_field_usage_stats@. ES-only feature (technical
+-- preview).
+--
+-- Equivalent to
+-- @'fieldUsageStatsWith' 'defaultFieldUsageStatsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/field-usage-stats.html>.
+--
+-- @since 0.26.0.0
+fieldUsageStats ::
+  (MonadBH m) =>
+  IndexName ->
+  m FieldUsageStatsResponse
+fieldUsageStats = fieldUsageStatsWith defaultFieldUsageStatsOptions
+
+-- | 'fieldUsageStatsWith' is the fully-parameterised form of
+-- 'fieldUsageStats'.
+fieldUsageStatsWith ::
+  (MonadBH m) =>
+  FieldUsageStatsOptions ->
+  IndexName ->
+  m FieldUsageStatsResponse
+fieldUsageStatsWith opts indexName =
+  performBHRequest $ Requests.fieldUsageStatsWith opts indexName
 
 -- | 'deleteIndex' will delete an index given a 'Server' and an 'IndexName'.
 --
@@ -3444,6 +3556,16 @@ getSLMStatus = performBHRequest Requests.getSLMStatus
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-slm.html>.
 stopSLM :: (MonadBH m) => m Acknowledged
 stopSLM = performBHRequest Requests.stopSLM
+
+-- | 'startSLM' (re)starts SLM scheduling. Maps to @POST /_slm/start@ and
+-- returns 'Acknowledged' on success. Inverse of 'stopSLM'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/slm-api-start.html>.
+--
+-- @since 0.26.0.0
+startSLM :: (MonadBH m) => m Acknowledged
+startSLM = performBHRequest Requests.startSLM
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.
