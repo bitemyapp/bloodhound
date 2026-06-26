@@ -476,6 +476,14 @@ module Database.Bloodhound.Common.Requests
     authenticateOidc,
     logoutOidc,
 
+    -- ** Security — application privileges (/_security/privilege/*)
+    putPrivilege,
+    getPrivileges,
+    getPrivilegesInApplication,
+    getPrivilege,
+    deletePrivilege,
+    clearPrivilegeCache,
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -7989,6 +7997,84 @@ logoutOidc ::
   BHRequest StatusDependant SsoRedirectResponse
 logoutOidc req =
   post ["_security", "oidc", "logout"] (encode req)
+
+------------------------------------------------------------------------------
+-- Security — application privileges (/_security/privilege/*)
+--
+-- Application privileges /as definitions/: each privilege is identified by
+-- an @<application>@\/@<privilege>@ pair and grants a list of @actions@
+-- (distinct from the role-binding application privilege, which references
+-- privilege names + resources). The wire path is
+-- @/_security/privilege/<application>[/<privilege>]@, with a trailing
+-- @_clear_cache@ segment for cache eviction. ES echoes PUT/DELETE results
+-- in a two-level @{app:{name:leaf}}@ envelope, projected to the leaf by
+-- the response types below.
+
+-- | 'putPrivilege' creates or updates a single application privilege. Maps
+-- to @PUT /_security/privilege/{application}/{privilege}@ with an
+-- 'ApplicationPrivilegeDefinition' body. Returns 'PrivilegeCreatedResponse'
+-- (@created@ is @false@ when an existing privilege was updated).
+putPrivilege ::
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  ApplicationPrivilegeDefinition ->
+  BHRequest StatusDependant PrivilegeCreatedResponse
+putPrivilege
+  (ApplicationName application)
+  (ApplicationPrivilegeName privilege)
+  definition =
+    put ["_security", "privilege", application, privilege] (encode definition)
+
+-- | 'getPrivileges' lists every application privilege. Maps to
+-- @GET /_security/privilege@.
+getPrivileges :: BHRequest StatusDependant PrivilegesListResponse
+getPrivileges = get ["_security", "privilege"]
+
+-- | 'getPrivilegesInApplication' lists every privilege for one
+-- application. Maps to @GET /_security/privilege/{application}@.
+getPrivilegesInApplication ::
+  ApplicationName ->
+  BHRequest StatusDependant PrivilegesListResponse
+getPrivilegesInApplication (ApplicationName application) =
+  get ["_security", "privilege", application]
+
+-- | 'getPrivilege' fetches a single privilege. Maps to
+-- @GET /_security/privilege/{application}/{privilege}@; the response is a
+-- singleton 'PrivilegesListResponse' (a 404 is surfaced via
+-- 'StatusDependant' when the privilege is undefined).
+getPrivilege ::
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  BHRequest StatusDependant PrivilegesListResponse
+getPrivilege
+  (ApplicationName application)
+  (ApplicationPrivilegeName privilege) =
+    get ["_security", "privilege", application, privilege]
+
+-- | 'deletePrivilege' deletes a single application privilege. Maps to
+-- @DELETE /_security/privilege/{application}/{privilege}@.
+deletePrivilege ::
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  BHRequest StatusDependant PrivilegeDeletedResponse
+deletePrivilege
+  (ApplicationName application)
+  (ApplicationPrivilegeName privilege) =
+    delete ["_security", "privilege", application, privilege]
+
+-- | 'clearPrivilegeCache' evicts application privileges from the native
+-- privilege cache. Maps to
+-- @POST /_security/privilege/{applications}/_clear_cache@ where
+-- @applications@ is the comma-joined list of application names; pass
+-- @"*"@ (via 'IsString') to clear every application.
+clearPrivilegeCache ::
+  NonEmpty ApplicationName ->
+  BHRequest StatusDependant ClearPrivilegeCacheResponse
+clearPrivilegeCache applications =
+  post ["_security", "privilege", applicationsSpec, "_clear_cache"] emptyBody
+  where
+    applicationsSpec =
+      T.intercalate "," (map unApplicationName (toList applications))
 
 ------------------------------------------------------------------------------
 -- Fleet API

@@ -770,6 +770,22 @@ module Database.Bloodhound.Common.Client
     OidcAuthenticateRequest (..),
     OidcLogoutRequest (..),
 
+    -- ** Security — application privileges (/_security/privilege/*)
+    putPrivilege,
+    getPrivileges,
+    getPrivilegesInApplication,
+    getPrivilege,
+    deletePrivilege,
+    clearPrivilegeCache,
+    ActionName (..),
+    ApplicationPrivilegeDefinition (..),
+    defaultApplicationPrivilegeDefinition,
+    ApplicationPrivilegeInfo (..),
+    PrivilegesListResponse (..),
+    PrivilegeCreatedResponse (..),
+    PrivilegeDeletedResponse (..),
+    ClearPrivilegeCacheResponse (..),
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -4665,6 +4681,66 @@ logoutOidc ::
   OidcLogoutRequest ->
   m SsoRedirectResponse
 logoutOidc = performBHRequest . Requests.logoutOidc
+
+------------------------------------------------------------------------------
+-- Security — application privileges (/_security/privilege/*)
+
+-- | 'putPrivilege' creates or updates a single application privilege. Maps
+-- to @PUT /_security/privilege/{application}/{privilege}@.
+putPrivilege ::
+  (MonadBH m) =>
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  ApplicationPrivilegeDefinition ->
+  m PrivilegeCreatedResponse
+putPrivilege application privilege definition =
+  performBHRequest $
+    Requests.putPrivilege application privilege definition
+
+-- | 'getPrivileges' lists every application privilege. Maps to
+-- @GET /_security/privilege@.
+getPrivileges :: (MonadBH m) => m PrivilegesListResponse
+getPrivileges = performBHRequest Requests.getPrivileges
+
+-- | 'getPrivilegesInApplication' lists every privilege for one application.
+-- Maps to @GET /_security/privilege/{application}@.
+getPrivilegesInApplication ::
+  (MonadBH m) =>
+  ApplicationName ->
+  m PrivilegesListResponse
+getPrivilegesInApplication =
+  performBHRequest . Requests.getPrivilegesInApplication
+
+-- | 'getPrivilege' fetches a single privilege. Maps to
+-- @GET /_security/privilege/{application}/{privilege}@.
+getPrivilege ::
+  (MonadBH m) =>
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  m PrivilegesListResponse
+getPrivilege application privilege =
+  performBHRequest $ Requests.getPrivilege application privilege
+
+-- | 'deletePrivilege' deletes a single application privilege. Maps to
+-- @DELETE /_security/privilege/{application}/{privilege}@.
+deletePrivilege ::
+  (MonadBH m) =>
+  ApplicationName ->
+  ApplicationPrivilegeName ->
+  m PrivilegeDeletedResponse
+deletePrivilege application privilege =
+  performBHRequest $ Requests.deletePrivilege application privilege
+
+-- | 'clearPrivilegeCache' evicts application privileges from the native
+-- privilege cache. Maps to
+-- @POST /_security/privilege/{applications}/_clear_cache@; pass @"*"@
+-- (via 'IsString') as one of the applications to clear every application.
+clearPrivilegeCache ::
+  (MonadBH m) =>
+  NonEmpty ApplicationName ->
+  m ClearPrivilegeCacheResponse
+clearPrivilegeCache =
+  performBHRequest . Requests.clearPrivilegeCache
 
 ------------------------------------------------------------------------------
 -- Fleet API

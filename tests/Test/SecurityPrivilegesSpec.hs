@@ -92,3 +92,126 @@ spec = do
               "{\"application\":\"myapp\",\"privileges\":\"read\",\"resources\":[\"*\"]}" ::
               Maybe ApplicationPrivilege
       apvPrivileges decoded `shouldBe` ["read"]
+
+  describe "ActionName" $ do
+    it "round-trips through JSON and IsString" $ do
+      let Just decoded = decode "\"data:read/*\"" :: Maybe ActionName
+      decoded `shouldBe` "data:read/*"
+      encode decoded `shouldBe` "\"data:read/*\""
+
+  describe "ApplicationPrivilegeDefinition" $ do
+    it "round-trips actions + metadata + extras" $ do
+      let bytes =
+            "{\
+            \  \"actions\": [\"data:read/*\", \"action:login\"],\
+            \  \"metadata\": {\"description\": \"Read access\"},\
+            \  \"comment\": \"extra\"\
+            \}"
+          Just decoded = decode bytes :: Maybe ApplicationPrivilegeDefinition
+      NE.toList (apdActions decoded) `shouldBe` ["data:read/*", "action:login"]
+      apdMetadata decoded `shouldSatisfy` isJust
+      KM.lookup "comment" (apdExtras decoded) `shouldSatisfy` isJust
+      let Just rt = decode (encode decoded) :: Maybe ApplicationPrivilegeDefinition
+      NE.toList (apdActions rt) `shouldBe` ["data:read/*", "action:login"]
+      KM.lookup "comment" (apdExtras rt) `shouldSatisfy` isJust
+
+    it "decodes a bare-string action as a singleton" $ do
+      let Just decoded = decode "{\"actions\":\"action:login\"}" :: Maybe ApplicationPrivilegeDefinition
+      NE.toList (apdActions decoded) `shouldBe` ["action:login"]
+
+    it "rejects an empty actions array" $ do
+      decode "{\"actions\":[]}" `shouldBe` (Nothing :: Maybe ApplicationPrivilegeDefinition)
+
+    it "rejects actions missing entirely" $ do
+      decode "{\"metadata\":{}}" `shouldBe` (Nothing :: Maybe ApplicationPrivilegeDefinition)
+
+  describe "ApplicationPrivilegeInfo" $ do
+    it "decodes the GET leaf with application, name, actions, metadata" $ do
+      let bytes =
+            "{\
+            \  \"application\": \"myapp\",\
+            \  \"name\": \"read\",\
+            \  \"actions\": [\"data:read/*\", \"action:login\"],\
+            \  \"metadata\": {\"description\": \"Read access to myapp\"}\
+            \}"
+          Just decoded = decode bytes :: Maybe ApplicationPrivilegeInfo
+      apiApplication decoded `shouldBe` "myapp"
+      apiName decoded `shouldBe` "read"
+      apiActions decoded `shouldBe` ["data:read/*", "action:login"]
+      apiMetadata decoded `shouldSatisfy` isJust
+
+    it "tolerates absent actions (defaults to [])" $ do
+      let Just decoded = decode "{\"application\":\"myapp\",\"name\":\"read\"}" :: Maybe ApplicationPrivilegeInfo
+      apiActions decoded `shouldBe` []
+
+    it "carries unknown fields in extras" $ do
+      let Just decoded = decode "{\"application\":\"myapp\",\"name\":\"read\",\"actions\":[\"*\"],\"note\":\"x\"}" :: Maybe ApplicationPrivilegeInfo
+      KM.lookup "note" (apiExtras decoded) `shouldSatisfy` isJust
+
+  describe "PrivilegesListResponse" $ do
+    it "decodes the two-level {app:{name:leaf}} envelope" $ do
+      let bytes =
+            "{\"myapp\":{\"read\":{\"application\":\"myapp\",\"name\":\"read\",\"actions\":[\"data:read/*\"]}}}"
+          Just decoded = decode bytes :: Maybe PrivilegesListResponse
+      case privilegesListEntries decoded of
+        [(ApplicationName app, [(ApplicationPrivilegeName priv, info)])] -> do
+          app `shouldBe` "myapp"
+          priv `shouldBe` "read"
+          apiApplication info `shouldBe` "myapp"
+          apiActions info `shouldBe` ["data:read/*"]
+        other -> expectationFailure $ "unexpected entries: " <> show other
+
+    it "round-trips a multi-app, multi-privilege envelope" $ do
+      let bytes =
+            "{\
+            \  \"app01\": {\
+            \    \"read\": {\"application\": \"app01\", \"name\": \"read\", \"actions\": [\"*\"]},\
+            \    \"write\": {\"application\": \"app01\", \"name\": \"write\", \"actions\": [\"data:write/*\"]}\
+            \  },\
+            \  \"app02\": {\
+            \    \"all\": {\"application\": \"app02\", \"name\": \"all\", \"actions\": [\"*\"]}\
+            \  }\
+            \}"
+          Just decoded = decode bytes :: Maybe PrivilegesListResponse
+          Just rt = decode (encode decoded) :: Maybe PrivilegesListResponse
+      length (privilegesListEntries decoded) `shouldBe` 2
+      privilegesListEntries rt `shouldBe` privilegesListEntries decoded
+
+  describe "PrivilegeCreatedResponse" $ do
+    it "decodes {app:{name:{created:true}}} to created True" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"created\":true}}}" :: Maybe PrivilegeCreatedResponse
+      pcCreated decoded `shouldBe` True
+
+    it "decodes created:false on update" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"created\":false}}}" :: Maybe PrivilegeCreatedResponse
+      pcCreated decoded `shouldBe` False
+
+    it "re-decodes after encode to the same value" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"created\":true}}}" :: Maybe PrivilegeCreatedResponse
+          Just rt = decode (encode decoded) :: Maybe PrivilegeCreatedResponse
+      rt `shouldBe` decoded
+
+  describe "PrivilegeDeletedResponse" $ do
+    it "decodes {app:{name:{found:true}}}" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"found\":true}}}" :: Maybe PrivilegeDeletedResponse
+      pdFound decoded `shouldBe` Just True
+
+    it "decodes found:false when the privilege was absent" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"found\":false}}}" :: Maybe PrivilegeDeletedResponse
+      pdFound decoded `shouldBe` Just False
+
+    it "re-decodes after encode to the same value (bare-leaf fallback)" $ do
+      let Just decoded = decode "{\"myapp\":{\"read\":{\"found\":true}}}" :: Maybe PrivilegeDeletedResponse
+          Just rt = decode (encode decoded) :: Maybe PrivilegeDeletedResponse
+      rt `shouldBe` decoded
+
+  describe "ClearPrivilegeCacheResponse" $ do
+    it "decodes an empty object" $ do
+      let Just decoded = decode "{}" :: Maybe ClearPrivilegeCacheResponse
+      cpcBody decoded `shouldBe` KM.empty
+
+    it "round-trips an arbitrary object body" $ do
+      let bytes = "{\"cleared\":[\"myapp\"]}"
+          Just decoded = decode bytes :: Maybe ClearPrivilegeCacheResponse
+          Just rt = decode (encode decoded) :: Maybe ClearPrivilegeCacheResponse
+      rt `shouldBe` decoded

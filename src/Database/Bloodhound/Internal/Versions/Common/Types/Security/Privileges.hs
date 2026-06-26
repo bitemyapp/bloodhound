@@ -54,10 +54,40 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges
     applicationPrivilegePrivilegesLens,
     applicationPrivilegeResourcesLens,
     applicationPrivilegeExtrasLens,
+
+    -- * Application privilege CRUD (/_security/privilege/*)
+    ActionName (..),
+
+    -- ** PUT request body
+    ApplicationPrivilegeDefinition (..),
+    defaultApplicationPrivilegeDefinition,
+    applicationPrivilegeDefinitionActionsLens,
+    applicationPrivilegeDefinitionMetadataLens,
+    applicationPrivilegeDefinitionExtrasLens,
+
+    -- ** GET leaf
+    ApplicationPrivilegeInfo (..),
+    applicationPrivilegeInfoApplicationLens,
+    applicationPrivilegeInfoNameLens,
+    applicationPrivilegeInfoActionsLens,
+    applicationPrivilegeInfoMetadataLens,
+    applicationPrivilegeInfoExtrasLens,
+
+    -- ** Responses
+    PrivilegesListResponse (..),
+    privilegesListResponseEntriesLens,
+    PrivilegeCreatedResponse (..),
+    privilegeCreatedResponseCreatedLens,
+    PrivilegeDeletedResponse (..),
+    privilegeDeletedResponseFoundLens,
+    ClearPrivilegeCacheResponse (..),
+    clearPrivilegeCacheBodyLens,
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Aeson
+import Data.Aeson.Key (fromText, toText)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
 import Data.List.NonEmpty (NonEmpty (..))
@@ -375,3 +405,361 @@ applicationPrivilegeExtrasLens ::
   Lens' ApplicationPrivilege (KeyMap Value)
 applicationPrivilegeExtrasLens =
   lens apvExtras (\x y -> x {apvExtras = y})
+
+------------------------------------------------------------------------------
+-- Application privilege CRUD (/_security/privilege/*)
+--
+-- The @/_security/privilege*@ endpoints manage application privileges
+-- /as definitions/: each privilege is identified by an
+-- @<application>@\/@<privilege>@ pair and grants a list of @actions@. This
+-- is distinct from the role-binding 'ApplicationPrivilege' above, which
+-- records how a /role/ references a privilege (application + privilege
+-- names + resources). The two shapes are not interchangeable on the wire:
+-- definitions carry @actions@\/@metadata@, role bindings carry
+-- @privileges@\/@resources@.
+--
+-- Wire envelopes (see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-put-privileges.html>
+-- and friends):
+--
+
+-- * @PUT /_security/privilege/{app}/{name}@ — 'ApplicationPrivilegeDefinition'
+
+--   body, 'PrivilegeCreatedResponse' (the @created@ leaf of the
+--   @{app:{name:{created}}}@ envelope).
+
+-- * @GET /_security/privilege[/{app}[/{name}]]@ — 'PrivilegesListResponse'
+
+--   (an @{app:{name:leaf}}@ object; the leaf is 'ApplicationPrivilegeInfo').
+
+-- * @DELETE /_security/privilege/{app}/{name}@ — 'PrivilegeDeletedResponse'
+
+--   (the @found@ leaf of the @{app:{name:{found}}}@ envelope).
+
+-- * @POST /_security/privilege/{apps}/_clear_cache@ —
+
+--   'ClearPrivilegeCacheResponse'.
+
+-- | An action name granted by an application privilege (e.g.
+-- @data:read\/*@, @action:login@). Action names are an open-ended,
+-- application-defined string vocabulary (ES only requires they contain
+-- @\/@, @*@ or @:@), so — like 'ClusterPrivilege' — this is an opaque
+-- 'Text' wrapper rather than a closed sum-type.
+newtype ActionName = ActionName {unActionName :: Text}
+  deriving newtype (Eq, Show, Ord, IsString, ToJSON, FromJSON)
+
+------------------------------------------------------------------------------
+-- PUT request body
+------------------------------------------------------------------------------
+
+-- | The body of @PUT /_security/privilege/{app}/{name}@. @actions@ is
+-- required and must be non-empty (ES rejects an empty array); @metadata@
+-- is an optional opaque object whose @_*@-prefixed keys are reserved for
+-- system use. Unknown sibling fields round-trip in 'apdExtras'.
+data ApplicationPrivilegeDefinition = ApplicationPrivilegeDefinition
+  { apdActions :: NonEmpty ActionName,
+    apdMetadata :: Maybe Value,
+    apdExtras :: KeyMap Value
+  }
+  deriving stock (Eq, Show)
+
+-- | Minimal privilege definition: the given @actions@, no metadata, no
+-- extras.
+defaultApplicationPrivilegeDefinition ::
+  NonEmpty ActionName ->
+  ApplicationPrivilegeDefinition
+defaultApplicationPrivilegeDefinition actions =
+  ApplicationPrivilegeDefinition
+    { apdActions = actions,
+      apdMetadata = Nothing,
+      apdExtras = KM.empty
+    }
+
+applicationPrivilegeDefinitionKnownKeys :: [Key]
+applicationPrivilegeDefinitionKnownKeys = ["actions", "metadata"]
+
+instance FromJSON ApplicationPrivilegeDefinition where
+  parseJSON = withObject "ApplicationPrivilegeDefinition" $ \o -> do
+    actions <- parseStringOrArray "privilege definition 'actions'" =<< o .: "actions"
+    metadata <- o .:? "metadata"
+    let extras =
+          KM.fromList $
+            filter ((`notElem` applicationPrivilegeDefinitionKnownKeys) . fst) $
+              KM.toList o
+    pure
+      ApplicationPrivilegeDefinition
+        { apdActions = actions,
+          apdMetadata = metadata,
+          apdExtras = extras
+        }
+
+instance ToJSON ApplicationPrivilegeDefinition where
+  toJSON ApplicationPrivilegeDefinition {..} =
+    object $
+      catMaybes
+        [ Just ("actions" .= apdActions),
+          ("metadata" .=) <$> apdMetadata
+        ]
+        <> [toPair kv | kv <- KM.toList apdExtras]
+    where
+      toPair (k, v) = k .= v
+
+------------------------------------------------------------------------------
+-- GET leaf
+------------------------------------------------------------------------------
+
+-- | A single privilege as returned by @GET /_security/privilege*@. ES
+-- echoes both @application@ and @name@ alongside the @actions@ and
+-- optional @metadata@. Unknown sibling fields round-trip in 'apiExtras'.
+data ApplicationPrivilegeInfo = ApplicationPrivilegeInfo
+  { apiApplication :: ApplicationName,
+    apiName :: ApplicationPrivilegeName,
+    apiActions :: [ActionName],
+    apiMetadata :: Maybe Value,
+    apiExtras :: KeyMap Value
+  }
+  deriving stock (Eq, Show)
+
+applicationPrivilegeInfoKnownKeys :: [Key]
+applicationPrivilegeInfoKnownKeys =
+  ["application", "name", "actions", "metadata"]
+
+instance FromJSON ApplicationPrivilegeInfo where
+  parseJSON = withObject "ApplicationPrivilegeInfo" $ \o -> do
+    application <- o .: "application"
+    name <- o .: "name"
+    actions <- parseOptList "privilege info 'actions'" =<< o .:? "actions"
+    metadata <- o .:? "metadata"
+    let extras =
+          KM.fromList $
+            filter ((`notElem` applicationPrivilegeInfoKnownKeys) . fst) $
+              KM.toList o
+    pure
+      ApplicationPrivilegeInfo
+        { apiApplication = application,
+          apiName = name,
+          apiActions = actions,
+          apiMetadata = metadata,
+          apiExtras = extras
+        }
+
+instance ToJSON ApplicationPrivilegeInfo where
+  toJSON ApplicationPrivilegeInfo {..} =
+    object $
+      catMaybes
+        [ Just ("application" .= apiApplication),
+          Just ("name" .= apiName),
+          Just ("actions" .= apiActions),
+          ("metadata" .=) <$> apiMetadata
+        ]
+        <> [toPair kv | kv <- KM.toList apiExtras]
+    where
+      toPair (k, v) = k .= v
+
+------------------------------------------------------------------------------
+-- GET list response (two-level {app:{name:leaf}})
+------------------------------------------------------------------------------
+
+-- | Response of @GET /_security/privilege[/{app}[/{name}]]@: an ES object
+-- keyed by application name, then by privilege name, whose leaf is an
+-- 'ApplicationPrivilegeInfo'. The decoder folds the two-level object into
+-- a list of @(application, [(privilege, info)])@ pairs so the list-all,
+-- list-app and get-one variants share one response type. The encoder
+-- reproduces the object-keyed shape.
+newtype PrivilegesListResponse = PrivilegesListResponse
+  { privilegesListEntries ::
+      [(ApplicationName, [(ApplicationPrivilegeName, ApplicationPrivilegeInfo)])]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON PrivilegesListResponse where
+  parseJSON = withObject "PrivilegesListResponse" $ \o -> do
+    entries <- traverse parseApp (KM.toList o)
+    pure (PrivilegesListResponse entries)
+    where
+      parseApp (appKey, appVal) =
+        withObject "PrivilegesListResponse application" parseNames appVal
+        where
+          parseNames appObj = do
+            namePairs <- traverse parseName (KM.toList appObj)
+            pure (ApplicationName (toText appKey), namePairs)
+          parseName (nameKey, leafVal) = do
+            info <- parseJSON leafVal
+            pure (ApplicationPrivilegeName (toText nameKey), info)
+
+instance ToJSON PrivilegesListResponse where
+  toJSON (PrivilegesListResponse entries) =
+    Object $
+      KM.fromList
+        [ ( fromText (unApplicationName app),
+            Object
+              ( KM.fromList
+                  [ (fromText (unApplicationPrivilegeName n), toJSON info)
+                    | (n, info) <- namePairs
+                  ]
+              )
+          )
+          | (app, namePairs) <- entries
+        ]
+
+------------------------------------------------------------------------------
+-- PUT / DELETE response leaves (two-level envelope, leaf-only projection)
+------------------------------------------------------------------------------
+
+-- | Response of @PUT /_security/privilege/{app}/{name}@. ES wraps the
+-- boolean in a two-level @{app:{name:{created}}}@ envelope; since the
+-- request always targets a single privilege, the decoder descends to that
+-- leaf and exposes only @created@ (@false@ when an existing privilege was
+-- updated rather than created). 'toJSON' emits the leaf alone — the
+-- application\/privilege names are not retained by this projection.
+newtype PrivilegeCreatedResponse = PrivilegeCreatedResponse
+  { pcCreated :: Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON PrivilegeCreatedResponse where
+  parseJSON =
+    parsePrivilegeEnvelopeLeaf "PrivilegeCreatedResponse" $ \leaf ->
+      PrivilegeCreatedResponse <$> leaf .: "created"
+
+instance ToJSON PrivilegeCreatedResponse where
+  toJSON PrivilegeCreatedResponse {..} = object ["created" .= pcCreated]
+
+-- | Response of @DELETE /_security/privilege/{app}/{name}@. Like
+-- 'PrivilegeCreatedResponse', ES wraps @found@ in @{app:{name:{found}}}@;
+-- the decoder descends to the leaf. @found@ is @false@ when the privilege
+-- did not exist.
+newtype PrivilegeDeletedResponse = PrivilegeDeletedResponse
+  { pdFound :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON PrivilegeDeletedResponse where
+  parseJSON =
+    parsePrivilegeEnvelopeLeaf "PrivilegeDeletedResponse" $ \leaf -> do
+      found <- leaf .:? "found"
+      pure PrivilegeDeletedResponse {pdFound = found}
+
+instance ToJSON PrivilegeDeletedResponse where
+  toJSON PrivilegeDeletedResponse {..} =
+    omitNulls $ catMaybes [("found" .=) <$> pdFound]
+
+------------------------------------------------------------------------------
+-- Clear-cache response
+------------------------------------------------------------------------------
+
+-- | Response of @POST /_security/privilege/{apps}/_clear_cache@. ES
+-- returns a (frequently empty) object whose concrete shape varies across
+-- versions, so the body is carried opaquely and round-trips whatever ES
+-- sends.
+newtype ClearPrivilegeCacheResponse = ClearPrivilegeCacheResponse
+  { cpcBody :: KeyMap Value
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON ClearPrivilegeCacheResponse where
+  parseJSON = withObject "ClearPrivilegeCacheResponse" $ \o ->
+    pure (ClearPrivilegeCacheResponse o)
+
+instance ToJSON ClearPrivilegeCacheResponse where
+  toJSON (ClearPrivilegeCacheResponse o) = Object o
+
+------------------------------------------------------------------------------
+-- Envelope-descent helper
+------------------------------------------------------------------------------
+
+-- | Both 'PrivilegeCreatedResponse' and 'PrivilegeDeletedResponse' arrive
+-- as a two-level @{app:{name:leaf}}@ envelope. The request always targets
+-- a single privilege, so the envelope has exactly one application and one
+-- name; this helper descends to that leaf object and hands it to
+-- @parseLeaf@. It also accepts a /bare/ leaf object (no envelope) so that
+-- 'toJSON' — which emits only the leaf — round-trips, and so partial or
+-- proxy responses that drop the envelope still decode. Descent is tried
+-- first: a bare leaf fails to descend (its single value is not an
+-- object), then the leaf parser runs directly. A malformed (empty or
+-- shallow) envelope fails to parse.
+parsePrivilegeEnvelopeLeaf ::
+  String ->
+  (Object -> Parser a) ->
+  Value ->
+  Parser a
+parsePrivilegeEnvelopeLeaf label parseLeaf v =
+  descend v <|> withObject (label <> " leaf") parseLeaf v
+  where
+    descend = withObject label descApp
+    descApp o =
+      case KM.toList o of
+        [] -> fail (label <> ": empty envelope, expected {app:{name:{...}}}")
+        ((_, appVal) : _) ->
+          withObject (label <> " application") descName appVal
+    descName appObj =
+      case KM.toList appObj of
+        [] -> fail (label <> ": empty application object")
+        ((_, leafVal) : _) ->
+          withObject (label <> " leaf") parseLeaf leafVal
+
+------------------------------------------------------------------------------
+-- Lenses (CRUD layer)
+------------------------------------------------------------------------------
+
+applicationPrivilegeDefinitionActionsLens ::
+  Lens' ApplicationPrivilegeDefinition (NonEmpty ActionName)
+applicationPrivilegeDefinitionActionsLens =
+  lens apdActions (\x y -> x {apdActions = y})
+
+applicationPrivilegeDefinitionMetadataLens ::
+  Lens' ApplicationPrivilegeDefinition (Maybe Value)
+applicationPrivilegeDefinitionMetadataLens =
+  lens apdMetadata (\x y -> x {apdMetadata = y})
+
+applicationPrivilegeDefinitionExtrasLens ::
+  Lens' ApplicationPrivilegeDefinition (KeyMap Value)
+applicationPrivilegeDefinitionExtrasLens =
+  lens apdExtras (\x y -> x {apdExtras = y})
+
+applicationPrivilegeInfoApplicationLens ::
+  Lens' ApplicationPrivilegeInfo ApplicationName
+applicationPrivilegeInfoApplicationLens =
+  lens apiApplication (\x y -> x {apiApplication = y})
+
+applicationPrivilegeInfoNameLens ::
+  Lens' ApplicationPrivilegeInfo ApplicationPrivilegeName
+applicationPrivilegeInfoNameLens =
+  lens apiName (\x y -> x {apiName = y})
+
+applicationPrivilegeInfoActionsLens ::
+  Lens' ApplicationPrivilegeInfo [ActionName]
+applicationPrivilegeInfoActionsLens =
+  lens apiActions (\x y -> x {apiActions = y})
+
+applicationPrivilegeInfoMetadataLens ::
+  Lens' ApplicationPrivilegeInfo (Maybe Value)
+applicationPrivilegeInfoMetadataLens =
+  lens apiMetadata (\x y -> x {apiMetadata = y})
+
+applicationPrivilegeInfoExtrasLens ::
+  Lens' ApplicationPrivilegeInfo (KeyMap Value)
+applicationPrivilegeInfoExtrasLens =
+  lens apiExtras (\x y -> x {apiExtras = y})
+
+privilegesListResponseEntriesLens ::
+  Lens'
+    PrivilegesListResponse
+    [(ApplicationName, [(ApplicationPrivilegeName, ApplicationPrivilegeInfo)])]
+privilegesListResponseEntriesLens =
+  lens privilegesListEntries (\_ y -> PrivilegesListResponse y)
+
+privilegeCreatedResponseCreatedLens ::
+  Lens' PrivilegeCreatedResponse Bool
+privilegeCreatedResponseCreatedLens =
+  lens pcCreated (\x y -> x {pcCreated = y})
+
+privilegeDeletedResponseFoundLens ::
+  Lens' PrivilegeDeletedResponse (Maybe Bool)
+privilegeDeletedResponseFoundLens =
+  lens pdFound (\x y -> x {pdFound = y})
+
+clearPrivilegeCacheBodyLens ::
+  Lens' ClearPrivilegeCacheResponse (KeyMap Value)
+clearPrivilegeCacheBodyLens =
+  lens cpcBody (\x y -> x {cpcBody = y})
