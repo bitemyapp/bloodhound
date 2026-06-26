@@ -110,6 +110,7 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime as Reexport
+import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.SyncedFlush as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 
 -- $dataStreams

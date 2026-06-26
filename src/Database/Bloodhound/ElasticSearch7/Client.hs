@@ -39,6 +39,16 @@ module Database.Bloodhound.ElasticSearch7.Client
     defaultTermsEnumOptions,
     termsEnumOptionsParams,
     TermsEnumResponse (..),
+    SyncedFlushResult (..),
+    SyncedFlushShardGroup (..),
+    SyncedFlushFailure (..),
+    SyncedFlushOptions (..),
+    defaultSyncedFlushOptions,
+    syncedFlushOptionsParams,
+    syncedFlushIndex,
+    syncedFlushIndexWith,
+    freezeIndex,
+    unfreezeIndex,
   )
 where
 
@@ -48,7 +58,7 @@ import Data.Monoid
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
-import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests
+import Database.Bloodhound.ElasticSearch7.Requests qualified as Requests
 import Database.Bloodhound.ElasticSearch7.Types
 import Prelude hiding (filter, head)
 
@@ -410,3 +420,56 @@ getTermsEnumWith ::
   m TermsEnumResponse
 getTermsEnumWith mIndices opts req =
   performBHRequest $ Requests.getTermsEnumWith mIndices opts req
+
+-- | 'syncedFlushIndex' performs a synced flush on an index. Maps to the
+-- deprecated @POST \/{index}/_flush/synced@ endpoint (deprecated in
+-- 7.6, removed in 8.0). Prefer
+-- 'Database.Bloodhound.Common.Client.flushIndex' for new code.
+--
+-- Equivalent to
+-- @'syncedFlushIndexWith' 'defaultSyncedFlushOptions'@.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED syncedFlushIndex "Synced flush was deprecated in ES 7.6 and removed in 8.0. Use flushIndex instead. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>" #-}
+syncedFlushIndex ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  m SyncedFlushResult
+syncedFlushIndex = syncedFlushIndexWith defaultSyncedFlushOptions
+
+-- | 'syncedFlushIndexWith' is the fully-parameterised form of
+-- 'syncedFlushIndex'.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED syncedFlushIndexWith "Synced flush was deprecated in ES 7.6 and removed in 8.0. Use flushIndex instead. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>" #-}
+syncedFlushIndexWith ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  SyncedFlushOptions ->
+  IndexName ->
+  m SyncedFlushResult
+syncedFlushIndexWith opts indexName =
+  performBHRequest $ Requests.syncedFlushIndexWith opts indexName
+
+-- | 'freezeIndex' freezes an index. Maps to the deprecated
+-- @POST \/{index}/_freeze@ endpoint (deprecated in 7.14, removed in
+-- 8.0). Avoid this in new code.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED freezeIndex "Freeze index was deprecated in ES 7.14 and removed in 8.0. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html>" #-}
+freezeIndex ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  m ShardsResult
+freezeIndex indexName = performBHRequest $ Requests.freezeIndex indexName
+
+-- | 'unfreezeIndex' unfreezes an index. Maps to the deprecated
+-- @POST \/{index}/_unfreeze@ endpoint (deprecated in 7.14, removed in
+-- 8.0). Avoid this in new code.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED unfreezeIndex "Unfreeze index was deprecated in ES 7.14 and removed in 8.0. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html>" #-}
+unfreezeIndex ::
+  (MonadBH m, WithBackend ElasticSearch7 m) =>
+  IndexName ->
+  m ShardsResult
+unfreezeIndex indexName = performBHRequest $ Requests.unfreezeIndex indexName

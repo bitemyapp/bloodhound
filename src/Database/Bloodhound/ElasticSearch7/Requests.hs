@@ -24,11 +24,17 @@ module Database.Bloodhound.ElasticSearch7.Requests
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
+
+    -- * Deprecated index endpoints (ES 7.x only, removed in 8.0)
+    syncedFlushIndex,
+    syncedFlushIndexWith,
+    freezeIndex,
+    unfreezeIndex,
   )
 where
 
 import Data.Aeson
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.ElasticSearch7.Types
@@ -511,3 +517,78 @@ getTermsEnumWith mIndices opts req =
         Just [] -> ["_terms_enum"]
         Just (first : rest) ->
           [T.intercalate "," (map unIndexName (first : rest)), "_terms_enum"]
+
+-- | 'syncedFlushIndex' performs a synced flush on an index. Maps to the
+-- deprecated @POST \/{index}/_flush/synced@ endpoint, which was
+-- deprecated in 7.6 and /removed in Elasticsearch 8.0/. A regular
+-- 'Database.Bloodhound.Common.Requests.flushIndex' has the same effect
+-- on 7.6+; prefer it for new code.
+--
+-- Equivalent to
+-- @'syncedFlushIndexWith' 'defaultSyncedFlushOptions'@. Use the @With@
+-- variant to pass @ignore_unavailable@, @allow_no_indices@ or
+-- @expand_wildcards@.
+--
+-- Returns 'SyncedFlushResult' (a top-level @_shards@ summary plus a
+-- per-index breakdown of how many shards sync-flushed cleanly).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED syncedFlushIndex "Synced flush was deprecated in ES 7.6 and removed in 8.0. Use flushIndex instead. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>" #-}
+syncedFlushIndex ::
+  IndexName ->
+  BHRequest StatusDependant SyncedFlushResult
+syncedFlushIndex = syncedFlushIndexWith defaultSyncedFlushOptions
+
+-- | 'syncedFlushIndexWith' is the fully-parameterised form of
+-- 'syncedFlushIndex'. Every URI parameter accepted by
+-- @POST \/{index}/_flush/synced@ is exposed via 'SyncedFlushOptions';
+-- pass 'defaultSyncedFlushOptions' to reproduce the parameterless
+-- behaviour.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED syncedFlushIndexWith "Synced flush was deprecated in ES 7.6 and removed in 8.0. Use flushIndex instead. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html>" #-}
+syncedFlushIndexWith ::
+  SyncedFlushOptions ->
+  IndexName ->
+  BHRequest StatusDependant SyncedFlushResult
+syncedFlushIndexWith opts indexName =
+  post endpoint emptyBody
+  where
+    endpoint =
+      [unIndexName indexName, "_flush", "synced"]
+        `withQueries` syncedFlushOptionsParams opts
+
+-- | 'freezeIndex' freezes an index. Maps to the deprecated
+-- @POST \/{index}/_freeze@ endpoint, which was deprecated in 7.14 and
+-- /removed in Elasticsearch 8.0/. Frozen indices are not supported on
+-- newer versions; avoid this in new code.
+--
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-lifecycle-management.html>
+-- and the freeze API notes.
+--
+-- @since 0.26.0.0
+{-# DEPRECATED freezeIndex "Freeze index was deprecated in ES 7.14 and removed in 8.0. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html>" #-}
+freezeIndex :: IndexName -> BHRequest StatusDependant ShardsResult
+freezeIndex indexName =
+  post [unIndexName indexName, "_freeze"] emptyBody
+
+-- | 'unfreezeIndex' unfreezes an index. Maps to the deprecated
+-- @POST \/{index}/_unfreeze@ endpoint, which was deprecated in 7.14 and
+-- /removed in Elasticsearch 8.0\. Avoid this in new code.
+--
+-- Returns 'ShardsResult' (the @{\"_shards\": {...}}@ envelope).
+--
+-- @since 0.26.0.0
+{-# DEPRECATED unfreezeIndex "Unfreeze index was deprecated in ES 7.14 and removed in 8.0. See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html>" #-}
+unfreezeIndex :: IndexName -> BHRequest StatusDependant ShardsResult
+unfreezeIndex indexName =
+  post [unIndexName indexName, "_unfreeze"] emptyBody

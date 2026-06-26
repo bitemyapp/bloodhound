@@ -130,6 +130,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
+      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.SyncedFlush
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
@@ -283,6 +284,7 @@ test-suite bloodhound-tests
       Test.FieldCapsSpec
       Test.FieldUsageStatsSpec
       Test.FeaturesSpec
+      Test.FreezeIndexSpec
       Test.HighlightsSpec
       Test.HealthReportSpec
       Test.HybridQuerySpec
@@ -361,6 +363,7 @@ test-suite bloodhound-tests
       Test.SortingSpec
       Test.SourceFilteringSpec
       Test.SuggestSpec
+      Test.SyncedFlushSpec
       Test.SynonymsSpec
       Test.TasksSpec
       Test.TemplatesSpec
