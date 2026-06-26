@@ -111,6 +111,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation as Reexpor
 import Database.Bloodhound.Internal.Versions.Common.Types.Analysis as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Analyze as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Autoscaling as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Cat as Reexport

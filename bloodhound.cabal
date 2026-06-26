@@ -63,6 +63,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Analysis
       Database.Bloodhound.Internal.Versions.Common.Types.Analyze
       Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
+      Database.Bloodhound.Internal.Versions.Common.Types.Autoscaling
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
       Database.Bloodhound.Internal.Versions.Common.Types.CCR
       Database.Bloodhound.Internal.Versions.Common.Types.Cat
@@ -280,6 +281,7 @@ test-suite bloodhound-tests
       Test.AnalyzeSpec
       Test.AnomalyDetectionSpec
       Test.AsyncSearchSpec
+      Test.AutoscalingSpec
       Test.BulkAPISpec
       Test.CatSpec
       Test.CCRSpec

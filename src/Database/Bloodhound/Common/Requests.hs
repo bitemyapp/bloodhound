@@ -411,6 +411,12 @@ module Database.Bloodhound.Common.Requests
     getEnrichExecuteStats,
     getEnrichPolicyExecuteStats,
 
+    -- ** Autoscaling
+    putAutoscalingPolicy,
+    getAutoscalingPolicy,
+    deleteAutoscalingPolicy,
+    getAutoscalingCapacity,
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -6960,6 +6966,80 @@ getEnrichPolicyExecuteStats ::
   BHRequest StatusDependant EnrichExecuteStatsResponse
 getEnrichPolicyExecuteStats (EnrichPolicyId pid) =
   get ["_enrich", "policy", pid, "_execute_stats"]
+
+------------------------------------------------------------------------------
+-- Autoscaling API
+--
+-- The autoscaling endpoints live in the X-Pack tier and are designed for
+-- indirect use by cloud orchestrators (Elasticsearch Service, ECE, ECK).
+-- They share the ES 7.x\/8.x\/9.x wire surface, so the requests live in the
+-- Common layer alongside SLM\/Enrich. Endpoint reference (see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Autoscaling" for the
+-- request/response shapes):
+
+-- * @PUT /_autoscaling/policy/{name}@ — 'putAutoscalingPolicy'
+
+-- * @GET /_autoscaling/policy/{name}@ — 'getAutoscalingPolicy'
+
+-- * @DELETE /_autoscaling/policy/{name}@ — 'deleteAutoscalingPolicy'
+
+-- * @GET /_autoscaling/capacity@ — 'getAutoscalingCapacity'
+
+-- | 'putAutoscalingPolicy' creates or replaces an autoscaling policy by name.
+-- Maps to @PUT /_autoscaling/policy/{name}@ and returns 'Acknowledged' on
+-- success. The 'AutoscalingPolicy' body is encoded verbatim — its top level
+-- is a @roles@ array and a @deciders@ object.
+--
+-- Autoscaling is part of the X-Pack tier and is available across ES
+-- 7.x\/8.x\/9.x with the same wire surface, so the request lives in the Common
+-- layer and is re-exported by every ES client module. OpenSearch does not
+-- implement the autoscaling API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-put-autoscaling-policy.html>.
+putAutoscalingPolicy ::
+  AutoscalingPolicyName ->
+  AutoscalingPolicy ->
+  BHRequest StatusDependant Acknowledged
+putAutoscalingPolicy (AutoscalingPolicyName name) policy =
+  put ["_autoscaling", "policy", name] (encode policy)
+
+-- | 'getAutoscalingPolicy' retrieves a single autoscaling policy by name.
+-- Maps to @GET /_autoscaling/policy/{name}@ and returns the bare
+-- 'AutoscalingPolicy' body (ES returns @roles@ and @deciders@ directly,
+-- without an envelope).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-get-autoscaling-policy.html>.
+getAutoscalingPolicy ::
+  AutoscalingPolicyName ->
+  BHRequest StatusDependant AutoscalingPolicy
+getAutoscalingPolicy (AutoscalingPolicyName name) =
+  get ["_autoscaling", "policy", name]
+
+-- | 'deleteAutoscalingPolicy' deletes a single autoscaling policy by name.
+-- Maps to @DELETE /_autoscaling/policy/{name}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-delete-autoscaling-policy.html>.
+deleteAutoscalingPolicy ::
+  AutoscalingPolicyName ->
+  BHRequest StatusDependant Acknowledged
+deleteAutoscalingPolicy (AutoscalingPolicyName name) =
+  delete ["_autoscaling", "policy", name]
+
+-- | 'getAutoscalingCapacity' reports the current autoscaling capacity for
+-- every configured policy — the storage\/memory ES says each tier needs
+-- versus what it currently has, plus the nodes and per-decider results used
+-- to derive it. Maps to @GET /_autoscaling/capacity@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-get-autoscaling-capacity.html>.
+getAutoscalingCapacity ::
+  BHRequest StatusDependant AutoscalingCapacity
+getAutoscalingCapacity =
+  get ["_autoscaling", "capacity"]
 
 ------------------------------------------------------------------------------
 -- Fleet API

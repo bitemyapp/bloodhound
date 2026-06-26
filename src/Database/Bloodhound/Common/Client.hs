@@ -590,6 +590,21 @@ module Database.Bloodhound.Common.Client
     EnrichExecuteOptions (..),
     defaultEnrichExecuteOptions,
 
+    -- ** Autoscaling
+    putAutoscalingPolicy,
+    getAutoscalingPolicy,
+    deleteAutoscalingPolicy,
+    getAutoscalingCapacity,
+    AutoscalingPolicyName (..),
+    AutoscalingPolicy (..),
+    defaultAutoscalingPolicy,
+    AutoscalingCapacity (..),
+    AutoscalingCapacityPolicy (..),
+    CapacitySize (..),
+    AutoscalingResource (..),
+    AutoscalingCurrentNode (..),
+    AutoscalingDeciderResult (..),
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -3858,6 +3873,56 @@ getEnrichPolicyExecuteStats ::
   m EnrichExecuteStatsResponse
 getEnrichPolicyExecuteStats =
   performBHRequest . Requests.getEnrichPolicyExecuteStats
+
+------------------------------------------------------------------------------
+-- Autoscaling API
+
+-- | 'putAutoscalingPolicy' creates or replaces an autoscaling policy by name.
+-- Maps to @PUT /_autoscaling/policy/{name}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-put-autoscaling-policy.html>.
+putAutoscalingPolicy ::
+  (MonadBH m) =>
+  AutoscalingPolicyName ->
+  AutoscalingPolicy ->
+  m Acknowledged
+putAutoscalingPolicy name policy =
+  performBHRequest $ Requests.putAutoscalingPolicy name policy
+
+-- | 'getAutoscalingPolicy' retrieves a single autoscaling policy by name.
+-- Maps to @GET /_autoscaling/policy/{name}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-get-autoscaling-policy.html>.
+getAutoscalingPolicy ::
+  (MonadBH m) =>
+  AutoscalingPolicyName ->
+  m AutoscalingPolicy
+getAutoscalingPolicy =
+  performBHRequest . Requests.getAutoscalingPolicy
+
+-- | 'deleteAutoscalingPolicy' deletes a single autoscaling policy by name.
+-- Maps to @DELETE /_autoscaling/policy/{name}@ and returns 'Acknowledged'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-delete-autoscaling-policy.html>.
+deleteAutoscalingPolicy ::
+  (MonadBH m) =>
+  AutoscalingPolicyName ->
+  m Acknowledged
+deleteAutoscalingPolicy =
+  performBHRequest . Requests.deleteAutoscalingPolicy
+
+-- | 'getAutoscalingCapacity' reports the current autoscaling capacity for
+-- every configured policy. Maps to @GET /_autoscaling/capacity@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/autoscaling-get-autoscaling-capacity.html>.
+getAutoscalingCapacity :: (MonadBH m) => m AutoscalingCapacity
+getAutoscalingCapacity =
+  performBHRequest Requests.getAutoscalingCapacity
 
 ------------------------------------------------------------------------------
 -- Fleet API
