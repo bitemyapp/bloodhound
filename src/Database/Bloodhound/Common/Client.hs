@@ -864,6 +864,60 @@ module Database.Bloodhound.Common.Client
     XpackBuild (..),
     XpackLicense (..),
 
+    -- ** Transform
+    putTransform,
+    putTransformWith,
+    updateTransform,
+    updateTransformWith,
+    getTransforms,
+    getTransformsWith,
+    deleteTransform,
+    deleteTransformWith,
+    startTransform,
+    startTransformWith,
+    stopTransform,
+    stopTransformWith,
+    previewTransform,
+    previewTransformWith,
+    getTransformStats,
+    getTransformStatsWith,
+    explainTransform,
+    TransformId (..),
+    TransformState (..),
+    TransformHealth (..),
+    TransformSource (..),
+    TransformDestination (..),
+    TransformLatest (..),
+    TransformSync (..),
+    TransformSyncTime (..),
+    TransformSettings (..),
+    TransformConfig (..),
+    PutTransformResponse (..),
+    TransformsResponse (..),
+    DeleteTransformResponse (..),
+    StopTransformResponse (..),
+    PreviewTransformResponse (..),
+    TransformStatsResponse (..),
+    TransformStats (..),
+    TransformExplainResponse (..),
+    TransformExplainEntry (..),
+    PutTransformOptions (..),
+    defaultPutTransformOptions,
+    UpdateTransformOptions (..),
+    defaultUpdateTransformOptions,
+    GetTransformsOptions (..),
+    defaultGetTransformsOptions,
+    DeleteTransformOptions (..),
+    defaultDeleteTransformOptions,
+    StartTransformOptions (..),
+    defaultStartTransformOptions,
+    StopTransformOptions (..),
+    defaultStopTransformOptions,
+    PreviewTransformOptions (..),
+    defaultPreviewTransformOptions,
+    GetTransformStatsOptions (..),
+    defaultGetTransformStatsOptions,
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -4970,6 +5024,228 @@ getTrialStatus = performBHRequest Requests.getTrialStatus
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/info-api.html>.
 getXpack :: (MonadBH m) => m XpackInfo
 getXpack = performBHRequest Requests.getXpack
+
+------------------------------------------------------------------------------
+-- Transform API
+
+-- | 'putTransform' creates a transform. Maps to
+-- @PUT /_transform/{transform_id}@ and returns 'PutTransformResponse' on
+-- success. Use 'putTransformWith' to forward the @defer_validation@ or
+-- @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/create-transform.html>.
+putTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  TransformConfig ->
+  m PutTransformResponse
+putTransform tid config =
+  performBHRequest $ Requests.putTransform tid config
+
+-- | Like 'putTransform' but accepts 'PutTransformOptions' carrying the
+-- documented @defer_validation@ and @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/create-transform.html>.
+putTransformWith ::
+  (MonadBH m) =>
+  TransformId ->
+  TransformConfig ->
+  PutTransformOptions ->
+  m PutTransformResponse
+putTransformWith tid config opts =
+  performBHRequest $ Requests.putTransformWith tid config opts
+
+-- | 'updateTransform' updates an existing transform. Maps to
+-- @POST /_transform/{transform_id}/_update@ and returns 'Acknowledged'
+-- on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/update-transform.html>.
+updateTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  TransformConfig ->
+  m Acknowledged
+updateTransform tid config =
+  performBHRequest $ Requests.updateTransform tid config
+
+-- | Like 'updateTransform' but accepts 'UpdateTransformOptions' carrying
+-- the documented @defer_validation@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/update-transform.html>.
+updateTransformWith ::
+  (MonadBH m) =>
+  TransformId ->
+  TransformConfig ->
+  UpdateTransformOptions ->
+  m Acknowledged
+updateTransformWith tid config opts =
+  performBHRequest $ Requests.updateTransformWith tid config opts
+
+-- | 'getTransforms' lists transforms. @'Nothing'@ returns every transform
+-- on the cluster; @'Just' tid@ returns just that one.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform.html>.
+getTransforms ::
+  (MonadBH m) =>
+  Maybe TransformId ->
+  m TransformsResponse
+getTransforms = performBHRequest . Requests.getTransforms
+
+-- | Like 'getTransforms' but accepts 'GetTransformsOptions' carrying the
+-- documented @from@, @size@, @allow_no_match@ and @exclude_generated@
+-- query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform.html>.
+getTransformsWith ::
+  (MonadBH m) =>
+  Maybe TransformId ->
+  GetTransformsOptions ->
+  m TransformsResponse
+getTransformsWith mTid opts =
+  performBHRequest $ Requests.getTransformsWith mTid opts
+
+-- | 'deleteTransform' deletes a transform by id. Maps to
+-- @DELETE /_transform/{transform_id}@ and returns
+-- 'DeleteTransformResponse' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-transform.html>.
+deleteTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  m DeleteTransformResponse
+deleteTransform = performBHRequest . Requests.deleteTransform
+
+-- | Like 'deleteTransform' but accepts 'DeleteTransformOptions' carrying
+-- the documented @force@ and @delete_dest_index@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-transform.html>.
+deleteTransformWith ::
+  (MonadBH m) =>
+  TransformId ->
+  DeleteTransformOptions ->
+  m DeleteTransformResponse
+deleteTransformWith tid opts =
+  performBHRequest $ Requests.deleteTransformWith tid opts
+
+-- | 'startTransform' starts a transform. Maps to
+-- @POST /_transform/{transform_id}/_start@ and returns 'Acknowledged'
+-- on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-transform.html>.
+startTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  m Acknowledged
+startTransform = performBHRequest . Requests.startTransform
+
+-- | Like 'startTransform' but accepts 'StartTransformOptions' carrying
+-- the documented @defer_validation@ and @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-transform.html>.
+startTransformWith ::
+  (MonadBH m) =>
+  TransformId ->
+  StartTransformOptions ->
+  m Acknowledged
+startTransformWith tid opts =
+  performBHRequest $ Requests.startTransformWith tid opts
+
+-- | 'stopTransform' stops a transform. Maps to
+-- @POST /_transform/{transform_id}/_stop@ and returns
+-- 'StopTransformResponse' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-transform.html>.
+stopTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  m StopTransformResponse
+stopTransform = performBHRequest . Requests.stopTransform
+
+-- | Like 'stopTransform' but accepts 'StopTransformOptions' carrying the
+-- documented @wait_for_checkpoint@, @wait_for_completion@, @timeout@ and
+-- @allow_no_match@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-transform.html>.
+stopTransformWith ::
+  (MonadBH m) =>
+  TransformId ->
+  StopTransformOptions ->
+  m StopTransformResponse
+stopTransformWith tid opts =
+  performBHRequest $ Requests.stopTransformWith tid opts
+
+-- | 'previewTransform' previews a transform configuration. Maps to
+-- @POST /_transform/_preview@ and returns 'PreviewTransformResponse' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/preview-transform.html>.
+previewTransform ::
+  (MonadBH m) =>
+  TransformConfig ->
+  m PreviewTransformResponse
+previewTransform = performBHRequest . Requests.previewTransform
+
+-- | Like 'previewTransform' but accepts 'PreviewTransformOptions' carrying
+-- the documented @timeout@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/preview-transform.html>.
+previewTransformWith ::
+  (MonadBH m) =>
+  TransformConfig ->
+  PreviewTransformOptions ->
+  m PreviewTransformResponse
+previewTransformWith config opts =
+  performBHRequest $ Requests.previewTransformWith config opts
+
+-- | 'getTransformStats' reports execution statistics for transforms.
+-- @'Nothing'@ returns stats for every transform; @'Just' tid@ for one.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform-stats.html>.
+getTransformStats ::
+  (MonadBH m) =>
+  Maybe TransformId ->
+  m TransformStatsResponse
+getTransformStats = performBHRequest . Requests.getTransformStats
+
+-- | Like 'getTransformStats' but accepts 'GetTransformStatsOptions'
+-- carrying the documented @from@, @size@ and @allow_no_match@ query
+-- parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform-stats.html>.
+getTransformStatsWith ::
+  (MonadBH m) =>
+  Maybe TransformId ->
+  GetTransformStatsOptions ->
+  m TransformStatsResponse
+getTransformStatsWith mTid opts =
+  performBHRequest $ Requests.getTransformStatsWith mTid opts
+
+-- | 'explainTransform' explains the state of a transform. Maps to
+-- @GET /_transform/{transform_id}/_explain@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/explain-transform.html>.
+explainTransform ::
+  (MonadBH m) =>
+  TransformId ->
+  m TransformExplainResponse
+explainTransform = performBHRequest . Requests.explainTransform
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.

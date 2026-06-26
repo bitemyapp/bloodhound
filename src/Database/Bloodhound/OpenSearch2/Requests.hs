@@ -231,16 +231,25 @@ module Database.Bloodhound.OpenSearch2.Requests
 where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy as BL
+import Data.ByteString.Lazy qualified as BL
 import Data.List.NonEmpty (NonEmpty, toList)
-import qualified Data.Map.Strict as Map
+import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, listToMaybe)
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
-import Database.Bloodhound.Common.Requests as Reexport
+import Database.Bloodhound.Common.Requests as Reexport hiding
+  ( deleteTransform,
+    explainTransform,
+    getTransforms,
+    previewTransform,
+    startTransform,
+    stopTransform,
+    updateTransform,
+    updateTransformWith,
+  )
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports (deleteSeveral, showText)
 import Database.Bloodhound.Internal.Utils.Requests

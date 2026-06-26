@@ -319,11 +319,17 @@ module Database.Bloodhound.OpenSearch2.Types
   )
 where
 
--- Hide the Common Security 'User' so it does not collide with the
--- OpenSearch anomaly-detection 'User' re-exported below. OpenSearch
--- implements security at /_plugins/_security (a different API) and
--- never references the ES Security 'User'.
-import Database.Bloodhound.Common.Types as Reexport hiding (User)
+-- Hide ES-only Common types that collide with OpenSearch plugin
+-- re-exports below: the ES Security 'User' (OpenSearch security lives at
+-- /_plugins/_security) and the ES X-Pack Transform types that share
+-- names with the OpenSearch Index Transforms plugin (IndexTransforms).
+import Database.Bloodhound.Common.Types as Reexport hiding
+  ( PreviewTransformResponse,
+    TransformId,
+    TransformStats,
+    User,
+    unTransformId
+  )
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Alerting as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR as Reexport

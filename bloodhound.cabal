@@ -140,6 +140,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
+      Database.Bloodhound.Internal.Versions.Common.Types.Transform
       Database.Bloodhound.Internal.Versions.Common.Types.Units
       Database.Bloodhound.Internal.Versions.Common.Types.Validate
       Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
@@ -413,6 +414,7 @@ test-suite bloodhound-tests
       Test.TermVectorsOptionsSpec
       Test.TermVectorsSpec
       Test.TermsEnumSpec
+      Test.TransformSpec
       Test.FlowFrameworkSpec
       Test.KnnClearCacheSpec
       Test.KnnEs8Spec

@@ -238,26 +238,39 @@ where
 import Control.Monad
 import Control.Monad.IO.Class (MonadIO)
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Text (encodeToLazyText)
-import qualified Data.ByteString.Lazy as BL
+import Data.ByteString.Lazy qualified as BL
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (fromMaybe)
 import Data.Monoid
 import Data.Text (Text)
-import qualified Data.Text.Encoding as TE
-import qualified Data.Text.Lazy as TL
+import Data.Text.Encoding qualified as TE
+import Data.Text.Lazy qualified as TL
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
-import Database.Bloodhound.Common.Client as Reexport
+import Database.Bloodhound.Common.Client as Reexport hiding
+  ( PreviewTransformResponse,
+    TransformId,
+    TransformStats,
+    deleteTransform,
+    explainTransform,
+    getTransforms,
+    previewTransform,
+    startTransform,
+    stopTransform,
+    unTransformId,
+    updateTransform,
+    updateTransformWith,
+  )
 import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Utils.SSE (newSSEState, readSSEEvent, sseData)
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
-import qualified Database.Bloodhound.OpenSearch3.Requests as Requests
+import Database.Bloodhound.OpenSearch3.Requests qualified as Requests
 import Database.Bloodhound.OpenSearch3.Types
-import qualified Network.HTTP.Client as HTTP (responseBody, responseStatus)
-import qualified Network.HTTP.Types.Status as NHTS (statusCode)
+import Network.HTTP.Client qualified as HTTP (responseBody, responseStatus)
+import Network.HTTP.Types.Status qualified as NHTS (statusCode)
 import Prelude hiding (filter, head)
 
 -- | 'pitSearch' uses the point in time (PIT) API of OpenSearch, for a given

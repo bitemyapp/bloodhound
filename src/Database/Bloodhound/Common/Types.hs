@@ -168,6 +168,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Sql as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Task as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.TermVectors as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Transform as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Units as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Validate as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VectorTile as Reexport

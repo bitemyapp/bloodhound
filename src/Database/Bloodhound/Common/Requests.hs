@@ -525,6 +525,25 @@ module Database.Bloodhound.Common.Requests
     getTrialStatus,
     getXpack,
 
+    -- ** Transform
+    putTransform,
+    putTransformWith,
+    updateTransform,
+    updateTransformWith,
+    getTransforms,
+    getTransformsWith,
+    deleteTransform,
+    deleteTransformWith,
+    startTransform,
+    startTransformWith,
+    stopTransform,
+    stopTransformWith,
+    previewTransform,
+    previewTransformWith,
+    getTransformStats,
+    getTransformStatsWith,
+    explainTransform,
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -6633,6 +6652,284 @@ getTrialStatus = get ["_license", "trial_status"]
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/info-api.html>.
 getXpack :: BHRequest StatusDependant XpackInfo
 getXpack = get ["_xpack"]
+
+------------------------------------------------------------------------------
+-- Transform API
+--
+-- /Transform/ is the Elasticsearch X-Pack feature that continuously or on a
+-- schedule materialises a destination index from a pivot (aggregation) or a
+-- latest-selection over one or more source indices. Available on
+-- Elasticsearch 7.x\/8.x\/9.x (basic licence since 7.2), so every request
+-- lives in the Common layer and is re-exported by every ES client module.
+-- OpenSearch ships a /different/ transform plugin under
+-- @\/_plugins\/_transform\/*@; calls against an OpenSearch cluster using
+-- these endpoints will fail at runtime. The full surface is covered:
+--
+
+-- * @PUT /_transform/{transform_id}@ — 'putTransform' \/ 'putTransformWith'
+
+-- * @POST /_transform/{transform_id}/_update@ — 'updateTransform' \/ 'updateTransformWith'
+
+-- * @GET /_transform[/{transform_id}]@ — 'getTransforms' \/ 'getTransformsWith'
+
+-- * @DELETE /_transform/{transform_id}@ — 'deleteTransform' \/ 'deleteTransformWith'
+
+-- * @POST /_transform/{transform_id}/_start@ — 'startTransform' \/ 'startTransformWith'
+
+-- * @POST /_transform/{transform_id}/_stop@ — 'stopTransform' \/ 'stopTransformWith'
+
+-- * @POST /_transform/_preview@ — 'previewTransform' \/ 'previewTransformWith'
+
+-- * @GET /_transform/_stats[/{transform_id}]@ — 'getTransformStats' \/ 'getTransformStatsWith'
+
+-- * @GET /_transform/{transform_id}/_explain@ — 'explainTransform'
+
+-- | 'putTransform' creates a transform. Maps to
+-- @PUT /_transform/{transform_id}@ with 'defaultPutTransformOptions' and
+-- returns 'PutTransformResponse' on success. The 'TransformConfig' body
+-- carries the source, destination and either the @pivot@ or @latest@
+-- selection. Use 'putTransformWith' to forward the @defer_validation@ or
+-- @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/create-transform.html>.
+putTransform ::
+  TransformId ->
+  TransformConfig ->
+  BHRequest StatusDependant PutTransformResponse
+putTransform tid config =
+  putTransformWith tid config defaultPutTransformOptions
+
+-- | Like 'putTransform' but accepts 'PutTransformOptions' carrying the
+-- documented @defer_validation@ and @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/create-transform.html>.
+putTransformWith ::
+  TransformId ->
+  TransformConfig ->
+  PutTransformOptions ->
+  BHRequest StatusDependant PutTransformResponse
+putTransformWith (TransformId tid) config opts =
+  put
+    (["_transform", tid] `withQueries` putTransformOptionsParams opts)
+    (encode config)
+
+-- | 'updateTransform' updates an existing transform. Maps to
+-- @POST /_transform/{transform_id}/_update@ with
+-- 'defaultUpdateTransformOptions' and returns 'Acknowledged' on success.
+-- Use 'updateTransformWith' to forward the @defer_validation@ query
+-- parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/update-transform.html>.
+updateTransform ::
+  TransformId ->
+  TransformConfig ->
+  BHRequest StatusDependant Acknowledged
+updateTransform tid config =
+  updateTransformWith tid config defaultUpdateTransformOptions
+
+-- | Like 'updateTransform' but accepts 'UpdateTransformOptions' carrying
+-- the documented @defer_validation@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/update-transform.html>.
+updateTransformWith ::
+  TransformId ->
+  TransformConfig ->
+  UpdateTransformOptions ->
+  BHRequest StatusDependant Acknowledged
+updateTransformWith (TransformId tid) config opts =
+  post
+    (["_transform", tid, "_update"] `withQueries` updateTransformOptionsParams opts)
+    (encode config)
+
+-- | 'getTransforms' lists transforms.
+--
+-- * @'Nothing'@  → @GET /_transform@ returns every transform on the cluster.
+-- * @'Just' tid@ → @GET /_transform/{tid}@ returns just that one (as a
+--   single-element @transforms@ array).
+--
+-- Equivalent to @'getTransformsWith' mId 'defaultGetTransformsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform.html>.
+getTransforms ::
+  Maybe TransformId ->
+  BHRequest StatusDependant TransformsResponse
+getTransforms = (`getTransformsWith` defaultGetTransformsOptions)
+
+-- | Like 'getTransforms' but accepts 'GetTransformsOptions' carrying the
+-- documented @from@, @size@, @allow_no_match@ and @exclude_generated@
+-- query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform.html>.
+getTransformsWith ::
+  Maybe TransformId ->
+  GetTransformsOptions ->
+  BHRequest StatusDependant TransformsResponse
+getTransformsWith mTid opts =
+  get (path `withQueries` getTransformsOptionsParams opts)
+  where
+    path = case mTid of
+      Nothing -> ["_transform"]
+      Just (TransformId tid) -> ["_transform", tid]
+
+-- | 'deleteTransform' deletes a transform by id. Maps to
+-- @DELETE /_transform/{transform_id}@ with
+-- 'defaultDeleteTransformOptions' and returns 'DeleteTransformResponse'
+-- on success. Use 'deleteTransformWith' to forward the @force@ or (ES 8+)
+-- @delete_dest_index@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-transform.html>.
+deleteTransform ::
+  TransformId ->
+  BHRequest StatusDependant DeleteTransformResponse
+deleteTransform = (`deleteTransformWith` defaultDeleteTransformOptions)
+
+-- | Like 'deleteTransform' but accepts 'DeleteTransformOptions' carrying
+-- the documented @force@ and @delete_dest_index@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-transform.html>.
+deleteTransformWith ::
+  TransformId ->
+  DeleteTransformOptions ->
+  BHRequest StatusDependant DeleteTransformResponse
+deleteTransformWith (TransformId tid) opts =
+  delete
+    (["_transform", tid] `withQueries` deleteTransformOptionsParams opts)
+
+-- | 'startTransform' starts a transform. Maps to
+-- @POST /_transform/{transform_id}/_start@ with
+-- 'defaultStartTransformOptions' and returns 'Acknowledged' on success.
+-- Use 'startTransformWith' to forward the @defer_validation@ or @timeout@
+-- query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-transform.html>.
+startTransform ::
+  TransformId ->
+  BHRequest StatusDependant Acknowledged
+startTransform = (`startTransformWith` defaultStartTransformOptions)
+
+-- | Like 'startTransform' but accepts 'StartTransformOptions' carrying
+-- the documented @defer_validation@ and @timeout@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-transform.html>.
+startTransformWith ::
+  TransformId ->
+  StartTransformOptions ->
+  BHRequest StatusDependant Acknowledged
+startTransformWith (TransformId tid) opts =
+  post
+    (["_transform", tid, "_start"] `withQueries` startTransformOptionsParams opts)
+    emptyBody
+
+-- | 'stopTransform' stops a transform. Maps to
+-- @POST /_transform/{transform_id}/_stop@ with
+-- 'defaultStopTransformOptions' and returns 'StopTransformResponse' on
+-- success. Use 'stopTransformWith' to forward the @wait_for_checkpoint@,
+-- @wait_for_completion@, @timeout@ or @allow_no_match@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-transform.html>.
+stopTransform ::
+  TransformId ->
+  BHRequest StatusDependant StopTransformResponse
+stopTransform = (`stopTransformWith` defaultStopTransformOptions)
+
+-- | Like 'stopTransform' but accepts 'StopTransformOptions' carrying the
+-- documented @wait_for_checkpoint@, @wait_for_completion@, @timeout@ and
+-- @allow_no_match@ query parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/stop-transform.html>.
+stopTransformWith ::
+  TransformId ->
+  StopTransformOptions ->
+  BHRequest StatusDependant StopTransformResponse
+stopTransformWith (TransformId tid) opts =
+  post
+    (["_transform", tid, "_stop"] `withQueries` stopTransformOptionsParams opts)
+    emptyBody
+
+-- | 'previewTransform' previews a transform configuration. Maps to
+-- @POST /_transform/_preview@ with 'defaultPreviewTransformOptions' and
+-- returns 'PreviewTransformResponse' on success. The 'TransformConfig'
+-- body is the configuration to preview (it need not yet exist on the
+-- cluster). Use 'previewTransformWith' to forward the @timeout@ query
+-- parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/preview-transform.html>.
+previewTransform ::
+  TransformConfig ->
+  BHRequest StatusDependant PreviewTransformResponse
+previewTransform = (`previewTransformWith` defaultPreviewTransformOptions)
+
+-- | Like 'previewTransform' but accepts 'PreviewTransformOptions' carrying
+-- the documented @timeout@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/preview-transform.html>.
+previewTransformWith ::
+  TransformConfig ->
+  PreviewTransformOptions ->
+  BHRequest StatusDependant PreviewTransformResponse
+previewTransformWith config opts =
+  post
+    (["_transform", "_preview"] `withQueries` previewTransformOptionsParams opts)
+    (encode config)
+
+-- | 'getTransformStats' reports execution statistics for transforms.
+--
+-- * @'Nothing'@  → @GET /_transform/_stats@ returns stats for every transform.
+-- * @'Just' tid@ → @GET /_transform/{tid}/_stats@ returns stats for one.
+--
+-- Equivalent to @'getTransformStatsWith' mId 'defaultGetTransformStatsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform-stats.html>.
+getTransformStats ::
+  Maybe TransformId ->
+  BHRequest StatusDependant TransformStatsResponse
+getTransformStats = (`getTransformStatsWith` defaultGetTransformStatsOptions)
+
+-- | Like 'getTransformStats' but accepts 'GetTransformStatsOptions'
+-- carrying the documented @from@, @size@ and @allow_no_match@ query
+-- parameters.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-transform-stats.html>.
+getTransformStatsWith ::
+  Maybe TransformId ->
+  GetTransformStatsOptions ->
+  BHRequest StatusDependant TransformStatsResponse
+getTransformStatsWith mTid opts =
+  get (path `withQueries` getTransformStatsOptionsParams opts)
+  where
+    path = case mTid of
+      Nothing -> ["_transform", "_stats"]
+      Just (TransformId tid) -> ["_transform", tid, "_stats"]
+
+-- | 'explainTransform' explains the state of a transform. Maps to
+-- @GET /_transform/{transform_id}/_explain@ and returns
+-- 'TransformExplainResponse'. The explain payload is highly
+-- version-dependent, so each entry carries the transform @id@ plus an
+-- extras catch-all for the @state@\/@checkpointing@ sub-objects.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/explain-transform.html>.
+explainTransform ::
+  TransformId ->
+  BHRequest StatusDependant TransformExplainResponse
+explainTransform (TransformId tid) =
+  get ["_transform", tid, "_explain"]
 
 -- --------------------------------------------------------------------------
 -- Cross-Cluster Replication (CCR)

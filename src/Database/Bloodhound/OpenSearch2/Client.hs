@@ -216,9 +216,22 @@ import Data.Monoid
 import Data.Text (Text)
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
-import Database.Bloodhound.Common.Client as Reexport
+import Database.Bloodhound.Common.Client as Reexport hiding
+  ( PreviewTransformResponse,
+    TransformId,
+    TransformStats,
+    deleteTransform,
+    explainTransform,
+    getTransforms,
+    previewTransform,
+    startTransform,
+    stopTransform,
+    unTransformId,
+    updateTransform,
+    updateTransformWith,
+  )
 import Database.Bloodhound.Internal.Client.BHRequest
-import qualified Database.Bloodhound.OpenSearch2.Requests as Requests
+import Database.Bloodhound.OpenSearch2.Requests qualified as Requests
 import Database.Bloodhound.OpenSearch2.Types
 import Prelude hiding (filter, head)
 

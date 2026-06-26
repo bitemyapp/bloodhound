@@ -171,8 +171,21 @@ import Data.Aeson (FromJSON, Value)
 import Data.Text (Text)
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster as Cluster
-import Database.Bloodhound.Common.Client as Reexport
-import qualified Database.Bloodhound.OpenSearch1.Requests as Requests
+import Database.Bloodhound.Common.Client as Reexport hiding
+  ( PreviewTransformResponse,
+    TransformId,
+    TransformStats,
+    deleteTransform,
+    explainTransform,
+    getTransforms,
+    previewTransform,
+    startTransform,
+    stopTransform,
+    unTransformId,
+    updateTransform,
+    updateTransformWith,
+  )
+import Database.Bloodhound.OpenSearch1.Requests qualified as Requests
 import Database.Bloodhound.OpenSearch1.Types
 
 -- | 'putISMPolicy' creates or updates an ISM policy.
