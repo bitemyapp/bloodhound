@@ -13,6 +13,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security
 where
 
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.ApiKeys as X
+import Database.Bloodhound.Internal.Versions.Common.Types.Security.Authentication as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.RoleMappings as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles as X

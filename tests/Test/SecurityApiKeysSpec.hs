@@ -51,6 +51,14 @@ sampleInvalidateBytes =
   \  ]\
   \}"
 
+-- | @POST /_security/_query/api_key@ response: @total@ \/ @count@, a
+-- page of @api_keys@ (each carrying query-only fields @realm_type@ \/
+-- @_sort@ that fall into 'ApiKeyInfo''s extras), plus a top-level
+-- @aggregations@ blob that falls into 'qkrExtras'.
+sampleQueryBytes :: L.ByteString
+sampleQueryBytes =
+  "{\"total\": 2, \"count\": 1, \"api_keys\": [{\"id\": \"id1\", \"name\": \"n1\", \"realm_type\": \"reserved\", \"_sort\": [\"x\"]}], \"aggregations\": {\"foo\": {}}}"
+
 spec :: Spec
 spec = do
   describe "ApiKeyCreatedResponse" $ do
@@ -160,3 +168,45 @@ spec = do
         Just [(RoleName "r", role)] -> rCluster role `shouldBe` ["monitor"]
         other -> expectationFailure ("expected one role descriptor, got " <> show other)
       KM.lookup "k" (fromMaybe KM.empty (uakMetadata rt)) `shouldSatisfy` isJust
+
+  describe "QueryApiKeyRequest" $ do
+    it "default encodes to {}" $
+      encode defaultQueryApiKeyRequest `shouldBe` "{}"
+
+    it "encodes query/from/size and round-trips" $ do
+      let req =
+            defaultQueryApiKeyRequest
+              { qakQuery = Just (object ["match_all" .= object []]),
+                qakFrom = Just 0,
+                qakSize = Just 10
+              }
+      let Just rt = decode (encode req) :: Maybe QueryApiKeyRequest
+      qakFrom rt `shouldBe` Just 0
+      qakSize rt `shouldBe` Just 10
+      qakQuery rt `shouldSatisfy` isJust
+
+    it "decodes aggregations from the long-form 'aggregations' key" $ do
+      let Just rt = decode "{\"aggregations\":{\"x\":{}}}" :: Maybe QueryApiKeyRequest
+      qakAggregations rt `shouldSatisfy` isJust
+      -- round-trips
+      let Just rt2 = decode (encode rt) :: Maybe QueryApiKeyRequest
+      qakAggregations rt2 `shouldSatisfy` isJust
+
+  describe "QueryApiKeyResponse" $ do
+    it "decodes total/count, embeds ApiKeyInfo, absorbs response + per-key extras" $ do
+      let Just r = decode sampleQueryBytes :: Maybe QueryApiKeyResponse
+      qkrTotal r `shouldBe` Just 2
+      qkrCount r `shouldBe` Just 1
+      length (qkrApiKeys r) `shouldBe` 1
+      case qkrApiKeys r of
+        (info : _) -> do
+          akiId info `shouldBe` "id1"
+          -- query-only sibling fields land in the ApiKeyInfo extras
+          KM.lookup "realm_type" (akiExtras info) `shouldSatisfy` isJust
+          KM.lookup "_sort" (akiExtras info) `shouldSatisfy` isJust
+        [] -> expectationFailure "expected one api_key"
+      -- top-level unknown fields (e.g. aggregations) land in qkrExtras
+      KM.lookup "aggregations" (qkrExtras r) `shouldSatisfy` isJust
+      -- stable round-trip: extras survive encode . decode
+      let Just rt = decode (encode r) :: Maybe QueryApiKeyResponse
+      KM.lookup "aggregations" (qkrExtras rt) `shouldSatisfy` isJust

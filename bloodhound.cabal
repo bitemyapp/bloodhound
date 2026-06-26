@@ -123,6 +123,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages
       Database.Bloodhound.Internal.Versions.Common.Types.Security
       Database.Bloodhound.Internal.Versions.Common.Types.Security.ApiKeys
+      Database.Bloodhound.Internal.Versions.Common.Types.Security.Authentication
       Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges
       Database.Bloodhound.Internal.Versions.Common.Types.Security.RoleMappings
       Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles
@@ -377,6 +378,7 @@ test-suite bloodhound-tests
       Test.SearchApplicationsSpec
       Test.SearchableSnapshotsSpec
       Test.SecurityApiKeysSpec
+      Test.SecurityAuthenticateSpec
       Test.SecurityPrivilegesSpec
       Test.SecurityRoleMappingsSpec
       Test.SecurityRolesSpec

@@ -66,6 +66,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security.ApiKeys
 
     -- * Update
     UpdateApiKeyRequest (..),
+
+    -- * Query (ES 8.x: @POST /_security/_query/api_key@)
+    QueryApiKeyRequest (..),
+    defaultQueryApiKeyRequest,
+    QueryApiKeyResponse (..),
   )
 where
 
@@ -628,6 +633,124 @@ instance FromJSON UpdateApiKeyRequest where
     rds <- decodeRoleDescriptors =<< o .:? "role_descriptors"
     metadata <- o .:? "metadata"
     pure UpdateApiKeyRequest {uakRoleDescriptors = rds, uakMetadata = metadata}
+
+------------------------------------------------------------------------------
+-- Query (ES 8.x: /_security/_query/api_key)
+------------------------------------------------------------------------------
+
+-- | Request body for @POST /_security/_query/api_key@ (ES 7.16+ \/ 8.x).
+-- Unlike the simple 'RetrieveApiKeyRequest' (which takes a fixed set of
+-- scalar filters), the query endpoint accepts a Query-DSL @query@, optional
+-- @aggs@, and pagination \/ sort \/ search_after controls. The @query@,
+-- @aggregations@, and @sort@ fields accept only a /subset/ of the full Query
+-- DSL, so they are carried as opaque 'Value's — this keeps decode
+-- forward-compatible and avoids emitting clauses ES rejects here. These
+-- endpoints do not exist on the ES 7.x surface that 'RetrieveApiKeyRequest'
+-- targets.
+data QueryApiKeyRequest = QueryApiKeyRequest
+  { qakQuery :: Maybe Value,
+    -- | @aggs@ \/ @aggregations@ — encoded as @aggs@; decode accepts either
+    -- spelling.
+    qakAggregations :: Maybe Value,
+    qakFrom :: Maybe Int,
+    qakSize :: Maybe Int,
+    qakSort :: Maybe Value,
+    qakSearchAfter :: Maybe [Value]
+  }
+  deriving stock (Eq, Show)
+
+-- | Empty query — equivalent to a @match_all@ with default @from@ \/ @size@
+-- (the server returns the first 10 keys).
+defaultQueryApiKeyRequest :: QueryApiKeyRequest
+defaultQueryApiKeyRequest =
+  QueryApiKeyRequest
+    { qakQuery = Nothing,
+      qakAggregations = Nothing,
+      qakFrom = Nothing,
+      qakSize = Nothing,
+      qakSort = Nothing,
+      qakSearchAfter = Nothing
+    }
+
+instance ToJSON QueryApiKeyRequest where
+  toJSON QueryApiKeyRequest {..} =
+    omitNulls $
+      catMaybes
+        [ ("query" .=) <$> qakQuery,
+          ("aggs" .=) <$> qakAggregations,
+          ("from" .=) <$> qakFrom,
+          ("size" .=) <$> qakSize,
+          ("sort" .=) <$> qakSort,
+          ("search_after" .=) <$> qakSearchAfter
+        ]
+
+instance FromJSON QueryApiKeyRequest where
+  parseJSON = withObject "QueryApiKeyRequest" $ \o -> do
+    query <- o .:? "query"
+    aggs <-
+      case (KM.lookup "aggs" o, KM.lookup "aggregations" o) of
+        (Just v, _) -> pure (Just v)
+        (Nothing, Just v) -> pure (Just v)
+        (Nothing, Nothing) -> pure Nothing
+    from' <- o .:? "from"
+    size <- o .:? "size"
+    sort <- o .:? "sort"
+    searchAfter <- o .:? "search_after"
+    pure
+      QueryApiKeyRequest
+        { qakQuery = query,
+          qakAggregations = aggs,
+          qakFrom = from',
+          qakSize = size,
+          qakSort = sort,
+          qakSearchAfter = searchAfter
+        }
+
+-- | Response of @POST /_security/_query/api_key@: a page of 'ApiKeyInfo',
+-- the @total@ matching the @query@, and the @count@ returned in this page.
+-- Each entry reuses 'ApiKeyInfo'; its @akiExtras@ catch-all absorbs the
+-- query-only sibling fields (@realm_type@, @profile_uid@, @invalidation@,
+-- @type@, @_sort@, @limited_by@, ...). Aggregation results and any future
+-- top-level fields survive a round-trip in 'qkrExtras'.
+data QueryApiKeyResponse = QueryApiKeyResponse
+  { qkrApiKeys :: [ApiKeyInfo],
+    qkrTotal :: Maybe Int,
+    qkrCount :: Maybe Int,
+    qkrExtras :: KeyMap Value
+  }
+  deriving stock (Eq, Show)
+
+queryApiKeyResponseKnownKeys :: [Text]
+queryApiKeyResponseKnownKeys = ["api_keys", "total", "count"]
+
+instance FromJSON QueryApiKeyResponse where
+  parseJSON = withObject "QueryApiKeyResponse" $ \o -> do
+    apiKeys <- fromMaybe [] <$> o .:? "api_keys"
+    total <- o .:? "total"
+    count <- o .:? "count"
+    let extras =
+          KM.fromList $
+            filter ((`notElem` queryApiKeyResponseKnownKeys) . toText . fst) $
+              KM.toList o
+    pure
+      QueryApiKeyResponse
+        { qkrApiKeys = apiKeys,
+          qkrTotal = total,
+          qkrCount = count,
+          qkrExtras = extras
+        }
+
+instance ToJSON QueryApiKeyResponse where
+  toJSON QueryApiKeyResponse {..} =
+    omitNulls $
+      catMaybes
+        [ Just ("api_keys" .= qkrApiKeys),
+          ("total" .=) <$> qkrTotal,
+          ("count" .=) <$> qkrCount
+        ]
+        <> [toPair kv | kv <- KM.toList qkrExtras]
+    where
+      toPair (k, v) = k .= v
 
 ------------------------------------------------------------------------------
 -- role_descriptors encode / decode helpers

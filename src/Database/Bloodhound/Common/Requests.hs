@@ -448,6 +448,13 @@ module Database.Bloodhound.Common.Requests
     getApiKey,
     invalidateApiKey,
     updateApiKey,
+    queryApiKey,
+    queryApiKeyWith,
+    QueryApiKeyOptions (..),
+    defaultQueryApiKeyOptions,
+
+    -- ** Security — authentication (/_security/_authenticate)
+    authenticate,
 
     -- ** Fleet
     getFleetGlobalCheckpoints,
@@ -7720,6 +7727,73 @@ updateApiKey ::
   BHRequest StatusDependant Acknowledged
 updateApiKey (ApiKeyId apiKeyId) body =
   put ["_security", "api_key", apiKeyId] (encode body)
+
+------------------------------------------------------------------------------
+-- Security — API key query (ES 7.16+ / 8.x: /_security/_query/api_key)
+
+-- | 'queryApiKey' lists API keys via the Query-DSL paginated endpoint.
+-- Maps to @POST /_security/_query/api_key@. Unlike 'getApiKey' (a fixed
+-- set of scalar filters on the ES 7.x surface), this endpoint accepts a
+-- Query-DSL @query@ plus pagination \/ sort \/ aggregations and does not
+-- exist on ES 7.x.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-query-api-key.html>.
+queryApiKey ::
+  QueryApiKeyRequest ->
+  BHRequest StatusDependant QueryApiKeyResponse
+queryApiKey req = post ["_security", "_query", "api_key"] (encode req)
+
+-- | Variant of 'queryApiKey' that also sets the @with_limited_by@,
+-- @with_profile_uid@, and @typed_keys@ URI parameters. Calling with
+-- 'defaultQueryApiKeyOptions' is byte-for-byte identical to 'queryApiKey'.
+queryApiKeyWith ::
+  QueryApiKeyRequest ->
+  QueryApiKeyOptions ->
+  BHRequest StatusDependant QueryApiKeyResponse
+queryApiKeyWith req opts =
+  post
+    (["_security", "_query", "api_key"] `withQueries` queryApiKeyOptionsParams opts)
+    (encode req)
+
+-- | URI parameters for 'queryApiKeyWith'.
+data QueryApiKeyOptions = QueryApiKeyOptions
+  { qkoWithLimitedBy :: Maybe Bool,
+    qkoWithProfileUid :: Maybe Bool,
+    qkoTypedKeys :: Maybe Bool
+  }
+
+-- | All-'Nothing' options — produces no query string.
+defaultQueryApiKeyOptions :: QueryApiKeyOptions
+defaultQueryApiKeyOptions =
+  QueryApiKeyOptions
+    { qkoWithLimitedBy = Nothing,
+      qkoWithProfileUid = Nothing,
+      qkoTypedKeys = Nothing
+    }
+
+-- | Render 'QueryApiKeyOptions' as @(key, value)@ pairs for 'withQueries'.
+queryApiKeyOptionsParams :: QueryApiKeyOptions -> [(Text, Maybe Text)]
+queryApiKeyOptionsParams opts =
+  catMaybes
+    [ ("with_limited_by",) . Just . boolQP <$> qkoWithLimitedBy opts,
+      ("with_profile_uid",) . Just . boolQP <$> qkoWithProfileUid opts,
+      ("typed_keys",) . Just . boolQP <$> qkoTypedKeys opts
+    ]
+
+------------------------------------------------------------------------------
+-- Security — authentication (/_security/_authenticate)
+
+-- | 'authenticate' returns information about the credentials the request
+-- was made with. Maps to @GET /_security/_authenticate@. When the request
+-- carries an API key (@Authorization: ApiKey <encoded>@), the response
+-- describes that API key — this is how a caller validates a token (there
+-- is no separate @/_security/api_key/_authenticate@ endpoint).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
+authenticate :: BHRequest StatusDependant AuthenticateResponse
+authenticate = get ["_security", "_authenticate"]
 
 ------------------------------------------------------------------------------
 -- Fleet API

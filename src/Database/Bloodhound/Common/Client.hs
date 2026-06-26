@@ -677,6 +677,11 @@ module Database.Bloodhound.Common.Client
     getApiKey,
     invalidateApiKey,
     updateApiKey,
+    queryApiKey,
+    queryApiKeyWith,
+
+    -- ** Security — authentication (/_security/_authenticate)
+    authenticate,
     ApiKeyId (..),
     ApiKeyName (..),
     CreateApiKeyRequest (..),
@@ -696,6 +701,13 @@ module Database.Bloodhound.Common.Client
     InvalidateApiKeyResponse (..),
     InvalidateApiKeyError (..),
     UpdateApiKeyRequest (..),
+    QueryApiKeyRequest (..),
+    defaultQueryApiKeyRequest,
+    QueryApiKeyResponse (..),
+    Requests.QueryApiKeyOptions (..),
+    Requests.defaultQueryApiKeyOptions,
+    AuthenticateResponse (..),
+    SecurityRealm (..),
 
     -- ** Fleet
     getFleetGlobalCheckpoints,
@@ -4388,6 +4400,38 @@ updateApiKey ::
   m Acknowledged
 updateApiKey apiKeyId body =
   performBHRequest $ Requests.updateApiKey apiKeyId body
+
+-- | 'queryApiKey' lists API keys via the Query-DSL paginated endpoint.
+-- Maps to @POST /_security/_query/api_key@ (ES 7.16+ \/ 8.x).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-query-api-key.html>.
+queryApiKey ::
+  (MonadBH m) =>
+  QueryApiKeyRequest ->
+  m QueryApiKeyResponse
+queryApiKey = performBHRequest . Requests.queryApiKey
+
+-- | Variant of 'queryApiKey' that also sets the @with_limited_by@,
+-- @with_profile_uid@, and @typed_keys@ URI parameters. Calling with
+-- 'defaultQueryApiKeyOptions' is byte-for-byte identical to 'queryApiKey'.
+queryApiKeyWith ::
+  (MonadBH m) =>
+  QueryApiKeyRequest ->
+  Requests.QueryApiKeyOptions ->
+  m QueryApiKeyResponse
+queryApiKeyWith req opts =
+  performBHRequest $ Requests.queryApiKeyWith req opts
+
+-- | 'authenticate' returns information about the credentials the request
+-- was made with. Maps to @GET /_security/_authenticate@. When the request
+-- carries an API key (@Authorization: ApiKey <encoded>@), the response
+-- describes that API key.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/security-api-authenticate.html>.
+authenticate :: (MonadBH m) => m AuthenticateResponse
+authenticate = performBHRequest Requests.authenticate
 
 ------------------------------------------------------------------------------
 -- Fleet API
