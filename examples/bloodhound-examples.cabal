@@ -42,6 +42,6 @@ executable tweet-example
     , text
     , time
     , vector
-  default-language: Haskell2010
+  default-language: GHC2021
   if flag(werror)
     ghc-options: -Werror
