@@ -433,6 +433,19 @@ module Database.Bloodhound.Common.Requests
     getRepositoriesMetering,
     deleteRepositoriesMetering,
 
+    -- ** Rollup
+    putRollupJob,
+    getRollupJob,
+    deleteRollupJob,
+    startRollupJob,
+    stopRollupJob,
+    stopRollupJobWith,
+    getRollupJobStats,
+    getRollupCapabilities,
+    getRollupIndexCapabilities,
+    rollupSearchByIndex,
+    rollupSearchByIndexWith,
+
     -- ** Searchable Snapshots
     mountSearchableSnapshot,
     mountSearchableSnapshotWith,
@@ -7596,3 +7609,195 @@ xpackSqlCloseCursor ::
   BHRequest StatusDependant SqlCloseResponse
 xpackSqlCloseCursor cursor =
   post ["_sql", "close"] (encode (SqlCloseRequest cursor))
+
+------------------------------------------------------------------------------
+-- Rollup API
+--
+-- The rollup endpoints live in the X-Pack tier and share the
+-- ES 7.x\/8.x\/9.x wire surface, so the requests live in the Common layer
+-- alongside SLM\/Enrich. Endpoint reference (see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Rollup" for the
+-- request/response shapes):
+
+-- * @PUT /_rollup/job/{job_id}@ — 'putRollupJob'
+
+-- * @GET /_rollup/job[/{job_id}|_all]@ — 'getRollupJob'
+
+-- * @DELETE /_rollup/job/{job_id}@ — 'deleteRollupJob'
+
+-- * @POST /_rollup/job/{job_id}/_start@ — 'startRollupJob'
+
+-- * @POST /_rollup/job/{job_id}/_stop@ — 'stopRollupJob' / 'stopRollupJobWith'
+
+-- * @GET /_rollup/job[/{job_id}|_all]/_stats@ — 'getRollupJobStats'
+
+-- * @GET /_rollup/data/{index}@ — 'getRollupCapabilities'
+
+-- * @GET /{target}/_rollup/data@ — 'getRollupIndexCapabilities'
+
+-- * @GET /{index}/_rollup_search@ — 'rollupSearchByIndex'
+
+-- | 'putRollupJob' creates or replaces a rollup job by id. Maps to
+-- @PUT /_rollup/job/{job_id}@ and returns 'Acknowledged' on success. The
+-- 'RollupJobConfig' body is encoded verbatim.
+--
+-- Rollup is part of the X-Pack tier and is available across ES
+-- 7.x\/8.x\/9.x (deprecated in 8.x but still functional) with the same wire
+-- surface, so the request lives in the Common layer and is re-exported by
+-- every ES client module. OpenSearch does not implement the X-Pack rollup
+-- API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-put-job.html>.
+putRollupJob ::
+  RollupJobId ->
+  RollupJobConfig ->
+  BHRequest StatusDependant Acknowledged
+putRollupJob (RollupJobId jobId) config =
+  put ["_rollup", "job", jobId] (encode config)
+
+-- | 'getRollupJob' retrieves the configuration, status, and stats of
+-- rollup jobs.
+--
+-- * @'Nothing'@  → @GET /_rollup/job@ returns every job on the cluster.
+-- * @'Just' jid@ → @GET /_rollup/job/{jid}@ returns just that one (as a
+--   singleton list inside the 'GetRollupJobsResponse').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-job.html>.
+getRollupJob ::
+  Maybe RollupJobId ->
+  BHRequest StatusDependant GetRollupJobsResponse
+getRollupJob mJobId =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mJobId of
+      Nothing -> ["_rollup", "job"]
+      Just (RollupJobId jobId) -> ["_rollup", "job", jobId]
+
+-- | 'deleteRollupJob' deletes a single rollup job by id. Maps to
+-- @DELETE /_rollup/job/{job_id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-delete-job.html>.
+deleteRollupJob ::
+  RollupJobId ->
+  BHRequest StatusDependant Acknowledged
+deleteRollupJob (RollupJobId jobId) =
+  delete ["_rollup", "job", jobId]
+
+-- | 'startRollupJob' starts an existing, stopped rollup job. Maps to
+-- @POST /_rollup/job/{job_id}/_start@ and returns 'RollupJobStarted'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-start-job.html>.
+startRollupJob ::
+  RollupJobId ->
+  BHRequest StatusDependant RollupJobStarted
+startRollupJob (RollupJobId jobId) =
+  postNoBody ["_rollup", "job", jobId, "_start"]
+
+-- | 'stopRollupJob' stops an existing, started rollup job asynchronously.
+-- Maps to @POST /_rollup/job/{job_id}/_stop@ and returns 'RollupJobStopped'.
+-- Use 'stopRollupJobWith' to block until the job has fully stopped
+-- (@wait_for_completion=true@) or to override the @timeout@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-stop-job.html>.
+stopRollupJob ::
+  RollupJobId ->
+  BHRequest StatusDependant RollupJobStopped
+stopRollupJob jobId =
+  stopRollupJobWith jobId defaultStopRollupJobOptions
+
+-- | Like 'stopRollupJob' but accepts 'StopRollupJobOptions' carrying the
+-- documented URI parameters @wait_for_completion@ and @timeout@.
+-- 'defaultStopRollupJobOptions' makes this byte-for-byte equivalent to
+-- 'stopRollupJob'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-stop-job.html>.
+stopRollupJobWith ::
+  RollupJobId ->
+  StopRollupJobOptions ->
+  BHRequest StatusDependant RollupJobStopped
+stopRollupJobWith (RollupJobId jobId) opts =
+  postNoBody
+    (["_rollup", "job", jobId, "_stop"] `withQueries` stopRollupJobOptionsParams opts)
+
+-- | 'getRollupJobStats' retrieves the transient statistics (and current
+-- state) of rollup jobs. Maps to @GET /_rollup/job[/{job_id}|_all]/_stats@.
+--
+-- * @'Nothing'@  → @GET /_rollup/job/_stats@ returns every job's stats.
+-- * @'Just' jid@ → @GET /_rollup/job/{jid}/_stats@ returns just that one.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-apis.html>.
+getRollupJobStats ::
+  Maybe RollupJobId ->
+  BHRequest StatusDependant GetRollupJobStatsResponse
+getRollupJobStats mJobId =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mJobId of
+      Nothing -> ["_rollup", "job", "_stats"]
+      Just (RollupJobId jobId) -> ["_rollup", "job", jobId, "_stats"]
+
+-- | 'getRollupCapabilities' returns the capabilities of any rollup jobs
+-- configured for a given index or index pattern. Maps to
+-- @GET /_rollup/data/{index}@. Use @_all@ to fetch capabilities from all
+-- jobs.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-rollup-caps.html>.
+getRollupCapabilities ::
+  IndexPattern ->
+  BHRequest StatusDependant RollupCapabilitiesResponse
+getRollupCapabilities (IndexPattern indexPattern) =
+  get ["_rollup", "data", indexPattern]
+
+-- | 'getRollupIndexCapabilities' returns the rollup capabilities of all
+-- jobs stored inside a rollup index (or index pattern). Maps to
+-- @GET /{target}/_rollup/data@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-rollup-index-caps.html>.
+getRollupIndexCapabilities ::
+  IndexName ->
+  BHRequest StatusDependant RollupCapabilitiesResponse
+getRollupIndexCapabilities indexName =
+  get [unIndexName indexName, "_rollup", "data"]
+
+-- | 'rollupSearchByIndex' runs a standard 'Search' against rolled-up data.
+-- Maps to @GET /{index}/_rollup_search@ with the search body carried in
+-- the request body (the method is GET per the ES docs; 'getWithBody' is
+-- used so the body survives proxies that strip it from a body-less GET).
+-- The response shape is the standard 'SearchResult'; hits are always
+-- empty (@size@ must be @0@ or omitted), so callers typically inspect
+-- 'aggregations' instead.
+--
+-- At least one index (or pattern) must be specified; omitting the target
+-- or using @_all@ is not permitted by the rollup search endpoint.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-search.html>.
+rollupSearchByIndex ::
+  (FromJSON a) =>
+  IndexName ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+rollupSearchByIndex indexName =
+  rollupSearchByIndexWith indexName defaultSearchOptions
+
+-- | Like 'rollupSearchByIndex' but accepts a 'SearchOptions' record for
+-- URI-level parameters such as @preference@ and @routing@.
+rollupSearchByIndexWith ::
+  (FromJSON a) =>
+  IndexName ->
+  SearchOptions ->
+  Search ->
+  BHRequest StatusDependant (SearchResult a)
+rollupSearchByIndexWith indexName opts search =
+  getWithBody
+    ([unIndexName indexName, "_rollup_search"] `withQueries` searchOptionsParams opts (searchType search))
+    (encode search)

@@ -154,6 +154,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo as R
 import Database.Bloodhound.Internal.Versions.Common.Types.RepositoriesMetering as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Reroute as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Rollup as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SLM as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages as Reexport

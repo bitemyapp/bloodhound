@@ -633,6 +633,49 @@ module Database.Bloodhound.Common.Client
     RepositoryMeteringInfo (..),
     RepositoriesMeteringNodesSummary (..),
 
+    -- ** Rollup
+    putRollupJob,
+    getRollupJob,
+    deleteRollupJob,
+    startRollupJob,
+    stopRollupJob,
+    stopRollupJobWith,
+    getRollupJobStats,
+    getRollupCapabilities,
+    getRollupIndexCapabilities,
+    rollupSearchByIndex,
+    rollupSearchByIndexWith,
+    RollupJobId (..),
+    RollupJobConfig (..),
+    defaultRollupJobConfig,
+    RollupGroups (..),
+    defaultRollupGroups,
+    RollupDateHistogramGroup (..),
+    defaultRollupDateHistogramGroup,
+    RollupTermsGroup (..),
+    RollupHistogramGroup (..),
+    RollupJobMetric (..),
+    RollupJobMetricAgg (..),
+    rollupJobMetricAggText,
+    GetRollupJobsResponse (..),
+    RollupJob (..),
+    RollupJobStatus (..),
+    RollupJobState (..),
+    rollupJobStateText,
+    RollupJobStats (..),
+    GetRollupJobStatsResponse (..),
+    RollupJobStatsEntry (..),
+    RollupCapabilitiesResponse (..),
+    RollupIndexCapabilities (..),
+    RollupJobCapability (..),
+    RollupFieldCapability (..),
+    RollupCapabilityAgg (..),
+    rollupCapabilityAggText,
+    StopRollupJobOptions (..),
+    defaultStopRollupJobOptions,
+    RollupJobStarted (..),
+    RollupJobStopped (..),
+
     -- ** Searchable Snapshots
     mountSearchableSnapshot,
     mountSearchableSnapshotWith,
@@ -4089,6 +4132,143 @@ deleteRepositoriesMetering ::
   m Acknowledged
 deleteRepositoriesMetering =
   performBHRequest . Requests.deleteRepositoriesMetering
+
+------------------------------------------------------------------------------
+-- Rollup API
+
+-- | 'putRollupJob' creates or replaces a rollup job by id. Maps to
+-- @PUT /_rollup/job/{job_id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-put-job.html>.
+putRollupJob ::
+  (MonadBH m) =>
+  RollupJobId ->
+  RollupJobConfig ->
+  m Acknowledged
+putRollupJob jobId config =
+  performBHRequest $ Requests.putRollupJob jobId config
+
+-- | 'getRollupJob' retrieves the configuration, status, and stats of
+-- rollup jobs. @'Nothing'@ returns every job on the cluster; @'Just' jid@
+-- returns just that one (as a singleton 'GetRollupJobsResponse').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-job.html>.
+getRollupJob ::
+  (MonadBH m) =>
+  Maybe RollupJobId ->
+  m GetRollupJobsResponse
+getRollupJob = performBHRequest . Requests.getRollupJob
+
+-- | 'deleteRollupJob' deletes a single rollup job by id. Maps to
+-- @DELETE /_rollup/job/{job_id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-delete-job.html>.
+deleteRollupJob ::
+  (MonadBH m) =>
+  RollupJobId ->
+  m Acknowledged
+deleteRollupJob = performBHRequest . Requests.deleteRollupJob
+
+-- | 'startRollupJob' starts an existing, stopped rollup job. Maps to
+-- @POST /_rollup/job/{job_id}/_start@ and returns 'RollupJobStarted'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-start-job.html>.
+startRollupJob ::
+  (MonadBH m) =>
+  RollupJobId ->
+  m RollupJobStarted
+startRollupJob = performBHRequest . Requests.startRollupJob
+
+-- | 'stopRollupJob' stops an existing, started rollup job asynchronously.
+-- Maps to @POST /_rollup/job/{job_id}/_stop@ and returns 'RollupJobStopped'.
+-- Use 'stopRollupJobWith' to block until the job has fully stopped.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-stop-job.html>.
+stopRollupJob ::
+  (MonadBH m) =>
+  RollupJobId ->
+  m RollupJobStopped
+stopRollupJob = performBHRequest . Requests.stopRollupJob
+
+-- | Like 'stopRollupJob' but accepts 'StopRollupJobOptions' carrying the
+-- documented URI parameters @wait_for_completion@ and @timeout@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-stop-job.html>.
+stopRollupJobWith ::
+  (MonadBH m) =>
+  RollupJobId ->
+  StopRollupJobOptions ->
+  m RollupJobStopped
+stopRollupJobWith jobId opts =
+  performBHRequest $ Requests.stopRollupJobWith jobId opts
+
+-- | 'getRollupJobStats' retrieves the transient statistics (and current
+-- state) of rollup jobs. Maps to @GET /_rollup/job[/{job_id}|_all]/_stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-apis.html>.
+getRollupJobStats ::
+  (MonadBH m) =>
+  Maybe RollupJobId ->
+  m GetRollupJobStatsResponse
+getRollupJobStats = performBHRequest . Requests.getRollupJobStats
+
+-- | 'getRollupCapabilities' returns the capabilities of any rollup jobs
+-- configured for a given index or index pattern. Maps to
+-- @GET /_rollup/data/{index}@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-rollup-caps.html>.
+getRollupCapabilities ::
+  (MonadBH m) =>
+  IndexPattern ->
+  m RollupCapabilitiesResponse
+getRollupCapabilities = performBHRequest . Requests.getRollupCapabilities
+
+-- | 'getRollupIndexCapabilities' returns the rollup capabilities of all
+-- jobs stored inside a rollup index (or index pattern). Maps to
+-- @GET /{target}/_rollup/data@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-get-rollup-index-caps.html>.
+getRollupIndexCapabilities ::
+  (MonadBH m) =>
+  IndexName ->
+  m RollupCapabilitiesResponse
+getRollupIndexCapabilities =
+  performBHRequest . Requests.getRollupIndexCapabilities
+
+-- | 'rollupSearchByIndex' runs a standard 'Search' against rolled-up data.
+-- Maps to @GET /{index}/_rollup_search@. The response shape is the
+-- standard 'SearchResult'; hits are always empty (@size@ must be @0@ or
+-- omitted), so callers typically inspect 'aggregations' instead.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/rollup-search.html>.
+rollupSearchByIndex ::
+  (FromJSON a, MonadBH m) =>
+  IndexName ->
+  Search ->
+  m (SearchResult a)
+rollupSearchByIndex indexName =
+  performBHRequest . Requests.rollupSearchByIndex indexName
+
+-- | Like 'rollupSearchByIndex' but accepts a 'SearchOptions' record for
+-- URI-level parameters such as @preference@ and @routing@.
+rollupSearchByIndexWith ::
+  (FromJSON a, MonadBH m) =>
+  IndexName ->
+  SearchOptions ->
+  Search ->
+  m (SearchResult a)
+rollupSearchByIndexWith indexName opts =
+  performBHRequest . Requests.rollupSearchByIndexWith indexName opts
 
 ------------------------------------------------------------------------------
 -- Searchable snapshots API

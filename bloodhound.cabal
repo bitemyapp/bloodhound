@@ -117,6 +117,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.RepositoriesMetering
       Database.Bloodhound.Internal.Versions.Common.Types.Reroute
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever
+      Database.Bloodhound.Internal.Versions.Common.Types.Rollup
       Database.Bloodhound.Internal.Versions.Common.Types.Script
       Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts
       Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages
@@ -365,6 +366,7 @@ test-suite bloodhound-tests
       Test.ReloadSearchAnalyzersSpec
       Test.RepositoriesMeteringSpec
       Test.ResolveClusterSpec
+      Test.RollupSpec
       Test.SearchApplicationsSpec
       Test.SearchableSnapshotsSpec
       Test.SimulateIngestSpec
