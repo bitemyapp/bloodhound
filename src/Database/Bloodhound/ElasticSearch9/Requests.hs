@@ -1,6 +1,7 @@
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE TupleSections #-}
 
 module Database.Bloodhound.ElasticSearch9.Requests
   ( module Reexport,
@@ -53,6 +54,17 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getDataStreamOptions,
     updateDataStreamOptions,
     deleteDataStreamOptions,
+    getDataStreamLifecycleStats,
+    explainDataStreamLifecycle,
+    explainDataStreamLifecycleWith,
+    getDataStreamMappings,
+    getDataStreamMappingsWith,
+    putDataStreamMappings,
+    putDataStreamMappingsWith,
+    getDataStreamSettings,
+    getDataStreamSettingsWith,
+    putDataStreamSettings,
+    putDataStreamSettingsWith,
     eqlSearch,
     eqlSearchWith,
     getEQLSearch,
@@ -99,6 +111,7 @@ where
 import Data.Aeson
 import qualified Data.ByteString.Lazy as L
 import Data.List.NonEmpty (NonEmpty)
+import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster
@@ -651,6 +664,280 @@ deleteDataStreamOptions ::
   Maybe [DataStreamName] ->
   BHRequest StatusDependant Acknowledged
 deleteDataStreamOptions = Requests8.deleteDataStreamOptions
+
+-- $dataStreamLifecycleStatsAndExplain
+--
+-- /Data Stream Lifecycle Stats and Explain/ are available on ES 9.x
+-- (and ES 8.11+\/8.12+). The wire format is identical across versions,
+-- so the ES8 request builders are reused verbatim.
+
+-- | 'getDataStreamLifecycleStats' builds the 'BHRequest' for
+-- @GET /_lifecycle/stats@ on Elasticsearch 9. The wire format is
+-- identical to ES8, so the ES8 request builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats>.
+getDataStreamLifecycleStats ::
+  BHRequest StatusDependant DataStreamLifecycleStats
+getDataStreamLifecycleStats = Requests8.getDataStreamLifecycleStats
+
+-- | 'explainDataStreamLifecycle' builds the 'BHRequest' for
+-- @GET /{index}/_lifecycle/explain@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle>.
+explainDataStreamLifecycle ::
+  Maybe [IndexName] ->
+  BHRequest StatusDependant ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycle = Requests8.explainDataStreamLifecycle
+
+-- | 'explainDataStreamLifecycleWith' is the fully-parameterised form
+-- of 'explainDataStreamLifecycle'. The wire format is identical to
+-- ES8, so the ES8 request builder is reused verbatim.
+explainDataStreamLifecycleWith ::
+  Maybe [IndexName] ->
+  ExplainDataStreamLifecycleOptions ->
+  BHRequest StatusDependant ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycleWith = Requests8.explainDataStreamLifecycleWith
+
+-- $dataStreamMappings
+--
+-- /Data Stream Mappings/ (ES 9.1+ for GET, 9.2+ for PUT) expose and
+-- override the mapping configuration at the data-stream level. The
+-- endpoints live under @/_data_stream\/{name}/_mappings@ (note the
+-- plural @_mappings@ segment). These are ES9-new endpoints; the
+-- request builders are defined here rather than delegated to ES8.
+
+-- | Render 'GetDataStreamMappingsOptions' as a list of @(key, value)@
+-- query parameters suitable for 'withQueries'. 'Nothing' fields are
+-- omitted.
+getDataStreamMappingsOptionsParams :: GetDataStreamMappingsOptions -> [(Text, Maybe Text)]
+getDataStreamMappingsOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just <$> getDataStreamMappingsOptionsMasterTimeout opts
+    ]
+
+-- | 'getDataStreamMappings' retrieves the mapping configuration of
+-- one or more data streams. Equivalent to
+-- @'getDataStreamMappingsWith' names 'defaultGetDataStreamMappingsOptions'@.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_mappings@
+--   returns mappings for every data stream on the cluster.
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_mappings@
+--   returns only the mappings of the named data streams (comma-joined
+--   path segment). Wildcards (@*@) are accepted by the server.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings>.
+getDataStreamMappings ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamMappingsResponse
+getDataStreamMappings names =
+  getDataStreamMappingsWith names defaultGetDataStreamMappingsOptions
+
+-- | 'getDataStreamMappingsWith' is the fully-parameterised form of
+-- 'getDataStreamMappings'. Pass 'defaultGetDataStreamMappingsOptions'
+-- to reproduce a parameterless call.
+getDataStreamMappingsWith ::
+  Maybe [DataStreamName] ->
+  GetDataStreamMappingsOptions ->
+  BHRequest StatusDependant GetDataStreamMappingsResponse
+getDataStreamMappingsWith mNames opts =
+  get @StatusDependant (endpoint `withQueries` getDataStreamMappingsOptionsParams opts)
+  where
+    endpoint = renderGetDataStreamNameEndpoint mNames "_mappings"
+
+-- | 'putDataStreamMappings' updates the mapping configuration of one
+-- or more data streams. Equivalent to
+-- @'putDataStreamMappingsWith' names mapping 'defaultUpdateDataStreamMappingsOptions'@.
+-- The body is any 'ToJSON'able mapping object (the ES mapping schema
+-- is open-ended); see 'GetDataStreamMappingsEntry' for the response
+-- shape.
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the builder
+-- substitutes the wildcard @*@ for the @{name}@ path segment, so the
+-- mapping override is applied to /every/ data stream on the cluster.
+-- Pass an explicit 'DataStreamName' list if you want to scope the
+-- update.
+--
+-- The override takes precedence over the template's mappings and is
+-- applied to the write index on the next rollover (no existing
+-- backing indices are changed).
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings>.
+putDataStreamMappings ::
+  (ToJSON mapping) =>
+  Maybe [DataStreamName] ->
+  mapping ->
+  BHRequest StatusDependant UpdateDataStreamMappingsResponse
+putDataStreamMappings names mapping =
+  putDataStreamMappingsWith names mapping defaultUpdateDataStreamMappingsOptions
+
+-- | 'putDataStreamMappingsWith' is the fully-parameterised form of
+-- 'putDataStreamMappings'. Pass
+-- 'defaultUpdateDataStreamMappingsOptions' to reproduce a
+-- parameterless call. The @dry_run@ option simulates the update
+-- without applying it; the response carries the mappings that /would/
+-- result from the change.
+putDataStreamMappingsWith ::
+  (ToJSON mapping) =>
+  Maybe [DataStreamName] ->
+  mapping ->
+  UpdateDataStreamMappingsOptions ->
+  BHRequest StatusDependant UpdateDataStreamMappingsResponse
+putDataStreamMappingsWith mNames mapping opts =
+  put @StatusDependant (endpoint `withQueries` updateDataStreamMappingsOptionsParams opts) (encode mapping)
+  where
+    endpoint = renderPutDataStreamNameEndpoint mNames "_mappings"
+
+-- | Render 'UpdateDataStreamMappingsOptions' as a list of
+-- @(key, value)@ query parameters. 'Nothing' fields are omitted;
+-- booleans render as @"true"@\/@"false"@.
+updateDataStreamMappingsOptionsParams :: UpdateDataStreamMappingsOptions -> [(Text, Maybe Text)]
+updateDataStreamMappingsOptionsParams opts =
+  catMaybes
+    [ ("dry_run",) . Just . boolQP <$> updateDataStreamMappingsOptionsDryRun opts,
+      ("master_timeout",) . Just <$> updateDataStreamMappingsOptionsMasterTimeout opts,
+      ("timeout",) . Just <$> updateDataStreamMappingsOptionsTimeout opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+
+-- $dataStreamSettings
+--
+-- /Data Stream Settings/ (ES 9.1+ for GET and PUT; PUT also
+-- documented as available in 8.19) expose and override the
+-- index-settings configuration at the data-stream level. The
+-- endpoints live under @/_data_stream\/{name}/_settings@.
+
+-- | Render 'GetDataStreamSettingsOptions' as a list of @(key, value)@
+-- query parameters. 'Nothing' fields are omitted.
+getDataStreamSettingsOptionsParams :: GetDataStreamSettingsOptions -> [(Text, Maybe Text)]
+getDataStreamSettingsOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just <$> getDataStreamSettingsOptionsMasterTimeout opts
+    ]
+
+-- | 'getDataStreamSettings' retrieves the settings configuration of
+-- one or more data streams. Equivalent to
+-- @'getDataStreamSettingsWith' names 'defaultGetDataStreamSettingsOptions'@.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_data_stream/_settings@
+-- * @'Just' names@              → @GET /_data_stream\/{a,b,c}/_settings@
+--
+-- /Numeric-as-string/: ES returns numeric settings values as JSON
+-- strings inside the @settings@ object; the opaque 'Value' preserves
+-- them verbatim.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings>.
+getDataStreamSettings ::
+  Maybe [DataStreamName] ->
+  BHRequest StatusDependant GetDataStreamSettingsResponse
+getDataStreamSettings names =
+  getDataStreamSettingsWith names defaultGetDataStreamSettingsOptions
+
+-- | 'getDataStreamSettingsWith' is the fully-parameterised form of
+-- 'getDataStreamSettings'.
+getDataStreamSettingsWith ::
+  Maybe [DataStreamName] ->
+  GetDataStreamSettingsOptions ->
+  BHRequest StatusDependant GetDataStreamSettingsResponse
+getDataStreamSettingsWith mNames opts =
+  get @StatusDependant (endpoint `withQueries` getDataStreamSettingsOptionsParams opts)
+  where
+    endpoint = renderGetDataStreamNameEndpoint mNames "_settings"
+
+-- | 'putDataStreamSettings' updates the settings configuration of one
+-- or more data streams. Equivalent to
+-- @'putDataStreamSettingsWith' names settings 'defaultUpdateDataStreamSettingsOptions'@.
+-- The body is any 'ToJSON'able settings object (flat dotted keys like
+-- @"index.lifecycle.name"@ are accepted alongside nested objects).
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the builder
+-- substitutes the wildcard @*@ for the @{name}@ path segment, so the
+-- settings override is applied to /every/ data stream on the cluster.
+-- Pass an explicit 'DataStreamName' list if you want to scope the
+-- update.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings>.
+putDataStreamSettings ::
+  (ToJSON settings) =>
+  Maybe [DataStreamName] ->
+  settings ->
+  BHRequest StatusDependant UpdateDataStreamSettingsResponse
+putDataStreamSettings names settings =
+  putDataStreamSettingsWith names settings defaultUpdateDataStreamSettingsOptions
+
+-- | 'putDataStreamSettingsWith' is the fully-parameterised form of
+-- 'putDataStreamSettings'. Pass
+-- 'defaultUpdateDataStreamSettingsOptions' to reproduce a
+-- parameterless call.
+putDataStreamSettingsWith ::
+  (ToJSON settings) =>
+  Maybe [DataStreamName] ->
+  settings ->
+  UpdateDataStreamSettingsOptions ->
+  BHRequest StatusDependant UpdateDataStreamSettingsResponse
+putDataStreamSettingsWith mNames settings opts =
+  put @StatusDependant (endpoint `withQueries` updateDataStreamSettingsOptionsParams opts) (encode settings)
+  where
+    endpoint = renderPutDataStreamNameEndpoint mNames "_settings"
+
+-- | Render 'UpdateDataStreamSettingsOptions' as a list of
+-- @(key, value)@ query parameters. 'Nothing' fields are omitted;
+-- booleans render as @"true"@\/@"false"@.
+updateDataStreamSettingsOptionsParams :: UpdateDataStreamSettingsOptions -> [(Text, Maybe Text)]
+updateDataStreamSettingsOptionsParams opts =
+  catMaybes
+    [ ("dry_run",) . Just . boolQP <$> updateDataStreamSettingsOptionsDryRun opts,
+      ("master_timeout",) . Just <$> updateDataStreamSettingsOptionsMasterTimeout opts,
+      ("timeout",) . Just <$> updateDataStreamSettingsOptionsTimeout opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+
+-- | Shared path builder for the GET @/_data_stream\/{name}/_<suffix>@
+-- endpoints (mappings, settings). When given @'Nothing'@ or
+-- @'Just' []@, the @{name}@ segment is omitted entirely (yielding
+-- @/_data_stream/_<suffix>@), matching 'getDataStreamOptions'. Pass
+-- an explicit name list (which may include the wildcard
+-- @'DataStreamName \"*\"'@) to scope the response.
+renderGetDataStreamNameEndpoint ::
+  Maybe [DataStreamName] ->
+  Text ->
+  Endpoint
+renderGetDataStreamNameEndpoint mNames suffix = case mNames of
+  Nothing -> ["_data_stream", suffix]
+  Just [] -> ["_data_stream", suffix]
+  Just (first : rest) ->
+    ["_data_stream", T.intercalate "," (renderName <$> (first : rest)), suffix]
+  where
+    renderName (DataStreamName n) = n
+
+-- | Shared path builder for the PUT @/_data_stream\/{name}/_<suffix>@
+-- endpoints (mappings, settings). The ES API requires the @{name}@
+-- segment on PUT, so when given @'Nothing'@ or @'Just' []@ the
+-- wildcard @*@ is substituted (cluster-wide fan-out) — matching
+-- 'updateDataStreamOptions'. Pass an explicit 'DataStreamName' list
+-- if you want to scope the update.
+renderPutDataStreamNameEndpoint ::
+  Maybe [DataStreamName] ->
+  Text ->
+  Endpoint
+renderPutDataStreamNameEndpoint mNames suffix = case mNames of
+  Nothing -> ["_data_stream", "*", suffix]
+  Just [] -> ["_data_stream", "*", suffix]
+  Just (first : rest) ->
+    ["_data_stream", T.intercalate "," (renderName <$> (first : rest)), suffix]
+  where
+    renderName (DataStreamName n) = n
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
 -- @POST /{index}/_eql/search@ endpoint on Elasticsearch 9. The wire

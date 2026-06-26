@@ -52,6 +52,17 @@ module Database.Bloodhound.ElasticSearch9.Client
     getDataStreamOptions,
     updateDataStreamOptions,
     deleteDataStreamOptions,
+    getDataStreamLifecycleStats,
+    explainDataStreamLifecycle,
+    explainDataStreamLifecycleWith,
+    getDataStreamMappings,
+    getDataStreamMappingsWith,
+    putDataStreamMappings,
+    putDataStreamMappingsWith,
+    getDataStreamSettings,
+    getDataStreamSettingsWith,
+    putDataStreamSettings,
+    putDataStreamSettingsWith,
     putInferenceEndpoint,
     putInferenceEndpointWith,
     updateInferenceEndpoint,
@@ -1071,6 +1082,148 @@ deleteDataStreamOptions ::
   Maybe [DataStreamName] ->
   m Acknowledged
 deleteDataStreamOptions = performBHRequest . Requests9.deleteDataStreamOptions
+
+-- | 'getDataStreamLifecycleStats' retrieves cluster-wide runtime
+-- statistics for the data stream lifecycle service via
+-- @GET /_lifecycle/stats@ (Elasticsearch 8.12+, also in ES 9).
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats>.
+getDataStreamLifecycleStats ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m DataStreamLifecycleStats
+getDataStreamLifecycleStats = performBHRequest Requests9.getDataStreamLifecycleStats
+
+-- | 'explainDataStreamLifecycle' retrieves the per-index lifecycle
+-- status for one or more backing indices via
+-- @GET /{index}/_lifecycle/explain@ (Elasticsearch 8.11+, also in ES 9).
+-- Equivalent to
+-- @'explainDataStreamLifecycleWith' indices 'defaultExplainDataStreamLifecycleOptions'@.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle>.
+explainDataStreamLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [IndexName] ->
+  m ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycle = performBHRequest . Requests9.explainDataStreamLifecycle
+
+-- | 'explainDataStreamLifecycleWith' is the fully-parameterised form
+-- of 'explainDataStreamLifecycle'.
+explainDataStreamLifecycleWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [IndexName] ->
+  ExplainDataStreamLifecycleOptions ->
+  m ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycleWith indices =
+  performBHRequest . Requests9.explainDataStreamLifecycleWith indices
+
+-- | 'getDataStreamMappings' retrieves the mapping configuration of
+-- one or more data streams via @GET /_data_stream\/{name}/_mappings@
+-- (Elasticsearch 9.1+). Equivalent to
+-- @'getDataStreamMappingsWith' names 'defaultGetDataStreamMappingsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings>.
+getDataStreamMappings ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  m GetDataStreamMappingsResponse
+getDataStreamMappings = performBHRequest . Requests9.getDataStreamMappings
+
+-- | 'getDataStreamMappingsWith' is the fully-parameterised form of
+-- 'getDataStreamMappings'.
+getDataStreamMappingsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  GetDataStreamMappingsOptions ->
+  m GetDataStreamMappingsResponse
+getDataStreamMappingsWith names =
+  performBHRequest . Requests9.getDataStreamMappingsWith names
+
+-- | 'putDataStreamMappings' updates the mapping configuration of one
+-- or more data streams via @PUT /_data_stream\/{name}/_mappings@
+-- (Elasticsearch 9.2+). Equivalent to
+-- @'putDataStreamMappingsWith' names mapping 'defaultUpdateDataStreamMappingsOptions'@.
+-- The body is any 'ToJSON'able mapping object.
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the wildcard @*@
+-- is substituted for the @{name}@ segment, applying the override to
+-- every data stream on the cluster.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings>.
+putDataStreamMappings ::
+  (MonadBH m, WithBackend ElasticSearch9 m, ToJSON mapping) =>
+  Maybe [DataStreamName] ->
+  mapping ->
+  m UpdateDataStreamMappingsResponse
+putDataStreamMappings names = performBHRequest . Requests9.putDataStreamMappings names
+
+-- | 'putDataStreamMappingsWith' is the fully-parameterised form of
+-- 'putDataStreamMappings'.
+putDataStreamMappingsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m, ToJSON mapping) =>
+  Maybe [DataStreamName] ->
+  mapping ->
+  UpdateDataStreamMappingsOptions ->
+  m UpdateDataStreamMappingsResponse
+putDataStreamMappingsWith names mapping =
+  performBHRequest . Requests9.putDataStreamMappingsWith names mapping
+
+-- | 'getDataStreamSettings' retrieves the settings configuration of
+-- one or more data streams via @GET /_data_stream\/{name}/_settings@
+-- (Elasticsearch 9.1+). Equivalent to
+-- @'getDataStreamSettingsWith' names 'defaultGetDataStreamSettingsOptions'@.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings>.
+getDataStreamSettings ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  m GetDataStreamSettingsResponse
+getDataStreamSettings = performBHRequest . Requests9.getDataStreamSettings
+
+-- | 'getDataStreamSettingsWith' is the fully-parameterised form of
+-- 'getDataStreamSettings'.
+getDataStreamSettingsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [DataStreamName] ->
+  GetDataStreamSettingsOptions ->
+  m GetDataStreamSettingsResponse
+getDataStreamSettingsWith names =
+  performBHRequest . Requests9.getDataStreamSettingsWith names
+
+-- | 'putDataStreamSettings' updates the settings configuration of one
+-- or more data streams via @PUT /_data_stream\/{name}/_settings@
+-- (Elasticsearch 9.1+, also documented as available in 8.19).
+-- Equivalent to
+-- @'putDataStreamSettingsWith' names settings 'defaultUpdateDataStreamSettingsOptions'@.
+-- The body is any 'ToJSON'able settings object.
+--
+-- /CAUTION/: when given @'Nothing'@ or @'Just' []@, the wildcard @*@
+-- is substituted for the @{name}@ segment, applying the override to
+-- every data stream on the cluster.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings>.
+putDataStreamSettings ::
+  (MonadBH m, WithBackend ElasticSearch9 m, ToJSON settings) =>
+  Maybe [DataStreamName] ->
+  settings ->
+  m UpdateDataStreamSettingsResponse
+putDataStreamSettings names = performBHRequest . Requests9.putDataStreamSettings names
+
+-- | 'putDataStreamSettingsWith' is the fully-parameterised form of
+-- 'putDataStreamSettings'.
+putDataStreamSettingsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m, ToJSON settings) =>
+  Maybe [DataStreamName] ->
+  settings ->
+  UpdateDataStreamSettingsOptions ->
+  m UpdateDataStreamSettingsResponse
+putDataStreamSettingsWith names settings =
+  performBHRequest . Requests9.putDataStreamSettingsWith names settings
 
 -- | 'deleteEQLSearch' deletes an async EQL search result and its
 -- context by id via @DELETE /_eql/search/{id}@ (Elasticsearch 7.10+)

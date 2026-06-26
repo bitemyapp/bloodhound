@@ -45,6 +45,9 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getDataStreamOptions,
     updateDataStreamOptions,
     deleteDataStreamOptions,
+    getDataStreamLifecycleStats,
+    explainDataStreamLifecycle,
+    explainDataStreamLifecycleWith,
     eqlSearch,
     eqlSearchWith,
     getEQLSearch,
@@ -736,6 +739,86 @@ deleteDataStreamOptions mDataStreamNames =
       Just (first : rest) ->
         ["_data_stream", T.intercalate "," (renderDataStreamName <$> (first : rest)), "_options"]
     renderDataStreamName (DataStreamName dsName) = dsName
+
+-- $dataStreamLifecycleStatsAndExplain
+--
+-- /Data Stream Lifecycle Stats and Explain/ (ES 8.11+ for explain,
+-- 8.12+ for stats, also in ES 9.x) report runtime status of the data
+-- stream lifecycle service. Both endpoints live at the index level
+-- (no @_data_stream@ path segment) because the lifecycle service
+-- operates on backing indices rather than on streams directly. The
+-- wire format is identical across ES 8.x and 9.x, so the request
+-- builders live here and are re-exported by the ES9 client module.
+
+-- | 'getDataStreamLifecycleStats' retrieves cluster-wide runtime
+-- statistics for the data stream lifecycle service. Issues
+-- @GET /_lifecycle/stats@. The response carries aggregate timing
+-- information plus a per-stream breakdown of backing-index health
+-- (see 'DataStreamLifecycleStats').
+--
+-- The endpoint takes no path or query parameters; the response is
+-- always a JSON body with the stats payload.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats>.
+getDataStreamLifecycleStats ::
+  BHRequest StatusDependant DataStreamLifecycleStats
+getDataStreamLifecycleStats =
+  get @StatusDependant ["_lifecycle", "stats"]
+
+-- | URI query parameters accepted by
+-- @GET /{index}/_lifecycle/explain@. The 'ExplainDataStreamLifecycleOptions'
+-- record is defined in "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream"
+-- (alongside the rest of the lifecycle types); this helper renders it
+-- as a list of @(key, value)@ query parameters suitable for 'withQueries'.
+-- 'Nothing' fields are omitted; booleans render as @"true"@\/@"false"@.
+explainDataStreamLifecycleOptionsParams :: ExplainDataStreamLifecycleOptions -> [(Text, Maybe Text)]
+explainDataStreamLifecycleOptionsParams opts =
+  catMaybes
+    [ ("include_defaults",) . Just . boolQP <$> explainDataStreamLifecycleOptionsIncludeDefaults opts,
+      ("master_timeout",) . Just <$> explainDataStreamLifecycleOptionsMasterTimeout opts
+    ]
+  where
+    boolQP True = "true"
+    boolQP False = "false"
+
+-- | 'explainDataStreamLifecycle' retrieves the per-index lifecycle
+-- status for one or more backing indices. Equivalent to
+-- @'explainDataStreamLifecycleWith' indices 'defaultExplainDataStreamLifecycleOptions'@.
+--
+-- * @'Nothing'@ or @'Just' []@  → @GET /_lifecycle/explain@ (the
+--   server interprets the missing @{index}@ segment as \"all
+--   lifecycle-managed indices\").
+-- * @'Just' names@              → @GET /{a,b,c}/_lifecycle/explain@
+--   explains only the named backing indices (comma-joined path
+--   segment). Backing index names typically look like
+--   @.ds-<stream>-<date>-<generation>@.
+--
+-- See 'ExplainDataStreamLifecycleResponse' for the @indices@-map
+-- response shape, and the operation docs at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle>.
+explainDataStreamLifecycle ::
+  Maybe [IndexName] ->
+  BHRequest StatusDependant ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycle indices =
+  explainDataStreamLifecycleWith indices defaultExplainDataStreamLifecycleOptions
+
+-- | 'explainDataStreamLifecycleWith' is the fully-parameterised form
+-- of 'explainDataStreamLifecycle'. Pass
+-- 'defaultExplainDataStreamLifecycleOptions' to reproduce a
+-- parameterless call.
+explainDataStreamLifecycleWith ::
+  Maybe [IndexName] ->
+  ExplainDataStreamLifecycleOptions ->
+  BHRequest StatusDependant ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycleWith mIndices opts =
+  get @StatusDependant (endpoint `withQueries` explainDataStreamLifecycleOptionsParams opts)
+  where
+    endpoint = case mIndices of
+      Nothing -> ["_lifecycle", "explain"]
+      Just [] -> ["_lifecycle", "explain"]
+      Just (first : rest) ->
+        [T.intercalate "," (unIndexName <$> (first : rest)), "_lifecycle", "explain"]
 
 -- | 'eqlSearch' builds the 'BHRequest' for the EQL
 -- @POST /{index}/_eql/search@ endpoint (Elasticsearch 8.x). The endpoint

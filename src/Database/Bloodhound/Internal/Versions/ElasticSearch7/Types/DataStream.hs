@@ -96,10 +96,88 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamOptionsEntryNameLens,
     dataStreamOptionsEntryOptionsLens,
     getDataStreamOptionsResponseDataStreamsLens,
+
+    -- * Data stream lifecycle stats (GET /_lifecycle/stats)
+    DataStreamLifecycleStats (..),
+    DataStreamLifecycleStatsEntry (..),
+    dataStreamLifecycleStatsLastRunDurationInMillisLens,
+    dataStreamLifecycleStatsLastRunDurationLens,
+    dataStreamLifecycleStatsTimeBetweenStartsInMillisLens,
+    dataStreamLifecycleStatsTimeBetweenStartsLens,
+    dataStreamLifecycleStatsCountLens,
+    dataStreamLifecycleStatsDataStreamsLens,
+    dataStreamLifecycleStatsEntryNameLens,
+    dataStreamLifecycleStatsEntryBackingIndicesInTotalLens,
+    dataStreamLifecycleStatsEntryBackingIndicesInErrorLens,
+
+    -- * Explain data stream lifecycle (GET /{index}/_lifecycle/explain)
+    ExplainDataStreamLifecycleResponse (..),
+    ExplainDataStreamLifecycleIndex (..),
+    explainDataStreamLifecycleResponseIndicesLens,
+    explainDataStreamLifecycleIndexIndexLens,
+    explainDataStreamLifecycleIndexManagedByLifecycleLens,
+    explainDataStreamLifecycleIndexCreationDateMillisLens,
+    explainDataStreamLifecycleIndexTimeSinceIndexCreationLens,
+    explainDataStreamLifecycleIndexRolloverDateMillisLens,
+    explainDataStreamLifecycleIndexTimeSinceRolloverLens,
+    explainDataStreamLifecycleIndexLifecycleLens,
+    explainDataStreamLifecycleIndexGenerationTimeLens,
+    explainDataStreamLifecycleIndexErrorLens,
+    ExplainDataStreamLifecycleOptions (..),
+    defaultExplainDataStreamLifecycleOptions,
+    GetDataStreamMappingsOptions (..),
+    defaultGetDataStreamMappingsOptions,
+    UpdateDataStreamMappingsOptions (..),
+    defaultUpdateDataStreamMappingsOptions,
+    GetDataStreamSettingsOptions (..),
+    defaultGetDataStreamSettingsOptions,
+    UpdateDataStreamSettingsOptions (..),
+    defaultUpdateDataStreamSettingsOptions,
+
+    -- * Data stream mappings (GET/PUT /_data_stream/{name}/_mappings)
+    GetDataStreamMappingsResponse (..),
+    GetDataStreamMappingsEntry (..),
+    UpdateDataStreamMappingsResponse (..),
+    UpdateDataStreamMappingsEntry (..),
+    getDataStreamMappingsResponseDataStreamsLens,
+    getDataStreamMappingsEntryNameLens,
+    getDataStreamMappingsEntryMappingsLens,
+    getDataStreamMappingsEntryEffectiveMappingsLens,
+    updateDataStreamMappingsResponseDataStreamsLens,
+    updateDataStreamMappingsEntryNameLens,
+    updateDataStreamMappingsEntryAppliedToDataStreamLens,
+    updateDataStreamMappingsEntryErrorLens,
+    updateDataStreamMappingsEntryMappingsLens,
+    updateDataStreamMappingsEntryEffectiveMappingsLens,
+
+    -- * Data stream settings (GET/PUT /_data_stream/{name}/_settings)
+    GetDataStreamSettingsResponse (..),
+    GetDataStreamSettingsEntry (..),
+    UpdateDataStreamSettingsResponse (..),
+    UpdateDataStreamSettingsEntry (..),
+    IndexSettingsResults (..),
+    IndexSettingError (..),
+    getDataStreamSettingsResponseDataStreamsLens,
+    getDataStreamSettingsEntryNameLens,
+    getDataStreamSettingsEntrySettingsLens,
+    getDataStreamSettingsEntryEffectiveSettingsLens,
+    updateDataStreamSettingsResponseDataStreamsLens,
+    updateDataStreamSettingsEntryNameLens,
+    updateDataStreamSettingsEntryAppliedToDataStreamLens,
+    updateDataStreamSettingsEntryErrorLens,
+    updateDataStreamSettingsEntrySettingsLens,
+    updateDataStreamSettingsEntryEffectiveSettingsLens,
+    updateDataStreamSettingsEntryIndexSettingsResultsLens,
+    indexSettingsResultsAppliedToDataStreamOnlyLens,
+    indexSettingsResultsAppliedToDataStreamAndBackingIndicesLens,
+    indexSettingsResultsErrorsLens,
+    indexSettingErrorIndexLens,
+    indexSettingErrorErrorLens,
   )
 where
 
 import Data.Int (Int64)
+import qualified Data.Map.Strict as M
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices (TemplateName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
@@ -865,3 +943,699 @@ dataStreamOptionsEntryOptionsLens = lens dataStreamOptionsEntryOptions (\x y -> 
 
 getDataStreamOptionsResponseDataStreamsLens :: Lens' GetDataStreamOptionsResponse [DataStreamOptionsEntry]
 getDataStreamOptionsResponseDataStreamsLens = lens getDataStreamOptionsResponseDataStreams (\x y -> x {getDataStreamOptionsResponseDataStreams = y})
+
+-- $dataStreamLifecycleStats
+--
+-- /Data Stream Lifecycle Stats/ (ES 8.12+, also in ES 9.x) returns
+-- runtime statistics about the data stream lifecycle service across
+-- the cluster. The endpoint is @GET /_lifecycle/stats@ — note that
+-- the path lives at the index level (no @_data_stream@ segment),
+-- because the lifecycle service manages the backing indices rather
+-- than the streams directly.
+--
+-- The wire format is identical across ES 8.x and 9.x, so the request
+-- builder lives in "Database.Bloodhound.ElasticSearch8.Requests" and
+-- is re-exported by the ES9 client module.
+
+-- | Per-stream entry inside the @data_streams@ array of a
+-- 'DataStreamLifecycleStats' response from @GET /_lifecycle/stats@.
+-- The @backing_indices_in_total@ \/ @backing_indices_in_error@ pair
+-- summarises the health of the stream's backing indices at query
+-- time.
+data DataStreamLifecycleStatsEntry = DataStreamLifecycleStatsEntry
+  { dataStreamLifecycleStatsEntryName :: DataStreamName,
+    dataStreamLifecycleStatsEntryBackingIndicesInTotal :: Int,
+    dataStreamLifecycleStatsEntryBackingIndicesInError :: Int
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycleStatsEntry where
+  parseJSON = withObject "DataStreamLifecycleStatsEntry" $ \o ->
+    DataStreamLifecycleStatsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .: "backing_indices_in_total"
+      <*> o .: "backing_indices_in_error"
+
+instance ToJSON DataStreamLifecycleStatsEntry where
+  toJSON DataStreamLifecycleStatsEntry {..} =
+    object
+      [ "name" .= dataStreamLifecycleStatsEntryName,
+        "backing_indices_in_total" .= dataStreamLifecycleStatsEntryBackingIndicesInTotal,
+        "backing_indices_in_error" .= dataStreamLifecycleStatsEntryBackingIndicesInError
+      ]
+
+-- | Top-level response of @GET /_lifecycle/stats@. Carries aggregate
+-- timing information about the lifecycle service's run loop plus a
+-- per-stream breakdown of backing-index health in @data_streams@.
+--
+-- /Field-name note/: the ES OpenAPI schema lists the stream-count
+-- field as @data_stream_count@ (singular), but the documented JSON
+-- example and observed server responses emit @data_streams_count@
+-- (plural). We accept either key on decode to tolerate both; on
+-- encode we emit the plural form, matching the documented example.
+--
+-- The human-readable @last_run_duration@ and @time_between_starts@
+-- strings are only emitted by ES when the request carries
+-- @human=true@; they are decoded as 'Nothing' otherwise (the
+-- @..._in_millis@ numeric variants are always present on a populated
+-- response, but are decoded leniently as 'Maybe' to tolerate the
+-- empty-cluster response shape).
+data DataStreamLifecycleStats = DataStreamLifecycleStats
+  { dataStreamLifecycleStatsLastRunDurationInMillis :: Maybe Int64,
+    dataStreamLifecycleStatsLastRunDuration :: Maybe Text,
+    dataStreamLifecycleStatsTimeBetweenStartsInMillis :: Maybe Int64,
+    dataStreamLifecycleStatsTimeBetweenStarts :: Maybe Text,
+    dataStreamLifecycleStatsCount :: Int,
+    dataStreamLifecycleStatsDataStreams :: [DataStreamLifecycleStatsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON DataStreamLifecycleStats where
+  parseJSON = withObject "DataStreamLifecycleStats" $ \o -> do
+    mSingular <- o .:? "data_stream_count"
+    mPlural <- o .:? "data_streams_count"
+    count <- case (mSingular, mPlural) of
+      (Just c, _) -> pure c
+      (_, Just c) -> pure c
+      (Nothing, Nothing) -> fail "Missing key \"data_streams_count\" (or \"data_stream_count\")"
+    DataStreamLifecycleStats
+      <$> o .:? "last_run_duration_in_millis"
+      <*> o .:? "last_run_duration"
+      <*> o .:? "time_between_starts_in_millis"
+      <*> o .:? "time_between_starts"
+      <*> pure count
+      <*> o .:? "data_streams" .!= []
+
+instance ToJSON DataStreamLifecycleStats where
+  toJSON DataStreamLifecycleStats {..} =
+    omitNulls
+      [ "last_run_duration_in_millis" .= dataStreamLifecycleStatsLastRunDurationInMillis,
+        "last_run_duration" .= dataStreamLifecycleStatsLastRunDuration,
+        "time_between_starts_in_millis" .= dataStreamLifecycleStatsTimeBetweenStartsInMillis,
+        "time_between_starts" .= dataStreamLifecycleStatsTimeBetweenStarts,
+        "data_streams_count" .= dataStreamLifecycleStatsCount,
+        "data_streams" .= dataStreamLifecycleStatsDataStreams
+      ]
+
+-- $explainDataStreamLifecycle
+--
+-- /Explain Data Stream Lifecycle/ (ES 8.11+, also in ES 9.x) returns
+-- the per-index lifecycle status for one or more backing indices. The
+-- endpoint is @GET /{index}/_lifecycle/explain@ — note that the path
+-- parameter is an @index@ (typically a backing index of the form
+-- @.ds-<stream>-<date>-<generation>@), not a data-stream name; the
+-- @index@ path parameter accepts a comma-separated list, matching the
+-- rest of the indices API.
+--
+-- The wire format is identical across ES 8.x and 9.x, so the request
+-- builder lives in "Database.Bloodhound.ElasticSearch8.Requests" and
+-- is re-exported by the ES9 client module.
+
+-- | Per-index entry inside the @indices@ map of an
+-- 'ExplainDataStreamLifecycleResponse' from
+-- @GET /{index}/_lifecycle/explain@.
+--
+-- The @error@ field is 'Nothing' on success; on lifecycle execution
+-- errors ES emits it as a string (often itself a JSON object
+-- stringified), so callers needing structured access must decode it
+-- themselves. Almost all timing fields are optional and are
+-- mutually-absent when the index is not lifecycle-managed.
+data ExplainDataStreamLifecycleIndex = ExplainDataStreamLifecycleIndex
+  { explainDataStreamLifecycleIndexIndex :: IndexName,
+    explainDataStreamLifecycleIndexManagedByLifecycle :: Bool,
+    explainDataStreamLifecycleIndexCreationDateMillis :: Maybe Int64,
+    explainDataStreamLifecycleIndexTimeSinceIndexCreation :: Maybe Text,
+    explainDataStreamLifecycleIndexRolloverDateMillis :: Maybe Int64,
+    explainDataStreamLifecycleIndexTimeSinceRollover :: Maybe Text,
+    explainDataStreamLifecycleIndexLifecycle :: Maybe DataStreamLifecycle,
+    explainDataStreamLifecycleIndexGenerationTime :: Maybe Text,
+    explainDataStreamLifecycleIndexError :: Maybe Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON ExplainDataStreamLifecycleIndex where
+  parseJSON = withObject "ExplainDataStreamLifecycleIndex" $ \o ->
+    ExplainDataStreamLifecycleIndex
+      <$> o .: "index"
+      <*> o .: "managed_by_lifecycle"
+      <*> o .:? "index_creation_date_millis"
+      <*> o .:? "time_since_index_creation"
+      <*> o .:? "rollover_date_millis"
+      <*> o .:? "time_since_rollover"
+      <*> o .:? "lifecycle"
+      <*> o .:? "generation_time"
+      <*> o .:? "error"
+
+instance ToJSON ExplainDataStreamLifecycleIndex where
+  toJSON ExplainDataStreamLifecycleIndex {..} =
+    omitNulls
+      [ "index" .= explainDataStreamLifecycleIndexIndex,
+        "managed_by_lifecycle" .= explainDataStreamLifecycleIndexManagedByLifecycle,
+        "index_creation_date_millis" .= explainDataStreamLifecycleIndexCreationDateMillis,
+        "time_since_index_creation" .= explainDataStreamLifecycleIndexTimeSinceIndexCreation,
+        "rollover_date_millis" .= explainDataStreamLifecycleIndexRolloverDateMillis,
+        "time_since_rollover" .= explainDataStreamLifecycleIndexTimeSinceRollover,
+        "lifecycle" .= explainDataStreamLifecycleIndexLifecycle,
+        "generation_time" .= explainDataStreamLifecycleIndexGenerationTime,
+        "error" .= explainDataStreamLifecycleIndexError
+      ]
+
+-- | Top-level response of @GET /{index}/_lifecycle/explain@. The
+-- @indices@ field is a 'Map' keyed by index name (the same name as
+-- the entry's @index@ field). Map keys are decoded via the
+-- 'FromJSONKey' instance on 'IndexName' and are therefore /not/
+-- subject to the value-level 'mkIndexNameSystem' validation that
+-- 'IndexName'\'s 'FromJSON' performs — the server may legitimately
+-- echo back indices whose names the client would refuse to create.
+-- An entry with @managed_by_lifecycle = False@ indicates the
+-- corresponding backing index is not under DSL management.
+newtype ExplainDataStreamLifecycleResponse = ExplainDataStreamLifecycleResponse
+  { explainDataStreamLifecycleResponseIndices :: M.Map IndexName ExplainDataStreamLifecycleIndex
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON ExplainDataStreamLifecycleResponse where
+  parseJSON = withObject "ExplainDataStreamLifecycleResponse" $ \o ->
+    ExplainDataStreamLifecycleResponse <$> o .: "indices"
+
+instance ToJSON ExplainDataStreamLifecycleResponse where
+  toJSON (ExplainDataStreamLifecycleResponse indices) =
+    object ["indices" .= indices]
+
+-- | URI query parameters accepted by
+-- @GET /{index}/_lifecycle/explain@. Each field maps 1:1 to a
+-- query-string parameter documented at
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle>.
+data ExplainDataStreamLifecycleOptions = ExplainDataStreamLifecycleOptions
+  { -- | @include_defaults@ — when @'Just' 'True'@, return default
+    -- lifecycle values for entries that have no explicit configuration.
+    explainDataStreamLifecycleOptionsIncludeDefaults :: Maybe Bool,
+    -- | @master_timeout@ — time to wait for the master node to respond
+    -- (e.g. @\"30s\"@, @\"1m\"@). 'Nothing' uses the server default.
+    explainDataStreamLifecycleOptionsMasterTimeout :: Maybe Text
+  }
+
+-- | 'ExplainDataStreamLifecycleOptions' with every parameter set to
+-- 'Nothing'. Produces no query string, so a call made with this value
+-- is byte-identical to a parameterless call.
+defaultExplainDataStreamLifecycleOptions :: ExplainDataStreamLifecycleOptions
+defaultExplainDataStreamLifecycleOptions =
+  ExplainDataStreamLifecycleOptions
+    { explainDataStreamLifecycleOptionsIncludeDefaults = Nothing,
+      explainDataStreamLifecycleOptionsMasterTimeout = Nothing
+    }
+
+-- | URI query parameters accepted by
+-- @GET /_data_stream\/{name}/_mappings@ (ES 9.1+).
+data GetDataStreamMappingsOptions = GetDataStreamMappingsOptions
+  { -- | @master_timeout@ — time to wait for the master node to respond.
+    getDataStreamMappingsOptionsMasterTimeout :: Maybe Text
+  }
+
+-- | 'GetDataStreamMappingsOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultGetDataStreamMappingsOptions :: GetDataStreamMappingsOptions
+defaultGetDataStreamMappingsOptions =
+  GetDataStreamMappingsOptions
+    { getDataStreamMappingsOptionsMasterTimeout = Nothing
+    }
+
+-- | URI query parameters accepted by
+-- @PUT /_data_stream\/{name}/_mappings@ (ES 9.2+).
+data UpdateDataStreamMappingsOptions = UpdateDataStreamMappingsOptions
+  { -- | @dry_run@ — when @'Just' 'True'@, simulate the update without
+    -- applying it. The response carries the @mappings@\/@effective_mappings@
+    -- that /would/ result from the change.
+    updateDataStreamMappingsOptionsDryRun :: Maybe Bool,
+    -- | @master_timeout@ — time to wait for the master node to respond.
+    updateDataStreamMappingsOptionsMasterTimeout :: Maybe Text,
+    -- | @timeout@ — time to wait for the update to take effect on each
+    -- backing index.
+    updateDataStreamMappingsOptionsTimeout :: Maybe Text
+  }
+
+-- | 'UpdateDataStreamMappingsOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultUpdateDataStreamMappingsOptions :: UpdateDataStreamMappingsOptions
+defaultUpdateDataStreamMappingsOptions =
+  UpdateDataStreamMappingsOptions
+    { updateDataStreamMappingsOptionsDryRun = Nothing,
+      updateDataStreamMappingsOptionsMasterTimeout = Nothing,
+      updateDataStreamMappingsOptionsTimeout = Nothing
+    }
+
+-- | URI query parameters accepted by
+-- @GET /_data_stream\/{name}/_settings@ (ES 9.1+).
+data GetDataStreamSettingsOptions = GetDataStreamSettingsOptions
+  { -- | @master_timeout@ — time to wait for the master node to respond.
+    getDataStreamSettingsOptionsMasterTimeout :: Maybe Text
+  }
+
+-- | 'GetDataStreamSettingsOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultGetDataStreamSettingsOptions :: GetDataStreamSettingsOptions
+defaultGetDataStreamSettingsOptions =
+  GetDataStreamSettingsOptions
+    { getDataStreamSettingsOptionsMasterTimeout = Nothing
+    }
+
+-- | URI query parameters accepted by
+-- @PUT /_data_stream\/{name}/_settings@ (ES 9.1+, also documented as
+-- available in 8.19).
+data UpdateDataStreamSettingsOptions = UpdateDataStreamSettingsOptions
+  { -- | @dry_run@ — when @'Just' 'True'@, simulate the update without
+    -- applying it.
+    updateDataStreamSettingsOptionsDryRun :: Maybe Bool,
+    -- | @master_timeout@ — time to wait for the master node to respond.
+    updateDataStreamSettingsOptionsMasterTimeout :: Maybe Text,
+    -- | @timeout@ — time to wait for the update to take effect on each
+    -- backing index.
+    updateDataStreamSettingsOptionsTimeout :: Maybe Text
+  }
+
+-- | 'UpdateDataStreamSettingsOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultUpdateDataStreamSettingsOptions :: UpdateDataStreamSettingsOptions
+defaultUpdateDataStreamSettingsOptions =
+  UpdateDataStreamSettingsOptions
+    { updateDataStreamSettingsOptionsDryRun = Nothing,
+      updateDataStreamSettingsOptionsMasterTimeout = Nothing,
+      updateDataStreamSettingsOptionsTimeout = Nothing
+    }
+
+-- $dataStreamMappings
+--
+-- /Data Stream Mappings/ (ES 9.1+ for GET, 9.2+ for PUT) expose and
+-- override the mapping configuration that lives at the data-stream
+-- level rather than on the backing indices or the index template.
+-- The wire format is specific to ES 9.x, so the request builders
+-- live in "Database.Bloodhound.ElasticSearch9.Requests". Note that
+-- ES uses the plural @_mappings@ path segment for both endpoints
+-- (not the singular @_mapping@ used by the indices API), matching
+-- the documented operation paths
+-- (operation-indices-get-data-stream-mappings,
+-- operation-indices-put-data-stream-mappings).
+--
+-- The @mappings@ and @effective_mappings@ objects are kept opaque as
+-- 'Value' because the ES mapping object is schema-unstable across
+-- releases; callers needing structured access should decode 'Value'
+-- into their own type. The PUT request body is similarly polymorphic
+-- (see 'Database.Bloodhound.ElasticSearch9.Requests.putDataStreamMappings').
+
+-- | Per-stream entry in a 'GetDataStreamMappingsResponse'. The
+-- @mappings@ object is the user-provided mapping override for the
+-- stream; @effective_mappings@ is the merge of @mappings@ with the
+-- template's mappings (what will be applied on the next rollover).
+data GetDataStreamMappingsEntry = GetDataStreamMappingsEntry
+  { getDataStreamMappingsEntryName :: DataStreamName,
+    getDataStreamMappingsEntryMappings :: Value,
+    getDataStreamMappingsEntryEffectiveMappings :: Value
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamMappingsEntry where
+  parseJSON = withObject "GetDataStreamMappingsEntry" $ \o ->
+    GetDataStreamMappingsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .: "mappings"
+      <*> o .: "effective_mappings"
+
+instance ToJSON GetDataStreamMappingsEntry where
+  toJSON GetDataStreamMappingsEntry {..} =
+    object
+      [ "name" .= getDataStreamMappingsEntryName,
+        "mappings" .= getDataStreamMappingsEntryMappings,
+        "effective_mappings" .= getDataStreamMappingsEntryEffectiveMappings
+      ]
+
+-- | Top-level response of @GET /_data_stream\/{name}/_mappings@.
+-- Carries a flat list of 'GetDataStreamMappingsEntry' values in the
+-- @data_streams@ array.
+newtype GetDataStreamMappingsResponse = GetDataStreamMappingsResponse
+  { getDataStreamMappingsResponseDataStreams :: [GetDataStreamMappingsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamMappingsResponse where
+  parseJSON = withObject "GetDataStreamMappingsResponse" $ \o ->
+    GetDataStreamMappingsResponse <$> o .: "data_streams"
+
+instance ToJSON GetDataStreamMappingsResponse where
+  toJSON (GetDataStreamMappingsResponse streams) =
+    object ["data_streams" .= streams]
+
+-- | Per-stream entry in an 'UpdateDataStreamMappingsResponse'. The
+-- @applied_to_data_stream@ flag is the success signal: ES returns
+-- HTTP 200 regardless, surfacing per-stream failures via
+-- @applied_to_data_stream = False@ plus a populated @error@ string
+-- (rather than via an HTTP error status). The @mappings@ and
+-- @effective_mappings@ objects are present even on failure (possibly
+-- as empty objects), mirroring 'GetDataStreamMappingsEntry'.
+data UpdateDataStreamMappingsEntry = UpdateDataStreamMappingsEntry
+  { updateDataStreamMappingsEntryName :: DataStreamName,
+    updateDataStreamMappingsEntryAppliedToDataStream :: Bool,
+    updateDataStreamMappingsEntryError :: Maybe Text,
+    updateDataStreamMappingsEntryMappings :: Value,
+    updateDataStreamMappingsEntryEffectiveMappings :: Value
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON UpdateDataStreamMappingsEntry where
+  parseJSON = withObject "UpdateDataStreamMappingsEntry" $ \o ->
+    UpdateDataStreamMappingsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .: "applied_to_data_stream"
+      <*> o .:? "error"
+      <*> o .:? "mappings" .!= Object mempty
+      <*> o .:? "effective_mappings" .!= Object mempty
+
+instance ToJSON UpdateDataStreamMappingsEntry where
+  toJSON UpdateDataStreamMappingsEntry {..} =
+    omitNulls
+      [ "name" .= updateDataStreamMappingsEntryName,
+        "applied_to_data_stream" .= updateDataStreamMappingsEntryAppliedToDataStream,
+        "error" .= updateDataStreamMappingsEntryError,
+        "mappings" .= updateDataStreamMappingsEntryMappings,
+        "effective_mappings" .= updateDataStreamMappingsEntryEffectiveMappings
+      ]
+
+-- | Top-level response of @PUT /_data_stream\/{name}/_mappings@.
+newtype UpdateDataStreamMappingsResponse = UpdateDataStreamMappingsResponse
+  { updateDataStreamMappingsResponseDataStreams :: [UpdateDataStreamMappingsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON UpdateDataStreamMappingsResponse where
+  parseJSON = withObject "UpdateDataStreamMappingsResponse" $ \o ->
+    UpdateDataStreamMappingsResponse <$> o .: "data_streams"
+
+instance ToJSON UpdateDataStreamMappingsResponse where
+  toJSON (UpdateDataStreamMappingsResponse streams) =
+    object ["data_streams" .= streams]
+
+-- $dataStreamSettings
+--
+-- /Data Stream Settings/ (ES 9.1+ for GET, 9.1+ for PUT; PUT also
+-- documented as available in 8.19) expose and override the
+-- index-settings configuration that lives at the data-stream level
+-- rather than on the backing indices or the index template. The
+-- wire format is specific to ES 9.x, so the request builders live
+-- in "Database.Bloodhound.ElasticSearch9.Requests".
+--
+-- Like the mappings endpoints, the @settings@ and
+-- @effective_settings@ objects are kept opaque as 'Value'. The PUT
+-- request body is polymorphic.
+--
+-- /Numeric-as-string/: ES returns numeric settings values (e.g.
+-- @number_of_shards@) as JSON strings inside the @settings@ object.
+-- 'Value' preserves these verbatim without coercion; callers should
+-- decode with that in mind.
+
+-- | Per-stream entry in a 'GetDataStreamSettingsResponse'. The
+-- @settings@ object is the user-provided settings override for the
+-- stream; @effective_settings@ is the merge of @settings@ with the
+-- template's settings (what will be applied on the next rollover).
+data GetDataStreamSettingsEntry = GetDataStreamSettingsEntry
+  { getDataStreamSettingsEntryName :: DataStreamName,
+    getDataStreamSettingsEntrySettings :: Value,
+    getDataStreamSettingsEntryEffectiveSettings :: Value
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamSettingsEntry where
+  parseJSON = withObject "GetDataStreamSettingsEntry" $ \o ->
+    GetDataStreamSettingsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .: "settings"
+      <*> o .: "effective_settings"
+
+instance ToJSON GetDataStreamSettingsEntry where
+  toJSON GetDataStreamSettingsEntry {..} =
+    object
+      [ "name" .= getDataStreamSettingsEntryName,
+        "settings" .= getDataStreamSettingsEntrySettings,
+        "effective_settings" .= getDataStreamSettingsEntryEffectiveSettings
+      ]
+
+-- | Top-level response of @GET /_data_stream\/{name}/_settings@.
+newtype GetDataStreamSettingsResponse = GetDataStreamSettingsResponse
+  { getDataStreamSettingsResponseDataStreams :: [GetDataStreamSettingsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON GetDataStreamSettingsResponse where
+  parseJSON = withObject "GetDataStreamSettingsResponse" $ \o ->
+    GetDataStreamSettingsResponse <$> o .: "data_streams"
+
+instance ToJSON GetDataStreamSettingsResponse where
+  toJSON (GetDataStreamSettingsResponse streams) =
+    object ["data_streams" .= streams]
+
+-- | Per-setting application breakdown returned inside an
+-- 'UpdateDataStreamSettingsEntry'. The two lists classify the
+-- requested settings by where they were actually applied: live
+-- settings (e.g. @index.number_of_replicas@) are applied to both
+-- the data stream and its backing indices immediately
+-- ('appliedToDataStreamAndBackingIndices'); rollover-only settings
+-- (e.g. @index.number_of_shards@) are applied to the stream and
+-- take effect on the next rollover
+-- ('appliedToDataStreamOnly'). Per-index errors, when present, are
+-- reported in 'indexSettingsResultsErrors'.
+data IndexSettingsResults = IndexSettingsResults
+  { indexSettingsResultsAppliedToDataStreamOnly :: [Text],
+    indexSettingsResultsAppliedToDataStreamAndBackingIndices :: [Text],
+    indexSettingsResultsErrors :: [IndexSettingError]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON IndexSettingsResults where
+  parseJSON = withObject "IndexSettingsResults" $ \o ->
+    IndexSettingsResults
+      <$> o .:? "applied_to_data_stream_only" .!= []
+      <*> o .:? "applied_to_data_stream_and_backing_indices" .!= []
+      <*> o .:? "errors" .!= []
+
+instance ToJSON IndexSettingsResults where
+  toJSON IndexSettingsResults {..} =
+    omitNulls
+      [ "applied_to_data_stream_only" .= indexSettingsResultsAppliedToDataStreamOnly,
+        "applied_to_data_stream_and_backing_indices" .= indexSettingsResultsAppliedToDataStreamAndBackingIndices,
+        "errors" .= indexSettingsResultsErrors
+      ]
+
+-- | Per-index error inside 'indexSettingsResultsErrors'. The @index@
+-- field names the backing index that rejected the setting; @error@
+-- is the server-supplied error string.
+data IndexSettingError = IndexSettingError
+  { indexSettingErrorIndex :: Text,
+    indexSettingErrorError :: Text
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON IndexSettingError where
+  parseJSON = withObject "IndexSettingError" $ \o ->
+    IndexSettingError
+      <$> o .: "index"
+      <*> o .: "error"
+
+instance ToJSON IndexSettingError where
+  toJSON IndexSettingError {..} =
+    object
+      [ "index" .= indexSettingErrorIndex,
+        "error" .= indexSettingErrorError
+      ]
+
+-- | Per-stream entry in an 'UpdateDataStreamSettingsResponse'. Mirrors
+-- 'GetDataStreamSettingsEntry' but adds the success signal
+-- @applied_to_data_stream@ (ES returns HTTP 200 regardless,
+-- surfacing per-stream failures via @applied_to_data_stream = False@
+-- plus a populated @error@), the optional top-level @error@ string
+-- for whole-stream rejection, and the per-setting application
+-- breakdown in 'updateDataStreamSettingsEntryIndexSettingsResults'.
+data UpdateDataStreamSettingsEntry = UpdateDataStreamSettingsEntry
+  { updateDataStreamSettingsEntryName :: DataStreamName,
+    updateDataStreamSettingsEntryAppliedToDataStream :: Bool,
+    updateDataStreamSettingsEntryError :: Maybe Text,
+    updateDataStreamSettingsEntrySettings :: Value,
+    updateDataStreamSettingsEntryEffectiveSettings :: Value,
+    updateDataStreamSettingsEntryIndexSettingsResults :: Maybe IndexSettingsResults
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON UpdateDataStreamSettingsEntry where
+  parseJSON = withObject "UpdateDataStreamSettingsEntry" $ \o ->
+    UpdateDataStreamSettingsEntry
+      <$> (DataStreamName <$> o .: "name")
+      <*> o .: "applied_to_data_stream"
+      <*> o .:? "error"
+      <*> o .:? "settings" .!= Object mempty
+      <*> o .:? "effective_settings" .!= Object mempty
+      <*> o .:? "index_settings_results"
+
+instance ToJSON UpdateDataStreamSettingsEntry where
+  toJSON UpdateDataStreamSettingsEntry {..} =
+    omitNulls
+      [ "name" .= updateDataStreamSettingsEntryName,
+        "applied_to_data_stream" .= updateDataStreamSettingsEntryAppliedToDataStream,
+        "error" .= updateDataStreamSettingsEntryError,
+        "settings" .= updateDataStreamSettingsEntrySettings,
+        "effective_settings" .= updateDataStreamSettingsEntryEffectiveSettings,
+        "index_settings_results" .= updateDataStreamSettingsEntryIndexSettingsResults
+      ]
+
+-- | Top-level response of @PUT /_data_stream\/{name}/_settings@.
+newtype UpdateDataStreamSettingsResponse = UpdateDataStreamSettingsResponse
+  { updateDataStreamSettingsResponseDataStreams :: [UpdateDataStreamSettingsEntry]
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance FromJSON UpdateDataStreamSettingsResponse where
+  parseJSON = withObject "UpdateDataStreamSettingsResponse" $ \o ->
+    UpdateDataStreamSettingsResponse <$> o .: "data_streams"
+
+instance ToJSON UpdateDataStreamSettingsResponse where
+  toJSON (UpdateDataStreamSettingsResponse streams) =
+    object ["data_streams" .= streams]
+
+-- Data Stream Lifecycle Stats lenses
+
+dataStreamLifecycleStatsLastRunDurationInMillisLens :: Lens' DataStreamLifecycleStats (Maybe Int64)
+dataStreamLifecycleStatsLastRunDurationInMillisLens = lens dataStreamLifecycleStatsLastRunDurationInMillis (\x y -> x {dataStreamLifecycleStatsLastRunDurationInMillis = y})
+
+dataStreamLifecycleStatsLastRunDurationLens :: Lens' DataStreamLifecycleStats (Maybe Text)
+dataStreamLifecycleStatsLastRunDurationLens = lens dataStreamLifecycleStatsLastRunDuration (\x y -> x {dataStreamLifecycleStatsLastRunDuration = y})
+
+dataStreamLifecycleStatsTimeBetweenStartsInMillisLens :: Lens' DataStreamLifecycleStats (Maybe Int64)
+dataStreamLifecycleStatsTimeBetweenStartsInMillisLens = lens dataStreamLifecycleStatsTimeBetweenStartsInMillis (\x y -> x {dataStreamLifecycleStatsTimeBetweenStartsInMillis = y})
+
+dataStreamLifecycleStatsTimeBetweenStartsLens :: Lens' DataStreamLifecycleStats (Maybe Text)
+dataStreamLifecycleStatsTimeBetweenStartsLens = lens dataStreamLifecycleStatsTimeBetweenStarts (\x y -> x {dataStreamLifecycleStatsTimeBetweenStarts = y})
+
+dataStreamLifecycleStatsCountLens :: Lens' DataStreamLifecycleStats Int
+dataStreamLifecycleStatsCountLens = lens dataStreamLifecycleStatsCount (\x y -> x {dataStreamLifecycleStatsCount = y})
+
+dataStreamLifecycleStatsDataStreamsLens :: Lens' DataStreamLifecycleStats [DataStreamLifecycleStatsEntry]
+dataStreamLifecycleStatsDataStreamsLens = lens dataStreamLifecycleStatsDataStreams (\x y -> x {dataStreamLifecycleStatsDataStreams = y})
+
+dataStreamLifecycleStatsEntryNameLens :: Lens' DataStreamLifecycleStatsEntry DataStreamName
+dataStreamLifecycleStatsEntryNameLens = lens dataStreamLifecycleStatsEntryName (\x y -> x {dataStreamLifecycleStatsEntryName = y})
+
+dataStreamLifecycleStatsEntryBackingIndicesInTotalLens :: Lens' DataStreamLifecycleStatsEntry Int
+dataStreamLifecycleStatsEntryBackingIndicesInTotalLens = lens dataStreamLifecycleStatsEntryBackingIndicesInTotal (\x y -> x {dataStreamLifecycleStatsEntryBackingIndicesInTotal = y})
+
+dataStreamLifecycleStatsEntryBackingIndicesInErrorLens :: Lens' DataStreamLifecycleStatsEntry Int
+dataStreamLifecycleStatsEntryBackingIndicesInErrorLens = lens dataStreamLifecycleStatsEntryBackingIndicesInError (\x y -> x {dataStreamLifecycleStatsEntryBackingIndicesInError = y})
+
+-- Explain Data Stream Lifecycle lenses
+
+explainDataStreamLifecycleResponseIndicesLens :: Lens' ExplainDataStreamLifecycleResponse (M.Map IndexName ExplainDataStreamLifecycleIndex)
+explainDataStreamLifecycleResponseIndicesLens = lens explainDataStreamLifecycleResponseIndices (\x y -> x {explainDataStreamLifecycleResponseIndices = y})
+
+explainDataStreamLifecycleIndexIndexLens :: Lens' ExplainDataStreamLifecycleIndex IndexName
+explainDataStreamLifecycleIndexIndexLens = lens explainDataStreamLifecycleIndexIndex (\x y -> x {explainDataStreamLifecycleIndexIndex = y})
+
+explainDataStreamLifecycleIndexManagedByLifecycleLens :: Lens' ExplainDataStreamLifecycleIndex Bool
+explainDataStreamLifecycleIndexManagedByLifecycleLens = lens explainDataStreamLifecycleIndexManagedByLifecycle (\x y -> x {explainDataStreamLifecycleIndexManagedByLifecycle = y})
+
+explainDataStreamLifecycleIndexCreationDateMillisLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Int64)
+explainDataStreamLifecycleIndexCreationDateMillisLens = lens explainDataStreamLifecycleIndexCreationDateMillis (\x y -> x {explainDataStreamLifecycleIndexCreationDateMillis = y})
+
+explainDataStreamLifecycleIndexTimeSinceIndexCreationLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Text)
+explainDataStreamLifecycleIndexTimeSinceIndexCreationLens = lens explainDataStreamLifecycleIndexTimeSinceIndexCreation (\x y -> x {explainDataStreamLifecycleIndexTimeSinceIndexCreation = y})
+
+explainDataStreamLifecycleIndexRolloverDateMillisLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Int64)
+explainDataStreamLifecycleIndexRolloverDateMillisLens = lens explainDataStreamLifecycleIndexRolloverDateMillis (\x y -> x {explainDataStreamLifecycleIndexRolloverDateMillis = y})
+
+explainDataStreamLifecycleIndexTimeSinceRolloverLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Text)
+explainDataStreamLifecycleIndexTimeSinceRolloverLens = lens explainDataStreamLifecycleIndexTimeSinceRollover (\x y -> x {explainDataStreamLifecycleIndexTimeSinceRollover = y})
+
+explainDataStreamLifecycleIndexLifecycleLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe DataStreamLifecycle)
+explainDataStreamLifecycleIndexLifecycleLens = lens explainDataStreamLifecycleIndexLifecycle (\x y -> x {explainDataStreamLifecycleIndexLifecycle = y})
+
+explainDataStreamLifecycleIndexGenerationTimeLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Text)
+explainDataStreamLifecycleIndexGenerationTimeLens = lens explainDataStreamLifecycleIndexGenerationTime (\x y -> x {explainDataStreamLifecycleIndexGenerationTime = y})
+
+explainDataStreamLifecycleIndexErrorLens :: Lens' ExplainDataStreamLifecycleIndex (Maybe Text)
+explainDataStreamLifecycleIndexErrorLens = lens explainDataStreamLifecycleIndexError (\x y -> x {explainDataStreamLifecycleIndexError = y})
+
+-- Data Stream Mappings lenses
+
+getDataStreamMappingsResponseDataStreamsLens :: Lens' GetDataStreamMappingsResponse [GetDataStreamMappingsEntry]
+getDataStreamMappingsResponseDataStreamsLens = lens getDataStreamMappingsResponseDataStreams (\x y -> x {getDataStreamMappingsResponseDataStreams = y})
+
+getDataStreamMappingsEntryNameLens :: Lens' GetDataStreamMappingsEntry DataStreamName
+getDataStreamMappingsEntryNameLens = lens getDataStreamMappingsEntryName (\x y -> x {getDataStreamMappingsEntryName = y})
+
+getDataStreamMappingsEntryMappingsLens :: Lens' GetDataStreamMappingsEntry Value
+getDataStreamMappingsEntryMappingsLens = lens getDataStreamMappingsEntryMappings (\x y -> x {getDataStreamMappingsEntryMappings = y})
+
+getDataStreamMappingsEntryEffectiveMappingsLens :: Lens' GetDataStreamMappingsEntry Value
+getDataStreamMappingsEntryEffectiveMappingsLens = lens getDataStreamMappingsEntryEffectiveMappings (\x y -> x {getDataStreamMappingsEntryEffectiveMappings = y})
+
+updateDataStreamMappingsResponseDataStreamsLens :: Lens' UpdateDataStreamMappingsResponse [UpdateDataStreamMappingsEntry]
+updateDataStreamMappingsResponseDataStreamsLens = lens updateDataStreamMappingsResponseDataStreams (\x y -> x {updateDataStreamMappingsResponseDataStreams = y})
+
+updateDataStreamMappingsEntryNameLens :: Lens' UpdateDataStreamMappingsEntry DataStreamName
+updateDataStreamMappingsEntryNameLens = lens updateDataStreamMappingsEntryName (\x y -> x {updateDataStreamMappingsEntryName = y})
+
+updateDataStreamMappingsEntryAppliedToDataStreamLens :: Lens' UpdateDataStreamMappingsEntry Bool
+updateDataStreamMappingsEntryAppliedToDataStreamLens = lens updateDataStreamMappingsEntryAppliedToDataStream (\x y -> x {updateDataStreamMappingsEntryAppliedToDataStream = y})
+
+updateDataStreamMappingsEntryErrorLens :: Lens' UpdateDataStreamMappingsEntry (Maybe Text)
+updateDataStreamMappingsEntryErrorLens = lens updateDataStreamMappingsEntryError (\x y -> x {updateDataStreamMappingsEntryError = y})
+
+updateDataStreamMappingsEntryMappingsLens :: Lens' UpdateDataStreamMappingsEntry Value
+updateDataStreamMappingsEntryMappingsLens = lens updateDataStreamMappingsEntryMappings (\x y -> x {updateDataStreamMappingsEntryMappings = y})
+
+updateDataStreamMappingsEntryEffectiveMappingsLens :: Lens' UpdateDataStreamMappingsEntry Value
+updateDataStreamMappingsEntryEffectiveMappingsLens = lens updateDataStreamMappingsEntryEffectiveMappings (\x y -> x {updateDataStreamMappingsEntryEffectiveMappings = y})
+
+-- Data Stream Settings lenses
+
+getDataStreamSettingsResponseDataStreamsLens :: Lens' GetDataStreamSettingsResponse [GetDataStreamSettingsEntry]
+getDataStreamSettingsResponseDataStreamsLens = lens getDataStreamSettingsResponseDataStreams (\x y -> x {getDataStreamSettingsResponseDataStreams = y})
+
+getDataStreamSettingsEntryNameLens :: Lens' GetDataStreamSettingsEntry DataStreamName
+getDataStreamSettingsEntryNameLens = lens getDataStreamSettingsEntryName (\x y -> x {getDataStreamSettingsEntryName = y})
+
+getDataStreamSettingsEntrySettingsLens :: Lens' GetDataStreamSettingsEntry Value
+getDataStreamSettingsEntrySettingsLens = lens getDataStreamSettingsEntrySettings (\x y -> x {getDataStreamSettingsEntrySettings = y})
+
+getDataStreamSettingsEntryEffectiveSettingsLens :: Lens' GetDataStreamSettingsEntry Value
+getDataStreamSettingsEntryEffectiveSettingsLens = lens getDataStreamSettingsEntryEffectiveSettings (\x y -> x {getDataStreamSettingsEntryEffectiveSettings = y})
+
+updateDataStreamSettingsResponseDataStreamsLens :: Lens' UpdateDataStreamSettingsResponse [UpdateDataStreamSettingsEntry]
+updateDataStreamSettingsResponseDataStreamsLens = lens updateDataStreamSettingsResponseDataStreams (\x y -> x {updateDataStreamSettingsResponseDataStreams = y})
+
+updateDataStreamSettingsEntryNameLens :: Lens' UpdateDataStreamSettingsEntry DataStreamName
+updateDataStreamSettingsEntryNameLens = lens updateDataStreamSettingsEntryName (\x y -> x {updateDataStreamSettingsEntryName = y})
+
+updateDataStreamSettingsEntryAppliedToDataStreamLens :: Lens' UpdateDataStreamSettingsEntry Bool
+updateDataStreamSettingsEntryAppliedToDataStreamLens = lens updateDataStreamSettingsEntryAppliedToDataStream (\x y -> x {updateDataStreamSettingsEntryAppliedToDataStream = y})
+
+updateDataStreamSettingsEntryErrorLens :: Lens' UpdateDataStreamSettingsEntry (Maybe Text)
+updateDataStreamSettingsEntryErrorLens = lens updateDataStreamSettingsEntryError (\x y -> x {updateDataStreamSettingsEntryError = y})
+
+updateDataStreamSettingsEntrySettingsLens :: Lens' UpdateDataStreamSettingsEntry Value
+updateDataStreamSettingsEntrySettingsLens = lens updateDataStreamSettingsEntrySettings (\x y -> x {updateDataStreamSettingsEntrySettings = y})
+
+updateDataStreamSettingsEntryEffectiveSettingsLens :: Lens' UpdateDataStreamSettingsEntry Value
+updateDataStreamSettingsEntryEffectiveSettingsLens = lens updateDataStreamSettingsEntryEffectiveSettings (\x y -> x {updateDataStreamSettingsEntryEffectiveSettings = y})
+
+updateDataStreamSettingsEntryIndexSettingsResultsLens :: Lens' UpdateDataStreamSettingsEntry (Maybe IndexSettingsResults)
+updateDataStreamSettingsEntryIndexSettingsResultsLens = lens updateDataStreamSettingsEntryIndexSettingsResults (\x y -> x {updateDataStreamSettingsEntryIndexSettingsResults = y})
+
+indexSettingsResultsAppliedToDataStreamOnlyLens :: Lens' IndexSettingsResults [Text]
+indexSettingsResultsAppliedToDataStreamOnlyLens = lens indexSettingsResultsAppliedToDataStreamOnly (\x y -> x {indexSettingsResultsAppliedToDataStreamOnly = y})
+
+indexSettingsResultsAppliedToDataStreamAndBackingIndicesLens :: Lens' IndexSettingsResults [Text]
+indexSettingsResultsAppliedToDataStreamAndBackingIndicesLens = lens indexSettingsResultsAppliedToDataStreamAndBackingIndices (\x y -> x {indexSettingsResultsAppliedToDataStreamAndBackingIndices = y})
+
+indexSettingsResultsErrorsLens :: Lens' IndexSettingsResults [IndexSettingError]
+indexSettingsResultsErrorsLens = lens indexSettingsResultsErrors (\x y -> x {indexSettingsResultsErrors = y})
+
+indexSettingErrorIndexLens :: Lens' IndexSettingError Text
+indexSettingErrorIndexLens = lens indexSettingErrorIndex (\x y -> x {indexSettingErrorIndex = y})
+
+indexSettingErrorErrorLens :: Lens' IndexSettingError Text
+indexSettingErrorErrorLens = lens indexSettingErrorError (\x y -> x {indexSettingErrorError = y})

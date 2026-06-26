@@ -6,8 +6,10 @@ module Test.DataStreamsSpec (spec) where
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.Int (Int64)
 import Data.List (isInfixOf, sort)
+import qualified Data.Map.Strict as M
 import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7
 import qualified Database.Bloodhound.ElasticSearch8.Requests as ES8
+import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9
 import TestsUtils.Import
 import Prelude
 
@@ -63,6 +65,31 @@ sampleNoIlmPolicyResponse =
 
 streamName :: DataStream -> Text
 streamName = (\(DataStreamName n) -> n) . dataStreamName
+
+-- | Construct an 'IndexName' at the value level for tests. Uses
+-- 'mkIndexNameSystem' (not the stricter 'mkIndexName') because backing
+-- index names start with @.@ (e.g. @.ds-stream-2024.01.01-000001@),
+-- which the value-level 'FromJSON' instance accepts but 'qqIndexName'
+-- rejects.
+mkIdx :: Text -> IndexName
+mkIdx = either (error . ("bad IndexName: " <>) . show) id . mkIndexNameSystem
+
+-- | Build a minimal 'ExplainDataStreamLifecycleIndex' for round-trip
+-- tests: only the required fields (@index@ and @managed_by_lifecycle@)
+-- are populated; optionals are 'Nothing'.
+minimalExplainEntry :: IndexName -> ExplainDataStreamLifecycleIndex
+minimalExplainEntry name =
+  ExplainDataStreamLifecycleIndex
+    { explainDataStreamLifecycleIndexIndex = name,
+      explainDataStreamLifecycleIndexManagedByLifecycle = True,
+      explainDataStreamLifecycleIndexCreationDateMillis = Nothing,
+      explainDataStreamLifecycleIndexTimeSinceIndexCreation = Nothing,
+      explainDataStreamLifecycleIndexRolloverDateMillis = Nothing,
+      explainDataStreamLifecycleIndexTimeSinceRollover = Nothing,
+      explainDataStreamLifecycleIndexLifecycle = Nothing,
+      explainDataStreamLifecycleIndexGenerationTime = Nothing,
+      explainDataStreamLifecycleIndexError = Nothing
+    }
 
 -- | Fixture mimicking the @GET /_data_stream/_stats@ response with a
 -- single data stream. Adapted from the shape documented at
@@ -1164,3 +1191,444 @@ spec = describe "Data Streams API" $ do
     it "does not attach a body (DELETE semantics)" $ do
       let req = ES8.deleteDataStreamOptions (Just [DataStreamName "logs"])
       bhRequestBody req `shouldBe` Nothing
+
+  -- =====================================================================
+  -- GET /_lifecycle/stats (indices-get-data-lifecycle-stats)
+  -- =====================================================================
+
+  describe "getDataStreamLifecycleStats JSON" $ do
+    it "decodes the verbatim ES docs example with data_streams_count (plural)" $ do
+      let payload =
+            "{ \"last_run_duration_in_millis\": 2"
+              <> ", \"last_run_duration\": \"2ms\""
+              <> ", \"time_between_starts_in_millis\": 9998"
+              <> ", \"time_between_starts\": \"9.99s\""
+              <> ", \"data_streams_count\": 2"
+              <> ", \"data_streams\": ["
+              <> "    { \"name\": \"my-data-stream\", \"backing_indices_in_total\": 2, \"backing_indices_in_error\": 0 },"
+              <> "    { \"name\": \"my-other-stream\", \"backing_indices_in_total\": 2, \"backing_indices_in_error\": 1 } ] }"
+          Just decoded = decode payload :: Maybe DataStreamLifecycleStats
+      dataStreamLifecycleStatsCount decoded `shouldBe` 2
+      dataStreamLifecycleStatsLastRunDurationInMillis decoded `shouldBe` Just 2
+      dataStreamLifecycleStatsLastRunDuration decoded `shouldBe` Just "2ms"
+      dataStreamLifecycleStatsTimeBetweenStartsInMillis decoded `shouldBe` Just 9998
+      dataStreamLifecycleStatsTimeBetweenStarts decoded `shouldBe` Just "9.99s"
+      length (dataStreamLifecycleStatsDataStreams decoded) `shouldBe` 2
+
+    it "also accepts data_stream_count (singular schema form)" $ do
+      let Just decoded = decode "{ \"data_stream_count\": 0, \"data_streams\": [] }" :: Maybe DataStreamLifecycleStats
+      dataStreamLifecycleStatsCount decoded `shouldBe` 0
+
+    it "rejects a payload missing both count keys" $ do
+      let decoded = decode "{ \"data_streams\": [] }" :: Maybe DataStreamLifecycleStats
+      decoded `shouldBe` Nothing
+
+    it "decodes a per-stream entry" $ do
+      let Just decoded = decode "{ \"name\": \"ds\", \"backing_indices_in_total\": 5, \"backing_indices_in_error\": 2 }" :: Maybe DataStreamLifecycleStatsEntry
+      dataStreamLifecycleStatsEntryName decoded `shouldBe` DataStreamName "ds"
+      dataStreamLifecycleStatsEntryBackingIndicesInTotal decoded `shouldBe` 5
+      dataStreamLifecycleStatsEntryBackingIndicesInError decoded `shouldBe` 2
+
+    it "round-trips a fully-populated stats response" $ do
+      let value =
+            DataStreamLifecycleStats
+              { dataStreamLifecycleStatsLastRunDurationInMillis = Just 2,
+                dataStreamLifecycleStatsLastRunDuration = Just "2ms",
+                dataStreamLifecycleStatsTimeBetweenStartsInMillis = Just 9998,
+                dataStreamLifecycleStatsTimeBetweenStarts = Just "9.99s",
+                dataStreamLifecycleStatsCount = 1,
+                dataStreamLifecycleStatsDataStreams =
+                  [ DataStreamLifecycleStatsEntry (DataStreamName "ds") 2 0
+                  ]
+              }
+      (decode . encode) value `shouldBe` Just value
+
+    it "encodes count as data_streams_count (plural, matching the docs example)" $ do
+      let value =
+            DataStreamLifecycleStats
+              { dataStreamLifecycleStatsLastRunDurationInMillis = Nothing,
+                dataStreamLifecycleStatsLastRunDuration = Nothing,
+                dataStreamLifecycleStatsTimeBetweenStartsInMillis = Nothing,
+                dataStreamLifecycleStatsTimeBetweenStarts = Nothing,
+                dataStreamLifecycleStatsCount = 0,
+                dataStreamLifecycleStatsDataStreams = []
+              }
+      -- omitNulls drops the empty data_streams array (documented
+      -- behaviour — see "S6: omitNulls collapse of empty downsampling
+      -- list"); the count survives because 0 is not null.
+      encode value `shouldBe` "{\"data_streams_count\":0}"
+
+    it "round-trips the empty case (omitNulls drops data_streams, FromJSON tolerates its absence)" $ do
+      let value =
+            DataStreamLifecycleStats
+              { dataStreamLifecycleStatsLastRunDurationInMillis = Nothing,
+                dataStreamLifecycleStatsLastRunDuration = Nothing,
+                dataStreamLifecycleStatsTimeBetweenStartsInMillis = Nothing,
+                dataStreamLifecycleStatsTimeBetweenStarts = Nothing,
+                dataStreamLifecycleStatsCount = 0,
+                dataStreamLifecycleStatsDataStreams = []
+              }
+      -- encode drops data_streams, decode tolerates its absence (.!= [])
+      (decode . encode) value `shouldBe` Just value
+
+  describe "getDataStreamLifecycleStats endpoint shape (ES8)" $ do
+    it "GETs /_lifecycle/stats" $ do
+      let req = ES8.getDataStreamLifecycleStats
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_lifecycle", "stats"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "uses the GET method" $ do
+      let req = ES8.getDataStreamLifecycleStats
+      bhRequestMethod req `shouldBe` "GET"
+
+    it "does not attach a body" $ do
+      let req = ES8.getDataStreamLifecycleStats
+      bhRequestBody req `shouldBe` Nothing
+
+  describe "getDataStreamLifecycleStats endpoint shape (ES9 delegates to ES8)" $ do
+    it "GETs /_lifecycle/stats" $ do
+      let req = ES9.getDataStreamLifecycleStats
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_lifecycle", "stats"]
+
+  -- =====================================================================
+  -- GET /{index}/_lifecycle/explain (indices-explain-data-lifecycle)
+  -- =====================================================================
+
+  describe "explainDataStreamLifecycle JSON" $ do
+    it "decodes the verbatim ES docs example (single managed backing index)" $ do
+      let payload =
+            "{ \"indices\": {"
+              <> "  \".ds-metrics-2023.03.22-000001\": {"
+              <> "    \"index\": \".ds-metrics-2023.03.22-000001\","
+              <> "    \"managed_by_lifecycle\": true,"
+              <> "    \"index_creation_date_millis\": 1679475563571,"
+              <> "    \"time_since_index_creation\": \"843ms\","
+              <> "    \"rollover_date_millis\": 1679475564293,"
+              <> "    \"time_since_rollover\": \"121ms\","
+              <> "    \"lifecycle\": {},"
+              <> "    \"generation_time\": \"121ms\" } } }"
+          Just decoded = decode payload :: Maybe ExplainDataStreamLifecycleResponse
+      M.size (explainDataStreamLifecycleResponseIndices decoded) `shouldBe` 1
+
+    it "decodes an entry with an error string" $ do
+      let payload =
+            "{ \"indices\": {"
+              <> "  \".ds-broken-000001\": {"
+              <> "    \"index\": \".ds-broken-000001\","
+              <> "    \"managed_by_lifecycle\": true,"
+              <> "    \"error\": \"something went wrong\" } } }"
+          Just decoded = decode payload :: Maybe ExplainDataStreamLifecycleResponse
+      let entry = (M.elems . explainDataStreamLifecycleResponseIndices) decoded
+      length entry `shouldBe` 1
+      explainDataStreamLifecycleIndexError (head entry) `shouldBe` Just "something went wrong"
+      explainDataStreamLifecycleIndexManagedByLifecycle (head entry) `shouldBe` True
+
+    it "round-trips a fully-populated entry" $ do
+      let value =
+            ExplainDataStreamLifecycleIndex
+              { explainDataStreamLifecycleIndexIndex = mkIdx ".ds-foo-000001",
+                explainDataStreamLifecycleIndexManagedByLifecycle = True,
+                explainDataStreamLifecycleIndexCreationDateMillis = Just 1679475563571,
+                explainDataStreamLifecycleIndexTimeSinceIndexCreation = Just "843ms",
+                explainDataStreamLifecycleIndexRolloverDateMillis = Just 1679475564293,
+                explainDataStreamLifecycleIndexTimeSinceRollover = Just "121ms",
+                explainDataStreamLifecycleIndexLifecycle = Nothing,
+                explainDataStreamLifecycleIndexGenerationTime = Just "121ms",
+                explainDataStreamLifecycleIndexError = Nothing
+              }
+      (decode . encode) value `shouldBe` Just value
+
+    it "round-trips the top-level response with a Map" $ do
+      let key = mkIdx ".ds-foo-000001"
+          value = ExplainDataStreamLifecycleResponse (M.singleton key (minimalExplainEntry key))
+      (decode . encode) value `shouldBe` Just value
+
+    it "rejects a response missing the indices field" $ do
+      let decoded = decode "{}" :: Maybe ExplainDataStreamLifecycleResponse
+      decoded `shouldBe` Nothing
+
+  describe "explainDataStreamLifecycle endpoint shape (ES8)" $ do
+    it "GETs /_lifecycle/explain when given Nothing" $ do
+      let req = ES8.explainDataStreamLifecycle Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_lifecycle", "explain"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_lifecycle/explain when given Just []" $ do
+      let req = ES8.explainDataStreamLifecycle (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_lifecycle", "explain"]
+
+    it "GETs /{index}/_lifecycle/explain for a single index" $ do
+      let req = ES8.explainDataStreamLifecycle (Just [mkIdx ".ds-foo-000001"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` [".ds-foo-000001", "_lifecycle", "explain"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /{a,b}/_lifecycle/explain for multiple indices (comma-joined)" $ do
+      let req = ES8.explainDataStreamLifecycle (Just [mkIdx ".ds-a-000001", mkIdx ".ds-b-000001"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` [".ds-a-000001,.ds-b-000001", "_lifecycle", "explain"]
+
+    it "does not attach a body" $ do
+      let req = ES8.explainDataStreamLifecycle Nothing
+      bhRequestBody req `shouldBe` Nothing
+
+    it "emits include_defaults=true when set" $ do
+      let opts = defaultExplainDataStreamLifecycleOptions {explainDataStreamLifecycleOptionsIncludeDefaults = Just True}
+          req = ES8.explainDataStreamLifecycleWith (Just [mkIdx ".ds-foo-000001"]) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("include_defaults", Just "true")]
+
+    it "emits master_timeout when set" $ do
+      let opts = defaultExplainDataStreamLifecycleOptions {explainDataStreamLifecycleOptionsMasterTimeout = Just "30s"}
+          req = ES8.explainDataStreamLifecycleWith Nothing opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+    it "emits both params when both are set" $ do
+      let opts =
+            defaultExplainDataStreamLifecycleOptions
+              { explainDataStreamLifecycleOptionsIncludeDefaults = Just False,
+                explainDataStreamLifecycleOptionsMasterTimeout = Just "1m"
+              }
+          req = ES8.explainDataStreamLifecycleWith Nothing opts
+      sort (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sort [("include_defaults", Just "false"), ("master_timeout", Just "1m")]
+
+  describe "explainDataStreamLifecycle endpoint shape (ES9 delegates to ES8)" $ do
+    it "GETs /_lifecycle/explain when given Nothing" $ do
+      let req = ES9.explainDataStreamLifecycle Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_lifecycle", "explain"]
+
+    it "GETs /{index}/_lifecycle/explain for a single index" $ do
+      let req = ES9.explainDataStreamLifecycle (Just [mkIdx ".ds-foo-000001"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` [".ds-foo-000001", "_lifecycle", "explain"]
+
+  -- =====================================================================
+  -- GET/PUT /_data_stream/{name}/_mappings
+  -- (indices-get/put-data-stream-mappings) — ES9 only
+  -- =====================================================================
+
+  describe "getDataStreamMappings JSON" $ do
+    it "decodes the verbatim ES docs example" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"my-data-stream\","
+              <> "    \"mappings\": { \"properties\": { \"field1\": { \"type\": \"ip\" } } },"
+              <> "    \"effective_mappings\": { \"properties\": { \"field1\": { \"type\": \"ip\" }, \"field2\": { \"type\": \"text\" } } } } ] }"
+          Just decoded = decode payload :: Maybe GetDataStreamMappingsResponse
+      length (getDataStreamMappingsResponseDataStreams decoded) `shouldBe` 1
+      let entry = head (getDataStreamMappingsResponseDataStreams decoded)
+      getDataStreamMappingsEntryName entry `shouldBe` DataStreamName "my-data-stream"
+
+    it "round-trips a fully-populated response" $ do
+      let value =
+            GetDataStreamMappingsResponse
+              [ GetDataStreamMappingsEntry
+                  (DataStreamName "ds")
+                  (object ["properties" .= object ["foo" .= object ["type" .= ("text" :: Text)]]])
+                  (object ["properties" .= object ["foo" .= object ["type" .= ("text" :: Text)]]])
+              ]
+      (decode . encode) value `shouldBe` Just value
+
+    it "rejects a response missing data_streams" $ do
+      let decoded = decode "{}" :: Maybe GetDataStreamMappingsResponse
+      decoded `shouldBe` Nothing
+
+  describe "updateDataStreamMappings JSON" $ do
+    it "decodes a successful PUT response (applied_to_data_stream=true)" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\","
+              <> "    \"applied_to_data_stream\": true,"
+              <> "    \"mappings\": { \"properties\": {} },"
+              <> "    \"effective_mappings\": { \"properties\": {} } } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamMappingsResponse
+      let entry = head (updateDataStreamMappingsResponseDataStreams decoded)
+      updateDataStreamMappingsEntryAppliedToDataStream entry `shouldBe` True
+      updateDataStreamMappingsEntryError entry `shouldBe` Nothing
+
+    it "decodes a failed PUT response (applied_to_data_stream=false) with error" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\","
+              <> "    \"applied_to_data_stream\": false,"
+              <> "    \"error\": \"Cannot set setting X\" } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamMappingsResponse
+      let entry = head (updateDataStreamMappingsResponseDataStreams decoded)
+      updateDataStreamMappingsEntryAppliedToDataStream entry `shouldBe` False
+      updateDataStreamMappingsEntryError entry `shouldBe` Just "Cannot set setting X"
+
+    it "tolerates missing mappings/effective_mappings (decode as empty objects)" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\", \"applied_to_data_stream\": false, \"error\": \"x\" } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamMappingsResponse
+      let entry = head (updateDataStreamMappingsResponseDataStreams decoded)
+      updateDataStreamMappingsEntryMappings entry `shouldBe` object []
+
+  describe "getDataStreamMappings endpoint shape (ES9)" $ do
+    it "GETs /_data_stream/_mappings when given Nothing" $ do
+      let req = ES9.getDataStreamMappings Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_mappings"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/_mappings when given Just []" $ do
+      let req = ES9.getDataStreamMappings (Just [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_mappings"]
+
+    it "GETs /_data_stream/{a,b}/_mappings for multiple names" $ do
+      let req = ES9.getDataStreamMappings (Just [DataStreamName "a", DataStreamName "b"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "a,b", "_mappings"]
+
+    it "emits master_timeout when set" $ do
+      let opts = defaultGetDataStreamMappingsOptions {getDataStreamMappingsOptionsMasterTimeout = Just "30s"}
+          req = ES9.getDataStreamMappingsWith (Just [DataStreamName "ds"]) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "30s")]
+
+  describe "putDataStreamMappings endpoint shape (ES9)" $ do
+    it "PUTs /_data_stream/{name}/_mappings for a single name" $ do
+      let req = ES9.putDataStreamMappings (Just [DataStreamName "ds"]) (object ["properties" .= object []])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "ds", "_mappings"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "PUTs /_data_stream/*/_mappings when given Nothing (wildcard fan-out)" $ do
+      let req = ES9.putDataStreamMappings Nothing (object ["properties" .= object []])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_mappings"]
+
+    it "PUTs /_data_stream/*/_mappings when given Just [] (wildcard fan-out)" $ do
+      let req = ES9.putDataStreamMappings (Just []) (object ["properties" .= object []])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_mappings"]
+
+    it "uses the PUT method" $ do
+      let req = ES9.putDataStreamMappings (Just [DataStreamName "ds"]) (object [])
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "encodes the mapping object as the body" $ do
+      let req = ES9.putDataStreamMappings (Just [DataStreamName "ds"]) (object ["properties" .= object ["foo" .= object ["type" .= ("text" :: Text)]]])
+      bhRequestBody req `shouldBe` Just "{\"properties\":{\"foo\":{\"type\":\"text\"}}}"
+
+    it "emits dry_run=true when set" $ do
+      let opts = defaultUpdateDataStreamMappingsOptions {updateDataStreamMappingsOptionsDryRun = Just True}
+          req = ES9.putDataStreamMappingsWith (Just [DataStreamName "ds"]) (object []) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("dry_run", Just "true")]
+
+  -- =====================================================================
+  -- GET/PUT /_data_stream/{name}/_settings
+  -- (indices-get/put-data-stream-settings) — ES9 only
+  -- =====================================================================
+
+  describe "getDataStreamSettings JSON" $ do
+    it "decodes the verbatim ES docs example (numeric-as-string)" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"my-data-stream\","
+              <> "    \"settings\": { \"index\": { \"lifecycle\": { \"name\": \"policy\" }, \"number_of_shards\": \"11\" } },"
+              <> "    \"effective_settings\": { \"index\": { \"lifecycle\": { \"name\": \"policy\" }, \"number_of_shards\": \"11\", \"number_of_replicas\": \"0\" } } } ] }"
+          Just decoded = decode payload :: Maybe GetDataStreamSettingsResponse
+      length (getDataStreamSettingsResponseDataStreams decoded) `shouldBe` 1
+
+    it "round-trips a fully-populated response" $ do
+      let value =
+            GetDataStreamSettingsResponse
+              [ GetDataStreamSettingsEntry
+                  (DataStreamName "ds")
+                  (object ["index" .= object ["number_of_shards" .= ("11" :: Text)]])
+                  (object ["index" .= object ["number_of_shards" .= ("11" :: Text)]])
+              ]
+      (decode . encode) value `shouldBe` Just value
+
+  describe "updateDataStreamSettings JSON" $ do
+    it "decodes a successful PUT response with index_settings_results" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\","
+              <> "    \"applied_to_data_stream\": true,"
+              <> "    \"settings\": { \"index\": { \"number_of_shards\": \"11\" } },"
+              <> "    \"effective_settings\": { \"index\": { \"number_of_shards\": \"11\" } },"
+              <> "    \"index_settings_results\": {"
+              <> "      \"applied_to_data_stream_only\": [\"index.number_of_shards\"],"
+              <> "      \"applied_to_data_stream_and_backing_indices\": [\"index.lifecycle.name\"] } } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamSettingsResponse
+      let entry = head (updateDataStreamSettingsResponseDataStreams decoded)
+      updateDataStreamSettingsEntryAppliedToDataStream entry `shouldBe` True
+      let Just results = updateDataStreamSettingsEntryIndexSettingsResults entry
+      indexSettingsResultsAppliedToDataStreamOnly results `shouldBe` ["index.number_of_shards"]
+      indexSettingsResultsAppliedToDataStreamAndBackingIndices results `shouldBe` ["index.lifecycle.name"]
+      indexSettingsResultsErrors results `shouldBe` []
+
+    it "decodes a partial-failure response with per-index errors" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\","
+              <> "    \"applied_to_data_stream\": true,"
+              <> "    \"settings\": {}, \"effective_settings\": {},"
+              <> "    \"index_settings_results\": {"
+              <> "      \"applied_to_data_stream_only\": [],"
+              <> "      \"applied_to_data_stream_and_backing_indices\": [],"
+              <> "      \"errors\": [ { \"index\": \".ds-ds-000001\", \"error\": \"blocked by FORBIDDEN/9\" } ] } } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamSettingsResponse
+      let entry = head (updateDataStreamSettingsResponseDataStreams decoded)
+          Just results = updateDataStreamSettingsEntryIndexSettingsResults entry
+      length (indexSettingsResultsErrors results) `shouldBe` 1
+      indexSettingErrorIndex (head (indexSettingsResultsErrors results)) `shouldBe` ".ds-ds-000001"
+
+    it "decodes a total-failure response (applied_to_data_stream=false)" $ do
+      let payload =
+            "{ \"data_streams\": ["
+              <> "  { \"name\": \"ds\","
+              <> "    \"applied_to_data_stream\": false,"
+              <> "    \"error\": \"Cannot set the following settings\","
+              <> "    \"settings\": {}, \"effective_settings\": {},"
+              <> "    \"index_settings_results\": { \"applied_to_data_stream_only\": [], \"applied_to_data_stream_and_backing_indices\": [] } } ] }"
+          Just decoded = decode payload :: Maybe UpdateDataStreamSettingsResponse
+      let entry = head (updateDataStreamSettingsResponseDataStreams decoded)
+      updateDataStreamSettingsEntryAppliedToDataStream entry `shouldBe` False
+      updateDataStreamSettingsEntryError entry `shouldBe` Just "Cannot set the following settings"
+
+    it "round-trips an IndexSettingError" $ do
+      let value = IndexSettingError ".ds-ds-000001" "blocked"
+      (decode . encode) value `shouldBe` Just value
+
+  describe "getDataStreamSettings endpoint shape (ES9)" $ do
+    it "GETs /_data_stream/_settings when given Nothing" $ do
+      let req = ES9.getDataStreamSettings Nothing
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "_settings"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "GETs /_data_stream/{name}/_settings for a single name" $ do
+      let req = ES9.getDataStreamSettings (Just [DataStreamName "ds"])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "ds", "_settings"]
+
+    it "emits master_timeout when set" $ do
+      let opts = defaultGetDataStreamSettingsOptions {getDataStreamSettingsOptionsMasterTimeout = Just "1m"}
+          req = ES9.getDataStreamSettingsWith Nothing opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("master_timeout", Just "1m")]
+
+  describe "putDataStreamSettings endpoint shape (ES9)" $ do
+    it "PUTs /_data_stream/{name}/_settings for a single name" $ do
+      let req = ES9.putDataStreamSettings (Just [DataStreamName "ds"]) (object ["index.lifecycle.name" .= ("policy" :: Text)])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "ds", "_settings"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "PUTs /_data_stream/*/_settings when given Nothing (wildcard fan-out)" $ do
+      let req = ES9.putDataStreamSettings Nothing (object [])
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_data_stream", "*", "_settings"]
+
+    it "uses the PUT method" $ do
+      let req = ES9.putDataStreamSettings (Just [DataStreamName "ds"]) (object [])
+      bhRequestMethod req `shouldBe` "PUT"
+
+    it "encodes the settings object as the body" $ do
+      let req = ES9.putDataStreamSettings (Just [DataStreamName "ds"]) (object ["index.number_of_shards" .= (11 :: Int)])
+      bhRequestBody req `shouldBe` Just "{\"index.number_of_shards\":11}"
+
+    it "emits dry_run=false when set to False" $ do
+      let opts = defaultUpdateDataStreamSettingsOptions {updateDataStreamSettingsOptionsDryRun = Just False}
+          req = ES9.putDataStreamSettingsWith (Just [DataStreamName "ds"]) (object []) opts
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("dry_run", Just "false")]
+
+    it "emits both dry_run and timeout when set" $ do
+      let opts =
+            defaultUpdateDataStreamSettingsOptions
+              { updateDataStreamSettingsOptionsDryRun = Just True,
+                updateDataStreamSettingsOptionsTimeout = Just "5s"
+              }
+          req = ES9.putDataStreamSettingsWith Nothing (object []) opts
+      sort (getRawEndpointQueries (bhRequestEndpoint req))
+        `shouldBe` sort [("dry_run", Just "true"), ("timeout", Just "5s")]

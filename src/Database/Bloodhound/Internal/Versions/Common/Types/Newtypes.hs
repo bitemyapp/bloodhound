@@ -50,6 +50,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
     IndexName,
     unIndexName,
     mkIndexName,
+    mkIndexNameSystem,
     qqIndexName,
     IndexAliasName (..),
     AliasName (..),

@@ -41,6 +41,11 @@ module Database.Bloodhound.ElasticSearch8.Client
     getDataStreamOptions,
     updateDataStreamOptions,
     deleteDataStreamOptions,
+    getDataStreamLifecycleStats,
+    explainDataStreamLifecycle,
+    explainDataStreamLifecycleWith,
+    ExplainDataStreamLifecycleOptions (..),
+    defaultExplainDataStreamLifecycleOptions,
     knnSearch,
     pitSearch,
     openPointInTime,
@@ -1116,6 +1121,50 @@ deleteDataStreamOptions ::
   Maybe [DataStreamName] ->
   m Acknowledged
 deleteDataStreamOptions = performBHRequest . Requests8.deleteDataStreamOptions
+
+-- | 'getDataStreamLifecycleStats' retrieves cluster-wide runtime
+-- statistics for the data stream lifecycle service via
+-- @GET /_lifecycle/stats@ (Elasticsearch 8.12+). The response carries
+-- aggregate timing information plus a per-stream breakdown of
+-- backing-index health. The wire format is identical across ES 8.x
+-- and 9.x, so the request builder lives in the ES8 module and is
+-- re-exported by the ES9 client module.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats>.
+getDataStreamLifecycleStats ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  m DataStreamLifecycleStats
+getDataStreamLifecycleStats = performBHRequest Requests8.getDataStreamLifecycleStats
+
+-- | 'explainDataStreamLifecycle' retrieves the per-index lifecycle
+-- status for one or more backing indices via
+-- @GET /{index}/_lifecycle/explain@ (Elasticsearch 8.11+). Equivalent
+-- to @'explainDataStreamLifecycleWith' indices 'defaultExplainDataStreamLifecycleOptions'@.
+--
+-- Note the path parameter is an @index@ (typically a backing index of
+-- the form @.ds-<stream>-<date>-<generation>@), not a data-stream
+-- name. The wire format is identical across ES 8.x and 9.x, so the
+-- request builder lives in the ES8 module and is re-exported by the
+-- ES9 client module.
+--
+-- See
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle>.
+explainDataStreamLifecycle ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe [IndexName] ->
+  m ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycle = performBHRequest . Requests8.explainDataStreamLifecycle
+
+-- | 'explainDataStreamLifecycleWith' is the fully-parameterised form
+-- of 'explainDataStreamLifecycle'.
+explainDataStreamLifecycleWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe [IndexName] ->
+  ExplainDataStreamLifecycleOptions ->
+  m ExplainDataStreamLifecycleResponse
+explainDataStreamLifecycleWith indices =
+  performBHRequest . Requests8.explainDataStreamLifecycleWith indices
 
 -- | 'deleteEQLSearch' deletes an async EQL search result and its
 -- context by id via @DELETE /_eql/search/{id}@ (Elasticsearch 7.10+)
