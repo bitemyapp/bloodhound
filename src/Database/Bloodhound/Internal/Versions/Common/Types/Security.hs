@@ -18,4 +18,5 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges as
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.RoleMappings as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.ServiceAccounts as X
+import Database.Bloodhound.Internal.Versions.Common.Types.Security.Sso as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Users as X

@@ -727,6 +727,42 @@ module Database.Bloodhound.Common.Client
     GetServiceCredentialsResponse (..),
     ServiceTokenDeletedResponse (..),
 
+    -- ** Security — SSO / token (/_security/oauth2, /_security/oidc, /_security/saml)
+    getToken,
+    invalidateToken,
+    prepareSamlAuthentication,
+    authenticateSaml,
+    logoutSaml,
+    prepareOidcAuthentication,
+    authenticateOidc,
+    logoutOidc,
+    SsoToken (..),
+    SsoRefreshToken (..),
+    OAuth2GrantType (..),
+    oAuth2GrantTypeText,
+    GetTokenRequest (..),
+    defaultGetTokenRequest,
+    GetTokenResponse (..),
+    TokenAuthentication (..),
+    SsoRealmInfo (..),
+    tokenAuthenticationExtrasLens,
+    InvalidateTokenRequest (..),
+    defaultInvalidateTokenRequest,
+    InvalidateTokenResponse (..),
+    InvalidateTokenError (..),
+    SsoTokenResponse (..),
+    SsoRedirectResponse (..),
+    SamlPrepareRequest (..),
+    defaultSamlPrepareRequest,
+    SamlPrepareResponse (..),
+    SamlAuthenticateRequest (..),
+    SamlLogoutRequest (..),
+    OidcPrepareRequest (..),
+    defaultOidcPrepareRequest,
+    OidcPrepareResponse (..),
+    OidcAuthenticateRequest (..),
+    OidcLogoutRequest (..),
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -4513,6 +4549,99 @@ deleteServiceToken ::
 deleteServiceToken namespace service tokenName =
   performBHRequest $
     Requests.deleteServiceToken namespace service tokenName
+
+------------------------------------------------------------------------------
+-- Security — SSO / token (/_security/oauth2, /_security/oidc, /_security/saml)
+
+-- | 'getToken' mints an OAuth2 bearer token. Maps to
+-- @POST /_security/oauth2/token@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-get-token.html>.
+getToken ::
+  (MonadBH m) =>
+  GetTokenRequest ->
+  m GetTokenResponse
+getToken = performBHRequest . Requests.getToken
+
+-- | 'invalidateToken' revokes an access/refresh token (or every token
+-- for a realm/user). Maps to @DELETE /_security/oauth2/token@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-invalidate-token.html>.
+invalidateToken ::
+  (MonadBH m) =>
+  InvalidateTokenRequest ->
+  m InvalidateTokenResponse
+invalidateToken = performBHRequest . Requests.invalidateToken
+
+-- | 'prepareSamlAuthentication' mints a SAML @<AuthnRequest>@ redirect
+-- URL. Maps to @POST /_security/saml/prepare@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-saml-prepare-authentication.html>.
+prepareSamlAuthentication ::
+  (MonadBH m) =>
+  SamlPrepareRequest ->
+  m SamlPrepareResponse
+prepareSamlAuthentication = performBHRequest . Requests.prepareSamlAuthentication
+
+-- | 'authenticateSaml' exchanges a SAML @<Response>@ for an ES access
+-- and refresh token. Maps to @POST /_security/saml/authenticate@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-saml-authenticate.html>.
+authenticateSaml ::
+  (MonadBH m) =>
+  SamlAuthenticateRequest ->
+  m SsoTokenResponse
+authenticateSaml = performBHRequest . Requests.authenticateSaml
+
+-- | 'logoutSaml' invalidates a SAML-issued token pair. Maps to
+-- @POST /_security/saml/logout@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-saml-logout.html>.
+logoutSaml ::
+  (MonadBH m) =>
+  SamlLogoutRequest ->
+  m SsoRedirectResponse
+logoutSaml = performBHRequest . Requests.logoutSaml
+
+-- | 'prepareOidcAuthentication' mints an OpenID Connect authentication
+-- request URL. Maps to @POST /_security/oidc/prepare@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-oidc-prepare-authentication.html>.
+prepareOidcAuthentication ::
+  (MonadBH m) =>
+  OidcPrepareRequest ->
+  m OidcPrepareResponse
+prepareOidcAuthentication =
+  performBHRequest . Requests.prepareOidcAuthentication
+
+-- | 'authenticateOidc' exchanges an OpenID Connect authentication
+-- response for an ES access and refresh token. Maps to
+-- @POST /_security/oidc/authenticate@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-oidc-authenticate.html>.
+authenticateOidc ::
+  (MonadBH m) =>
+  OidcAuthenticateRequest ->
+  m SsoTokenResponse
+authenticateOidc = performBHRequest . Requests.authenticateOidc
+
+-- | 'logoutOidc' invalidates an OIDC-issued token pair. Maps to
+-- @POST /_security/oidc/logout@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/security-api-oidc-logout.html>.
+logoutOidc ::
+  (MonadBH m) =>
+  OidcLogoutRequest ->
+  m SsoRedirectResponse
+logoutOidc = performBHRequest . Requests.logoutOidc
 
 ------------------------------------------------------------------------------
 -- Fleet API

@@ -464,6 +464,16 @@ module Database.Bloodhound.Common.Requests
     getServiceCredentials,
     deleteServiceToken,
 
+    -- ** Security — SSO / token (/_security/oauth2, /_security/oidc, /_security/saml)
+    getToken,
+    invalidateToken,
+    prepareSamlAuthentication,
+    authenticateSaml,
+    logoutSaml,
+    prepareOidcAuthentication,
+    authenticateOidc,
+    logoutOidc,
+
     -- ** Fleet
     getFleetGlobalCheckpoints,
     getFleetGlobalCheckpointsWith,
@@ -7886,6 +7896,78 @@ deleteServiceToken
   (ServiceAccountService service)
   (ServiceTokenName tokenName) =
     delete ["_security", "service", namespace, service, "credential", "token", tokenName]
+
+------------------------------------------------------------------------------
+-- Security — SSO / token (/_security/oauth2, /_security/oidc, /_security/saml)
+
+-- | 'getToken' mints an OAuth2 bearer token. Maps to
+-- @POST /_security/oauth2/token@. The grant type (password, _kerberos,
+-- client_credentials, refresh_token) selects which fields of the
+-- 'GetTokenRequest' are consulted.
+getToken ::
+  GetTokenRequest ->
+  BHRequest StatusDependant GetTokenResponse
+getToken req = post ["_security", "oauth2", "token"] (encode req)
+
+-- | 'invalidateToken' revokes an access/refresh token (or every token
+-- for a realm/user). Maps to @DELETE /_security/oauth2/token@ with a
+-- body, so this uses 'deleteWithBody'.
+invalidateToken ::
+  InvalidateTokenRequest ->
+  BHRequest StatusDependant InvalidateTokenResponse
+invalidateToken req =
+  deleteWithBody ["_security", "oauth2", "token"] (encode req)
+
+-- | 'prepareSamlAuthentication' mints a SAML @<AuthnRequest>@ redirect
+-- URL. Maps to @POST /_security/saml/prepare@. The returned 'sppId'
+-- must be echoed back via 'sarIds' at authenticate time.
+prepareSamlAuthentication ::
+  SamlPrepareRequest ->
+  BHRequest StatusDependant SamlPrepareResponse
+prepareSamlAuthentication req =
+  post ["_security", "saml", "prepare"] (encode req)
+
+-- | 'authenticateSaml' exchanges a SAML @<Response>@ for an ES access
+-- and refresh token. Maps to @POST /_security/saml/authenticate@.
+authenticateSaml ::
+  SamlAuthenticateRequest ->
+  BHRequest StatusDependant SsoTokenResponse
+authenticateSaml req =
+  post ["_security", "saml", "authenticate"] (encode req)
+
+-- | 'logoutSaml' invalidates a SAML-issued token pair. Maps to
+-- @POST /_security/saml/logout@.
+logoutSaml ::
+  SamlLogoutRequest ->
+  BHRequest StatusDependant SsoRedirectResponse
+logoutSaml req =
+  post ["_security", "saml", "logout"] (encode req)
+
+-- | 'prepareOidcAuthentication' mints an OpenID Connect authentication
+-- request URL. Maps to @POST /_security/oidc/prepare@. The returned
+-- state and nonce must be echoed back at authenticate time.
+prepareOidcAuthentication ::
+  OidcPrepareRequest ->
+  BHRequest StatusDependant OidcPrepareResponse
+prepareOidcAuthentication req =
+  post ["_security", "oidc", "prepare"] (encode req)
+
+-- | 'authenticateOidc' exchanges an OpenID Connect authentication
+-- response for an ES access and refresh token. Maps to
+-- @POST /_security/oidc/authenticate@.
+authenticateOidc ::
+  OidcAuthenticateRequest ->
+  BHRequest StatusDependant SsoTokenResponse
+authenticateOidc req =
+  post ["_security", "oidc", "authenticate"] (encode req)
+
+-- | 'logoutOidc' invalidates an OIDC-issued token pair. Maps to
+-- @POST /_security/oidc/logout@.
+logoutOidc ::
+  OidcLogoutRequest ->
+  BHRequest StatusDependant SsoRedirectResponse
+logoutOidc req =
+  post ["_security", "oidc", "logout"] (encode req)
 
 ------------------------------------------------------------------------------
 -- Fleet API
