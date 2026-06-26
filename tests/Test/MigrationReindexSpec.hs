@@ -102,15 +102,15 @@ spec = describe "Migration reindex API" $ do
   -- MigrateReindexSource / MigrateReindexRequest
   --------------------------------------------------------------------------
   describe "MigrateReindexRequest JSON" $ do
-    it "decodes the canonical ES request body" $ do
-      let Just decoded =
-            decode sampleMigrateReindexRequestBytes ::
-              Maybe Types.MigrateReindexRequest
-      Types.migrateReindexRequestMode decoded
-        `shouldBe` Types.MigrateReindexModeUpgrade
-      Types.migrateReindexSourceIndex
-        (Types.migrateReindexRequestSource decoded)
-        `shouldBe` [qqIndexName|my-data-stream|]
+    it "decodes the canonical ES request body" $
+      case (decode sampleMigrateReindexRequestBytes :: Maybe Types.MigrateReindexRequest) of
+        Nothing -> expectationFailure "expected MigrateReindexRequest decode"
+        Just decoded -> do
+          Types.migrateReindexRequestMode decoded
+            `shouldBe` Types.MigrateReindexModeUpgrade
+          Types.migrateReindexSourceIndex
+            (Types.migrateReindexRequestSource decoded)
+            `shouldBe` [qqIndexName|my-data-stream|]
 
     it "round-trips through ToJSON/FromJSON" $ do
       let req =
@@ -143,17 +143,19 @@ spec = describe "Migration reindex API" $ do
   -- MigrateReindexInProgress
   --------------------------------------------------------------------------
   describe "MigrateReindexInProgress JSON" $ do
-    it "decodes a canonical entry" $ do
-      let Just decoded =
-            decode
-              "{\"index\":\"logs-app-000003\",\"total_doc_count\":1000,\"reindexed_doc_count\":500}" ::
-              Maybe Types.MigrateReindexInProgress
-      Types.migrateReindexInProgressIndex decoded
-        `shouldBe` [qqIndexName|logs-app-000003|]
-      Types.migrateReindexInProgressTotalDocCount decoded
-        `shouldBe` 1000
-      Types.migrateReindexInProgressReindexedDocCount decoded
-        `shouldBe` 500
+    it "decodes a canonical entry" $
+      case ( decode
+               "{\"index\":\"logs-app-000003\",\"total_doc_count\":1000,\"reindexed_doc_count\":500}" ::
+               Maybe Types.MigrateReindexInProgress
+           ) of
+        Nothing -> expectationFailure "expected MigrateReindexInProgress decode"
+        Just decoded -> do
+          Types.migrateReindexInProgressIndex decoded
+            `shouldBe` [qqIndexName|logs-app-000003|]
+          Types.migrateReindexInProgressTotalDocCount decoded
+            `shouldBe` 1000
+          Types.migrateReindexInProgressReindexedDocCount decoded
+            `shouldBe` 500
 
     it "round-trips through ToJSON/FromJSON" $ do
       let entry =
@@ -176,15 +178,17 @@ spec = describe "Migration reindex API" $ do
   -- MigrateReindexError
   --------------------------------------------------------------------------
   describe "MigrateReindexError JSON" $ do
-    it "decodes a canonical entry" $ do
-      let Just decoded =
-            decode
-              "{\"index\":\"logs-app-000001\",\"message\":\"cluster:blocked\"}" ::
-              Maybe Types.MigrateReindexError
-      Types.migrateReindexErrorIndex decoded
-        `shouldBe` [qqIndexName|logs-app-000001|]
-      Types.migrateReindexErrorMessage decoded
-        `shouldBe` "cluster:blocked"
+    it "decodes a canonical entry" $
+      case ( decode
+               "{\"index\":\"logs-app-000001\",\"message\":\"cluster:blocked\"}" ::
+               Maybe Types.MigrateReindexError
+           ) of
+        Nothing -> expectationFailure "expected MigrateReindexError decode"
+        Just decoded -> do
+          Types.migrateReindexErrorIndex decoded
+            `shouldBe` [qqIndexName|logs-app-000001|]
+          Types.migrateReindexErrorMessage decoded
+            `shouldBe` "cluster:blocked"
 
     it "round-trips through ToJSON/FromJSON" $ do
       let err =
@@ -198,49 +202,51 @@ spec = describe "Migration reindex API" $ do
   -- MigrateReindexStatus
   --------------------------------------------------------------------------
   describe "MigrateReindexStatus JSON" $ do
-    it "decodes the canonical mid-flight response" $ do
-      let Just decoded =
-            decode sampleMigrateReindexStatusBytes ::
-              Maybe Types.MigrateReindexStatus
-      Types.migrateReindexStatusStartTimeMillis decoded
-        `shouldBe` 1705314600000
-      Types.migrateReindexStatusComplete decoded `shouldBe` False
-      Types.migrateReindexStatusTotalIndicesInDataStream decoded
-        `shouldBe` 5
-      Types.migrateReindexStatusSuccesses decoded `shouldBe` 2
-      Types.migrateReindexStatusPending decoded `shouldBe` 1
-      length (Types.migrateReindexStatusInProgress decoded)
-        `shouldBe` 1
-      length (Types.migrateReindexStatusErrors decoded)
-        `shouldBe` 1
-      -- start_time accepted as an ISO-8601 string
-      Types.migrateReindexStatusStartTime decoded
-        `shouldSatisfy` isJust
-      Types.migrateReindexStatusException decoded
-        `shouldBe` Nothing
+    it "decodes the canonical mid-flight response" $
+      case (decode sampleMigrateReindexStatusBytes :: Maybe Types.MigrateReindexStatus) of
+        Nothing -> expectationFailure "expected MigrateReindexStatus decode"
+        Just decoded -> do
+          Types.migrateReindexStatusStartTimeMillis decoded
+            `shouldBe` 1705314600000
+          Types.migrateReindexStatusComplete decoded `shouldBe` False
+          Types.migrateReindexStatusTotalIndicesInDataStream decoded
+            `shouldBe` 5
+          Types.migrateReindexStatusSuccesses decoded `shouldBe` 2
+          Types.migrateReindexStatusPending decoded `shouldBe` 1
+          length (Types.migrateReindexStatusInProgress decoded)
+            `shouldBe` 1
+          length (Types.migrateReindexStatusErrors decoded)
+            `shouldBe` 1
+          -- start_time accepted as an ISO-8601 string
+          Types.migrateReindexStatusStartTime decoded
+            `shouldSatisfy` isJust
+          Types.migrateReindexStatusException decoded
+            `shouldBe` Nothing
 
-    it "decodes a completed response with epoch-number start_time omitted and exception set" $ do
-      let Just decoded =
-            decode sampleMigrateReindexStatusCompleteBytes ::
-              Maybe Types.MigrateReindexStatus
-      Types.migrateReindexStatusComplete decoded `shouldBe` True
-      Types.migrateReindexStatusStartTime decoded
-        `shouldBe` Nothing
-      Types.migrateReindexStatusInProgress decoded `shouldBe` []
-      Types.migrateReindexStatusErrors decoded `shouldBe` []
-      Types.migrateReindexStatusException decoded
-        `shouldBe` Just "partial failure"
+    it "decodes a completed response with epoch-number start_time omitted and exception set" $
+      case (decode sampleMigrateReindexStatusCompleteBytes :: Maybe Types.MigrateReindexStatus) of
+        Nothing -> expectationFailure "expected MigrateReindexStatus decode"
+        Just decoded -> do
+          Types.migrateReindexStatusComplete decoded `shouldBe` True
+          Types.migrateReindexStatusStartTime decoded
+            `shouldBe` Nothing
+          Types.migrateReindexStatusInProgress decoded `shouldBe` []
+          Types.migrateReindexStatusErrors decoded `shouldBe` []
+          Types.migrateReindexStatusException decoded
+            `shouldBe` Just "partial failure"
 
-    it "tolerates missing in_progress and errors (default to empty)" $ do
-      let Just decoded =
-            decode
-              "{\"start_time_millis\":1,\"complete\":true,\
-              \ \"total_indices_in_data_stream\":0,\
-              \ \"total_indices_requiring_upgrade\":0,\
-              \ \"successes\":0,\"pending\":0}" ::
-              Maybe Types.MigrateReindexStatus
-      Types.migrateReindexStatusInProgress decoded `shouldBe` []
-      Types.migrateReindexStatusErrors decoded `shouldBe` []
+    it "tolerates missing in_progress and errors (default to empty)" $
+      case ( decode
+               "{\"start_time_millis\":1,\"complete\":true,\
+               \ \"total_indices_in_data_stream\":0,\
+               \ \"total_indices_requiring_upgrade\":0,\
+               \ \"successes\":0,\"pending\":0}" ::
+               Maybe Types.MigrateReindexStatus
+           ) of
+        Nothing -> expectationFailure "expected MigrateReindexStatus decode"
+        Just decoded -> do
+          Types.migrateReindexStatusInProgress decoded `shouldBe` []
+          Types.migrateReindexStatusErrors decoded `shouldBe` []
 
     it "round-trips through ToJSON/FromJSON (omitNulls drops empty arrays)" $ do
       -- 'omitNulls' drops empty arrays and Nothing fields, so after a
@@ -261,11 +267,10 @@ spec = describe "Migration reindex API" $ do
               }
       (decode . encode) s `shouldBe` Just s
 
-    it "round-trips a populated status unchanged" $ do
-      let Just decoded =
-            decode sampleMigrateReindexStatusBytes ::
-              Maybe Types.MigrateReindexStatus
-      (decode . encode) decoded `shouldBe` Just decoded
+    it "round-trips a populated status unchanged" $
+      case (decode sampleMigrateReindexStatusBytes :: Maybe Types.MigrateReindexStatus) of
+        Nothing -> expectationFailure "expected MigrateReindexStatus decode"
+        Just decoded -> (decode . encode) decoded `shouldBe` Just decoded
 
     it "rejects a body missing start_time_millis" $
       ( decode
@@ -284,17 +289,19 @@ spec = describe "Migration reindex API" $ do
   -- CreateIndexFromBody
   --------------------------------------------------------------------------
   describe "CreateIndexFromBody JSON" $ do
-    it "decodes a fully-populated body" $ do
-      let Just decoded =
-            decode
-              "{\"mappings_override\":{\"enabled\":true},\
-              \ \"settings_override\":{\"index\":{\"number_of_shards\":1}},\
-              \ \"remove_index_blocks\":false}" ::
-              Maybe Types.CreateIndexFromBody
-      Types.createIndexFromBodyRemoveIndexBlocks decoded
-        `shouldBe` Just False
-      Types.createIndexFromBodyMappingsOverride decoded
-        `shouldSatisfy` isJust
+    it "decodes a fully-populated body" $
+      case ( decode
+               "{\"mappings_override\":{\"enabled\":true},\
+               \ \"settings_override\":{\"index\":{\"number_of_shards\":1}},\
+               \ \"remove_index_blocks\":false}" ::
+               Maybe Types.CreateIndexFromBody
+           ) of
+        Nothing -> expectationFailure "expected CreateIndexFromBody decode"
+        Just decoded -> do
+          Types.createIndexFromBodyRemoveIndexBlocks decoded
+            `shouldBe` Just False
+          Types.createIndexFromBodyMappingsOverride decoded
+            `shouldSatisfy` isJust
 
     it "decodes an empty object as the default (all Nothing)" $
       (decode "{}" :: Maybe Types.CreateIndexFromBody)

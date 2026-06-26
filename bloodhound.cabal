@@ -313,6 +313,7 @@ test-suite bloodhound-tests
       Test.MlDataFrameAnalyticsSpec
       Test.MlTrainedModelsSpec
       Test.MlAnomalySpec
+      Test.MigrationReindexSpec
       Test.MigrationSpec
       Test.MultiGetOptionsSpec
       Test.MultiGetSpec
