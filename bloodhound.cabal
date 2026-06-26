@@ -143,6 +143,11 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.ResolveCluster
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlDataFrameAnalytics
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlTrainedModels
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlAnomalyJobs
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlDatafeeds
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlFiltersCalendars
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
@@ -305,6 +310,9 @@ test-suite bloodhound-tests
       Test.MLMemorySpec
       Test.MLControllersSpec
       Test.MLProfileSpec
+      Test.MlDataFrameAnalyticsSpec
+      Test.MlTrainedModelsSpec
+      Test.MlAnomalySpec
       Test.MigrationSpec
       Test.MultiGetOptionsSpec
       Test.MultiGetSpec

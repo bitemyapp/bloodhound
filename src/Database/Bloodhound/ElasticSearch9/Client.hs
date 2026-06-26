@@ -98,6 +98,147 @@ module Database.Bloodhound.ElasticSearch9.Client
     getFeaturesWith,
     resetFeatures,
     resetFeaturesWith,
+    putMlDataFrameAnalytics,
+    putMlDataFrameAnalyticsWith,
+    getMlDataFrameAnalytics,
+    getMlDataFrameAnalyticsWith,
+    updateMlDataFrameAnalytics,
+    updateMlDataFrameAnalyticsWith,
+    deleteMlDataFrameAnalytics,
+    deleteMlDataFrameAnalyticsWith,
+    startMlDataFrameAnalytics,
+    startMlDataFrameAnalyticsWith,
+    stopMlDataFrameAnalytics,
+    stopMlDataFrameAnalyticsWith,
+    getMlDataFrameAnalyticsStats,
+    getMlDataFrameAnalyticsStatsWith,
+    previewMlDataFrameAnalytics,
+    MlDataFrameAnalyticsId (..),
+    MlDataFrameAnalyticsPutBody (..),
+    defaultMlDataFrameAnalyticsPutBody,
+    MlDataFrameAnalyticsUpdateBody (..),
+    defaultMlDataFrameAnalyticsUpdateBody,
+    MlDataFrameAnalyticsPreviewRequest (..),
+    MlDataFrameAnalyticsOptions (..),
+    defaultMlDataFrameAnalyticsOptions,
+    MlDataFrameAnalyticsGetResponse (..),
+    MlDataFrameAnalyticsStatsResponse (..),
+    MlDataFrameAnalyticsPreviewResponse (..),
+    putMlTrainedModel,
+    putMlTrainedModelWith,
+    getMlTrainedModels,
+    getMlTrainedModelsWith,
+    getMlTrainedModelDefinition,
+    getMlTrainedModelDefinitionWith,
+    updateMlTrainedModel,
+    updateMlTrainedModelWith,
+    deleteMlTrainedModel,
+    deleteMlTrainedModelWith,
+    deployMlTrainedModel,
+    deployMlTrainedModelWith,
+    undeployMlTrainedModel,
+    undeployMlTrainedModelWith,
+    startMlTrainedModelDeployment,
+    startMlTrainedModelDeploymentWith,
+    stopMlTrainedModelDeployment,
+    stopMlTrainedModelDeploymentWith,
+    getMlTrainedModelStats,
+    getMlTrainedModelStatsWith,
+    inferMlTrainedModel,
+    MlTrainedModelId (..),
+    MlTrainedModelPutBody (..),
+    defaultMlTrainedModelPutBody,
+    MlTrainedModelUpdateBody (..),
+    defaultMlTrainedModelUpdateBody,
+    MlTrainedModelInferRequest (..),
+    MlTrainedModelOptions (..),
+    defaultMlTrainedModelOptions,
+    MlTrainedModelsResponse (..),
+    MlTrainedModelDefinition (..),
+    MlTrainedModelStatsResponse (..),
+    MlTrainedModelInferResponse (..),
+    putMlAnomalyJob,
+    getMlAnomalyJobs,
+    getMlAnomalyJobsWith,
+    updateMlAnomalyJob,
+    deleteMlAnomalyJob,
+    deleteMlAnomalyJobWith,
+    openMlAnomalyJob,
+    closeMlAnomalyJob,
+    forecastMlAnomalyJob,
+    flushMlAnomalyJob,
+    validateMlAnomalyJob,
+    getMlAnomalyJobStats,
+    getMlAnomalyJobStatsWith,
+    getMlAnomalyJobResults,
+    getMlAnomalyJobResultsWith,
+    getMlModelSnapshots,
+    getMlModelSnapshotsWith,
+    getMlModelSnapshot,
+    getMlModelSnapshotWith,
+    updateMlModelSnapshot,
+    deleteMlModelSnapshot,
+    deleteMlModelSnapshotWith,
+    revertMlModelSnapshot,
+    revertMlModelSnapshotWith,
+    putMlDatafeed,
+    getMlDatafeeds,
+    getMlDatafeedsWith,
+    updateMlDatafeed,
+    deleteMlDatafeed,
+    startMlDatafeed,
+    stopMlDatafeed,
+    previewMlDatafeed,
+    putMlFilter,
+    getMlFilters,
+    getMlFiltersWith,
+    deleteMlFilter,
+    putMlCalendar,
+    getMlCalendars,
+    getMlCalendarsWith,
+    deleteMlCalendar,
+    setMlScheduledEvents,
+    getMlScheduledEvents,
+    MlJobId (..),
+    MlModelSnapshotId (..),
+    MlAnomalyResultType (..),
+    MlAnomalyJob (..),
+    defaultMlAnomalyJob,
+    MlAnomalyJobUpdate (..),
+    defaultMlAnomalyJobUpdate,
+    MlForecastOptions (..),
+    defaultMlForecastOptions,
+    MlFlushOptions (..),
+    defaultMlFlushOptions,
+    MlAnomalyJobOptions (..),
+    defaultMlAnomalyJobOptions,
+    MlAnomalyJobsResponse (..),
+    MlAnomalyJobStatsResponse (..),
+    MlForecastResponse (..),
+    MlFlushResponse (..),
+    MlValidateResponse (..),
+    MlAnomalyJobResults (..),
+    MlModelSnapshotsResponse (..),
+    MlRevertSnapshotResponse (..),
+    MlDatafeedId (..),
+    MlDatafeed (..),
+    defaultMlDatafeed,
+    MlDatafeedUpdate (..),
+    defaultMlDatafeedUpdate,
+    MlDatafeedOptions (..),
+    defaultMlDatafeedOptions,
+    MlDatafeedsResponse (..),
+    MlDatafeedPreviewResponse (..),
+    MlFilterId (..),
+    MlFilter (..),
+    defaultMlFilter,
+    MlFiltersResponse (..),
+    MlCalendarId (..),
+    MlCalendar (..),
+    defaultMlCalendar,
+    MlCalendarsResponse (..),
+    MlScheduledEvents (..),
+    MlScheduledEventsResponse (..),
     TermValue (..),
     TermsEnumRequest (..),
     defaultTermsEnumRequest,
@@ -1716,3 +1857,838 @@ createIndexFromWith ::
   m CreateIndexFromResponse
 createIndexFromWith source dest mBody =
   performBHRequest $ Requests9.createIndexFromWith source dest mBody
+
+-- =========================================================================
+-- ML data frame analytics (X-Pack)
+-- =========================================================================
+
+-- | 'putMlDataFrameAnalytics' creates a data frame analytics job via
+-- @PUT /_ml/data_frame/analytics/{id}@ on Elasticsearch 9. See
+-- 'Requests9.putMlDataFrameAnalytics' for the request-builder semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics>.
+putMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsPutBody ->
+  m Acknowledged
+putMlDataFrameAnalytics id' body =
+  performBHRequest $ Requests9.putMlDataFrameAnalytics id' body
+
+-- | 'putMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'putMlDataFrameAnalytics'.
+putMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsPutBody ->
+  MlDataFrameAnalyticsOptions ->
+  m Acknowledged
+putMlDataFrameAnalyticsWith id' body opts =
+  performBHRequest $ Requests9.putMlDataFrameAnalyticsWith id' body opts
+
+-- | 'getMlDataFrameAnalytics' fetches one (or every) data frame
+-- analytics job via @GET /_ml/data_frame/analytics[/{id}]@. Pass
+-- 'Nothing' for the id to list every job.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics>.
+getMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDataFrameAnalyticsId ->
+  m MlDataFrameAnalyticsGetResponse
+getMlDataFrameAnalytics = performBHRequest . Requests9.getMlDataFrameAnalytics
+
+-- | 'getMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'getMlDataFrameAnalytics'.
+getMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  m MlDataFrameAnalyticsGetResponse
+getMlDataFrameAnalyticsWith mid opts =
+  performBHRequest $ Requests9.getMlDataFrameAnalyticsWith mid opts
+
+-- | 'updateMlDataFrameAnalytics' updates a data frame analytics job via
+-- @POST /_ml/data_frame/analytics/{id}/_update@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics>.
+updateMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsUpdateBody ->
+  m Acknowledged
+updateMlDataFrameAnalytics id' body =
+  performBHRequest $ Requests9.updateMlDataFrameAnalytics id' body
+
+-- | 'updateMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'updateMlDataFrameAnalytics'.
+updateMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsUpdateBody ->
+  MlDataFrameAnalyticsOptions ->
+  m Acknowledged
+updateMlDataFrameAnalyticsWith id' body opts =
+  performBHRequest $ Requests9.updateMlDataFrameAnalyticsWith id' body opts
+
+-- | 'deleteMlDataFrameAnalytics' deletes a data frame analytics job via
+-- @DELETE /_ml/data_frame/analytics/{id}@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics>.
+deleteMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  m Acknowledged
+deleteMlDataFrameAnalytics = performBHRequest . Requests9.deleteMlDataFrameAnalytics
+
+-- | 'deleteMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'deleteMlDataFrameAnalytics'.
+deleteMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  m Acknowledged
+deleteMlDataFrameAnalyticsWith id' opts =
+  performBHRequest $ Requests9.deleteMlDataFrameAnalyticsWith id' opts
+
+-- | 'startMlDataFrameAnalytics' starts a data frame analytics job via
+-- @POST /_ml/data_frame/analytics/{id}/_start@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics>.
+startMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  m Acknowledged
+startMlDataFrameAnalytics = performBHRequest . Requests9.startMlDataFrameAnalytics
+
+-- | 'startMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'startMlDataFrameAnalytics'.
+startMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  m Acknowledged
+startMlDataFrameAnalyticsWith id' opts =
+  performBHRequest $ Requests9.startMlDataFrameAnalyticsWith id' opts
+
+-- | 'stopMlDataFrameAnalytics' stops a data frame analytics job via
+-- @POST /_ml/data_frame/analytics/{id}/_stop@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics>.
+stopMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  m Acknowledged
+stopMlDataFrameAnalytics = performBHRequest . Requests9.stopMlDataFrameAnalytics
+
+-- | 'stopMlDataFrameAnalyticsWith' is the fully-parameterised form of
+-- 'stopMlDataFrameAnalytics'.
+stopMlDataFrameAnalyticsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  m Acknowledged
+stopMlDataFrameAnalyticsWith id' opts =
+  performBHRequest $ Requests9.stopMlDataFrameAnalyticsWith id' opts
+
+-- | 'getMlDataFrameAnalyticsStats' fetches usage statistics for one (or
+-- every) data frame analytics job via
+-- @GET /_ml/data_frame/analytics/{id}/_stats@. Pass 'Nothing' for the id
+-- to fetch stats for every job.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats>.
+getMlDataFrameAnalyticsStats ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDataFrameAnalyticsId ->
+  m MlDataFrameAnalyticsStatsResponse
+getMlDataFrameAnalyticsStats =
+  performBHRequest . Requests9.getMlDataFrameAnalyticsStats
+
+-- | 'getMlDataFrameAnalyticsStatsWith' is the fully-parameterised form
+-- of 'getMlDataFrameAnalyticsStats'.
+getMlDataFrameAnalyticsStatsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  m MlDataFrameAnalyticsStatsResponse
+getMlDataFrameAnalyticsStatsWith mid opts =
+  performBHRequest $ Requests9.getMlDataFrameAnalyticsStatsWith mid opts
+
+-- | 'previewMlDataFrameAnalytics' simulates a data frame analytics
+-- config via @POST /_ml/data_frame/analytics/_preview@, returning the
+-- would-be destination rows.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-data-frame-analytics>.
+previewMlDataFrameAnalytics ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDataFrameAnalyticsPreviewRequest ->
+  m MlDataFrameAnalyticsPreviewResponse
+previewMlDataFrameAnalytics =
+  performBHRequest . Requests9.previewMlDataFrameAnalytics
+
+-- =========================================================================
+-- ML trained models (X-Pack)
+-- =========================================================================
+
+-- | 'putMlTrainedModel' creates a trained model via
+-- @PUT /_ml/trained_models/{model_id}@ on Elasticsearch 9. See
+-- 'Requests9.putMlTrainedModel' for the request-builder semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model>.
+putMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelPutBody ->
+  m Acknowledged
+putMlTrainedModel id' body =
+  performBHRequest $ Requests9.putMlTrainedModel id' body
+
+-- | 'putMlTrainedModelWith' is the fully-parameterised form of
+-- 'putMlTrainedModel'.
+putMlTrainedModelWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelPutBody ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+putMlTrainedModelWith id' body opts =
+  performBHRequest $ Requests9.putMlTrainedModelWith id' body opts
+
+-- | 'getMlTrainedModels' fetches one (or every) trained model via
+-- @GET /_ml/trained_models[/{model_id}]@. Pass 'Nothing' to list every
+-- model.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models>.
+getMlTrainedModels ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlTrainedModelId ->
+  m MlTrainedModelsResponse
+getMlTrainedModels = performBHRequest . Requests9.getMlTrainedModels
+
+-- | 'getMlTrainedModelsWith' is the fully-parameterised form of
+-- 'getMlTrainedModels'.
+getMlTrainedModelsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m MlTrainedModelsResponse
+getMlTrainedModelsWith mid opts =
+  performBHRequest $ Requests9.getMlTrainedModelsWith mid opts
+
+-- | 'getMlTrainedModelDefinition' fetches the (streamed) model definition
+-- via @GET /_ml/trained_models/{model_id}/definition@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition>.
+getMlTrainedModelDefinition ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m MlTrainedModelDefinition
+getMlTrainedModelDefinition =
+  performBHRequest . Requests9.getMlTrainedModelDefinition
+
+-- | 'getMlTrainedModelDefinitionWith' is the fully-parameterised form of
+-- 'getMlTrainedModelDefinition'.
+getMlTrainedModelDefinitionWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m MlTrainedModelDefinition
+getMlTrainedModelDefinitionWith id' opts =
+  performBHRequest $ Requests9.getMlTrainedModelDefinitionWith id' opts
+
+-- | 'updateMlTrainedModel' updates a trained model's metadata via
+-- @POST /_ml/trained_models/{model_id}/_update@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model>.
+updateMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelUpdateBody ->
+  m Acknowledged
+updateMlTrainedModel id' body =
+  performBHRequest $ Requests9.updateMlTrainedModel id' body
+
+-- | 'updateMlTrainedModelWith' is the fully-parameterised form of
+-- 'updateMlTrainedModel'.
+updateMlTrainedModelWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelUpdateBody ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+updateMlTrainedModelWith id' body opts =
+  performBHRequest $ Requests9.updateMlTrainedModelWith id' body opts
+
+-- | 'deleteMlTrainedModel' deletes a trained model via
+-- @DELETE /_ml/trained_models/{model_id}@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model>.
+deleteMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m Acknowledged
+deleteMlTrainedModel = performBHRequest . Requests9.deleteMlTrainedModel
+
+-- | 'deleteMlTrainedModelWith' is the fully-parameterised form of
+-- 'deleteMlTrainedModel'.
+deleteMlTrainedModelWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+deleteMlTrainedModelWith id' opts =
+  performBHRequest $ Requests9.deleteMlTrainedModelWith id' opts
+
+-- | 'deployMlTrainedModel' deploys a trained model to the native
+-- process via @POST /_ml/trained_models/{model_id}/deployment/_deploy@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model>.
+deployMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m Acknowledged
+deployMlTrainedModel = performBHRequest . Requests9.deployMlTrainedModel
+
+-- | 'deployMlTrainedModelWith' is the fully-parameterised form of
+-- 'deployMlTrainedModel'.
+deployMlTrainedModelWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+deployMlTrainedModelWith id' opts =
+  performBHRequest $ Requests9.deployMlTrainedModelWith id' opts
+
+-- | 'undeployMlTrainedModel' releases a deployed model from memory via
+-- @POST /_ml/trained_models/{model_id}/deployment/_undeploy@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model>.
+undeployMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m Acknowledged
+undeployMlTrainedModel =
+  performBHRequest . Requests9.undeployMlTrainedModel
+
+-- | 'undeployMlTrainedModelWith' is the fully-parameterised form of
+-- 'undeployMlTrainedModel'.
+undeployMlTrainedModelWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+undeployMlTrainedModelWith id' opts =
+  performBHRequest $ Requests9.undeployMlTrainedModelWith id' opts
+
+-- | 'startMlTrainedModelDeployment' starts a model deployment via
+-- @POST /_ml/trained_models/{model_id}/deployment/_start@ (the 8.12+
+-- alias of 'deployMlTrainedModel').
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment>.
+startMlTrainedModelDeployment ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m Acknowledged
+startMlTrainedModelDeployment =
+  performBHRequest . Requests9.startMlTrainedModelDeployment
+
+-- | 'startMlTrainedModelDeploymentWith' is the fully-parameterised form
+-- of 'startMlTrainedModelDeployment'.
+startMlTrainedModelDeploymentWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+startMlTrainedModelDeploymentWith id' opts =
+  performBHRequest $ Requests9.startMlTrainedModelDeploymentWith id' opts
+
+-- | 'stopMlTrainedModelDeployment' stops a model deployment via
+-- @POST /_ml/trained_models/{model_id}/deployment/_stop@ (the 8.12+ alias
+-- of 'undeployMlTrainedModel').
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment>.
+stopMlTrainedModelDeployment ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  m Acknowledged
+stopMlTrainedModelDeployment =
+  performBHRequest . Requests9.stopMlTrainedModelDeployment
+
+-- | 'stopMlTrainedModelDeploymentWith' is the fully-parameterised form
+-- of 'stopMlTrainedModelDeployment'.
+stopMlTrainedModelDeploymentWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m Acknowledged
+stopMlTrainedModelDeploymentWith id' opts =
+  performBHRequest $ Requests9.stopMlTrainedModelDeploymentWith id' opts
+
+-- | 'getMlTrainedModelStats' fetches usage statistics for one (or every)
+-- trained model via @GET /_ml/trained_models/{model_id}/_stats@. Pass
+-- 'Nothing' to fetch stats for every model.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats>.
+getMlTrainedModelStats ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlTrainedModelId ->
+  m MlTrainedModelStatsResponse
+getMlTrainedModelStats =
+  performBHRequest . Requests9.getMlTrainedModelStats
+
+-- | 'getMlTrainedModelStatsWith' is the fully-parameterised form of
+-- 'getMlTrainedModelStats'.
+getMlTrainedModelStatsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  m MlTrainedModelStatsResponse
+getMlTrainedModelStatsWith mid opts =
+  performBHRequest $ Requests9.getMlTrainedModelStatsWith mid opts
+
+-- | 'inferMlTrainedModel' runs inference against a deployed model via
+-- @POST /_ml/trained_models/{model_id}/_infer@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-infer-trained-model>.
+inferMlTrainedModel ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlTrainedModelId ->
+  MlTrainedModelInferRequest ->
+  m MlTrainedModelInferResponse
+inferMlTrainedModel id' req =
+  performBHRequest $ Requests9.inferMlTrainedModel id' req
+
+-- =========================================================================
+-- ML anomaly jobs (X-Pack)
+-- =========================================================================
+
+-- | 'putMlAnomalyJob' creates an anomaly detection job via
+-- @PUT /_ml/anomaly_detectors/{job_id}@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-job>.
+putMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyJob ->
+  m Acknowledged
+putMlAnomalyJob id' body =
+  performBHRequest $ Requests9.putMlAnomalyJob id' body
+
+-- | 'getMlAnomalyJobs' fetches one (or every) anomaly job via
+-- @GET /_ml/anomaly_detectors[/{job_id}]@. Pass 'Nothing' to list every
+-- job.
+getMlAnomalyJobs ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlJobId ->
+  m MlAnomalyJobsResponse
+getMlAnomalyJobs = performBHRequest . Requests9.getMlAnomalyJobs
+
+-- | 'getMlAnomalyJobsWith' is the fully-parameterised form of
+-- 'getMlAnomalyJobs'.
+getMlAnomalyJobsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlJobId ->
+  MlAnomalyJobOptions ->
+  m MlAnomalyJobsResponse
+getMlAnomalyJobsWith mid opts =
+  performBHRequest $ Requests9.getMlAnomalyJobsWith mid opts
+
+-- | 'updateMlAnomalyJob' updates an anomaly job via
+-- @POST /_ml/anomaly_detectors/{job_id}/_update@.
+updateMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyJobUpdate ->
+  m Acknowledged
+updateMlAnomalyJob id' body =
+  performBHRequest $ Requests9.updateMlAnomalyJob id' body
+
+-- | 'deleteMlAnomalyJob' deletes an anomaly job via
+-- @DELETE /_ml/anomaly_detectors/{job_id}@.
+deleteMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  m Acknowledged
+deleteMlAnomalyJob = performBHRequest . Requests9.deleteMlAnomalyJob
+
+-- | 'deleteMlAnomalyJobWith' is the fully-parameterised form of
+-- 'deleteMlAnomalyJob'.
+deleteMlAnomalyJobWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyJobOptions ->
+  m Acknowledged
+deleteMlAnomalyJobWith id' opts =
+  performBHRequest $ Requests9.deleteMlAnomalyJobWith id' opts
+
+-- | 'openMlAnomalyJob' opens an anomaly job via
+-- @POST /_ml/anomaly_detectors/{job_id}/_open@.
+openMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  m Acknowledged
+openMlAnomalyJob = performBHRequest . Requests9.openMlAnomalyJob
+
+-- | 'closeMlAnomalyJob' closes an anomaly job via
+-- @POST /_ml/anomaly_detectors/{job_id}/_close@.
+closeMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  m Acknowledged
+closeMlAnomalyJob = performBHRequest . Requests9.closeMlAnomalyJob
+
+-- | 'forecastMlAnomalyJob' produces a forecast for a started job via
+-- @POST /_ml/anomaly_detectors/{job_id}/_forecast@.
+forecastMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlForecastOptions ->
+  m MlForecastResponse
+forecastMlAnomalyJob id' opts =
+  performBHRequest $ Requests9.forecastMlAnomalyJob id' opts
+
+-- | 'flushMlAnomalyJob' flushes interim results via
+-- @POST /_ml/anomaly_detectors/{job_id}/_flush@.
+flushMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlFlushOptions ->
+  m MlFlushResponse
+flushMlAnomalyJob id' opts =
+  performBHRequest $ Requests9.flushMlAnomalyJob id' opts
+
+-- | 'validateMlAnomalyJob' validates a job configuration via
+-- @POST /_ml/anomaly_detectors/_validate@ without creating it.
+validateMlAnomalyJob ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlAnomalyJob ->
+  m MlValidateResponse
+validateMlAnomalyJob = performBHRequest . Requests9.validateMlAnomalyJob
+
+-- | 'getMlAnomalyJobStats' fetches usage statistics for one (or every)
+-- anomaly job via @GET /_ml/anomaly_detectors[/{job_id}]/_stats@.
+getMlAnomalyJobStats ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlJobId ->
+  m MlAnomalyJobStatsResponse
+getMlAnomalyJobStats =
+  performBHRequest . Requests9.getMlAnomalyJobStats
+
+-- | 'getMlAnomalyJobStatsWith' is the fully-parameterised form of
+-- 'getMlAnomalyJobStats'.
+getMlAnomalyJobStatsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlJobId ->
+  MlAnomalyJobOptions ->
+  m MlAnomalyJobStatsResponse
+getMlAnomalyJobStatsWith mid opts =
+  performBHRequest $ Requests9.getMlAnomalyJobStatsWith mid opts
+
+-- | 'getMlAnomalyJobResults' fetches read-only results
+-- (buckets\/records\/categories\/influencers\/overall_buckets) via
+-- @GET /_ml/anomaly_detectors/{job_id}/_results/{kind}@.
+getMlAnomalyJobResults ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyResultType ->
+  m MlAnomalyJobResults
+getMlAnomalyJobResults id' kind =
+  performBHRequest $ Requests9.getMlAnomalyJobResults id' kind
+
+-- | 'getMlAnomalyJobResultsWith' is the fully-parameterised form of
+-- 'getMlAnomalyJobResults'.
+getMlAnomalyJobResultsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyResultType ->
+  MlAnomalyJobOptions ->
+  m MlAnomalyJobResults
+getMlAnomalyJobResultsWith id' kind opts =
+  performBHRequest $ Requests9.getMlAnomalyJobResultsWith id' kind opts
+
+-- | 'getMlModelSnapshots' lists model snapshots for a job via
+-- @GET /_ml/anomaly_detectors/{job_id}/_model_snapshots@.
+getMlModelSnapshots ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  m MlModelSnapshotsResponse
+getMlModelSnapshots = performBHRequest . Requests9.getMlModelSnapshots
+
+-- | 'getMlModelSnapshotsWith' is the fully-parameterised form of
+-- 'getMlModelSnapshots'.
+getMlModelSnapshotsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlAnomalyJobOptions ->
+  m MlModelSnapshotsResponse
+getMlModelSnapshotsWith id' opts =
+  performBHRequest $ Requests9.getMlModelSnapshotsWith id' opts
+
+-- | 'getMlModelSnapshot' fetches a single model snapshot via
+-- @GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@.
+getMlModelSnapshot ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  m MlModelSnapshotsResponse
+getMlModelSnapshot id' snap =
+  performBHRequest $ Requests9.getMlModelSnapshot id' snap
+
+-- | 'getMlModelSnapshotWith' is the fully-parameterised form of
+-- 'getMlModelSnapshot'.
+getMlModelSnapshotWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  MlAnomalyJobOptions ->
+  m MlModelSnapshotsResponse
+getMlModelSnapshotWith id' snap opts =
+  performBHRequest $ Requests9.getMlModelSnapshotWith id' snap opts
+
+-- | 'updateMlModelSnapshot' updates snapshot metadata via
+-- @PUT /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@.
+updateMlModelSnapshot ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  m Acknowledged
+updateMlModelSnapshot id' snap body =
+  performBHRequest $ Requests9.updateMlModelSnapshot id' snap body
+
+-- | 'deleteMlModelSnapshot' deletes a model snapshot via
+-- @DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@.
+deleteMlModelSnapshot ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  m Acknowledged
+deleteMlModelSnapshot id' snap =
+  performBHRequest $ Requests9.deleteMlModelSnapshot id' snap
+
+-- | 'deleteMlModelSnapshotWith' is the fully-parameterised form of
+-- 'deleteMlModelSnapshot'.
+deleteMlModelSnapshotWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  MlAnomalyJobOptions ->
+  m Acknowledged
+deleteMlModelSnapshotWith id' snap opts =
+  performBHRequest $ Requests9.deleteMlModelSnapshotWith id' snap opts
+
+-- | 'revertMlModelSnapshot' reverts a job to a model snapshot via
+-- @POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert@.
+revertMlModelSnapshot ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  m MlRevertSnapshotResponse
+revertMlModelSnapshot id' snap body =
+  performBHRequest $ Requests9.revertMlModelSnapshot id' snap body
+
+-- | 'revertMlModelSnapshotWith' is the fully-parameterised form of
+-- 'revertMlModelSnapshot'.
+revertMlModelSnapshotWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  MlAnomalyJobOptions ->
+  m MlRevertSnapshotResponse
+revertMlModelSnapshotWith id' snap body opts =
+  performBHRequest $ Requests9.revertMlModelSnapshotWith id' snap body opts
+
+-- =========================================================================
+-- ML datafeeds (X-Pack)
+-- =========================================================================
+
+-- | 'putMlDatafeed' creates a datafeed via
+-- @PUT /_ml/datafeeds/{feed_id}@.
+putMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  MlDatafeed ->
+  m Acknowledged
+putMlDatafeed id' body =
+  performBHRequest $ Requests9.putMlDatafeed id' body
+
+-- | 'getMlDatafeeds' fetches one (or every) datafeed via
+-- @GET /_ml/datafeeds[/{feed_id}]@.
+getMlDatafeeds ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDatafeedId ->
+  m MlDatafeedsResponse
+getMlDatafeeds = performBHRequest . Requests9.getMlDatafeeds
+
+-- | 'getMlDatafeedsWith' is the fully-parameterised form of
+-- 'getMlDatafeeds'.
+getMlDatafeedsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlDatafeedId ->
+  MlDatafeedOptions ->
+  m MlDatafeedsResponse
+getMlDatafeedsWith mid opts =
+  performBHRequest $ Requests9.getMlDatafeedsWith mid opts
+
+-- | 'updateMlDatafeed' updates a datafeed via
+-- @POST /_ml/datafeeds/{feed_id}/_update@.
+updateMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  MlDatafeedUpdate ->
+  m Acknowledged
+updateMlDatafeed id' body =
+  performBHRequest $ Requests9.updateMlDatafeed id' body
+
+-- | 'deleteMlDatafeed' deletes a datafeed via
+-- @DELETE /_ml/datafeeds/{feed_id}@.
+deleteMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  m Acknowledged
+deleteMlDatafeed = performBHRequest . Requests9.deleteMlDatafeed
+
+-- | 'startMlDatafeed' starts a datafeed via
+-- @POST /_ml/datafeeds/{feed_id}/_start@. The body may carry optional
+-- @start@ \/ @end@ times; pass @object []@ for an empty body.
+startMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  Value ->
+  m Acknowledged
+startMlDatafeed id' body =
+  performBHRequest $ Requests9.startMlDatafeed id' body
+
+-- | 'stopMlDatafeed' stops a datafeed via
+-- @POST /_ml/datafeeds/{feed_id}/_stop@.
+stopMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  m Acknowledged
+stopMlDatafeed = performBHRequest . Requests9.stopMlDatafeed
+
+-- | 'previewMlDatafeed' previews the documents a datafeed would send via
+-- @GET /_ml/datafeeds/{feed_id}/_preview@.
+previewMlDatafeed ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlDatafeedId ->
+  m MlDatafeedPreviewResponse
+previewMlDatafeed = performBHRequest . Requests9.previewMlDatafeed
+
+-- =========================================================================
+-- ML filters (X-Pack)
+-- =========================================================================
+
+-- | 'putMlFilter' creates or updates a filter via
+-- @PUT /_ml/filters/{filter_id}@.
+putMlFilter ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlFilterId ->
+  MlFilter ->
+  m Acknowledged
+putMlFilter id' body =
+  performBHRequest $ Requests9.putMlFilter id' body
+
+-- | 'getMlFilters' fetches one (or every) filter via
+-- @GET /_ml/filters[/{filter_id}]@.
+getMlFilters ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlFilterId ->
+  m MlFiltersResponse
+getMlFilters = performBHRequest . Requests9.getMlFilters
+
+-- | 'getMlFiltersWith' is the fully-parameterised form of 'getMlFilters'.
+getMlFiltersWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlFilterId ->
+  MlDatafeedOptions ->
+  m MlFiltersResponse
+getMlFiltersWith mid opts =
+  performBHRequest $ Requests9.getMlFiltersWith mid opts
+
+-- | 'deleteMlFilter' deletes a filter via
+-- @DELETE /_ml/filters/{filter_id}@.
+deleteMlFilter ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlFilterId ->
+  m Acknowledged
+deleteMlFilter = performBHRequest . Requests9.deleteMlFilter
+
+-- =========================================================================
+-- ML calendars and scheduled events (X-Pack)
+-- =========================================================================
+
+-- | 'putMlCalendar' creates or updates a calendar via
+-- @PUT /_ml/calendars/{calendar_id}@.
+putMlCalendar ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlCalendarId ->
+  MlCalendar ->
+  m Acknowledged
+putMlCalendar id' body =
+  performBHRequest $ Requests9.putMlCalendar id' body
+
+-- | 'getMlCalendars' fetches one (or every) calendar via
+-- @GET /_ml/calendars[/{calendar_id}]@.
+getMlCalendars ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlCalendarId ->
+  m MlCalendarsResponse
+getMlCalendars = performBHRequest . Requests9.getMlCalendars
+
+-- | 'getMlCalendarsWith' is the fully-parameterised form of
+-- 'getMlCalendars'.
+getMlCalendarsWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe MlCalendarId ->
+  MlDatafeedOptions ->
+  m MlCalendarsResponse
+getMlCalendarsWith mid opts =
+  performBHRequest $ Requests9.getMlCalendarsWith mid opts
+
+-- | 'deleteMlCalendar' deletes a calendar via
+-- @DELETE /_ml/calendars/{calendar_id}@.
+deleteMlCalendar ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlCalendarId ->
+  m Acknowledged
+deleteMlCalendar = performBHRequest . Requests9.deleteMlCalendar
+
+-- | 'setMlScheduledEvents' adds (or replaces) scheduled events on a
+-- calendar via @POST /_ml/calendars/{calendar_id}/events@.
+setMlScheduledEvents ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlCalendarId ->
+  MlScheduledEvents ->
+  m MlScheduledEventsResponse
+setMlScheduledEvents id' body =
+  performBHRequest $ Requests9.setMlScheduledEvents id' body
+
+-- | 'getMlScheduledEvents' lists the scheduled events on a calendar via
+-- @GET /_ml/calendars/{calendar_id}/events@.
+getMlScheduledEvents ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  MlCalendarId ->
+  m MlScheduledEventsResponse
+getMlScheduledEvents = performBHRequest . Requests9.getMlScheduledEvents

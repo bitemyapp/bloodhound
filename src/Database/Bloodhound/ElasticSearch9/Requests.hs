@@ -105,6 +105,84 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getFeaturesWith,
     resetFeatures,
     resetFeaturesWith,
+    putMlDataFrameAnalytics,
+    putMlDataFrameAnalyticsWith,
+    getMlDataFrameAnalytics,
+    getMlDataFrameAnalyticsWith,
+    updateMlDataFrameAnalytics,
+    updateMlDataFrameAnalyticsWith,
+    deleteMlDataFrameAnalytics,
+    deleteMlDataFrameAnalyticsWith,
+    startMlDataFrameAnalytics,
+    startMlDataFrameAnalyticsWith,
+    stopMlDataFrameAnalytics,
+    stopMlDataFrameAnalyticsWith,
+    getMlDataFrameAnalyticsStats,
+    getMlDataFrameAnalyticsStatsWith,
+    previewMlDataFrameAnalytics,
+    putMlTrainedModel,
+    putMlTrainedModelWith,
+    getMlTrainedModels,
+    getMlTrainedModelsWith,
+    getMlTrainedModelDefinition,
+    getMlTrainedModelDefinitionWith,
+    updateMlTrainedModel,
+    updateMlTrainedModelWith,
+    deleteMlTrainedModel,
+    deleteMlTrainedModelWith,
+    deployMlTrainedModel,
+    deployMlTrainedModelWith,
+    undeployMlTrainedModel,
+    undeployMlTrainedModelWith,
+    startMlTrainedModelDeployment,
+    startMlTrainedModelDeploymentWith,
+    stopMlTrainedModelDeployment,
+    stopMlTrainedModelDeploymentWith,
+    getMlTrainedModelStats,
+    getMlTrainedModelStatsWith,
+    inferMlTrainedModel,
+    putMlAnomalyJob,
+    getMlAnomalyJobs,
+    getMlAnomalyJobsWith,
+    updateMlAnomalyJob,
+    deleteMlAnomalyJob,
+    deleteMlAnomalyJobWith,
+    openMlAnomalyJob,
+    closeMlAnomalyJob,
+    forecastMlAnomalyJob,
+    flushMlAnomalyJob,
+    validateMlAnomalyJob,
+    getMlAnomalyJobStats,
+    getMlAnomalyJobStatsWith,
+    getMlAnomalyJobResults,
+    getMlAnomalyJobResultsWith,
+    getMlModelSnapshots,
+    getMlModelSnapshotsWith,
+    getMlModelSnapshot,
+    getMlModelSnapshotWith,
+    updateMlModelSnapshot,
+    deleteMlModelSnapshot,
+    deleteMlModelSnapshotWith,
+    revertMlModelSnapshot,
+    revertMlModelSnapshotWith,
+    putMlDatafeed,
+    getMlDatafeeds,
+    getMlDatafeedsWith,
+    updateMlDatafeed,
+    deleteMlDatafeed,
+    startMlDatafeed,
+    stopMlDatafeed,
+    previewMlDatafeed,
+    putMlFilter,
+    getMlFilters,
+    getMlFiltersWith,
+    deleteMlFilter,
+    putMlCalendar,
+    getMlCalendars,
+    getMlCalendarsWith,
+    deleteMlCalendar,
+    setMlScheduledEvents,
+    getMlScheduledEvents,
   )
 where
 
@@ -1676,3 +1754,1148 @@ createIndexFromWith ::
   Maybe CreateIndexFromBody ->
   BHRequest StatusDependant CreateIndexFromResponse
 createIndexFromWith = Requests8.createIndexFromWith
+
+-- =========================================================================
+-- ML data frame analytics (X-Pack)
+-- =========================================================================
+
+-- | 'putMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @PUT /_ml/data_frame/analytics/{id}@ (ml-put-data-frame-analytics),
+-- creating a data frame analytics job. Equivalent to
+-- @'putMlDataFrameAnalyticsWith' id body 'defaultMlDataFrameAnalyticsOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics>.
+putMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsPutBody ->
+  BHRequest StatusDependant Acknowledged
+putMlDataFrameAnalytics id' body =
+  putMlDataFrameAnalyticsWith id' body defaultMlDataFrameAnalyticsOptions
+
+-- | 'putMlDataFrameAnalyticsWith' is the fully-parameterised variant of
+-- 'putMlDataFrameAnalytics', forwarding the query parameters via
+-- 'MlDataFrameAnalyticsOptions' (e.g. @allow_lazy_start@).
+putMlDataFrameAnalyticsWith ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsPutBody ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant Acknowledged
+putMlDataFrameAnalyticsWith id' body opts =
+  put @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts) (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "data_frame", "analytics", unMlDataFrameAnalyticsId id']
+
+-- | 'getMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @GET /_ml/data_frame/analytics[/{id}]@ (ml-get-data-frame-analytics).
+-- Pass 'Nothing' for the id to list every job, or @'Just' id@ for a
+-- single job (the id may also be a comma-separated list or wildcard
+-- @"*"@). Equivalent to
+-- @'getMlDataFrameAnalyticsWith' mid 'defaultMlDataFrameAnalyticsOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics>.
+getMlDataFrameAnalytics ::
+  Maybe MlDataFrameAnalyticsId ->
+  BHRequest StatusDependant MlDataFrameAnalyticsGetResponse
+getMlDataFrameAnalytics mid =
+  getMlDataFrameAnalyticsWith mid defaultMlDataFrameAnalyticsOptions
+
+-- | 'getMlDataFrameAnalyticsWith' is the fully-parameterised variant of
+-- 'getMlDataFrameAnalytics', forwarding the @from@ \/ @size@ query
+-- parameters via 'MlDataFrameAnalyticsOptions'.
+getMlDataFrameAnalyticsWith ::
+  Maybe MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant MlDataFrameAnalyticsGetResponse
+getMlDataFrameAnalyticsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "data_frame", "analytics"]
+          ++ maybe [] (\(MlDataFrameAnalyticsId x) -> [x]) mid
+
+-- | 'updateMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @POST /_ml/data_frame/analytics/{id}/_update@
+-- (ml-update-data-frame-analytics). Equivalent to
+-- @'updateMlDataFrameAnalyticsWith' id body 'defaultMlDataFrameAnalyticsOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics>.
+updateMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsUpdateBody ->
+  BHRequest StatusDependant Acknowledged
+updateMlDataFrameAnalytics id' body =
+  updateMlDataFrameAnalyticsWith id' body defaultMlDataFrameAnalyticsOptions
+
+-- | 'updateMlDataFrameAnalyticsWith' is the fully-parameterised variant
+-- of 'updateMlDataFrameAnalytics'.
+updateMlDataFrameAnalyticsWith ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsUpdateBody ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant Acknowledged
+updateMlDataFrameAnalyticsWith id' body opts =
+  post @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts) (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "data_frame", "analytics", unMlDataFrameAnalyticsId id', "_update"]
+
+-- | 'deleteMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @DELETE /_ml/data_frame/analytics/{id}@ (ml-delete-data-frame-analytics).
+-- Equivalent to
+-- @'deleteMlDataFrameAnalyticsWith' id 'defaultMlDataFrameAnalyticsOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics>.
+deleteMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlDataFrameAnalytics id' =
+  deleteMlDataFrameAnalyticsWith id' defaultMlDataFrameAnalyticsOptions
+
+-- | 'deleteMlDataFrameAnalyticsWith' is the fully-parameterised variant
+-- of 'deleteMlDataFrameAnalytics', forwarding the @force@ query
+-- parameter via 'MlDataFrameAnalyticsOptions'.
+deleteMlDataFrameAnalyticsWith ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteMlDataFrameAnalyticsWith id' opts =
+  delete (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "data_frame", "analytics", unMlDataFrameAnalyticsId id']
+
+-- | 'startMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @POST /_ml/data_frame/analytics/{id}/_start@
+-- (ml-start-data-frame-analytics). Equivalent to
+-- @'startMlDataFrameAnalyticsWith' id 'defaultMlDataFrameAnalyticsOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics>.
+startMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsId ->
+  BHRequest StatusDependant Acknowledged
+startMlDataFrameAnalytics id' =
+  startMlDataFrameAnalyticsWith id' defaultMlDataFrameAnalyticsOptions
+
+-- | 'startMlDataFrameAnalyticsWith' is the fully-parameterised variant of
+-- 'startMlDataFrameAnalytics'.
+startMlDataFrameAnalyticsWith ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant Acknowledged
+startMlDataFrameAnalyticsWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "data_frame", "analytics", unMlDataFrameAnalyticsId id', "_start"]
+
+-- | 'stopMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @POST /_ml/data_frame/analytics/{id}/_stop@
+-- (ml-stop-data-frame-analytics). Equivalent to
+-- @'stopMlDataFrameAnalyticsWith' id 'defaultMlDataFrameAnalyticsOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics>.
+stopMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsId ->
+  BHRequest StatusDependant Acknowledged
+stopMlDataFrameAnalytics id' =
+  stopMlDataFrameAnalyticsWith id' defaultMlDataFrameAnalyticsOptions
+
+-- | 'stopMlDataFrameAnalyticsWith' is the fully-parameterised variant of
+-- 'stopMlDataFrameAnalytics', forwarding the @force@ \/ @timeout@ query
+-- parameters via 'MlDataFrameAnalyticsOptions'.
+stopMlDataFrameAnalyticsWith ::
+  MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant Acknowledged
+stopMlDataFrameAnalyticsWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "data_frame", "analytics", unMlDataFrameAnalyticsId id', "_stop"]
+
+-- | 'getMlDataFrameAnalyticsStats' builds the 'BHRequest' for
+-- @GET /_ml/data_frame/analytics/{id}/_stats@
+-- (ml-get-data-frame-analytics-stats). Pass 'Nothing' for the id to
+-- fetch stats for every job. Equivalent to
+-- @'getMlDataFrameAnalyticsStatsWith' mid 'defaultMlDataFrameAnalyticsOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats>.
+getMlDataFrameAnalyticsStats ::
+  Maybe MlDataFrameAnalyticsId ->
+  BHRequest StatusDependant MlDataFrameAnalyticsStatsResponse
+getMlDataFrameAnalyticsStats mid =
+  getMlDataFrameAnalyticsStatsWith mid defaultMlDataFrameAnalyticsOptions
+
+-- | 'getMlDataFrameAnalyticsStatsWith' is the fully-parameterised variant
+-- of 'getMlDataFrameAnalyticsStats', forwarding the @verbose@ query
+-- parameter via 'MlDataFrameAnalyticsOptions'.
+getMlDataFrameAnalyticsStatsWith ::
+  Maybe MlDataFrameAnalyticsId ->
+  MlDataFrameAnalyticsOptions ->
+  BHRequest StatusDependant MlDataFrameAnalyticsStatsResponse
+getMlDataFrameAnalyticsStatsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlDataFrameAnalyticsOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "data_frame", "analytics"]
+          ++ maybe [] (\(MlDataFrameAnalyticsId x) -> [x]) mid
+          ++ ["_stats"]
+
+-- | 'previewMlDataFrameAnalytics' builds the 'BHRequest' for
+-- @POST /_ml/data_frame/analytics/_preview@ (ml-preview-data-frame-analytics),
+-- which simulates a data frame analytics config against a source index
+-- and returns the would-be destination rows. The
+-- 'MlDataFrameAnalyticsPreviewRequest' carries the config (or an
+-- existing-id reference) as an opaque 'Value'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-data-frame-analytics>.
+previewMlDataFrameAnalytics ::
+  MlDataFrameAnalyticsPreviewRequest ->
+  BHRequest StatusDependant MlDataFrameAnalyticsPreviewResponse
+previewMlDataFrameAnalytics req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_ml", "data_frame", "analytics", "_preview"]
+
+-- =========================================================================
+-- ML trained models (X-Pack)
+-- =========================================================================
+
+-- | 'putMlTrainedModel' builds the 'BHRequest' for
+-- @PUT /_ml/trained_models/{model_id}@ (ml-put-trained-model), creating a
+-- trained model. Equivalent to
+-- @'putMlTrainedModelWith' id body 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model>.
+putMlTrainedModel ::
+  MlTrainedModelId ->
+  MlTrainedModelPutBody ->
+  BHRequest StatusDependant Acknowledged
+putMlTrainedModel id' body =
+  putMlTrainedModelWith id' body defaultMlTrainedModelOptions
+
+-- | 'putMlTrainedModelWith' is the fully-parameterised variant of
+-- 'putMlTrainedModel'.
+putMlTrainedModelWith ::
+  MlTrainedModelId ->
+  MlTrainedModelPutBody ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+putMlTrainedModelWith id' body opts =
+  put @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id']
+
+-- | 'getMlTrainedModels' builds the 'BHRequest' for
+-- @GET /_ml/trained_models[/{model_id}]@ (ml-get-trained-models). Pass
+-- 'Nothing' to list every model, or @'Just' id@ for one (the id may be a
+-- comma-separated list or wildcard @"*"@). Equivalent to
+-- @'getMlTrainedModelsWith' mid 'defaultMlTrainedModelOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models>.
+getMlTrainedModels ::
+  Maybe MlTrainedModelId ->
+  BHRequest StatusDependant MlTrainedModelsResponse
+getMlTrainedModels mid =
+  getMlTrainedModelsWith mid defaultMlTrainedModelOptions
+
+-- | 'getMlTrainedModelsWith' is the fully-parameterised variant of
+-- 'getMlTrainedModels', forwarding the @from@ \/ @size@ \/ @include_definition@
+-- query parameters via 'MlTrainedModelOptions'.
+getMlTrainedModelsWith ::
+  Maybe MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant MlTrainedModelsResponse
+getMlTrainedModelsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "trained_models"]
+          ++ maybe [] (\(MlTrainedModelId x) -> [x]) mid
+
+-- | 'getMlTrainedModelDefinition' builds the 'BHRequest' for
+-- @GET /_ml/trained_models/{model_id}/definition@
+-- (ml-get-trained-model-definition). Equivalent to
+-- @'getMlTrainedModelDefinitionWith' id 'defaultMlTrainedModelOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition>.
+getMlTrainedModelDefinition ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant MlTrainedModelDefinition
+getMlTrainedModelDefinition id' =
+  getMlTrainedModelDefinitionWith id' defaultMlTrainedModelOptions
+
+-- | 'getMlTrainedModelDefinitionWith' is the fully-parameterised variant
+-- of 'getMlTrainedModelDefinition', forwarding the @decompress_definition@
+-- query parameter via 'MlTrainedModelOptions'.
+getMlTrainedModelDefinitionWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant MlTrainedModelDefinition
+getMlTrainedModelDefinitionWith id' opts =
+  get @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "definition"]
+
+-- | 'updateMlTrainedModel' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/_update@
+-- (ml-update-trained-model). Equivalent to
+-- @'updateMlTrainedModelWith' id body 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model>.
+updateMlTrainedModel ::
+  MlTrainedModelId ->
+  MlTrainedModelUpdateBody ->
+  BHRequest StatusDependant Acknowledged
+updateMlTrainedModel id' body =
+  updateMlTrainedModelWith id' body defaultMlTrainedModelOptions
+
+-- | 'updateMlTrainedModelWith' is the fully-parameterised variant of
+-- 'updateMlTrainedModel'.
+updateMlTrainedModelWith ::
+  MlTrainedModelId ->
+  MlTrainedModelUpdateBody ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+updateMlTrainedModelWith id' body opts =
+  post @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "_update"]
+
+-- | 'deleteMlTrainedModel' builds the 'BHRequest' for
+-- @DELETE /_ml/trained_models/{model_id}@ (ml-delete-trained-model).
+-- Equivalent to @'deleteMlTrainedModelWith' id 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model>.
+deleteMlTrainedModel ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlTrainedModel id' =
+  deleteMlTrainedModelWith id' defaultMlTrainedModelOptions
+
+-- | 'deleteMlTrainedModelWith' is the fully-parameterised variant of
+-- 'deleteMlTrainedModel'.
+deleteMlTrainedModelWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteMlTrainedModelWith id' opts =
+  delete (endpoint `withQueries` mlTrainedModelOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id']
+
+-- | 'deployMlTrainedModel' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/deployment/_deploy@
+-- (ml-deploy-trained-model). Equivalent to
+-- @'deployMlTrainedModelWith' id 'defaultMlTrainedModelOptions'@. Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model>.
+deployMlTrainedModel ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant Acknowledged
+deployMlTrainedModel id' =
+  deployMlTrainedModelWith id' defaultMlTrainedModelOptions
+
+-- | 'deployMlTrainedModelWith' is the fully-parameterised variant of
+-- 'deployMlTrainedModel', forwarding the @wait_for_completion@ \/
+-- @priority@ \/ @threads@ query parameters via 'MlTrainedModelOptions'.
+deployMlTrainedModelWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+deployMlTrainedModelWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "deployment", "_deploy"]
+
+-- | 'undeployMlTrainedModel' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/deployment/_undeploy@
+-- (ml-undeploy-trained-model). Equivalent to
+-- @'undeployMlTrainedModelWith' id 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model>.
+undeployMlTrainedModel ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant Acknowledged
+undeployMlTrainedModel id' =
+  undeployMlTrainedModelWith id' defaultMlTrainedModelOptions
+
+-- | 'undeployMlTrainedModelWith' is the fully-parameterised variant of
+-- 'undeployMlTrainedModel', forwarding the @force@ query parameter via
+-- 'MlTrainedModelOptions'.
+undeployMlTrainedModelWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+undeployMlTrainedModelWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "deployment", "_undeploy"]
+
+-- | 'startMlTrainedModelDeployment' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/deployment/_start@
+-- (ml-start-trained-model-deployment), the 8.12+ alias of
+-- 'deployMlTrainedModel'. Equivalent to
+-- @'startMlTrainedModelDeploymentWith' id 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment>.
+startMlTrainedModelDeployment ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant Acknowledged
+startMlTrainedModelDeployment id' =
+  startMlTrainedModelDeploymentWith id' defaultMlTrainedModelOptions
+
+-- | 'startMlTrainedModelDeploymentWith' is the fully-parameterised variant
+-- of 'startMlTrainedModelDeployment'.
+startMlTrainedModelDeploymentWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+startMlTrainedModelDeploymentWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "deployment", "_start"]
+
+-- | 'stopMlTrainedModelDeployment' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/deployment/_stop@
+-- (ml-stop-trained-model-deployment), the 8.12+ alias of
+-- 'undeployMlTrainedModel'. Equivalent to
+-- @'stopMlTrainedModelDeploymentWith' id 'defaultMlTrainedModelOptions'@.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment>.
+stopMlTrainedModelDeployment ::
+  MlTrainedModelId ->
+  BHRequest StatusDependant Acknowledged
+stopMlTrainedModelDeployment id' =
+  stopMlTrainedModelDeploymentWith id' defaultMlTrainedModelOptions
+
+-- | 'stopMlTrainedModelDeploymentWith' is the fully-parameterised variant
+-- of 'stopMlTrainedModelDeployment'.
+stopMlTrainedModelDeploymentWith ::
+  MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant Acknowledged
+stopMlTrainedModelDeploymentWith id' opts =
+  post @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts) emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "deployment", "_stop"]
+
+-- | 'getMlTrainedModelStats' builds the 'BHRequest' for
+-- @GET /_ml/trained_models/{model_id}/_stats@
+-- (ml-get-trained-models-stats). Pass 'Nothing' for the id to fetch stats
+-- for every model. Equivalent to
+-- @'getMlTrainedModelStatsWith' mid 'defaultMlTrainedModelOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats>.
+getMlTrainedModelStats ::
+  Maybe MlTrainedModelId ->
+  BHRequest StatusDependant MlTrainedModelStatsResponse
+getMlTrainedModelStats mid =
+  getMlTrainedModelStatsWith mid defaultMlTrainedModelOptions
+
+-- | 'getMlTrainedModelStatsWith' is the fully-parameterised variant of
+-- 'getMlTrainedModelStats'.
+getMlTrainedModelStatsWith ::
+  Maybe MlTrainedModelId ->
+  MlTrainedModelOptions ->
+  BHRequest StatusDependant MlTrainedModelStatsResponse
+getMlTrainedModelStatsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlTrainedModelOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "trained_models"]
+          ++ maybe [] (\(MlTrainedModelId x) -> [x]) mid
+          ++ ["_stats"]
+
+-- | 'inferMlTrainedModel' builds the 'BHRequest' for
+-- @POST /_ml/trained_models/{model_id}/_infer@
+-- (ml-infer-trained-model), running inference against a deployed model.
+-- The 'MlTrainedModelInferRequest' carries the @docs@ payload as an
+-- opaque 'Value'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-infer-trained-model>.
+inferMlTrainedModel ::
+  MlTrainedModelId ->
+  MlTrainedModelInferRequest ->
+  BHRequest StatusDependant MlTrainedModelInferResponse
+inferMlTrainedModel id' req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "trained_models", unMlTrainedModelId id', "_infer"]
+
+-- =========================================================================
+-- ML anomaly jobs (X-Pack)
+-- =========================================================================
+
+-- | 'putMlAnomalyJob' builds the 'BHRequest' for
+-- @PUT /_ml/anomaly_detectors/{job_id}@ (ml-put-job), creating an anomaly
+-- detection job. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-job>.
+putMlAnomalyJob ::
+  MlJobId ->
+  MlAnomalyJob ->
+  BHRequest StatusDependant Acknowledged
+putMlAnomalyJob id' body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id']
+
+-- | 'getMlAnomalyJobs' builds the 'BHRequest' for
+-- @GET /_ml/anomaly_detectors[/{job_id}]@ (ml-get-job). Pass 'Nothing'
+-- to list every job. Equivalent to
+-- @'getMlAnomalyJobsWith' mid 'defaultMlAnomalyJobOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job>.
+getMlAnomalyJobs ::
+  Maybe MlJobId ->
+  BHRequest StatusDependant MlAnomalyJobsResponse
+getMlAnomalyJobs mid = getMlAnomalyJobsWith mid defaultMlAnomalyJobOptions
+
+-- | 'getMlAnomalyJobsWith' is the fully-parameterised variant of
+-- 'getMlAnomalyJobs'.
+getMlAnomalyJobsWith ::
+  Maybe MlJobId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlAnomalyJobsResponse
+getMlAnomalyJobsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "anomaly_detectors"]
+          ++ maybe [] (\(MlJobId x) -> [x]) mid
+
+-- | 'updateMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_update@ (ml-update-job).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-job>.
+updateMlAnomalyJob ::
+  MlJobId ->
+  MlAnomalyJobUpdate ->
+  BHRequest StatusDependant Acknowledged
+updateMlAnomalyJob id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_update"]
+
+-- | 'deleteMlAnomalyJob' builds the 'BHRequest' for
+-- @DELETE /_ml/anomaly_detectors/{job_id}@ (ml-delete-job). Equivalent to
+-- @'deleteMlAnomalyJobWith' id 'defaultMlAnomalyJobOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-job>.
+deleteMlAnomalyJob ::
+  MlJobId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlAnomalyJob id' =
+  deleteMlAnomalyJobWith id' defaultMlAnomalyJobOptions
+
+-- | 'deleteMlAnomalyJobWith' is the fully-parameterised variant of
+-- 'deleteMlAnomalyJob', forwarding the @force@ query parameter.
+deleteMlAnomalyJobWith ::
+  MlJobId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteMlAnomalyJobWith id' opts =
+  delete (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id']
+
+-- | 'openMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_open@ (ml-open-job). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-open-job>.
+openMlAnomalyJob ::
+  MlJobId ->
+  BHRequest StatusDependant Acknowledged
+openMlAnomalyJob id' =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_open"]
+
+-- | 'closeMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_close@ (ml-close-job). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-close-job>.
+closeMlAnomalyJob ::
+  MlJobId ->
+  BHRequest StatusDependant Acknowledged
+closeMlAnomalyJob id' =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_close"]
+
+-- | 'forecastMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_forecast@ (ml-forecast-job),
+-- producing a forecast for a started job. Pass
+-- 'defaultMlForecastOptions' for an empty body.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-forecast>.
+forecastMlAnomalyJob ::
+  MlJobId ->
+  MlForecastOptions ->
+  BHRequest StatusDependant MlForecastResponse
+forecastMlAnomalyJob id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_forecast"]
+
+-- | 'flushMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_flush@ (ml-flush-job),
+-- forcing the job to flush its interim results. Pass
+-- 'defaultMlFlushOptions' for an empty body.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-flush-job>.
+flushMlAnomalyJob ::
+  MlJobId ->
+  MlFlushOptions ->
+  BHRequest StatusDependant MlFlushResponse
+flushMlAnomalyJob id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_flush"]
+
+-- | 'validateMlAnomalyJob' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/_validate@ (ml-validate-job), validating
+-- an anomaly job configuration without creating it. The job body is the
+-- first argument.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-validate-job>.
+validateMlAnomalyJob ::
+  MlAnomalyJob ->
+  BHRequest StatusDependant MlValidateResponse
+validateMlAnomalyJob body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ml", "anomaly_detectors", "_validate"]
+
+-- | 'getMlAnomalyJobStats' builds the 'BHRequest' for
+-- @GET /_ml/anomaly_detectors[/{job_id}]/_stats@ (ml-get-job-stats). Pass
+-- 'Nothing' to fetch stats for every job. Equivalent to
+-- @'getMlAnomalyJobStatsWith' mid 'defaultMlAnomalyJobOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job-stats>.
+getMlAnomalyJobStats ::
+  Maybe MlJobId ->
+  BHRequest StatusDependant MlAnomalyJobStatsResponse
+getMlAnomalyJobStats mid =
+  getMlAnomalyJobStatsWith mid defaultMlAnomalyJobOptions
+
+-- | 'getMlAnomalyJobStatsWith' is the fully-parameterised variant of
+-- 'getMlAnomalyJobStats'.
+getMlAnomalyJobStatsWith ::
+  Maybe MlJobId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlAnomalyJobStatsResponse
+getMlAnomalyJobStatsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "anomaly_detectors"]
+          ++ maybe [] (\(MlJobId x) -> [x]) mid
+          ++ ["_stats"]
+
+-- | 'getMlAnomalyJobResults' builds the 'BHRequest' for the read-only
+-- results endpoints
+-- @GET /_ml/anomaly_detectors/{job_id}/_results/{buckets,records,categories,influencers,overall_buckets}@
+-- (ml-get-buckets, ml-get-records, …). 'MlAnomalyResultType' selects the
+-- results kind. Equivalent to
+-- @'getMlAnomalyJobResultsWith' id kind 'defaultMlAnomalyJobOptions'@.
+getMlAnomalyJobResults ::
+  MlJobId ->
+  MlAnomalyResultType ->
+  BHRequest StatusDependant MlAnomalyJobResults
+getMlAnomalyJobResults id' kind =
+  getMlAnomalyJobResultsWith id' kind defaultMlAnomalyJobOptions
+
+-- | 'getMlAnomalyJobResultsWith' is the fully-parameterised variant of
+-- 'getMlAnomalyJobResults'.
+getMlAnomalyJobResultsWith ::
+  MlJobId ->
+  MlAnomalyResultType ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlAnomalyJobResults
+getMlAnomalyJobResultsWith id' kind opts =
+  get @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_ml",
+          "anomaly_detectors",
+          unMlJobId id',
+          "_results",
+          mlAnomalyResultTypeSegment kind
+        ]
+
+-- | 'getMlModelSnapshots' builds the 'BHRequest' for
+-- @GET /_ml/anomaly_detectors/{job_id}/_model_snapshots@
+-- (ml-get-model-snapshots). Equivalent to
+-- @'getMlModelSnapshotsWith' id 'defaultMlAnomalyJobOptions'@.
+getMlModelSnapshots ::
+  MlJobId ->
+  BHRequest StatusDependant MlModelSnapshotsResponse
+getMlModelSnapshots id' =
+  getMlModelSnapshotsWith id' defaultMlAnomalyJobOptions
+
+-- | 'getMlModelSnapshotsWith' is the fully-parameterised variant of
+-- 'getMlModelSnapshots'.
+getMlModelSnapshotsWith ::
+  MlJobId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlModelSnapshotsResponse
+getMlModelSnapshotsWith id' opts =
+  get @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "anomaly_detectors", unMlJobId id', "_model_snapshots"]
+
+-- | 'getMlModelSnapshot' builds the 'BHRequest' for
+-- @GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@
+-- (ml-get-model-snapshot-info). Equivalent to
+-- @'getMlModelSnapshotWith' id snap 'defaultMlAnomalyJobOptions'@.
+getMlModelSnapshot ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  BHRequest StatusDependant MlModelSnapshotsResponse
+getMlModelSnapshot id' snap =
+  getMlModelSnapshotWith id' snap defaultMlAnomalyJobOptions
+
+-- | 'getMlModelSnapshotWith' is the fully-parameterised variant of
+-- 'getMlModelSnapshot'.
+getMlModelSnapshotWith ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlModelSnapshotsResponse
+getMlModelSnapshotWith id' snap opts =
+  get @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_ml",
+          "anomaly_detectors",
+          unMlJobId id',
+          "_model_snapshots",
+          unMlModelSnapshotId snap
+        ]
+
+-- | 'updateMlModelSnapshot' builds the 'BHRequest' for
+-- @PUT /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@
+-- (ml-update-model-snapshot), updating snapshot metadata. Returns
+-- 'Acknowledged' on success.
+updateMlModelSnapshot ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  BHRequest StatusDependant Acknowledged
+updateMlModelSnapshot id' snap body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_ml",
+          "anomaly_detectors",
+          unMlJobId id',
+          "_model_snapshots",
+          unMlModelSnapshotId snap
+        ]
+
+-- | 'deleteMlModelSnapshot' builds the 'BHRequest' for
+-- @DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}@
+-- (ml-delete-model-snapshot). Equivalent to
+-- @'deleteMlModelSnapshotWith' id snap 'defaultMlAnomalyJobOptions'@.
+deleteMlModelSnapshot ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlModelSnapshot id' snap =
+  deleteMlModelSnapshotWith id' snap defaultMlAnomalyJobOptions
+
+-- | 'deleteMlModelSnapshotWith' is the fully-parameterised variant of
+-- 'deleteMlModelSnapshot'.
+deleteMlModelSnapshotWith ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant Acknowledged
+deleteMlModelSnapshotWith id' snap opts =
+  delete (endpoint `withQueries` mlAnomalyJobOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_ml",
+          "anomaly_detectors",
+          unMlJobId id',
+          "_model_snapshots",
+          unMlModelSnapshotId snap
+        ]
+
+-- | 'revertMlModelSnapshot' builds the 'BHRequest' for
+-- @POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert@
+-- (ml-revert-model-snapshot). The body carries the revert options (e.g.
+-- @delete_intervening_results@) as an opaque 'Value'; pass @object []@
+-- for an empty body. Equivalent to
+-- @'revertMlModelSnapshotWith' id snap (object []) 'defaultMlAnomalyJobOptions'@.
+revertMlModelSnapshot ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  BHRequest StatusDependant MlRevertSnapshotResponse
+revertMlModelSnapshot id' snap body =
+  revertMlModelSnapshotWith id' snap body defaultMlAnomalyJobOptions
+
+-- | 'revertMlModelSnapshotWith' is the fully-parameterised variant of
+-- 'revertMlModelSnapshot'.
+revertMlModelSnapshotWith ::
+  MlJobId ->
+  MlModelSnapshotId ->
+  Value ->
+  MlAnomalyJobOptions ->
+  BHRequest StatusDependant MlRevertSnapshotResponse
+revertMlModelSnapshotWith id' snap body opts =
+  post @StatusDependant (endpoint `withQueries` mlAnomalyJobOptionsParams opts) (encode body)
+  where
+    endpoint =
+      mkEndpoint
+        [ "_ml",
+          "anomaly_detectors",
+          unMlJobId id',
+          "_model_snapshots",
+          unMlModelSnapshotId snap,
+          "_revert"
+        ]
+
+-- =========================================================================
+-- ML datafeeds (X-Pack)
+-- =========================================================================
+
+-- | 'putMlDatafeed' builds the 'BHRequest' for
+-- @PUT /_ml/datafeeds/{feed_id}@ (ml-put-datafeed), creating a datafeed.
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-datafeed>.
+putMlDatafeed ::
+  MlDatafeedId ->
+  MlDatafeed ->
+  BHRequest StatusDependant Acknowledged
+putMlDatafeed id' body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id']
+
+-- | 'getMlDatafeeds' builds the 'BHRequest' for
+-- @GET /_ml/datafeeds[/{feed_id}]@ (ml-get-datafeed). Pass 'Nothing' to
+-- list every datafeed. Equivalent to
+-- @'getMlDatafeedsWith' mid 'defaultMlDatafeedOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-datafeed>.
+getMlDatafeeds ::
+  Maybe MlDatafeedId ->
+  BHRequest StatusDependant MlDatafeedsResponse
+getMlDatafeeds mid = getMlDatafeedsWith mid defaultMlDatafeedOptions
+
+-- | 'getMlDatafeedsWith' is the fully-parameterised variant of
+-- 'getMlDatafeeds'.
+getMlDatafeedsWith ::
+  Maybe MlDatafeedId ->
+  MlDatafeedOptions ->
+  BHRequest StatusDependant MlDatafeedsResponse
+getMlDatafeedsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlDatafeedOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "datafeeds"]
+          ++ maybe [] (\(MlDatafeedId x) -> [x]) mid
+
+-- | 'updateMlDatafeed' builds the 'BHRequest' for
+-- @POST /_ml/datafeeds/{feed_id}/_update@ (ml-update-datafeed).
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-datafeed>.
+updateMlDatafeed ::
+  MlDatafeedId ->
+  MlDatafeedUpdate ->
+  BHRequest StatusDependant Acknowledged
+updateMlDatafeed id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id', "_update"]
+
+-- | 'deleteMlDatafeed' builds the 'BHRequest' for
+-- @DELETE /_ml/datafeeds/{feed_id}@ (ml-delete-datafeed). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-datafeed>.
+deleteMlDatafeed ::
+  MlDatafeedId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlDatafeed id' =
+  delete endpoint
+  where
+    endpoint = mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id']
+
+-- | 'startMlDatafeed' builds the 'BHRequest' for
+-- @POST /_ml/datafeeds/{feed_id}/_start@ (ml-start-datafeed). The body
+-- may carry an optional @start@ \/ @end@ time; pass @object []@ for an
+-- empty body. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-datafeed>.
+startMlDatafeed ::
+  MlDatafeedId ->
+  Value ->
+  BHRequest StatusDependant Acknowledged
+startMlDatafeed id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id', "_start"]
+
+-- | 'stopMlDatafeed' builds the 'BHRequest' for
+-- @POST /_ml/datafeeds/{feed_id}/_stop@ (ml-stop-datafeed). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-datafeed>.
+stopMlDatafeed ::
+  MlDatafeedId ->
+  BHRequest StatusDependant Acknowledged
+stopMlDatafeed id' =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id', "_stop"]
+
+-- | 'previewMlDatafeed' builds the 'BHRequest' for
+-- @GET /_ml/datafeeds/{feed_id}/_preview@ (ml-preview-datafeed),
+-- returning the documents the datafeed would currently send to its job.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-datafeed>.
+previewMlDatafeed ::
+  MlDatafeedId ->
+  BHRequest StatusDependant MlDatafeedPreviewResponse
+previewMlDatafeed id' =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_ml", "datafeeds", unMlDatafeedId id', "_preview"]
+
+-- =========================================================================
+-- ML filters (X-Pack)
+-- =========================================================================
+
+-- | 'putMlFilter' builds the 'BHRequest' for
+-- @PUT /_ml/filters/{filter_id}@ (ml-put-filter), creating or updating a
+-- filter. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-filter>.
+putMlFilter ::
+  MlFilterId ->
+  MlFilter ->
+  BHRequest StatusDependant Acknowledged
+putMlFilter id' body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ml", "filters", unMlFilterId id']
+
+-- | 'getMlFilters' builds the 'BHRequest' for
+-- @GET /_ml/filters[/{filter_id}]@ (ml-get-filter). Pass 'Nothing' to
+-- list every filter. Equivalent to
+-- @'getMlFiltersWith' mid 'defaultMlDatafeedOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-filter>.
+getMlFilters ::
+  Maybe MlFilterId ->
+  BHRequest StatusDependant MlFiltersResponse
+getMlFilters mid = getMlFiltersWith mid defaultMlDatafeedOptions
+
+-- | 'getMlFiltersWith' is the fully-parameterised variant of
+-- 'getMlFilters'.
+getMlFiltersWith ::
+  Maybe MlFilterId ->
+  MlDatafeedOptions ->
+  BHRequest StatusDependant MlFiltersResponse
+getMlFiltersWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlDatafeedOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "filters"]
+          ++ maybe [] (\(MlFilterId x) -> [x]) mid
+
+-- | 'deleteMlFilter' builds the 'BHRequest' for
+-- @DELETE /_ml/filters/{filter_id}@ (ml-delete-filter). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-filter>.
+deleteMlFilter ::
+  MlFilterId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlFilter id' =
+  delete endpoint
+  where
+    endpoint = mkEndpoint ["_ml", "filters", unMlFilterId id']
+
+-- =========================================================================
+-- ML calendars and scheduled events (X-Pack)
+-- =========================================================================
+
+-- | 'putMlCalendar' builds the 'BHRequest' for
+-- @PUT /_ml/calendars/{calendar_id}@ (ml-put-calendar), creating or
+-- updating a calendar. Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-calendar>.
+putMlCalendar ::
+  MlCalendarId ->
+  MlCalendar ->
+  BHRequest StatusDependant Acknowledged
+putMlCalendar id' body =
+  put @StatusDependant endpoint (encode body)
+  where
+    endpoint = mkEndpoint ["_ml", "calendars", unMlCalendarId id']
+
+-- | 'getMlCalendars' builds the 'BHRequest' for
+-- @GET /_ml/calendars[/{calendar_id}]@ (ml-get-calendars). Pass
+-- 'Nothing' to list every calendar. Equivalent to
+-- @'getMlCalendarsWith' mid 'defaultMlDatafeedOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendars>.
+getMlCalendars ::
+  Maybe MlCalendarId ->
+  BHRequest StatusDependant MlCalendarsResponse
+getMlCalendars mid = getMlCalendarsWith mid defaultMlDatafeedOptions
+
+-- | 'getMlCalendarsWith' is the fully-parameterised variant of
+-- 'getMlCalendars'.
+getMlCalendarsWith ::
+  Maybe MlCalendarId ->
+  MlDatafeedOptions ->
+  BHRequest StatusDependant MlCalendarsResponse
+getMlCalendarsWith mid opts =
+  get @StatusDependant (endpoint `withQueries` mlDatafeedOptionsParams opts)
+  where
+    endpoint =
+      mkEndpoint $
+        ["_ml", "calendars"]
+          ++ maybe [] (\(MlCalendarId x) -> [x]) mid
+
+-- | 'deleteMlCalendar' builds the 'BHRequest' for
+-- @DELETE /_ml/calendars/{calendar_id}@ (ml-delete-calendar). Returns
+-- 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-calendar>.
+deleteMlCalendar ::
+  MlCalendarId ->
+  BHRequest StatusDependant Acknowledged
+deleteMlCalendar id' =
+  delete endpoint
+  where
+    endpoint = mkEndpoint ["_ml", "calendars", unMlCalendarId id']
+
+-- | 'setMlScheduledEvents' builds the 'BHRequest' for
+-- @POST /_ml/calendars/{calendar_id}/events@ (ml-post-calendar-events),
+-- adding (or replacing) scheduled events on a calendar. The response
+-- echoes the stored events.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-post-calendar-event>.
+setMlScheduledEvents ::
+  MlCalendarId ->
+  MlScheduledEvents ->
+  BHRequest StatusDependant MlScheduledEventsResponse
+setMlScheduledEvents id' body =
+  post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ml", "calendars", unMlCalendarId id', "events"]
+
+-- | 'getMlScheduledEvents' builds the 'BHRequest' for
+-- @GET /_ml/calendars/{calendar_id}/events@
+-- (ml-get-calendar-events), listing the scheduled events on a calendar.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendar-events>.
+getMlScheduledEvents ::
+  MlCalendarId ->
+  BHRequest StatusDependant MlScheduledEventsResponse
+getMlScheduledEvents id' =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint ["_ml", "calendars", unMlCalendarId id', "events"]
