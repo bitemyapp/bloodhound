@@ -134,11 +134,14 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Features
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.ResolveCluster
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR
@@ -272,7 +275,9 @@ test-suite bloodhound-tests
       Test.ExplainSpec
       Test.ExplainOptionsSpec
       Test.FieldCapsSpec
+      Test.FeaturesSpec
       Test.HighlightsSpec
+      Test.HealthReportSpec
       Test.HybridQuerySpec
       Test.ILMSpec
       Test.IndexDocumentParamsSpec
@@ -320,6 +325,7 @@ test-suite bloodhound-tests
       Test.RankEvalSpec
       Test.RenderTemplateSpec
       Test.RerouteSpec
+      Test.ResolveClusterSpec
       Test.SearchApplicationsSpec
       Test.SimulateIngestSpec
       Test.ReindexSpec

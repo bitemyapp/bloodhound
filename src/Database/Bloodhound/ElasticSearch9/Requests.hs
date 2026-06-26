@@ -80,12 +80,21 @@ module Database.Bloodhound.ElasticSearch9.Requests
     simulateIngestWith,
     simulateIngestIndex,
     simulateIngestIndexWith,
+    resolveCluster,
+    resolveClusterWith,
+    getHealthReport,
+    getHealthReportWith,
+    getFeatures,
+    getFeaturesWith,
+    resetFeatures,
+    resetFeaturesWith,
   )
 where
 
 import Data.Aeson
 import qualified Data.ByteString.Lazy as L
 import Data.Text (Text)
+import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
@@ -1182,3 +1191,132 @@ simulateIngestIndexWith indexName body opts =
     endpoint =
       mkEndpoint ["_ingest", unIndexName indexName, "_simulate"]
         `withQueries` simulateIngestOptionsParams opts
+
+-- ----------------------------------------------------------------------
+-- Resolve cluster / Health report / Features (bloodhound-d5kl)
+-- ----------------------------------------------------------------------
+
+-- | 'resolveCluster' builds the 'BHRequest' for the
+-- @GET /_resolve/cluster[\/{name}]@ endpoint (indices-resolve-cluster),
+-- new in Elasticsearch 9. It resolves the cluster-alias component of
+-- index expressions — including @\<cluster\>:\<name\>@ remote-cluster
+-- references — into the connected remote clusters the caller can search.
+--
+-- * @'Nothing'@  → @GET /_resolve/cluster@, which returns information
+--   about every configured remote cluster without doing index matching.
+-- * @'Just' pats@ → @GET /_resolve/cluster\/{name}@, which additionally
+--   reports, per cluster, whether @pats@ matches any index there. The
+--   patterns are joined with @,@ into a single path segment (matching
+--   the server's comma-separated multi-target syntax).
+--
+-- Equivalent to @'resolveClusterWith' 'defaultResolveClusterOptions'@.
+-- Use the @With@ variant to pass @expand_wildcards@,
+-- @ignore_unavailable@, @allow_no_indices@ or @timeout@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster>.
+resolveCluster ::
+  Maybe [Text] ->
+  BHRequest StatusDependant ResolveClusterResponse
+resolveCluster = resolveClusterWith defaultResolveClusterOptions
+
+-- | 'resolveClusterWith' is the fully-parameterised form of
+-- 'resolveCluster'. See 'ResolveClusterOptions' for the parameter
+-- semantics; pass 'defaultResolveClusterOptions' to emit a request
+-- byte-for-byte identical to 'resolveCluster'.
+resolveClusterWith ::
+  ResolveClusterOptions ->
+  Maybe [Text] ->
+  BHRequest StatusDependant ResolveClusterResponse
+resolveClusterWith opts mPatterns =
+  get @StatusDependant (endpoint `withQueries` resolveClusterOptionsParams opts)
+  where
+    endpoint = case mPatterns of
+      Nothing -> mkEndpoint ["_resolve", "cluster"]
+      Just patterns -> mkEndpoint ["_resolve", "cluster", T.intercalate "," patterns]
+
+-- | 'getHealthReport' builds the 'BHRequest' for the
+-- @GET /_health_report[\/{feature}]@ endpoint (health-report), new in
+-- Elasticsearch 9. It returns a high-level health summary of the cluster
+-- broken down by indicator (@master_is_stable@, @disk@, @ilm@, ...).
+--
+-- * @'Nothing'@  → @GET /_health_report@ reports every indicator.
+-- * @'Just' feats@ → @GET /_health_report\/{feature}@ restricts the
+--   report to the named indicators. The features are joined with @,@.
+--
+-- Equivalent to @'getHealthReportWith' 'defaultHealthReportOptions'@.
+-- Use the @With@ variant to pass @verbose@, @size@ or @timeout@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report>.
+getHealthReport ::
+  Maybe [Text] ->
+  BHRequest StatusDependant HealthReport
+getHealthReport = getHealthReportWith defaultHealthReportOptions
+
+-- | 'getHealthReportWith' is the fully-parameterised form of
+-- 'getHealthReport'. See 'HealthReportOptions' for the parameter
+-- semantics; pass 'defaultHealthReportOptions' to emit a request
+-- byte-for-byte identical to 'getHealthReport'.
+getHealthReportWith ::
+  HealthReportOptions ->
+  Maybe [Text] ->
+  BHRequest StatusDependant HealthReport
+getHealthReportWith opts mFeatures =
+  get @StatusDependant (endpoint `withQueries` healthReportOptionsParams opts)
+  where
+    endpoint = case mFeatures of
+      Nothing -> mkEndpoint ["_health_report"]
+      Just features -> mkEndpoint ["_health_report", T.intercalate "," features]
+
+-- | 'getFeatures' builds the 'BHRequest' for the @GET /_features@
+-- endpoint (features-get-features). It returns the list of installed
+-- features, each as a @name@ + @description@ pair.
+--
+-- Equivalent to @'getFeaturesWith' 'defaultFeaturesOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features>.
+getFeatures ::
+  BHRequest StatusDependant FeaturesResponse
+getFeatures = getFeaturesWith defaultFeaturesOptions
+
+-- | 'getFeaturesWith' is the fully-parameterised form of 'getFeatures'.
+-- See 'FeaturesOptions' for the parameter semantics; pass
+-- 'defaultFeaturesOptions' to emit a request byte-for-byte identical to
+-- 'getFeatures'.
+getFeaturesWith ::
+  FeaturesOptions ->
+  BHRequest StatusDependant FeaturesResponse
+getFeaturesWith opts =
+  get @StatusDependant (endpoint `withQueries` featuresOptionsParams opts)
+  where
+    endpoint = mkEndpoint ["_features"]
+
+-- | 'resetFeatures' builds the 'BHRequest' for the
+-- @POST /_features/_reset@ endpoint (features-reset-features). It resets
+-- the state of every feature. The response carries the per-feature
+-- outcome; because the documented example differs from the schema,
+-- 'ResetFeaturesItem' tolerates both shapes.
+--
+-- This endpoint is /experimental and mutating/ — it is intended for
+-- development/testing clusters, not production. Equivalent to
+-- @'resetFeaturesWith' 'defaultFeaturesOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features>.
+resetFeatures ::
+  BHRequest StatusDependant ResetFeaturesResponse
+resetFeatures = resetFeaturesWith defaultFeaturesOptions
+
+-- | 'resetFeaturesWith' is the fully-parameterised form of 'resetFeatures'.
+-- See 'FeaturesOptions' for the parameter semantics; pass
+-- 'defaultFeaturesOptions' to emit a request byte-for-byte identical to
+-- 'resetFeatures'.
+resetFeaturesWith ::
+  FeaturesOptions ->
+  BHRequest StatusDependant ResetFeaturesResponse
+resetFeaturesWith opts =
+  post @StatusDependant (endpoint `withQueries` featuresOptionsParams opts) emptyBody
+  where
+    endpoint = mkEndpoint ["_features", "_reset"]

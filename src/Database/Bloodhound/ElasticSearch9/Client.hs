@@ -79,6 +79,14 @@ module Database.Bloodhound.ElasticSearch9.Client
     renderSearchApplicationQuery,
     getTermsEnum,
     getTermsEnumWith,
+    resolveCluster,
+    resolveClusterWith,
+    getHealthReport,
+    getHealthReportWith,
+    getFeatures,
+    getFeaturesWith,
+    resetFeatures,
+    resetFeaturesWith,
     TermValue (..),
     TermsEnumRequest (..),
     defaultTermsEnumRequest,
@@ -1385,3 +1393,84 @@ simulateIngestIndexWith ::
   m SimulateIngestResponse
 simulateIngestIndexWith indexName body opts =
   performBHRequest $ Requests9.simulateIngestIndexWith indexName body opts
+
+-- | 'resolveCluster' resolves the cluster-alias component of index
+-- expressions via @GET /_resolve/cluster[\/{name}]@ on Elasticsearch 9.
+-- See 'Requests9.resolveCluster' for the request-builder semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster>.
+resolveCluster ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [Text] ->
+  m ResolveClusterResponse
+resolveCluster = performBHRequest . Requests9.resolveCluster
+
+-- | 'resolveClusterWith' is the fully-parameterised form of
+-- 'resolveCluster'.
+resolveClusterWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  ResolveClusterOptions ->
+  Maybe [Text] ->
+  m ResolveClusterResponse
+resolveClusterWith opts mPatterns =
+  performBHRequest $ Requests9.resolveClusterWith opts mPatterns
+
+-- | 'getHealthReport' fetches the cluster health summary via
+-- @GET /_health_report[\/{feature}]@ on Elasticsearch 9. See
+-- 'Requests9.getHealthReport' for the request-builder semantics.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report>.
+getHealthReport ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  Maybe [Text] ->
+  m HealthReport
+getHealthReport = performBHRequest . Requests9.getHealthReport
+
+-- | 'getHealthReportWith' is the fully-parameterised form of
+-- 'getHealthReport'.
+getHealthReportWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  HealthReportOptions ->
+  Maybe [Text] ->
+  m HealthReport
+getHealthReportWith opts mFeatures =
+  performBHRequest $ Requests9.getHealthReportWith opts mFeatures
+
+-- | 'getFeatures' lists the installed features via @GET /_features@ on
+-- Elasticsearch 9.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features>.
+getFeatures ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m FeaturesResponse
+getFeatures = performBHRequest Requests9.getFeatures
+
+-- | 'getFeaturesWith' is the fully-parameterised form of 'getFeatures'.
+getFeaturesWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  FeaturesOptions ->
+  m FeaturesResponse
+getFeaturesWith opts =
+  performBHRequest $ Requests9.getFeaturesWith opts
+
+-- | 'resetFeatures' resets the state of every feature via
+-- @POST /_features/_reset@ on Elasticsearch 9. This endpoint is
+-- experimental and mutating — intended for development/testing clusters.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features>.
+resetFeatures ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  m ResetFeaturesResponse
+resetFeatures = performBHRequest Requests9.resetFeatures
+
+-- | 'resetFeaturesWith' is the fully-parameterised form of 'resetFeatures'.
+resetFeaturesWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  FeaturesOptions ->
+  m ResetFeaturesResponse
+resetFeaturesWith opts =
+  performBHRequest $ Requests9.resetFeaturesWith opts

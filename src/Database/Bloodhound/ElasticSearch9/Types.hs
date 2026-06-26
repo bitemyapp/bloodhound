@@ -498,6 +498,84 @@ module Database.Bloodhound.ElasticSearch9.Types
     simulateIngestResponseDocDocLens,
     SimulateIngestResponse (..),
     simulateIngestResponseDocsLens,
+
+    -- * Resolve cluster (ES 9)
+    ResolveClusterResponse (..),
+    ResolveClusterInfo (..),
+    ResolveClusterVersion (..),
+    ResolveClusterOptions (..),
+    defaultResolveClusterOptions,
+    resolveClusterOptionsParams,
+    resolveClusterResponseEntriesLens,
+    rciConnectedLens,
+    rciSkipUnavailableLens,
+    rciMatchingIndicesLens,
+    rciErrorLens,
+    rciVersionLens,
+    rcvBuildFlavorLens,
+    rcvMinimumIndexCompatibilityVersionLens,
+    rcvMinimumWireCompatibilityVersionLens,
+    rcvNumberLens,
+    rcoExpandWildcardsLens,
+    rcoIgnoreUnavailableLens,
+    rcoAllowNoIndicesLens,
+    rcoTimeoutLens,
+
+    -- * Health report (ES 9)
+    HealthReport (..),
+    HealthReportStatus (..),
+    healthReportStatusToText,
+    healthReportStatusFromText,
+    HealthIndicator (..),
+    HealthImpact (..),
+    HealthDiagnosis (..),
+    DiagnosisAffectedResources (..),
+    HealthReportOptions (..),
+    defaultHealthReportOptions,
+    healthReportOptionsParams,
+    hrClusterNameLens,
+    hrStatusLens,
+    hrIndicatorsLens,
+    hiStatusLens,
+    hiSymptomLens,
+    hiImpactsLens,
+    hiDiagnosisLens,
+    hiOtherLens,
+    himpDescriptionLens,
+    himpIdLens,
+    himpImpactAreasLens,
+    himpSeverityLens,
+    hdiagIdLens,
+    hdiagActionLens,
+    hdiagCauseLens,
+    hdiagHelpUrlLens,
+    hdiagAffectedResourcesLens,
+    darIndicesLens,
+    darNodesLens,
+    darSlmPoliciesLens,
+    darFeatureStatesLens,
+    darSnapshotRepositoriesLens,
+    hroVerboseLens,
+    hroSizeLens,
+    hroTimeoutLens,
+
+    -- * Features (ES 9)
+    Feature (..),
+    FeaturesResponse (..),
+    ResetFeaturesItem (..),
+    ResetFeaturesResponse (..),
+    FeaturesOptions (..),
+    defaultFeaturesOptions,
+    featuresOptionsParams,
+    featureNameLens,
+    featureDescriptionLens,
+    featuresResponseFeaturesLens,
+    rfiFeatureNameLens,
+    rfiStatusLens,
+    rfiNameLens,
+    rfiDescriptionLens,
+    resetFeaturesResponseFeaturesLens,
+    foMasterTimeoutLens,
   )
 where
 
@@ -511,7 +589,10 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Features
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.ResolveCluster
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
