@@ -62,6 +62,14 @@ module Database.Bloodhound.Common.Client
     FieldUsageStatsOptions (..),
     defaultFieldUsageStatsOptions,
     fieldUsageStatsOptionsParams,
+    getScriptContexts,
+    ScriptContextsResponse (..),
+    ScriptContextInfo (..),
+    ScriptContextMethod (..),
+    ScriptContextParam (..),
+    getScriptLanguages,
+    ScriptLanguagesResponse (..),
+    ScriptLanguageContext (..),
     deleteIndex,
     updateIndexSettings,
     updateIndexSettingsWith,
@@ -666,11 +674,11 @@ import Control.Monad.Catch
 import Data.Aeson
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
-import qualified Data.Text.Encoding as T
+import Data.Text.Encoding qualified as T
 import Data.Time.Clock
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound.Client.Cluster
-import qualified Database.Bloodhound.Common.Requests as Requests
+import Database.Bloodhound.Common.Requests qualified as Requests
 import Database.Bloodhound.Common.Types
 import Network.HTTP.Client hiding (Proxy)
 import Prelude hiding (filter, head)
@@ -1232,6 +1240,35 @@ fieldUsageStatsWith ::
   m FieldUsageStatsResponse
 fieldUsageStatsWith opts indexName =
   performBHRequest $ Requests.fieldUsageStatsWith opts indexName
+
+-- | 'getScriptContexts' lists every Painless \/ expression execution
+-- context the cluster knows about, with each context's method
+-- catalogue. Maps to @GET /_script_context@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/painless-api-reference.html>.
+--
+-- @since 0.26.0.0
+getScriptContexts ::
+  (MonadBH m) =>
+  m ScriptContextsResponse
+getScriptContexts = performBHRequest $ Requests.getScriptContexts
+
+-- | 'getScriptLanguages' lists the script languages the cluster
+-- supports and, per language, the execution contexts in which each may
+-- run. Maps to @GET /_script_language@.
+--
+-- Note: on OpenSearch 1.3 this endpoint returns HTTP 500 (a server
+-- bug); calls against a 1.3 cluster will fail.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/painless-api-reference.html>.
+--
+-- @since 0.26.0.0
+getScriptLanguages ::
+  (MonadBH m) =>
+  m ScriptLanguagesResponse
+getScriptLanguages = performBHRequest $ Requests.getScriptLanguages
 
 -- | 'deleteIndex' will delete an index given a 'Server' and an 'IndexName'.
 --

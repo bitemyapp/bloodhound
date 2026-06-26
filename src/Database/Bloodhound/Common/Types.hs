@@ -148,6 +148,8 @@ import Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo as R
 import Database.Bloodhound.Internal.Versions.Common.Types.Reroute as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SLM as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SearchShards as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport

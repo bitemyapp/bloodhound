@@ -32,6 +32,8 @@ module Database.Bloodhound.Common.Requests
     diskUsageWith,
     fieldUsageStats,
     fieldUsageStatsWith,
+    getScriptContexts,
+    getScriptLanguages,
     deleteIndex,
     updateIndexSettings,
     updateIndexSettingsWith,
@@ -484,25 +486,25 @@ import Control.Applicative as A
 import Control.Monad
 import Data.Aeson
 import Data.Aeson.Key
-import qualified Data.Aeson.KeyMap as X
+import Data.Aeson.KeyMap qualified as X
 import Data.ByteString.Builder
-import qualified Data.ByteString.Lazy.Char8 as L
+import Data.ByteString.Lazy.Char8 qualified as L
 import Data.Coerce (coerce)
 import Data.Foldable (toList)
-import qualified Data.List as LS (foldl')
+import Data.List qualified as LS (foldl')
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Monoid
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Time.Clock
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Types
 import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Database.Bloodhound.Internal.Utils.Requests
 import Network.HTTP.Client (responseBody)
-import qualified Network.HTTP.Types.Method as NHTM
+import Network.HTTP.Types.Method qualified as NHTM
 import Prelude hiding (filter, head)
 
 -- | 'mkShardCount' is a straight-forward smart constructor for 'ShardCount'
@@ -1662,6 +1664,45 @@ fieldUsageStatsWith opts indexName =
     endpoint =
       [unIndexName indexName, "_field_usage_stats"]
         `withQueries` fieldUsageStatsOptionsParams opts
+
+-- $scriptMetadataOverview
+--
+-- The @/_script_context@ and @/_script_language@ endpoints expose the
+-- cluster's script-engine catalogue: the execution contexts available
+-- to Painless \/ expression scripts and, per language, the contexts in
+-- which each may run. They are cluster-level GETs that take no path
+-- arguments, no query parameters and no request body. @/_script_context@
+-- is shared verbatim by Elasticsearch (7.x\/8.x\/9.x) and OpenSearch
+-- (1.x\/2.x\/3.x); @/_script_language@ is served by Elasticsearch
+-- (7.x\/8.x\/9.x) and OpenSearch (2.x\/3.x) but returns HTTP 500 on
+-- OpenSearch 1.3 (a server bug).
+--
+-- The endpoints are undocumented on the 7.17 docs site
+-- (@painless-contexts.html@ is 404) but are present on live 7.17.25
+-- clusters. See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/painless-api-reference.html>.
+
+-- | 'getScriptContexts' lists every Painless \/ expression execution
+-- context the cluster knows about, together with the methods (and
+-- their parameter signatures) each context exposes. Maps to
+-- @GET /_script_context@.
+--
+-- @since 0.26.0.0
+getScriptContexts ::
+  BHRequest StatusDependant ScriptContextsResponse
+getScriptContexts = get ["_script_context"]
+
+-- | 'getScriptLanguages' lists the script languages the cluster
+-- supports and, per language, the execution contexts in which each may
+-- run. Maps to @GET /_script_language@.
+--
+-- Note: on OpenSearch 1.3 this endpoint returns HTTP 500 (a server
+-- bug); calls against a 1.3 cluster will fail.
+--
+-- @since 0.26.0.0
+getScriptLanguages ::
+  BHRequest StatusDependant ScriptLanguagesResponse
+getScriptLanguages = get ["_script_language"]
 
 -- | 'deleteIndex' will delete an index given a 'Server' and an 'IndexName'.
 --
