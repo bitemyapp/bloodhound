@@ -409,6 +409,30 @@ module Database.Bloodhound.ElasticSearch8.Types
     synonymsGetOptionsFromLens,
     synonymsGetOptionsSizeLens,
 
+    -- * Behavioral analytics
+    AnalyticsCollectionName (..),
+    unAnalyticsCollectionName,
+    AnalyticsEventType (..),
+    unAnalyticsEventType,
+    analyticsEventTypeSearch,
+    analyticsEventTypeSearchClick,
+    analyticsEventTypePageView,
+    AnalyticsCollection (..),
+    AnalyticsCollectionsResponse (..),
+    unAnalyticsCollectionsResponse,
+    AnalyticsCollectionPutResponse (..),
+    AnalyticsEventResponse (..),
+    AnalyticsEventOptions (..),
+    defaultAnalyticsEventOptions,
+    analyticsEventOptionsParams,
+    analyticsCollectionNameLens,
+    analyticsEventTypeLens,
+    analyticsCollectionPutResponseAcknowledgedLens,
+    analyticsCollectionPutResponseNameLens,
+    analyticsEventResponseAcceptedLens,
+    analyticsEventResponseEventLens,
+    analyticsEventOptionsDebugLens,
+
     -- * Migration reindex (POST /_migration/reindex, /_cancel, /_status, /_create_from)
     MigrateReindexMode (..),
     MigrateReindexSource (..),
@@ -451,6 +475,7 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.BehavioralAnalytics
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.MigrationReindex

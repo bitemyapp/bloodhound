@@ -81,6 +81,11 @@ module Database.Bloodhound.ElasticSearch8.Client
     getSynonymsSet,
     getSynonymsSetWith,
     deleteSynonymsSet,
+    getAnalyticsCollections,
+    putAnalyticsCollection,
+    deleteAnalyticsCollection,
+    postAnalyticsEvent,
+    postAnalyticsEventWith,
     migrateReindex,
     cancelMigrateReindex,
     getMigrateReindexStatus,
@@ -110,15 +115,15 @@ where
 
 import Control.Monad
 import Data.Aeson
-import qualified Data.ByteString.Lazy as L
+import Data.ByteString.Lazy qualified as L
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
-import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
+import Database.Bloodhound.ElasticSearch7.Requests qualified as Requests7
 import Database.Bloodhound.ElasticSearch7.Types
-import qualified Database.Bloodhound.ElasticSearch8.Requests as Requests8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as Requests8
 import Database.Bloodhound.ElasticSearch8.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
@@ -831,6 +836,63 @@ deleteSynonymsSet ::
   SynonymsSetId ->
   m Acknowledged
 deleteSynonymsSet = performBHRequest . Requests8.deleteSynonymsSet
+
+-- | 'getAnalyticsCollections' lists behavioral analytics collections
+-- (Elasticsearch 8.7+). @'Nothing'@ lists every collection;
+-- @'Just' name@ fetches a single one. See
+-- 'Requests8.getAnalyticsCollections'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v8/group/endpoint-analytics>.
+getAnalyticsCollections ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe AnalyticsCollectionName ->
+  m [AnalyticsCollection]
+getAnalyticsCollections =
+  performBHRequest . Requests8.getAnalyticsCollections
+
+-- | 'putAnalyticsCollection' creates or replaces a behavioral analytics
+-- collection (Elasticsearch 8.7+). See 'Requests8.putAnalyticsCollection'.
+putAnalyticsCollection ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AnalyticsCollectionName ->
+  m AnalyticsCollectionPutResponse
+putAnalyticsCollection =
+  performBHRequest . Requests8.putAnalyticsCollection
+
+-- | 'deleteAnalyticsCollection' deletes a behavioral analytics
+-- collection and its backing index (Elasticsearch 8.7+). See
+-- 'Requests8.deleteAnalyticsCollection'.
+deleteAnalyticsCollection ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AnalyticsCollectionName ->
+  m Acknowledged
+deleteAnalyticsCollection =
+  performBHRequest . Requests8.deleteAnalyticsCollection
+
+-- | 'postAnalyticsEvent' ingests a single behavioral event
+-- (Elasticsearch 8.7+). See 'Requests8.postAnalyticsEvent'.
+postAnalyticsEvent ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AnalyticsCollectionName ->
+  AnalyticsEventType ->
+  Value ->
+  m AnalyticsEventResponse
+postAnalyticsEvent coll evType payload =
+  performBHRequest $ Requests8.postAnalyticsEvent coll evType payload
+
+-- | 'postAnalyticsEventWith' is the fully-parameterised form of
+-- 'postAnalyticsEvent'; pass 'AnalyticsEventOptions' to set @?debug=true@.
+postAnalyticsEventWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  AnalyticsEventOptions ->
+  AnalyticsCollectionName ->
+  AnalyticsEventType ->
+  Value ->
+  m AnalyticsEventResponse
+postAnalyticsEventWith opts coll evType payload =
+  performBHRequest $
+    Requests8.postAnalyticsEventWith opts coll evType payload
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is

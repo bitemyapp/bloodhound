@@ -168,6 +168,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
+      Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.BehavioralAnalytics
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Features
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime
@@ -297,6 +298,7 @@ test-suite bloodhound-tests
       Test.AnomalyDetectionSpec
       Test.AsyncSearchSpec
       Test.AutoscalingSpec
+      Test.BehavioralAnalyticsSpec
       Test.BulkAPISpec
       Test.CatSpec
       Test.CCRSpec

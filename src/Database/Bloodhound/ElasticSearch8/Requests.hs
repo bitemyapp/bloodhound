@@ -59,6 +59,11 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getSynonymsSet,
     getSynonymsSetWith,
     deleteSynonymsSet,
+    getAnalyticsCollections,
+    putAnalyticsCollection,
+    deleteAnalyticsCollection,
+    postAnalyticsEvent,
+    postAnalyticsEventWith,
     migrateReindex,
     cancelMigrateReindex,
     getMigrateReindexStatus,
@@ -68,14 +73,14 @@ module Database.Bloodhound.ElasticSearch8.Requests
 where
 
 import Data.Aeson (FromJSON, Value, encode)
-import qualified Data.ByteString.Lazy as L
+import Data.ByteString.Lazy qualified as L
 import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
-import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
+import Database.Bloodhound.ElasticSearch7.Requests qualified as Requests7
 import Database.Bloodhound.ElasticSearch8.Types
 import Database.Bloodhound.Internal.Utils.Requests
 
@@ -1239,6 +1244,101 @@ deleteSynonymsSet ::
   BHRequest StatusDependant Acknowledged
 deleteSynonymsSet setId =
   delete (mkEndpoint ["_synonyms", unSynonymsSetId setId])
+
+------------------------------------------------------------------------------
+-- Behavioral analytics (/_application/analytics/*)
+------------------------------------------------------------------------------
+
+-- $behavioralAnalytics
+--
+-- /Behavioral analytics/ (Elasticsearch 8.7+) backs the search-curator
+-- feature: a named /collection/ is a sink for client-side search events
+-- (searches, clicks, page views), backed by an Elasticsearch index.
+--
+-- * @GET /_application/analytics@ — list every collection
+--   ('getAnalyticsCollections' with 'Nothing').
+-- * @GET /_application/analytics/{name}@ — fetch a single collection
+--   ('getAnalyticsCollections' with @'Just' name@).
+-- * @PUT /_application/analytics/{name}@ — create or replace a
+--   collection ('putAnalyticsCollection').
+-- * @DELETE /_application/analytics/{name}@ — delete a collection and
+--   its backing index ('deleteAnalyticsCollection').
+-- * @POST /_application/analytics/{collection_name}/event/{event_type}@ —
+--   ingest a single behavioral event ('postAnalyticsEvent' /
+--   'postAnalyticsEventWith').
+
+-- | 'getAnalyticsCollections' lists behavioral analytics collections.
+-- Maps to the @GET /_application/analytics@ family:
+--
+-- * @'Nothing'@  → @GET /_application/analytics@ returns every
+--   collection.
+-- * @'Just' name@ → @GET /_application/analytics/{name}@ returns only
+--   the named collection.
+--
+-- The server always answers with a JSON object keyed by collection
+-- name; the 'AnalyticsCollectionsResponse' decoder flattens that map
+-- into a list of 'AnalyticsCollection' (each carrying its name).
+getAnalyticsCollections ::
+  Maybe AnalyticsCollectionName ->
+  BHRequest StatusDependant [AnalyticsCollection]
+getAnalyticsCollections mName =
+  unAnalyticsCollectionsResponse <$> get @StatusDependant endpoint
+  where
+    endpoint = case mName of
+      Nothing -> mkEndpoint ["_application", "analytics"]
+      Just (AnalyticsCollectionName n) ->
+        mkEndpoint ["_application", "analytics", n]
+
+-- | 'putAnalyticsCollection' creates or replaces a behavioral analytics
+-- collection. Maps to @PUT /_application/analytics/{name}@. The endpoint
+-- takes no request body in its documented shape; the server mints the
+-- backing index from the collection name.
+putAnalyticsCollection ::
+  AnalyticsCollectionName ->
+  BHRequest StatusDependant AnalyticsCollectionPutResponse
+putAnalyticsCollection (AnalyticsCollectionName n) =
+  put @StatusDependant ["_application", "analytics", n] emptyBody
+
+-- | 'deleteAnalyticsCollection' deletes a behavioral analytics
+-- collection and its backing index. Maps to
+-- @DELETE /_application/analytics/{name}@. Deleting a non-existent
+-- collection surfaces as an 'EsError'; wrap with 'tryPerformBHRequest'
+-- for miss-tolerant deletion.
+deleteAnalyticsCollection ::
+  AnalyticsCollectionName ->
+  BHRequest StatusDependant Acknowledged
+deleteAnalyticsCollection (AnalyticsCollectionName n) =
+  delete (mkEndpoint ["_application", "analytics", n])
+
+-- | 'postAnalyticsEvent' ingests a single behavioral event. Maps to
+-- @POST /_application/analytics/{collection_name}/event/{event_type}@.
+-- The event payload is an opaque 'Value' (the schema is event-type
+-- specific and caller-defined). Equivalent to
+-- @'postAnalyticsEventWith' 'defaultAnalyticsEventOptions'@.
+postAnalyticsEvent ::
+  AnalyticsCollectionName ->
+  AnalyticsEventType ->
+  Value ->
+  BHRequest StatusDependant AnalyticsEventResponse
+postAnalyticsEvent =
+  postAnalyticsEventWith defaultAnalyticsEventOptions
+
+-- | 'postAnalyticsEventWith' is the fully-parameterised form of
+-- 'postAnalyticsEvent'. 'AnalyticsEventOptions' carries the @debug@
+-- query parameter: @'Just' 'True'@ validates the event without
+-- persisting it.
+postAnalyticsEventWith ::
+  AnalyticsEventOptions ->
+  AnalyticsCollectionName ->
+  AnalyticsEventType ->
+  Value ->
+  BHRequest StatusDependant AnalyticsEventResponse
+postAnalyticsEventWith opts (AnalyticsCollectionName coll) (AnalyticsEventType evType) payload =
+  post @StatusDependant endpoint (encode payload)
+  where
+    endpoint =
+      mkEndpoint ["_application", "analytics", coll, "event", evType]
+        `withQueries` analyticsEventOptionsParams opts
 
 ------------------------------------------------------------------------------
 -- Migration reindex (/_migration/reindex, /_create_from)
