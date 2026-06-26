@@ -67,6 +67,11 @@ module Database.Bloodhound.ElasticSearch9.Requests
     disableStreamWith,
     downsampleIndex,
     downsampleIndexWith,
+    migrateReindex,
+    cancelMigrateReindex,
+    getMigrateReindexStatus,
+    createIndexFrom,
+    createIndexFromWith,
     getGeoIpStats,
     getGeoIpDatabases,
     getGeoIpDatabase,
@@ -93,6 +98,7 @@ where
 
 import Data.Aeson
 import qualified Data.ByteString.Lazy as L
+import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Database.Bloodhound.Client.Cluster
@@ -1320,3 +1326,66 @@ resetFeaturesWith opts =
   post @StatusDependant (endpoint `withQueries` featuresOptionsParams opts) emptyBody
   where
     endpoint = mkEndpoint ["_features", "_reset"]
+
+------------------------------------------------------------------------------
+-- Migration reindex (re-uses the ES8 builders; identical wire format)
+------------------------------------------------------------------------------
+
+-- | 'migrateReindex' builds the 'BHRequest' for
+-- @POST /_migration/reindex@ on Elasticsearch 9. The wire format is
+-- identical to ES8 (the endpoint shipped in 8.18.0), so the ES8 request
+-- builder is reused verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex>.
+migrateReindex ::
+  MigrateReindexRequest ->
+  BHRequest StatusDependant Acknowledged
+migrateReindex = Requests8.migrateReindex
+
+-- | 'cancelMigrateReindex' builds the 'BHRequest' for
+-- @POST /_migration/reindex/{index}/_cancel@ on Elasticsearch 9. The
+-- wire format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex>.
+cancelMigrateReindex ::
+  NonEmpty IndexName ->
+  BHRequest StatusDependant Acknowledged
+cancelMigrateReindex = Requests8.cancelMigrateReindex
+
+-- | 'getMigrateReindexStatus' builds the 'BHRequest' for
+-- @GET /_migration/reindex/{index}/_status@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status>.
+getMigrateReindexStatus ::
+  NonEmpty IndexName ->
+  BHRequest StatusDependant MigrateReindexStatus
+getMigrateReindexStatus = Requests8.getMigrateReindexStatus
+
+-- | 'createIndexFrom' builds the 'BHRequest' for
+-- @POST /_create_from/{source}/{dest}@ on Elasticsearch 9. The wire
+-- format is identical to ES8, so the ES8 request builder is reused
+-- verbatim.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from>.
+createIndexFrom ::
+  IndexName ->
+  IndexName ->
+  BHRequest StatusDependant CreateIndexFromResponse
+createIndexFrom = Requests8.createIndexFrom
+
+-- | 'createIndexFromWith' is the fully-parameterised variant of
+-- 'createIndexFrom' on Elasticsearch 9. The wire format is identical to
+-- ES8, so the ES8 request builder is reused verbatim.
+createIndexFromWith ::
+  IndexName ->
+  IndexName ->
+  Maybe CreateIndexFromBody ->
+  BHRequest StatusDependant CreateIndexFromResponse
+createIndexFromWith = Requests8.createIndexFromWith

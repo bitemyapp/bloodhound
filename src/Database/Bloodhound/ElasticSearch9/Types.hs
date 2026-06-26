@@ -576,6 +576,42 @@ module Database.Bloodhound.ElasticSearch9.Types
     rfiDescriptionLens,
     resetFeaturesResponseFeaturesLens,
     foMasterTimeoutLens,
+
+    -- * Migration reindex (POST /_migration/reindex, /_cancel, /_status, /_create_from)
+    MigrateReindexMode (..),
+    MigrateReindexSource (..),
+    MigrateReindexRequest (..),
+    mkMigrateReindexRequest,
+    MigrateReindexInProgress (..),
+    MigrateReindexError (..),
+    MigrateReindexStatus (..),
+    CreateIndexFromBody (..),
+    defaultCreateIndexFromBody,
+    CreateIndexFromResponse (..),
+    migrateReindexSourceIndexLens,
+    migrateReindexRequestSourceLens,
+    migrateReindexRequestModeLens,
+    migrateReindexInProgressIndexLens,
+    migrateReindexInProgressTotalDocCountLens,
+    migrateReindexInProgressReindexedDocCountLens,
+    migrateReindexErrorIndexLens,
+    migrateReindexErrorMessageLens,
+    migrateReindexStatusStartTimeLens,
+    migrateReindexStatusStartTimeMillisLens,
+    migrateReindexStatusCompleteLens,
+    migrateReindexStatusTotalIndicesInDataStreamLens,
+    migrateReindexStatusTotalIndicesRequiringUpgradeLens,
+    migrateReindexStatusSuccessesLens,
+    migrateReindexStatusInProgressLens,
+    migrateReindexStatusPendingLens,
+    migrateReindexStatusErrorsLens,
+    migrateReindexStatusExceptionLens,
+    createIndexFromBodyMappingsOverrideLens,
+    createIndexFromBodySettingsOverrideLens,
+    createIndexFromBodyRemoveIndexBlocksLens,
+    createIndexFromResponseAcknowledgedLens,
+    createIndexFromResponseIndexLens,
+    createIndexFromResponseShardsAcknowledgedLens,
   )
 where
 
@@ -586,6 +622,7 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.MigrationReindex
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample

@@ -76,6 +76,21 @@ module Database.Bloodhound.ElasticSearch8.Client
     getSynonymsSet,
     getSynonymsSetWith,
     deleteSynonymsSet,
+    migrateReindex,
+    cancelMigrateReindex,
+    getMigrateReindexStatus,
+    createIndexFrom,
+    createIndexFromWith,
+    MigrateReindexMode (..),
+    MigrateReindexSource (..),
+    MigrateReindexRequest (..),
+    mkMigrateReindexRequest,
+    MigrateReindexInProgress (..),
+    MigrateReindexError (..),
+    MigrateReindexStatus (..),
+    CreateIndexFromBody (..),
+    defaultCreateIndexFromBody,
+    CreateIndexFromResponse (..),
     getTermsEnum,
     getTermsEnumWith,
     TermValue (..),
@@ -91,6 +106,7 @@ where
 import Control.Monad
 import Data.Aeson
 import qualified Data.ByteString.Lazy as L
+import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
@@ -1144,3 +1160,74 @@ getTermsEnumWith ::
   m TermsEnumResponse
 getTermsEnumWith mIndices opts req =
   performBHRequest $ Requests8.getTermsEnumWith mIndices opts req
+
+------------------------------------------------------------------------------
+-- Migration reindex (/_migration/reindex, /_create_from)
+------------------------------------------------------------------------------
+
+-- | 'migrateReindex' reindexes all legacy backing indices of a data
+-- stream via @POST /_migration/reindex@ (ES 8.18+). The reindex runs in
+-- a persistent task; the endpoint returns 'Acknowledged' immediately.
+-- Poll 'getMigrateReindexStatus' to observe progress. Mutates cluster
+-- state — call deliberately.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex>.
+migrateReindex ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  MigrateReindexRequest ->
+  m Acknowledged
+migrateReindex req = performBHRequest $ Requests8.migrateReindex req
+
+-- | 'cancelMigrateReindex' cancels an in-progress migration reindex
+-- attempt via @POST /_migration/reindex/{index}/_cancel@ (ES 8.18+).
+-- Returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex>.
+cancelMigrateReindex ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  NonEmpty IndexName ->
+  m Acknowledged
+cancelMigrateReindex indices =
+  performBHRequest $ Requests8.cancelMigrateReindex indices
+
+-- | 'getMigrateReindexStatus' reports the status of a migration reindex
+-- attempt via @GET /_migration/reindex/{index}/_status@ (ES 8.18+). The
+-- response is decoded into 'MigrateReindexStatus'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status>.
+getMigrateReindexStatus ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  NonEmpty IndexName ->
+  m MigrateReindexStatus
+getMigrateReindexStatus indices =
+  performBHRequest $ Requests8.getMigrateReindexStatus indices
+
+-- | 'createIndexFrom' copies the mappings and settings from a source
+-- index into a fresh destination index via
+-- @POST /_create_from/{source}/{dest}@ (ES 8.18+), with no overrides.
+-- Returns 'CreateIndexFromResponse' on success. Mutates cluster state.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from>.
+createIndexFrom ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexName ->
+  IndexName ->
+  m CreateIndexFromResponse
+createIndexFrom source dest =
+  performBHRequest $ Requests8.createIndexFrom source dest
+
+-- | 'createIndexFromWith' is the fully-parameterised variant of
+-- 'createIndexFrom', accepting an optional 'CreateIndexFromBody' whose
+-- @mappings_override@ and @settings_override@ replace the source values.
+createIndexFromWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexName ->
+  IndexName ->
+  Maybe CreateIndexFromBody ->
+  m CreateIndexFromResponse
+createIndexFromWith source dest mBody =
+  performBHRequest $ Requests8.createIndexFromWith source dest mBody

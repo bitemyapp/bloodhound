@@ -56,11 +56,17 @@ module Database.Bloodhound.ElasticSearch8.Requests
     getSynonymsSet,
     getSynonymsSetWith,
     deleteSynonymsSet,
+    migrateReindex,
+    cancelMigrateReindex,
+    getMigrateReindexStatus,
+    createIndexFrom,
+    createIndexFromWith,
   )
 where
 
 import Data.Aeson (FromJSON, Value, encode)
 import qualified Data.ByteString.Lazy as L
+import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -1150,3 +1156,120 @@ deleteSynonymsSet ::
   BHRequest StatusDependant Acknowledged
 deleteSynonymsSet setId =
   delete (mkEndpoint ["_synonyms", unSynonymsSetId setId])
+
+------------------------------------------------------------------------------
+-- Migration reindex (/_migration/reindex, /_create_from)
+------------------------------------------------------------------------------
+
+-- $migrationReindex
+--
+-- /Migration reindex/ endpoints (GA since ES 8.18.0, unchanged in 9.x)
+-- upgrade the legacy backing indices of a data stream as part of a
+-- major-version migration. Four operations:
+--
+-- * @POST /_migration/reindex@ — kicks off the background reindex
+--   ('migrateReindex'); returns 'Acknowledged'.
+-- * @POST /_migration/reindex/{index}/_cancel@ — cancels an in-progress
+--   attempt ('cancelMigrateReindex'); returns 'Acknowledged'.
+-- * @GET /_migration/reindex/{index}/_status@ — observes progress
+--   ('getMigrateReindexStatus'); returns 'MigrateReindexStatus'.
+-- * @POST /_create_from/{source}/{dest}@ — copies mappings and settings
+--   from a source index into a fresh destination index
+--   ('createIndexFrom' \/ 'createIndexFromWith'); returns
+--   'CreateIndexFromResponse'.
+--
+-- The @{index}@ path segment accepts one or more comma-separated names
+-- (the ES @_types.Indices@ type); the builders below take a 'NonEmpty'
+-- 'IndexName' and render it comma-joined.
+
+-- | Render a 'NonEmpty' 'IndexName' as the comma-joined @{index}@ path
+-- segment used by the cancel and status endpoints.
+renderMigrationReindexIndices :: NonEmpty IndexName -> Text
+renderMigrationReindexIndices = T.intercalate "," . map unIndexName . toList
+
+-- | 'migrateReindex' builds the 'BHRequest' for
+-- @POST /_migration/reindex@ (ES 8.18+), which reindexes all legacy
+-- backing indices of a data stream. The body is the encoded
+-- 'MigrateReindexRequest' (use 'mkMigrateReindexRequest' to build the
+-- canonical @upgrade@ request for a given data stream). The reindex runs
+-- in a persistent task, so the endpoint returns 'Acknowledged'
+-- immediately rather than a 'ReindexResponse'; poll
+-- 'getMigrateReindexStatus' to observe progress.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex>.
+migrateReindex ::
+  MigrateReindexRequest ->
+  BHRequest StatusDependant Acknowledged
+migrateReindex req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint = mkEndpoint ["_migration", "reindex"]
+
+-- | 'cancelMigrateReindex' builds the 'BHRequest' for
+-- @POST /_migration/reindex/{index}/_cancel@ (ES 8.18+), which cancels
+-- an in-progress migration reindex attempt for the given data stream(s)
+-- or index(es). Carries no body; returns 'Acknowledged' on success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex>.
+cancelMigrateReindex ::
+  NonEmpty IndexName ->
+  BHRequest StatusDependant Acknowledged
+cancelMigrateReindex indices =
+  post @StatusDependant endpoint emptyBody
+  where
+    endpoint =
+      mkEndpoint
+        ["_migration", "reindex", renderMigrationReindexIndices indices, "_cancel"]
+
+-- | 'getMigrateReindexStatus' builds the 'BHRequest' for
+-- @GET /_migration/reindex/{index}/_status@ (ES 8.18+), which reports the
+-- status of a migration reindex attempt for the given data stream(s) or
+-- index(es). Carries no body; the response is decoded into
+-- 'MigrateReindexStatus'.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status>.
+getMigrateReindexStatus ::
+  NonEmpty IndexName ->
+  BHRequest StatusDependant MigrateReindexStatus
+getMigrateReindexStatus indices =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      mkEndpoint
+        ["_migration", "reindex", renderMigrationReindexIndices indices, "_status"]
+
+-- | 'createIndexFrom' builds the 'BHRequest' for
+-- @POST /_create_from/{source}/{dest}@ (ES 8.18+), which copies the
+-- mappings and settings from a source index into a fresh destination
+-- index. Equivalent to @'createIndexFromWith' source dest Nothing@ — no
+-- overrides, no body (the server applies its own defaults, including
+-- @remove_index_blocks = true@). Returns 'CreateIndexFromResponse' on
+-- success.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from>.
+createIndexFrom ::
+  IndexName ->
+  IndexName ->
+  BHRequest StatusDependant CreateIndexFromResponse
+createIndexFrom source dest = createIndexFromWith source dest Nothing
+
+-- | 'createIndexFromWith' is the fully-parameterised variant of
+-- 'createIndexFrom', accepting an optional 'CreateIndexFromBody' whose
+-- @mappings_override@ and @settings_override@ override the source
+-- values. Pass 'Nothing' to send no body — wire-semantically equivalent
+-- to 'createIndexFrom' (the server applies its own defaults, including
+-- @remove_index_blocks = true@).
+createIndexFromWith ::
+  IndexName ->
+  IndexName ->
+  Maybe CreateIndexFromBody ->
+  BHRequest StatusDependant CreateIndexFromResponse
+createIndexFromWith source dest mBody =
+  post @StatusDependant endpoint (maybe emptyBody encode mBody)
+  where
+    endpoint =
+      mkEndpoint ["_create_from", unIndexName source, unIndexName dest]
