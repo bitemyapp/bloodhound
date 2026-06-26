@@ -456,6 +456,18 @@ module Database.Bloodhound.Common.Requests
     startWatcher,
     stopWatcher,
 
+    -- ** License
+    getLicense,
+    putLicense,
+    putLicenseWith,
+    deleteLicense,
+    startBasic,
+    startBasicWith,
+    startTrial,
+    startTrialWith,
+    getTrialStatus,
+    getXpack,
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -6431,6 +6443,139 @@ startWatcher = post ["_watcher", "_start"] emptyBody
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
 stopWatcher :: BHRequest StatusDependant Acknowledged
 stopWatcher = post ["_watcher", "_stop"] emptyBody
+
+------------------------------------------------------------------------------
+-- License API
+--
+-- /License/ is the Elasticsearch X-Pack API that manages the cluster's
+-- commercial license: install, delete, fall back to basic, start a trial,
+-- inspect trial eligibility, and read X-Pack build\/license info. It is
+-- available across ES 7.x\/8.x\/9.x with the same wire surface (free basic
+-- tier), so every request lives in the Common layer and is re-exported by
+-- every ES client module. OpenSearch does @not@ implement the License API.
+--
+
+-- * @GET /_license@ — 'getLicense'
+
+-- * @PUT /_license@ — 'putLicense' \/ 'putLicenseWith'
+
+-- * @DELETE /_license@ — 'deleteLicense'
+
+-- * @POST /_license/start_basic@ — 'startBasic' \/ 'startBasicWith'
+
+-- * @POST /_license/start_trial@ — 'startTrial' \/ 'startTrialWith'
+
+-- * @GET /_license/trial_status@ — 'getTrialStatus'
+
+-- * @GET /_xpack@ — 'getXpack'
+
+-- | 'getLicense' retrieves the current cluster license. Maps to
+-- @GET /_license@. The @license@ field is 'Nothing' when the cluster runs
+-- without any license; basic clusters report a @basic@ license object.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-license.html>.
+getLicense :: BHRequest StatusDependant GetLicenseResponse
+getLicense = get ["_license"]
+
+-- | 'putLicense' installs a single license. Maps to @PUT /_license@ with
+-- 'defaultPutLicenseOptions' and returns 'Acknowledged' on success. The
+-- 'LicenseSpec' is wrapped in a @licenses@ array (the documented PUT
+-- body). The PUT-only @signature@ field rides in the spec's extras. Use
+-- 'putLicenseWith' to forward the @acknowledge@ query parameter, which is
+-- required when the new license reduces feature access.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-license.html>.
+putLicense ::
+  LicenseSpec ->
+  BHRequest StatusDependant Acknowledged
+putLicense ls = putLicenseWith (PutLicenseBody [ls]) defaultPutLicenseOptions
+
+-- | Like 'putLicense' but accepts a full 'PutLicenseBody' (one or more
+-- licenses) and 'PutLicenseOptions' carrying the documented @acknowledge@
+-- query flag.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-license.html>.
+putLicenseWith ::
+  PutLicenseBody ->
+  PutLicenseOptions ->
+  BHRequest StatusDependant Acknowledged
+putLicenseWith body opts =
+  put
+    (["_license"] `withQueries` putLicenseOptionsParams opts)
+    (encode body)
+
+-- | 'deleteLicense' deletes the current license, reverting the cluster to
+-- basic. Maps to @DELETE /_license@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-license.html>.
+deleteLicense :: BHRequest StatusDependant Acknowledged
+deleteLicense = delete ["_license"]
+
+-- | 'startBasic' initiates an indefinite basic license. Maps to
+-- @POST /_license/start_basic@ with 'defaultStartBasicOptions' (no
+-- @acknowledge@). Use 'startBasicWith' to forward @acknowledge=true@,
+-- which ES requires to accept the feature changes the downgrade entails.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-basic.html>.
+startBasic :: BHRequest StatusDependant StartBasicResponse
+startBasic = startBasicWith defaultStartBasicOptions
+
+-- | Like 'startBasic' but accepts 'StartBasicOptions' carrying the
+-- documented @acknowledge@ query flag.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-basic.html>.
+startBasicWith ::
+  StartBasicOptions ->
+  BHRequest StatusDependant StartBasicResponse
+startBasicWith opts =
+  post
+    (["_license", "start_basic"] `withQueries` startBasicOptionsParams opts)
+    emptyBody
+
+-- | 'startTrial' starts a 30-day trial license. Maps to
+-- @POST /_license/start_trial@ with 'defaultStartTrialOptions'. Use
+-- 'startTrialWith' to set the ES 8+ @type@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-trial.html>.
+startTrial :: BHRequest StatusDependant StartTrialResponse
+startTrial = startTrialWith defaultStartTrialOptions
+
+-- | Like 'startTrial' but accepts 'StartTrialOptions' carrying the ES 8+
+-- @type@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-trial.html>.
+startTrialWith ::
+  StartTrialOptions ->
+  BHRequest StatusDependant StartTrialResponse
+startTrialWith opts =
+  post
+    (["_license", "start_trial"] `withQueries` startTrialOptionsParams opts)
+    emptyBody
+
+-- | 'getTrialStatus' reports whether the cluster is eligible to start a
+-- trial. Maps to @GET /_license/trial_status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/trial-status.html>.
+getTrialStatus :: BHRequest StatusDependant TrialStatusResponse
+getTrialStatus = get ["_license", "trial_status"]
+
+-- | 'getXpack' retrieves the X-Pack build\/license\/features info. Maps to
+-- @GET /_xpack@ (deprecated in ES 8 in favour of @/_xpack/usage@ but still
+-- present on every ES version).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/info-api.html>.
+getXpack :: BHRequest StatusDependant XpackInfo
+getXpack = get ["_xpack"]
 
 -- --------------------------------------------------------------------------
 -- Cross-Cluster Replication (CCR)

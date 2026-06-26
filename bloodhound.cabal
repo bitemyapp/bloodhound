@@ -86,6 +86,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
       Database.Bloodhound.Internal.Versions.Common.Types.Ingest
       Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
+      Database.Bloodhound.Internal.Versions.Common.Types.License
       Database.Bloodhound.Internal.Versions.Common.Types.Logstash
       Database.Bloodhound.Internal.Versions.Common.Types.Migration
       Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
@@ -324,6 +325,7 @@ test-suite bloodhound-tests
       Test.ClusterStateSpec
       Test.ClusterStatsSpec
       Test.ClusterRemoteInfoSpec
+      Test.LicenseSpec
       Test.LogstashSpec
       Test.MLStatsSpec
       Test.MLModelSpec

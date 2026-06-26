@@ -681,6 +681,35 @@ module Database.Bloodhound.Common.Client
     WatcherStatsMetric (..),
     WatcherSettings (..),
 
+    -- ** License
+    getLicense,
+    putLicense,
+    putLicenseWith,
+    deleteLicense,
+    startBasic,
+    startBasicWith,
+    startTrial,
+    startTrialWith,
+    getTrialStatus,
+    getXpack,
+    LicenseType (..),
+    LicenseStatus (..),
+    LicenseSpec (..),
+    GetLicenseResponse (..),
+    PutLicenseBody (..),
+    PutLicenseOptions (..),
+    defaultPutLicenseOptions,
+    StartBasicOptions (..),
+    defaultStartBasicOptions,
+    StartBasicResponse (..),
+    StartTrialOptions (..),
+    defaultStartTrialOptions,
+    StartTrialResponse (..),
+    TrialStatusResponse (..),
+    XpackInfo (..),
+    XpackBuild (..),
+    XpackLicense (..),
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -4263,6 +4292,102 @@ startWatcher = performBHRequest Requests.startWatcher
 stopWatcher :: (MonadBH m) => m Acknowledged
 stopWatcher = performBHRequest Requests.stopWatcher
 
+------------------------------------------------------------------------------
+-- License API
+
+-- | 'getLicense' retrieves the current cluster license. Maps to
+-- @GET /_license@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-license.html>.
+getLicense :: (MonadBH m) => m GetLicenseResponse
+getLicense = performBHRequest Requests.getLicense
+
+-- | 'putLicense' installs a single license. Maps to @PUT /_license@ with
+-- 'defaultPutLicenseOptions' and returns 'Acknowledged' on success. Use
+-- 'putLicenseWith' to forward the @acknowledge@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-license.html>.
+putLicense :: (MonadBH m) => LicenseSpec -> m Acknowledged
+putLicense = performBHRequest . Requests.putLicense
+
+-- | Like 'putLicense' but accepts a full 'PutLicenseBody' and
+-- 'PutLicenseOptions' carrying the documented @acknowledge@ query flag.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-license.html>.
+putLicenseWith ::
+  (MonadBH m) =>
+  PutLicenseBody ->
+  PutLicenseOptions ->
+  m Acknowledged
+putLicenseWith body opts =
+  performBHRequest $ Requests.putLicenseWith body opts
+
+-- | 'deleteLicense' deletes the current license, reverting the cluster to
+-- basic. Maps to @DELETE /_license@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-license.html>.
+deleteLicense :: (MonadBH m) => m Acknowledged
+deleteLicense = performBHRequest Requests.deleteLicense
+
+-- | 'startBasic' initiates an indefinite basic license. Maps to
+-- @POST /_license/start_basic@ with 'defaultStartBasicOptions'. Use
+-- 'startBasicWith' to forward @acknowledge=true@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-basic.html>.
+startBasic :: (MonadBH m) => m StartBasicResponse
+startBasic = performBHRequest Requests.startBasic
+
+-- | Like 'startBasic' but accepts 'StartBasicOptions' carrying the
+-- documented @acknowledge@ query flag.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-basic.html>.
+startBasicWith ::
+  (MonadBH m) =>
+  StartBasicOptions ->
+  m StartBasicResponse
+startBasicWith = performBHRequest . Requests.startBasicWith
+
+-- | 'startTrial' starts a 30-day trial license. Maps to
+-- @POST /_license/start_trial@ with 'defaultStartTrialOptions'. Use
+-- 'startTrialWith' to set the ES 8+ @type@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-trial.html>.
+startTrial :: (MonadBH m) => m StartTrialResponse
+startTrial = performBHRequest Requests.startTrial
+
+-- | Like 'startTrial' but accepts 'StartTrialOptions' carrying the ES 8+
+-- @type@ query parameter.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/start-trial.html>.
+startTrialWith ::
+  (MonadBH m) =>
+  StartTrialOptions ->
+  m StartTrialResponse
+startTrialWith = performBHRequest . Requests.startTrialWith
+
+-- | 'getTrialStatus' reports whether the cluster is eligible to start a
+-- trial. Maps to @GET /_license/trial_status@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/trial-status.html>.
+getTrialStatus :: (MonadBH m) => m TrialStatusResponse
+getTrialStatus = performBHRequest Requests.getTrialStatus
+
+-- | 'getXpack' retrieves the X-Pack build\/license\/features info. Maps to
+-- @GET /_xpack@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/info-api.html>.
+getXpack :: (MonadBH m) => m XpackInfo
+getXpack = performBHRequest Requests.getXpack
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.
