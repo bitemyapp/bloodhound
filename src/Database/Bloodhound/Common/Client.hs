@@ -560,6 +560,16 @@ module Database.Bloodhound.Common.Client
     stopSLM,
     startSLM,
 
+    -- ** Cross-Cluster Replication (CCR)
+    putCCRAutoFollowPattern,
+    deleteCCRAutoFollowPattern,
+    getCCRAutoFollowPatterns,
+    createCCRFollowerIndex,
+    unfollowCCRIndex,
+    forgetCCRFollower,
+    getCCRStats,
+    getCCRFollowerStats,
+
     -- ** Enrich
     putEnrichPolicy,
     getEnrichPolicy,
@@ -3570,6 +3580,78 @@ migrateDataTiersWith opts body =
 putSLMPolicy :: (MonadBH m) => SLMPolicyId -> SLMPolicy -> m Acknowledged
 putSLMPolicy policyId policy =
   performBHRequest $ Requests.putSLMPolicy policyId policy
+
+-- | 'putCCRAutoFollowPattern' creates or updates a single Cross-Cluster
+-- Replication auto-follow pattern by name. Maps to
+-- @PUT /_ccr/auto_follow/{name}@ and returns 'Acknowledged' on success.
+-- The 'AutoFollowPattern' body is sent as-is at the top level of the
+-- request.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-put-auto-follow-pattern.html>.
+putCCRAutoFollowPattern ::
+  (MonadBH m) =>
+  AutoFollowPatternName ->
+  AutoFollowPattern ->
+  m Acknowledged
+putCCRAutoFollowPattern name patternBody =
+  performBHRequest $ Requests.putCCRAutoFollowPattern name patternBody
+
+-- | 'deleteCCRAutoFollowPattern' deletes a single auto-follow pattern by
+-- name. Maps to @DELETE /_ccr/auto_follow/{name}@ and returns
+-- 'Acknowledged' on success.
+deleteCCRAutoFollowPattern ::
+  (MonadBH m) =>
+  AutoFollowPatternName ->
+  m Acknowledged
+deleteCCRAutoFollowPattern =
+  performBHRequest . Requests.deleteCCRAutoFollowPattern
+
+-- | 'getCCRAutoFollowPatterns' lists every auto-follow pattern on the
+-- cluster. Maps to @GET /_ccr/auto_follow@.
+getCCRAutoFollowPatterns ::
+  (MonadBH m) =>
+  m [AutoFollowPatternInfo]
+getCCRAutoFollowPatterns = performBHRequest Requests.getCCRAutoFollowPatterns
+
+-- | 'createCCRFollowerIndex' turns the named index into a follower of a
+-- leader index on a remote cluster. Maps to
+-- @POST /{index}/_ccr/follow@ and returns 'Acknowledged' on success.
+createCCRFollowerIndex ::
+  (MonadBH m) =>
+  IndexName ->
+  FollowRequest ->
+  m Acknowledged
+createCCRFollowerIndex indexName body =
+  performBHRequest $ Requests.createCCRFollowerIndex indexName body
+
+-- | 'unfollowCCRIndex' stops the named follower index from replicating its
+-- leader. Maps to @POST /{index}/_ccr/unfollow@ and returns
+-- 'Acknowledged' on success.
+unfollowCCRIndex :: (MonadBH m) => IndexName -> m Acknowledged
+unfollowCCRIndex = performBHRequest . Requests.unfollowCCRIndex
+
+-- | 'forgetCCRFollower' removes the retained knowledge of a follower index
+-- on the leader cluster. Maps to
+-- @POST /{index}/_ccr/forget_follower@ and returns 'Acknowledged' on
+-- success.
+forgetCCRFollower ::
+  (MonadBH m) =>
+  IndexName ->
+  ForgetFollowerRequest ->
+  m Acknowledged
+forgetCCRFollower indexName body =
+  performBHRequest $ Requests.forgetCCRFollower indexName body
+
+-- | 'getCCRStats' reports cluster-wide CCR statistics. Maps to
+-- @GET /_ccr/stats@.
+getCCRStats :: (MonadBH m) => m CCRStats
+getCCRStats = performBHRequest Requests.getCCRStats
+
+-- | 'getCCRFollowerStats' reports per-shard follower statistics for the
+-- named follower index. Maps to @GET /{index}/_ccr/stats@.
+getCCRFollowerStats :: (MonadBH m) => IndexName -> m CCRFollowStats
+getCCRFollowerStats = performBHRequest . Requests.getCCRFollowerStats
 
 -- | 'putIngestPipeline' creates or updates a single ingest pipeline by id.
 -- Maps to @PUT /_ingest/pipeline/{id}@ and returns 'Acknowledged' on

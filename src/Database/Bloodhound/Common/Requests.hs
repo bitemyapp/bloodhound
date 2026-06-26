@@ -392,6 +392,16 @@ module Database.Bloodhound.Common.Requests
     startSLM,
     stopSLM,
 
+    -- ** Cross-Cluster Replication (CCR)
+    putCCRAutoFollowPattern,
+    deleteCCRAutoFollowPattern,
+    getCCRAutoFollowPatterns,
+    createCCRFollowerIndex,
+    unfollowCCRIndex,
+    forgetCCRFollower,
+    getCCRStats,
+    getCCRFollowerStats,
+
     -- ** Enrich
     putEnrichPolicy,
     getEnrichPolicy,
@@ -6415,6 +6425,141 @@ startWatcher = post ["_watcher", "_start"] emptyBody
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
 stopWatcher :: BHRequest StatusDependant Acknowledged
 stopWatcher = post ["_watcher", "_stop"] emptyBody
+
+-- --------------------------------------------------------------------------
+-- Cross-Cluster Replication (CCR)
+------------------------------------------------------------------------------
+
+-- $ccr
+--
+-- /Cross-Cluster Replication/ is the Elasticsearch X-Pack feature that
+-- mirrors leader-cluster indices onto a follower cluster. Available on
+-- Elasticsearch 7.x\/8.x\/9.x (gold licence or above), so every request
+-- lives in the Common layer and is re-exported by every ES client module.
+-- OpenSearch does @not@ implement @\/_ccr\/*@ — it ships a separate
+-- @_plugins\/_replication@ plugin. The full surface is covered:
+--
+-- * @PUT /_ccr/auto_follow/{name}@ — create\/update an auto-follow
+--   pattern ('putCCRAutoFollowPattern').
+-- * @DELETE /_ccr/auto_follow/{name}@ — delete an auto-follow pattern
+--   ('deleteCCRAutoFollowPattern').
+-- * @GET /_ccr/auto_follow@ — list auto-follow patterns
+--   ('getCCRAutoFollowPatterns').
+-- * @POST /{index}/_ccr/follow@ — turn an index into a follower
+--   ('createCCRFollowerIndex').
+-- * @POST /{index}/_ccr/unfollow@ — stop following ('unfollowCCRIndex').
+-- * @POST /{index}/_ccr/forget_follower@ — forget a follower
+--   ('forgetCCRFollower').
+-- * @GET /_ccr/stats@ — cluster-wide CCR stats ('getCCRStats').
+-- * @GET /{index}/_ccr/stats@ — per-index follower shard stats
+--   ('getCCRFollowerStats'). Note that there is @no@ @\/_ccr\/follow_stats@
+--   path: ES reuses the @_ccr/stats@ suffix, distinguishing the
+--   cluster-wide and per-index calls only by the leading @\/{index}@
+--   segment.
+
+-- | 'putCCRAutoFollowPattern' creates or updates a single auto-follow
+-- pattern by name. Maps to @PUT /_ccr/auto_follow/{name}@ and returns
+-- 'Acknowledged' on success. The 'AutoFollowPattern' body is sent as-is
+-- at the top level of the request (no wrapper key), so callers build the
+-- JSON object directly — see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.CCR" for an example.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-put-auto-follow-pattern.html>.
+putCCRAutoFollowPattern ::
+  AutoFollowPatternName ->
+  AutoFollowPattern ->
+  BHRequest StatusDependant Acknowledged
+putCCRAutoFollowPattern (AutoFollowPatternName name) patternBody =
+  put ["_ccr", "auto_follow", name] (encode patternBody)
+
+-- | 'deleteCCRAutoFollowPattern' deletes a single auto-follow pattern by
+-- name. Maps to @DELETE /_ccr/auto_follow/{name}@ and returns
+-- 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-delete-auto-follow-pattern.html>.
+deleteCCRAutoFollowPattern ::
+  AutoFollowPatternName ->
+  BHRequest StatusDependant Acknowledged
+deleteCCRAutoFollowPattern (AutoFollowPatternName name) =
+  delete ["_ccr", "auto_follow", name]
+
+-- | 'getCCRAutoFollowPatterns' lists every auto-follow pattern on the
+-- cluster. Maps to @GET /_ccr/auto_follow@ and returns the patterns as
+-- a flat list of 'AutoFollowPatternInfo' values.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-get-auto-follow-pattern.html>.
+getCCRAutoFollowPatterns ::
+  BHRequest StatusDependant [AutoFollowPatternInfo]
+getCCRAutoFollowPatterns =
+  unAutoFollowPatterns <$> get @StatusDependant ["_ccr", "auto_follow"]
+
+-- | 'createCCRFollowerIndex' turns the named index into a follower of a
+-- leader index on a remote cluster. Maps to
+-- @POST /{index}/_ccr/follow@ and returns 'Acknowledged' on success.
+-- The 'FollowRequest' body (carrying @remote_cluster@ and @leader_index@)
+-- is sent as-is at the top level of the request.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-post-follow.html>.
+createCCRFollowerIndex ::
+  IndexName ->
+  FollowRequest ->
+  BHRequest StatusDependant Acknowledged
+createCCRFollowerIndex indexName body =
+  post [unIndexName indexName, "_ccr", "follow"] (encode body)
+
+-- | 'unfollowCCRIndex' stops the named follower index from replicating its
+-- leader, converting it into a regular read-write index. Maps to
+-- @POST /{index}/_ccr/unfollow@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-post-unfollow.html>.
+unfollowCCRIndex ::
+  IndexName ->
+  BHRequest StatusDependant Acknowledged
+unfollowCCRIndex indexName =
+  post [unIndexName indexName, "_ccr", "unfollow"] emptyBody
+
+-- | 'forgetCCRFollower' removes the retained knowledge of a follower index
+-- on the leader cluster, allowing the follower index to be kept (or
+-- deleted) without the leader rejecting a future re-follow. Maps to
+-- @POST /{index}/_ccr/forget_follower@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-post-forget-follower.html>.
+forgetCCRFollower ::
+  IndexName ->
+  ForgetFollowerRequest ->
+  BHRequest StatusDependant Acknowledged
+forgetCCRFollower indexName body =
+  post [unIndexName indexName, "_ccr", "forget_follower"] (encode body)
+
+-- | 'getCCRStats' reports cluster-wide Cross-Cluster Replication
+-- statistics, combining auto-follow counters with per-shard follow
+-- telemetry. Maps to @GET /_ccr/stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-get-stats.html>.
+getCCRStats ::
+  BHRequest StatusDependant CCRStats
+getCCRStats = get ["_ccr", "stats"]
+
+-- | 'getCCRFollowerStats' reports per-shard follower statistics for the
+-- named follower index (or comma-delimited index pattern). Maps to
+-- @GET /{index}/_ccr/stats@. The response nests shard-level telemetry as
+-- @indices[].shards[]@ — see 'CCRFollowStats' / 'CCRFollowShardStats'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/ccr-get-follow-stats.html>.
+getCCRFollowerStats ::
+  IndexName ->
+  BHRequest StatusDependant CCRFollowStats
+getCCRFollowerStats indexName =
+  get [unIndexName indexName, "_ccr", "stats"]
 
 -- --------------------------------------------------------------------------
 -- Migration

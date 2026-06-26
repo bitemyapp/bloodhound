@@ -64,6 +64,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Analyze
       Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
+      Database.Bloodhound.Internal.Versions.Common.Types.CCR
       Database.Bloodhound.Internal.Versions.Common.Types.Cat
       Database.Bloodhound.Internal.Versions.Common.Types.Cluster
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
@@ -381,6 +382,7 @@ test-suite bloodhound-tests
       Test.SnapshotsSpec
       Test.SnapshotManagementSpec
       Test.SLMSpec
+      Test.XpackCCRSpec
       Test.StreamsSpec
       Test.SortingSpec
       Test.SourceFilteringSpec
