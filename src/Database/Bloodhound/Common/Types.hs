@@ -156,6 +156,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.ScriptContexts as Reex
 import Database.Bloodhound.Internal.Versions.Common.Types.ScriptLanguages as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Search as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.SearchShards as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest as Reexport

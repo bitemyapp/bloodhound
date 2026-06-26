@@ -121,6 +121,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearch
       Database.Bloodhound.Internal.Versions.Common.Types.MultiSearchTemplate
       Database.Bloodhound.Internal.Versions.Common.Types.Search
+      Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots
       Database.Bloodhound.Internal.Versions.Common.Types.SearchShards
       Database.Bloodhound.Internal.Versions.Common.Types.SLM
       Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
@@ -359,6 +360,7 @@ test-suite bloodhound-tests
       Test.RepositoriesMeteringSpec
       Test.ResolveClusterSpec
       Test.SearchApplicationsSpec
+      Test.SearchableSnapshotsSpec
       Test.SimulateIngestSpec
       Test.ReindexSpec
       Test.ReindexOptionsSpec

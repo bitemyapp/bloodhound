@@ -608,6 +608,21 @@ module Database.Bloodhound.Common.Client
     RepositoryMeteringInfo (..),
     RepositoriesMeteringNodesSummary (..),
 
+    -- ** Searchable Snapshots
+    mountSearchableSnapshot,
+    mountSearchableSnapshotWith,
+    getSearchableSnapshotsStats,
+    getSearchableSnapshotsCacheStats,
+    clearSearchableSnapshotsCache,
+    SearchableSnapshotMount (..),
+    defaultSearchableSnapshotMount,
+    SearchableSnapshotStorage (..),
+    SearchableSnapshotMountOptions (..),
+    defaultSearchableSnapshotMountOptions,
+    SearchableSnapshotMountResponse (..),
+    SearchableSnapshotsStatsResponse (..),
+    SearchableSnapshotsCacheStatsResponse (..),
+
     -- ** Watcher
     putWatch,
     getWatch,
@@ -3879,6 +3894,79 @@ deleteRepositoriesMetering ::
   m Acknowledged
 deleteRepositoriesMetering =
   performBHRequest . Requests.deleteRepositoriesMetering
+
+------------------------------------------------------------------------------
+-- Searchable snapshots API
+
+-- | 'mountSearchableSnapshot' mounts a snapshot as a searchable index.
+-- Maps to @POST /_snapshot/{repository}/{snapshot}/_mount@ and returns a
+-- 'SearchableSnapshotMountResponse'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+mountSearchableSnapshot ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotName ->
+  SearchableSnapshotMount ->
+  m SearchableSnapshotMountResponse
+mountSearchableSnapshot repo snap body =
+  performBHRequest $ Requests.mountSearchableSnapshot repo snap body
+
+-- | Like 'mountSearchableSnapshot' but accepts 'SearchableSnapshotMountOptions'
+-- carrying the documented URI parameters @master_timeout@,
+-- @wait_for_completion@ and @storage@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+mountSearchableSnapshotWith ::
+  (MonadBH m) =>
+  SnapshotRepoName ->
+  SnapshotName ->
+  SearchableSnapshotMount ->
+  SearchableSnapshotMountOptions ->
+  m SearchableSnapshotMountResponse
+mountSearchableSnapshotWith repo snap body opts =
+  performBHRequest $ Requests.mountSearchableSnapshotWith repo snap body opts
+
+-- | 'getSearchableSnapshotsStats' reports cluster-wide and per-index
+-- searchable snapshot statistics. Maps to
+-- @GET /_searchable_snapshots/stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+getSearchableSnapshotsStats ::
+  (MonadBH m) =>
+  m SearchableSnapshotsStatsResponse
+getSearchableSnapshotsStats =
+  performBHRequest Requests.getSearchableSnapshotsStats
+
+-- | 'getSearchableSnapshotsCacheStats' reports cache statistics for a
+-- single searchable-snapshot index. Maps to
+-- @POST /_searchable_snapshots/{index}/_cache_stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+getSearchableSnapshotsCacheStats ::
+  (MonadBH m) =>
+  IndexName ->
+  m SearchableSnapshotsCacheStatsResponse
+getSearchableSnapshotsCacheStats =
+  performBHRequest . Requests.getSearchableSnapshotsCacheStats
+
+-- | 'clearSearchableSnapshotsCache' evicts the node cache for a single
+-- searchable-snapshot index. Maps to
+-- @POST /_searchable_snapshots/{index}/_clear_cache@ and returns
+-- 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+clearSearchableSnapshotsCache ::
+  (MonadBH m) =>
+  IndexName ->
+  m Acknowledged
+clearSearchableSnapshotsCache =
+  performBHRequest . Requests.clearSearchableSnapshotsCache
 
 ------------------------------------------------------------------------------
 -- Watcher API

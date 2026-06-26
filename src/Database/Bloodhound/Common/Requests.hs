@@ -417,6 +417,13 @@ module Database.Bloodhound.Common.Requests
     getRepositoriesMetering,
     deleteRepositoriesMetering,
 
+    -- ** Searchable Snapshots
+    mountSearchableSnapshot,
+    mountSearchableSnapshotWith,
+    getSearchableSnapshotsStats,
+    getSearchableSnapshotsCacheStats,
+    clearSearchableSnapshotsCache,
+
     -- ** Watcher
     putWatch,
     getWatch,
@@ -6997,3 +7004,95 @@ deleteRepositoriesMetering mSelection =
       Nothing -> ["_nodes", "_repositories_metering"]
       Just sel -> ["_nodes", nodeSelectionSeg sel, "_repositories_metering"]
 
+------------------------------------------------------------------------------
+-- Searchable snapshots API
+--
+
+-- * @POST /_snapshot/{repository}/{snapshot}/_mount@ — 'mountSearchableSnapshot'
+
+-- * @GET /_searchable_snapshots/stats@ — 'getSearchableSnapshotsStats'
+
+-- * @POST /_searchable_snapshots/{index}/_cache_stats@ — 'getSearchableSnapshotsCacheStats'
+
+-- * @POST /_searchable_snapshots/{index}/_clear_cache@ — 'clearSearchableSnapshotsCache'
+
+-- | 'mountSearchableSnapshot' mounts a snapshot as a searchable index.
+-- Maps to @POST /_snapshot/{repository}/{snapshot}/_mount@ with the
+-- default options (no query parameters). The 'SearchableSnapshotMount'
+-- body names the mounted index (@index@) and may override
+-- @renamed_index@, @index_settings@ and @ignore_index_settings@. The
+-- response is a 'SearchableSnapshotMountResponse'; when
+-- @wait_for_completion@ is @true@ (the default) it carries the full
+-- snapshot-restore object under @snapshot@.
+--
+-- Use 'mountSearchableSnapshotWith' to set @master_timeout@,
+-- @wait_for_completion@ or @storage@.
+--
+-- Searchable snapshots are part of the X-Pack tier and are available
+-- across ES 7.x\/8.x\/9.x with the same wire surface, so the request
+-- lives in the Common layer and is re-exported by every ES client
+-- module. OpenSearch does not implement this API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+mountSearchableSnapshot ::
+  SnapshotRepoName ->
+  SnapshotName ->
+  SearchableSnapshotMount ->
+  BHRequest StatusDependant SearchableSnapshotMountResponse
+mountSearchableSnapshot repo snap body =
+  mountSearchableSnapshotWith repo snap body defaultSearchableSnapshotMountOptions
+
+-- | Like 'mountSearchableSnapshot' but accepts 'SearchableSnapshotMountOptions'
+-- carrying the documented URI parameters @master_timeout@,
+-- @wait_for_completion@ and @storage@. 'defaultSearchableSnapshotMountOptions'
+-- makes this byte-for-byte equivalent to 'mountSearchableSnapshot'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+mountSearchableSnapshotWith ::
+  SnapshotRepoName ->
+  SnapshotName ->
+  SearchableSnapshotMount ->
+  SearchableSnapshotMountOptions ->
+  BHRequest StatusDependant SearchableSnapshotMountResponse
+mountSearchableSnapshotWith repo snap body opts =
+  post
+    (["_snapshot", snapshotRepoName repo, snapshotName snap, "_mount"] `withQueries` searchableSnapshotMountOptionsParams opts)
+    (encode body)
+
+-- | 'getSearchableSnapshotsStats' reports cluster-wide and per-index
+-- (and per-node) statistics for searchable snapshots. Maps to
+-- @GET /_searchable_snapshots/stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+getSearchableSnapshotsStats ::
+  BHRequest StatusDependant SearchableSnapshotsStatsResponse
+getSearchableSnapshotsStats =
+  get ["_searchable_snapshots", "stats"]
+
+-- | 'getSearchableSnapshotsCacheStats' reports cache statistics for a
+-- single searchable-snapshot index. Maps to
+-- @POST /_searchable_snapshots/{index}/_cache_stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+getSearchableSnapshotsCacheStats ::
+  IndexName ->
+  BHRequest StatusDependant SearchableSnapshotsCacheStatsResponse
+getSearchableSnapshotsCacheStats indexName =
+  post ["_searchable_snapshots", unIndexName indexName, "_cache_stats"] emptyBody
+
+-- | 'clearSearchableSnapshotsCache' evicts the node cache for a single
+-- searchable-snapshot index. Maps to
+-- @POST /_searchable_snapshots/{index}/_clear_cache@ and returns
+-- 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/searchable-snapshots-api.html>.
+clearSearchableSnapshotsCache ::
+  IndexName ->
+  BHRequest StatusDependant Acknowledged
+clearSearchableSnapshotsCache indexName =
+  post ["_searchable_snapshots", unIndexName indexName, "_clear_cache"] emptyBody
