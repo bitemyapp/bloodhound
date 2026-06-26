@@ -548,6 +548,16 @@ module Database.Bloodhound.Common.Requests
     startWatcher,
     stopWatcher,
 
+    -- ** Text structure
+    findStructure,
+    findStructureWith,
+    findMessageStructure,
+    findMessageStructureWith,
+    findFieldStructure,
+    findFieldStructureWith,
+    testGrokPattern,
+    testGrokPatternWith,
+
     -- ** License
     getLicense,
     putLicense,
@@ -6554,6 +6564,179 @@ startWatcher = post ["_watcher", "_start"] emptyBody
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
 stopWatcher :: BHRequest StatusDependant Acknowledged
 stopWatcher = post ["_watcher", "_stop"] emptyBody
+
+------------------------------------------------------------------------------
+-- Text structure API
+--
+-- /Text structure/ is the Elasticsearch text-classification surface
+-- (@/_text_structure/*@) that inspects a sample of plain-text, NDJSON or
+-- stored field values and infers its format, charset, delimiter, column
+-- names, suggested ES mappings and ingest pipeline, and per-field stats.
+-- The REST surface is identical across ES 7.17, 8.x and 9.x (it shipped
+-- under the X-Pack flag on older 7.x and is part of the basic / free
+-- license tier on 7.17+), so every request lives in the Common layer
+-- and is re-exported by every ES client module. OpenSearch does not
+-- implement these endpoints.
+--
+
+-- * @POST /_text_structure/find_structure@ — 'findStructure' /
+
+--   'findStructureWith' (raw text body).
+--
+
+-- * @POST /_text_structure/find_message_structure@ —
+
+--   'findMessageStructure' / 'findMessageStructureWith' (JSON
+--   @{"messages":[...]}@ body).
+--
+
+-- * @GET /_text_structure/find_field_structure@ —
+
+--   'findFieldStructure' / 'findFieldStructureWith' (no body; @index@
+--   and @field@ select the stored values to sample).
+--
+
+-- * @POST /_text_structure/test_grok_pattern@ — 'testGrokPattern' /
+
+--   'testGrokPatternWith' (JSON body; compiles a grok pattern and
+--   matches it against the supplied strings).
+
+-- | 'findStructure' inspects a sample of plain-text or NDJSON data and
+-- returns the structure the server inferred (format, charset,
+-- delimiter, suggested ES mappings, etc.). Maps to
+-- @POST /_text_structure/find_structure@.
+--
+-- The /request body/ is the raw sample (a lazy 'L.ByteString'), not
+-- JSON — it is forwarded verbatim, so callers should hand the function
+-- an NDJSON or plain-text stream directly. The /response/ is JSON and
+-- is decoded into 'FindStructureResponse'.
+--
+-- Equivalent to @'findStructureWith' 'defaultFindStructureOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-structure.html>.
+findStructure ::
+  L.ByteString ->
+  BHRequest StatusDependant FindStructureResponse
+findStructure = findStructureWith defaultFindStructureOptions
+
+-- | 'findStructureWith' is the fully-parameterised form of
+-- 'findStructure'. Every URI parameter accepted by
+-- @POST /_text_structure/find_structure@ is exposed via
+-- 'FindStructureOptions'.
+findStructureWith ::
+  FindStructureOptions ->
+  L.ByteString ->
+  BHRequest StatusDependant FindStructureResponse
+findStructureWith opts sample =
+  post @StatusDependant endpoint sample
+  where
+    endpoint =
+      ["_text_structure", "find_structure"]
+        `withQueries` findStructureOptionsParams opts
+
+-- | 'findMessageStructure' classifies an explicit list of log messages
+-- and returns the inferred structure. Maps to
+-- @POST /_text_structure/find_message_structure@. Unlike
+-- 'findStructure', the request body is JSON (@{"messages":[...]}@,
+-- modelled by 'FindMessageStructureRequest'); the response reuses
+-- 'FindStructureResponse'.
+--
+-- Equivalent to @'findMessageStructureWith'
+-- 'defaultFindMessageStructureOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-message-structure.html>.
+findMessageStructure ::
+  FindMessageStructureRequest ->
+  BHRequest StatusDependant FindStructureResponse
+findMessageStructure =
+  findMessageStructureWith defaultFindMessageStructureOptions
+
+-- | 'findMessageStructureWith' is the fully-parameterised form of
+-- 'findMessageStructure'. Every URI parameter accepted by
+-- @POST /_text_structure/find_message_structure@ is exposed via
+-- 'FindMessageStructureOptions' (the message-classifier subset of the
+-- 'FindStructureOptions' overrides).
+findMessageStructureWith ::
+  FindMessageStructureOptions ->
+  FindMessageStructureRequest ->
+  BHRequest StatusDependant FindStructureResponse
+findMessageStructureWith opts req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      ["_text_structure", "find_message_structure"]
+        `withQueries` findMessageStructureOptionsParams opts
+
+-- | 'findFieldStructure' samples the stored values of a field in an
+-- existing index and returns the inferred structure of that field's
+-- contents. Maps to @GET /_text_structure/find_field_structure@. There
+-- is no request body: the @index@ and @field@ to sample are supplied as
+-- URI parameters. The response reuses 'FindStructureResponse'.
+--
+-- This convenience sets every classifier override to its default; use
+-- 'findFieldStructureWith' to pass @documents_to_sample@, format
+-- overrides, @explain@, @timeout@, etc.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-field-structure.html>.
+findFieldStructure ::
+  Text ->
+  Text ->
+  BHRequest StatusDependant FindStructureResponse
+findFieldStructure index field =
+  findFieldStructureWith
+    defaultFindFieldStructureOptions
+      { ffsoIndex = Just index,
+        ffsoField = Just field
+      }
+
+-- | 'findFieldStructureWith' is the fully-parameterised form of
+-- 'findFieldStructure'. 'FindFieldStructureOptions' carries the
+-- required @index@ \/ @field@ selectors plus the same classifier
+-- overrides as the other text-structure endpoints.
+findFieldStructureWith ::
+  FindFieldStructureOptions ->
+  BHRequest StatusDependant FindStructureResponse
+findFieldStructureWith opts =
+  get @StatusDependant endpoint
+  where
+    endpoint =
+      ["_text_structure", "find_field_structure"]
+        `withQueries` findFieldStructureOptionsParams opts
+
+-- | 'testGrokPattern' compiles a grok pattern and matches it against
+-- the supplied strings, returning the per-input match descriptors.
+-- Maps to @POST /_text_structure/test_grok_pattern@. The request body
+-- is 'TestGrokPatternRequest' (@grok_pattern@ + @text@ array); the
+-- response is 'TestGrokPatternResponse' (@matches@ array).
+--
+-- Equivalent to @'testGrokPatternWith'
+-- 'defaultTestGrokPatternOptions'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/test-grok-pattern.html>.
+testGrokPattern ::
+  TestGrokPatternRequest ->
+  BHRequest StatusDependant TestGrokPatternResponse
+testGrokPattern = testGrokPatternWith defaultTestGrokPatternOptions
+
+-- | 'testGrokPatternWith' is the fully-parameterised form of
+-- 'testGrokPattern'. 'TestGrokPatternOptions' carries the
+-- @ecs_compatibility@ URI parameter (@disabled@ or @v1@), which selects
+-- the Elastic Common Schema grok pattern set the server prepends to the
+-- caller's pattern.
+testGrokPatternWith ::
+  TestGrokPatternOptions ->
+  TestGrokPatternRequest ->
+  BHRequest StatusDependant TestGrokPatternResponse
+testGrokPatternWith opts req =
+  post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      ["_text_structure", "test_grok_pattern"]
+        `withQueries` testGrokPatternOptionsParams opts
 
 ------------------------------------------------------------------------------
 -- License API

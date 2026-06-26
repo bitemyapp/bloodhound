@@ -924,6 +924,34 @@ module Database.Bloodhound.Common.Client
     WatcherStatsMetric (..),
     WatcherSettings (..),
 
+    -- ** Text structure
+    findStructure,
+    findStructureWith,
+    findMessageStructure,
+    findMessageStructureWith,
+    findFieldStructure,
+    findFieldStructureWith,
+    testGrokPattern,
+    testGrokPatternWith,
+    FindStructureResponse (..),
+    FindStructureFieldStats (..),
+    FindStructureTopHit (..),
+    FindStructureOptions (..),
+    defaultFindStructureOptions,
+    findStructureOptionsParams,
+    FindMessageStructureRequest (..),
+    FindMessageStructureOptions (..),
+    defaultFindMessageStructureOptions,
+    findMessageStructureOptionsParams,
+    FindFieldStructureOptions (..),
+    defaultFindFieldStructureOptions,
+    findFieldStructureOptionsParams,
+    TestGrokPatternRequest (..),
+    TestGrokPatternResponse (..),
+    TestGrokPatternOptions (..),
+    defaultTestGrokPatternOptions,
+    testGrokPatternOptionsParams,
+
     -- ** License
     getLicense,
     putLicense,
@@ -1113,6 +1141,7 @@ where
 import Control.Monad
 import Control.Monad.Catch
 import Data.Aeson
+import Data.ByteString.Lazy qualified as L
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text.Encoding qualified as T
@@ -5280,6 +5309,93 @@ startWatcher = performBHRequest Requests.startWatcher
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
 stopWatcher :: (MonadBH m) => m Acknowledged
 stopWatcher = performBHRequest Requests.stopWatcher
+
+------------------------------------------------------------------------------
+-- Text structure API
+
+-- | 'findStructure' inspects a raw plain-text / NDJSON sample and
+-- returns the inferred structure. The request body is forwarded
+-- verbatim (it is /not/ JSON); see 'Requests.findStructure'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-structure.html>.
+findStructure :: (MonadBH m) => L.ByteString -> m FindStructureResponse
+findStructure = performBHRequest . Requests.findStructure
+
+-- | 'findStructureWith' is the fully-parameterised form of
+-- 'findStructure'; see 'Requests.findStructureWith'.
+findStructureWith ::
+  (MonadBH m) =>
+  FindStructureOptions ->
+  L.ByteString ->
+  m FindStructureResponse
+findStructureWith opts =
+  performBHRequest . Requests.findStructureWith opts
+
+-- | 'findMessageStructure' classifies an explicit list of log messages;
+-- see 'Requests.findMessageStructure'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-message-structure.html>.
+findMessageStructure ::
+  (MonadBH m) =>
+  FindMessageStructureRequest ->
+  m FindStructureResponse
+findMessageStructure =
+  performBHRequest . Requests.findMessageStructure
+
+-- | 'findMessageStructureWith' is the fully-parameterised form of
+-- 'findMessageStructure'; see 'Requests.findMessageStructureWith'.
+findMessageStructureWith ::
+  (MonadBH m) =>
+  FindMessageStructureOptions ->
+  FindMessageStructureRequest ->
+  m FindStructureResponse
+findMessageStructureWith opts =
+  performBHRequest . Requests.findMessageStructureWith opts
+
+-- | 'findFieldStructure' samples the stored values of a field in an
+-- existing index; see 'Requests.findFieldStructure'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/find-field-structure.html>.
+findFieldStructure ::
+  (MonadBH m) =>
+  Text ->
+  Text ->
+  m FindStructureResponse
+findFieldStructure index field =
+  performBHRequest $ Requests.findFieldStructure index field
+
+-- | 'findFieldStructureWith' is the fully-parameterised form of
+-- 'findFieldStructure'; see 'Requests.findFieldStructureWith'.
+findFieldStructureWith ::
+  (MonadBH m) =>
+  FindFieldStructureOptions ->
+  m FindStructureResponse
+findFieldStructureWith =
+  performBHRequest . Requests.findFieldStructureWith
+
+-- | 'testGrokPattern' compiles a grok pattern and matches it against
+-- the supplied strings; see 'Requests.testGrokPattern'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/test-grok-pattern.html>.
+testGrokPattern ::
+  (MonadBH m) =>
+  TestGrokPatternRequest ->
+  m TestGrokPatternResponse
+testGrokPattern = performBHRequest . Requests.testGrokPattern
+
+-- | 'testGrokPatternWith' is the fully-parameterised form of
+-- 'testGrokPattern'; see 'Requests.testGrokPatternWith'.
+testGrokPatternWith ::
+  (MonadBH m) =>
+  TestGrokPatternOptions ->
+  TestGrokPatternRequest ->
+  m TestGrokPatternResponse
+testGrokPatternWith opts =
+  performBHRequest . Requests.testGrokPatternWith opts
 
 ------------------------------------------------------------------------------
 -- License API

@@ -144,6 +144,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
+      Database.Bloodhound.Internal.Versions.Common.Types.TextStructure
       Database.Bloodhound.Internal.Versions.Common.Types.Transform
       Database.Bloodhound.Internal.Versions.Common.Types.Units
       Database.Bloodhound.Internal.Versions.Common.Types.Validate
@@ -420,6 +421,7 @@ test-suite bloodhound-tests
       Test.TemplatesSpec
       Test.TermVectorsOptionsSpec
       Test.TermVectorsSpec
+      Test.TextStructureSpec
       Test.TermsEnumSpec
       Test.TransformSpec
       Test.FlowFrameworkSpec

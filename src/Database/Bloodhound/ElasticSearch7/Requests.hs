@@ -30,8 +30,6 @@ module Database.Bloodhound.ElasticSearch7.Requests
     syncedFlushIndexWith,
     freezeIndex,
     unfreezeIndex,
-    findStructure,
-    findStructureWith,
     xpackUsage,
     xpackUsageWith,
     nodeLifecycle,
@@ -610,39 +608,14 @@ unfreezeIndex indexName =
 -- an OpenSearch cluster (or, for graph\/lifecycle, against a
 -- basic-license ES cluster) will fail at runtime.
 
--- | 'findStructure' inspects a sample of plain-text or NDJSON data and
--- returns the structure the server inferred (format, charset,
--- delimiter, suggested ES mappings, etc.). Maps to
--- @POST /_text_structure/find_structure@.
+-- | 'findStructure' and the rest of the @/_text_structure@ family now
+-- live in the Common layer (re-exported here via "Common.Requests"):
+-- see "Database.Bloodhound.Common.Requests" for 'findStructure',
+-- 'findMessageStructure', 'findFieldStructure' and 'testGrokPattern'.
 --
--- The /request body/ is the raw sample (a lazy 'L.ByteString'), not
--- JSON — it is forwarded verbatim, so callers should hand the function
--- an NDJSON or plain-text stream directly. The /response/ is JSON and
--- is decoded into 'FindStructureResponse'.
---
--- Equivalent to @'findStructureWith' 'defaultFindStructureOptions'@.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/find-structure.html>.
-findStructure ::
-  L.ByteString ->
-  BHRequest StatusDependant FindStructureResponse
-findStructure = findStructureWith defaultFindStructureOptions
-
--- | 'findStructureWith' is the fully-parameterised form of
--- 'findStructure'. Every URI parameter accepted by
--- @POST /_text_structure/find_structure@ is exposed via
--- 'FindStructureOptions'.
-findStructureWith ::
-  FindStructureOptions ->
-  L.ByteString ->
-  BHRequest StatusDependant FindStructureResponse
-findStructureWith opts sample =
-  post @StatusDependant endpoint sample
-  where
-    endpoint =
-      ["_text_structure", "find_structure"]
-        `withQueries` findStructureOptionsParams opts
+-- This placeholder keeps the X-Pack prose anchor in the ES7 module; the
+-- builders below (xpackUsage, nodeLifecycle, graphExplore) remain
+-- ES7-specific.
 
 -- | 'xpackUsage' reports per-feature availability and adoption stats
 -- for the cluster's X-Pack surface. Maps to @GET /_xpack/usage@.

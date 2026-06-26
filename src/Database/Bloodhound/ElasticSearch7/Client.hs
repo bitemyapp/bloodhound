@@ -32,8 +32,6 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
-    findStructure,
-    findStructureWith,
     xpackUsage,
     xpackUsageWith,
     nodeLifecycle,
@@ -57,12 +55,6 @@ module Database.Bloodhound.ElasticSearch7.Client
     syncedFlushIndexWith,
     freezeIndex,
     unfreezeIndex,
-    FindStructureResponse (..),
-    FindStructureFieldStats (..),
-    FindStructureTopHit (..),
-    FindStructureOptions (..),
-    defaultFindStructureOptions,
-    findStructureOptionsParams,
     XpackUsageResponse (..),
     XpackFeatureUsage (..),
     XpackUsageOptions (..),
@@ -514,30 +506,10 @@ unfreezeIndex ::
   m ShardsResult
 unfreezeIndex indexName = performBHRequest $ Requests.unfreezeIndex indexName
 
--- | 'findStructure' inspects a sample of plain-text or NDJSON data and
--- returns the structure the server inferred (format, charset,
--- delimiter, suggested ES mappings, etc.). The /request body/ is the
--- raw sample (a lazy 'L.ByteString'), not JSON — pass the NDJSON or
--- plain-text stream directly.
---
--- See
--- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/find-structure.html>.
-findStructure ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  L.ByteString ->
-  m FindStructureResponse
-findStructure = performBHRequest . Requests.findStructure
-
--- | 'findStructureWith' is the fully-parameterised form of
--- 'findStructure'. Every URI parameter accepted by
--- @POST /_text_structure/find_structure@ is exposed via
--- 'FindStructureOptions'.
-findStructureWith ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  FindStructureOptions ->
-  L.ByteString ->
-  m FindStructureResponse
-findStructureWith opts = performBHRequest . Requests.findStructureWith opts
+-- | The @/_text_structure@ family ('findStructure',
+-- 'findMessageStructure', 'findFieldStructure', 'testGrokPattern') now
+-- lives in the Common layer and is re-exported here via
+-- "Database.Bloodhound.Common.Client".
 
 -- | 'xpackUsage' reports per-feature availability and adoption stats
 -- for the cluster's X-Pack surface. Maps to @GET /_xpack/usage@.
