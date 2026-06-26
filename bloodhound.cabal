@@ -129,6 +129,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.SLM
       Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
       Database.Bloodhound.Internal.Versions.Common.Types.Sort
+      Database.Bloodhound.Internal.Versions.Common.Types.Sql
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
@@ -387,6 +388,7 @@ test-suite bloodhound-tests
       Test.SnapshotManagementSpec
       Test.SLMSpec
       Test.XpackCCRSpec
+      Test.XpackSqlSpec
       Test.StreamsSpec
       Test.SortingSpec
       Test.SourceFilteringSpec

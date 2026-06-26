@@ -648,6 +648,25 @@ module Database.Bloodhound.Common.Client
     SearchableSnapshotsStatsResponse (..),
     SearchableSnapshotsCacheStatsResponse (..),
 
+    -- ** SQL
+    xpackSqlQuery,
+    xpackSqlQueryWith,
+    xpackSqlTranslate,
+    xpackSqlExplain,
+    xpackSqlCloseCursor,
+    SqlQuery (..),
+    SqlCursor (..),
+    SqlRequest (..),
+    defaultSqlRequest,
+    SqlColumn (..),
+    SqlResponse (..),
+    SqlCloseRequest (..),
+    SqlCloseResponse (..),
+    SqlFormat (..),
+    sqlFormatText,
+    SqlOptions (..),
+    defaultSqlOptions,
+
     -- ** Watcher
     putWatch,
     getWatch,
@@ -4143,6 +4162,69 @@ clearSearchableSnapshotsCache ::
   m Acknowledged
 clearSearchableSnapshotsCache =
   performBHRequest . Requests.clearSearchableSnapshotsCache
+
+------------------------------------------------------------------------------
+-- SQL API
+
+-- | 'xpackSqlQuery' executes a SQL statement and returns the JSON-family
+-- rowset. Maps to @POST /_sql@ with the server-default (@json@) format.
+-- Use 'xpackSqlQueryWith' to set the response @format@ or CSV @delimiter@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-search-api.html>.
+xpackSqlQuery ::
+  (MonadBH m) =>
+  SqlRequest ->
+  m SqlResponse
+xpackSqlQuery = performBHRequest . Requests.xpackSqlQuery
+
+-- | Like 'xpackSqlQuery' but accepts 'SqlOptions' carrying the documented
+-- URI parameters @format@ and @delimiter@. Only the JSON-family
+-- 'SqlFormat's decode into the typed 'SqlResponse' — see 'SqlFormat'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-search-api.html>.
+xpackSqlQueryWith ::
+  (MonadBH m) =>
+  SqlOptions ->
+  SqlRequest ->
+  m SqlResponse
+xpackSqlQueryWith opts = performBHRequest . Requests.xpackSqlQueryWith opts
+
+-- | 'xpackSqlTranslate' compiles a SQL statement into the Elasticsearch
+-- Query DSL. Maps to @POST /_sql/translate@; the response is returned
+-- as an opaque 'Data.Aeson.Value' (the DSL shape varies with the SQL).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-translate-api.html>.
+xpackSqlTranslate ::
+  (MonadBH m) =>
+  SqlRequest ->
+  m Value
+xpackSqlTranslate = performBHRequest . Requests.xpackSqlTranslate
+
+-- | 'xpackSqlExplain' returns the execution plan for a SQL statement.
+-- Maps to @POST /_sql/explain@; the response is returned as an opaque
+-- 'Data.Aeson.Value' (the plan shape varies with the SQL).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-explain-api.html>.
+xpackSqlExplain ::
+  (MonadBH m) =>
+  SqlRequest ->
+  m Value
+xpackSqlExplain = performBHRequest . Requests.xpackSqlExplain
+
+-- | 'xpackSqlCloseCursor' releases a paginated SQL cursor early. Maps
+-- to @POST /_sql/close@ and returns 'SqlCloseResponse'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-close-cursor-api.html>.
+xpackSqlCloseCursor ::
+  (MonadBH m) =>
+  SqlCursor ->
+  m SqlCloseResponse
+xpackSqlCloseCursor = performBHRequest . Requests.xpackSqlCloseCursor
 
 ------------------------------------------------------------------------------
 -- Watcher API

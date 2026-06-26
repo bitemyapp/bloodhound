@@ -162,6 +162,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.SearchShards as Reexpo
 import Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Sql as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Task as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.TermVectors as Reexport

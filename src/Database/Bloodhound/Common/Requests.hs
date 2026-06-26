@@ -440,6 +440,18 @@ module Database.Bloodhound.Common.Requests
     getSearchableSnapshotsCacheStats,
     clearSearchableSnapshotsCache,
 
+    -- ** SQL
+    xpackSqlQuery,
+    xpackSqlQueryWith,
+    xpackSqlTranslate,
+    xpackSqlExplain,
+    xpackSqlCloseCursor,
+    SqlOptions (..),
+    defaultSqlOptions,
+    sqlOptionsParams,
+    SqlFormat (..),
+    sqlFormatText,
+
     -- ** Watcher
     putWatch,
     getWatch,
@@ -7466,3 +7478,121 @@ clearSearchableSnapshotsCache ::
   BHRequest StatusDependant Acknowledged
 clearSearchableSnapshotsCache indexName =
   post ["_searchable_snapshots", unIndexName indexName, "_clear_cache"] emptyBody
+
+------------------------------------------------------------------------------
+-- SQL API
+--
+-- The X-Pack SQL REST API turns a SQL statement into an Elasticsearch
+-- query and returns a JDBC-style rowset (or, for @/_sql/translate@ and
+-- @/_sql/explain@, the underlying Query DSL or execution plan). It
+-- shares the ES 7.x\/8.x\/9.x wire surface, so the requests live in the
+-- Common layer and are re-exported by every ES client module. OpenSearch
+-- exposes a separate @_plugins/_sql@ plugin with a different shape.
+-- Endpoint reference (see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Sql" for the
+-- request/response shapes):
+--
+
+-- * @POST /_sql@ — 'xpackSqlQuery' \/ 'xpackSqlQueryWith'
+
+-- * @POST /_sql/translate@ — 'xpackSqlTranslate'
+
+-- * @POST /_sql/explain@ — 'xpackSqlExplain'
+
+-- * @POST /_sql/close@ — 'xpackSqlCloseCursor'
+
+-- | 'xpackSqlQuery' executes a SQL statement and returns the JSON-family
+-- rowset ('SqlResponse'). Maps to @POST /_sql@ with the server-default
+-- response format (@json@). Use 'xpackSqlQueryWith' to set the @format@
+-- (only JSON-family formats decode into 'SqlResponse' — see
+-- 'SqlFormat') or the CSV @delimiter@. Surfaced as 'StatusDependant'
+-- so a 4xx (bad SQL, missing index) is decoded as 'EsError'.
+--
+-- The request body is encoded verbatim from 'SqlRequest'. For a fresh
+-- (non-paginated) query built from just a SQL string, use
+-- 'defaultSqlRequest'; to walk a paginated result set, set
+-- 'sreqCursor' (and optionally 'sreqFetchSize') on the follow-up
+-- request.
+--
+-- The @xpack@ name prefix distinguishes these X-Pack SQL endpoints from
+-- the OpenSearch @_plugins/_sql@ plugin's 'sqlQuery' at the re-export
+-- level (the OpenSearch variant has a different request/response shape
+-- and lives in its own client module).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-search-api.html>.
+xpackSqlQuery ::
+  SqlRequest ->
+  BHRequest StatusDependant SqlResponse
+xpackSqlQuery = xpackSqlQueryWith defaultSqlOptions
+
+-- | Like 'xpackSqlQuery' but accepts 'SqlOptions' carrying the documented
+-- URI parameters @format@ and @delimiter@. 'defaultSqlOptions' makes this
+-- byte-for-byte equivalent to 'xpackSqlQuery'.
+--
+-- Only the JSON-family 'SqlFormat's ('SqlFormatJson', 'SqlFormatYaml',
+-- 'SqlFormatCbor', 'SqlFormatSmile') decode into the typed
+-- 'SqlResponse'; the text-family formats ('SqlFormatCsv',
+-- 'SqlFormatTsv', 'SqlFormatTxt') return non-JSON bodies and will fail
+-- the typed decoder — callers that need them should bypass the typed
+-- request and issue a raw HTTP call.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-search-api.html>.
+xpackSqlQueryWith ::
+  SqlOptions ->
+  SqlRequest ->
+  BHRequest StatusDependant SqlResponse
+xpackSqlQueryWith opts req =
+  post (["_sql"] `withQueries` sqlOptionsParams opts) (encode req)
+
+-- | 'xpackSqlTranslate' compiles a SQL statement into the Elasticsearch
+-- Query DSL that the SQL runtime would execute. Maps to
+-- @POST /_sql/translate@. The response is the DSL object itself (a
+-- freeform @{\"query\": ...}@ payload that varies with the SQL shape),
+-- so it is returned as an opaque 'Value' pending a typed schema — the
+-- same precedent used by the CCR module for its DSL-shaped bodies.
+--
+-- Only 'sreqQuery' (and optional 'sreqFilter' / 'sreqParams' /
+-- 'sreqTimeZone') are meaningful here; the server ignores the
+-- pagination and async fields.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-translate-api.html>.
+xpackSqlTranslate ::
+  SqlRequest ->
+  BHRequest StatusDependant Value
+xpackSqlTranslate req =
+  post ["_sql", "translate"] (encode req)
+
+-- | 'xpackSqlExplain' returns the execution plan for a SQL statement —
+-- the computational detail ES uses to evaluate it. Maps to
+-- @POST /_sql/explain@. The response is a deeply-nested, plan-specific
+-- JSON object whose shape depends on the SQL form (@SELECT@, @GROUP BY@
+-- , @HAVING@, ...), so it is returned as an opaque 'Value' pending a
+-- typed schema.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-explain-api.html>.
+xpackSqlExplain ::
+  SqlRequest ->
+  BHRequest StatusDependant Value
+xpackSqlExplain req =
+  post ["_sql", "explain"] (encode req)
+
+-- | 'xpackSqlCloseCursor' releases a paginated SQL cursor early. Maps
+-- to @POST /_sql/close@ with a @{\"cursor\": \"...\"}@ body built from
+-- the supplied 'SqlCursor'. Returns 'SqlCloseResponse' — its
+-- @succeeded@ flag is 'True' on success; failures are surfaced as
+-- 'EsError' via the 'StatusDependant' routing before this type is
+-- decoded. Cursors left open will expire on their own (see
+-- 'sreqPageTimeout'), but explicit close frees server resources
+-- immediately.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/sql-close-cursor-api.html>.
+xpackSqlCloseCursor ::
+  SqlCursor ->
+  BHRequest StatusDependant SqlCloseResponse
+xpackSqlCloseCursor cursor =
+  post ["_sql", "close"] (encode (SqlCloseRequest cursor))
