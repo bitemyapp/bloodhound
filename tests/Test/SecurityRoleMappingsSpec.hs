@@ -39,20 +39,20 @@ spec = do
   describe "RoleMapping" $ do
     it "decodes a nested any/all/field rule tree" $ do
       let Just decoded = decode sampleMappingBytes :: Maybe RoleMapping
-      rmEnabled decoded `shouldBe` Just True
-      rmRoles decoded `shouldBe` [RoleName "admin"]
+      romEnabled decoded `shouldBe` Just True
+      romRoles decoded `shouldBe` [RoleName "admin"]
       -- The top rule is an @any@ over two branches.
-      case rmRules decoded of
+      case romRules decoded of
         RuleAny branches ->
           length (branches) `shouldBe` 2
         other -> expectationFailure ("expected RuleAny, got " <> show other)
       -- Stable round-trip.
       let Just rt = decode (encode decoded) :: Maybe RoleMapping
-      rmRoles rt `shouldBe` [RoleName "admin"]
+      romRoles rt `shouldBe` [RoleName "admin"]
 
     it "decodes the except composite rule" $ do
       let Just decoded = decode sampleExceptMappingBytes :: Maybe RoleMapping
-      case rmRules decoded of
+      case romRules decoded of
         RuleExcept (RuleField km) ->
           KM.lookup "username" km `shouldSatisfy` isJust
         other -> expectationFailure ("expected RuleExcept (RuleField), got " <> show other)

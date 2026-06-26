@@ -16,7 +16,7 @@
 --   @('RoleMappingName', 'RoleMapping')@ pairs).
 -- * @DELETE /_security/role_mapping/{name}@ — 'Acknowledged'.
 --
--- The 'rmRules' field is a recursive rule tree ('RoleMappingRule'):
+-- The 'romRules' field is a recursive rule tree ('RoleMappingRule'):
 -- composite @all@ \/ @any@ \/ @except@ rules nest arbitrarily deep,
 -- and leaf rules are field rules (@username@, @dn@, @groups@,
 -- @realm.name@, @metadata.*@) carried as a 'KeyMap' so the typed
@@ -135,16 +135,16 @@ instance ToJSON RoleMappingRule where
 data RoleMapping = RoleMapping
   { -- | @enabled@ — whether the mapping is active. 'Nothing' on encode
     -- means "let the server default (@true@) apply".
-    rmEnabled :: Maybe Bool,
-    -- | @roles@ — role names granted when @rmRules@ matches.
-    rmRoles :: [RoleName],
+    romEnabled :: Maybe Bool,
+    -- | @roles@ — role names granted when @romRules@ matches.
+    romRoles :: [RoleName],
     -- | @rules@ — the matcher that decides whether the mapping applies
     -- to an authenticated principal.
-    rmRules :: RoleMappingRule,
+    romRules :: RoleMappingRule,
     -- | @metadata@ — user-provided metadata.
-    rmMetadata :: KeyMap Value,
+    romMetadata :: KeyMap Value,
     -- | Catch-all for unknown sibling fields.
-    rmExtras :: KeyMap Value
+    romExtras :: KeyMap Value
   }
   deriving stock (Eq, Show)
 
@@ -153,11 +153,11 @@ data RoleMapping = RoleMapping
 defaultRoleMapping :: RoleMapping
 defaultRoleMapping =
   RoleMapping
-    { rmEnabled = Nothing,
-      rmRoles = [],
-      rmRules = RuleAny (RuleField KM.empty :| []),
-      rmMetadata = KM.empty,
-      rmExtras = KM.empty
+    { romEnabled = Nothing,
+      romRoles = [],
+      romRules = RuleAny (RuleField KM.empty :| []),
+      romMetadata = KM.empty,
+      romExtras = KM.empty
     }
 
 roleMappingKnownKeys :: [Text]
@@ -176,23 +176,23 @@ instance FromJSON RoleMapping where
               (KM.toList o)
     pure
       RoleMapping
-        { rmEnabled = enabled,
-          rmRoles = roles,
-          rmRules = rules,
-          rmMetadata = metadata,
-          rmExtras = extras
+        { romEnabled = enabled,
+          romRoles = roles,
+          romRules = rules,
+          romMetadata = metadata,
+          romExtras = extras
         }
 
 instance ToJSON RoleMapping where
   toJSON RoleMapping {..} =
     omitNulls $
       catMaybes
-        [ ("enabled" .=) <$> rmEnabled,
-          Just ("roles" .= rmRoles),
-          Just ("rules" .= rmRules),
-          Just ("metadata" .= rmMetadata)
+        [ ("enabled" .=) <$> romEnabled,
+          Just ("roles" .= romRoles),
+          Just ("rules" .= romRules),
+          Just ("metadata" .= romMetadata)
         ]
-        <> [toPair kv | kv <- KM.toList rmExtras]
+        <> [toPair kv | kv <- KM.toList romExtras]
     where
       toPair (k, v) = k .= v
 
@@ -227,19 +227,19 @@ instance ToJSON RoleMappingsListResponse where
 ------------------------------------------------------------------------------
 
 roleMappingEnabledLens :: Lens' RoleMapping (Maybe Bool)
-roleMappingEnabledLens = lens rmEnabled (\x y -> x {rmEnabled = y})
+roleMappingEnabledLens = lens romEnabled (\x y -> x {romEnabled = y})
 
 roleMappingRolesLens :: Lens' RoleMapping [RoleName]
-roleMappingRolesLens = lens rmRoles (\x y -> x {rmRoles = y})
+roleMappingRolesLens = lens romRoles (\x y -> x {romRoles = y})
 
 roleMappingRulesLens :: Lens' RoleMapping RoleMappingRule
-roleMappingRulesLens = lens rmRules (\x y -> x {rmRules = y})
+roleMappingRulesLens = lens romRules (\x y -> x {romRules = y})
 
 roleMappingMetadataLens :: Lens' RoleMapping (KeyMap Value)
-roleMappingMetadataLens = lens rmMetadata (\x y -> x {rmMetadata = y})
+roleMappingMetadataLens = lens romMetadata (\x y -> x {romMetadata = y})
 
 roleMappingExtrasLens :: Lens' RoleMapping (KeyMap Value)
-roleMappingExtrasLens = lens rmExtras (\x y -> x {rmExtras = y})
+roleMappingExtrasLens = lens romExtras (\x y -> x {romExtras = y})
 
 roleMappingsListResponseEntriesLens ::
   Lens' RoleMappingsListResponse [(RoleMappingName, RoleMapping)]
