@@ -559,6 +559,26 @@ module Database.Bloodhound.Common.Client
     getSLMStatus,
     stopSLM,
     startSLM,
+
+    -- ** Enrich
+    putEnrichPolicy,
+    getEnrichPolicy,
+    deleteEnrichPolicy,
+    executeEnrichPolicy,
+    executeEnrichPolicyWith,
+    getEnrichExecuteStats,
+    getEnrichPolicyExecuteStats,
+    EnrichPolicyId (..),
+    EnrichPolicyType (..),
+    EnrichPolicyConfig (..),
+    EnrichPolicy (..),
+    EnrichPolicyInfo (..),
+    EnrichPoliciesResponse (..),
+    EnrichPolicyPhase (..),
+    EnrichExecuteStatsEntry (..),
+    EnrichExecuteStatsResponse (..),
+    EnrichExecuteOptions (..),
+    defaultEnrichExecuteOptions,
     SLMPolicyId (..),
     SLMPolicy (..),
     SLMPolicyInfo (..),
@@ -3603,6 +3623,89 @@ stopSLM = performBHRequest Requests.stopSLM
 -- @since 0.26.0.0
 startSLM :: (MonadBH m) => m Acknowledged
 startSLM = performBHRequest Requests.startSLM
+
+------------------------------------------------------------------------------
+-- Enrich policy API
+
+-- | 'putEnrichPolicy' creates or replaces an enrich policy by id. Maps to
+-- @PUT /_enrich/policy/{policy_id}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-enrich-policy-api.html>.
+putEnrichPolicy ::
+  (MonadBH m) =>
+  EnrichPolicyId ->
+  EnrichPolicy ->
+  m Acknowledged
+putEnrichPolicy policyId policy =
+  performBHRequest $ Requests.putEnrichPolicy policyId policy
+
+-- | 'getEnrichPolicy' lists enrich policies. @'Nothing'@ returns every
+-- policy on the cluster; @'Just' pid@ returns just that one (as a
+-- singleton 'EnrichPoliciesResponse').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-enrich-policy-api.html>.
+getEnrichPolicy ::
+  (MonadBH m) =>
+  Maybe EnrichPolicyId ->
+  m EnrichPoliciesResponse
+getEnrichPolicy = performBHRequest . Requests.getEnrichPolicy
+
+-- | 'deleteEnrichPolicy' deletes a single enrich policy by id. Maps to
+-- @DELETE /_enrich/policy/{policy_id}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-enrich-policy-api.html>.
+deleteEnrichPolicy :: (MonadBH m) => EnrichPolicyId -> m Acknowledged
+deleteEnrichPolicy = performBHRequest . Requests.deleteEnrichPolicy
+
+-- | 'executeEnrichPolicy' triggers a synchronous execution of an enrich
+-- policy (creating\/refreshing its follower index). Maps to
+-- @POST /_enrich/policy/{policy_id}/_execute@ and returns 'Acknowledged'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-enrich-policy-api.html>.
+executeEnrichPolicy :: (MonadBH m) => EnrichPolicyId -> m Acknowledged
+executeEnrichPolicy = performBHRequest . Requests.executeEnrichPolicy
+
+-- | Like 'executeEnrichPolicy' but accepts 'EnrichExecuteOptions'
+-- carrying the documented URI parameter @wait_for_completion@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-enrich-policy-api.html>.
+executeEnrichPolicyWith ::
+  (MonadBH m) =>
+  EnrichPolicyId ->
+  EnrichExecuteOptions ->
+  m Acknowledged
+executeEnrichPolicyWith pid opts =
+  performBHRequest $ Requests.executeEnrichPolicyWith pid opts
+
+-- | 'getEnrichExecuteStats' reports the executor pool and per-policy
+-- execution statistics across the cluster. Maps to
+-- @GET /_enrich/_execute_stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/enrich-stats-api.html>.
+getEnrichExecuteStats :: (MonadBH m) => m EnrichExecuteStatsResponse
+getEnrichExecuteStats = performBHRequest Requests.getEnrichExecuteStats
+
+-- | 'getEnrichPolicyExecuteStats' reports execution statistics for a
+-- single enrich policy. Maps to
+-- @GET /_enrich/policy/{policy_id}/_execute_stats@ (per-policy variant,
+-- ES 7.16+).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/enrich-stats-api.html>.
+getEnrichPolicyExecuteStats ::
+  (MonadBH m) =>
+  EnrichPolicyId ->
+  m EnrichExecuteStatsResponse
+getEnrichPolicyExecuteStats =
+  performBHRequest . Requests.getEnrichPolicyExecuteStats
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.

@@ -392,6 +392,15 @@ module Database.Bloodhound.Common.Requests
     startSLM,
     stopSLM,
 
+    -- ** Enrich
+    putEnrichPolicy,
+    getEnrichPolicy,
+    deleteEnrichPolicy,
+    executeEnrichPolicy,
+    executeEnrichPolicyWith,
+    getEnrichExecuteStats,
+    getEnrichPolicyExecuteStats,
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -6450,3 +6459,128 @@ submitAsyncSearchWith ::
   BHRequest StatusDependant (AsyncSearchResult a)
 submitAsyncSearchWith opts search =
   post (["_async_search"] `withQueries` asyncSearchSubmitOptionsParams opts) (encode search)
+
+------------------------------------------------------------------------------
+-- Enrich policy API
+--
+
+-- * @PUT /_enrich/policy/{policy_id}@ — 'putEnrichPolicy'
+
+-- * @DELETE /_enrich/policy/{policy_id}@ — 'deleteEnrichPolicy'
+
+-- * @GET /_enrich/policy[/{policy_id}]@ — 'getEnrichPolicy'
+
+-- * @POST /_enrich/policy/{policy_id}/_execute@ — 'executeEnrichPolicy'
+
+-- * @GET /_enrich/_execute_stats@ — 'getEnrichExecuteStats'
+
+-- * @GET /_enrich/policy/{policy_id}/_execute_stats@ — 'getEnrichPolicyExecuteStats'
+
+-- | 'putEnrichPolicy' creates or replaces an enrich policy by id. Maps to
+-- @PUT /_enrich/policy/{policy_id}@ and returns 'Acknowledged' on
+-- success. The 'EnrichPolicy' body is encoded verbatim — its top-level
+-- object key is the policy type (@match@, @geo_match@, @range@) and its
+-- value is the 'EnrichPolicyConfig'.
+--
+-- Enrich is part of the free (basic) X-Pack tier and is available across
+-- ES 7.x\/8.x\/9.x with the same wire surface, so the request lives in
+-- the Common layer and is re-exported by every ES client module.
+-- OpenSearch does not implement the enrich API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/put-enrich-policy-api.html>.
+putEnrichPolicy ::
+  EnrichPolicyId ->
+  EnrichPolicy ->
+  BHRequest StatusDependant Acknowledged
+putEnrichPolicy (EnrichPolicyId pid) policy =
+  put ["_enrich", "policy", pid] (encode policy)
+
+-- | 'getEnrichPolicy' lists enrich policies.
+--
+-- * @'Nothing'@  → @GET /_enrich/policy@ returns every policy on the cluster.
+-- * @'Just' pid@ → @GET /_enrich/policy/{pid}@ returns just that one (as
+--   a singleton list inside the 'EnrichPoliciesResponse').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-enrich-policy-api.html>.
+getEnrichPolicy ::
+  Maybe EnrichPolicyId ->
+  BHRequest StatusDependant EnrichPoliciesResponse
+getEnrichPolicy mPolicyId =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mPolicyId of
+      Nothing -> ["_enrich", "policy"]
+      Just (EnrichPolicyId pid) -> ["_enrich", "policy", pid]
+
+-- | 'deleteEnrichPolicy' deletes a single enrich policy by id. Maps to
+-- @DELETE /_enrich/policy/{policy_id}@ and returns 'Acknowledged' on
+-- success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/delete-enrich-policy-api.html>.
+deleteEnrichPolicy ::
+  EnrichPolicyId ->
+  BHRequest StatusDependant Acknowledged
+deleteEnrichPolicy (EnrichPolicyId pid) =
+  delete ["_enrich", "policy", pid]
+
+-- | 'executeEnrichPolicy' triggers a synchronous execution of an enrich
+-- policy — ES creates (or refreshes) the @.enrich-{policy_id}-{version}@
+-- follower index used by @enrich@ processor queries. Maps to
+-- @POST /_enrich/policy/{policy_id}/_execute@ with
+-- @wait_for_completion@ defaulted to @true@ by the server, returning
+-- 'Acknowledged' on success. Use 'executeEnrichPolicyWith' to set
+-- @wait_for_completion=false@ (the response then becomes a task handle,
+-- which is outside the typed envelope and must be decoded separately).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-enrich-policy-api.html>.
+executeEnrichPolicy ::
+  EnrichPolicyId ->
+  BHRequest StatusDependant Acknowledged
+executeEnrichPolicy pid =
+  executeEnrichPolicyWith pid defaultEnrichExecuteOptions
+
+-- | Like 'executeEnrichPolicy' but accepts 'EnrichExecuteOptions' carrying
+-- the documented URI parameter @wait_for_completion@.
+-- 'defaultEnrichExecuteOptions' makes this byte-for-byte equivalent to
+-- 'executeEnrichPolicy'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/execute-enrich-policy-api.html>.
+executeEnrichPolicyWith ::
+  EnrichPolicyId ->
+  EnrichExecuteOptions ->
+  BHRequest StatusDependant Acknowledged
+executeEnrichPolicyWith (EnrichPolicyId pid) opts =
+  post
+    (["_enrich", "policy", pid, "_execute"] `withQueries` enrichExecuteOptionsParams opts)
+    emptyBody
+
+-- | 'getEnrichExecuteStats' reports the executor pool and per-policy
+-- execution statistics across the cluster. Maps to
+-- @GET /_enrich/_execute_stats@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/enrich-stats-api.html>.
+getEnrichExecuteStats ::
+  BHRequest StatusDependant EnrichExecuteStatsResponse
+getEnrichExecuteStats =
+  get ["_enrich", "_execute_stats"]
+
+-- | 'getEnrichPolicyExecuteStats' reports the executor pool and execution
+-- statistics for a single enrich policy. Maps to
+-- @GET /_enrich/policy/{policy_id}/_execute_stats@ (the per-policy variant
+-- added in ES 7.16). The response shape is identical to
+-- 'getEnrichExecuteStats' but the @execute_stats@ array is filtered to
+-- the requested policy.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/enrich-stats-api.html>.
+getEnrichPolicyExecuteStats ::
+  EnrichPolicyId ->
+  BHRequest StatusDependant EnrichExecuteStatsResponse
+getEnrichPolicyExecuteStats (EnrichPolicyId pid) =
+  get ["_enrich", "policy", pid, "_execute_stats"]

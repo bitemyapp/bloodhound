@@ -73,6 +73,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Dangling
       Database.Bloodhound.Internal.Versions.Common.Types.DiskUsage
       Database.Bloodhound.Internal.Versions.Common.Types.Document
+      Database.Bloodhound.Internal.Versions.Common.Types.Enrich
       Database.Bloodhound.Internal.Versions.Common.Types.Explain
       Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
       Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps
@@ -278,6 +279,7 @@ test-suite bloodhound-tests
       Test.DataStreamsSpec
       Test.DiskUsageSpec
       Test.DownsampleSpec
+      Test.EnrichSpec
       Test.EsQueryLanguageSpec
       Test.EsQueryViewsSpec
       Test.EventQueryLanguageSpec

@@ -121,6 +121,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Count as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Dangling as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.DiskUsage as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Document as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Enrich as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Explain as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldCaps as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.FieldUsageStats as Reexport
