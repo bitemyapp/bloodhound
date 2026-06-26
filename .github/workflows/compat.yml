@@ -51,7 +51,14 @@ jobs:
       - name: Launch docker
         run: |
           ${{ matrix.dockerCommand }}
-          timeout 300 bash -c "until docker logs es | grep '${{ matrix.readyCondition }}'; do sleep 2; done"
+          # Wait for the cluster to be reachable and out of the RED/init
+          # state. The old `docker logs es | grep GREEN` gate was flaky:
+          # a single-node cluster is GREEN only briefly at boot (it drops
+          # to YELLOW once replica-bearing indices exist), and a slow image
+          # start missed that window entirely — surfacing as `timeout`
+          # exit 124. Polling the HTTP health endpoint is reliable across
+          # ES 7/8/9 and OpenSearch.
+          timeout 300 bash -c 'until curl -fsS http://localhost:9200/_cluster/health 2>/dev/null | grep -qE "\"status\":\"(green|yellow)\""; do sleep 2; done'
           # Relax disk watermarks: GHA runners have limited disk and ES/OS
           # block writes (cluster RED) once the high watermark (90%) is crossed.
           curl -s -X PUT "http://localhost:9200/_cluster/settings" \

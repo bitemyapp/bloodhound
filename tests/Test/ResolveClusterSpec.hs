@@ -152,9 +152,12 @@ spec = do
     [ElasticSearch9]
     $ describe "Resolve cluster API (live integration)"
     $ do
-      it "resolveCluster Nothing returns a parseable response" $
+      it "resolveCluster with an index pattern returns the local cluster" $
         withTestEnv $ do
-          result <- tryEsError $ ClientES9.resolveCluster Nothing
+          -- 'GET /_resolve/cluster' with no index expression returns {} on a
+          -- single-node cluster with no remotes; the (local) entry only
+          -- appears once an index expression is supplied.
+          result <- tryEsError $ ClientES9.resolveCluster (Just ["bloodhound-tests-*"])
           liftIO $
             case result of
               Left e

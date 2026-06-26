@@ -290,7 +290,7 @@ hdiagAffectedResourcesLens =
 -- | Resources named by a 'HealthDiagnosis'. Every field is optional; the
 -- server only populates the ones relevant to the diagnosis.
 data DiagnosisAffectedResources = DiagnosisAffectedResources
-  { darIndices :: Maybe Object,
+  { darIndices :: Maybe [Text],
     darNodes :: Maybe [Value],
     darSlmPolicies :: Maybe [Text],
     darFeatureStates :: Maybe [Text],
@@ -318,7 +318,7 @@ instance FromJSON DiagnosisAffectedResources where
       <*> o .:? "snapshot_repositories"
   parseJSON x = typeMismatch "DiagnosisAffectedResources" x
 
-darIndicesLens :: Lens' DiagnosisAffectedResources (Maybe Object)
+darIndicesLens :: Lens' DiagnosisAffectedResources (Maybe [Text])
 darIndicesLens = lens darIndices (\x y -> x {darIndices = y})
 
 darNodesLens :: Lens' DiagnosisAffectedResources (Maybe [Value])
