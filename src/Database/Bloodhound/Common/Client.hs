@@ -594,6 +594,39 @@ module Database.Bloodhound.Common.Client
     RepositoryMeteringInfo (..),
     RepositoriesMeteringNodesSummary (..),
 
+    -- ** Watcher
+    putWatch,
+    getWatch,
+    deleteWatch,
+    executeWatch,
+    executeWatchWith,
+    ackWatch,
+    activateWatch,
+    deactivateWatch,
+    watcherStats,
+    watcherStatsWith,
+    getWatcherSettings,
+    updateWatcherSettings,
+    startWatcher,
+    stopWatcher,
+    WatchId (..),
+    WatchBody (..),
+    Watch (..),
+    WatchStatus (..),
+    WatchState (..),
+    ExecuteWatchRequest (..),
+    ExecuteWatchResponse (..),
+    ExecuteWatchOptions (..),
+    defaultExecuteWatchOptions,
+    AckWatchResponse (..),
+    WatchStateResponse (..),
+    AckState (..),
+    WatchExecutionState (..),
+    WatcherStatsResponse (..),
+    WatcherStatsSummary (..),
+    WatcherStatsMetric (..),
+    WatcherSettings (..),
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -3745,6 +3778,154 @@ deleteRepositoriesMetering ::
   m Acknowledged
 deleteRepositoriesMetering =
   performBHRequest . Requests.deleteRepositoriesMetering
+
+------------------------------------------------------------------------------
+-- Watcher API
+
+-- | 'putWatch' creates or updates a single watch by id. Maps to
+-- @PUT /_watcher/watch/{id}@ and returns 'Acknowledged' on success. The
+-- 'WatchBody' is carried as an opaque 'Data.Aeson.Value' — see
+-- "Database.Bloodhound.Internal.Versions.Common.Types.Watcher" for the
+-- rationale.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-put-watch.html>.
+putWatch :: (MonadBH m) => WatchId -> WatchBody -> m Acknowledged
+putWatch wid body = performBHRequest $ Requests.putWatch wid body
+
+-- | 'getWatch' retrieves a single watch by id. Maps to
+-- @GET /_watcher/watch/{id}@ and returns the full 'Watch' (typed envelope
+-- + opaque watch DSL). A missing watch surfaces as an 'EsError'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-get-watch.html>.
+getWatch :: (MonadBH m) => WatchId -> m Watch
+getWatch = performBHRequest . Requests.getWatch
+
+-- | 'deleteWatch' deletes a single watch by id. Maps to
+-- @DELETE /_watcher/watch/{id}@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-delete-watch.html>.
+deleteWatch :: (MonadBH m) => WatchId -> m Acknowledged
+deleteWatch = performBHRequest . Requests.deleteWatch
+
+-- | 'executeWatch' dry-runs the stored watch with the given id. Maps to
+-- @POST /_watcher/watch/{id}/_execute@ with no body and returns the
+-- execution record on success. Equivalent to
+-- @'executeWatchWith' 'defaultExecuteWatchOptions' wid 'Nothing'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-execute-watch.html>.
+executeWatch ::
+  (MonadBH m) =>
+  WatchId ->
+  m ExecuteWatchResponse
+executeWatch wid =
+  performBHRequest $ Requests.executeWatch wid
+
+-- | 'executeWatchWith' is the fully-parameterised form of 'executeWatch'.
+-- Every URI parameter accepted by @POST /_watcher/watch/{id}/_execute@ is
+-- exposed via 'ExecuteWatchOptions'; supplying a 'Just' 'ExecuteWatchRequest'
+-- body runs an inline watch instead of the stored one.
+executeWatchWith ::
+  (MonadBH m) =>
+  ExecuteWatchOptions ->
+  WatchId ->
+  Maybe ExecuteWatchRequest ->
+  m ExecuteWatchResponse
+executeWatchWith opts wid mBody =
+  performBHRequest $ Requests.executeWatchWith opts wid mBody
+
+-- | 'ackWatch' acknowledges the actions of a watch by id. Maps to
+-- @PUT /_watcher/watch/{id}/_ack@ and returns the watch's updated
+-- acknowledge state.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-ack-watch.html>.
+ackWatch :: (MonadBH m) => WatchId -> m AckWatchResponse
+ackWatch = performBHRequest . Requests.ackWatch
+
+-- | 'activateWatch' (re)activates a watch by id. Maps to
+-- @PUT /_watcher/watch/{id}/_activate@ and returns the watch's updated
+-- state.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-activate-watch.html>.
+activateWatch ::
+  (MonadBH m) =>
+  WatchId ->
+  m WatchStateResponse
+activateWatch = performBHRequest . Requests.activateWatch
+
+-- | 'deactivateWatch' pauses a watch by id. Maps to
+-- @PUT /_watcher/watch/{id}/_deactivate@ and returns the watch's updated
+-- state.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-deactivate-watch.html>.
+deactivateWatch ::
+  (MonadBH m) =>
+  WatchId ->
+  m WatchStateResponse
+deactivateWatch = performBHRequest . Requests.deactivateWatch
+
+-- | 'watcherStats' reports cluster-wide Watcher statistics. Maps to
+-- @GET /_watcher/_stats@ (every metric). Equivalent to
+-- @'watcherStatsWith' 'Nothing'@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stats.html>.
+watcherStats :: (MonadBH m) => m WatcherStatsResponse
+watcherStats = performBHRequest Requests.watcherStats
+
+-- | 'watcherStatsWith' is the fully-parameterised form of 'watcherStats'.
+-- Supplying 'Just' a 'WatcherStatsMetric' narrows the response to that
+-- metric; 'Nothing' (or 'Just' 'WatcherStatsMetricAll') requests every
+-- metric.
+watcherStatsWith ::
+  (MonadBH m) =>
+  Maybe WatcherStatsMetric ->
+  m WatcherStatsResponse
+watcherStatsWith = performBHRequest . Requests.watcherStatsWith
+
+-- | 'getWatcherSettings' reads the cluster-wide Watcher settings. Maps to
+-- @GET /_watcher/settings@.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-update-settings.html>.
+getWatcherSettings :: (MonadBH m) => m WatcherSettings
+getWatcherSettings = performBHRequest Requests.getWatcherSettings
+
+-- | 'updateWatcherSettings' updates the cluster-wide Watcher settings.
+-- Maps to @PUT /_watcher/settings@ and returns 'Acknowledged' on success.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-update-settings.html>.
+updateWatcherSettings ::
+  (MonadBH m) =>
+  WatcherSettings ->
+  m Acknowledged
+updateWatcherSettings = performBHRequest . Requests.updateWatcherSettings
+
+-- | 'startWatcher' starts the Watcher service cluster-wide. Maps to
+-- @POST /_watcher/_start@ and returns 'Acknowledged' on success. This is
+-- the inverse of 'stopWatcher'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-start.html>.
+startWatcher :: (MonadBH m) => m Acknowledged
+startWatcher = performBHRequest Requests.startWatcher
+
+-- | 'stopWatcher' stops the Watcher service cluster-wide. Maps to
+-- @POST /_watcher/_stop@ and returns 'Acknowledged' on success. In-flight
+-- watch executions are allowed to finish; no new watches will fire until
+-- the service is restarted (via 'startWatcher').
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/watcher-api-stop.html>.
+stopWatcher :: (MonadBH m) => m Acknowledged
+stopWatcher = performBHRequest Requests.stopWatcher
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.

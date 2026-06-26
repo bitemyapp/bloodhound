@@ -131,6 +131,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.VectorTile
       Database.Bloodhound.Internal.Versions.Common.Types.VersionType
       Database.Bloodhound.Internal.Versions.Common.Types.VotingConfigExclusion
+      Database.Bloodhound.Internal.Versions.Common.Types.Watcher
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
@@ -406,6 +407,7 @@ test-suite bloodhound-tests
       Test.ValidateSpec
       Test.VectorTileSpec
       Test.VotingConfigExclusionsSpec
+      Test.WatcherSpec
       Test.XpackUsageSpec
       TestsUtils.ApproxEq
       TestsUtils.Common

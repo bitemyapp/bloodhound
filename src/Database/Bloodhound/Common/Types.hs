@@ -164,3 +164,4 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Validate as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VectorTile as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VersionType as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.VotingConfigExclusion as Reexport
+import Database.Bloodhound.Internal.Versions.Common.Types.Watcher as Reexport
