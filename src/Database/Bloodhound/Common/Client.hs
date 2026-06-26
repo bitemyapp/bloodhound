@@ -586,6 +586,14 @@ module Database.Bloodhound.Common.Client
     SLMOperationMode (..),
     SLMStatus (..),
 
+    -- ** Repositories Metering
+    getRepositoriesMetering,
+    deleteRepositoriesMetering,
+    RepositoriesMeteringResponse (..),
+    NodeRepositoriesMetering (..),
+    RepositoryMeteringInfo (..),
+    RepositoriesMeteringNodesSummary (..),
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -3706,6 +3714,37 @@ getEnrichPolicyExecuteStats ::
   m EnrichExecuteStatsResponse
 getEnrichPolicyExecuteStats =
   performBHRequest . Requests.getEnrichPolicyExecuteStats
+
+------------------------------------------------------------------------------
+-- Repositories metering API
+
+-- | 'getRepositoriesMetering' reports the repository metering counters
+-- (snapshot creation\/deletion throughput and counts) for each
+-- cloud-backed repository on each node. @'Nothing'@ is cluster-wide
+-- (@GET /_nodes/_repositories_metering@); @'Just' sel@ scopes to a
+-- 'NodeSelection' (@GET /_nodes/{seg}/_repositories_metering@).
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/repository-metering-api.html>.
+getRepositoriesMetering ::
+  (MonadBH m) =>
+  Maybe NodeSelection ->
+  m RepositoriesMeteringResponse
+getRepositoriesMetering =
+  performBHRequest . Requests.getRepositoriesMetering
+
+-- | 'deleteRepositoriesMetering' resets the repository metering counters
+-- to zero across the cluster (@'Nothing'@) or on a node selection
+-- (@'Just'@), returning 'Acknowledged'.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/repository-metering-api.html>.
+deleteRepositoriesMetering ::
+  (MonadBH m) =>
+  Maybe NodeSelection ->
+  m Acknowledged
+deleteRepositoriesMetering =
+  performBHRequest . Requests.deleteRepositoriesMetering
 
 -- | 'getMigrationDeprecations' lists the deprecation warnings that would
 -- affect a major-version upgrade.

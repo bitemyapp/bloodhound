@@ -401,6 +401,10 @@ module Database.Bloodhound.Common.Requests
     getEnrichExecuteStats,
     getEnrichPolicyExecuteStats,
 
+    -- ** Repositories Metering
+    getRepositoriesMetering,
+    deleteRepositoriesMetering,
+
     -- ** Migration
     getMigrationDeprecations,
     getSystemFeatures,
@@ -6584,3 +6588,74 @@ getEnrichPolicyExecuteStats ::
   BHRequest StatusDependant EnrichExecuteStatsResponse
 getEnrichPolicyExecuteStats (EnrichPolicyId pid) =
   get ["_enrich", "policy", pid, "_execute_stats"]
+
+------------------------------------------------------------------------------
+-- Repositories metering API
+--
+
+-- * @GET /_nodes/_repositories_metering@ — 'getRepositoriesMetering'
+
+--   (cluster-wide)
+
+-- * @GET /_nodes/{selection}/_repositories_metering@ — scoped to a
+
+--   'NodeSelection'
+
+-- * @DELETE /_nodes/_repositories_metering@ — 'deleteRepositoriesMetering'
+
+--   (resets the metering counters, returns 'Acknowledged')
+
+-- * @DELETE /_nodes/{selection}/_repositories_metering@ — scoped
+
+-- | 'getRepositoriesMetering' reports the repository metering counters
+-- (snapshot creation\/deletion throughput and counts) for each
+-- cloud-backed repository on each node. Maps to
+-- @GET /_nodes/_repositories_metering@ when @Nothing@, or
+-- @GET /_nodes/{seg}/_repositories_metering@ scoped to a
+-- 'NodeSelection' when @'Just'@ (the segment rendered by
+-- 'nodeSelectionSeg': @_local@, @_all@, or a comma-joined selector list).
+--
+-- * @'Nothing'@           → @GET /_nodes/_repositories_metering@
+-- * @'Just' 'LocalNode'@  → @GET /_nodes/_local/_repositories_metering@
+-- * @'Just' 'AllNodes'@   → @GET /_nodes/_all/_repositories_metering@
+-- * @'Just' ('NodeList' ...)@ → @GET /_nodes/{csv}/_repositories_metering@
+--
+-- Repositories metering is part of the free (basic) X-Pack tier and is
+-- available across ES 7.x\/8.x\/9.x with the same wire surface, so the
+-- request lives in the Common layer and is re-exported by every ES
+-- client module. OpenSearch does not implement this API.
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/repository-metering-api.html>.
+getRepositoriesMetering ::
+  Maybe NodeSelection ->
+  BHRequest StatusDependant RepositoriesMeteringResponse
+getRepositoriesMetering mSelection =
+  get @StatusDependant endpoint
+  where
+    endpoint = case mSelection of
+      Nothing -> ["_nodes", "_repositories_metering"]
+      Just sel -> ["_nodes", nodeSelectionSeg sel, "_repositories_metering"]
+
+-- | 'deleteRepositoriesMetering' resets the repository metering counters
+-- to zero across the cluster (@'Nothing'@) or on a node selection
+-- (@'Just'@). Maps to @DELETE /_nodes/_repositories_metering@ or
+-- @DELETE /_nodes/{seg}/_repositories_metering@ and returns
+-- 'Acknowledged' on success.
+--
+-- * @'Nothing'@           → @DELETE /_nodes/_repositories_metering@
+-- * @'Just' 'LocalNode'@  → @DELETE /_nodes/_local/_repositories_metering@
+-- * @'Just' 'AllNodes'@   → @DELETE /_nodes/_all/_repositories_metering@
+-- * @'Just' ('NodeList' ...)@ → @DELETE /_nodes/{csv}/_repositories_metering@
+--
+-- See
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/repository-metering-api.html>.
+deleteRepositoriesMetering ::
+  Maybe NodeSelection ->
+  BHRequest StatusDependant Acknowledged
+deleteRepositoriesMetering mSelection =
+  delete endpoint
+  where
+    endpoint = case mSelection of
+      Nothing -> ["_nodes", "_repositories_metering"]
+      Just sel -> ["_nodes", nodeSelectionSeg sel, "_repositories_metering"]

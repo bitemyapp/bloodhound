@@ -109,6 +109,7 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Refresh
       Database.Bloodhound.Internal.Versions.Common.Types.ReloadSearchAnalyzers
       Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo
+      Database.Bloodhound.Internal.Versions.Common.Types.RepositoriesMetering
       Database.Bloodhound.Internal.Versions.Common.Types.Reroute
       Database.Bloodhound.Internal.Versions.Common.Types.Retriever
       Database.Bloodhound.Internal.Versions.Common.Types.Script
@@ -350,6 +351,7 @@ test-suite bloodhound-tests
       Test.RenderTemplateSpec
       Test.RerouteSpec
       Test.ReloadSearchAnalyzersSpec
+      Test.RepositoriesMeteringSpec
       Test.ResolveClusterSpec
       Test.SearchApplicationsSpec
       Test.SimulateIngestSpec
