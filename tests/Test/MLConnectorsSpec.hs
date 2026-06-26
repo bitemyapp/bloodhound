@@ -71,13 +71,13 @@ spec = describe "ML Commons connector APIs" $ do
                 connectorInfoActions =
                   Just
                     [ MLConnectorAction
-                        { connectorActionType = "predict",
-                          connectorActionMethod = Just "POST",
-                          connectorActionUrl = Just "https://x",
-                          connectorActionHeaders = Nothing,
-                          connectorActionRequestBody = Nothing,
-                          connectorActionPreProcessFunction = Nothing,
-                          connectorActionPostProcessFunction = Nothing
+                        { mlConnectorActionType = "predict",
+                          mlConnectorActionMethod = Just "POST",
+                          mlConnectorActionUrl = Just "https://x",
+                          mlConnectorActionHeaders = Nothing,
+                          mlConnectorActionRequestBody = Nothing,
+                          mlConnectorActionPreProcessFunction = Nothing,
+                          mlConnectorActionPostProcessFunction = Nothing
                         }
                     ],
                 connectorInfoBackendRoles = Nothing,

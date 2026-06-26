@@ -78,37 +78,37 @@ instance FromJSON ConnectorProtocol where
 -- @post_process_function@ are Painless script strings run before\/after
 -- the HTTP call.
 data MLConnectorAction = MLConnectorAction
-  { connectorActionType :: Text,
-    connectorActionMethod :: Maybe Text,
-    connectorActionUrl :: Maybe Text,
-    connectorActionHeaders :: Maybe Value,
-    connectorActionRequestBody :: Maybe Text,
-    connectorActionPreProcessFunction :: Maybe Text,
-    connectorActionPostProcessFunction :: Maybe Text
+  { mlConnectorActionType :: Text,
+    mlConnectorActionMethod :: Maybe Text,
+    mlConnectorActionUrl :: Maybe Text,
+    mlConnectorActionHeaders :: Maybe Value,
+    mlConnectorActionRequestBody :: Maybe Text,
+    mlConnectorActionPreProcessFunction :: Maybe Text,
+    mlConnectorActionPostProcessFunction :: Maybe Text
   }
   deriving stock (Eq, Show)
 
 instance FromJSON MLConnectorAction where
   parseJSON = withObject "MLConnectorAction" $ \v -> do
-    connectorActionType <- v .: "action_type"
-    connectorActionMethod <- v .:? "method"
-    connectorActionUrl <- v .:? "url"
-    connectorActionHeaders <- v .:? "headers"
-    connectorActionRequestBody <- v .:? "request_body"
-    connectorActionPreProcessFunction <- v .:? "pre_process_function"
-    connectorActionPostProcessFunction <- v .:? "post_process_function"
+    mlConnectorActionType <- v .: "action_type"
+    mlConnectorActionMethod <- v .:? "method"
+    mlConnectorActionUrl <- v .:? "url"
+    mlConnectorActionHeaders <- v .:? "headers"
+    mlConnectorActionRequestBody <- v .:? "request_body"
+    mlConnectorActionPreProcessFunction <- v .:? "pre_process_function"
+    mlConnectorActionPostProcessFunction <- v .:? "post_process_function"
     pure MLConnectorAction {..}
 
 instance ToJSON MLConnectorAction where
   toJSON MLConnectorAction {..} =
     omitNulls
-      [ "action_type" .= connectorActionType,
-        "method" .= connectorActionMethod,
-        "url" .= connectorActionUrl,
-        "headers" .= connectorActionHeaders,
-        "request_body" .= connectorActionRequestBody,
-        "pre_process_function" .= connectorActionPreProcessFunction,
-        "post_process_function" .= connectorActionPostProcessFunction
+      [ "action_type" .= mlConnectorActionType,
+        "method" .= mlConnectorActionMethod,
+        "url" .= mlConnectorActionUrl,
+        "headers" .= mlConnectorActionHeaders,
+        "request_body" .= mlConnectorActionRequestBody,
+        "pre_process_function" .= mlConnectorActionPreProcessFunction,
+        "post_process_function" .= mlConnectorActionPostProcessFunction
       ]
 
 -- | Request body for @POST /_plugins/_ml/connectors/_create@. @name@,
