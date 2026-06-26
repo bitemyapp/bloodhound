@@ -4,16 +4,16 @@ module Test.InferenceSpec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Map.Strict as Map
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
-import qualified Database.Bloodhound.ElasticSearch8.Types as Types
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as RequestsES8
+import Database.Bloodhound.ElasticSearch8.Types qualified as Types
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -387,7 +387,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
               ),
               ( "custom",
                 Types.CustomProvider
-                  (Types.CustomServiceSettings (object ["a" .= (1 :: Int)]) (object ["b" .= (2 :: Int)]) (object []) (Just 4) Nothing Nothing Nothing (Just "https://custom"))
+                  (Types.CustomServiceSettings (object ["a" .= (1 :: Int)]) (object ["b" .= (2 :: Int)]) (Types.SecretValue (object [])) (Just 4) Nothing Nothing Nothing (Just "https://custom"))
                   (Just (Types.CustomTaskSettings (Just (object ["x" .= (1 :: Int)]))))
               ),
               ( "watsonxai",

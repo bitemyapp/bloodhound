@@ -82,6 +82,7 @@ import Data.Maybe (catMaybes, fromMaybe)
 import Data.String (IsString)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Lens', Pair, Parser, lens, omitNulls)
+import Database.Bloodhound.Internal.Utils.Secret (SecretText (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles
   ( Role (..),
     RoleName (..),
@@ -161,15 +162,17 @@ instance FromJSON CreateApiKeyRequest where
 
 -- | Response of @POST /_security/api_key@ and @.../_grant@. The
 -- @api_key@ (plaintext secret) and @encoded@ (base64 @id:api_key@) are
--- present ONLY here — ES never returns them again on retrieval.
+-- present ONLY here — ES never returns them again on retrieval. Both
+-- are wrapped in 'SecretText' so 'show' never leaks them to debug
+-- output, test diffs, or exception rendering.
 data ApiKeyCreatedResponse = ApiKeyCreatedResponse
   { akcId :: ApiKeyId,
     akcName :: ApiKeyName,
     -- | The plaintext secret. Present only on create/grant.
-    akcApiKey :: Maybe Text,
+    akcApiKey :: Maybe SecretText,
     -- | The base64 @id:api_key@ convenience token. Present only on
     -- create/grant.
-    akcEncoded :: Maybe Text,
+    akcEncoded :: Maybe SecretText,
     akcMetadata :: Maybe (KeyMap Value)
   }
   deriving stock (Eq, Show)
@@ -277,14 +280,16 @@ instance FromJSON ApiKeySpec where
 -- | Request body for @POST /_security/api_key/grant@. The fields
 -- populated depend on 'gbrGrantType': @access_token@ needs
 -- 'ggrAccessToken', @password@ needs 'ggrUsername' \/ 'ggrPassword'.
+-- The credential-bearing fields ('ggrAccessToken', 'ggrPassword') are
+-- wrapped in 'SecretText' so 'show' never leaks them.
 data GrantApiKeyRequest = GrantApiKeyRequest
   { ggrGrantType :: GrantType,
     -- | For 'GrantTypeAccessToken': the bearer token to act as.
-    ggrAccessToken :: Maybe Text,
+    ggrAccessToken :: Maybe SecretText,
     -- | For 'GrantTypePassword': the username to act as.
     ggrUsername :: Maybe Text,
     -- | For 'GrantTypePassword': that user's password.
-    ggrPassword :: Maybe Text,
+    ggrPassword :: Maybe SecretText,
     ggrApiKey :: ApiKeySpec,
     -- | Optional @run_as@ — a user to impersonate.
     ggrRunAs :: Maybe [Text]

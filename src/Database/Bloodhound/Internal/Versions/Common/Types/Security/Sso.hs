@@ -102,6 +102,7 @@ import Data.Maybe (catMaybes, fromMaybe)
 import Data.String (IsString)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens, omitNulls)
+import Database.Bloodhound.Internal.Utils.Secret (SecretText (..))
 
 ------------------------------------------------------------------------------
 -- Identity
@@ -109,15 +110,17 @@ import Database.Bloodhound.Internal.Utils.Imports (Lens', lens, omitNulls)
 
 -- | An Elasticsearch access token — the @access_token@ string returned
 -- by every token-minting endpoint. Sent back to ES in an
--- @Authorization: Bearer ...@ header.
-newtype SsoToken = SsoToken {unSsoToken :: Text}
+-- @Authorization: Bearer ...@ header. The inner 'SecretText' ensures
+-- 'show' never leaks the token.
+newtype SsoToken = SsoToken {unSsoToken :: SecretText}
   deriving newtype (Eq, Show, Ord, IsString, ToJSON, FromJSON)
 
 -- | An Elasticsearch refresh token — the @refresh_token@ string used to
 -- mint a new access token before the old one expires. Returned by the
 -- @password@, @_kerberos@, and SAML\/OIDC authenticate flows (but NOT
--- by @client_credentials@).
-newtype SsoRefreshToken = SsoRefreshToken {unSsoRefreshToken :: Text}
+-- by @client_credentials@). The inner 'SecretText' ensures 'show'
+-- never leaks the token.
+newtype SsoRefreshToken = SsoRefreshToken {unSsoRefreshToken :: SecretText}
   deriving newtype (Eq, Show, Ord, IsString, ToJSON, FromJSON)
 
 ------------------------------------------------------------------------------
@@ -160,12 +163,14 @@ instance FromJSON OAuth2GrantType where
 -- populated depend on 'gtqGrantType': @password@ needs
 -- 'gtqUsername' \/ 'gtqPassword'; @_kerberos@ needs 'gtqKerberosTicket';
 -- @refresh_token@ needs 'gtqRefreshToken'; @client_credentials@ needs
--- none of these.
+-- none of these. Credential-bearing fields ('gtqPassword',
+-- 'gtqKerberosTicket') are wrapped in 'SecretText' so 'show' never
+-- leaks them.
 data GetTokenRequest = GetTokenRequest
   { gtqGrantType :: OAuth2GrantType,
     gtqUsername :: Maybe Text,
-    gtqPassword :: Maybe Text,
-    gtqKerberosTicket :: Maybe Text,
+    gtqPassword :: Maybe SecretText,
+    gtqKerberosTicket :: Maybe SecretText,
     gtqRefreshToken :: Maybe SsoRefreshToken,
     -- | @scope@ — currently always issued as @FULL@ regardless of the
     -- value sent.
@@ -329,7 +334,7 @@ data GetTokenResponse = GetTokenResponse
     gtrType :: Maybe Text,
     gtrExpiresIn :: Int,
     gtrRefreshToken :: Maybe SsoRefreshToken,
-    gtrKerberosAuthenticationResponseToken :: Maybe Text,
+    gtrKerberosAuthenticationResponseToken :: Maybe SecretText,
     gtrAuthentication :: Maybe TokenAuthentication
   }
   deriving stock (Eq, Show)
@@ -372,9 +377,10 @@ instance ToJSON GetTokenResponse where
 -- | Request body for @DELETE /_security/oauth2/token@. Either
 -- 'ittToken' \/ 'ittRefreshToken' (single-token invalidation) OR
 -- 'ittRealmName' \/ 'ittUsername' (bulk per-realm\/user) — ES rejects
--- mixing the two groups.
+-- mixing the two groups. The credential-bearing 'ittToken' is wrapped
+-- in 'SecretText' so 'show' never leaks it.
 data InvalidateTokenRequest = InvalidateTokenRequest
-  { ittToken :: Maybe Text,
+  { ittToken :: Maybe SecretText,
     ittRefreshToken :: Maybe SsoRefreshToken,
     ittRealmName :: Maybe Text,
     ittUsername :: Maybe Text
@@ -625,10 +631,13 @@ instance ToJSON SamlPrepareResponse where
         "redirect" .= sppRedirect
       ]
 
--- | Request body for @POST /_security/saml/authenticate@.
+-- | Request body for @POST /_security/saml/authenticate@. The
+-- @content@ field is the base64-encoded SAML @<Response>@ from the
+-- IdP — a bearer assertion that authenticates the caller — and is
+-- wrapped in 'SecretText' so 'show' never leaks it.
 data SamlAuthenticateRequest = SamlAuthenticateRequest
   { -- | @content@ — the base64-encoded SAML @<Response>@ from the IdP.
-    sarContent :: Text,
+    sarContent :: SecretText,
     -- | @ids@ — every outstanding SAML request id for this user
     -- (including the one from 'sppId').
     sarIds :: [Text],

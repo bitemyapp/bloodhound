@@ -205,16 +205,21 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
     defaultStreamChatCompletionInferenceOptions,
     streamChatCompletionInferenceOptionsParams,
     sccioTimeoutLens,
+
+    -- * Secret-bearing field wrappers
+    SecretText (..),
+    SecretValue (..),
   )
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as M
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as M
 import Data.String (IsString)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Utils.Secret (SecretText (..), SecretValue (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
   ( TimeUnits,
     timeUnitsSuffix,
@@ -422,9 +427,10 @@ adaptiveAllocationsMaxNumberOfAllocationsLens :: Lens' AdaptiveAllocations (Mayb
 adaptiveAllocationsMaxNumberOfAllocationsLens =
   lens aaMaxNumberOfAllocations (\x y -> x {aaMaxNumberOfAllocations = y})
 
--- | @service_settings@ for an OpenAI inference endpoint.
+-- | @service_settings@ for an OpenAI inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data OpenAIServiceSettings = OpenAIServiceSettings
-  { oassApiKey :: Maybe Text,
+  { oassApiKey :: Maybe SecretText,
     oassModelId :: Text,
     oassOrganizationId :: Maybe Text,
     oassUrl :: Maybe Text,
@@ -457,7 +463,7 @@ instance FromJSON OpenAIServiceSettings where
       <*> o .:? "similarity"
       <*> o .:? "rate_limit"
 
-openAIServiceSettingsApiKeyLens :: Lens' OpenAIServiceSettings (Maybe Text)
+openAIServiceSettingsApiKeyLens :: Lens' OpenAIServiceSettings (Maybe SecretText)
 openAIServiceSettingsApiKeyLens = lens oassApiKey (\x y -> x {oassApiKey = y})
 
 openAIServiceSettingsModelIdLens :: Lens' OpenAIServiceSettings Text
@@ -508,9 +514,10 @@ openAITaskSettingsUserLens = lens oatsUser (\x y -> x {oatsUser = y})
 openAITaskSettingsHeadersLens :: Lens' OpenAITaskSettings (Maybe (M.Map Text Text))
 openAITaskSettingsHeadersLens = lens oatsHeaders (\x y -> x {oatsHeaders = y})
 
--- | @service_settings@ for a Cohere inference endpoint.
+-- | @service_settings@ for a Cohere inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data CohereServiceSettings = CohereServiceSettings
-  { cssApiKey :: Maybe Text,
+  { cssApiKey :: Maybe SecretText,
     cssModelId :: Text,
     cssEmbeddingType :: Maybe CohereEmbeddingType,
     cssSimilarity :: Maybe Similarity,
@@ -537,7 +544,7 @@ instance FromJSON CohereServiceSettings where
       <*> o .:? "similarity"
       <*> o .:? "rate_limit"
 
-cohereServiceSettingsApiKeyLens :: Lens' CohereServiceSettings (Maybe Text)
+cohereServiceSettingsApiKeyLens :: Lens' CohereServiceSettings (Maybe SecretText)
 cohereServiceSettingsApiKeyLens = lens cssApiKey (\x y -> x {cssApiKey = y})
 
 cohereServiceSettingsModelIdLens :: Lens' CohereServiceSettings Text
@@ -789,10 +796,11 @@ instance FromJSON ThinkingConfig where
   parseJSON = withObject "ThinkingConfig" $ \o ->
     ThinkingConfig <$> o .:? "thinking_budget"
 
--- | @service_settings@ for an AI21 inference endpoint.
+-- | @service_settings@ for an AI21 inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data Ai21ServiceSettings = Ai21ServiceSettings
   { ai21ssModelId :: Text,
-    ai21ssApiKey :: Maybe Text,
+    ai21ssApiKey :: Maybe SecretText,
     ai21ssRateLimit :: Maybe RateLimit
   }
   deriving stock (Eq, Show)
@@ -813,9 +821,10 @@ instance FromJSON Ai21ServiceSettings where
       <*> o .:? "rate_limit"
 
 -- | @service_settings@ for a Mistral inference endpoint. Note Mistral uses
--- @model@ (not @model_id@) as the model identifier field.
+-- @model@ (not @model_id@) as the model identifier field. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data MistralServiceSettings = MistralServiceSettings
-  { mistralssApiKey :: Maybe Text,
+  { mistralssApiKey :: Maybe SecretText,
     mistralssModel :: Text,
     mistralssMaxInputTokens :: Maybe Int,
     mistralssRateLimit :: Maybe RateLimit
@@ -839,9 +848,10 @@ instance FromJSON MistralServiceSettings where
       <*> o .:? "max_input_tokens"
       <*> o .:? "rate_limit"
 
--- | @service_settings@ for an Anthropic inference endpoint.
+-- | @service_settings@ for an Anthropic inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data AnthropicServiceSettings = AnthropicServiceSettings
-  { anthropicssApiKey :: Maybe Text,
+  { anthropicssApiKey :: Maybe SecretText,
     anthropicssModelId :: Text,
     anthropicssRateLimit :: Maybe RateLimit
   }
@@ -888,9 +898,10 @@ instance FromJSON AnthropicTaskSettings where
       <*> o .:? "top_k"
       <*> o .:? "top_p"
 
--- | @service_settings@ for a DeepSeek inference endpoint.
+-- | @service_settings@ for a DeepSeek inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data DeepSeekServiceSettings = DeepSeekServiceSettings
-  { deepseekssApiKey :: Maybe Text,
+  { deepseekssApiKey :: Maybe SecretText,
     deepseekssModelId :: Text,
     deepseekssUrl :: Maybe Text
   }
@@ -911,9 +922,10 @@ instance FromJSON DeepSeekServiceSettings where
       <*> o .: "model_id"
       <*> o .:? "url"
 
--- | @service_settings@ for an Nvidia inference endpoint.
+-- | @service_settings@ for an Nvidia inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data NvidiaServiceSettings = NvidiaServiceSettings
-  { nvidiassApiKey :: Maybe Text,
+  { nvidiassApiKey :: Maybe SecretText,
     nvidiassModelId :: Text,
     nvidiassMaxInputTokens :: Maybe Int,
     nvidiassRateLimit :: Maybe RateLimit,
@@ -964,9 +976,10 @@ instance FromJSON NvidiaTaskSettings where
       <$> o .:? "input_type"
       <*> o .:? "truncate"
 
--- | @service_settings@ for a Contextual AI inference endpoint.
+-- | @service_settings@ for a Contextual AI inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data ContextualAiServiceSettings = ContextualAiServiceSettings
-  { contextualaissApiKey :: Maybe Text,
+  { contextualaissApiKey :: Maybe SecretText,
     contextualaissModelId :: Text,
     contextualaissRateLimit :: Maybe RateLimit
   }
@@ -1007,9 +1020,10 @@ instance FromJSON ContextualAiTaskSettings where
       <$> o .:? "instruction"
       <*> o .:? "top_k"
 
--- | @service_settings@ for a Fireworks AI inference endpoint.
+-- | @service_settings@ for a Fireworks AI inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data FireworksAiServiceSettings = FireworksAiServiceSettings
-  { fireworksaissApiKey :: Maybe Text,
+  { fireworksaissApiKey :: Maybe SecretText,
     fireworksaissModelId :: Text,
     fireworksaissDimensions :: Maybe Int,
     fireworksaissRateLimit :: Maybe RateLimit,
@@ -1060,9 +1074,10 @@ instance FromJSON FireworksAiTaskSettings where
       <$> o .:? "user"
       <*> o .:? "headers"
 
--- | @service_settings@ for a Google AI Studio inference endpoint.
+-- | @service_settings@ for a Google AI Studio inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data GoogleAiStudioServiceSettings = GoogleAiStudioServiceSettings
-  { googleaistudiossApiKey :: Maybe Text,
+  { googleaistudiossApiKey :: Maybe SecretText,
     googleaistudiossModelId :: Text,
     googleaistudiossRateLimit :: Maybe RateLimit
   }
@@ -1084,10 +1099,11 @@ instance FromJSON GoogleAiStudioServiceSettings where
       <*> o .:? "rate_limit"
 
 -- | @service_settings@ for a Google Vertex AI (Model Garden) inference
--- endpoint. @service_account_json@ is required; @provider@ selects the
--- underlying Model Garden backend.
+-- endpoint. @service_account_json@ is required (and is a credential —
+-- wrapped in 'SecretText' so 'show' never leaks it); @provider@
+-- selects the underlying Model Garden backend.
 data GoogleVertexAiServiceSettings = GoogleVertexAiServiceSettings
-  { googlevertexaissServiceAccountJson :: Text,
+  { googlevertexaissServiceAccountJson :: SecretText,
     googlevertexaissProvider :: Maybe GoogleModelGardenProvider,
     googlevertexaissUrl :: Maybe Text,
     googlevertexaissStreamingUrl :: Maybe Text,
@@ -1155,10 +1171,11 @@ instance FromJSON GoogleVertexAiTaskSettings where
       <*> o .:? "thinking_config"
       <*> o .:? "top_n"
 
--- | @service_settings@ for a Groq inference endpoint.
+-- | @service_settings@ for a Groq inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data GroqServiceSettings = GroqServiceSettings
   { groqssModelId :: Text,
-    groqssApiKey :: Maybe Text,
+    groqssApiKey :: Maybe SecretText,
     groqssRateLimit :: Maybe RateLimit
   }
   deriving stock (Eq, Show)
@@ -1178,9 +1195,10 @@ instance FromJSON GroqServiceSettings where
       <*> o .:? "api_key"
       <*> o .:? "rate_limit"
 
--- | @service_settings@ for a Hugging Face inference endpoint.
+-- | @service_settings@ for a Hugging Face inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data HuggingFaceServiceSettings = HuggingFaceServiceSettings
-  { huggingfacessApiKey :: Maybe Text,
+  { huggingfacessApiKey :: Maybe SecretText,
     huggingfacessUrl :: Text,
     huggingfacessModelId :: Maybe Text,
     huggingfacessRateLimit :: Maybe RateLimit
@@ -1224,9 +1242,10 @@ instance FromJSON HuggingFaceTaskSettings where
       <$> o .:? "return_documents"
       <*> o .:? "top_n"
 
--- | @service_settings@ for a JinaAI inference endpoint.
+-- | @service_settings@ for a JinaAI inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data JinaAiServiceSettings = JinaAiServiceSettings
-  { jinaaissApiKey :: Maybe Text,
+  { jinaaissApiKey :: Maybe SecretText,
     jinaaissModelId :: Text,
     jinaaissDimensions :: Maybe Int,
     jinaaissEmbeddingType :: Maybe JinaAiElementType,
@@ -1314,9 +1333,10 @@ instance FromJSON LlamaServiceSettings where
       <*> o .:? "rate_limit"
       <*> o .:? "similarity"
 
--- | @service_settings@ for an OpenShift AI inference endpoint.
+-- | @service_settings@ for an OpenShift AI inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data OpenShiftAiServiceSettings = OpenShiftAiServiceSettings
-  { openshiftaissApiKey :: Maybe Text,
+  { openshiftaissApiKey :: Maybe SecretText,
     openshiftaissUrl :: Text,
     openshiftaissMaxInputTokens :: Maybe Int,
     openshiftaissModelId :: Maybe Text,
@@ -1468,8 +1488,9 @@ instance FromJSON ElasticsearchTaskSettings where
     ElasticsearchTaskSettings <$> o .:? "return_documents"
 
 -- | @service_settings@ for an AlibabaCloud AI Search inference endpoint.
+-- The @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data AlibabaCloudServiceSettings = AlibabaCloudServiceSettings
-  { alibabacloudssApiKey :: Maybe Text,
+  { alibabacloudssApiKey :: Maybe SecretText,
     alibabacloudssHost :: Text,
     alibabacloudssServiceId :: Text,
     alibabacloudssWorkspace :: Text,
@@ -1516,12 +1537,14 @@ instance FromJSON AlibabaCloudTaskSettings where
       <$> o .:? "input_type"
       <*> o .:? "return_token"
 
--- | @service_settings@ for an Amazon Bedrock inference endpoint.
+-- | @service_settings@ for an Amazon Bedrock inference endpoint. The
+-- AWS @access_key@ and @secret_key@ are wrapped in 'SecretText' so
+-- 'show' never leaks them.
 data AmazonBedrockServiceSettings = AmazonBedrockServiceSettings
-  { amazonbedrockssAccessKey :: Text,
+  { amazonbedrockssAccessKey :: SecretText,
     amazonbedrockssModel :: Text,
     amazonbedrockssRegion :: Text,
-    amazonbedrockssSecretKey :: Text,
+    amazonbedrockssSecretKey :: SecretText,
     amazonbedrockssProvider :: Maybe Text,
     amazonbedrockssRateLimit :: Maybe RateLimit
   }
@@ -1575,12 +1598,14 @@ instance FromJSON AmazonBedrockTaskSettings where
       <*> o .:? "top_p"
 
 -- | @service_settings@ for an Amazon SageMaker inference endpoint.
+-- The AWS @access_key@ and @secret_key@ are wrapped in 'SecretText'
+-- so 'show' never leaks them.
 data AmazonSageMakerServiceSettings = AmazonSageMakerServiceSettings
-  { amazonsagemakerssAccessKey :: Text,
+  { amazonsagemakerssAccessKey :: SecretText,
     amazonsagemakerssEndpointName :: Text,
     amazonsagemakerssApi :: AmazonSageMakerApi,
     amazonsagemakerssRegion :: Text,
-    amazonsagemakerssSecretKey :: Text,
+    amazonsagemakerssSecretKey :: SecretText,
     amazonsagemakerssSimilarity :: Maybe Similarity,
     amazonsagemakerssElementType :: Maybe AmazonSageMakerElementType,
     amazonsagemakerssTargetModel :: Maybe Text,
@@ -1653,9 +1678,10 @@ instance FromJSON AmazonSageMakerTaskSettings where
       <*> o .:? "session_id"
       <*> o .:? "target_variant"
 
--- | @service_settings@ for an Azure AI studio inference endpoint.
+-- | @service_settings@ for an Azure AI studio inference endpoint. The
+-- @api_key@ is wrapped in 'SecretText' so 'show' never leaks it.
 data AzureAiStudioServiceSettings = AzureAiStudioServiceSettings
-  { azureaistudiossApiKey :: Maybe Text,
+  { azureaistudiossApiKey :: Maybe SecretText,
     azureaistudiossEndpointType :: Text,
     azureaistudiossTarget :: Text,
     azureaistudiossProvider :: Text,
@@ -1717,14 +1743,16 @@ instance FromJSON AzureAiStudioTaskSettings where
       <*> o .:? "top_p"
       <*> o .:? "user"
 
--- | @service_settings@ for an Azure OpenAI inference endpoint.
+-- | @service_settings@ for an Azure OpenAI inference endpoint. The
+-- @api_key@ and @client_secret@ are wrapped in 'SecretText' so 'show'
+-- never leaks them.
 data AzureOpenAiServiceSettings = AzureOpenAiServiceSettings
   { azureopenaissApiVersion :: Text,
     azureopenaissDeploymentId :: Text,
     azureopenaissResourceName :: Text,
-    azureopenaissApiKey :: Maybe Text,
+    azureopenaissApiKey :: Maybe SecretText,
     azureopenaissClientId :: Maybe Text,
-    azureopenaissClientSecret :: Maybe Text,
+    azureopenaissClientSecret :: Maybe SecretText,
     azureopenaissEntraId :: Maybe Text,
     azureopenaissRateLimit :: Maybe RateLimit,
     azureopenaissScopes :: Maybe [Text],
@@ -1787,11 +1815,13 @@ instance FromJSON AzureOpenAiTaskSettings where
 -- nested adapter configurations (@CustomRequestParams@ /
 -- @CustomResponseParams@ / a secret map in the OpenAPI spec); they are
 -- modelled here as opaque JSON 'Value's so callers can supply any valid
--- adapter shape without a dedicated record per sub-field.
+-- adapter shape without a dedicated record per sub-field. The
+-- @secret_parameters@ blob is wrapped in 'SecretValue' so 'show' never
+-- leaks it (it carries arbitrary provider credentials).
 data CustomServiceSettings = CustomServiceSettings
   { customssRequest :: Value,
     customssResponse :: Value,
-    customssSecretParameters :: Value,
+    customssSecretParameters :: SecretValue,
     customssBatchSize :: Maybe Int,
     customssHeaders :: Maybe Value,
     customssInputType :: Maybe Value,
@@ -1839,9 +1869,10 @@ instance FromJSON CustomTaskSettings where
   parseJSON = withObject "CustomTaskSettings" $ \o ->
     CustomTaskSettings <$> o .:? "parameters"
 
--- | @service_settings@ for a Watsonx inference endpoint.
+-- | @service_settings@ for a Watsonx inference endpoint. The @api_key@
+-- is wrapped in 'SecretText' so 'show' never leaks it.
 data WatsonxServiceSettings = WatsonxServiceSettings
-  { watsonxssApiKey :: Maybe Text,
+  { watsonxssApiKey :: Maybe SecretText,
     watsonxssApiVersion :: Text,
     watsonxssModelId :: Text,
     watsonxssProjectId :: Text,

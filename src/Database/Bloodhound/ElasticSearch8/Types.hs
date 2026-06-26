@@ -239,6 +239,9 @@ module Database.Bloodhound.ElasticSearch8.Types
     ChatCompletionRequest (..),
     InferenceInfo (..),
     InferenceEndpointsResponse (..),
+    -- | Re-exported so callers can name the field type of
+    -- 'CustomServiceSettings.customssSecretParameters'.
+    SecretValue (..),
     inferenceIdLens,
     inferenceConfigProviderLens,
     inferenceConfigChunkingSettingsLens,

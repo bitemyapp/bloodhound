@@ -257,6 +257,9 @@ module Database.Bloodhound.ElasticSearch9.Types
     EmbeddingFormat (..),
     DenseEmbeddingItem (..),
     SparseEmbeddingItem (..),
+    -- | Re-exported so callers can name the field type of
+    -- 'CustomServiceSettings.customssSecretParameters'.
+    SecretValue (..),
     CompletionItem (..),
     RerankItem (..),
     ChatMessage (..),

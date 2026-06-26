@@ -86,6 +86,7 @@ import Data.Maybe (catMaybes, fromMaybe)
 import Data.String (IsString)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Lens', Pair, Parser, lens, omitNulls)
+import Database.Bloodhound.Internal.Utils.Secret (SecretText (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices
   ( IndexPattern (..),
   )
@@ -175,9 +176,10 @@ instance ToJSON User where
 -- | The PUT body for @\/_security\/user\/{username}@. The same endpoint
 -- handles create and update, so every field is 'Maybe' except @roles@
 -- (which ES replaces wholesale when present). 'ucbPassword' is required
--- on create but absent on a pure-update.
+-- on create but absent on a pure-update. It is wrapped in 'SecretText'
+-- so 'show' never leaks it.
 data UserCreateBody = UserCreateBody
-  { ucbPassword :: Maybe Text,
+  { ucbPassword :: Maybe SecretText,
     ucbRoles :: [RoleName],
     ucbFullName :: Maybe Text,
     ucbEmail :: Maybe Text,
@@ -302,9 +304,10 @@ instance ToJSON UsersListResponse where
 ------------------------------------------------------------------------------
 
 -- | Body of @POST /_security/user/{username}/_password@:
--- @{"password":"..."}@.
+-- @{"password":"..."}@. The password is wrapped in 'SecretText' so
+-- 'show' never leaks it.
 newtype ChangePasswordBody = ChangePasswordBody
-  { cpbPassword :: Text
+  { cpbPassword :: SecretText
   }
   deriving stock (Eq, Show)
 
@@ -745,7 +748,7 @@ userMetadataLens = lens uMetadata (\x y -> x {uMetadata = y})
 userExtrasLens :: Lens' User (KeyMap Value)
 userExtrasLens = lens uExtras (\x y -> x {uExtras = y})
 
-userCreateBodyPasswordLens :: Lens' UserCreateBody (Maybe Text)
+userCreateBodyPasswordLens :: Lens' UserCreateBody (Maybe SecretText)
 userCreateBodyPasswordLens =
   lens ucbPassword (\x y -> x {ucbPassword = y})
 

@@ -7,11 +7,18 @@
 -- @import ... Common.Types.Security@ and get the full vocabulary. This
 -- mirrors the
 -- "Database.Bloodhound.Internal.Versions.Common.Types.Query" layout.
+--
+-- 'SecretText' is re-exported here because every credential-bearing
+-- field in this API surface (API keys, passwords, OAuth2 tokens, SAML
+-- assertions) is wrapped in it — callers need to name the type to
+-- spell field values or signatures.
 module Database.Bloodhound.Internal.Versions.Common.Types.Security
   ( module X,
+    SecretText (..),
   )
 where
 
+import Database.Bloodhound.Internal.Utils.Secret (SecretText (..))
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.ApiKeys as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Authentication as X
 import Database.Bloodhound.Internal.Versions.Common.Types.Security.Privileges as X

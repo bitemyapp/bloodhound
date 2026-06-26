@@ -58,6 +58,7 @@ library
       Database.Bloodhound.Internal.Client.Doc
       Database.Bloodhound.Internal.Utils.Requests
       Database.Bloodhound.Internal.Utils.Imports
+      Database.Bloodhound.Internal.Utils.Secret
       Database.Bloodhound.Internal.Utils.StringlyTyped
       Database.Bloodhound.Internal.Versions.Common.Types.Aggregation
       Database.Bloodhound.Internal.Versions.Common.Types.Analysis
