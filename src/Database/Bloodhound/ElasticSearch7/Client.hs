@@ -32,12 +32,6 @@ module Database.Bloodhound.ElasticSearch7.Client
     deleteEQLSearch,
     getTermsEnum,
     getTermsEnumWith,
-    xpackUsage,
-    xpackUsageWith,
-    nodeLifecycle,
-    nodeLifecycleWith,
-    graphExplore,
-    graphExploreWith,
     TermValue (..),
     TermsEnumRequest (..),
     defaultTermsEnumRequest,
@@ -55,31 +49,6 @@ module Database.Bloodhound.ElasticSearch7.Client
     syncedFlushIndexWith,
     freezeIndex,
     unfreezeIndex,
-    XpackUsageResponse (..),
-    XpackFeatureUsage (..),
-    XpackUsageOptions (..),
-    defaultXpackUsageOptions,
-    xpackUsageOptionsParams,
-    NodeLifecycleResponse (..),
-    NodeLifecycleInfo,
-    NodeLifecycleOptions (..),
-    defaultNodeLifecycleOptions,
-    nodeLifecycleOptionsParams,
-    GraphExploreResponse (..),
-    GraphVertex (..),
-    GraphConnection (..),
-    GraphVertexRef (..),
-    GraphExploreRequest (..),
-    defaultGraphExploreRequest,
-    GraphExploreVertexSpec (..),
-    defaultGraphExploreVertexSpec,
-    GraphExploreConnectionSpec (..),
-    defaultGraphExploreConnectionSpec,
-    GraphExploreControls (..),
-    defaultGraphExploreControls,
-    GraphExploreOptions (..),
-    defaultGraphExploreOptions,
-    graphExploreOptionsParams,
   )
 where
 
@@ -505,60 +474,3 @@ unfreezeIndex ::
   IndexName ->
   m ShardsResult
 unfreezeIndex indexName = performBHRequest $ Requests.unfreezeIndex indexName
-
--- | The @/_text_structure@ family ('findStructure',
--- 'findMessageStructure', 'findFieldStructure', 'testGrokPattern') now
--- lives in the Common layer and is re-exported here via
--- "Database.Bloodhound.Common.Client".
-
--- | 'xpackUsage' reports per-feature availability and adoption stats
--- for the cluster's X-Pack surface. Maps to @GET /_xpack/usage@.
-xpackUsage ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  m XpackUsageResponse
-xpackUsage = performBHRequest Requests.xpackUsage
-
--- | 'xpackUsageWith' is the fully-parameterised form of 'xpackUsage'.
-xpackUsageWith ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  XpackUsageOptions ->
-  m XpackUsageResponse
-xpackUsageWith = performBHRequest . Requests.xpackUsageWith
-
--- | 'nodeLifecycle' returns per-node data-tier lifecycle state. Maps
--- to @GET /_nodes/lifecycle@. On a basic-license cluster the endpoint
--- returns 200 with an empty @nodes@ map.
-nodeLifecycle ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  m NodeLifecycleResponse
-nodeLifecycle = performBHRequest Requests.nodeLifecycle
-
--- | 'nodeLifecycleWith' is the fully-parameterised form of
--- 'nodeLifecycle'.
-nodeLifecycleWith ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  NodeLifecycleOptions ->
-  m NodeLifecycleResponse
-nodeLifecycleWith = performBHRequest . Requests.nodeLifecycleWith
-
--- | 'graphExplore' surfaces significant term co-occurrences in a
--- result set as a graph of vertices and connections. Maps to
--- @POST /{index}/_graph/explore@. The Graph API is a paid X-Pack
--- feature; on a basic-license cluster the endpoint returns @403@.
-graphExplore ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  IndexName ->
-  GraphExploreRequest ->
-  m GraphExploreResponse
-graphExplore indexName = performBHRequest . Requests.graphExplore indexName
-
--- | 'graphExploreWith' is the fully-parameterised form of
--- 'graphExplore'.
-graphExploreWith ::
-  (MonadBH m, WithBackend ElasticSearch7 m) =>
-  GraphExploreOptions ->
-  IndexName ->
-  GraphExploreRequest ->
-  m GraphExploreResponse
-graphExploreWith opts indexName =
-  performBHRequest . Requests.graphExploreWith opts indexName

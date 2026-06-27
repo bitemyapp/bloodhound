@@ -66,7 +66,6 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
       Database.Bloodhound.Internal.Versions.Common.Types.Autoscaling
       Database.Bloodhound.Internal.Versions.Common.Types.Bulk
-      Database.Bloodhound.Internal.Versions.Common.Types.CCR
       Database.Bloodhound.Internal.Versions.Common.Types.Cat
       Database.Bloodhound.Internal.Versions.Common.Types.Cluster
       Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings
@@ -87,7 +86,6 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.Indices
       Database.Bloodhound.Internal.Versions.Common.Types.Ingest
       Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
-      Database.Bloodhound.Internal.Versions.Common.Types.License
       Database.Bloodhound.Internal.Versions.Common.Types.Logstash
       Database.Bloodhound.Internal.Versions.Common.Types.Migration
       Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
@@ -140,7 +138,6 @@ library
       Database.Bloodhound.Internal.Versions.Common.Types.SLM
       Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
       Database.Bloodhound.Internal.Versions.Common.Types.Sort
-      Database.Bloodhound.Internal.Versions.Common.Types.Sql
       Database.Bloodhound.Internal.Versions.Common.Types.Suggest
       Database.Bloodhound.Internal.Versions.Common.Types.Task
       Database.Bloodhound.Internal.Versions.Common.Types.TermVectors
@@ -157,10 +154,6 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.SyncedFlush
       Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
-      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.FindStructure
-      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.GraphExplore
-      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.NodeLifecycle
-      Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.Xpack.XpackUsage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
@@ -319,10 +312,8 @@ test-suite bloodhound-tests
       Test.FieldCapsSpec
       Test.FieldUsageStatsSpec
       Test.FeaturesSpec
-      Test.FindStructureSpec
       Test.FleetSpec
       Test.FreezeIndexSpec
-      Test.GraphExploreSpec
       Test.HighlightsSpec
       Test.HealthReportSpec
       Test.HybridQuerySpec
@@ -343,7 +334,6 @@ test-suite bloodhound-tests
       Test.ClusterStateSpec
       Test.ClusterStatsSpec
       Test.ClusterRemoteInfoSpec
-      Test.LicenseSpec
       Test.LogstashSpec
       Test.MLStatsSpec
       Test.MLModelSpec
@@ -368,7 +358,6 @@ test-suite bloodhound-tests
       Test.NeuralStatsSpec
       Test.NeuralWarmupSpec
       Test.NeuralClearCacheSpec
-      Test.NodeLifecycleSpec
       Test.NodesSpec
       Test.OSAsyncSearchSpec
       Test.ParseEsResponseSpec
@@ -413,8 +402,6 @@ test-suite bloodhound-tests
       Test.SnapshotsSpec
       Test.SnapshotManagementSpec
       Test.SLMSpec
-      Test.XpackCCRSpec
-      Test.XpackSqlSpec
       Test.StreamsSpec
       Test.SortingSpec
       Test.SourceFilteringSpec
@@ -450,7 +437,6 @@ test-suite bloodhound-tests
       Test.VectorTileSpec
       Test.VotingConfigExclusionsSpec
       Test.WatcherSpec
-      Test.XpackUsageSpec
       TestsUtils.ApproxEq
       TestsUtils.Common
       TestsUtils.Generators

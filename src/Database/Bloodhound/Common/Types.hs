@@ -113,7 +113,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Analyze as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Autoscaling as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as Reexport
-import Database.Bloodhound.Internal.Versions.Common.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Cat as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Cluster as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.ClusterSettings as Reexport
@@ -134,7 +133,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Indices as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Ingest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn as Reexport
-import Database.Bloodhound.Internal.Versions.Common.Types.License as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Logstash as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Migration as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.MultiGet as Reexport
@@ -164,7 +162,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots as
 import Database.Bloodhound.Internal.Versions.Common.Types.Security as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort as Reexport
-import Database.Bloodhound.Internal.Versions.Common.Types.Sql as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.Task as Reexport
 import Database.Bloodhound.Internal.Versions.Common.Types.TermVectors as Reexport
