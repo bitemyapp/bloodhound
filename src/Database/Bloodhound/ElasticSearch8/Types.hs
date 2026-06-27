@@ -433,6 +433,44 @@ module Database.Bloodhound.ElasticSearch8.Types
     analyticsEventResponseEventLens,
     analyticsEventOptionsDebugLens,
 
+    -- * Connectors
+    ConnectorId (..),
+    unConnectorId,
+    ConnectorSyncJobId (..),
+    unConnectorSyncJobId,
+    Connector (..),
+    ConnectorSyncJob (..),
+    ConnectorMutationResult (..),
+    ConnectorCreateResponse (..),
+    ConnectorSyncJobCreateResponse (..),
+    ConnectorListResponse (..),
+    ConnectorSyncJobListResponse (..),
+    ConnectorListOptions (..),
+    defaultConnectorListOptions,
+    connectorListOptionsParams,
+    ConnectorSyncJobListOptions (..),
+    defaultConnectorSyncJobListOptions,
+    connectorSyncJobListOptionsParams,
+    CreateConnectorRequest (..),
+    defaultCreateConnectorRequest,
+    UpdateConnectorApiKeyRequest (..),
+    UpdateConnectorConfigurationRequest (..),
+    UpdateConnectorErrorRequest (..),
+    UpdateConnectorFeaturesRequest (..),
+    UpdateConnectorFilteringRequest (..),
+    UpdateConnectorFilteringValidationRequest (..),
+    UpdateConnectorIndexNameRequest (..),
+    UpdateConnectorNameDescriptionRequest (..),
+    UpdateConnectorNativeRequest (..),
+    UpdateConnectorPipelineRequest (..),
+    UpdateConnectorSchedulingRequest (..),
+    UpdateConnectorServiceTypeRequest (..),
+    UpdateConnectorStatusRequest (..),
+    CreateConnectorSyncJobRequest (..),
+    ClaimConnectorSyncJobRequest (..),
+    SetConnectorSyncJobErrorRequest (..),
+    SetConnectorSyncJobStatsRequest (..),
+
     -- * Migration reindex (POST /_migration/reindex, /_cancel, /_status, /_create_from)
     MigrateReindexMode (..),
     MigrateReindexSource (..),
@@ -476,6 +514,7 @@ import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as 
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.BehavioralAnalytics
+import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Connectors
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.MigrationReindex

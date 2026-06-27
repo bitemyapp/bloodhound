@@ -86,6 +86,38 @@ module Database.Bloodhound.ElasticSearch8.Client
     deleteAnalyticsCollection,
     postAnalyticsEvent,
     postAnalyticsEventWith,
+    createConnector,
+    putConnector,
+    getConnector,
+    deleteConnector,
+    deleteConnectorWith,
+    listConnectors,
+    listConnectorsWith,
+    checkInConnector,
+    updateConnectorApiKeyId,
+    updateConnectorConfiguration,
+    updateConnectorError,
+    updateConnectorFeatures,
+    updateConnectorFiltering,
+    updateConnectorDraftFilteringValidation,
+    activateConnectorDraftFiltering,
+    updateConnectorIndexName,
+    updateConnectorNameDescription,
+    updateConnectorNative,
+    updateConnectorPipeline,
+    updateConnectorScheduling,
+    updateConnectorServiceType,
+    updateConnectorStatus,
+    createConnectorSyncJob,
+    getConnectorSyncJob,
+    listConnectorSyncJobs,
+    listConnectorSyncJobsWith,
+    deleteConnectorSyncJob,
+    cancelConnectorSyncJob,
+    checkInConnectorSyncJob,
+    claimConnectorSyncJob,
+    setConnectorSyncJobError,
+    setConnectorSyncJobStats,
     migrateReindex,
     cancelMigrateReindex,
     getMigrateReindexStatus,
@@ -893,6 +925,288 @@ postAnalyticsEventWith ::
 postAnalyticsEventWith opts coll evType payload =
   performBHRequest $
     Requests8.postAnalyticsEventWith opts coll evType payload
+
+------------------------------------------------------------------------------
+-- Connectors (Elasticsearch 8.8+)
+------------------------------------------------------------------------------
+
+-- | 'createConnector' creates a connector (@POST /_connector@). See
+-- 'Requests8.createConnector'.
+createConnector ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  CreateConnectorRequest ->
+  m ConnectorCreateResponse
+createConnector = performBHRequest . Requests8.createConnector
+
+-- | 'putConnector' creates or fully replaces a connector by id
+-- (@PUT /_connector/{id}@).
+putConnector ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  CreateConnectorRequest ->
+  m ConnectorCreateResponse
+putConnector cid = performBHRequest . Requests8.putConnector cid
+
+-- | 'getConnector' fetches a connector by id.
+getConnector ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  m Connector
+getConnector = performBHRequest . Requests8.getConnector
+
+-- | 'deleteConnector' deletes a connector by id.
+deleteConnector ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  m Acknowledged
+deleteConnector = performBHRequest . Requests8.deleteConnector
+
+-- | 'deleteConnectorWith' deletes a connector, optionally also deleting
+-- its pending sync jobs (@?delete_sync_jobs=true@).
+deleteConnectorWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  Maybe Bool ->
+  ConnectorId ->
+  m Acknowledged
+deleteConnectorWith mDeleteSyncJobs cid =
+  performBHRequest $ Requests8.deleteConnectorWith mDeleteSyncJobs cid
+
+-- | 'listConnectors' lists configured connectors.
+listConnectors ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  m ConnectorListResponse
+listConnectors = performBHRequest Requests8.listConnectors
+
+-- | 'listConnectorsWith' is the fully-parameterised form of
+-- 'listConnectors'.
+listConnectorsWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorListOptions ->
+  m ConnectorListResponse
+listConnectorsWith =
+  performBHRequest . Requests8.listConnectorsWith
+
+-- | 'checkInConnector' records a connector heartbeat
+-- (@PUT /_connector/{id}/_check_in@).
+checkInConnector ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  m ConnectorMutationResult
+checkInConnector = performBHRequest . Requests8.checkInConnector
+
+-- | 'updateConnectorApiKeyId' sets the connector API key id + secret id.
+updateConnectorApiKeyId ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorApiKeyRequest ->
+  m ConnectorMutationResult
+updateConnectorApiKeyId cid =
+  performBHRequest . Requests8.updateConnectorApiKeyId cid
+
+-- | 'updateConnectorConfiguration' updates the connector configuration.
+updateConnectorConfiguration ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorConfigurationRequest ->
+  m ConnectorMutationResult
+updateConnectorConfiguration cid =
+  performBHRequest . Requests8.updateConnectorConfiguration cid
+
+-- | 'updateConnectorError' sets or clears the connector error field.
+updateConnectorError ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorErrorRequest ->
+  m ConnectorMutationResult
+updateConnectorError cid =
+  performBHRequest . Requests8.updateConnectorError cid
+
+-- | 'updateConnectorFeatures' overrides connector features.
+updateConnectorFeatures ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorFeaturesRequest ->
+  m ConnectorMutationResult
+updateConnectorFeatures cid =
+  performBHRequest . Requests8.updateConnectorFeatures cid
+
+-- | 'updateConnectorFiltering' updates the draft filtering.
+updateConnectorFiltering ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorFilteringRequest ->
+  m ConnectorMutationResult
+updateConnectorFiltering cid =
+  performBHRequest . Requests8.updateConnectorFiltering cid
+
+-- | 'updateConnectorDraftFilteringValidation' updates draft filtering
+-- validation info.
+updateConnectorDraftFilteringValidation ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorFilteringValidationRequest ->
+  m ConnectorMutationResult
+updateConnectorDraftFilteringValidation cid =
+  performBHRequest . Requests8.updateConnectorDraftFilteringValidation cid
+
+-- | 'activateConnectorDraftFiltering' activates the valid draft filter.
+activateConnectorDraftFiltering ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  m ConnectorMutationResult
+activateConnectorDraftFiltering =
+  performBHRequest . Requests8.activateConnectorDraftFiltering
+
+-- | 'updateConnectorIndexName' sets or clears the destination index.
+updateConnectorIndexName ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorIndexNameRequest ->
+  m ConnectorMutationResult
+updateConnectorIndexName cid =
+  performBHRequest . Requests8.updateConnectorIndexName cid
+
+-- | 'updateConnectorNameDescription' updates name and description.
+updateConnectorNameDescription ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorNameDescriptionRequest ->
+  m ConnectorMutationResult
+updateConnectorNameDescription cid =
+  performBHRequest . Requests8.updateConnectorNameDescription cid
+
+-- | 'updateConnectorNative' toggles the @is_native@ flag.
+updateConnectorNative ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorNativeRequest ->
+  m ConnectorMutationResult
+updateConnectorNative cid =
+  performBHRequest . Requests8.updateConnectorNative cid
+
+-- | 'updateConnectorPipeline' updates the ingest pipeline.
+updateConnectorPipeline ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorPipelineRequest ->
+  m ConnectorMutationResult
+updateConnectorPipeline cid =
+  performBHRequest . Requests8.updateConnectorPipeline cid
+
+-- | 'updateConnectorScheduling' updates the scheduling.
+updateConnectorScheduling ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorSchedulingRequest ->
+  m ConnectorMutationResult
+updateConnectorScheduling cid =
+  performBHRequest . Requests8.updateConnectorScheduling cid
+
+-- | 'updateConnectorServiceType' updates the service type.
+updateConnectorServiceType ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorServiceTypeRequest ->
+  m ConnectorMutationResult
+updateConnectorServiceType cid =
+  performBHRequest . Requests8.updateConnectorServiceType cid
+
+-- | 'updateConnectorStatus' updates the status.
+updateConnectorStatus ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorId ->
+  UpdateConnectorStatusRequest ->
+  m ConnectorMutationResult
+updateConnectorStatus cid =
+  performBHRequest . Requests8.updateConnectorStatus cid
+
+-- | 'createConnectorSyncJob' creates a sync job
+-- (@POST /_connector/_sync_job@).
+createConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  CreateConnectorSyncJobRequest ->
+  m ConnectorSyncJobCreateResponse
+createConnectorSyncJob =
+  performBHRequest . Requests8.createConnectorSyncJob
+
+-- | 'getConnectorSyncJob' fetches a sync job by id.
+getConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  m ConnectorSyncJob
+getConnectorSyncJob =
+  performBHRequest . Requests8.getConnectorSyncJob
+
+-- | 'listConnectorSyncJobs' lists sync jobs.
+listConnectorSyncJobs ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  m ConnectorSyncJobListResponse
+listConnectorSyncJobs =
+  performBHRequest Requests8.listConnectorSyncJobs
+
+-- | 'listConnectorSyncJobsWith' is the fully-parameterised form of
+-- 'listConnectorSyncJobs'.
+listConnectorSyncJobsWith ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobListOptions ->
+  m ConnectorSyncJobListResponse
+listConnectorSyncJobsWith =
+  performBHRequest . Requests8.listConnectorSyncJobsWith
+
+-- | 'deleteConnectorSyncJob' deletes a sync job by id.
+deleteConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  m Acknowledged
+deleteConnectorSyncJob =
+  performBHRequest . Requests8.deleteConnectorSyncJob
+
+-- | 'cancelConnectorSyncJob' requests cancellation of a sync job.
+cancelConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  m ConnectorMutationResult
+cancelConnectorSyncJob =
+  performBHRequest . Requests8.cancelConnectorSyncJob
+
+-- | 'checkInConnectorSyncJob' records a sync-job heartbeat. The response
+-- is undocumented and returned as an opaque 'Value'.
+checkInConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  m Value
+checkInConnectorSyncJob =
+  performBHRequest . Requests8.checkInConnectorSyncJob
+
+-- | 'claimConnectorSyncJob' claims a sync job for a worker. The response
+-- is undocumented and returned as an opaque 'Value'.
+claimConnectorSyncJob ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  ClaimConnectorSyncJobRequest ->
+  m Value
+claimConnectorSyncJob jid =
+  performBHRequest . Requests8.claimConnectorSyncJob jid
+
+-- | 'setConnectorSyncJobError' sets the error on a sync job. The
+-- response is undocumented and returned as an opaque 'Value'.
+setConnectorSyncJobError ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  SetConnectorSyncJobErrorRequest ->
+  m Value
+setConnectorSyncJobError jid =
+  performBHRequest . Requests8.setConnectorSyncJobError jid
+
+-- | 'setConnectorSyncJobStats' updates the per-run counters of a sync
+-- job. The response is undocumented and returned as an opaque 'Value'.
+setConnectorSyncJobStats ::
+  (MonadBH m, WithBackend ElasticSearch8 m) =>
+  ConnectorSyncJobId ->
+  SetConnectorSyncJobStatsRequest ->
+  m Value
+setConnectorSyncJobStats jid =
+  performBHRequest . Requests8.setConnectorSyncJobStats jid
 
 -- | 'eqlSearch' submits an EQL (Event Query Language) search via
 -- @POST /{index}/_eql/search@ (Elasticsearch 8.x). The result is

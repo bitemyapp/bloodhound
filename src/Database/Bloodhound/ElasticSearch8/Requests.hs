@@ -64,6 +64,38 @@ module Database.Bloodhound.ElasticSearch8.Requests
     deleteAnalyticsCollection,
     postAnalyticsEvent,
     postAnalyticsEventWith,
+    createConnector,
+    putConnector,
+    getConnector,
+    deleteConnector,
+    deleteConnectorWith,
+    listConnectors,
+    listConnectorsWith,
+    checkInConnector,
+    updateConnectorApiKeyId,
+    updateConnectorConfiguration,
+    updateConnectorError,
+    updateConnectorFeatures,
+    updateConnectorFiltering,
+    updateConnectorDraftFilteringValidation,
+    activateConnectorDraftFiltering,
+    updateConnectorIndexName,
+    updateConnectorNameDescription,
+    updateConnectorNative,
+    updateConnectorPipeline,
+    updateConnectorScheduling,
+    updateConnectorServiceType,
+    updateConnectorStatus,
+    createConnectorSyncJob,
+    getConnectorSyncJob,
+    listConnectorSyncJobs,
+    listConnectorSyncJobsWith,
+    deleteConnectorSyncJob,
+    cancelConnectorSyncJob,
+    checkInConnectorSyncJob,
+    claimConnectorSyncJob,
+    setConnectorSyncJobError,
+    setConnectorSyncJobStats,
     migrateReindex,
     cancelMigrateReindex,
     getMigrateReindexStatus,
@@ -1339,6 +1371,338 @@ postAnalyticsEventWith opts (AnalyticsCollectionName coll) (AnalyticsEventType e
     endpoint =
       mkEndpoint ["_application", "analytics", coll, "event", evType]
         `withQueries` analyticsEventOptionsParams opts
+
+------------------------------------------------------------------------------
+-- Connectors (/_connector/*)
+------------------------------------------------------------------------------
+
+-- $connectors
+--
+-- /Connectors/ (Elasticsearch 8.8+) are the configuration entities the
+-- Elastic Connector Framework uses to sync an external data source into
+-- an Elasticsearch index. The API splits into connector CRUD +
+-- per-field @update-*@ endpoints (under @/_connector/{id}@) and a
+-- parallel sync-job surface (under @/_connector/_sync_job/{id}@). ES8
+-- only — no ES7 nor OpenSearch equivalent on this path.
+--
+-- The response envelopes are intentionally not uniform (see
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Connectors"):
+-- GET returns the bare entity; create returns @{"result","id"}@;
+-- mutations return @{"result"}@ or an opaque object; DELETE returns
+-- @{"acknowledged"}@; list returns @{"count","results"}@.
+
+-- Connector path helpers. Each returns a ready-to-use 'Endpoint' (the
+-- verb functions expect an 'Endpoint', and 'OverloadedLists' only
+-- rewrites list /literals/, not list-typed values, so the helpers apply
+-- 'mkEndpoint' themselves).
+connectorPath :: ConnectorId -> [Text] -> Endpoint
+connectorPath (ConnectorId cid) suffix =
+  mkEndpoint (["_connector", cid] <> suffix)
+
+syncJobPath :: ConnectorSyncJobId -> [Text] -> Endpoint
+syncJobPath (ConnectorSyncJobId jid) suffix =
+  mkEndpoint (["_connector", "_sync_job", jid] <> suffix)
+
+-- | 'createConnector' creates a connector. Maps to @POST /_connector@.
+-- The server mints the id and returns 'ConnectorCreateResponse'.
+createConnector ::
+  CreateConnectorRequest ->
+  BHRequest StatusDependant ConnectorCreateResponse
+createConnector body =
+  post @StatusDependant ["_connector"] (encode body)
+
+-- | 'putConnector' creates or fully replaces a connector by id. Maps to
+-- @PUT /_connector/{connector_id}@.
+putConnector ::
+  ConnectorId ->
+  CreateConnectorRequest ->
+  BHRequest StatusDependant ConnectorCreateResponse
+putConnector cid body =
+  put @StatusDependant (connectorPath cid []) (encode body)
+
+-- | 'getConnector' fetches a connector by id. Maps to
+-- @GET /_connector/{connector_id}@.
+getConnector ::
+  ConnectorId ->
+  BHRequest StatusDependant Connector
+getConnector cid = get @StatusDependant (connectorPath cid [])
+
+-- | 'deleteConnector' deletes a connector by id. Maps to
+-- @DELETE /_connector/{connector_id}@. Equivalent to
+-- @'deleteConnectorWith' 'Nothing'@.
+deleteConnector ::
+  ConnectorId ->
+  BHRequest StatusDependant Acknowledged
+deleteConnector = deleteConnectorWith Nothing
+
+-- | 'deleteConnectorWith' is the fully-parameterised form of
+-- 'deleteConnector'. Setting @'Just' 'True'@ also deletes the
+-- connector's pending sync jobs (@?delete_sync_jobs=true@).
+deleteConnectorWith ::
+  Maybe Bool ->
+  ConnectorId ->
+  BHRequest StatusDependant Acknowledged
+deleteConnectorWith mDeleteSyncJobs cid =
+  delete (connectorPath cid [] `withQueries` qs)
+  where
+    qs = catMaybes [("delete_sync_jobs",) . Just . boolQP <$> mDeleteSyncJobs]
+    boolQP True = "true"
+    boolQP False = "false"
+
+-- | 'listConnectors' lists configured connectors. Maps to
+-- @GET /_connector@. Equivalent to @'listConnectorsWith'
+-- 'defaultConnectorListOptions'@.
+listConnectors ::
+  BHRequest StatusDependant ConnectorListResponse
+listConnectors = listConnectorsWith defaultConnectorListOptions
+
+-- | 'listConnectorsWith' is the fully-parameterised form of
+-- 'listConnectors'.
+listConnectorsWith ::
+  ConnectorListOptions ->
+  BHRequest StatusDependant ConnectorListResponse
+listConnectorsWith opts =
+  get @StatusDependant
+    (mkEndpoint ["_connector"] `withQueries` connectorListOptionsParams opts)
+
+-- | 'checkInConnector' records a connector heartbeat. Maps to
+-- @PUT /_connector/{connector_id}/_check_in@ and returns
+-- 'ConnectorMutationResult'.
+checkInConnector ::
+  ConnectorId ->
+  BHRequest StatusDependant ConnectorMutationResult
+checkInConnector cid =
+  put @StatusDependant (connectorPath cid ["_check_in"]) emptyBody
+
+-- | 'updateConnectorApiKeyId' sets the connector's API key id + secret
+-- id. Maps to @PUT /_connector/{connector_id}/_api_key_id@.
+updateConnectorApiKeyId ::
+  ConnectorId ->
+  UpdateConnectorApiKeyRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorApiKeyId cid body =
+  put @StatusDependant (connectorPath cid ["_api_key_id"]) (encode body)
+
+-- | 'updateConnectorConfiguration' updates the connector configuration
+-- field. Maps to @PUT /_connector/{connector_id}/_configuration@.
+updateConnectorConfiguration ::
+  ConnectorId ->
+  UpdateConnectorConfigurationRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorConfiguration cid body =
+  put @StatusDependant (connectorPath cid ["_configuration"]) (encode body)
+
+-- | 'updateConnectorError' sets or clears the connector error field.
+-- Maps to @PUT /_connector/{connector_id}/_error@.
+updateConnectorError ::
+  ConnectorId ->
+  UpdateConnectorErrorRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorError cid body =
+  put @StatusDependant (connectorPath cid ["_error"]) (encode body)
+
+-- | 'updateConnectorFeatures' overrides DLS / incremental / sync-rule
+-- features. Maps to @PUT /_connector/{connector_id}/_features@.
+updateConnectorFeatures ::
+  ConnectorId ->
+  UpdateConnectorFeaturesRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorFeatures cid body =
+  put @StatusDependant (connectorPath cid ["_features"]) (encode body)
+
+-- | 'updateConnectorFiltering' updates the connector draft filtering.
+-- Maps to @PUT /_connector/{connector_id}/_filtering@.
+updateConnectorFiltering ::
+  ConnectorId ->
+  UpdateConnectorFilteringRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorFiltering cid body =
+  put @StatusDependant (connectorPath cid ["_filtering"]) (encode body)
+
+-- | 'updateConnectorDraftFilteringValidation' updates the draft
+-- filtering validation info. Maps to
+-- @PUT /_connector/{connector_id}/_filtering/_validation@.
+updateConnectorDraftFilteringValidation ::
+  ConnectorId ->
+  UpdateConnectorFilteringValidationRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorDraftFilteringValidation cid body =
+  put
+    @StatusDependant
+    (connectorPath cid ["_filtering", "_validation"])
+    (encode body)
+
+-- | 'activateConnectorDraftFiltering' activates the valid draft filter.
+-- Maps to @PUT /_connector/{connector_id}/_filtering/_activate@.
+activateConnectorDraftFiltering ::
+  ConnectorId ->
+  BHRequest StatusDependant ConnectorMutationResult
+activateConnectorDraftFiltering cid =
+  put
+    @StatusDependant
+    (connectorPath cid ["_filtering", "_activate"])
+    emptyBody
+
+-- | 'updateConnectorIndexName' sets (or, with 'Nothing', clears) the
+-- destination index name. Maps to
+-- @PUT /_connector/{connector_id}/_index_name@.
+updateConnectorIndexName ::
+  ConnectorId ->
+  UpdateConnectorIndexNameRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorIndexName cid body =
+  put @StatusDependant (connectorPath cid ["_index_name"]) (encode body)
+
+-- | 'updateConnectorNameDescription' updates the connector name and
+-- description. Maps to @PUT /_connector/{connector_id}/_name@.
+updateConnectorNameDescription ::
+  ConnectorId ->
+  UpdateConnectorNameDescriptionRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorNameDescription cid body =
+  put @StatusDependant (connectorPath cid ["_name"]) (encode body)
+
+-- | 'updateConnectorNative' toggles the @is_native@ flag. Maps to
+-- @PUT /_connector/{connector_id}/_native@.
+updateConnectorNative ::
+  ConnectorId ->
+  UpdateConnectorNativeRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorNative cid body =
+  put @StatusDependant (connectorPath cid ["_native"]) (encode body)
+
+-- | 'updateConnectorPipeline' updates the ingest pipeline. Maps to
+-- @PUT /_connector/{connector_id}/_pipeline@.
+updateConnectorPipeline ::
+  ConnectorId ->
+  UpdateConnectorPipelineRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorPipeline cid body =
+  put @StatusDependant (connectorPath cid ["_pipeline"]) (encode body)
+
+-- | 'updateConnectorScheduling' updates the scheduling. Maps to
+-- @PUT /_connector/{connector_id}/_scheduling@.
+updateConnectorScheduling ::
+  ConnectorId ->
+  UpdateConnectorSchedulingRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorScheduling cid body =
+  put @StatusDependant (connectorPath cid ["_scheduling"]) (encode body)
+
+-- | 'updateConnectorServiceType' updates the service type. Maps to
+-- @PUT /_connector/{connector_id}/_service_type@.
+updateConnectorServiceType ::
+  ConnectorId ->
+  UpdateConnectorServiceTypeRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorServiceType cid body =
+  put @StatusDependant (connectorPath cid ["_service_type"]) (encode body)
+
+-- | 'updateConnectorStatus' updates the status. Maps to
+-- @PUT /_connector/{connector_id}/_status@.
+updateConnectorStatus ::
+  ConnectorId ->
+  UpdateConnectorStatusRequest ->
+  BHRequest StatusDependant ConnectorMutationResult
+updateConnectorStatus cid body =
+  put @StatusDependant (connectorPath cid ["_status"]) (encode body)
+
+------------------------------------------------------------------------------
+-- Connector sync jobs (/_connector/_sync_job/*)
+------------------------------------------------------------------------------
+
+-- | 'createConnectorSyncJob' creates a sync job. Maps to
+-- @POST /_connector/_sync_job@. The server returns
+-- 'ConnectorSyncJobCreateResponse' (a bare id — no @result@ field,
+-- unlike connector create).
+createConnectorSyncJob ::
+  CreateConnectorSyncJobRequest ->
+  BHRequest StatusDependant ConnectorSyncJobCreateResponse
+createConnectorSyncJob body =
+  post @StatusDependant ["_connector", "_sync_job"] (encode body)
+
+-- | 'getConnectorSyncJob' fetches a sync job by id. Maps to
+-- @GET /_connector/_sync_job/{connector_sync_job_id}@.
+getConnectorSyncJob ::
+  ConnectorSyncJobId ->
+  BHRequest StatusDependant ConnectorSyncJob
+getConnectorSyncJob jid = get @StatusDependant (syncJobPath jid [])
+
+-- | 'listConnectorSyncJobs' lists sync jobs. Maps to
+-- @GET /_connector/_sync_job@. Equivalent to
+-- @'listConnectorSyncJobsWith' 'defaultConnectorSyncJobListOptions'@.
+listConnectorSyncJobs ::
+  BHRequest StatusDependant ConnectorSyncJobListResponse
+listConnectorSyncJobs =
+  listConnectorSyncJobsWith defaultConnectorSyncJobListOptions
+
+-- | 'listConnectorSyncJobsWith' is the fully-parameterised form of
+-- 'listConnectorSyncJobs'.
+listConnectorSyncJobsWith ::
+  ConnectorSyncJobListOptions ->
+  BHRequest StatusDependant ConnectorSyncJobListResponse
+listConnectorSyncJobsWith opts =
+  get
+    @StatusDependant
+    ( mkEndpoint ["_connector", "_sync_job"]
+        `withQueries` connectorSyncJobListOptionsParams opts
+    )
+
+-- | 'deleteConnectorSyncJob' deletes a sync job by id. Maps to
+-- @DELETE /_connector/_sync_job/{connector_sync_job_id}@.
+deleteConnectorSyncJob ::
+  ConnectorSyncJobId ->
+  BHRequest StatusDependant Acknowledged
+deleteConnectorSyncJob jid =
+  delete (syncJobPath jid [])
+
+-- | 'cancelConnectorSyncJob' requests cancellation of a sync job. Maps
+-- to @PUT /_connector/_sync_job/{id}/_cancel@ and returns
+-- 'ConnectorMutationResult'.
+cancelConnectorSyncJob ::
+  ConnectorSyncJobId ->
+  BHRequest StatusDependant ConnectorMutationResult
+cancelConnectorSyncJob jid =
+  put @StatusDependant (syncJobPath jid ["_cancel"]) emptyBody
+
+-- | 'checkInConnectorSyncJob' records a sync-job heartbeat. Maps to
+-- @PUT /_connector/_sync_job/{id}/_check_in@. The response schema is
+-- undocumented, so it is returned as an opaque 'Value'.
+checkInConnectorSyncJob ::
+  ConnectorSyncJobId ->
+  BHRequest StatusDependant Value
+checkInConnectorSyncJob jid =
+  put @StatusDependant (syncJobPath jid ["_check_in"]) emptyBody
+
+-- | 'claimConnectorSyncJob' claims a sync job for a worker. Maps to
+-- @PUT /_connector/_sync_job/{id}/_claim@. The response schema is
+-- undocumented, so it is returned as an opaque 'Value'.
+claimConnectorSyncJob ::
+  ConnectorSyncJobId ->
+  ClaimConnectorSyncJobRequest ->
+  BHRequest StatusDependant Value
+claimConnectorSyncJob jid body =
+  put @StatusDependant (syncJobPath jid ["_claim"]) (encode body)
+
+-- | 'setConnectorSyncJobError' sets the error on a sync job. Maps to
+-- @PUT /_connector/_sync_job/{id}/_error@. The response schema is
+-- undocumented, so it is returned as an opaque 'Value'.
+setConnectorSyncJobError ::
+  ConnectorSyncJobId ->
+  SetConnectorSyncJobErrorRequest ->
+  BHRequest StatusDependant Value
+setConnectorSyncJobError jid body =
+  put @StatusDependant (syncJobPath jid ["_error"]) (encode body)
+
+-- | 'setConnectorSyncJobStats' updates the per-run counters of a sync
+-- job. Maps to @PUT /_connector/_sync_job/{id}/_stats@. The response
+-- schema is undocumented, so it is returned as an opaque 'Value'.
+setConnectorSyncJobStats ::
+  ConnectorSyncJobId ->
+  SetConnectorSyncJobStatsRequest ->
+  BHRequest StatusDependant Value
+setConnectorSyncJobStats jid body =
+  put @StatusDependant (syncJobPath jid ["_stats"]) (encode body)
 
 ------------------------------------------------------------------------------
 -- Migration reindex (/_migration/reindex, /_create_from)
