@@ -416,6 +416,7 @@ module Database.Bloodhound.Common.Client
     getSnapshotsWith,
     SnapshotSelectionOptions (..),
     SnapshotSortField (..),
+    SnapshotSortOrder (..),
     defaultSnapshotSelectionOptions,
     getSnapshotStatus,
     getSnapshotStatusWith,
@@ -1280,9 +1281,11 @@ getSnapshots repoName sel = performBHRequest $ Requests.getSnapshots repoName se
 
 -- | Variant of 'getSnapshots' that accepts 'SnapshotSelectionOptions'
 -- for the @master_timeout@, @verbose@, @index_details@,
--- @include_repository@, @sort@, @size@, @from@ and @after@ URI
--- parameters. Calling with 'defaultSnapshotSelectionOptions' is
--- byte-for-byte identical to 'getSnapshots'.
+-- @include_repository@, @sort@, @order@, @size@, @offset@, @after@,
+-- @from_sort_value@, @ignore_unavailable@, @index_names@ and
+-- @slm_policy_filter@ URI parameters. Calling with
+-- 'defaultSnapshotSelectionOptions' is byte-for-byte identical to
+-- 'getSnapshots'.
 getSnapshotsWith ::
   (MonadBH m) =>
   SnapshotRepoName ->

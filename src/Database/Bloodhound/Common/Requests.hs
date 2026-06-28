@@ -902,9 +902,11 @@ getSnapshots repoName sel = getSnapshotsWith repoName sel defaultSnapshotSelecti
 
 -- | Variant of 'getSnapshots' that accepts 'SnapshotSelectionOptions'
 -- for the @master_timeout@, @verbose@, @index_details@,
--- @include_repository@, @sort@, @size@, @from@ and @after@ URI
--- parameters. Calling with 'defaultSnapshotSelectionOptions' is
--- byte-for-byte identical to 'getSnapshots'.
+-- @include_repository@, @sort@, @order@, @size@, @offset@, @after@,
+-- @from_sort_value@, @ignore_unavailable@, @index_names@ and
+-- @slm_policy_filter@ URI parameters. Calling with
+-- 'defaultSnapshotSelectionOptions' is byte-for-byte identical to
+-- 'getSnapshots'.
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/get-snapshot-api.html>)
 getSnapshotsWith ::
@@ -923,10 +925,12 @@ getSnapshotsWith (SnapshotRepoName repoName) sel opts =
 
 -- | Render the 'SnapshotSelectionOptions' URI parameters
 -- (@master_timeout@, @verbose@, @index_details@,
--- @include_repository@, @sort@, @size@, @from@, @after@) as a list
--- of @(key, value)@ pairs suitable for 'withQueries'. 'Nothing'
--- fields are omitted, so 'defaultSnapshotSelectionOptions' produces
--- an empty list (and therefore no query string).
+-- @include_repository@, @sort@, @order@, @size@, @offset@, @after@,
+-- @from_sort_value@, @ignore_unavailable@, @index_names@,
+-- @slm_policy_filter@) as a list of @(key, value)@ pairs suitable for
+-- 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultSnapshotSelectionOptions' produces an empty list (and
+-- therefore no query string).
 snapshotSelectionOptionsParams :: SnapshotSelectionOptions -> [(Text, Maybe Text)]
 snapshotSelectionOptionsParams opts =
   catMaybes
@@ -935,9 +939,14 @@ snapshotSelectionOptionsParams opts =
       ("index_details",) . Just . renderBool <$> ssoIndexDetails opts,
       ("include_repository",) . Just . renderBool <$> ssoIncludeRepository opts,
       ("sort",) . Just . renderSnapshotSortField <$> ssoSort opts,
+      ("order",) . Just . renderSnapshotSortOrder <$> ssoOrder opts,
       ("size",) . Just . showText <$> ssoSize opts,
-      ("from",) . Just . showText <$> ssoFrom opts,
-      ("after",) . Just <$> ssoAfter opts
+      ("offset",) . Just . showText <$> ssoOffset opts,
+      ("after",) . Just <$> ssoAfter opts,
+      ("from_sort_value",) . Just <$> ssoFromSortValue opts,
+      ("ignore_unavailable",) . Just . renderBool <$> ssoIgnoreUnavailableSnapshots opts,
+      ("index_names",) . Just . renderBool <$> ssoIndexNames opts,
+      ("slm_policy_filter",) . Just <$> ssoSlmPolicyFilter opts
     ]
   where
     renderDuration (u, n) = showText n <> timeUnitsSuffix u

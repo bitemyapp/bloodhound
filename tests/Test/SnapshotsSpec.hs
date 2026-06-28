@@ -222,9 +222,14 @@ spec = do
                 ssoIndexDetails = Just False,
                 ssoIncludeRepository = Just True,
                 ssoSort = Just SortSnapshotByDuration,
+                ssoOrder = Just SortOrderDesc,
                 ssoSize = Just 10,
-                ssoFrom = Just 0,
-                ssoAfter = Just "snap-1"
+                ssoOffset = Just 0,
+                ssoAfter = Just "snap-1",
+                ssoFromSortValue = Just "2020-01-01T00:00:00Z",
+                ssoIgnoreUnavailableSnapshots = Just True,
+                ssoIndexNames = Just False,
+                ssoSlmPolicyFilter = Just "policy-1"
               }
       L.sortOn fst (snapshotSelectionOptionsParams opts)
         `shouldBe` L.sortOn
@@ -234,14 +239,26 @@ spec = do
             ("index_details", Just "false"),
             ("include_repository", Just "true"),
             ("sort", Just "duration"),
+            ("order", Just "desc"),
             ("size", Just "10"),
-            ("from", Just "0"),
-            ("after", Just "snap-1")
+            ("offset", Just "0"),
+            ("after", Just "snap-1"),
+            ("from_sort_value", Just "2020-01-01T00:00:00Z"),
+            ("ignore_unavailable", Just "true"),
+            ("index_names", Just "false"),
+            ("slm_policy_filter", Just "policy-1")
           ]
 
     it "renders each SnapshotSortField wire token" $
       map renderSnapshotSortField [SortSnapshotByStartTime, SortSnapshotByDuration, SortSnapshotByName, SortSnapshotByRepository, SortSnapshotByIndices]
         `shouldBe` ["start_time", "duration", "name", "repository", "indices"]
+
+    it "renders each SnapshotSortOrder wire token" $
+      map renderSnapshotSortOrder [SortOrderAsc, SortOrderDesc]
+        `shouldBe` ["asc", "desc"]
+
+    it "omits every new field by default" $
+      snapshotSelectionOptionsParams defaultSnapshotSelectionOptions `shouldBe` []
 
   describe "SnapshotMasterTimeoutOptions params" $ do
     it "defaultSnapshotMasterTimeoutOptions renders no query string" $

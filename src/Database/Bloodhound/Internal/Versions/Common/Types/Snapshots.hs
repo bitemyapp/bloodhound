@@ -43,6 +43,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotShardStats (..),
     SnapshotShardStatus (..),
     SnapshotSortField (..),
+    SnapshotSortOrder (..),
     SnapshotState (..),
     SnapshotStats (..),
     SnapshotStatus (..),
@@ -59,6 +60,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     defaultSnapshotMasterTimeoutOptions,
     mkRRGroupRefNum,
     renderSnapshotSortField,
+    renderSnapshotSortOrder,
 
     -- * Optics
     snapshotRepoNameLens,
@@ -159,9 +161,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     ssoIndexDetailsLens,
     ssoIncludeRepositoryLens,
     ssoSortLens,
+    ssoOrderLens,
     ssoSizeLens,
-    ssoFromLens,
+    ssoOffsetLens,
     ssoAfterLens,
+    ssoFromSortValueLens,
+    ssoIgnoreUnavailableSnapshotsLens,
+    ssoIndexNamesLens,
+    ssoSlmPolicyFilterLens,
     smtoMasterTimeoutLens,
     srtoMasterTimeoutLens,
     srtoTimeoutLens,
@@ -839,20 +846,52 @@ renderSnapshotSortField SortSnapshotByName = "name"
 renderSnapshotSortField SortSnapshotByRepository = "repository"
 renderSnapshotSortField SortSnapshotByIndices = "indices"
 
+-- | Sort direction for the @order@ query parameter of
+-- 'GET /_snapshot/{repo}/{snapshots}'. Matches the @asc@\/@desc@
+-- values documented by Elasticsearch and OpenSearch.
+data SnapshotSortOrder
+  = SortOrderAsc
+  | SortOrderDesc
+  deriving stock (Eq, Show)
+
+-- | Render a 'SnapshotSortOrder' as the wire string expected by the
+-- @order@ parameter.
+renderSnapshotSortOrder :: SnapshotSortOrder -> Text
+renderSnapshotSortOrder SortOrderAsc = "asc"
+renderSnapshotSortOrder SortOrderDesc = "desc"
+
 -- | Optional URI parameters accepted by @GET /_snapshot\/{repo}\/{snapshots}@:
 -- @master_timeout@, @verbose@, @index_details@, @include_repository@,
--- @sort@, @size@, @from@ and @after@. Every field is optional, so
--- 'defaultSnapshotSelectionOptions' renders to no parameters at all —
--- byte-for-byte identical to a parameterless 'getSnapshots' call.
+-- @sort@, @size@, @offset@, @after@, @from_sort_value@, @order@,
+-- @ignore_unavailable@, @index_names@ and @slm_policy_filter@. Every
+-- field is optional, so 'defaultSnapshotSelectionOptions' renders to
+-- no parameters at all — byte-for-byte identical to a parameterless
+-- 'getSnapshots' call.
+--
+-- /Backend coverage:/ Elasticsearch accepts the full parameter set.
+-- OpenSearch only honours @master_timeout@, @verbose@ and
+-- @ignore_unavailable@; the paging\/sorting parameters (@sort@,
+-- @order@, @size@, @offset@, @after@, @from_sort_value@,
+-- @index_names@, @slm_policy_filter@) are Elasticsearch-specific and
+-- will be rejected by an OpenSearch cluster if set.
 data SnapshotSelectionOptions = SnapshotSelectionOptions
   { ssoMasterTimeout :: Maybe (TimeUnits, Word32),
     ssoVerbose :: Maybe Bool,
     ssoIndexDetails :: Maybe Bool,
     ssoIncludeRepository :: Maybe Bool,
     ssoSort :: Maybe SnapshotSortField,
+    -- | Sort direction. Ignored by the server unless 'ssoSort' is also set.
+    ssoOrder :: Maybe SnapshotSortOrder,
     ssoSize :: Maybe Word32,
-    ssoFrom :: Maybe Word32,
-    ssoAfter :: Maybe Text
+    ssoOffset :: Maybe Word32,
+    ssoAfter :: Maybe Text,
+    ssoFromSortValue :: Maybe Text,
+    ssoIgnoreUnavailableSnapshots :: Maybe Bool,
+    -- | Elasticsearch 8.x and later only. Setting this against an
+    -- Elasticsearch 7.x cluster (or any OpenSearch version) is
+    -- rejected with an HTTP 400.
+    ssoIndexNames :: Maybe Bool,
+    ssoSlmPolicyFilter :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -867,9 +906,14 @@ defaultSnapshotSelectionOptions =
       ssoIndexDetails = Nothing,
       ssoIncludeRepository = Nothing,
       ssoSort = Nothing,
+      ssoOrder = Nothing,
       ssoSize = Nothing,
-      ssoFrom = Nothing,
-      ssoAfter = Nothing
+      ssoOffset = Nothing,
+      ssoAfter = Nothing,
+      ssoFromSortValue = Nothing,
+      ssoIgnoreUnavailableSnapshots = Nothing,
+      ssoIndexNames = Nothing,
+      ssoSlmPolicyFilter = Nothing
     }
 
 ssoMasterTimeoutLens :: Lens' SnapshotSelectionOptions (Maybe (TimeUnits, Word32))
@@ -887,14 +931,29 @@ ssoIncludeRepositoryLens = lens ssoIncludeRepository (\x y -> x {ssoIncludeRepos
 ssoSortLens :: Lens' SnapshotSelectionOptions (Maybe SnapshotSortField)
 ssoSortLens = lens ssoSort (\x y -> x {ssoSort = y})
 
+ssoOrderLens :: Lens' SnapshotSelectionOptions (Maybe SnapshotSortOrder)
+ssoOrderLens = lens ssoOrder (\x y -> x {ssoOrder = y})
+
 ssoSizeLens :: Lens' SnapshotSelectionOptions (Maybe Word32)
 ssoSizeLens = lens ssoSize (\x y -> x {ssoSize = y})
 
-ssoFromLens :: Lens' SnapshotSelectionOptions (Maybe Word32)
-ssoFromLens = lens ssoFrom (\x y -> x {ssoFrom = y})
+ssoOffsetLens :: Lens' SnapshotSelectionOptions (Maybe Word32)
+ssoOffsetLens = lens ssoOffset (\x y -> x {ssoOffset = y})
 
 ssoAfterLens :: Lens' SnapshotSelectionOptions (Maybe Text)
 ssoAfterLens = lens ssoAfter (\x y -> x {ssoAfter = y})
+
+ssoFromSortValueLens :: Lens' SnapshotSelectionOptions (Maybe Text)
+ssoFromSortValueLens = lens ssoFromSortValue (\x y -> x {ssoFromSortValue = y})
+
+ssoIgnoreUnavailableSnapshotsLens :: Lens' SnapshotSelectionOptions (Maybe Bool)
+ssoIgnoreUnavailableSnapshotsLens = lens ssoIgnoreUnavailableSnapshots (\x y -> x {ssoIgnoreUnavailableSnapshots = y})
+
+ssoIndexNamesLens :: Lens' SnapshotSelectionOptions (Maybe Bool)
+ssoIndexNamesLens = lens ssoIndexNames (\x y -> x {ssoIndexNames = y})
+
+ssoSlmPolicyFilterLens :: Lens' SnapshotSelectionOptions (Maybe Text)
+ssoSlmPolicyFilterLens = lens ssoSlmPolicyFilter (\x y -> x {ssoSlmPolicyFilter = y})
 
 -- | Optional URI parameters for the snapshot endpoints that expose
 -- only @master_timeout@:
