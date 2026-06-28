@@ -224,9 +224,6 @@ module Database.Bloodhound.OpenSearch2.Requests
     explainTransform,
     previewTransform,
     deleteTransform,
-    getJobSchedulerJobs,
-    getJobSchedulerLocks,
-    getJobSchedulerLock,
   )
 where
 
@@ -4846,70 +4843,3 @@ deleteTransform transformId =
     delete @StatusDependant endpoint
   where
     endpoint = mkEndpoint ["_plugins", "_transform", unTransformId transformId]
-
--- ----------------------------------------------------------------------------
--- Job Scheduler plugin
--- <https://docs.opensearch.org/2.18/monitoring-your-cluster/job-scheduler/>
--- ----------------------------------------------------------------------------
-
--- | 'getJobSchedulerJobs' lists every scheduled job the Job Scheduler
--- plugin is tracking via @GET /_plugins/_job_scheduler/api/jobs@. The
--- response is a 'JobsResponse' (@{total_jobs, jobs, failures}@).
---
--- /Availability:/ the @\/api\/jobs@ REST handler is only registered on
--- OpenSearch 3.x. On a 1.x or 2.x cluster the request surfaces as a 404
--- 'EsError' via 'StatusDependant' (the plugin is installed but the
--- inspection endpoint is absent).
---
--- For more information see
--- <https://docs.opensearch.org/2.18/monitoring-your-cluster/job-scheduler/>.
-getJobSchedulerJobs ::
-  BHRequest StatusDependant (ParsedEsResponse JobsResponse)
-getJobSchedulerJobs =
-  withBHResponseParsedEsResponse $
-    get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_plugins", "_job_scheduler", "api", "jobs"]
-
--- | 'getJobSchedulerLocks' lists every distributed lock the Job Scheduler
--- plugin currently holds via @GET /_plugins/_job_scheduler/api/locks@.
--- The response is a 'LocksResponse' (@{total_locks, locks}@) whose
--- @locks@ field is a 'Map' keyed by the lock document id. Use
--- 'lookupLockEntry' to fetch a specific entry from the by-id response.
---
--- /Availability:/ OS 3.x only — see 'getJobSchedulerJobs'.
---
--- For more information see
--- <https://docs.opensearch.org/2.18/monitoring-your-cluster/job-scheduler/>.
-getJobSchedulerLocks ::
-  BHRequest StatusDependant (ParsedEsResponse LocksResponse)
-getJobSchedulerLocks =
-  withBHResponseParsedEsResponse $
-    get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_plugins", "_job_scheduler", "api", "locks"]
-
--- | 'getJobSchedulerLock' looks up a single distributed lock by id via
--- @GET /_plugins/_job_scheduler/api/locks/{lock_id}@. The server answers
--- with the same 'LocksResponse' envelope as 'getJobSchedulerLocks'
--- (keyed by document id); use 'lookupLockEntry' on the result to obtain
--- the 'LockEntry'. A valid-format but unknown id yields an empty
--- @locks@ map rather than an error.
---
--- The @lock_id@ /must/ be in the @index-jobid@ format
--- (e.g. @.opendistro-ism-config-myjob_123@); any other shape is rejected
--- by the server with @400 illegal_argument_exception@, which surfaces as
--- an 'EsError' via 'StatusDependant'.
---
--- /Availability:/ OS 3.x only — see 'getJobSchedulerJobs'.
---
--- For more information see
--- <https://docs.opensearch.org/2.18/monitoring-your-cluster/job-scheduler/>.
-getJobSchedulerLock ::
-  LockId ->
-  BHRequest StatusDependant (ParsedEsResponse LocksResponse)
-getJobSchedulerLock lockId =
-  withBHResponseParsedEsResponse $
-    get @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_plugins", "_job_scheduler", "api", "locks", unLockId lockId]
