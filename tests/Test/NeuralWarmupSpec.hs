@@ -3,24 +3,24 @@
 
 module Test.NeuralWarmupSpec (spec) where
 
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3.Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
 -- | Pure endpoint-shape tests for the Neural Search plugin warmup API
--- (@POST /_plugins/_neural/warmup\/{index}@) across OpenSearch 1, 2, and 3.
+-- (@POST /_plugins/_neural/warmup\/{index}@) across OpenSearch 2 and 3.
 -- These mirror 'Test.OSAsyncSearchSpec's shape tests but assert the
 -- @\/_plugins\/_neural\/warmup@ path, the POST method, the empty-object
 -- body, and cross-backend parity. JSON decoding of the shared
 -- 'ShardsResult' response is re-verified here on the warmup response
 -- shape (@{\"_shards\":{...}}@). The wire shape for the neural warmup
 -- API is live-verified against OS 3.7.0 in bead bloodhound-at5; OS 1
--- and OS 2 do not expose the route (the neural-search plugin is absent
--- on OS 1.3.x, and OS 2.19.5 does not register the warmup handler).
+-- does not expose the route (the neural-search plugin is absent on OS
+-- 1.3.x — see bloodhound-ie4j — so no OS1 builder exists), and OS
+-- 2.19.5 does not register the warmup handler.
 spec :: Spec
 spec = describe "Neural Warmup API" $ do
   describe "warmupNeuralIndex endpoint shape (OpenSearch 3)" $ do
@@ -62,23 +62,6 @@ spec = describe "Neural Warmup API" $ do
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "warmup", "other-index"]
 
-  describe "warmupNeuralIndex endpoint shape (OpenSearch 1)" $ do
-    it "POSTs to /_plugins/_neural/warmup/{index} when given an IndexName" $ do
-      let req = OS1Requests.warmupNeuralIndex [[qqIndexName|my-index|]]
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_neural", "warmup", "my-index"]
-      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
-
-    it "attaches an empty JSON object as the body" $ do
-      let req = OS1Requests.warmupNeuralIndex [[qqIndexName|my-index|]]
-      bhRequestBody req `shouldBe` Just (encode (object []))
-
-    it "uses a distinct index in the path when given a different IndexName" $ do
-      let req = OS1Requests.warmupNeuralIndex [[qqIndexName|other-index|]]
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_neural", "warmup", "other-index"]
-
   -- ---------------------------------------------------------------- --
   -- Multi-index (comma-separated) path rendering: bloodhound-6jy.    --
   -- The Neural Warmup API documents comma-separated lists and index  --
@@ -113,46 +96,31 @@ spec = describe "Neural Warmup API" $ do
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_plugins", "_neural", "warmup", "index1,index2"]
 
-  describe "warmupNeuralIndex multi-index path rendering (OpenSearch 1)" $ do
-    it "renders [i1,i2] as a single comma-joined path segment" $ do
-      let req =
-            OS1Requests.warmupNeuralIndex [[qqIndexName|index1|], [qqIndexName|index2|]]
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_neural", "warmup", "index1,index2"]
-
-  describe "warmupNeuralIndex cross-backend parity" $ do
-    -- All three backends must emit the same path, POST method, empty-object
+  describe "warmupNeuralIndex cross-backend parity (OS2/OS3)" $ do
+    -- Both backends must emit the same path, POST method, empty-object
     -- body, and empty query string for the same 'IndexName'.
     let idx = [qqIndexName|shared-index|]
 
-    it "OS1, OS2, OS3 produce the same path segments" $ do
-      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.warmupNeuralIndex [idx]))
-          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupNeuralIndex [idx]))
+    it "OS2, OS3 produce the same path segments" $ do
+      let path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.warmupNeuralIndex [idx]))
           path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.warmupNeuralIndex [idx]))
-      path1 `shouldBe` path2
       path2 `shouldBe` path3
 
-    it "OS1, OS2, OS3 all use POST" $ do
-      let m1 = bhRequestMethod (OS1Requests.warmupNeuralIndex [idx])
-          m2 = bhRequestMethod (OS2Requests.warmupNeuralIndex [idx])
+    it "OS2, OS3 all use POST" $ do
+      let m2 = bhRequestMethod (OS2Requests.warmupNeuralIndex [idx])
           m3 = bhRequestMethod (OS3Requests.warmupNeuralIndex [idx])
-      m1 `shouldBe` "POST"
       m2 `shouldBe` "POST"
       m3 `shouldBe` "POST"
 
-    it "OS1, OS2, OS3 all carry no query string" $ do
-      let q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.warmupNeuralIndex [idx]))
-          q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.warmupNeuralIndex [idx]))
+    it "OS2, OS3 all carry no query string" $ do
+      let q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.warmupNeuralIndex [idx]))
           q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.warmupNeuralIndex [idx]))
-      q1 `shouldBe` []
       q2 `shouldBe` []
       q3 `shouldBe` []
 
-    it "OS1, OS2, OS3 attach identical body bytes" $ do
-      let b1 = bhRequestBody (OS1Requests.warmupNeuralIndex [idx])
-          b2 = bhRequestBody (OS2Requests.warmupNeuralIndex [idx])
+    it "OS2, OS3 attach identical body bytes" $ do
+      let b2 = bhRequestBody (OS2Requests.warmupNeuralIndex [idx])
           b3 = bhRequestBody (OS3Requests.warmupNeuralIndex [idx])
-      b1 `shouldBe` b2
       b2 `shouldBe` b3
 
   describe "ShardsResult response decoding" $ do
@@ -184,13 +152,13 @@ spec = describe "Neural Warmup API" $ do
   -- requires an index with @index.sparse: true@ and a @sparse_vector@  --
   -- field mapping.                                                     --
   --                                                                    --
-  -- OS 1.3.x does not ship the neural-search plugin at all, and OS     --
-  -- 2.19.5's neural-search plugin does not register the warmup route   --
-  -- or the @sparse_vector@ field type, so the live round-trip cannot   --
-  -- be exercised on those backends.                                    --
+  -- OS 1.3.x does not ship the neural-search plugin at all (so no     --
+  -- OS1 builder exists — see bloodhound-ie4j), and OS 2.19.5's        --
+  -- neural-search plugin does not register the warmup route or the    --
+  -- @sparse_vector@ field type, so the live round-trip cannot be      --
+  -- exercised on those backends.                                       --
   -- ---------------------------------------------------------------- --
   describe "warmupNeuralIndex live round-trip" $ do
-    os1It <- runIO os1OnlyIT
     os2It <- runIO os2OnlyIT
     os3It <- runIO os3OnlyIT
 
@@ -210,10 +178,3 @@ spec = describe "Neural Warmup API" $ do
         "OS 2.19.5's neural-search plugin does not register the "
           <> "/_plugins/_neural/warmup route or the sparse_vector "
           <> "field type. The endpoint is only available on OS 3.x."
-
-    os1It "OS1: neural-search plugin is not installed on OS 1.3.x" $
-      pendingWith $
-        "OS 1.3.x does not ship the neural-search plugin. The "
-          <> "/_plugins/_neural/warmup endpoint is only available on "
-          <> "OS 3.x (and OS 2.x builds that include neural sparse "
-          <> "support)."

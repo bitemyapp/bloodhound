@@ -38,24 +38,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#change-policy
     note: ~
 
-  clearNeuralCache:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:clearNeuralCache
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
-    note: POST /_plugins/_neural/clear_cache/{index}
-
-  clearNeuralCaches:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:clearNeuralCaches
-    tested: false
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
-    note: POST /_plugins/_neural/clear_cache/{index}
-
   closeSqlCursor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:closeSqlCursor
@@ -1216,21 +1198,3 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation
     note: GET /_plugins/_knn/warmup/{index}
-
-  warmupNeuralIndex:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:warmupNeuralIndex
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
-    note: POST /_plugins/_neural/warmup/{index}
-
-  warmupNeuralIndices:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:warmupNeuralIndices
-    tested: false
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
-    note: POST /_plugins/_neural/warmup/{index}
