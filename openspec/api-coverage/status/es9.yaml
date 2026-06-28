@@ -16,7 +16,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:cancelMigrateReindex
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex
     note: POST /_migration/reindex/{index}/_cancel
 
@@ -24,7 +23,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:closeMlAnomalyJob
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-close-job
     note: POST /_ml/anomaly_detectors/{job_id}/_close
@@ -34,7 +32,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:closePointInTime
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: DELETE /_pit
 
@@ -42,7 +39,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:createDataStream
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream
     note: PUT /_data_stream/{name}
@@ -52,7 +48,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:createIndexFrom
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
     note: POST /_create_from/{source}/{dest}
 
@@ -60,7 +55,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:createIndexFromWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
     note: POST /_create_from/{source}/{dest} (with full options)
@@ -70,7 +64,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:dataStreamExists
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html
     note: HEAD /_data_stream/{name}
 
@@ -78,7 +71,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultCreateIndexFromBody
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -88,7 +80,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultGetStreamsStatusOptions
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -96,7 +87,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJob
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -106,7 +96,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJobOptions
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -114,7 +103,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJobUpdate
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -124,7 +112,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlCalendar
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -132,7 +119,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsOptions
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -142,7 +128,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsPutBody
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -150,7 +135,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsUpdateBody
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -160,7 +144,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeed
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -168,7 +151,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeedOptions
     tested: false
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -178,7 +160,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeedUpdate
     tested: false
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -186,7 +167,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlFilter
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -196,7 +176,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlFlushOptions
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -204,7 +183,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlForecastOptions
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -214,7 +192,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelOptions
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -222,7 +199,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelPutBody
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -232,7 +208,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelUpdateBody
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -240,7 +215,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultSimulateIngestOptions
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -250,7 +224,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultStreamsActionOptions
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -258,7 +231,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultTermsEnumOptions
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -268,7 +240,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:defaultTermsEnumRequest
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -276,7 +247,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteAsyncESQL
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: DELETE /_query/async/{id}
@@ -286,7 +256,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream
     note: DELETE /_data_stream/{name}
 
@@ -294,7 +263,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStreamLifecycle
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#delete-data-stream-lifecycle
     note: DELETE /_data_stream/{name}/_lifecycle
@@ -304,7 +272,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStreamOptions
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options
     note: DELETE /_data_stream/{name}/_options
 
@@ -312,7 +279,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteEQLSearch
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete
     note: DELETE /_eql/search/{id}
@@ -322,7 +288,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteESQLView
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view
     note: DELETE /_query/views/{name}
 
@@ -330,7 +295,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteGeoIpDatabase
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-geoip-database
     note: DELETE /_ingest/geoip/database/{id}
@@ -340,7 +304,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteInferenceEndpoint
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
     note: DELETE /_inference/{task_type}/{inference_id}
 
@@ -348,7 +311,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteInferenceEndpointWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
     note: DELETE /_inference/{task_type}/{inference_id} (with full options)
@@ -358,7 +320,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteIpLocationDatabase
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-ip-location-database
     note: DELETE /_ingest/ip_location/database/{id}
 
@@ -366,7 +327,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlAnomalyJob
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-job
     note: DELETE /_ml/anomaly_detectors/{job_id}
@@ -376,7 +336,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlAnomalyJobWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-job
     note: DELETE /_ml/anomaly_detectors/{job_id} (with full options)
 
@@ -384,7 +343,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlCalendar
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-calendar
     note: DELETE /_ml/calendars/{calendar_id}
@@ -394,7 +352,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDataFrameAnalytics
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics
     note: DELETE /_ml/data_frame/analytics/{id}
 
@@ -402,7 +359,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDataFrameAnalyticsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics
     note: DELETE /_ml/data_frame/analytics/{id} (with full options)
@@ -412,7 +368,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDatafeed
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-datafeed
     note: DELETE /_ml/datafeeds/{feed_id}
 
@@ -420,7 +375,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlFilter
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-filter
     note: DELETE /_ml/filters/{filter_id}
@@ -430,7 +384,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlModelSnapshot
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-snapshot
     note: DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
 
@@ -438,7 +391,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlModelSnapshotWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-snapshot
     note: DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id} (with full options)
@@ -448,7 +400,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlTrainedModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model
     note: DELETE /_ml/trained_models/{model_id}
 
@@ -456,7 +407,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlTrainedModelWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model
     note: DELETE /_ml/trained_models/{model_id} (with full options)
@@ -466,7 +416,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deleteQueryRuleset
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html
     note: DELETE /_query_rules/{ruleset_id}
 
@@ -474,7 +423,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteSearchApplication
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: DELETE /_application/search_applications/{name}
@@ -484,7 +432,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:deployMlTrainedModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model
     note: POST /_ml/trained_models/{model_id}/deployment/_deploy
 
@@ -492,7 +439,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deployMlTrainedModelWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model
     note: POST /_ml/trained_models/{model_id}/deployment/_deploy (with full options)
@@ -502,7 +448,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:disableStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable
     note: POST /_streams/{name}/_disable
 
@@ -510,7 +455,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:disableStreamWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable
     note: POST /_streams/{name}/_disable (with full options)
@@ -520,7 +464,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:downsampleIndex
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample
     note: POST /{index}/_downsample/{target_index}
 
@@ -528,7 +471,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:downsampleIndexWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample
     note: POST /{index}/_downsample/{target_index} (with full options)
@@ -538,7 +480,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:enableStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable
     note: POST /_streams/{name}/_enable
 
@@ -546,7 +487,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:enableStreamWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable
     note: POST /_streams/{name}/_enable (with full options)
@@ -556,7 +496,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:eqlSearch
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: POST /{index}/_eql/search
 
@@ -564,7 +503,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:eqlSearchWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: POST /{index}/_eql/search (with full options)
@@ -574,7 +512,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:esql
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
     note: POST /_query
 
@@ -582,7 +519,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esqlAsync
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: POST /_query/async
@@ -592,7 +528,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:esqlAsyncWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: POST /_query/async
 
@@ -600,7 +535,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esqlWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
     note: POST /_query
@@ -610,7 +544,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:explainDataStreamLifecycle
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
     note: GET /{index}/_lifecycle/explain
 
@@ -618,7 +551,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:explainDataStreamLifecycleWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
     note: GET /{index}/_lifecycle/explain (with full options)
@@ -628,7 +560,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:flushMlAnomalyJob
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-flush-job
     note: POST /_ml/anomaly_detectors/{job_id}/_flush
 
@@ -636,7 +567,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:forecastMlAnomalyJob
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-forecast
     note: POST /_ml/anomaly_detectors/{job_id}/_forecast
@@ -646,7 +576,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getAsyncESQL
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: GET /_query/async/{id}
 
@@ -654,7 +583,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getAsyncESQLWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: GET /_query/async/{id}
@@ -664,7 +592,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamLifecycle
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#get-data-stream-lifecycle
     note: GET /_data_stream/{name}/_lifecycle
 
@@ -672,7 +599,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamLifecycleStats
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats
     note: GET /_lifecycle/stats
@@ -682,7 +608,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamMappings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings
     note: GET /_data_stream/{name}/_mappings
 
@@ -690,7 +615,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamMappingsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings
     note: GET /_data_stream/{name}/_mappings (with full options)
@@ -700,7 +624,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamOptions
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options
     note: GET /_data_stream/{name}/_options
 
@@ -708,7 +631,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamSettings
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings
     note: GET /_data_stream/{name}/_settings
@@ -718,7 +640,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamSettingsWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings
     note: GET /_data_stream/{name}/_settings (with full options)
 
@@ -726,7 +647,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamStats
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats
     note: GET /_data_stream/_stats
@@ -736,7 +656,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreams
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams
     note: GET /_data_stream (or /_data_stream/{a,b,c} with name list)
 
@@ -744,7 +663,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getEQLSearch
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get
     note: GET /_eql/search/{id}
@@ -754,7 +672,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getEQLStatus
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status
     note: GET /_eql/search/status/{id}
 
@@ -762,7 +679,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLQueries
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries
     note: GET /_query/queries
@@ -772,7 +688,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLQuery
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query
     note: GET /_query/queries/{id}
 
@@ -780,7 +695,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLView
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view
     note: GET /_query/views/{name}
@@ -790,7 +704,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getFeatures
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features
     note: GET /_features
 
@@ -798,7 +711,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getFeaturesWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features
     note: GET /_features (with full options)
@@ -808,7 +720,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpDatabase
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database
     note: GET /_ingest/geoip/database/{id}
 
@@ -816,7 +727,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpDatabases
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database
     note: GET /_ingest/geoip/database
@@ -826,7 +736,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-geo-ip-stats
     note: GET /_ingest/geoip/stats
 
@@ -834,7 +743,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getHealthReport
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report
     note: GET /_health_report[/{feature}]
@@ -844,7 +752,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getHealthReportWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report
     note: GET /_health_report[/{feature}] (with full options)
 
@@ -852,7 +759,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getInferenceEndpoints
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html
     note: GET /_inference (and per-task_type/per-id variants)
@@ -862,7 +768,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getIpLocationDatabase
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database
     note: GET /_ingest/ip_location/database/{id}
 
@@ -870,7 +775,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getIpLocationDatabases
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database
     note: GET /_ingest/ip_location/database
@@ -880,7 +784,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMigrateReindexStatus
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status
     note: GET /_migration/reindex/{index}/_status
 
@@ -888,7 +791,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobResults
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-results
     note: GET /_ml/anomaly_detectors/{job_id}/_results/{buckets,records,categories,influencers,overall_buckets}
@@ -898,7 +800,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobResultsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-results
     note: GET /_ml/anomaly_detectors/{job_id}/_results/{buckets,records,categories,influencers,overall_buckets} (with full options)
 
@@ -906,7 +807,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobStats
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job-stats
     note: GET /_ml/anomaly_detectors[/{job_id}]/_stats
@@ -916,7 +816,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobStatsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job-stats
     note: GET /_ml/anomaly_detectors[/{job_id}]/_stats (with full options)
 
@@ -924,7 +823,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobs
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job
     note: GET /_ml/anomaly_detectors[/{job_id}]
@@ -934,7 +832,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job
     note: GET /_ml/anomaly_detectors[/{job_id}] (with full options)
 
@@ -942,7 +839,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlCalendars
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendars
     note: GET /_ml/calendars[/{calendar_id}]
@@ -952,7 +848,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlCalendarsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendars
     note: GET /_ml/calendars[/{calendar_id}] (with full options)
 
@@ -960,7 +855,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalytics
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics
     note: GET /_ml/data_frame/analytics[/{id}]
@@ -970,7 +864,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats
     note: GET /_ml/data_frame/analytics/{id}/_stats
 
@@ -978,7 +871,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsStatsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats
     note: GET /_ml/data_frame/analytics/{id}/_stats (with full options)
@@ -988,7 +880,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics
     note: GET /_ml/data_frame/analytics[/{id}] (with full options)
 
@@ -996,7 +887,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDatafeeds
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-datafeed
     note: GET /_ml/datafeeds[/{feed_id}]
@@ -1006,7 +896,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDatafeedsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-datafeed
     note: GET /_ml/datafeeds[/{feed_id}] (with full options)
 
@@ -1014,7 +903,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlFilters
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-filter
     note: GET /_ml/filters[/{filter_id}]
@@ -1024,7 +912,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlFiltersWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-filter
     note: GET /_ml/filters[/{filter_id}] (with full options)
 
@@ -1032,7 +919,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshot
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshot
     note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
@@ -1042,7 +928,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshotWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshot
     note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id} (with full options)
 
@@ -1050,7 +935,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshots
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshots
     note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots
@@ -1060,7 +944,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshotsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshots
     note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots (with full options)
 
@@ -1068,7 +951,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlScheduledEvents
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendar-events
     note: GET /_ml/calendars/{calendar_id}/events
@@ -1078,7 +960,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelDefinition
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition
     note: GET /_ml/trained_models/{model_id}/definition
 
@@ -1086,7 +967,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelDefinitionWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition
     note: GET /_ml/trained_models/{model_id}/definition (with full options)
@@ -1096,7 +976,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats
     note: GET /_ml/trained_models/{model_id}/_stats
 
@@ -1104,7 +983,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelStatsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats
     note: GET /_ml/trained_models/{model_id}/_stats (with full options)
@@ -1114,7 +992,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModels
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models
     note: GET /_ml/trained_models[/{model_id}]
 
@@ -1122,7 +999,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models
     note: GET /_ml/trained_models[/{model_id}] (with full options)
@@ -1132,7 +1008,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getQueryRuleset
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html
     note: GET /_query_rules/{ruleset_id}
 
@@ -1140,7 +1015,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getSearchApplication
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: GET /_application/search_applications/{name}
@@ -1150,7 +1024,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatus
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
     note: GET /_streams/status
 
@@ -1158,7 +1031,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatusOptionsParams
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -1168,7 +1040,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatusWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
     note: GET /_streams/status (with full options)
 
@@ -1176,7 +1047,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getTermsEnum
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum
@@ -1186,7 +1056,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:getTermsEnumWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum (with full options)
 
@@ -1194,7 +1063,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:inferMlTrainedModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-infer-trained-model
     note: POST /_ml/trained_models/{model_id}/_infer
@@ -1204,7 +1072,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:knnSearch
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/query-dsl/specialized/k-nn/index/
     note: POST /{index}/_knn_search (legacy path-based form)
 
@@ -1212,7 +1079,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:listSearchApplications
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
     note: GET /_application/search_applications
@@ -1222,7 +1088,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:listSearchApplicationsWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
     note: GET /_application/search_applications (with full options)
 
@@ -1230,7 +1095,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:migrateReindex
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex
     note: POST /_migration/reindex
@@ -1240,7 +1104,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:migrateToDataStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream
     note: POST /_data_stream/_migrate/{index}
 
@@ -1248,7 +1111,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:mkMigrateReindexRequest
     tested: true
-    kind: helper
     kind: helper
     doc_url: ~
     note: ~
@@ -1258,7 +1120,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:modifyDataStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream
     note: POST /_data_stream/_modify
 
@@ -1266,7 +1127,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openMlAnomalyJob
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-open-job
     note: POST /_ml/anomaly_detectors/{job_id}/_open
@@ -1276,7 +1136,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTime
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: POST /{index}/_pit (single-index convenience wrapper)
 
@@ -1284,7 +1143,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTimeWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit
     note: POST /{indices}/_pit (multi-index list variant)
@@ -1294,7 +1152,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTimeWithBody
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
     note: POST /{indices}/_pit with body
 
@@ -1302,7 +1159,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:pitSearch
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: "Convenience driver: opens a PIT, scrolls with search_after, closes. Not a distinct REST endpoint."
@@ -1320,7 +1176,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:previewMlDataFrameAnalytics
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-data-frame-analytics
     note: POST /_ml/data_frame/analytics/_preview
 
@@ -1328,7 +1183,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:previewMlDatafeed
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-datafeed
     note: GET /_ml/datafeeds/{feed_id}/_preview
@@ -1338,7 +1192,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:promoteDataStream
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream
     note: POST /_data_stream/_promote/{name}
 
@@ -1346,7 +1199,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamLifecycle
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-stream-lifecycle
     note: PUT /_data_stream/{name}/_lifecycle
@@ -1356,7 +1208,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamMappings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings
     note: PUT /_data_stream/{name}/_mappings
 
@@ -1364,7 +1215,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamMappingsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings
     note: PUT /_data_stream/{name}/_mappings (with full options)
@@ -1374,7 +1224,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamSettings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings
     note: PUT /_data_stream/{name}/_settings
 
@@ -1382,7 +1231,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamSettingsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings
     note: PUT /_data_stream/{name}/_settings (with full options)
@@ -1392,7 +1240,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamsLifecycle
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-streams-lifecycle
     note: PUT /_data_stream/_lifecycle
 
@@ -1400,7 +1247,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putESQLView
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view
     note: PUT /_query/views/{name}
@@ -1410,7 +1256,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putGeoIpDatabase
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-geoip-database
     note: PUT /_ingest/geoip/database/{id}
 
@@ -1418,7 +1263,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putInferenceEndpoint
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: PUT /_inference/{task_type}/{inference_id}
@@ -1428,7 +1272,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putInferenceEndpointWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: PUT /_inference/{task_type}/{inference_id} (with full options)
 
@@ -1436,7 +1279,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putIpLocationDatabase
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-ip-location-database
     note: PUT /_ingest/ip_location/database/{id}
@@ -1446,7 +1288,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putMlAnomalyJob
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-job
     note: PUT /_ml/anomaly_detectors/{job_id}
 
@@ -1454,7 +1295,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlCalendar
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-calendar
     note: PUT /_ml/calendars/{calendar_id}
@@ -1464,7 +1304,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDataFrameAnalytics
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics
     note: PUT /_ml/data_frame/analytics/{id}
 
@@ -1472,7 +1311,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDataFrameAnalyticsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics
     note: PUT /_ml/data_frame/analytics/{id} (with full options)
@@ -1482,7 +1320,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDatafeed
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-datafeed
     note: PUT /_ml/datafeeds/{feed_id}
 
@@ -1490,7 +1327,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlFilter
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-filter
     note: PUT /_ml/filters/{filter_id}
@@ -1500,7 +1336,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putMlTrainedModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model
     note: PUT /_ml/trained_models/{model_id}
 
@@ -1508,7 +1343,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlTrainedModelWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model
     note: PUT /_ml/trained_models/{model_id} (with full options)
@@ -1518,7 +1352,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putQueryRuleset
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html
     note: PUT /_query_rules/{ruleset_id}
 
@@ -1526,7 +1359,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putSearchApplication
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: PUT /_application/search_applications/{name}
@@ -1536,7 +1368,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:putSearchApplicationWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search-application-put
     note: PUT /_application/search_applications/{name} (with full options)
 
@@ -1544,7 +1375,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:renderSearchApplicationQuery
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-render-query
     note: GET /_application/search_applications/{name}/_render_query
@@ -1554,7 +1384,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:resetFeatures
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features
     note: POST /_features/_reset
 
@@ -1562,7 +1391,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resetFeaturesWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features
     note: POST /_features/_reset (with full options)
@@ -1572,7 +1400,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:resolveCluster
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster
     note: GET /_resolve/cluster[/{name}]
 
@@ -1580,7 +1407,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resolveClusterWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster
     note: GET /_resolve/cluster[/{name}] (with full options)
@@ -1590,7 +1416,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:revertMlModelSnapshot
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-revert-snapshot
     note: POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert
 
@@ -1598,7 +1423,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:revertMlModelSnapshotWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-revert-snapshot
     note: POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert (with full options)
@@ -1608,7 +1432,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:runInference
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: POST /_inference/{task_type}/{inference_id}
 
@@ -1616,7 +1439,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:runInferenceWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: POST /_inference/{task_type}/{inference_id} (with full options)
@@ -1626,7 +1448,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:searchApplication
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: POST /_application/search_applications/{name}/_search
 
@@ -1634,7 +1455,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:searchApplicationWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: POST /_application/search_applications/{name}/_search (with full options)
@@ -1644,7 +1464,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:setMlScheduledEvents
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-post-calendar-event
     note: POST /_ml/calendars/{calendar_id}/events
 
@@ -1652,7 +1471,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngest
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest
     note: POST /_ingest/_simulate
@@ -1670,7 +1488,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestIndex
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-simulate
     note: POST /_ingest/{index}/_simulate
 
@@ -1686,7 +1503,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestIndexWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-simulate
     note: POST /_ingest/{index}/_simulate (with full options)
@@ -1704,7 +1520,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest
     note: POST /_ingest/_simulate (with full options)
 
@@ -1721,7 +1536,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDataFrameAnalytics
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_start
 
@@ -1729,7 +1543,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDataFrameAnalyticsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_start (with full options)
@@ -1739,7 +1552,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDatafeed
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-datafeed
     note: POST /_ml/datafeeds/{feed_id}/_start
 
@@ -1747,7 +1559,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlTrainedModelDeployment
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment
     note: POST /_ml/trained_models/{model_id}/deployment/_start
@@ -1757,7 +1568,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:startMlTrainedModelDeploymentWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment
     note: POST /_ml/trained_models/{model_id}/deployment/_start (with full options)
 
@@ -1765,7 +1575,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopAsyncESQL
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api
     note: POST /_query/async/{id}/stop
@@ -1775,7 +1584,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDataFrameAnalytics
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_stop
 
@@ -1783,7 +1591,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDataFrameAnalyticsWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_stop (with full options)
@@ -1793,7 +1600,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDatafeed
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-datafeed
     note: POST /_ml/datafeeds/{feed_id}/_stop
 
@@ -1801,7 +1607,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlTrainedModelDeployment
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment
     note: POST /_ml/trained_models/{model_id}/deployment/_stop
@@ -1811,7 +1616,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlTrainedModelDeploymentWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment
     note: POST /_ml/trained_models/{model_id}/deployment/_stop (with full options)
 
@@ -1819,7 +1623,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamChatCompletionInference
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
     note: POST /_inference/stream/chat_completion
@@ -1829,7 +1632,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:streamChatCompletionInferenceWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
     note: POST /_inference/stream/chat_completion (with full options)
 
@@ -1837,7 +1639,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamCompletionInference
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
     note: POST /_inference/stream/completion
@@ -1847,7 +1648,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:streamCompletionInferenceWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
     note: POST /_inference/stream/completion (with full options)
 
@@ -1855,7 +1655,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamStatusFor
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
     note: Helper that projects a single stream status out of getStreamsStatusWith response.
@@ -1865,7 +1664,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:termsEnumOptionsParams
     tested: true
     kind: helper
-    kind: helper
     doc_url: ~
     note: ~
 
@@ -1873,7 +1671,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:testQueryRuleset
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html
     note: GET /_query_rules/_test
@@ -1883,7 +1680,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:undeployMlTrainedModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model
     note: POST /_ml/trained_models/{model_id}/deployment/_undeploy
 
@@ -1891,7 +1687,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:undeployMlTrainedModelWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model
     note: POST /_ml/trained_models/{model_id}/deployment/_undeploy (with full options)
@@ -1901,7 +1696,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:updateDataStreamOptions
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options
     note: PUT /_data_stream/{name}/_options
 
@@ -1909,7 +1703,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateInferenceEndpoint
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update
     note: PATCH /_inference/{task_type}/{inference_id}
@@ -1919,7 +1712,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlAnomalyJob
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-job
     note: POST /_ml/anomaly_detectors/{job_id}/_update
 
@@ -1927,7 +1719,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDataFrameAnalytics
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_update
@@ -1937,7 +1728,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDataFrameAnalyticsWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics
     note: POST /_ml/data_frame/analytics/{id}/_update (with full options)
 
@@ -1945,7 +1735,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDatafeed
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-datafeed
     note: POST /_ml/datafeeds/{feed_id}/_update
@@ -1955,7 +1744,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlModelSnapshot
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-snapshot
     note: PUT /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
 
@@ -1963,7 +1751,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlTrainedModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model
     note: POST /_ml/trained_models/{model_id}/_update
@@ -1973,7 +1760,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlTrainedModelWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model
     note: POST /_ml/trained_models/{model_id}/_update (with full options)
 
@@ -1981,7 +1767,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:validateMlAnomalyJob
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-validate-job
     note: POST /_ml/anomaly_detectors/_validate

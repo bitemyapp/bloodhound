@@ -16,7 +16,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:acknowledgeAlert
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#acknowledge-alert
     note: POST /_plugins/_alerting/monitors/{monitor_id}/_acknowledge/alerts
 
@@ -24,7 +23,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:acknowledgeSACorrelationAlerts
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#acknowledge-correlation-alerts
     note: POST /_plugins/_security_analytics/_acknowledge/correlationAlerts
@@ -34,7 +32,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:acknowledgeSADetectorAlerts
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/alert-finding-api/#acknowledge-alerts
     note: POST /_plugins/_security_analytics/detectors/{detector_id}/_acknowledge/alerts
 
@@ -42,7 +39,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:addISMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#add-policy
     note: ~
@@ -52,7 +48,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:changeISMPolicy
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#change-policy
     note: ~
 
@@ -60,7 +55,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:clearKnnCache
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#k-nn-clear-cache
     note: POST /_plugins/_knn/clear_cache/{index}
@@ -70,33 +64,13 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:clearKnnCaches
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#k-nn-clear-cache
     note: POST /_plugins/_knn/clear_cache/{index}
-
-  clearNeuralCache:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:clearNeuralCache
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
-    note: POST /_plugins/_neural/clear_cache/{index}
-
-  clearNeuralCaches:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:clearNeuralCaches
-    tested: false
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
-    note: POST /_plugins/_neural/clear_cache/{index}
 
   closePointInTime:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:closePointInTime
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: ~
@@ -106,7 +80,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:closeSqlCursor
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results
     note: POST /_plugins/_sql/close
 
@@ -114,7 +87,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createAutoFollowPattern
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#create-replication-rule
     note: POST /_plugins/_replication/_autofollow
@@ -124,7 +96,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createComment
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-comment
     note: POST /_plugins/_alerting/comments/{alert-id}
 
@@ -132,7 +103,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:createConnector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/connector-apis/create-connector/
     note: POST /_plugins/_ml/connectors/_create
@@ -142,7 +112,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:createController
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/controller-apis/create-controller/
     note: POST /_plugins/_ml/controllers/{model_id}
 
@@ -150,7 +119,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createDestination
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-destination
     note: POST /_plugins/_alerting/destinations
@@ -160,7 +128,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createDetector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#create-anomaly-detector
     note: POST /_plugins/_anomaly_detection/detectors
 
@@ -168,7 +135,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createEmailAccount
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-email-account
     note: POST /_plugins/_alerting/destinations/email_accounts
@@ -178,7 +144,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createEmailGroup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-email-group
     note: POST /_plugins/_alerting/destinations/email_groups
 
@@ -186,7 +151,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:createMemory
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/memory-apis/create-memory/
     note: POST /_plugins/_ml/memory/
@@ -196,7 +160,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:createMemoryMessage
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/memory/{memory_id}/messages
 
@@ -204,7 +167,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createMonitor
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-monitor
     note: POST /_plugins/_alerting/monitors
@@ -214,7 +176,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createNotificationConfig
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#create-notification-config
     note: POST /_plugins/_notifications/configs
 
@@ -222,7 +183,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createNotificationConfigWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#create-notification-config
     note: POST /_plugins/_notifications/configs (with full options)
@@ -232,7 +192,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createRollup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job
     note: PUT /_plugins/_rollup/jobs/{rollup_id}
 
@@ -240,7 +199,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createRollupWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job
     note: PUT /_plugins/_rollup/jobs/{rollup_id}
@@ -250,7 +208,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createSACorrelationRule
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#create-correlation-rule
     note: POST /_plugins/_security_analytics/correlation/rules
 
@@ -258,7 +215,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createSACustomRule
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#create-custom-rule
     note: POST /_plugins/_security_analytics/rules?category={logtype}
@@ -268,7 +224,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createSADetector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#create-detector-api
     note: POST /_plugins/_security_analytics/detectors
 
@@ -276,7 +231,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createSALogType
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/log-type-api/#create-custom-log-type
     note: POST /_plugins/_security_analytics/logtype
@@ -286,7 +240,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:createSAMappings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#create-mappings
     note: POST /_plugins/_security_analytics/mappings
 
@@ -294,7 +247,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:createTransform
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
@@ -304,7 +256,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteAgent
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/delete-agent/
     note: DELETE /_plugins/_ml/agents/{agent_id}
 
@@ -312,7 +263,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteAllPITs
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#delete-pits
     note: DELETE /_search/point_in_time/_all
@@ -322,7 +272,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteAutoFollowPattern
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#delete-replication-rule
     note: DELETE /_plugins/_replication/_autofollow
 
@@ -330,7 +279,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteComment
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-comment
     note: DELETE /_plugins/_alerting/comments/{comment-id}
@@ -340,7 +288,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:deleteConnector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: DELETE /_plugins/_ml/connectors/{connector_id}
 
@@ -348,7 +295,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:deleteController
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: DELETE /_plugins/_ml/controllers/{model_id}
@@ -358,7 +304,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteDestination
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#delete-destination
     note: DELETE /_plugins/_alerting/destinations/{destination_id}
 
@@ -366,7 +311,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-detector
     note: DELETE /_plugins/_anomaly_detection/detectors/{detector_id}
@@ -376,7 +320,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteDetectorResults
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-results
     note: DELETE /_plugins/_anomaly_detection/detectors/results
 
@@ -384,7 +327,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteEmailAccount
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#delete-email-account
     note: DELETE /_plugins/_alerting/destinations/email_accounts/{id}
@@ -394,7 +336,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteEmailGroup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#delete-email-group
     note: DELETE /_plugins/_alerting/destinations/email_groups/{id}
 
@@ -402,7 +343,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteISMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#delete-policy
     note: ~
@@ -412,7 +352,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteKnnModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#delete-a-model
     note: DELETE /_plugins/_knn/models/{model_id}
 
@@ -420,7 +359,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:deleteMLTask
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: DELETE /_plugins/_ml/tasks/{task_id}
@@ -430,7 +368,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:deleteMemory
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: DELETE /_plugins/_ml/memory/{memory_id}
 
@@ -438,7 +375,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/delete-model/
     note: ~
@@ -448,7 +384,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:deleteModelGroup
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: DELETE /_plugins/_ml/model_groups/{model_group_id}
 
@@ -456,7 +391,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteMonitor
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#delete-monitor
     note: DELETE /_plugins/_alerting/monitors/{monitor_id}
@@ -466,7 +400,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteNotificationConfig
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#delete-channel-configuration
     note: DELETE /_plugins/_notifications/configs/{config_id}
 
@@ -474,7 +407,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteNotificationConfigs
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#delete-channel-configuration
     note: DELETE /_plugins/_notifications/configs/?config_id_list=id1,id2,...
@@ -484,7 +416,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteOSAsyncSearch
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#delete
     note: DELETE /_plugins/_asynchronous_search/{id}
 
@@ -492,7 +423,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteRollup
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#delete-an-index-rollup-job
     note: DELETE /_plugins/_rollup/jobs/{rollup_id}
@@ -502,7 +432,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteSACustomRule
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#delete-custom-rule
     note: DELETE /_plugins/_security_analytics/rules/{id}[?forced=true]
 
@@ -510,7 +439,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteSADetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#delete-detector-api
     note: DELETE /_plugins/_security_analytics/detectors/{detector_id}
@@ -520,7 +448,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteSALogType
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/log-type-api/#delete-custom-log-type
     note: DELETE /_plugins/_security_analytics/logtype/{log_type_id}
 
@@ -528,7 +455,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deleteSMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#delete-policy
     note: ~
@@ -538,7 +464,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:deleteTransform
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: DELETE /_plugins/_transform/{transform_id}
 
@@ -546,7 +471,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:deployModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/deploy-model/
     note: ~
@@ -556,7 +480,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:executeAgent
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/execute-agent/
     note: POST /_plugins/_ml/agents/{agent_id}/_execute
 
@@ -565,7 +488,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:executeMonitor
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#execute-monitor
     note: POST /_plugins/_alerting/monitors/{monitor_id}/_execute
 
@@ -573,7 +495,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:explainISMIndex
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index
     note: ~
@@ -591,7 +512,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:explainISMIndexWith
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index
     note: ~
 
@@ -599,7 +519,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:explainPPL
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api
     note: POST /_plugins/_ppl/_explain
@@ -609,7 +528,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:explainRollup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#explain-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}/_explain
 
@@ -617,7 +535,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:explainSMPolicies
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#explain-policy
     note: ~
@@ -627,7 +544,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:explainSQL
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api
     note: POST /_plugins/_sql/_explain
 
@@ -635,7 +551,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:explainTransform
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: GET /_plugins/_transform/{transform_id}/_explain
@@ -645,7 +560,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:findSACorrelation
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#find-correlation
     note: GET /_plugins/_security_analytics/findings/correlate
 
@@ -653,7 +567,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getAgent
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/get-agent/
     note: GET /_plugins/_ml/agents/{agent_id}
@@ -663,7 +576,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getAlerts
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: ~
 
@@ -671,7 +583,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getAlertsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-alerts
     note: GET /_plugins/_alerting/monitors/alerts
@@ -681,7 +592,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getAllRollups
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/
     note: GET /_plugins/_transform/
 
@@ -689,7 +599,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getAutoFollowStats
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-autofollow-stats
     note: GET /_plugins/_replication/autofollow_stats
@@ -699,7 +608,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getConnector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/connectors/{connector_id}
 
@@ -707,7 +615,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:getController
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/controllers/{model_id}
@@ -717,7 +624,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getDestination
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destination
     note: GET /_plugins/_alerting/destinations/{id}
 
@@ -725,7 +631,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getDestinations
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-destinations
     note: GET /_plugins/_alerting/destinations
@@ -735,7 +640,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getDestinationsWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-destinations
     note: GET /_plugins/_alerting/destinations (with full options)
 
@@ -743,7 +647,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-detector
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}
@@ -753,7 +656,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getDetectorStats
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-stats
     note: GET /_plugins/_anomaly_detection/stats
 
@@ -761,7 +663,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getEmailAccount
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-email-account
     note: GET /_plugins/_alerting/destinations/email_accounts/{id}
@@ -771,7 +672,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getEmailGroup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-email-group
     note: GET /_plugins/_alerting/destinations/email_groups/{id}
 
@@ -779,7 +679,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getFollowerStats
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-follower-cluster-stats
     note: GET /_plugins/_replication/follower_stats
@@ -789,7 +688,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getISMPolicies
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policies
     note: ~
 
@@ -797,7 +695,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getISMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy
     note: ~
@@ -807,7 +704,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getKnnModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#get-a-model
     note: GET /_plugins/_knn/models/{model_id}
 
@@ -815,7 +711,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getKnnStats
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#stats
     note: GET /_plugins/_knn/[{nodeId}/]stats[/{stat}]
@@ -825,7 +720,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getLeaderStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-leader-cluster-stats
     note: GET /_plugins/_replication/leader_stats
 
@@ -833,7 +727,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:getMLProfile
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/profile/
     note: GET /_plugins/_ml/profile
@@ -843,7 +736,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getMLProfileModel
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/profile/models/{model_id}
 
@@ -851,7 +743,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:getMLProfileModels
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/profile/models
@@ -861,7 +752,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getMLProfileTask
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/profile/tasks/{task_id}
 
@@ -869,7 +759,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:getMLProfileTasks
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/profile/tasks
@@ -879,7 +768,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getMLStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/stats/
     note: GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]
 
@@ -887,7 +775,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getMLTask
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-task/
     note: GET /_plugins/_ml/tasks/{task_id}
@@ -897,7 +784,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getMemory
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/memory/{memory_id}
 
@@ -905,7 +791,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:getMemoryMessage
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/memory/message/{message_id}
@@ -915,7 +800,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getMemoryTraces
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/memory/message/{message_id}/traces
 
@@ -923,7 +807,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-model/
     note: GET /_plugins/_ml/models/{model_id}
@@ -933,7 +816,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:getModelGroup
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/model_groups/{model_group_id}
 
@@ -941,7 +823,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getMonitor
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-monitor
     note: GET /_plugins/_alerting/monitors/{monitor_id}
@@ -951,7 +832,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getMonitorStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#monitor-stats
     note: GET /_plugins/_alerting/stats[/...]
 
@@ -959,7 +839,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationChannels
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#list-all-notification-channels
     note: GET /_plugins/_notifications/channels
@@ -969,7 +848,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationChannelsWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#list-all-notification-channels
     note: GET /_plugins/_notifications/channels (with full options)
 
@@ -977,7 +855,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationConfig
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#get-channel-configuration
     note: GET /_plugins/_notifications/configs/{config_id}
@@ -987,7 +864,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationConfigs
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#get-notification-config
     note: GET /_plugins/_notifications/configs
 
@@ -995,7 +871,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationConfigsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#get-notification-config
     note: GET /_plugins/_notifications/configs (with full options)
@@ -1005,7 +880,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getNotificationFeatures
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#list-supported-channel-configurations
     note: GET /_plugins/_notifications/features
 
@@ -1013,7 +887,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getOSAsyncSearch
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#get
     note: GET /_plugins/_asynchronous_search/{id}
@@ -1023,7 +896,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getOSAsyncSearchStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/search-plugins/async/index/
     note: GET /_plugins/_asynchronous_search/stats
 
@@ -1031,7 +903,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getReplicationStatus
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-status
     note: GET /_plugins/_replication/{follower-index}/_status
@@ -1041,7 +912,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getReplicationStatusWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-status
     note: GET /_plugins/_replication/{follower-index}/_status (with full options)
 
@@ -1049,7 +919,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getRollup
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#get-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}
@@ -1059,7 +928,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getSAAlerts
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/alert-finding-api/#get-alerts
     note: ~
 
@@ -1067,7 +935,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getSAAlertsWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/alert-finding-api/#get-alerts
     note: GET /_plugins/_security_analytics/alerts
@@ -1077,7 +944,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getSACorrelations
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#query-correlations
     note: GET /_plugins/_security_analytics/correlations
 
@@ -1085,7 +951,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getSADetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#get-detector-api
     note: GET /_plugins/_security_analytics/detectors/{detector_id}
@@ -1095,7 +960,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getSAMappings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#get-mappings
     note: GET /_plugins/_security_analytics/mappings?index_name={name}
 
@@ -1103,7 +967,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getSAMappingsView
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#get-mappings-view
     note: GET /_plugins/_security_analytics/mappings/view
@@ -1113,7 +976,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getSMPolicies
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policies
     note: ~
 
@@ -1121,7 +983,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getSMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policy
     note: ~
@@ -1131,7 +992,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getSQLStats
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: GET /_plugins/_sql/stats
 
@@ -1139,7 +999,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getTransform
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: GET /_plugins/_rollup/jobs
@@ -1149,7 +1008,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:getTransforms
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: ~
 
@@ -1157,7 +1015,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:listAllPITs
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#list-all-pits
     note: GET /_search/point_in_time/_all
@@ -1167,7 +1024,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:listMemories
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/memory
 
@@ -1175,7 +1031,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:listMemoryMessages
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: GET /_plugins/_ml/memory/{memory_id}/messages
@@ -1185,7 +1040,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:listModels
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/
     note: POST /_plugins/_ml/models/_list
 
@@ -1193,7 +1047,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:openPointInTime
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: ~
@@ -1203,7 +1056,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:openPointInTimeWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit
     note: ~
 
@@ -1212,7 +1064,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:pauseReplication
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#pause-replication
     note: POST /_plugins/_replication/{follower-index}/_pause
 
@@ -1220,7 +1071,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:pitSearch
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: ~
@@ -1238,7 +1088,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:postSMPolicy
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
 
@@ -1246,7 +1095,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:pplQuery
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: POST /_plugins/_ppl
@@ -1256,7 +1104,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:predict
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/predict/
     note: ~
 
@@ -1264,7 +1111,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:previewDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector
     note: POST /_plugins/_anomaly_detection/detectors/_preview
@@ -1274,7 +1120,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:previewDetectorInline
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector
     note: POST /_plugins/_anomaly_detection/detectors/_preview
 
@@ -1282,7 +1127,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:previewTransform
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/_preview
@@ -1292,7 +1136,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:profileDetector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#profile-detector
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}/_profile[/{types}]
 
@@ -1300,7 +1143,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:putISMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
     note: ~
@@ -1310,7 +1152,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:putISMPolicyWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
     note: ~
 
@@ -1318,7 +1159,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:putSMPolicyWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
@@ -1328,7 +1168,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:registerAgent
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/register-agent/
     note: ~
 
@@ -1336,7 +1175,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:registerModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
     note: GET /_plugins/_ml/tasks/{task_id}
@@ -1346,7 +1184,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:registerModelGroup
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-group-apis/register-model-group/
     note: POST /_plugins/_ml/model_groups/_register
 
@@ -1354,7 +1191,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:registerModelWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
     note: GET /_plugins/_ml/tasks/{task_id} (with full options)
@@ -1364,7 +1200,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:removeISMPolicy
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#remove-policy
     note: ~
 
@@ -1372,7 +1207,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:resumeReplication
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#resume-replication
     note: POST /_plugins/_replication/{follower-index}/_resume
@@ -1382,7 +1216,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:retryISMIndex
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#retry-failed-index
     note: ~
 
@@ -1390,7 +1223,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchAgents
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/search-agent/
     note: POST /_plugins/_ml/agents/_search
@@ -1400,7 +1232,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchComments
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-comment
     note: GET /_plugins/_alerting/comments/_search
 
@@ -1408,7 +1239,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:searchConnectors
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/connectors/_search
@@ -1418,7 +1248,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchDetectorResults
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-results
     note: POST /_plugins/_anomaly_detection/detectors/results/_search[/{custom_result_index}]
 
@@ -1426,7 +1255,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchDetectorTasks
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-task
     note: POST /_plugins/_anomaly_detection/detectors/tasks/_search
@@ -1436,7 +1264,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchDetectors
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-detector
     note: POST /_plugins/_anomaly_detection/detectors/_search
 
@@ -1444,7 +1271,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchEmailAccounts
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-account
     note: POST /_plugins/_alerting/destinations/email_accounts/_search
@@ -1454,7 +1280,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchEmailGroups
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-group
     note: POST /_plugins/_alerting/destinations/email_groups/_search
 
@@ -1462,7 +1287,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchFindings
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-the-findings-index
     note: GET /_plugins/_alerting/findings/_search
@@ -1472,7 +1296,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchKnnModels
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#search-for-a-model
     note: POST /_plugins/_knn/models/_search
 
@@ -1480,7 +1303,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:searchMLTasks
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/tasks/_search
@@ -1490,7 +1312,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:searchMemory
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/memory/_search
 
@@ -1498,7 +1319,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:searchMemoryMessages
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/memory/{memory_id}/_search
@@ -1508,7 +1328,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:searchModelGroups
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: POST /_plugins/_ml/model_groups/_search
 
@@ -1516,7 +1335,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchModels
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/
     note: POST /_plugins/_ml/models/_search
@@ -1526,7 +1344,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchMonitors
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#search-monitors
     note: GET /_plugins/_alerting/monitors/_search
 
@@ -1534,7 +1351,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchSACorrelationAlerts
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#get-correlation-alerts
     note: GET /_plugins/_security_analytics/correlationAlerts
@@ -1544,7 +1360,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchSACustomRules
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#search-custom-rules
     note: POST /_plugins/_security_analytics/rules/_search?pre_packaged=false
 
@@ -1552,7 +1367,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchSADetectors
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#search-detectors-api
     note: POST /_plugins/_security_analytics/detectors/_search
@@ -1562,7 +1376,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchSAFindings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/alert-finding-api/#get-findings
     note: GET /_plugins/_security_analytics/findings/_search
 
@@ -1570,7 +1383,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:searchSALogTypes
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/log-type-api/#search-custom-log-types
     note: POST /_plugins/_security_analytics/logtype/_search
@@ -1580,7 +1392,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:searchSAPrePackagedRules
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#search-pre-packaged-rules
     note: POST /_plugins/_security_analytics/rules/_search?pre_packaged=true
 
@@ -1588,7 +1399,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:sendTestNotification
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#send-test-notification
     note: GET /_plugins/_notifications/feature/test/{config_id}
@@ -1598,7 +1408,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:sqlQuery
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: POST /_plugins/_sql
 
@@ -1606,7 +1415,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:sqlQueryNextPage
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results
     note: ~
@@ -1616,7 +1424,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:startDetector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#start-detector-job
     note: POST /_plugins/_anomaly_detection/detectors/{detector_id}/_start
 
@@ -1624,7 +1431,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:startReplication
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#start-replication
     note: PUT /_plugins/_replication/{follower-index}/_start
@@ -1634,7 +1440,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:startRollup
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_start
 
@@ -1642,7 +1447,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:startSMPolicy
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#start-policy
     note: ~
@@ -1652,7 +1456,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:startTransform
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/{transform_id}/_start
 
@@ -1660,7 +1463,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:stopDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#stop-detector-job
     note: POST /_plugins/_anomaly_detection/detectors/{detector_id}/_stop
@@ -1670,7 +1472,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:stopReplication
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#stop-replication
     note: POST /_plugins/_replication/{follower-index}/_stop
 
@@ -1678,7 +1479,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:stopRollup
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_stop
@@ -1688,7 +1488,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:stopSMPolicy
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#stop-policy
     note: ~
 
@@ -1696,7 +1495,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:stopTransform
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/{transform_id}/_stop
@@ -1706,7 +1504,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:submitOSAsyncSearch
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#submit
     note: POST /_plugins/_asynchronous_search
 
@@ -1714,7 +1511,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:submitOSAsyncSearchWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#submit
     note: POST /_plugins/_asynchronous_search
@@ -1724,7 +1520,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:topAnomalies
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-top-anomaly-results
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}/results/_topAnomalies?historical={bool}
 
@@ -1732,7 +1527,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:trainAndPredictModel
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/train-and-predict/
     note: ~
@@ -1742,7 +1536,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:trainKnnModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train
 
@@ -1750,7 +1543,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:trainKnnModelWith
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train (with full options)
@@ -1760,7 +1552,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:trainModel
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/train/
     note: ~
 
@@ -1768,7 +1559,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:trainModelWith
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/train/
     note: ~
@@ -1778,7 +1568,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:undeployModel
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/undeploy-model/
     note: ~
 
@@ -1786,7 +1575,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateComment
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-comment
     note: PUT /_plugins/_alerting/comments/{comment-id}
@@ -1796,7 +1584,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:updateConnector
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: PUT /_plugins/_ml/connectors/{connector_id}
 
@@ -1804,7 +1591,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:updateController
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: PUT /_plugins/_ml/controllers/{model_id}
@@ -1814,7 +1600,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateDestination
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-destination
     note: PUT /_plugins/_alerting/destinations/{destination_id}
 
@@ -1822,7 +1607,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector
     note: PUT /_plugins/_anomaly_detection/detectors/{detector_id}
@@ -1832,7 +1616,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateDetectorWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector
     note: PUT /_plugins/_anomaly_detection/detectors/{detector_id}
 
@@ -1840,7 +1623,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateEmailAccount
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-account
     note: PUT /_plugins/_alerting/destinations/email_accounts/{id}
@@ -1850,7 +1632,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateEmailAccountWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-account
     note: PUT /_plugins/_alerting/destinations/email_accounts/{id} (with full options)
 
@@ -1858,7 +1639,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateEmailGroup
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-group
     note: ~
@@ -1868,7 +1648,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateEmailGroupWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-group
     note: ~
 
@@ -1876,7 +1655,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Requests:updateMemory
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: TODO
     note: PUT /_plugins/_ml/memory/{memory_id}
@@ -1886,7 +1664,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:updateMemoryMessage
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: PUT /_plugins/_ml/memory/message/{message_id}
 
@@ -1894,7 +1671,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateModel
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/update-model/
     note: PUT /_plugins/_ml/models/{model_id}
@@ -1904,7 +1680,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Requests:updateModelGroup
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: TODO
     note: PUT /_plugins/_ml/model_groups/{model_group_id}
 
@@ -1912,7 +1687,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateMonitor
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-monitor
     note: PUT /_plugins/_alerting/monitors/{monitor_id}
@@ -1922,7 +1696,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateMonitorWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-monitor
     note: PUT /_plugins/_alerting/monitors/{monitor_id}
 
@@ -1930,7 +1703,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateNotificationConfig
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/notifications/api/#update-channel-configuration
     note: PUT /_plugins/_notifications/configs/{config_id}
@@ -1940,7 +1712,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateReplicationSettings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#update-settings
     note: PUT /_plugins/_replication/{follower-index}/_update
 
@@ -1948,7 +1719,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateSACustomRule
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#update-custom-rule
     note: PUT /_plugins/_security_analytics/rules/{id}?category={logtype}[&forced=true]
@@ -1958,7 +1728,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateSADetector
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#update-detector-api
     note: PUT /_plugins/_security_analytics/detectors/{detector_id}
 
@@ -1966,7 +1735,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateSALogType
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/log-type-api/#update-custom-log-type
     note: PUT /_plugins/_security_analytics/logtype/{log_type_id}
@@ -1976,7 +1744,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateSAMappings
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#update-mappings
     note: PUT /_plugins/_security_analytics/mappings
 
@@ -1984,7 +1751,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:updateTransform
     tested: false
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
@@ -1994,7 +1760,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:updateTransformWith
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
 
@@ -2002,7 +1767,6 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:validateDetector
     tested: true
-    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#validate-detector
     note: POST /_plugins/_anomaly_detection/detectors/_validate[/mode]
@@ -2012,7 +1776,6 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:warmupKnnIndex
     tested: true
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation
     note: GET /_plugins/_knn/warmup/{index}
 
@@ -2021,24 +1784,5 @@ endpoints:
     location: Database.Bloodhound.OpenSearch2.Client:warmupKnnIndices
     tested: false
     kind: endpoint
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation
     note: GET /_plugins/_knn/warmup/{index}
-
-  warmupNeuralIndex:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:warmupNeuralIndex
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
-    note: POST /_plugins/_neural/warmup/{index}
-
-  warmupNeuralIndices:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:warmupNeuralIndices
-    tested: false
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
-    note: POST /_plugins/_neural/warmup/{index}

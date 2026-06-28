@@ -21,7 +21,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:activateConnectorDraftFiltering
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_activate_draft_filtering
 
@@ -30,7 +29,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:cancelConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: POST /_connector/_sync_job/{id}/_cancel
 
@@ -39,7 +37,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:cancelMigrateReindex
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex
     note: POST /_migrate/reindex/{id}/_cancel
 
@@ -48,7 +45,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:checkInConnector
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_check_in
 
@@ -57,7 +53,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:checkInConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: PUT /_connector/_sync_job/{id}/_check_in
 
@@ -66,7 +61,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:claimConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: PUT /_connector/_sync_job/{id}/_claim
 
@@ -75,7 +69,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:closePointInTime
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: DELETE /_pit
 
@@ -84,7 +77,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:createConnector
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/connector-apis/create-connector/
     note: POST /_connector
 
@@ -93,7 +85,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:createConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: POST /_connector/_sync_job
 
@@ -102,7 +93,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:createDataStream
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream
     note: PUT /_data_stream/{name}
 
@@ -111,7 +101,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:createIndexFrom
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
     note: POST /_index_template/_simulate_index/{name} (migrate-reindex target scaffolding).
 
@@ -120,7 +109,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:createIndexFromWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
     note: createIndexFrom with full options.
 
@@ -129,7 +117,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:dataStreamExists
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html
     note: HEAD /_data_stream/{name}
 
@@ -138,7 +125,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:defaultCreateIndexFromBody
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Default CreateIndexFromBody record.
 
@@ -147,7 +133,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:defaultExplainDataStreamLifecycleOptions
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Default ExplainDataStreamLifecycleOptions record.
 
@@ -156,7 +141,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:defaultTermsEnumOptions
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Default TermsEnumOptions record.
 
@@ -165,7 +149,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:defaultTermsEnumRequest
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Default TermsEnumRequest record.
 
@@ -174,7 +157,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteAnalyticsCollection
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/analytics-apis.html
     note: DELETE /_application/analytics/{name}
 
@@ -183,7 +165,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteAsyncESQL
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: DELETE /_query/async/{id}
 
@@ -192,7 +173,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteConnector
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: DELETE /_connector/{id}
 
@@ -201,7 +181,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: DELETE /_connector/_sync_job/{id}
 
@@ -210,7 +189,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteConnectorWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: DELETE /_connector/{id} with options (e.g. delete_sync_jobs).
 
@@ -219,7 +197,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteDataStream
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream
     note: DELETE /_data_stream/{name}
 
@@ -228,7 +205,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteDataStreamLifecycle
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#delete-data-stream-lifecycle
     note: DELETE /_data_stream/lifecycle
 
@@ -237,7 +213,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteDataStreamOptions
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options
     note: DELETE /_data_stream/options
 
@@ -246,7 +221,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteEQLSearch
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete
     note: DELETE /_eql/search/{id}
 
@@ -255,7 +229,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteInferenceEndpoint
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
     note: DELETE /_inference/{task_type}/{inference_id}
 
@@ -264,7 +237,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteInferenceEndpointWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
     note: DELETE /_inference/{task_type}/{inference_id} with options.
 
@@ -273,7 +245,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteQueryRuleset
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html
     note: DELETE /_query_rules/{ruleset_id}
 
@@ -282,7 +253,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteSearchApplication
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: DELETE /_application/search_applications/{name}
 
@@ -291,7 +261,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:deleteSynonymsSet
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/8.17/delete-synonyms-set.html
     note: DELETE /_synonyms/{id}
 
@@ -300,7 +269,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:eqlSearch
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: GET/POST /_eql/search
 
@@ -309,7 +277,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:eqlSearchWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: GET/POST /_eql/search with full options.
 
@@ -318,7 +285,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:esql
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
     note: POST /_query
 
@@ -327,7 +293,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:esqlAsync
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: POST /_query/async
 
@@ -336,7 +301,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:esqlAsyncWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: POST /_query/async with full options.
 
@@ -345,7 +309,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:esqlWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
     note: POST /_query with full options.
 
@@ -354,7 +317,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:explainDataStreamLifecycle
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
     note: GET /_data_stream/{name}/_lifecycle/explain
 
@@ -363,7 +325,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:explainDataStreamLifecycleWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
     note: GET /_data_stream/{name}/_lifecycle/explain with options.
 
@@ -372,7 +333,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getAnalyticsCollections
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v8/group/endpoint-analytics
     note: GET /_application/analytics
 
@@ -381,7 +341,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getAsyncESQL
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: GET /_query/async/{id} (results).
 
@@ -390,7 +349,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getAsyncESQLWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
     note: GET /_query/async/{id} with options.
 
@@ -399,7 +357,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getConnector
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: GET /_connector/{id}
 
@@ -408,7 +365,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getConnectorSyncJob
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: GET /_connector/_sync_job/{id}
 
@@ -417,7 +373,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getDataStreamLifecycle
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#get-data-stream-lifecycle
     note: GET /_data_stream/lifecycle
 
@@ -426,7 +381,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getDataStreamLifecycleStats
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats
     note: GET /_data_stream/lifecycle/stats
 
@@ -435,7 +389,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getDataStreamOptions
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options
     note: GET /_data_stream/options
 
@@ -444,7 +397,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getDataStreamStats
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats
     note: GET /_data_stream/_stats
 
@@ -453,7 +405,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getDataStreams
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams
     note: GET /_data_stream
 
@@ -462,7 +413,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getEQLSearch
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get
     note: GET /_eql/search/{id} (results).
 
@@ -471,7 +421,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getEQLStatus
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status
     note: GET /_eql/search/status/{id}.
 
@@ -480,7 +429,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getInferenceEndpoints
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html
     note: GET /_inference (and per-task_type/per-id variants).
 
@@ -489,7 +437,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getMigrateReindexStatus
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status
     note: GET /_migrate/reindex/{id}
 
@@ -498,7 +445,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getQueryRuleset
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html
     note: GET /_query_rules/{ruleset_id}
 
@@ -507,7 +453,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getSearchApplication
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: GET /_application/search_applications/{name}
 
@@ -516,7 +461,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getSynonymsSet
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-synonyms-set.html
     note: GET /_synonyms/{id}
 
@@ -525,7 +469,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getSynonymsSetWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/8.17/get-synonyms-set.html
     note: GET /_synonyms/{id} with options.
 
@@ -534,7 +477,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getTermsEnum
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum
 
@@ -543,7 +485,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:getTermsEnumWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum with full options.
 
@@ -552,7 +493,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:knnSearch
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/query-dsl/specialized/k-nn/index/
     note: 'POST /{index}/_knn_search (legacy path-based form; ES 8.8+ also accepts knn in body of _search).'
 
@@ -561,7 +501,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listConnectorSyncJobs
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: GET /_connector/_sync_job
 
@@ -570,7 +509,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listConnectorSyncJobsWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: GET /_connector/_sync_job with paging/filter options.
 
@@ -579,7 +517,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listConnectors
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: GET /_connector
 
@@ -588,7 +525,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listConnectorsWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: GET /_connector with paging/filter options.
 
@@ -597,7 +533,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listSearchApplications
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
     note: GET /_application/search_applications
 
@@ -606,7 +541,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:listSearchApplicationsWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
     note: GET /_application/search_applications with paging options.
 
@@ -615,7 +549,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:migrateReindex
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex
     note: POST /_migrate/reindex
 
@@ -624,7 +557,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:migrateToDataStream
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream
     note: POST /_data_stream/_migrate/{index}
 
@@ -633,7 +565,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:mkMigrateReindexRequest
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Smart constructor for MigrateReindexRequest.
 
@@ -642,7 +573,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:modifyDataStream
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream
     note: POST /_data_stream/_modify
 
@@ -651,7 +581,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:openPointInTime
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: 'POST /{index}/_pit (single-index convenience wrapper).'
 
@@ -660,7 +589,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:openPointInTimeWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit
     note: POST /{indices}/_pit (multi-index list variant).
 
@@ -669,7 +597,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:openPointInTimeWithBody
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
     note: POST /{indices}/_pit with full body.
 
@@ -678,7 +605,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:pitSearch
     kind: helper
     tested: true
-    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: |
       Convenience driver: opens a PIT, scrolls it with `search_after`, and
@@ -697,7 +623,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:postAnalyticsEvent
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/analytics-events.html
     note: POST /_application/analytics/{collection_name}/event/{event_type}
 
@@ -706,7 +631,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:postAnalyticsEventWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/analytics-events.html
     note: POST /_application/analytics/{collection_name}/event/{event_type} with options.
 
@@ -715,7 +639,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:promoteDataStream
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream
     note: POST /_data_stream/_promote/{name}
 
@@ -724,7 +647,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putAnalyticsCollection
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/analytics-apis.html
     note: PUT /_application/analytics/{name}
 
@@ -733,7 +655,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putConnector
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id} (create or update).
 
@@ -742,7 +663,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putDataStreamLifecycle
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-stream-lifecycle
     note: PUT /_data_stream/lifecycle (single data stream).
 
@@ -751,7 +671,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putDataStreamsLifecycle
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-streams-lifecycle
     note: PUT /_data_stream/lifecycle (bulk, plural).
 
@@ -760,7 +679,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putInferenceEndpoint
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: PUT /_inference/{task_type}/{inference_id}
 
@@ -769,7 +687,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putInferenceEndpointWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: PUT /_inference/{task_type}/{inference_id} with full options.
 
@@ -778,7 +695,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putQueryRuleset
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html
     note: PUT /_query_rules/{ruleset_id}
 
@@ -787,7 +703,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putSearchApplication
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: PUT /_application/search_applications/{name}
 
@@ -796,7 +711,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putSearchApplicationWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search-application-put
     note: PUT /_application/search_applications/{name} with full options.
 
@@ -805,7 +719,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:putSynonymsSet
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/8.17/put-synonyms-set.html
     note: PUT /_synonyms/{id}
 
@@ -814,7 +727,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:renderSearchApplicationQuery
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-render-query
     note: GET /_application/search_applications/{name}/_render_query
 
@@ -823,7 +735,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:runInference
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: POST /_inference/{task_type}/{inference_id}
 
@@ -832,7 +743,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:runInferenceWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
     note: POST /_inference/{task_type}/{inference_id} with full options.
 
@@ -841,7 +751,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:searchApplication
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: POST /_application/search_applications/{name}/_search
 
@@ -850,7 +759,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:searchApplicationWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
     note: POST /_application/search_applications/{name}/_search with full options.
 
@@ -859,7 +767,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:setConnectorSyncJobError
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: PUT /_connector/_sync_job/{id}/_error
 
@@ -868,7 +775,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:setConnectorSyncJobStats
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connector-sync-job-apis.html
     note: PUT /_connector/_sync_job/{id}/_stats
 
@@ -877,7 +783,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:stopAsyncESQL
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api
     note: POST /_query/async/{id}/_stop
 
@@ -886,7 +791,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:streamChatCompletionInference
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
     note: POST /_inference/stream/chat_completion
 
@@ -895,7 +799,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:streamChatCompletionInferenceWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
     note: POST /_inference/stream/chat_completion with options.
 
@@ -904,7 +807,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:streamCompletionInference
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
     note: POST /_inference/stream/completion
 
@@ -913,7 +815,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:streamCompletionInferenceWith
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
     note: POST /_inference/stream/completion with options.
 
@@ -922,7 +823,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:termsEnumOptionsParams
     kind: helper
     tested: true
-    kind: helper
     doc_url: ~
     note: Renders TermsEnumOptions as query parameters.
 
@@ -931,7 +831,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:testQueryRuleset
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html
     note: GET /_query_rules/_test
 
@@ -940,7 +839,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorApiKeyId
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_api_key_id
 
@@ -949,7 +847,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorConfiguration
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_configuration
 
@@ -958,7 +855,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorDraftFilteringValidation
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_draft_filtering/_validate
 
@@ -967,7 +863,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorError
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_error
 
@@ -976,7 +871,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorFeatures
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_features
 
@@ -985,7 +879,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorFiltering
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_filtering
 
@@ -994,7 +887,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorIndexName
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_index_name
 
@@ -1003,7 +895,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorNameDescription
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_name
 
@@ -1012,7 +903,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorNative
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_native
 
@@ -1021,7 +911,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorPipeline
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_pipeline
 
@@ -1030,7 +919,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorScheduling
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_scheduling
 
@@ -1039,7 +927,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorServiceType
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_service_type
 
@@ -1048,7 +935,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateConnectorStatus
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/connectors-apis.html
     note: PUT /_connector/{id}/_status
 
@@ -1057,7 +943,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateDataStreamOptions
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options
     note: PUT /_data_stream/options
 
@@ -1066,6 +951,5 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch8.Client:updateInferenceEndpoint
     kind: endpoint
     tested: true
-    kind: endpoint
     doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update
     note: PATCH /_inference/{task_type}/{inference_id}
