@@ -73,11 +73,26 @@ jobs:
 
       - name: Launch docker
         run: |
-          docker run -d --rm --name es -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 -e "discovery.type=single-node" docker.elastic.co/elasticsearch/elasticsearch:7.17.0
-          until docker logs es | grep GREEN
-          do
+          docker run -d --name es \
+            -p 127.0.0.1:9200:9200 -p 127.0.0.1:9300:9300 \
+            -e "discovery.type=single-node" \
+            -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
+            --memory=2g \
+            docker.elastic.co/elasticsearch/elasticsearch:7.17.25
+          for i in $(seq 1 120); do
+            if ! docker inspect --format '{{.State.Running}}' es >/dev/null 2>&1; then
+              echo "::error::container 'es' is not running"
+              docker logs es 2>&1 || true
+              exit 1
+            fi
+            docker logs es 2>&1 | grep -q GREEN && break
             sleep 1
           done
+          docker logs es 2>&1 | grep -q GREEN || {
+            echo "::error::Elasticsearch never reached GREEN"
+            docker logs es 2>&1 | tail -n 200
+            exit 1
+          }
 
       - name: Run test
         run: cabal v2-test all
@@ -95,5 +110,5 @@ jobs:
       - name: Stop docker
         if: always()
         run: |
-          docker logs es
-          docker rm -f es
+          docker logs es 2>&1 || true
+          docker rm -f es 2>/dev/null || true
