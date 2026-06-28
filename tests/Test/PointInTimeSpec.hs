@@ -2,18 +2,18 @@ module Test.PointInTimeSpec (spec) where
 
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.Text as Text
+import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7Requests
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9Requests
-import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
-import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Database.Bloodhound.ElasticSearch7.Requests qualified as ES7Requests
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Requests qualified as ES9Requests
+import Database.Bloodhound.ElasticSearch9.Types qualified as ES9Types
+import Database.Bloodhound.OpenSearch2.Client qualified as ClientOS2
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2Types
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import Optics (set, view)
 import TestsUtils.Common
 import TestsUtils.Import
@@ -790,25 +790,31 @@ spec = do
       let resp =
             ES9Types.OpenPointInTimeResponse
               "pit-id-xyz"
-              (Just (ShardResult 2 2 0 0))
+              (ShardResult 2 2 0 0)
       decode (encode resp) `shouldBe` Just resp
 
-    it "OpenPointInTimeResponse omits _shards from the wire when absent" $ do
-      let resp = ES9Types.OpenPointInTimeResponse "pit-id-xyz" Nothing
-      encode resp `shouldBe` encode (object ["id" .= ("pit-id-xyz" :: Text)])
+    it "OpenPointInTimeResponse always emits _shards (Required per docs)" $ do
+      let resp = ES9Types.OpenPointInTimeResponse "pit-id-xyz" (ShardResult 2 2 0 0)
+      encode resp
+        `shouldBe` encode
+          ( object
+              [ "id" .= ("pit-id-xyz" :: Text),
+                "_shards" .= object ["total" .= (2 :: Int), "successful" .= (2 :: Int), "skipped" .= (0 :: Int), "failed" .= (0 :: Int)]
+              ]
+          )
 
-    it "decodes an OpenPointInTimeResponse with a _shards summary" $ do
+    it "decodes an OpenPointInTimeResponse with a _shards summary" $
       decode
         "{\"id\":\"pit-1\",\"_shards\":{\"total\":3,\"successful\":2,\"skipped\":1,\"failed\":0}}"
         `shouldBe` Just
           ( ES9Types.OpenPointInTimeResponse
               "pit-1"
-              (Just (ShardResult 3 2 1 0))
+              (ShardResult 3 2 1 0)
           )
 
-    it "decodes an OpenPointInTimeResponse that omits _shards (older patch levels)" $ do
+    it "rejects an OpenPointInTimeResponse that omits _shards (Required per docs)" $
       decode "{\"id\":\"pit-1\"}"
-        `shouldBe` Just (ES9Types.OpenPointInTimeResponse "pit-1" Nothing)
+        `shouldBe` (Nothing :: Maybe ES9Types.OpenPointInTimeResponse)
 
     it "rejects a malformed _shards value in OpenPointInTimeResponse" $
       decode "{\"id\":\"pit-1\",\"_shards\":\"not-an-object\"}"

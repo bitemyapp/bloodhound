@@ -9,8 +9,8 @@
 -- The wire shapes match the ES7 variants
 -- (see "Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.PointInTime"),
 -- except that the ES9 open response additionally surfaces an @_shards@
--- summary, modelled here as 'Maybe' so a response that omits it still
--- decodes.
+-- summary, which the ES9 docs mark as Required and which is therefore
+-- parsed strictly here (matching the OpenSearch 2\/3 variants).
 --
 -- See
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
@@ -21,29 +21,29 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 
 -- | Response body for @POST /{index}/_pit@ (open point in time) on
 -- Elasticsearch 9. Per the ES9 docs the @_shards@ summary is a Required
--- field; it is modelled as 'Maybe' here so that a server response that
--- omits it (e.g. on an older ES9 patch level) still decodes. Callers
--- that need the shard breakdown can read 'oes9Shards'; those that only
--- need the id keep using 'oes9PitId'.
+-- field and is parsed strictly (a payload omitting it is rejected,
+-- matching the OpenSearch 2\/3 variants). Callers that need the shard
+-- breakdown can read 'oes9Shards'; those that only need the id keep
+-- using 'oes9PitId'.
 data OpenPointInTimeResponse = OpenPointInTimeResponse
   { oes9PitId :: Text,
-    oes9Shards :: Maybe ShardResult
+    oes9Shards :: ShardResult
   }
   deriving stock (Eq, Show)
 
 openPointInTimeIdLens :: Lens' OpenPointInTimeResponse Text
 openPointInTimeIdLens = lens oes9PitId (\x y -> x {oes9PitId = y})
 
-openPointInTimeShardsLens :: Lens' OpenPointInTimeResponse (Maybe ShardResult)
+openPointInTimeShardsLens :: Lens' OpenPointInTimeResponse ShardResult
 openPointInTimeShardsLens = lens oes9Shards (\x y -> x {oes9Shards = y})
 
 instance ToJSON OpenPointInTimeResponse where
   toJSON OpenPointInTimeResponse {..} =
-    omitNulls ["id" .= oes9PitId, "_shards" .= oes9Shards]
+    object ["id" .= oes9PitId, "_shards" .= oes9Shards]
 
 instance FromJSON OpenPointInTimeResponse where
   parseJSON (Object o) =
-    OpenPointInTimeResponse <$> o .: "id" <*> o .:? "_shards"
+    OpenPointInTimeResponse <$> o .: "id" <*> o .: "_shards"
   parseJSON x = typeMismatch "OpenPointInTimeResponse" x
 
 -- | Request body for @DELETE /_pit@ (close point in time) on
