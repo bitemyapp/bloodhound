@@ -31,6 +31,7 @@ module Database.Bloodhound.OpenSearch2.Client
     retryISMIndex,
     explainISMIndex,
     explainISMIndexWith,
+    explainISMIndexFiltered,
     getISMPolicy,
     getISMPolicies,
     postSMPolicy,
@@ -480,6 +481,18 @@ explainISMIndexWith ::
   m (ParsedEsResponse ISMExplanation)
 explainISMIndexWith indexName opts =
   performBHRequest $ Requests.explainISMIndexWith indexName opts
+
+-- | 'explainISMIndexFiltered' returns the ISM state of an index via the
+-- @POST /_plugins/_ism/explain/{index}@ "Explain index with filtering" form,
+-- sending an 'ISMExplainFilter' as the request body.
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index-with-filtering>
+explainISMIndexFiltered ::
+  (MonadBH m, WithBackend OpenSearch2 m) =>
+  IndexName ->
+  ISMExplainFilter ->
+  m (ParsedEsResponse ISMExplanation)
+explainISMIndexFiltered indexName filt =
+  performBHRequest $ Requests.explainISMIndexFiltered indexName filt
 
 -- | 'getISMPolicy' fetches a single policy by id.
 -- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policy>

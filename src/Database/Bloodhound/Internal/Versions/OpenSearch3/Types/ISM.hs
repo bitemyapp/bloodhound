@@ -1270,6 +1270,53 @@ instance ToJSON ISMExplanation where
                | Just n <- [ismExplanationTotalManagedIndices]
              ]
 
+-- | Filter criteria for 'explainISMIndexFiltered'
+-- (@POST /_plugins/_ism/explain/{index}@, "Explain index with filtering",
+-- introduced in OpenSearch 2.12). Every field is optional; 'Nothing' means
+-- "any value". The server returns only indexes matching /all/ specified
+-- criteria. The wire body wraps this in a @filter@ key — see
+-- 'ISMExplainFilterRequest'.
+-- See <https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index-with-filtering>
+data ISMExplainFilter = ISMExplainFilter
+  { ismExplainFilterPolicyId :: Maybe Text,
+    ismExplainFilterState :: Maybe Text,
+    ismExplainFilterActionType :: Maybe Text,
+    ismExplainFilterFailed :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'ISMExplainFilter' with every criterion set to 'Nothing' (no filtering).
+-- Encodes to @{}@, so the resulting request body is @{"filter":{}}@.
+defaultISMExplainFilter :: ISMExplainFilter
+defaultISMExplainFilter =
+  ISMExplainFilter
+    { ismExplainFilterPolicyId = Nothing,
+      ismExplainFilterState = Nothing,
+      ismExplainFilterActionType = Nothing,
+      ismExplainFilterFailed = Nothing
+    }
+
+instance ToJSON ISMExplainFilter where
+  toJSON ISMExplainFilter {..} =
+    omitNulls
+      [ "policy_id" .= ismExplainFilterPolicyId,
+        "state" .= ismExplainFilterState,
+        "action_type" .= ismExplainFilterActionType,
+        "failed" .= ismExplainFilterFailed
+      ]
+
+-- | Request body for 'explainISMIndexFiltered'. Wraps an 'ISMExplainFilter'
+-- in the @filter@ key so the encoded body matches the documented
+-- @{"filter": {...}}@ shape.
+data ISMExplainFilterRequest = ISMExplainFilterRequest
+  { ismExplainFilterRequestFilter :: ISMExplainFilter
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON ISMExplainFilterRequest where
+  toJSON ISMExplainFilterRequest {..} =
+    object ["filter" .= ismExplainFilterRequestFilter]
+
 -- | A single policy entry as returned by @GET /_plugins/_ism/policies[\/{id}]@.
 -- The @policy@ sub-object is the full managed-policy wrapper (with
 -- @policy_id@, @schema_version@, @states@, ...) and is carried as an opaque

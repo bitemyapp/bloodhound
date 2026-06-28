@@ -19,6 +19,7 @@ module Database.Bloodhound.OpenSearch2.Requests
     retryISMIndex,
     explainISMIndex,
     explainISMIndexWith,
+    explainISMIndexFiltered,
     getISMPolicy,
     getISMPolicies,
     postSMPolicy,
@@ -487,6 +488,24 @@ explainISMIndexWith indexName opts =
   where
     baseEndpoint = mkEndpoint ["_plugins", "_ism", "explain", unIndexName indexName]
     endpoint = withQueries baseEndpoint (ismExplainOptionsParams opts)
+
+-- | 'explainISMIndexFiltered' returns the ISM state of @index@ via the
+-- @POST /_plugins/_ism/explain/{index}@ "Explain index with filtering" form
+-- (introduced in OpenSearch 2.12). The 'ISMExplainFilter' is sent as a
+-- @{"filter": {...}}@ body; the server returns only indexes matching /all/
+-- specified criteria. The response shape is identical to
+-- 'explainISMIndex' ('ISMExplanation'). Pass 'defaultISMExplainFilter' for an
+-- unfiltered POST.
+-- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#explain-index-with-filtering>
+explainISMIndexFiltered ::
+  IndexName ->
+  ISMExplainFilter ->
+  BHRequest StatusDependant (ParsedEsResponse ISMExplanation)
+explainISMIndexFiltered indexName filt =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode (ISMExplainFilterRequest filt))
+  where
+    endpoint = mkEndpoint ["_plugins", "_ism", "explain", unIndexName indexName]
 
 -- | 'getISMPolicy' fetches a single policy by id.
 -- See <https://docs.opensearch.org/2.18/im-plugin/ism/api/#get-policy>

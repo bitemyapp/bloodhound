@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Test.ISMSpec (spec) where
 
@@ -16,6 +17,7 @@ import Database.Bloodhound.Client.Cluster (BH)
 import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
 import qualified Database.Bloodhound.OpenSearch1.Types as OS1.Types
 import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
+import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
 import qualified Database.Bloodhound.OpenSearch2.Types as OS2.Types
 import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
 import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
@@ -2602,6 +2604,77 @@ spec = do
             Right r -> do
               OS3.Types.ismUpdatedIndicesResponseUpdatedIndices r `shouldSatisfy` (>= 1)
               OS3.Types.ismUpdatedIndicesResponseFailures r `shouldBe` False
+
+  -- -------------------- Pure wire shape: explainISMIndexFiltered --------------------
+
+  describe "ISM explainISMIndexFiltered API (POST filter body shape)" $ do
+    let os3Idx = [qqIndexName|my-index-os3|]
+        os2Idx = [qqIndexName|my-index-os2|]
+
+    it "OS3: POSTs to /_plugins/_ism/explain/{index} with no query string" $ do
+      let req = OS3Requests.explainISMIndexFiltered os3Idx OS3.Types.defaultISMExplainFilter
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ism", "explain", "my-index-os3"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "OS3: sends a {\"filter\":{...}} body, omitting Nothing fields" $ do
+      let filt =
+            OS3.Types.ISMExplainFilter
+              (Just "hot-warm-delete-policy")
+              (Just "warm")
+              Nothing
+              Nothing
+          req = OS3Requests.explainISMIndexFiltered os3Idx filt
+          Just body = bhRequestBody req
+      decode body
+        `shouldBe` ( Just $
+                       object
+                         [ "filter"
+                             .= object
+                               [ "policy_id" .= ("hot-warm-delete-policy" :: Text),
+                                 "state" .= ("warm" :: Text)
+                               ]
+                         ]
+                   )
+
+    it "OS3: defaultISMExplainFilter produces {\"filter\":{}}" $ do
+      let req = OS3Requests.explainISMIndexFiltered os3Idx OS3.Types.defaultISMExplainFilter
+          Just body = bhRequestBody req
+      decode body `shouldBe` (Just $ object ["filter" .= object []])
+
+    it "OS2: POSTs to /_plugins/_ism/explain/{index} with no query string" $ do
+      let req = OS2Requests.explainISMIndexFiltered os2Idx OS2.Types.defaultISMExplainFilter
+      bhRequestMethod req `shouldBe` "POST"
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_plugins", "_ism", "explain", "my-index-os2"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "OS2: sends a {\"filter\":{...}} body, omitting Nothing fields" $ do
+      let filt =
+            OS2.Types.ISMExplainFilter
+              (Just "data-lifecycle-policy")
+              Nothing
+              (Just "rollover")
+              (Just True)
+          req = OS2Requests.explainISMIndexFiltered os2Idx filt
+          Just body = bhRequestBody req
+      decode body
+        `shouldBe` ( Just $
+                       object
+                         [ "filter"
+                             .= object
+                               [ "policy_id" .= ("data-lifecycle-policy" :: Text),
+                                 "action_type" .= ("rollover" :: Text),
+                                 "failed" .= True
+                               ]
+                         ]
+                   )
+
+    it "OS2: defaultISMExplainFilter produces {\"filter\":{}}" $ do
+      let req = OS2Requests.explainISMIndexFiltered os2Idx OS2.Types.defaultISMExplainFilter
+          Just body = bhRequestBody req
+      decode body `shouldBe` (Just $ object ["filter" .= object []])
 
   -- -------------------- Live integration: explainISMIndex --------------------
 
