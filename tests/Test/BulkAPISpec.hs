@@ -4,11 +4,11 @@
 
 module Test.BulkAPISpec (spec) where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Aeson.Optics as LMA
-import qualified Data.Vector as V
+import Data.Aeson.KeyMap qualified as X
+import Data.Function ((&))
+import Data.Functor ((<&>))
+import Data.Vector qualified as V
 import Data.Word (Word64)
-import Optics
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -350,12 +350,12 @@ spec =
           hitsTotal (searchHits sr) `shouldBe` Just (HitsTotal 6 HTR_EQ)
         let nameList :: [Text]
             nameList =
-              hits (searchHits sr)
-                ^.. traversed
-                % to hitSource
-                % _Just
-                % LMA.key "name"
-                % LMA._String
+              [ name'
+              | h <- hits (searchHits sr),
+                Just v <- [hitSource h],
+                Object o <- [v],
+                Just (String name') <- [X.lookup "name" o]
+              ]
 
         liftIO $
           nameList

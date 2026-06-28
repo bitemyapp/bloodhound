@@ -447,7 +447,6 @@ test-suite bloodhound-tests
   build-depends:
       QuickCheck
     , aeson >=2.0
-    , aeson-optics
     , base
     , bloodhound
     , bytestring >=0.10.0
