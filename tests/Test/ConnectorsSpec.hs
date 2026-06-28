@@ -243,10 +243,20 @@ spec =
               Left e ->
                 liftIO $
                   expectationFailure ("unexpected POST error: " <> show e)
-              Right _ -> do
-                fetched <- tryPerformBHRequest $ RequestsES8.getConnector cid
+              Right resp -> do
+                -- The ES Connectors API auto-generates the connector _id
+                -- on POST; the @name@ / @index_name@ we send in the body
+                -- are *not* the id. Prefer the id the server returned in
+                -- 'ConnectorCreateResponse' and only fall back to the
+                -- caller-supplied @cid@ if the server omitted it.
+                let lookupId = fromMaybe cid (Types.ccrId resp)
+                fetched <- tryPerformBHRequest $ RequestsES8.getConnector lookupId
                 case fetched of
                   Right c -> liftIO $ Types.cName c `shouldBe` Just "bloodhound-test-connector"
                   Left _ -> liftIO $ pure ()
-                _ <- ClientES8.deleteConnector cid
+                -- Best-effort cleanup: a 404 here (e.g. the connector was
+                -- already reaped by a prior run, or the server returned no
+                -- id and the fallback cid does not match) must not fail
+                -- the test.
+                _ <- tryEsError (ClientES8.deleteConnector lookupId)
                 pure ()
