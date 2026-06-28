@@ -27,7 +27,7 @@ import Data.Ord as X (comparing)
 import Data.Proxy as X
 import Data.Text as X (Text)
 import Data.Time.Calendar as X (Day (..), fromGregorian)
-import Data.Time.Clock as X
+import Data.Time.Clock as X hiding (Hours, Minutes, Seconds)
 import Data.Typeable as X
 import Database.Bloodhound.Client as X (BH, MonadBH (..), pitSearch, scanSearch, withBH)
 import Database.Bloodhound.Requests as X
