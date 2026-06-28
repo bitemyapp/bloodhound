@@ -328,6 +328,22 @@ instance FromJSON IndexName where
 unIndexName :: IndexName -> Text
 unIndexName (IndexName x) = x
 
+-- | Build an 'IndexName' from 'Text', enforcing the Elasticsearch
+-- naming rules: lowercase, no @\\\/*?\"\<\>| ,#:@, no leading @-+_+.\@,
+-- no @.\@ or @..\@, at most 255 UTF-8 bytes. Returns the (human-readable)
+-- failing rule as a 'Text' on the left.
+--
+-- The smart constructor is deliberately strict: wildcard patterns
+-- (@*@, @?@) and comma-separated lists are rejected because they are
+-- not valid /index names/ — they are valid /index targets/ for
+-- read-side endpoints only. When the caller needs one of those (e.g.
+-- @\"logs-*\"@ for a point-in-time or resolve-index call), use an
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.IndexPattern'
+-- built via
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.mkIndexPattern'
+-- together with the @...With@ variant that accepts it (such as
+-- 'Database.Bloodhound.Common.Requests.openPointInTimeWith' or
+-- 'Database.Bloodhound.Common.Requests.resolveIndex').
 mkIndexName :: Text -> Either Text IndexName
 mkIndexName name = do
   let check explanation p = if p then Right () else Left explanation
@@ -339,6 +355,14 @@ mkIndexName name = do
   check "Starts with [-_+.]" $ maybe False (flip notElem ("-_+." :: String) . fst) $ T.uncons name
   return $ IndexName name
 
+-- | 'mkIndexNameSystem' is like 'mkIndexName' but permits a leading
+-- @.\@ (and the literal names @.\@ and @..\@), for hidden system indices
+-- such as @.kibana@. The same wildcard\/comma caveat applies: a system
+-- /pattern/ target (e.g. @.logs-*@) must be expressed as an
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.IndexPattern'
+-- via
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.mkIndexPattern',
+-- not via this constructor.
 mkIndexNameSystem :: Text -> Either Text IndexName
 mkIndexNameSystem name = do
   let check explanation p = if p then Right () else Left explanation

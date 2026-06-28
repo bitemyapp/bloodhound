@@ -704,6 +704,11 @@ spec = do
     -- verbatim as the first URL path segment. No live backend needed.
     -- See bloodhound-6pcg: mkIndexName rejects '*' and ',', so the only
     -- way to target multiple indices or a wildcard is via IndexPattern.
+    --
+    -- These tests satisfy bloodhound-o8dc's wildcard-rendering
+    -- acceptance criterion: a wildcard target built without going
+    -- through mkIndexName (here: a literal IndexPattern "logs-*")
+    -- survives the renderer unchanged on every backend.
     let commaPattern = IndexPattern "logs-2024,logs-2025"
         wildcardPattern = IndexPattern "logs-*"
 

@@ -38,6 +38,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     IndexDocumentSettings (..),
     IndexMappingsLimits (..),
     IndexPattern (..),
+    mkIndexPattern,
     IndexSelection (..),
     IndexInfo (..),
     IndexSettings (..),
@@ -2778,8 +2779,66 @@ newtype TemplateName = TemplateName Text deriving newtype (Eq, Show, ToJSON, Fro
 -- inject spurious query parameters.
 newtype TemplateNamePattern = TemplateNamePattern Text deriving newtype (Eq, Show, ToJSON, FromJSON)
 
--- | 'IndexPattern' represents a pattern which is matched against index names
+-- | 'IndexPattern' represents a pattern which is matched against index
+-- names. Unlike 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.IndexName'
+-- (whose 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.mkIndexName'
+-- smart constructor rejects the wildcard characters @*@, @?@, commas, and
+-- several others), an 'IndexPattern' is the /escape hatch/ for endpoints
+-- whose @{@index@}@ path segment legitimately accepts:
+--
+-- * a wildcard pattern such as @\"logs-*\"@ or @\"*_audit\"@,
+-- * a comma-separated list such as @\"logs-2024,logs-2025\"@,
+-- * a regex (@\/pattern\/@) on backends that support it,
+-- * aliases, data-stream names, and @\<cluster\>:\<name\>@ remote
+--   references.
+--
+-- The 'IndexPattern' value is interpolated verbatim into the request URL
+-- with no percent-encoding, so it must not contain @\/@, @?@ or @#@ —
+-- those characters would corrupt the path or inject spurious query
+-- parameters. The smart constructor 'mkIndexPattern' enforces this;
+-- callers that bypass it via the raw constructor take on that duty
+-- themselves.
+--
+-- Endpoints that accept an 'IndexPattern' today include the
+-- point-in-time family ('Database.Bloodhound.Common.Requests.openPointInTimeWith',
+-- 'Database.Bloodhound.Common.Requests.openPointInTimeWithBody',
+-- @pitSearchWith@ on each backend) and the index-resolution family
+-- ('Database.Bloodhound.Common.Requests.resolveIndex',
+-- 'Database.Bloodhound.Common.Requests.resolveIndexWith'). Other
+-- multi-index endpoints such as
+-- 'Database.Bloodhound.Common.Requests.searchByIndices' still take a
+-- 'NonEmpty' 'IndexName' list because their comma-join rendering is
+-- produced by the library itself; widening those is tracked separately.
+--
+-- @since 0.26.0.0
 newtype IndexPattern = IndexPattern {unIndexPattern :: Text} deriving newtype (Eq, Show, ToJSON, FromJSON)
+
+-- | Smart constructor for an 'IndexPattern'. Unlike
+-- 'Database.Bloodhound.Internal.Versions.Common.Types.Newtypes.mkIndexName'
+-- it permits wildcard (@*@), comma (,@), and the other characters the
+-- server treats as pattern syntax, but it rejects the three characters
+-- that would corrupt the URL path or inject spurious query parameters:
+-- @\/@, @?@ and @#@. It also rejects the empty string.
+--
+-- For a fully unvalidated 'IndexPattern' (e.g. to send @\<cluster\>:\<name\>@
+-- references that include @\/@ in the cluster-alias portion on some
+-- proxies), use the raw 'IndexPattern' constructor directly — the caller
+-- then owns URL-safety.
+--
+-- prop> mkIndexPattern "logs-*"        == Right (IndexPattern "logs-*")
+-- prop> mkIndexPattern "a,b"           == Right (IndexPattern "a,b")
+-- prop> mkIndexPattern "a/b"           == Left  "..."
+-- prop> mkIndexPattern ""              == Left  "..."
+--
+-- @since 0.26.0.0
+mkIndexPattern :: Text -> Either Text IndexPattern
+mkIndexPattern name = do
+  let check explanation p = if p then Right () else Left explanation
+  check "Is empty" $ not $ T.null name
+  check
+    "Includes [/?#]"
+    (T.all (`notElem` ("/?#" :: String)) name)
+  return $ IndexPattern name
 
 -- | Conditions under which 'rolloverIndex' should roll the alias over to a new
 -- index. At least one field should be 'Just' when the value is actually sent

@@ -59,3 +59,23 @@ spec = do
       mkIndexName ".." `shouldBe` Left "Is (.|..)"
     it "Regular should work" $
       mkIndexName "hello-world_42" `shouldBe` Right [qqIndexName|hello-world_42|]
+
+  describe "mkIndexPattern" $ do
+    -- See bloodhound-o8dc: mkIndexName rejects '*', ',', etc., so
+    -- wildcard / multi-index targets must be built as an IndexPattern
+    -- via mkIndexPattern. These pin the contract: pattern syntax is
+    -- permitted, URL-corrupting characters are not.
+    it "Accepts a wildcard pattern" $
+      mkIndexPattern "logs-*" `shouldBe` Right (IndexPattern "logs-*")
+    it "Accepts a comma-separated list" $
+      mkIndexPattern "logs-2024,logs-2025" `shouldBe` Right (IndexPattern "logs-2024,logs-2025")
+    it "Accepts a leading wildcard" $
+      mkIndexPattern "*_audit" `shouldBe` Right (IndexPattern "*_audit")
+    it "Rejects the empty string" $
+      mkIndexPattern "" `shouldBe` Left "Is empty"
+    it "Rejects a slash (would corrupt the URL path)" $
+      mkIndexPattern "a/b" `shouldBe` Left "Includes [/?#]"
+    it "Rejects a question mark (would inject a query string)" $
+      mkIndexPattern "a?b" `shouldBe` Left "Includes [/?#]"
+    it "Rejects a hash (would inject a fragment)" $
+      mkIndexPattern "a#b" `shouldBe` Left "Includes [/?#]"
