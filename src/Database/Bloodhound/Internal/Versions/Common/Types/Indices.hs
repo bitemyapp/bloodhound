@@ -340,6 +340,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     defaultRefreshIndexOptions,
     refreshIndexOptionsParams,
 
+    -- * Put mapping options
+    PutMappingOptions (..),
+    defaultPutMappingOptions,
+    putMappingOptionsParams,
+
     -- * Index settings options (update/get)
     UpdateIndexSettingsOptions (..),
     defaultUpdateIndexSettingsOptions,
@@ -392,6 +397,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
     rfioAllowNoIndicesLens,
     rfioExpandWildcardsLens,
     rfioForceLens,
+
+    -- * Put mapping options optics
+    pmoAllowNoIndicesLens,
+    pmoExpandWildcardsLens,
+    pmoIgnoreUnavailableLens,
+    pmoMasterTimeoutLens,
+    pmoTimeoutLens,
+    pmoWriteIndexOnlyLens,
 
     -- * Index settings options optics (update/get)
     uisoMasterTimeoutLens,
@@ -4343,6 +4356,78 @@ openCloseIndexOptionsParams opts =
       ("expand_wildcards",) . Just . renderExpandWildcards <$> ocioExpandWildcards opts,
       ("master_timeout",) . Just . renderDuration <$> ocioMasterTimeout opts,
       ("timeout",) . Just . renderDuration <$> ocioTimeout opts
+    ]
+  where
+    renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
+
+-- | URI parameters accepted by @PUT /<index>/_mapping@
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-put-mapping.html>).
+-- All six documented parameters are modelled: @allow_no_indices@,
+-- @expand_wildcards@ (comma-joined on the wire), @ignore_unavailable@,
+-- @master_timeout@, @timeout@ and @write_index_only@. Every field is
+-- optional so 'defaultPutMappingOptions' renders to no query string at
+-- all — byte-for-byte identical to the legacy parameterless
+-- 'Database.Bloodhound.Common.Requests.putMapping'. Durations are
+-- @(unit, magnitude)@ pairs (e.g. @('TimeUnitSeconds', 30)@ renders as
+-- @30s@), matching 'OpenCloseIndexOptions'.
+data PutMappingOptions = PutMappingOptions
+  { pmoAllowNoIndices :: Maybe Bool,
+    pmoExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
+    pmoIgnoreUnavailable :: Maybe Bool,
+    pmoMasterTimeout :: Maybe (TimeUnits, Word32),
+    pmoTimeout :: Maybe (TimeUnits, Word32),
+    pmoWriteIndexOnly :: Maybe Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'PutMappingOptions' with every parameter set to 'Nothing'. Produces
+-- no query string, so @'putMappingWith' 'defaultPutMappingOptions'@
+-- emits a request identical to 'putMapping'.
+defaultPutMappingOptions :: PutMappingOptions
+defaultPutMappingOptions =
+  PutMappingOptions
+    { pmoAllowNoIndices = Nothing,
+      pmoExpandWildcards = Nothing,
+      pmoIgnoreUnavailable = Nothing,
+      pmoMasterTimeout = Nothing,
+      pmoTimeout = Nothing,
+      pmoWriteIndexOnly = Nothing
+    }
+
+pmoAllowNoIndicesLens :: Lens' PutMappingOptions (Maybe Bool)
+pmoAllowNoIndicesLens = lens pmoAllowNoIndices (\x y -> x {pmoAllowNoIndices = y})
+
+pmoExpandWildcardsLens :: Lens' PutMappingOptions (Maybe (NonEmpty ExpandWildcards))
+pmoExpandWildcardsLens = lens pmoExpandWildcards (\x y -> x {pmoExpandWildcards = y})
+
+pmoIgnoreUnavailableLens :: Lens' PutMappingOptions (Maybe Bool)
+pmoIgnoreUnavailableLens = lens pmoIgnoreUnavailable (\x y -> x {pmoIgnoreUnavailable = y})
+
+pmoMasterTimeoutLens :: Lens' PutMappingOptions (Maybe (TimeUnits, Word32))
+pmoMasterTimeoutLens = lens pmoMasterTimeout (\x y -> x {pmoMasterTimeout = y})
+
+pmoTimeoutLens :: Lens' PutMappingOptions (Maybe (TimeUnits, Word32))
+pmoTimeoutLens = lens pmoTimeout (\x y -> x {pmoTimeout = y})
+
+pmoWriteIndexOnlyLens :: Lens' PutMappingOptions (Maybe Bool)
+pmoWriteIndexOnlyLens = lens pmoWriteIndexOnly (\x y -> x {pmoWriteIndexOnly = y})
+
+-- | Render 'PutMappingOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultPutMappingOptions' produces an empty list (and therefore no
+-- query string).
+putMappingOptionsParams :: PutMappingOptions -> [(Text, Maybe Text)]
+putMappingOptionsParams opts =
+  catMaybes
+    [ ("allow_no_indices",) . Just . renderBool <$> pmoAllowNoIndices opts,
+      ("expand_wildcards",) . Just . renderExpandWildcards <$> pmoExpandWildcards opts,
+      ("ignore_unavailable",) . Just . renderBool <$> pmoIgnoreUnavailable opts,
+      ("master_timeout",) . Just . renderDuration <$> pmoMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> pmoTimeout opts,
+      ("write_index_only",) . Just . renderBool <$> pmoWriteIndexOnly opts
     ]
   where
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText . toList

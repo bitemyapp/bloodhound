@@ -5,10 +5,10 @@
 module Test.SearchShardsSpec (spec) where
 
 import Data.Aeson (Value (..), decode)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as BL8
-import qualified Data.Map.Strict as M
-import qualified Database.Bloodhound.Common.Requests as Requests
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as BL8
+import Data.Map.Strict qualified as M
+import Database.Bloodhound.Common.Requests qualified as Requests
   ( getSearchShards,
     getSearchShardsWith,
   )
@@ -129,11 +129,19 @@ spec = do
       let opts = defaultSearchShardsOptions {sshoRouting = Just ["a", "b"]}
        in lookup "routing" (searchShardsOptionsParams opts) `shouldBe` Just (Just "a,b")
 
+    it "renders master_timeout via timeUnitsSuffix" $
+      let opts = defaultSearchShardsOptions {sshoMasterTimeout = Just (TimeUnitSeconds, 30)}
+       in lookup "master_timeout" (searchShardsOptionsParams opts) `shouldBe` Just (Just "30s")
+
+    it "omits master_timeout by default" $
+      lookup "master_timeout" (searchShardsOptionsParams defaultSearchShardsOptions)
+        `shouldBe` Nothing
+
   describe "Search Shards endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    it "GETs /_search_shards with no body" $ do
+    it "POSTs /_search_shards with no body" $ do
       let req = Requests.getSearchShards Nothing
-      bhRequestMethod req `shouldBe` "GET"
+      bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_search_shards"]
       bhRequestBody req `shouldBe` Nothing
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
@@ -181,8 +189,8 @@ spec = do
           let nodes = searchShardsResponseNodes resp
               assignedNodeIds =
                 [ nid
-                  | copy <- concat (searchShardsResponseShards resp),
-                    Just nid <- [searchShardsShardNode copy]
+                | copy <- concat (searchShardsResponseShards resp),
+                  Just nid <- [searchShardsShardNode copy]
                 ]
               uniqueNodeIds = uniq assignedNodeIds
           uniqueNodeIds `shouldSatisfy` (not . null)

@@ -7,11 +7,11 @@ module Test.IndicesSpec where
 import Control.Exception (finally)
 import Control.Monad.Catch (bracket_)
 import Data.Aeson.Key (fromText, toText)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as BL8
-import qualified Data.List as L
-import qualified Data.Map as M
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as BL8
+import Data.List qualified as L
+import Data.Map qualified as M
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import TestsUtils.Common
 import TestsUtils.Import
@@ -173,7 +173,7 @@ spec = do
               (resp, _) <- performBHRequest $ keepBHResponse $ updateIndexAliases (writeAction :| [])
               liftIO $ validateStatus resp 200
               performBHRequest getIndexAliases
-          )
+        )
           `finally` withTestEnv (performBHRequest $ updateIndexAliases (RemoveAlias alias :| []))
       let found = L.find ((== alias) . indexAliasSummaryAlias) summs
           writeFlag = aliasCreateIsWriteIndex . indexAliasSummaryCreate <$> found
@@ -1690,6 +1690,62 @@ spec = do
                      ("timeout", Just "10s"),
                      ("wait_for_active_shards", Just "2")
                    ]
+
+  describe "putMappingOptionsParams URI rendering" $ do
+    let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]
+        normalize = L.sort
+
+    it "defaultPutMappingOptions emits no params" $
+      putMappingOptionsParams defaultPutMappingOptions
+        `shouldBe` []
+
+    it "renders booleans as lowercase true/false" $ do
+      let opts =
+            defaultPutMappingOptions
+              { pmoIgnoreUnavailable = Just True,
+                pmoAllowNoIndices = Just False,
+                pmoWriteIndexOnly = Just True
+              }
+      normalize (putMappingOptionsParams opts)
+        `shouldBe` [ ("allow_no_indices", Just "false"),
+                     ("ignore_unavailable", Just "true"),
+                     ("write_index_only", Just "true")
+                   ]
+
+    it "renders expand_wildcards as a comma-separated list" $ do
+      let opts =
+            defaultPutMappingOptions
+              { pmoExpandWildcards = Just (ExpandWildcardsOpen :| [ExpandWildcardsClosed])
+              }
+      putMappingOptionsParams opts
+        `shouldBe` [("expand_wildcards", Just "open,closed")]
+
+    it "renders master_timeout and timeout as <n><suffix>" $ do
+      let opts =
+            defaultPutMappingOptions
+              { pmoMasterTimeout = Just (TimeUnitSeconds, 30),
+                pmoTimeout = Just (TimeUnitMilliseconds, 500)
+              }
+      normalize (putMappingOptionsParams opts)
+        `shouldBe` [ ("master_timeout", Just "30s"),
+                     ("timeout", Just "500ms")
+                   ]
+
+  describe "putMapping endpoint shape" $ do
+    let idx = [qqIndexName|mapping-shape|]
+
+    it "PUTs /{index}/_mapping with no query string by default" $ do
+      let req = putMapping @Value idx (object [])
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["mapping-shape", "_mapping"]
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+    it "putMappingWith forwards options onto the query string" $ do
+      let opts = defaultPutMappingOptions {pmoAllowNoIndices = Just True}
+          req = putMappingWith @Value idx (object []) opts
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("allow_no_indices", Just "true")]
 
   describe "flushIndexOptionsParams URI rendering" $ do
     let normalize :: [(T.Text, Maybe T.Text)] -> [(T.Text, Maybe T.Text)]

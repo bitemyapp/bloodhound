@@ -260,6 +260,7 @@ module Database.Bloodhound.Common.Client
 
     -- ** Mapping
     putMapping,
+    putMappingWith,
     getMapping,
     getFieldMapping,
     FieldMappingResponse (..),
@@ -2821,6 +2822,21 @@ getComponentTemplate = performBHRequest . Requests.getComponentTemplate
 -- Response {responseStatus = Status {statusCode = 200, statusMessage = "OK"}, responseVersion = HTTP/1.1, responseHeaders = [("content-type","application/json; charset=UTF-8"),("content-encoding","gzip"),("transfer-encoding","chunked")], responseBody = "{\"acknowledged\":true}", responseCookieJar = CJ {expose = []}, responseClose' = ResponseClose}
 putMapping :: forall r a m. (MonadBH m, FromJSON r, ToJSON a) => IndexName -> a -> m r
 putMapping indexName mapping = performBHRequest $ Requests.putMapping indexName mapping
+
+-- | 'putMappingWith' is the fully-parameterised form of 'putMapping'.
+-- Every URI parameter accepted by @PUT /{index}/_mapping@ is exposed via
+-- 'PutMappingOptions'. 'defaultPutMappingOptions' makes this
+-- byte-for-byte identical to 'putMapping'. See 'Requests.putMappingWith'
+-- for details.
+putMappingWith ::
+  forall r a m.
+  (MonadBH m, FromJSON r, ToJSON a) =>
+  IndexName ->
+  a ->
+  PutMappingOptions ->
+  m r
+putMappingWith indexName mapping opts =
+  performBHRequest $ Requests.putMappingWith indexName mapping opts
 
 -- | 'getMapping' fetches the mapping for a given index. Wraps the
 -- @GET \/\<index\>\/_mapping@ endpoint

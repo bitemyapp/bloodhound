@@ -6,12 +6,12 @@
 module Test.SnapshotsSpec (spec) where
 
 import Control.Monad.Catch (MonadMask, bracket, bracket_, finally)
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.HashMap.Strict as HM
-import qualified Data.List as L
-import qualified Data.Text as T
-import qualified Data.Vector as V
-import qualified Network.HTTP.Types.Method as NHTM
+import Data.Aeson.KeyMap qualified as X
+import Data.HashMap.Strict qualified as HM
+import Data.List qualified as L
+import Data.Text qualified as T
+import Data.Vector qualified as V
+import Network.HTTP.Types.Method qualified as NHTM
 import TestsUtils.Common
 import TestsUtils.Generators ()
 import TestsUtils.Import
@@ -287,9 +287,9 @@ spec = do
     let repo = SnapshotRepoName "repo-1"
         snap = SnapshotName "snap-1"
 
-    it "PUTs /_snapshot/{repo}/{snap} with only wait_for_completion by default" $ do
+    it "POSTs /_snapshot/{repo}/{snap} with only wait_for_completion by default" $ do
       let req = createSnapshot repo snap defaultSnapshotCreateSettings
-      bhRequestMethod req `shouldBe` "PUT"
+      bhRequestMethod req `shouldBe` "POST"
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "snap-1"]
       L.sortOn fst (getRawEndpointQueries (bhRequestEndpoint req))
         `shouldBe` L.sortOn fst [("wait_for_completion", Just "false")]
@@ -544,13 +544,13 @@ spec = do
         src = SnapshotName "snap-1"
         target = SnapshotName "clone-1"
 
-    it "POSTs /_snapshot/{repo}/{src}/_clone with target in body by default" $ do
+    it "PUTs /_snapshot/{repo}/{src}/_clone/{target} with target in path, not body" $ do
       let req = cloneSnapshot repo src target defaultSnapshotCloneSettings
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "snap-1", "_clone"]
+      bhRequestMethod req `shouldBe` "PUT"
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_snapshot", "repo-1", "snap-1", "_clone", "clone-1"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       case decode =<< bhRequestBody req :: Maybe Object of
-        Just o -> X.lookup "target" o `shouldBe` Just (String "clone-1")
+        Just o -> X.lookup "target" o `shouldBe` Nothing
         Nothing -> expectationFailure "expected a JSON object body"
 
     it "omits indices from the body when snapCloneIndices is Nothing" $ do

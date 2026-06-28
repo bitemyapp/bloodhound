@@ -50,25 +50,31 @@ module Database.Bloodhound.Internal.Versions.Common.Types.SearchShards
     sshoExpandWildcardsLens,
     sshoIgnoreUnavailableLens,
     sshoLocalLens,
+    sshoMasterTimeoutLens,
     sshoPreferenceLens,
     sshoRoutingLens,
   )
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Map.Strict as M
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as X
+import Data.Map.Strict qualified as M
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
-import Database.Bloodhound.Internal.Utils.Imports (typeMismatch)
+import Data.Text qualified as T
+import Data.Word (Word32)
+import Database.Bloodhound.Internal.Utils.Imports (showText, typeMismatch)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( IndexName,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
   ( ExpandWildcards,
     expandWildcardsText,
+  )
+import Database.Bloodhound.Internal.Versions.Common.Types.Units
+  ( TimeUnits,
+    timeUnitsSuffix,
   )
 import Optics.Lens
 
@@ -325,7 +331,9 @@ searchShardsShardOtherLens =
 -- | URI parameters accepted by @/{indices}/_search_shards@:
 -- @allow_no_indices@, @expand_wildcards@ (comma-joined on the wire),
 -- @ignore_unavailable@, @local@ (deprecated but still accepted —
--- returns only information from the local node), @preference@ (the
+-- returns only information from the local node), @master_timeout@ (an
+-- @(units, magnitude)@ pair rendered via 'timeUnitsSuffix', e.g.
+-- @('TimeUnitSeconds', 30)@ -> @30s@), @preference@ (the
 -- routing-preference hint, e.g. @_only_local@, @_primary@,
 -- @_shards:2,4@) and @routing@ (a custom routing value, comma-joined
 -- when more than one). Every field is optional so
@@ -336,6 +344,7 @@ data SearchShardsOptions = SearchShardsOptions
     sshoExpandWildcards :: Maybe [ExpandWildcards],
     sshoIgnoreUnavailable :: Maybe Bool,
     sshoLocal :: Maybe Bool,
+    sshoMasterTimeout :: Maybe (TimeUnits, Word32),
     sshoPreference :: Maybe Text,
     sshoRouting :: Maybe [Text]
   }
@@ -351,6 +360,7 @@ defaultSearchShardsOptions =
       sshoExpandWildcards = Nothing,
       sshoIgnoreUnavailable = Nothing,
       sshoLocal = Nothing,
+      sshoMasterTimeout = Nothing,
       sshoPreference = Nothing,
       sshoRouting = Nothing
     }
@@ -372,6 +382,10 @@ sshoLocalLens :: Lens' SearchShardsOptions (Maybe Bool)
 sshoLocalLens =
   lens sshoLocal (\x y -> x {sshoLocal = y})
 
+sshoMasterTimeoutLens :: Lens' SearchShardsOptions (Maybe (TimeUnits, Word32))
+sshoMasterTimeoutLens =
+  lens sshoMasterTimeout (\x y -> x {sshoMasterTimeout = y})
+
 sshoPreferenceLens :: Lens' SearchShardsOptions (Maybe Text)
 sshoPreferenceLens =
   lens sshoPreference (\x y -> x {sshoPreference = y})
@@ -391,6 +405,7 @@ searchShardsOptionsParams opts =
       ("expand_wildcards",) . Just . renderExpandWildcards <$> sshoExpandWildcards opts,
       ("ignore_unavailable",) . Just . boolText <$> sshoIgnoreUnavailable opts,
       ("local",) . Just . boolText <$> sshoLocal opts,
+      ("master_timeout",) . Just . renderDuration <$> sshoMasterTimeout opts,
       ("preference",) . Just <$> sshoPreference opts,
       ("routing",) . Just . renderRouting <$> sshoRouting opts
     ]
@@ -399,3 +414,4 @@ searchShardsOptionsParams opts =
     boolText False = "false"
     renderExpandWildcards = T.intercalate "," . map expandWildcardsText
     renderRouting = T.intercalate ","
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u

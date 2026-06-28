@@ -187,6 +187,7 @@ module Database.Bloodhound.Common.Requests
 
     -- ** Mapping
     putMapping,
+    putMappingWith,
     getMapping,
     getFieldMapping,
 
@@ -834,7 +835,7 @@ createSnapshot ::
   SnapshotCreateSettings ->
   BHRequest StatusIndependant CreateSnapshotResponse
 createSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotCreateSettings {..} =
-  put endpoint body
+  post endpoint body
   where
     endpoint = ["_snapshot", repoName, snapName] `withQueries` params
     params =
@@ -866,6 +867,11 @@ indexSelectionName (IndexList (i :| is)) = T.intercalate "," (unIndexName <$> (i
 -- Elasticsearch and OpenSearch, so this builder is shared by every
 -- versioned client via "Database.Bloodhound.Common.Client".
 --
+-- The target snapshot name is carried in the URL path
+-- (@PUT /_snapshot\/{repo}\/{snap}\/_clone\/{target}@) per the ES and
+-- OpenSearch docs; the request body carries only the @indices@
+-- selection.
+--
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/clone-snapshot-api.html>,
 -- <https://docs.opensearch.org/latest/api-reference/snapshots/clone-snapshot/>)
 cloneSnapshot ::
@@ -879,10 +885,10 @@ cloneSnapshot
   (SnapshotName snapName)
   (SnapshotName targetName)
   SnapshotCloneSettings {..} =
-    post endpoint (encode body)
+    put endpoint (encode body)
     where
       endpoint =
-        ["_snapshot", repoName, snapName, "_clone"]
+        ["_snapshot", repoName, snapName, "_clone", targetName]
           `withQueries` params
       params =
         catMaybes
@@ -891,8 +897,7 @@ cloneSnapshot
       body =
         object $
           catMaybes
-            [ Just ("target" .= targetName),
-              ("indices" .=) . indexSelectionName <$> snapCloneIndices
+            [ ("indices" .=) . indexSelectionName <$> snapCloneIndices
             ]
       renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
@@ -3989,16 +3994,37 @@ getComponentTemplate mPattern =
 -- | 'putMapping' is an HTTP PUT and has upsert semantics. Mappings are schemas
 -- for documents in indexes.
 --
+-- Equivalent to @'putMappingWith' 'defaultPutMappingOptions'@. Use the
+-- @With@ variant to pass @allow_no_indices@, @expand_wildcards@,
+-- @ignore_unavailable@, @master_timeout@, @timeout@ or
+-- @write_index_only@.
+--
 -- >>> _ <- runBH' $ createIndex defaultIndexSettings testIndex
 -- >>> resp <- runBH' $ putMapping testIndex TweetMapping
 -- >>> print resp
 -- Response {responseStatus = Status {statusCode = 200, statusMessage = "OK"}, responseVersion = HTTP/1.1, responseHeaders = [("content-type","application/json; charset=UTF-8"),("content-encoding","gzip"),("transfer-encoding","chunked")], responseBody = "{\"acknowledged\":true}", responseCookieJar = CJ {expose = []}, responseClose' = ResponseClose}
 putMapping :: (FromJSON r, ToJSON a) => IndexName -> a -> BHRequest StatusDependant r
 putMapping indexName mapping =
-  -- "_mapping" above is originally transposed
-  -- erroneously. The correct API call is: "/INDEX/_mapping"
-  put [unIndexName indexName, "_mapping"] (encode mapping)
-{-# DEPRECATED putMapping "See <https://www.elastic.co/guide/en/elasticsearch/reference/7.17/removal-of-types.html>" #-}
+  putMappingWith indexName mapping defaultPutMappingOptions
+
+-- | 'putMappingWith' is the fully-parameterised form of 'putMapping'.
+-- Every URI parameter accepted by @PUT /{index}/_mapping@ is exposed via
+-- 'PutMappingOptions'. 'defaultPutMappingOptions' makes this
+-- byte-for-byte identical to 'putMapping'.
+--
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-put-mapping.html>)
+putMappingWith ::
+  (FromJSON r, ToJSON a) =>
+  IndexName ->
+  a ->
+  PutMappingOptions ->
+  BHRequest StatusDependant r
+putMappingWith indexName mapping opts =
+  put endpoint (encode mapping)
+  where
+    endpoint =
+      [unIndexName indexName, "_mapping"]
+        `withQueries` putMappingOptionsParams opts
 
 -- | 'getMapping' fetches the mapping for a given index. Wraps the
 -- @GET \/\<index\>\/_mapping@ endpoint
@@ -4073,7 +4099,7 @@ indexDocument ::
   DocId ->
   BHRequest StatusDependant IndexedDocument
 indexDocument indexName cfg document (DocId docId) =
-  put endpoint (encode body)
+  post endpoint (encode body)
   where
     endpoint = [unIndexName indexName, "_doc", docId] `withQueries` indexQueryString cfg (DocId docId)
     body = encodeDocument cfg document
@@ -5710,13 +5736,13 @@ getFieldCapsWith mIndices opts req =
 -- itself. Pass 'Nothing' or @'Just' []@ to target every index the
 -- caller can see; pass a non-empty list to restrict the routing
 -- computation to a comma-joined subset. Issues
--- @GET \/{indices}\/_search_shards@ (the server also accepts @POST@
--- but takes no body, so @GET@ is used).
+-- @POST \/{indices}\/_search_shards@ (the server also accepts @GET@
+-- but takes no body, so the bodyless 'postNoBody' variant is used).
 --
 -- Equivalent to @'getSearchShardsWith' 'defaultSearchShardsOptions'@.
 -- Use the @With@ variant to pass @allow_no_indices@,
--- @expand_wildcards@, @ignore_unavailable@, @local@, @preference@ or
--- @routing@.
+-- @expand_wildcards@, @ignore_unavailable@, @local@, @master_timeout@,
+-- @preference@ or @routing@.
 getSearchShards ::
   Maybe [IndexName] ->
   BHRequest StatusDependant SearchShardsResponse
@@ -5733,7 +5759,7 @@ getSearchShardsWith ::
   SearchShardsOptions ->
   BHRequest StatusDependant SearchShardsResponse
 getSearchShardsWith mIndices opts =
-  get @StatusDependant (path `withQueries` searchShardsOptionsParams opts)
+  postNoBody @StatusDependant (path `withQueries` searchShardsOptionsParams opts)
   where
     path =
       case mIndices of
