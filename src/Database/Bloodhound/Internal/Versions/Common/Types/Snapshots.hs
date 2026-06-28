@@ -30,12 +30,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotRepoPattern (..),
     SnapshotRepoSelection (..),
     SnapshotRepoType (..),
+    SnapshotRepoTimeoutOptions (..),
     SnapshotRepoUpdateSettings (..),
     SnapshotResponse (..),
     SnapshotRestoreSettings (..),
     SnapshotSelection (..),
     SnapshotSelectionOptions (..),
     SnapshotMasterTimeoutOptions (..),
+    SnapshotRepoGetOptions (..),
     SnapshotShardFailure (..),
     SnapshotShardStage (..),
     SnapshotShardStats (..),
@@ -44,10 +46,14 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotState (..),
     SnapshotStats (..),
     SnapshotStatus (..),
+    SnapshotStatusOptions (..),
     SnapshotVerification (..),
     defaultSnapshotCreateSettings,
     defaultSnapshotCloneSettings,
     defaultSnapshotRepoUpdateSettings,
+    defaultSnapshotRepoTimeoutOptions,
+    defaultSnapshotRepoGetOptions,
+    defaultSnapshotStatusOptions,
     defaultSnapshotRestoreSettings,
     defaultSnapshotSelectionOptions,
     defaultSnapshotMasterTimeoutOptions,
@@ -77,6 +83,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotRestoreSettingsMasterTimeoutLens,
     snapshotRepoUpdateSettingsUpdateVerifyLens,
     snapshotRepoUpdateSettingsMasterTimeoutLens,
+    snapshotRepoUpdateSettingsTimeoutLens,
     fsSnapshotRepoNameLens,
     fsSnapshotRepoLocationLens,
     fsSnapshotRepoCompressMetadataLens,
@@ -156,6 +163,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     ssoFromLens,
     ssoAfterLens,
     smtoMasterTimeoutLens,
+    srtoMasterTimeoutLens,
+    srtoTimeoutLens,
+    srgoLocalLens,
+    srgoMasterTimeoutLens,
+    sstoIgnoreUnavailableLens,
+    sstoMasterTimeoutLens,
   )
 where
 
@@ -381,7 +394,12 @@ data SnapshotRepoUpdateSettings = SnapshotRepoUpdateSettings
     -- master node to process the request. Rendered via
     -- 'timeUnitsSuffix' (e.g. @('TimeUnitSeconds', 30)@ -> @30s@).
     -- 'Nothing' (the default) omits the parameter.
-    repoUpdateMasterTimeout :: Maybe (TimeUnits, Word32)
+    repoUpdateMasterTimeout :: Maybe (TimeUnits, Word32),
+    -- | @timeout@ URI parameter, the time to wait for the operation
+    -- to complete. Rendered via 'timeUnitsSuffix' (e.g.
+    -- @('TimeUnitSeconds', 30)@ -> @30s@). 'Nothing' (the default)
+    -- omits the parameter.
+    repoUpdateTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
@@ -391,15 +409,20 @@ snapshotRepoUpdateSettingsUpdateVerifyLens = lens repoUpdateVerify (\x y -> x {r
 snapshotRepoUpdateSettingsMasterTimeoutLens :: Lens' SnapshotRepoUpdateSettings (Maybe (TimeUnits, Word32))
 snapshotRepoUpdateSettingsMasterTimeoutLens = lens repoUpdateMasterTimeout (\x y -> x {repoUpdateMasterTimeout = y})
 
+snapshotRepoUpdateSettingsTimeoutLens :: Lens' SnapshotRepoUpdateSettings (Maybe (TimeUnits, Word32))
+snapshotRepoUpdateSettingsTimeoutLens = lens repoUpdateTimeout (\x y -> x {repoUpdateTimeout = y})
+
 -- | Reasonable defaults for repo creation/update
 --
 -- * repoUpdateVerify True
 -- * repoUpdateMasterTimeout Nothing
+-- * repoUpdateTimeout Nothing
 defaultSnapshotRepoUpdateSettings :: SnapshotRepoUpdateSettings
 defaultSnapshotRepoUpdateSettings =
   SnapshotRepoUpdateSettings
     { repoUpdateVerify = True,
-      repoUpdateMasterTimeout = Nothing
+      repoUpdateMasterTimeout = Nothing,
+      repoUpdateTimeout = Nothing
     }
 
 -- | A filesystem-based snapshot repo that ships with
@@ -873,14 +896,17 @@ ssoFromLens = lens ssoFrom (\x y -> x {ssoFrom = y})
 ssoAfterLens :: Lens' SnapshotSelectionOptions (Maybe Text)
 ssoAfterLens = lens ssoAfter (\x y -> x {ssoAfter = y})
 
--- | Optional URI parameters shared by the snapshot endpoints that
--- currently expose only @master_timeout@:
+-- | Optional URI parameters for the snapshot endpoints that expose
+-- only @master_timeout@:
 --
--- * 'Requests.getSnapshotReposWith' (GET /_snapshot, GET /_snapshot/{repository})
--- * 'Requests.verifySnapshotRepoWith' (POST /_snapshot/{repository}/_verify)
--- * 'Requests.deleteSnapshotRepoWith' (DELETE /_snapshot/{repository})
+-- * 'Requests.cleanupSnapshotRepoWith' (POST /_snapshot/{repository}/_cleanup)
 -- * 'Requests.deleteSnapshotWith' (DELETE /_snapshot/{repository}/{snapshot})
--- * 'Requests.getSnapshotStatusWith' (GET /_snapshot/{repository}/{snapshot}/_status)
+--
+-- The other snapshot endpoints take additional documented params and
+-- therefore have their own options records:
+-- 'SnapshotRepoTimeoutOptions' (verify \/ delete repo),
+-- 'SnapshotRepoGetOptions' (get repo) and 'SnapshotStatusOptions'
+-- (get status).
 --
 -- Every field is optional, so 'defaultSnapshotMasterTimeoutOptions'
 -- renders to no parameters at all — byte-for-byte identical to the
@@ -900,6 +926,94 @@ defaultSnapshotMasterTimeoutOptions =
 
 smtoMasterTimeoutLens :: Lens' SnapshotMasterTimeoutOptions (Maybe (TimeUnits, Word32))
 smtoMasterTimeoutLens = lens smtoMasterTimeout (\x y -> x {smtoMasterTimeout = y})
+
+-- | Optional URI parameters for the snapshot-repository endpoints that
+-- expose @master_timeout@ and @timeout@:
+--
+-- * 'Requests.verifySnapshotRepoWith' (POST /_snapshot/{repository}/_verify)
+-- * 'Requests.deleteSnapshotRepoWith' (DELETE /_snapshot/{repository})
+--
+-- Every field is optional, so 'defaultSnapshotRepoTimeoutOptions'
+-- renders to no parameters at all — byte-for-byte identical to the
+-- parameterless plain variant of each endpoint.
+data SnapshotRepoTimeoutOptions = SnapshotRepoTimeoutOptions
+  { srtoMasterTimeout :: Maybe (TimeUnits, Word32),
+    srtoTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SnapshotRepoTimeoutOptions' with every parameter set to
+-- 'Nothing'. Produces no query string.
+defaultSnapshotRepoTimeoutOptions :: SnapshotRepoTimeoutOptions
+defaultSnapshotRepoTimeoutOptions =
+  SnapshotRepoTimeoutOptions
+    { srtoMasterTimeout = Nothing,
+      srtoTimeout = Nothing
+    }
+
+srtoMasterTimeoutLens :: Lens' SnapshotRepoTimeoutOptions (Maybe (TimeUnits, Word32))
+srtoMasterTimeoutLens = lens srtoMasterTimeout (\x y -> x {srtoMasterTimeout = y})
+
+srtoTimeoutLens :: Lens' SnapshotRepoTimeoutOptions (Maybe (TimeUnits, Word32))
+srtoTimeoutLens = lens srtoTimeout (\x y -> x {srtoTimeout = y})
+
+-- | Optional URI parameters for 'Requests.getSnapshotReposWith'
+-- (GET /_snapshot, GET /_snapshot/{repository}), which exposes
+-- @master_timeout@ and @local@. The @local@ boolean returns only the
+-- local cluster's snapshot repository information, ignoring remote
+-- cluster repositories.
+--
+-- Every field is optional, so 'defaultSnapshotRepoGetOptions'
+-- renders to no parameters at all — byte-for-byte identical to
+-- 'getSnapshotRepos'.
+data SnapshotRepoGetOptions = SnapshotRepoGetOptions
+  { srgoLocal :: Maybe Bool,
+    srgoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SnapshotRepoGetOptions' with every parameter set to 'Nothing'.
+-- Produces no query string.
+defaultSnapshotRepoGetOptions :: SnapshotRepoGetOptions
+defaultSnapshotRepoGetOptions =
+  SnapshotRepoGetOptions
+    { srgoLocal = Nothing,
+      srgoMasterTimeout = Nothing
+    }
+
+srgoLocalLens :: Lens' SnapshotRepoGetOptions (Maybe Bool)
+srgoLocalLens = lens srgoLocal (\x y -> x {srgoLocal = y})
+
+srgoMasterTimeoutLens :: Lens' SnapshotRepoGetOptions (Maybe (TimeUnits, Word32))
+srgoMasterTimeoutLens = lens srgoMasterTimeout (\x y -> x {srgoMasterTimeout = y})
+
+-- | Optional URI parameters for 'Requests.getSnapshotStatusWith'
+-- (GET /_snapshot/{repository}/{snapshot}/_status), which exposes
+-- @master_timeout@ and @ignore_unavailable@.
+--
+-- Every field is optional, so 'defaultSnapshotStatusOptions'
+-- renders to no parameters at all — byte-for-byte identical to
+-- 'getSnapshotStatus'.
+data SnapshotStatusOptions = SnapshotStatusOptions
+  { sstoIgnoreUnavailable :: Maybe Bool,
+    sstoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'SnapshotStatusOptions' with every parameter set to 'Nothing'.
+-- Produces no query string.
+defaultSnapshotStatusOptions :: SnapshotStatusOptions
+defaultSnapshotStatusOptions =
+  SnapshotStatusOptions
+    { sstoIgnoreUnavailable = Nothing,
+      sstoMasterTimeout = Nothing
+    }
+
+sstoIgnoreUnavailableLens :: Lens' SnapshotStatusOptions (Maybe Bool)
+sstoIgnoreUnavailableLens = lens sstoIgnoreUnavailable (\x y -> x {sstoIgnoreUnavailable = y})
+
+sstoMasterTimeoutLens :: Lens' SnapshotStatusOptions (Maybe (TimeUnits, Word32))
+sstoMasterTimeoutLens = lens sstoMasterTimeout (\x y -> x {sstoMasterTimeout = y})
 
 data SnapshotShardFailure = SnapshotShardFailure
   { snapShardFailureIndex :: IndexName,

@@ -703,18 +703,18 @@ getStatus = get []
 -- | 'getSnapshotRepos' gets the definitions of a subset of the
 -- defined snapshot repos.
 getSnapshotRepos :: SnapshotRepoSelection -> BHRequest StatusDependant [GenericSnapshotRepo]
-getSnapshotRepos sel = getSnapshotReposWith sel defaultSnapshotMasterTimeoutOptions
+getSnapshotRepos sel = getSnapshotReposWith sel defaultSnapshotRepoGetOptions
 
 -- | Variant of 'getSnapshotRepos' that accepts
--- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
--- parameter. Calling with 'defaultSnapshotMasterTimeoutOptions' is
+-- 'SnapshotRepoGetOptions' for the @master_timeout@ and @local@ URI
+-- parameters. Calling with 'defaultSnapshotRepoGetOptions' is
 -- byte-for-byte identical to 'getSnapshotRepos'.
 getSnapshotReposWith ::
   SnapshotRepoSelection ->
-  SnapshotMasterTimeoutOptions ->
+  SnapshotRepoGetOptions ->
   BHRequest StatusDependant [GenericSnapshotRepo]
 getSnapshotReposWith sel opts =
-  unGSRs <$> get (["_snapshot", selectorSeg] `withQueries` snapshotMasterTimeoutOptionsParams opts)
+  unGSRs <$> get (["_snapshot", selectorSeg] `withQueries` snapshotRepoGetOptionsParams opts)
   where
     selectorSeg = case sel of
       AllSnapshotRepos -> "_all"
@@ -751,7 +751,8 @@ updateSnapshotRepo SnapshotRepoUpdateSettings {..} repo =
     params =
       catMaybes
         [ if repoUpdateVerify then Nothing else Just ("verify", Just "false"),
-          ("master_timeout",) . Just . renderDuration <$> repoUpdateMasterTimeout
+          ("master_timeout",) . Just . renderDuration <$> repoUpdateMasterTimeout,
+          ("timeout",) . Just . renderDuration <$> repoUpdateTimeout
         ]
     body =
       object
@@ -765,18 +766,19 @@ updateSnapshotRepo SnapshotRepoUpdateSettings {..} repo =
 -- make it into Elasticsearch until 1.4. If you use an older version,
 -- you will get an error here.
 verifySnapshotRepo :: SnapshotRepoName -> BHRequest StatusDependant SnapshotVerification
-verifySnapshotRepo repoName = verifySnapshotRepoWith repoName defaultSnapshotMasterTimeoutOptions
+verifySnapshotRepo repoName = verifySnapshotRepoWith repoName defaultSnapshotRepoTimeoutOptions
 
 -- | Variant of 'verifySnapshotRepo' that accepts
--- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
--- parameter. Calling with 'defaultSnapshotMasterTimeoutOptions' is
--- byte-for-byte identical to 'verifySnapshotRepo'.
+-- 'SnapshotRepoTimeoutOptions' for the @master_timeout@ and
+-- @timeout@ URI parameters. Calling with
+-- 'defaultSnapshotRepoTimeoutOptions' is byte-for-byte identical to
+-- 'verifySnapshotRepo'.
 verifySnapshotRepoWith ::
   SnapshotRepoName ->
-  SnapshotMasterTimeoutOptions ->
+  SnapshotRepoTimeoutOptions ->
   BHRequest StatusDependant SnapshotVerification
 verifySnapshotRepoWith (SnapshotRepoName n) opts =
-  post (["_snapshot", n, "_verify"] `withQueries` snapshotMasterTimeoutOptionsParams opts) emptyBody
+  post (["_snapshot", n, "_verify"] `withQueries` snapshotRepoTimeoutOptionsParams opts) emptyBody
 
 -- | Removes stale data from a snapshot repository (indices' stale
 -- segments not referenced by any snapshot). Pinned to
@@ -804,18 +806,19 @@ cleanupSnapshotRepoWith (SnapshotRepoName n) opts =
   post (["_snapshot", n, "_cleanup"] `withQueries` snapshotMasterTimeoutOptionsParams opts) emptyBody
 
 deleteSnapshotRepo :: SnapshotRepoName -> BHRequest StatusIndependant Acknowledged
-deleteSnapshotRepo repoName = deleteSnapshotRepoWith repoName defaultSnapshotMasterTimeoutOptions
+deleteSnapshotRepo repoName = deleteSnapshotRepoWith repoName defaultSnapshotRepoTimeoutOptions
 
 -- | Variant of 'deleteSnapshotRepo' that accepts
--- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
--- parameter. Calling with 'defaultSnapshotMasterTimeoutOptions' is
--- byte-for-byte identical to 'deleteSnapshotRepo'.
+-- 'SnapshotRepoTimeoutOptions' for the @master_timeout@ and
+-- @timeout@ URI parameters. Calling with
+-- 'defaultSnapshotRepoTimeoutOptions' is byte-for-byte identical to
+-- 'deleteSnapshotRepo'.
 deleteSnapshotRepoWith ::
   SnapshotRepoName ->
-  SnapshotMasterTimeoutOptions ->
+  SnapshotRepoTimeoutOptions ->
   BHRequest StatusIndependant Acknowledged
 deleteSnapshotRepoWith (SnapshotRepoName n) opts =
-  delete (["_snapshot", n] `withQueries` snapshotMasterTimeoutOptionsParams opts)
+  delete (["_snapshot", n] `withQueries` snapshotRepoTimeoutOptionsParams opts)
 
 -- | Create and start a snapshot. The response type
 -- 'CreateSnapshotResponse' reflects the 'snapWaitForCompletion'
@@ -954,6 +957,48 @@ snapshotMasterTimeoutOptionsParams opts =
   where
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
+-- | Render the 'SnapshotRepoTimeoutOptions' URI parameters
+-- (@master_timeout@, @timeout@) as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultSnapshotRepoTimeoutOptions' produces an empty list (and
+-- therefore no query string).
+snapshotRepoTimeoutOptionsParams :: SnapshotRepoTimeoutOptions -> [(Text, Maybe Text)]
+snapshotRepoTimeoutOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> srtoMasterTimeout opts,
+      ("timeout",) . Just . renderDuration <$> srtoTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+-- | Render the 'SnapshotRepoGetOptions' URI parameters
+-- (@master_timeout@, @local@) as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' fields are omitted, so
+-- 'defaultSnapshotRepoGetOptions' produces an empty list (and
+-- therefore no query string).
+snapshotRepoGetOptionsParams :: SnapshotRepoGetOptions -> [(Text, Maybe Text)]
+snapshotRepoGetOptionsParams opts =
+  catMaybes
+    [ ("local",) . Just . boolQP <$> srgoLocal opts,
+      ("master_timeout",) . Just . renderDuration <$> srgoMasterTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+-- | Render the 'SnapshotStatusOptions' URI parameters
+-- (@master_timeout@, @ignore_unavailable@) as a list of
+-- @(key, value)@ pairs suitable for 'withQueries'. 'Nothing' fields
+-- are omitted, so 'defaultSnapshotStatusOptions' produces an empty
+-- list (and therefore no query string).
+snapshotStatusOptionsParams :: SnapshotStatusOptions -> [(Text, Maybe Text)]
+snapshotStatusOptionsParams opts =
+  catMaybes
+    [ ("ignore_unavailable",) . Just . boolQP <$> sstoIgnoreUnavailable opts,
+      ("master_timeout",) . Just . renderDuration <$> sstoMasterTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
 newtype SIs = SIs {unSIs :: [SnapshotInfo]}
   deriving newtype (Eq, Show)
 
@@ -972,19 +1017,20 @@ getSnapshotStatus ::
   SnapshotRepoName ->
   SnapshotName ->
   BHRequest StatusDependant [SnapshotStatus]
-getSnapshotStatus repoName snapName = getSnapshotStatusWith repoName snapName defaultSnapshotMasterTimeoutOptions
+getSnapshotStatus repoName snapName = getSnapshotStatusWith repoName snapName defaultSnapshotStatusOptions
 
 -- | Variant of 'getSnapshotStatus' that accepts
--- 'SnapshotMasterTimeoutOptions' for the @master_timeout@ URI
--- parameter. Calling with 'defaultSnapshotMasterTimeoutOptions' is
--- byte-for-byte identical to 'getSnapshotStatus'.
+-- 'SnapshotStatusOptions' for the @master_timeout@ and
+-- @ignore_unavailable@ URI parameters. Calling with
+-- 'defaultSnapshotStatusOptions' is byte-for-byte identical to
+-- 'getSnapshotStatus'.
 getSnapshotStatusWith ::
   SnapshotRepoName ->
   SnapshotName ->
-  SnapshotMasterTimeoutOptions ->
+  SnapshotStatusOptions ->
   BHRequest StatusDependant [SnapshotStatus]
 getSnapshotStatusWith (SnapshotRepoName repoName) (SnapshotName snapName) opts =
-  unSSs <$> get (["_snapshot", repoName, snapName, "_status"] `withQueries` snapshotMasterTimeoutOptionsParams opts)
+  unSSs <$> get (["_snapshot", repoName, snapName, "_status"] `withQueries` snapshotStatusOptionsParams opts)
 
 newtype SSs = SSs {unSSs :: [SnapshotStatus]}
   deriving newtype (Eq, Show)
