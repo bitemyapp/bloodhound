@@ -82,8 +82,6 @@ module Database.Bloodhound.OpenSearch2.Requests
     deleteAgent,
     searchAgents,
     executeAgent,
-    warmupNeuralIndex,
-    clearNeuralCache,
     warmupKnnIndex,
     clearKnnCache,
     getKnnStats,
@@ -1491,76 +1489,6 @@ searchMLWithEmptyIndex404 base = base {bhRequestParser = parser}
         && case eitherDecode (responseBody (getResponse resp)) of
           Right es -> "no such index" `T.isInfixOf` errorMessage (es :: EsError)
           Left _ -> False
-
--- =========================================================================
--- Neural Search plugin
--- =========================================================================
-
--- | 'warmupNeuralIndex' targets the Neural Search plugin warmup route
--- (@POST /_plugins/_neural/warmup/{index}@), which preloads the neural
--- sparse data for the supplied indices into JVM memory on the data nodes
--- so the first neural sparse search against each index does not pay the
--- cache-load latency. The request body is an empty JSON object (@{}@);
--- the response is typed as 'ShardsResult' (@{\"_shards\":{...}}@
--- envelope).
---
--- The @index@ path segment follows the OpenSearch multi-target syntax: the
--- supplied list is rendered as a single comma-separated segment
--- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
--- segment and the server will respond with an error.
---
--- The wire shape is live-verified on OS 3.7.0 (bead bloodhound-at5):
--- the response is
--- @{"_shards":{"total":2,"successful":1,"failed":0}}@. However, OS
--- 2.19.5 (the default docker image) does not register this route or the
--- @sparse_vector@ field type — the neural sparse warmup feature is only
--- available on OS 3.x. Calling this function against a default OS 2.x
--- cluster returns @no handler found for uri@.
---
--- The warmup is asynchronous: the response is returned as soon as the
--- load is scheduled, not when it completes. OpenSearch 2.x does not
--- expose a neural-stats endpoint, so progress must be observed
--- out-of-band.
---
--- For more information see
--- <https://docs.opensearch.org/2.18/vector-search/api/neural/#warm-up-sparse-indexes>.
-warmupNeuralIndex ::
-  [IndexName] ->
-  BHRequest StatusIndependant ShardsResult
-warmupNeuralIndex indexNames =
-  post endpoint (encode (object []))
-  where
-    endpoint = mkEndpoint ["_plugins", "_neural", "warmup", T.intercalate "," (map unIndexName indexNames)]
-
--- | 'clearNeuralCache' targets the Neural Search plugin clear-cache route
--- (@POST /_plugins/_neural/clear_cache/{index}@), which drops the neural
--- search cache entries that the plugin maintains for the supplied indices,
--- freeing the associated native-memory reservations. The request body is
--- an empty JSON object (@{}@); the response is typed as 'ShardsResult'
--- (@{\"_shards\":{...}}@ envelope).
---
--- The @index@ path segment follows the OpenSearch multi-target syntax: the
--- supplied list is rendered as a single comma-separated segment
--- (e.g. @[i1, i2]@ becomes @i1,i2@). An empty list renders an empty
--- segment and the server will respond with an error.
---
--- The wire shape is live-verified on OS 3.7.0 (bead bloodhound-at5):
--- the response is
--- @{"_shards":{"total":2,"successful":1,"failed":0}}@. However, OS
--- 2.19.5 (the default docker image) does not register this route or the
--- @sparse_vector@ field type — the neural sparse clear-cache feature is
--- only available on OS 3.x. Calling this function against a default OS
--- 2.x cluster returns @no handler found for uri@.
---
--- For more information see
--- <https://docs.opensearch.org/2.18/vector-search/api/neural/#clear-cache>.
-clearNeuralCache ::
-  [IndexName] ->
-  BHRequest StatusIndependant ShardsResult
-clearNeuralCache indexNames =
-  post endpoint (encode (object []))
-  where
-    endpoint = mkEndpoint ["_plugins", "_neural", "clear_cache", T.intercalate "," (map unIndexName indexNames)]
 
 -- =========================================================================
 -- k-NN plugin
