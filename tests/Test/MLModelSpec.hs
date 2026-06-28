@@ -250,7 +250,8 @@ spec = do
                   OS3Types.registerModelGroupId = Just "Z1eQf4oB5Vm0Tdw8EIP2",
                   OS3Types.registerModelConnectorId = Nothing,
                   OS3Types.registerModelConnector = Nothing,
-                  OS3Types.registerModelIsEnabled = Nothing
+                  OS3Types.registerModelIsEnabled = Nothing,
+                  OS3Types.registerModelProvisionedBy = Nothing
                 }
             encoded = LBS.toStrict (encode req)
         encoded `shouldSatisfy` BS.isInfixOf "\"name\":\"huggingface/sentence-transformers/msmarco-distilbert-base-tas-b\""
@@ -286,9 +287,33 @@ spec = do
                   OS3Types.registerModelGroupId = Nothing,
                   OS3Types.registerModelConnectorId = Nothing,
                   OS3Types.registerModelConnector = Nothing,
-                  OS3Types.registerModelIsEnabled = Nothing
+                  OS3Types.registerModelIsEnabled = Nothing,
+                  OS3Types.registerModelProvisionedBy = Nothing
                 }
         (decode . encode) original `shouldBe` Just original
+
+      it "encodes provisioned_by when set and omits it when Nothing" $ do
+        let withProvider =
+              OS3Types.RegisterModelRequest
+                { OS3Types.registerModelName = "remote-clf",
+                  OS3Types.registerModelVersion = Nothing,
+                  OS3Types.registerModelDescription = Nothing,
+                  OS3Types.registerModelFormat = Nothing,
+                  OS3Types.registerModelFunctionName = Nothing,
+                  OS3Types.registerModelContentHashValue = Nothing,
+                  OS3Types.registerModelConfig = Nothing,
+                  OS3Types.registerModelUrl = Nothing,
+                  OS3Types.registerModelGroupId = Nothing,
+                  OS3Types.registerModelConnectorId = Just "abc123",
+                  OS3Types.registerModelConnector = Nothing,
+                  OS3Types.registerModelIsEnabled = Nothing,
+                  OS3Types.registerModelProvisionedBy = Just "flow-framework"
+                }
+            encodedWith = LBS.toStrict (encode withProvider)
+        encodedWith `shouldSatisfy` BS.isInfixOf "\"provisioned_by\":\"flow-framework\""
+        let withoutProvider = withProvider {OS3Types.registerModelProvisionedBy = Nothing}
+            encodedWithout = LBS.toStrict (encode withoutProvider)
+        encodedWithout `shouldNotSatisfy` BS.isInfixOf "provisioned_by"
 
     describe "MLTaskAck JSON" $ do
       it "decodes a register response (carries model_id)" $ do
@@ -1116,7 +1141,8 @@ spec = do
               OS3Types.registerModelGroupId = Nothing,
               OS3Types.registerModelConnectorId = Nothing,
               OS3Types.registerModelConnector = Nothing,
-              OS3Types.registerModelIsEnabled = Nothing
+              OS3Types.registerModelIsEnabled = Nothing,
+              OS3Types.registerModelProvisionedBy = Nothing
             }
     it "registerModel POSTs to /_plugins/_ml/models/_register with no deploy flag" $ do
       let req = OS3Requests.registerModel reqBody
@@ -1663,7 +1689,8 @@ spec = do
                   OS3Types.registerModelGroupId = Nothing,
                   OS3Types.registerModelConnectorId = Nothing,
                   OS3Types.registerModelConnector = Nothing,
-                  OS3Types.registerModelIsEnabled = Nothing
+                  OS3Types.registerModelIsEnabled = Nothing,
+                  OS3Types.registerModelProvisionedBy = Nothing
                 }
         resp <- OS3Client.registerModel req
         liftIO $

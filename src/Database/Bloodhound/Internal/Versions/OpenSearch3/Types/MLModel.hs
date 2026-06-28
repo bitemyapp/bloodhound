@@ -258,7 +258,8 @@ data RegisterModelRequest = RegisterModelRequest
     registerModelGroupId :: Maybe Text,
     registerModelConnectorId :: Maybe Text,
     registerModelConnector :: Maybe Value,
-    registerModelIsEnabled :: Maybe Bool
+    registerModelIsEnabled :: Maybe Bool,
+    registerModelProvisionedBy :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -276,6 +277,7 @@ instance FromJSON RegisterModelRequest where
     registerModelConnectorId <- v .:? "connector_id"
     registerModelConnector <- v .:? "connector"
     registerModelIsEnabled <- v .:? "is_enabled"
+    registerModelProvisionedBy <- v .:? "provisioned_by"
     pure RegisterModelRequest {..}
 
 instance ToJSON RegisterModelRequest where
@@ -292,7 +294,8 @@ instance ToJSON RegisterModelRequest where
         "model_group_id" .= registerModelGroupId,
         "connector_id" .= registerModelConnectorId,
         "connector" .= registerModelConnector,
-        "is_enabled" .= registerModelIsEnabled
+        "is_enabled" .= registerModelIsEnabled,
+        "provisioned_by" .= registerModelProvisionedBy
       ]
 
 -- | Shared acknowledgement returned by @POST /_plugins/_ml/models/_register@
