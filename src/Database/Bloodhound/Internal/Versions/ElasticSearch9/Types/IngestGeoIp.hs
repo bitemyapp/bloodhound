@@ -69,7 +69,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
 where
 
 import Data.Aeson
-import qualified Data.Map.Strict as M
+import Data.Map.Strict qualified as M
 import Data.Scientific (Scientific)
 import Data.String (IsString)
 import Data.Text (Text)
@@ -149,20 +149,20 @@ geoIpDatabasePutBodyIpInfoLens =
 -- | A single entry in the @databases@ array of the GET
 -- @\/_ingest\/(geoip|ip_location)\/database[\/{id}]@ response. The
 -- @database@ field is the stored configuration object, carried as an
--- opaque 'Value'. @modified_date_millis@ is always present for GeoIP
--- databases and optional for IP-location databases, so it is modelled as
--- 'Maybe' to decode both responses uniformly.
+-- opaque 'Value'. All four fields are documented as Required for both
+-- GeoIP and IP-location database responses, so the 'FromJSON' parser
+-- demands them strictly.
 data GeoIpDatabaseInfo = GeoIpDatabaseInfo
-  { gidiId :: Maybe Text,
-    gidiVersion :: Maybe Scientific,
-    gidiModifiedDateMillis :: Maybe Scientific,
-    gidiDatabase :: Maybe Value
+  { gidiId :: Text,
+    gidiVersion :: Scientific,
+    gidiModifiedDateMillis :: Scientific,
+    gidiDatabase :: Value
   }
   deriving stock (Eq, Show)
 
 instance ToJSON GeoIpDatabaseInfo where
   toJSON GeoIpDatabaseInfo {..} =
-    omitNulls
+    object
       [ "id" .= gidiId,
         "version" .= gidiVersion,
         "modified_date_millis" .= gidiModifiedDateMillis,
@@ -172,24 +172,24 @@ instance ToJSON GeoIpDatabaseInfo where
 instance FromJSON GeoIpDatabaseInfo where
   parseJSON = withObject "GeoIpDatabaseInfo" $ \o ->
     GeoIpDatabaseInfo
-      <$> o .:? "id"
-      <*> o .:? "version"
-      <*> o .:? "modified_date_millis"
-      <*> o .:? "database"
+      <$> o .: "id"
+      <*> o .: "version"
+      <*> o .: "modified_date_millis"
+      <*> o .: "database"
 
-geoIpDatabaseInfoIdLens :: Lens' GeoIpDatabaseInfo (Maybe Text)
+geoIpDatabaseInfoIdLens :: Lens' GeoIpDatabaseInfo Text
 geoIpDatabaseInfoIdLens =
   lens gidiId (\x y -> x {gidiId = y})
 
-geoIpDatabaseInfoVersionLens :: Lens' GeoIpDatabaseInfo (Maybe Scientific)
+geoIpDatabaseInfoVersionLens :: Lens' GeoIpDatabaseInfo Scientific
 geoIpDatabaseInfoVersionLens =
   lens gidiVersion (\x y -> x {gidiVersion = y})
 
-geoIpDatabaseInfoModifiedDateMillisLens :: Lens' GeoIpDatabaseInfo (Maybe Scientific)
+geoIpDatabaseInfoModifiedDateMillisLens :: Lens' GeoIpDatabaseInfo Scientific
 geoIpDatabaseInfoModifiedDateMillisLens =
   lens gidiModifiedDateMillis (\x y -> x {gidiModifiedDateMillis = y})
 
-geoIpDatabaseInfoDatabaseLens :: Lens' GeoIpDatabaseInfo (Maybe Value)
+geoIpDatabaseInfoDatabaseLens :: Lens' GeoIpDatabaseInfo Value
 geoIpDatabaseInfoDatabaseLens =
   lens gidiDatabase (\x y -> x {gidiDatabase = y})
 
@@ -215,23 +215,22 @@ geoIpDatabasesResponseDatabasesLens =
   lens gdrDatabases (\x y -> x {gdrDatabases = y})
 
 -- | Aggregate downloader statistics returned by
--- @GET /_ingest/geoip/stats@. Every field is optional and decoded with a
--- @0@ default so a server response omitting any key still decodes. The
--- numeric fields are 'Scientific' to tolerate both integer and
--- fractional JSON encodings.
+-- @GET /_ingest/geoip/stats@. All six numeric fields are documented as
+-- Required and parsed strictly with @.:@. The numeric fields are
+-- 'Scientific' to tolerate both integer and fractional JSON encodings.
 data GeoIpStats = GeoIpStats
-  { gisSuccessfulDownloads :: Maybe Scientific,
-    gisFailedDownloads :: Maybe Scientific,
-    gisTotalDownloadTime :: Maybe Scientific,
-    gisDatabasesCount :: Maybe Scientific,
-    gisSkippedUpdates :: Maybe Scientific,
-    gisExpiredDatabases :: Maybe Scientific
+  { gisSuccessfulDownloads :: Scientific,
+    gisFailedDownloads :: Scientific,
+    gisTotalDownloadTime :: Scientific,
+    gisDatabasesCount :: Scientific,
+    gisSkippedUpdates :: Scientific,
+    gisExpiredDatabases :: Scientific
   }
   deriving stock (Eq, Show)
 
 instance ToJSON GeoIpStats where
   toJSON GeoIpStats {..} =
-    omitNulls
+    object
       [ "successful_downloads" .= gisSuccessfulDownloads,
         "failed_downloads" .= gisFailedDownloads,
         "total_download_time" .= gisTotalDownloadTime,
@@ -242,35 +241,35 @@ instance ToJSON GeoIpStats where
 
 instance FromJSON GeoIpStats where
   parseJSON = withObject "GeoIpStats" $ \o -> do
-    gisSuccessfulDownloads <- o .:? "successful_downloads"
-    gisFailedDownloads <- o .:? "failed_downloads"
-    gisTotalDownloadTime <- o .:? "total_download_time"
-    gisDatabasesCount <- o .:? "databases_count"
-    gisSkippedUpdates <- o .:? "skipped_updates"
-    gisExpiredDatabases <- o .:? "expired_databases"
+    gisSuccessfulDownloads <- o .: "successful_downloads"
+    gisFailedDownloads <- o .: "failed_downloads"
+    gisTotalDownloadTime <- o .: "total_download_time"
+    gisDatabasesCount <- o .: "databases_count"
+    gisSkippedUpdates <- o .: "skipped_updates"
+    gisExpiredDatabases <- o .: "expired_databases"
     pure GeoIpStats {..}
 
-geoIpStatsSuccessfulDownloadsLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsSuccessfulDownloadsLens :: Lens' GeoIpStats Scientific
 geoIpStatsSuccessfulDownloadsLens =
   lens gisSuccessfulDownloads (\x y -> x {gisSuccessfulDownloads = y})
 
-geoIpStatsFailedDownloadsLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsFailedDownloadsLens :: Lens' GeoIpStats Scientific
 geoIpStatsFailedDownloadsLens =
   lens gisFailedDownloads (\x y -> x {gisFailedDownloads = y})
 
-geoIpStatsTotalDownloadTimeLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsTotalDownloadTimeLens :: Lens' GeoIpStats Scientific
 geoIpStatsTotalDownloadTimeLens =
   lens gisTotalDownloadTime (\x y -> x {gisTotalDownloadTime = y})
 
-geoIpStatsDatabasesCountLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsDatabasesCountLens :: Lens' GeoIpStats Scientific
 geoIpStatsDatabasesCountLens =
   lens gisDatabasesCount (\x y -> x {gisDatabasesCount = y})
 
-geoIpStatsSkippedUpdatesLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsSkippedUpdatesLens :: Lens' GeoIpStats Scientific
 geoIpStatsSkippedUpdatesLens =
   lens gisSkippedUpdates (\x y -> x {gisSkippedUpdates = y})
 
-geoIpStatsExpiredDatabasesLens :: Lens' GeoIpStats (Maybe Scientific)
+geoIpStatsExpiredDatabasesLens :: Lens' GeoIpStats Scientific
 geoIpStatsExpiredDatabasesLens =
   lens gisExpiredDatabases (\x y -> x {gisExpiredDatabases = y})
 
@@ -326,16 +325,16 @@ geoIpNodeStatsFilesInTempLens =
 -- | Response body of @GET /_ingest/geoip/stats@. The @stats@ field
 -- carries the aggregate 'GeoIpStats'; the @nodes@ field is a 'Map' keyed
 -- by node id whose values are per-node 'GeoIpNodeStats'. Both fields are
--- optional and default to empty so a partial server response decodes.
+-- documented as Required and parsed strictly with @.:@.
 data GeoIpStatsResponse = GeoIpStatsResponse
-  { gisrStats :: Maybe GeoIpStats,
+  { gisrStats :: GeoIpStats,
     gisrNodes :: M.Map Text GeoIpNodeStats
   }
   deriving stock (Eq, Show)
 
 instance ToJSON GeoIpStatsResponse where
   toJSON GeoIpStatsResponse {..} =
-    omitNulls
+    object
       [ "stats" .= gisrStats,
         "nodes" .= gisrNodes
       ]
@@ -343,10 +342,10 @@ instance ToJSON GeoIpStatsResponse where
 instance FromJSON GeoIpStatsResponse where
   parseJSON = withObject "GeoIpStatsResponse" $ \o ->
     GeoIpStatsResponse
-      <$> o .:? "stats"
-      <*> o .:? "nodes" .!= M.empty
+      <$> o .: "stats"
+      <*> o .: "nodes"
 
-geoIpStatsResponseStatsLens :: Lens' GeoIpStatsResponse (Maybe GeoIpStats)
+geoIpStatsResponseStatsLens :: Lens' GeoIpStatsResponse GeoIpStats
 geoIpStatsResponseStatsLens =
   lens gisrStats (\x y -> x {gisrStats = y})
 

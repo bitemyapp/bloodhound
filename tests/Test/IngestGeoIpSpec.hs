@@ -3,11 +3,11 @@
 module Test.IngestGeoIpSpec (spec) where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Scientific (Scientific)
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as Types
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as Types
 import TestsUtils.Import
 
 hasKey :: Key -> LBS.ByteString -> Bool
@@ -77,19 +77,31 @@ spec =
                 "{\"id\":\"my-geoip-db\",\"version\":42,\"modified_date_millis\":1700000000000,\"database\":{\"name\":\"GeoLite2-City.mmdb\"}}"
         case decode raw :: Maybe Types.GeoIpDatabaseInfo of
           Just info -> do
-            Types.gidiId info `shouldBe` Just "my-geoip-db"
-            Types.gidiVersion info `shouldBe` Just (42 :: Scientific)
+            Types.gidiId info `shouldBe` "my-geoip-db"
+            Types.gidiVersion info `shouldBe` (42 :: Scientific)
+            Types.gidiModifiedDateMillis info
+              `shouldBe` (1700000000000 :: Scientific)
           Nothing -> expectationFailure "failed to decode GeoIpDatabaseInfo"
 
-      it "decodes an entry missing optional fields" $
+      it "round-trips a fully-populated entry" $ do
+        let info =
+              Types.GeoIpDatabaseInfo
+                { Types.gidiId = "my-geoip-db",
+                  Types.gidiVersion = 42,
+                  Types.gidiModifiedDateMillis = 1700000000000,
+                  Types.gidiDatabase = object ["name" .= ("GeoLite2-City.mmdb" :: Text)]
+                }
+        decode (encode info) `shouldBe` Just info
+
+      it "rejects an entry missing a required field" $
         decode (LBS.pack "{\"id\":\"only-id\"}")
-          `shouldSatisfy` (\x -> case x of Just (_ :: Types.GeoIpDatabaseInfo) -> True; _ -> False)
+          `shouldBe` (Nothing :: Maybe Types.GeoIpDatabaseInfo)
 
     describe "GeoIpDatabasesResponse JSON" $ do
-      it "decodes a databases array" $ do
+      it "decodes a databases array of fully-populated entries" $ do
         let raw =
               LBS.pack
-                "{\"databases\":[{\"id\":\"a\"},{\"id\":\"b\"}]}"
+                "{\"databases\":[{\"id\":\"a\",\"version\":1,\"modified_date_millis\":1700000000000,\"database\":{}},{\"id\":\"b\",\"version\":2,\"modified_date_millis\":1700000000001,\"database\":{}}]}"
         case decode raw :: Maybe Types.GeoIpDatabasesResponse of
           Just resp -> length (Types.gdrDatabases resp) `shouldBe` 2
           Nothing -> expectationFailure "failed to decode GeoIpDatabasesResponse"
@@ -107,15 +119,26 @@ spec =
         case decode raw :: Maybe Types.GeoIpStats of
           Just s -> do
             Types.gisSuccessfulDownloads s
-              `shouldBe` Just (3 :: Scientific)
+              `shouldBe` (3 :: Scientific)
             Types.gisDatabasesCount s
-              `shouldBe` Just (2 :: Scientific)
+              `shouldBe` (2 :: Scientific)
           Nothing -> expectationFailure "failed to decode GeoIpStats"
 
-      it "decodes an empty object (all Nothing)" $
+      it "round-trips a fully-populated stats object" $ do
+        let s =
+              Types.GeoIpStats
+                { Types.gisSuccessfulDownloads = 3,
+                  Types.gisFailedDownloads = 1,
+                  Types.gisTotalDownloadTime = 4591,
+                  Types.gisDatabasesCount = 2,
+                  Types.gisSkippedUpdates = 0,
+                  Types.gisExpiredDatabases = 0
+                }
+        decode (encode s) `shouldBe` Just s
+
+      it "rejects an object missing a required field" $
         decode (LBS.pack "{}")
-          `shouldBe` Just
-            (Types.GeoIpStats Nothing Nothing Nothing Nothing Nothing Nothing)
+          `shouldBe` (Nothing :: Maybe Types.GeoIpStats)
 
     describe "GeoIpNodeStats JSON" $ do
       it "decodes per-node databases and files_in_temp" $ do
@@ -135,17 +158,21 @@ spec =
                 "{\"stats\":{\"successful_downloads\":1,\"failed_downloads\":0,\"total_download_time\":10,\"databases_count\":1,\"skipped_updates\":0,\"expired_databases\":0},\"nodes\":{\"node-1\":{\"databases\":[{\"name\":\"GeoLite2-City.mmdb\"}],\"files_in_temp\":[]}}}"
         case decode raw :: Maybe Types.GeoIpStatsResponse of
           Just resp -> do
-            Types.gisrStats resp
-              `shouldSatisfy` isJust
+            Types.gisSuccessfulDownloads (Types.gisrStats resp)
+              `shouldBe` (1 :: Scientific)
             length (Types.gisrNodes resp) `shouldBe` 1
           Nothing -> expectationFailure "failed to decode GeoIpStatsResponse"
 
-      it "decodes a response missing stats" $
-        case decode (LBS.pack "{\"nodes\":{}}") :: Maybe Types.GeoIpStatsResponse of
-          Just resp -> do
-            Types.gisrStats resp `shouldBe` Nothing
-            length (Types.gisrNodes resp) `shouldBe` 0
-          Nothing -> expectationFailure "failed to decode stats-less response"
+      it "rejects a response missing stats" $
+        decode (LBS.pack "{\"nodes\":{}}")
+          `shouldBe` (Nothing :: Maybe Types.GeoIpStatsResponse)
+
+      it "rejects a response missing nodes" $
+        decode
+          ( LBS.pack
+              "{\"stats\":{\"successful_downloads\":1,\"failed_downloads\":0,\"total_download_time\":10,\"databases_count\":1,\"skipped_updates\":0,\"expired_databases\":0}}"
+          )
+          `shouldBe` (Nothing :: Maybe Types.GeoIpStatsResponse)
 
     describe "endpoint shape" $ do
       it "GETs /_ingest/geoip/stats with no body" $ do
