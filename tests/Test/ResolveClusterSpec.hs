@@ -145,6 +145,28 @@ spec = do
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("expand_wildcards", Just "open,hidden")]
 
+    it "renders ignore_throttled via resolveClusterWith" $ do
+      let opts =
+            ES9.defaultResolveClusterOptions
+              { ES9.rcoIgnoreThrottled = Just True
+              }
+          req = RequestsES9.resolveClusterWith opts (Just ["logs-*"])
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("ignore_throttled", Just "true")]
+
+    it "renders ignore_throttled=false when set to False" $ do
+      let opts =
+            ES9.defaultResolveClusterOptions
+              { ES9.rcoIgnoreThrottled = Just False
+              }
+          req = RequestsES9.resolveClusterWith opts (Just ["logs-*"])
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("ignore_throttled", Just "false")]
+
+    it "omits ignore_throttled when Nothing (default)" $ do
+      let req = RequestsES9.resolveClusterWith ES9.defaultResolveClusterOptions (Just ["logs-*"])
+      getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
   --------------------------------------------------------------------------
   -- Live integration (ES9 only).
   --------------------------------------------------------------------------

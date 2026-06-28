@@ -46,6 +46,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.ResolveCluster
     rcoExpandWildcardsLens,
     rcoIgnoreUnavailableLens,
     rcoAllowNoIndicesLens,
+    rcoIgnoreThrottledLens,
     rcoTimeoutLens,
   )
 where
@@ -166,13 +167,26 @@ rcvNumberLens = lens rcvNumber (\x y -> x {rcvNumber = y})
 -- @allow_no_indices@) are documented as valid only when an index
 -- expression is supplied; @timeout@ applies to both forms. Every field is
 -- optional so 'defaultResolveClusterOptions' renders to no query string.
+--
+-- @ignore_throttled@ is included for completeness but is marked
+-- /deprecated/ in the Elasticsearch 9 docs
+-- (<https://www.elastic.co/docs/reference/elasticsearch/apis/get-resolve-cluster>);
+-- both the field and its lens carry a 'DEPRECATED' pragma. Avoid it in
+-- new code.
 data ResolveClusterOptions = ResolveClusterOptions
   { rcoExpandWildcards :: Maybe (NonEmpty ExpandWildcards),
     rcoIgnoreUnavailable :: Maybe Bool,
     rcoAllowNoIndices :: Maybe Bool,
+    rcoIgnoreThrottled :: Maybe Bool,
     rcoTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
+
+{-# DEPRECATED
+  rcoIgnoreThrottled,
+  rcoIgnoreThrottledLens
+  "ignore_throttled is marked deprecated in the ES9 /_resolve/cluster docs; avoid it in new requests. See https://www.elastic.co/docs/reference/elasticsearch/apis/get-resolve-cluster"
+  #-}
 
 -- | 'ResolveClusterOptions' with every parameter set to 'Nothing'. Produces
 -- no query string.
@@ -182,6 +196,7 @@ defaultResolveClusterOptions =
     { rcoExpandWildcards = Nothing,
       rcoIgnoreUnavailable = Nothing,
       rcoAllowNoIndices = Nothing,
+      rcoIgnoreThrottled = Nothing,
       rcoTimeout = Nothing
     }
 
@@ -193,6 +208,9 @@ rcoIgnoreUnavailableLens = lens rcoIgnoreUnavailable (\x y -> x {rcoIgnoreUnavai
 
 rcoAllowNoIndicesLens :: Lens' ResolveClusterOptions (Maybe Bool)
 rcoAllowNoIndicesLens = lens rcoAllowNoIndices (\x y -> x {rcoAllowNoIndices = y})
+
+rcoIgnoreThrottledLens :: Lens' ResolveClusterOptions (Maybe Bool)
+rcoIgnoreThrottledLens = lens rcoIgnoreThrottled (\x y -> x {rcoIgnoreThrottled = y})
 
 rcoTimeoutLens :: Lens' ResolveClusterOptions (Maybe (TimeUnits, Word32))
 rcoTimeoutLens = lens rcoTimeout (\x y -> x {rcoTimeout = y})
@@ -206,6 +224,7 @@ resolveClusterOptionsParams opts =
     [ ("expand_wildcards",) . Just . renderExpandWildcards <$> rcoExpandWildcards opts,
       ("ignore_unavailable",) . Just . renderBool <$> rcoIgnoreUnavailable opts,
       ("allow_no_indices",) . Just . renderBool <$> rcoAllowNoIndices opts,
+      ("ignore_throttled",) . Just . renderBool <$> rcoIgnoreThrottled opts,
       ("timeout",) . Just . renderDuration <$> rcoTimeout opts
     ]
   where

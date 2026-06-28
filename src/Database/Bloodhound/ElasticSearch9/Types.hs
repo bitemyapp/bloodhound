@@ -528,6 +528,7 @@ module Database.Bloodhound.ElasticSearch9.Types
     rcoExpandWildcardsLens,
     rcoIgnoreUnavailableLens,
     rcoAllowNoIndicesLens,
+    rcoIgnoreThrottledLens,
     rcoTimeoutLens,
 
     -- * Health report (ES 9)
