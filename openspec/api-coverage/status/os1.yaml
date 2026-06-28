@@ -10,1074 +10,1254 @@ last_updated: "2026-06-28T12:19:08Z"
 # the machine-derived fields against this file.
 
 endpoints:
+
   acknowledgeAlert:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:acknowledgeAlert
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#acknowledge-alert
     note: POST /_plugins/_alerting/monitors/{monitor_id}/_acknowledge/alerts
+
   addISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:addISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#add-policy
     note: ~
+
   changeISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:changeISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#change-policy
     note: ~
+
   clearNeuralCache:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:clearNeuralCache
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
     note: POST /_plugins/_neural/clear_cache/{index}
+
   clearNeuralCaches:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:clearNeuralCaches
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#clear-cache
     note: POST /_plugins/_neural/clear_cache/{index}
+
   closeSqlCursor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:closeSqlCursor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results
     note: POST /_plugins/_sql/close
+
   createAutoFollowPattern:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createAutoFollowPattern
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#create-replication-rule
     note: POST /_plugins/_replication/_autofollow
+
   createComment:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createComment
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-comment
     note: POST /_plugins/_alerting/comments/{alert-id}
+
   createDestination:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createDestination
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-destination
     note: POST /_plugins/_alerting/destinations
+
   createDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#create-anomaly-detector
     note: POST /_plugins/_anomaly_detection/detectors
+
   createEmailAccount:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createEmailAccount
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-email-account
     note: POST /_plugins/_alerting/destinations/email_accounts
+
   createEmailGroup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createEmailGroup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-email-group
     note: POST /_plugins/_alerting/destinations/email_groups
+
   createMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createMonitor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#create-monitor
     note: POST /_plugins/_alerting/monitors
+
   createRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job
     note: PUT /_plugins/_rollup/jobs/{rollup_id}
+
   createRollupWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createRollupWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#create-or-update-an-index-rollup-job
     note: PUT /_plugins/_rollup/jobs/{rollup_id}
-  createSACustomRule:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:createSACustomRule
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#create-custom-rule
-    note: POST /_plugins/_security_analytics/rules?category={logtype}
-  createSADetector:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:createSADetector
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#create-detector-api
-    note: POST /_plugins/_security_analytics/detectors
-  createSAMappings:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:createSAMappings
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#create-mappings
-    note: POST /_plugins/_security_analytics/mappings
+
   createTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
+
   deleteAutoFollowPattern:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteAutoFollowPattern
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#delete-replication-rule
     note: DELETE /_plugins/_replication/_autofollow
+
   deleteComment:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteComment
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-comment
     note: DELETE /_plugins/_alerting/comments/{comment-id}
+
   deleteDestination:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteDestination
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#delete-destination
     note: DELETE /_plugins/_alerting/destinations/{destination_id}
+
   deleteDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-detector
     note: DELETE /_plugins/_anomaly_detection/detectors/{detector_id}
+
   deleteDetectorResults:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteDetectorResults
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#delete-results
     note: DELETE /_plugins/_anomaly_detection/detectors/results
+
   deleteEmailAccount:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteEmailAccount
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#delete-email-account
     note: DELETE /_plugins/_alerting/destinations/email_accounts/{id}
+
   deleteEmailGroup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteEmailGroup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#delete-email-group
     note: DELETE /_plugins/_alerting/destinations/email_groups/{id}
+
   deleteISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#delete-policy
     note: ~
+
   deleteKnnModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteKnnModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#delete-a-model
     note: DELETE /_plugins/_knn/models/{model_id}
+
   deleteModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/delete-model/
     note: ~
+
   deleteMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteMonitor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#delete-monitor
     note: DELETE /_plugins/_alerting/monitors/{monitor_id}
+
   deleteOSAsyncSearch:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteOSAsyncSearch
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#delete
     note: DELETE /_plugins/_asynchronous_search/{id}
+
   deleteRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#delete-an-index-rollup-job
     note: DELETE /_plugins/_rollup/jobs/{rollup_id}
-  deleteSACustomRule:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:deleteSACustomRule
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#delete-custom-rule
-    note: DELETE /_plugins/_security_analytics/rules/{id}[?forced=true]
-  deleteSADetector:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:deleteSADetector
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#delete-detector-api
-    note: DELETE /_plugins/_security_analytics/detectors/{detector_id}
+
   deleteSMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteSMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#delete-policy
     note: ~
+
   deleteTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: DELETE /_plugins/_transform/{transform_id}
+
   deployModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deployModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/deploy-model/
     note: ~
+
   executeMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:executeMonitor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#execute-monitor
     note: POST /_plugins/_alerting/monitors/{monitor_id}/_execute
+
   explainISMIndex:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainISMIndex
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index
     note: ~
+
   explainISMIndexWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainISMIndexWith
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#explain-index
     note: ~
+
   explainPPL:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainPPL
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api
     note: POST /_plugins/_ppl/_explain
+
   explainRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#explain-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}/_explain
+
   explainSMPolicies:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainSMPolicies
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#explain-policy
     note: ~
+
   explainSQL:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainSQL
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#explain-api
     note: POST /_plugins/_sql/_explain
+
   explainTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:explainTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: GET /_plugins/_transform/{transform_id}/_explain
+
   getAlerts:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getAlerts
     tested: true
     kind: endpoint
-    doc_url: TODO
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/1.13/observing-your-data/alerting/api/
     note: ~
+
   getAlertsWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getAlertsWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-alerts
     note: GET /_plugins/_alerting/monitors/alerts
+
   getAllRollups:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getAllRollups
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/
     note: GET /_plugins/_transform/
+
   getAutoFollowStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getAutoFollowStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-autofollow-stats
     note: GET /_plugins/_replication/autofollow_stats
+
   getDestination:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getDestination
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#get-destination
     note: GET /_plugins/_alerting/destinations/{id}
+
   getDestinations:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getDestinations
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-destinations
     note: GET /_plugins/_alerting/destinations
+
   getDestinationsWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getDestinationsWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-destinations
     note: GET /_plugins/_alerting/destinations (with full options)
+
   getDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-detector
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}
+
   getDetectorStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getDetectorStats
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-stats
     note: GET /_plugins/_anomaly_detection/stats
+
   getEmailAccount:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getEmailAccount
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-email-account
     note: GET /_plugins/_alerting/destinations/email_accounts/{id}
+
   getEmailGroup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getEmailGroup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#get-email-group
     note: GET /_plugins/_alerting/destinations/email_groups/{id}
+
   getFollowerStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getFollowerStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-follower-cluster-stats
     note: GET /_plugins/_replication/follower_stats
+
   getISMPolicies:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getISMPolicies
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policies
     note: ~
+
   getISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy
     note: ~
+
   getJobSchedulerJobs:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getJobSchedulerJobs
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
     note: GET /_plugins/_job_scheduler/api/jobs
+
   getJobSchedulerLock:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getJobSchedulerLock
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
     note: GET /_plugins/_job_scheduler/api/locks/{lock_id}
+
   getJobSchedulerLocks:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getJobSchedulerLocks
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
     note: GET /_plugins/_job_scheduler/api/locks
+
   getKnnModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getKnnModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#get-a-model
     note: GET /_plugins/_knn/models/{model_id}
+
   getKnnStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getKnnStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#stats
     note: GET /_plugins/_knn/[{nodeId}/]stats[/{stat}]
+
   getLeaderStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getLeaderStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-leader-cluster-stats
     note: GET /_plugins/_replication/leader_stats
+
   getMLStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getMLStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/stats/
     note: GET /_plugins/_ml/[{nodeId}/]stats[/{stat}]
+
   getMLTask:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getMLTask
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-task/
     note: GET /_plugins/_ml/tasks/{task_id}
+
   getModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/get-model/
     note: GET /_plugins/_ml/models/{model_id}
+
   getMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getMonitor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#get-monitor
     note: GET /_plugins/_alerting/monitors/{monitor_id}
+
   getMonitorStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getMonitorStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#monitor-stats
     note: GET /_plugins/_alerting/stats[/...]
+
   getOSAsyncSearch:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getOSAsyncSearch
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#get
     note: GET /_plugins/_asynchronous_search/{id}
+
   getOSAsyncSearchStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getOSAsyncSearchStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/search-plugins/async/index/
     note: GET /_plugins/_asynchronous_search/stats
+
   getReplicationStatus:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getReplicationStatus
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-status
     note: GET /_plugins/_replication/{follower-index}/_status
+
   getReplicationStatusWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getReplicationStatusWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#get-status
     note: GET /_plugins/_replication/{follower-index}/_status (with full options)
+
   getRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#get-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}
-  getSADetector:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:getSADetector
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#get-detector-api
-    note: GET /_plugins/_security_analytics/detectors/{detector_id}
-  getSAMappings:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:getSAMappings
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#get-mappings
-    note: GET /_plugins/_security_analytics/mappings?index_name={name}
-  getSAMappingsView:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:getSAMappingsView
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#get-mappings-view
-    note: GET /_plugins/_security_analytics/mappings/view
+
   getSMPolicies:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getSMPolicies
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policies
     note: ~
+
   getSMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getSMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policy
     note: ~
+
   getSQLStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getSQLStats
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: GET /_plugins/_sql/stats
+
   getTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: GET /_plugins/_rollup/jobs
+
   getTransforms:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getTransforms
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: ~
+
   listModels:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:listModels
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/
     note: POST /_plugins/_ml/models/_list
+
   pauseReplication:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:pauseReplication
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#pause-replication
     note: POST /_plugins/_replication/{follower-index}/_pause
+
   postSMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:postSMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
+
   pplQuery:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:pplQuery
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: POST /_plugins/_ppl
+
   predict:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:predict
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/train-predict/predict/
     note: ~
+
   previewDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:previewDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector
     note: POST /_plugins/_anomaly_detection/detectors/_preview
+
   previewDetectorInline:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:previewDetectorInline
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#preview-detector
     note: POST /_plugins/_anomaly_detection/detectors/_preview
+
   previewTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:previewTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/_preview
+
   profileDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:profileDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#profile-detector
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}/_profile[/{types}]
+
   putISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:putISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
     note: ~
+
   putISMPolicyWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:putISMPolicyWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
     note: ~
+
   putSMPolicyWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:putSMPolicyWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
+
   registerModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:registerModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
     note: GET /_plugins/_ml/tasks/{task_id}
+
   registerModelWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:registerModelWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
     note: GET /_plugins/_ml/tasks/{task_id} (with full options)
+
   removeISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:removeISMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#remove-policy
     note: ~
+
   resumeReplication:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:resumeReplication
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#resume-replication
     note: POST /_plugins/_replication/{follower-index}/_resume
+
   retryISMIndex:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:retryISMIndex
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#retry-failed-index
     note: ~
+
   searchComments:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchComments
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-comment
     note: GET /_plugins/_alerting/comments/_search
+
   searchDetectorResults:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchDetectorResults
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-results
     note: POST /_plugins/_anomaly_detection/detectors/results/_search[/{custom_result_index}]
+
   searchDetectorTasks:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchDetectorTasks
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-task
     note: POST /_plugins/_anomaly_detection/detectors/tasks/_search
+
   searchDetectors:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchDetectors
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#search-detector
     note: POST /_plugins/_anomaly_detection/detectors/_search
+
   searchEmailAccounts:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchEmailAccounts
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-account
     note: POST /_plugins/_alerting/destinations/email_accounts/_search
+
   searchEmailGroups:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchEmailGroups
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-group
     note: POST /_plugins/_alerting/destinations/email_groups/_search
+
   searchFindings:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchFindings
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-the-findings-index
     note: GET /_plugins/_alerting/findings/_search
+
   searchKnnModels:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchKnnModels
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#search-for-a-model
     note: POST /_plugins/_knn/models/_search
+
   searchModels:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchModels
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/
     note: POST /_plugins/_ml/models/_search
+
   searchMonitors:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchMonitors
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#search-monitors
     note: GET /_plugins/_alerting/monitors/_search
-  searchSACustomRules:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:searchSACustomRules
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#search-custom-rules
-    note: POST /_plugins/_security_analytics/rules/_search?pre_packaged=false
-  searchSADetectors:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:searchSADetectors
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#search-detectors-api
-    note: POST /_plugins/_security_analytics/detectors/_search
-  searchSAPrePackagedRules:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:searchSAPrePackagedRules
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#search-pre-packaged-rules
-    note: POST /_plugins/_security_analytics/rules/_search?pre_packaged=true
+
   sqlQuery:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:sqlQuery
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/
     note: POST /_plugins/_sql
+
   sqlQueryNextPage:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:sqlQueryNextPage
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results
     note: ~
+
   startDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#start-detector-job
     note: POST /_plugins/_anomaly_detection/detectors/{detector_id}/_start
+
   startReplication:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startReplication
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#start-replication
     note: PUT /_plugins/_replication/{follower-index}/_start
+
   startRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_start
+
   startSMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startSMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#start-policy
     note: ~
+
   startTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/{transform_id}/_start
+
   stopDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:stopDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#stop-detector-job
     note: POST /_plugins/_anomaly_detection/detectors/{detector_id}/_stop
+
   stopReplication:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:stopReplication
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#stop-replication
     note: POST /_plugins/_replication/{follower-index}/_stop
+
   stopRollup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:stopRollup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_stop
+
   stopSMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:stopSMPolicy
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#stop-policy
     note: ~
+
   stopTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:stopTransform
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: POST /_plugins/_transform/{transform_id}/_stop
+
   submitOSAsyncSearch:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:submitOSAsyncSearch
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#submit
     note: POST /_plugins/_asynchronous_search
+
   submitOSAsyncSearchWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:submitOSAsyncSearchWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#submit
     note: POST /_plugins/_asynchronous_search
+
   topAnomalies:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:topAnomalies
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#get-top-anomaly-results
     note: GET /_plugins/_anomaly_detection/detectors/{detector_id}/results/_topAnomalies?historical={bool}
+
   trainKnnModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:trainKnnModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train
+
   trainKnnModelWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:trainKnnModelWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train (with full options)
+
   undeployModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:undeployModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/undeploy-model/
     note: ~
+
   updateComment:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateComment
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-comment
     note: PUT /_plugins/_alerting/comments/{comment-id}
+
   updateDestination:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateDestination
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-destination
     note: PUT /_plugins/_alerting/destinations/{destination_id}
+
   updateDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector
     note: PUT /_plugins/_anomaly_detection/detectors/{detector_id}
+
   updateDetectorWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateDetectorWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#update-detector
     note: PUT /_plugins/_anomaly_detection/detectors/{detector_id}
+
   updateEmailAccount:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateEmailAccount
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-account
     note: PUT /_plugins/_alerting/destinations/email_accounts/{id}
+
   updateEmailAccountWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateEmailAccountWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-account
     note: PUT /_plugins/_alerting/destinations/email_accounts/{id} (with full options)
+
   updateEmailGroup:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateEmailGroup
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-group
     note: ~
+
   updateEmailGroupWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateEmailGroupWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-group
     note: ~
+
   updateModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateModel
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/update-model/
     note: PUT /_plugins/_ml/models/{model_id}
+
   updateMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateMonitor
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-monitor
     note: PUT /_plugins/_alerting/monitors/{monitor_id}
+
   updateMonitorWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateMonitorWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/alerting/api/#update-monitor
     note: PUT /_plugins/_alerting/monitors/{monitor_id}
+
   updateReplicationSettings:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateReplicationSettings
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#update-settings
     note: PUT /_plugins/_replication/{follower-index}/_update
-  updateSACustomRule:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:updateSACustomRule
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/rule-api/#update-custom-rule
-    note: PUT /_plugins/_security_analytics/rules/{id}?category={logtype}[&forced=true]
-  updateSADetector:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:updateSADetector
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/detector-api/#update-detector-api
-    note: PUT /_plugins/_security_analytics/detectors/{detector_id}
-  updateSAMappings:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:updateSAMappings
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/security-analytics/api-tools/mappings-api/#update-mappings
-    note: PUT /_plugins/_security_analytics/mappings
+
   updateTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateTransform
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
+
   updateTransformWith:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateTransformWith
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: PUT /_plugins/_transform/{transform_id}
+
   validateDetector:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:validateDetector
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/observing-your-data/ad/api/#validate-detector
     note: POST /_plugins/_anomaly_detection/detectors/_validate[/mode]
+
   warmupKnnIndex:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:warmupKnnIndex
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation
     note: GET /_plugins/_knn/warmup/{index}
+
   warmupKnnIndices:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:warmupKnnIndices
     tested: false
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#warmup-operation
     note: GET /_plugins/_knn/warmup/{index}
+
   warmupNeuralIndex:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:warmupNeuralIndex
     tested: true
     kind: endpoint
+    kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
     note: POST /_plugins/_neural/warmup/{index}
+
   warmupNeuralIndices:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:warmupNeuralIndices
     tested: false
+    kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/neural/#warm-up-sparse-indexes
     note: POST /_plugins/_neural/warmup/{index}

@@ -15,12 +15,14 @@ last_updated: "2026-06-28T00:00:00Z"
 # machine-derived fields against this file.
 
 endpoints:
+
   closePointInTime:
     status: implemented
     location: Database.Bloodhound.ElasticSearch7.Client:closePointInTime
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: DELETE /_pit
 
   createDataStream:
@@ -28,7 +30,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:createDataStream
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream
     note: PUT /_data_stream/{name}
 
   dataStreamExists:
@@ -36,7 +39,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:dataStreamExists
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams-api.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html
     note: HEAD /_data_stream/{name}
 
   defaultSyncedFlushOptions:
@@ -44,6 +48,7 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:defaultSyncedFlushOptions
     kind: helper
     tested: true
+    kind: helper
     doc_url: ~
     note: Default SyncedFlushOptions record.
 
@@ -52,6 +57,7 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:defaultTermsEnumOptions
     kind: helper
     tested: true
+    kind: helper
     doc_url: ~
     note: Default TermsEnumOptions record.
 
@@ -60,6 +66,7 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:defaultTermsEnumRequest
     kind: helper
     tested: true
+    kind: helper
     doc_url: ~
     note: Default TermsEnumRequest record.
 
@@ -68,7 +75,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:deleteDataStream
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream
     note: DELETE /_data_stream/{name}
 
   deleteEQLSearch:
@@ -76,7 +84,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:deleteEQLSearch
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-rest.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete
     note: DELETE /_eql/search/{id}
 
   eqlSearch:
@@ -84,7 +93,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:eqlSearch
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-rest.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: GET/POST /_eql/search
 
   eqlSearchWith:
@@ -92,7 +102,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:eqlSearchWith
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-rest.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
     note: GET/POST /_eql/search with full options record.
 
   freezeIndex:
@@ -100,7 +111,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:freezeIndex
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/frozen.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html
     note: 'Deprecated in 7.14: POST /{index}/_freeze'
 
   getDataStreamStats:
@@ -108,7 +120,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getDataStreamStats
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats
     note: GET /_data_stream/_stats
 
   getDataStreams:
@@ -116,7 +129,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getDataStreams
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams-api.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams
     note: GET /_data_stream
 
   getEQLSearch:
@@ -124,7 +138,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getEQLSearch
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-rest.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get
     note: GET /_eql/search/{id} (results).
 
   getEQLStatus:
@@ -132,7 +147,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getEQLStatus
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-rest.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status
     note: GET /_eql/search/status/{id}.
 
   getTermsEnum:
@@ -140,7 +156,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getTermsEnum
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum
 
   getTermsEnumWith:
@@ -148,7 +165,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:getTermsEnumWith
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/search-terms-enum.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
     note: GET /{index}/_termsenum with full options record.
 
   migrateToDataStream:
@@ -156,7 +174,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:migrateToDataStream
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream
     note: POST /_data_stream/_migrate/{index}
 
   modifyDataStream:
@@ -164,7 +183,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:modifyDataStream
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream
     note: POST /_data_stream/_modify
 
   openPointInTime:
@@ -172,7 +192,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:openPointInTime
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: 'POST /{index}/_pit (single-index convenience wrapper).'
 
   openPointInTimeWith:
@@ -180,7 +201,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:openPointInTimeWith
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit
     note: POST /{indices}/_pit (multi-index list variant).
 
   openPointInTimeWithBody:
@@ -188,7 +210,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:openPointInTimeWithBody
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
     note: POST /{indices}/_pit with full body.
 
   pitSearch:
@@ -196,17 +219,27 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:pitSearch
     kind: helper
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/point-in-time-api.html
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
     note: |
       Convenience driver: opens a PIT, scrolls it with `search_after`, and
       closes it. Not a distinct REST endpoint -- composes open/search/close.
+
+  pitSearchWith:
+    status: implemented
+    location: Database.Bloodhound.ElasticSearch7.Client:pitSearchWith
+    tested: true
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/
+    note: TODO
 
   promoteDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch7.Client:promoteDataStream
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/data-streams.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream
     note: POST /_data_stream/_promote/{name}
 
   syncedFlushIndex:
@@ -214,7 +247,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:syncedFlushIndex
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html
     note: 'Deprecated in 8.0: POST /{index}/_flush/synced'
 
   syncedFlushIndexWith:
@@ -222,7 +256,8 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:syncedFlushIndexWith
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-synced-flush-api.html
     note: POST /{index}/_flush/synced with options.
 
   syncedFlushOptionsParams:
@@ -230,6 +265,7 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:syncedFlushOptionsParams
     kind: helper
     tested: true
+    kind: helper
     doc_url: ~
     note: Renders SyncedFlushOptions as query parameters.
 
@@ -238,6 +274,7 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:termsEnumOptionsParams
     kind: helper
     tested: true
+    kind: helper
     doc_url: ~
     note: Renders TermsEnumOptions as query parameters.
 
@@ -246,5 +283,6 @@ endpoints:
     location: Database.Bloodhound.ElasticSearch7.Client:unfreezeIndex
     kind: endpoint
     tested: true
-    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/frozen.html
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/7.17/index-modules-block.html
     note: 'Deprecated in 7.14: POST /{index}/_unfreeze'
