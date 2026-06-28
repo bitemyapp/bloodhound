@@ -14,1289 +14,1504 @@ endpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:cancelMigrateReindex
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-cancel-migrate-reindex
+    note: POST /_migration/reindex/{index}/_cancel
   closeMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:closeMlAnomalyJob
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-close-job
+    note: POST /_ml/anomaly_detectors/{job_id}/_close
   closePointInTime:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:closePointInTime
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
+    note: DELETE /_pit
   createDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:createDataStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#create-data-stream
+    note: PUT /_data_stream/{name}
   createIndexFrom:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:createIndexFrom
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
+    note: POST /_create_from/{source}/{dest}
   createIndexFromWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:createIndexFromWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-create-from
+    note: POST /_create_from/{source}/{dest} (with full options)
   dataStreamExists:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:dataStreamExists
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html
+    note: HEAD /_data_stream/{name}
   defaultCreateIndexFromBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultCreateIndexFromBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultGetStreamsStatusOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultGetStreamsStatusOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJob
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlAnomalyJobOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJobOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlAnomalyJobUpdate:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlAnomalyJobUpdate
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlCalendar:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlCalendar
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDataFrameAnalyticsOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDataFrameAnalyticsPutBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsPutBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDataFrameAnalyticsUpdateBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDataFrameAnalyticsUpdateBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeed
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDatafeedOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeedOptions
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlDatafeedUpdate:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlDatafeedUpdate
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlFilter:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlFilter
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlFlushOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlFlushOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlForecastOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlForecastOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlTrainedModelOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlTrainedModelPutBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelPutBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultMlTrainedModelUpdateBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultMlTrainedModelUpdateBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultSimulateIngestOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultSimulateIngestOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultStreamsActionOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultStreamsActionOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultTermsEnumOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultTermsEnumOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   defaultTermsEnumRequest:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:defaultTermsEnumRequest
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   deleteAsyncESQL:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteAsyncESQL
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
+    note: DELETE /_query/async/{id}
   deleteDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#delete-data-stream
+    note: DELETE /_data_stream/{name}
   deleteDataStreamLifecycle:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStreamLifecycle
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#delete-data-stream-lifecycle
+    note: DELETE /_data_stream/{name}/_lifecycle
   deleteDataStreamOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteDataStreamOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-delete-data-stream-options
+    note: DELETE /_data_stream/{name}/_options
   deleteEQLSearch:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteEQLSearch
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-delete
+    note: DELETE /_eql/search/{id}
   deleteESQLView:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteESQLView
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-delete-view
+    note: DELETE /_query/views/{name}
   deleteGeoIpDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteGeoIpDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-geoip-database
+    note: DELETE /_ingest/geoip/database/{id}
   deleteInferenceEndpoint:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteInferenceEndpoint
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
+    note: DELETE /_inference/{task_type}/{inference_id}
   deleteInferenceEndpointWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteInferenceEndpointWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-inference-api.html
+    note: DELETE /_inference/{task_type}/{inference_id} (with full options)
   deleteIpLocationDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteIpLocationDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-delete-ip-location-database
+    note: DELETE /_ingest/ip_location/database/{id}
   deleteMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlAnomalyJob
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-job
+    note: DELETE /_ml/anomaly_detectors/{job_id}
   deleteMlAnomalyJobWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlAnomalyJobWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-job
+    note: DELETE /_ml/anomaly_detectors/{job_id} (with full options)
   deleteMlCalendar:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlCalendar
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-calendar
+    note: DELETE /_ml/calendars/{calendar_id}
   deleteMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics
+    note: DELETE /_ml/data_frame/analytics/{id}
   deleteMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDataFrameAnalyticsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-data-frame-analytics
+    note: DELETE /_ml/data_frame/analytics/{id} (with full options)
   deleteMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlDatafeed
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-datafeed
+    note: DELETE /_ml/datafeeds/{feed_id}
   deleteMlFilter:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlFilter
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-filter
+    note: DELETE /_ml/filters/{filter_id}
   deleteMlModelSnapshot:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlModelSnapshot
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-snapshot
+    note: DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
   deleteMlModelSnapshotWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlModelSnapshotWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-snapshot
+    note: DELETE /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id} (with full options)
   deleteMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model
+    note: DELETE /_ml/trained_models/{model_id}
   deleteMlTrainedModelWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteMlTrainedModelWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-delete-trained-model
+    note: DELETE /_ml/trained_models/{model_id} (with full options)
   deleteQueryRuleset:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteQueryRuleset
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/delete-query-ruleset.html
+    note: DELETE /_query_rules/{ruleset_id}
   deleteSearchApplication:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deleteSearchApplication
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
+    note: DELETE /_application/search_applications/{name}
   deployMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deployMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model
+    note: POST /_ml/trained_models/{model_id}/deployment/_deploy
   deployMlTrainedModelWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:deployMlTrainedModelWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-deploy-trained-model
+    note: POST /_ml/trained_models/{model_id}/deployment/_deploy (with full options)
   disableStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:disableStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable
+    note: POST /_streams/{name}/_disable
   disableStreamWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:disableStreamWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-disable
+    note: POST /_streams/{name}/_disable (with full options)
   downsampleIndex:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:downsampleIndex
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample
+    note: POST /{index}/_downsample/{target_index}
   downsampleIndexWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:downsampleIndexWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample
+    note: POST /{index}/_downsample/{target_index} (with full options)
   enableStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:enableStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable
+    note: POST /_streams/{name}/_enable
   enableStreamWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:enableStreamWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-logs-enable
+    note: POST /_streams/{name}/_enable (with full options)
   eqlSearch:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:eqlSearch
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
+    note: POST /{index}/_eql/search
   eqlSearchWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:eqlSearchWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/eql-search-api.html
+    note: POST /{index}/_eql/search (with full options)
   esql:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esql
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
+    note: POST /_query
   esqlAsync:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esqlAsync
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
+    note: POST /_query/async
   esqlAsyncWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esqlAsyncWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
+    note: POST /_query/async
   esqlWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:esqlWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html
+    note: POST /_query
   explainDataStreamLifecycle:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:explainDataStreamLifecycle
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
+    note: GET /{index}/_lifecycle/explain
   explainDataStreamLifecycleWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:explainDataStreamLifecycleWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-explain-data-lifecycle
+    note: GET /{index}/_lifecycle/explain (with full options)
   flushMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:flushMlAnomalyJob
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-flush-job
+    note: POST /_ml/anomaly_detectors/{job_id}/_flush
   forecastMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:forecastMlAnomalyJob
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-forecast
+    note: POST /_ml/anomaly_detectors/{job_id}/_forecast
   getAsyncESQL:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getAsyncESQL
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
+    note: GET /_query/async/{id}
   getAsyncESQLWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getAsyncESQLWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html
+    note: GET /_query/async/{id}
   getDataStreamLifecycle:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamLifecycle
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#get-data-stream-lifecycle
+    note: GET /_data_stream/{name}/_lifecycle
   getDataStreamLifecycleStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamLifecycleStats
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-lifecycle-stats
+    note: GET /_lifecycle/stats
   getDataStreamMappings:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamMappings
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings
+    note: GET /_data_stream/{name}/_mappings
   getDataStreamMappingsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamMappingsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-mappings
+    note: GET /_data_stream/{name}/_mappings (with full options)
   getDataStreamOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-options
+    note: GET /_data_stream/{name}/_options
   getDataStreamSettings:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamSettings
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings
+    note: GET /_data_stream/{name}/_settings
   getDataStreamSettingsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamSettingsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-get-data-stream-settings
+    note: GET /_data_stream/{name}/_settings (with full options)
   getDataStreamStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreamStats
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-stream-stats
+    note: GET /_data_stream/_stats
   getDataStreams:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getDataStreams
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#get-data-streams
+    note: GET /_data_stream (or /_data_stream/{a,b,c} with name list)
   getEQLSearch:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getEQLSearch
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get
+    note: GET /_eql/search/{id}
   getEQLStatus:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getEQLStatus
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-get-status
+    note: GET /_eql/search/status/{id}
   getESQLQueries:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLQueries
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-list-queries
+    note: GET /_query/queries
   getESQLQuery:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLQuery
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-query
+    note: GET /_query/queries/{id}
   getESQLView:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getESQLView
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-get-view
+    note: GET /_query/views/{name}
   getFeatures:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getFeatures
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features
+    note: GET /_features
   getFeaturesWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getFeaturesWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-get-features
+    note: GET /_features (with full options)
   getGeoIpDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database
+    note: GET /_ingest/geoip/database/{id}
   getGeoIpDatabases:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpDatabases
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-geoip-database
+    note: GET /_ingest/geoip/database
   getGeoIpStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getGeoIpStats
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-geo-ip-stats
+    note: GET /_ingest/geoip/stats
   getHealthReport:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getHealthReport
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report
+    note: GET /_health_report[/{feature}]
   getHealthReportWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getHealthReportWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-health-report
+    note: GET /_health_report[/{feature}] (with full options)
   getInferenceEndpoints:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getInferenceEndpoints
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-inference-api.html
+    note: GET /_inference (and per-task_type/per-id variants)
   getIpLocationDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getIpLocationDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database
+    note: GET /_ingest/ip_location/database/{id}
   getIpLocationDatabases:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getIpLocationDatabases
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-get-ip-location-database
+    note: GET /_ingest/ip_location/database
   getMigrateReindexStatus:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMigrateReindexStatus
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-get-migrate-reindex-status
+    note: GET /_migration/reindex/{index}/_status
   getMlAnomalyJobResults:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobResults
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-results
+    note: GET /_ml/anomaly_detectors/{job_id}/_results/{buckets,records,categories,influencers,overall_buckets}
   getMlAnomalyJobResultsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobResultsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-results
+    note: GET /_ml/anomaly_detectors/{job_id}/_results/{buckets,records,categories,influencers,overall_buckets} (with full options)
   getMlAnomalyJobStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobStats
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job-stats
+    note: GET /_ml/anomaly_detectors[/{job_id}]/_stats
   getMlAnomalyJobStatsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobStatsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job-stats
+    note: GET /_ml/anomaly_detectors[/{job_id}]/_stats (with full options)
   getMlAnomalyJobs:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobs
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job
+    note: GET /_ml/anomaly_detectors[/{job_id}]
   getMlAnomalyJobsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlAnomalyJobsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-job
+    note: GET /_ml/anomaly_detectors[/{job_id}] (with full options)
   getMlCalendars:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlCalendars
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendars
+    note: GET /_ml/calendars[/{calendar_id}]
   getMlCalendarsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlCalendarsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendars
+    note: GET /_ml/calendars[/{calendar_id}] (with full options)
   getMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics
+    note: GET /_ml/data_frame/analytics[/{id}]
   getMlDataFrameAnalyticsStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsStats
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats
+    note: GET /_ml/data_frame/analytics/{id}/_stats
   getMlDataFrameAnalyticsStatsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsStatsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics-stats
+    note: GET /_ml/data_frame/analytics/{id}/_stats (with full options)
   getMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDataFrameAnalyticsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-data-frame-analytics
+    note: GET /_ml/data_frame/analytics[/{id}] (with full options)
   getMlDatafeeds:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDatafeeds
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-datafeed
+    note: GET /_ml/datafeeds[/{feed_id}]
   getMlDatafeedsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlDatafeedsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-datafeed
+    note: GET /_ml/datafeeds[/{feed_id}] (with full options)
   getMlFilters:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlFilters
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-filter
+    note: GET /_ml/filters[/{filter_id}]
   getMlFiltersWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlFiltersWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-filter
+    note: GET /_ml/filters[/{filter_id}] (with full options)
   getMlModelSnapshot:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshot
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshot
+    note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
   getMlModelSnapshotWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshotWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshot
+    note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id} (with full options)
   getMlModelSnapshots:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshots
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshots
+    note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots
   getMlModelSnapshotsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlModelSnapshotsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-snapshots
+    note: GET /_ml/anomaly_detectors/{job_id}/_model_snapshots (with full options)
   getMlScheduledEvents:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlScheduledEvents
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-calendar-events
+    note: GET /_ml/calendars/{calendar_id}/events
   getMlTrainedModelDefinition:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelDefinition
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition
+    note: GET /_ml/trained_models/{model_id}/definition
   getMlTrainedModelDefinitionWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelDefinitionWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-model-definition
+    note: GET /_ml/trained_models/{model_id}/definition (with full options)
   getMlTrainedModelStats:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelStats
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats
+    note: GET /_ml/trained_models/{model_id}/_stats
   getMlTrainedModelStatsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelStatsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models-stats
+    note: GET /_ml/trained_models/{model_id}/_stats (with full options)
   getMlTrainedModels:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModels
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models
+    note: GET /_ml/trained_models[/{model_id}]
   getMlTrainedModelsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getMlTrainedModelsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-get-trained-models
+    note: GET /_ml/trained_models[/{model_id}] (with full options)
   getQueryRuleset:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getQueryRuleset
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/get-query-ruleset.html
+    note: GET /_query_rules/{ruleset_id}
   getSearchApplication:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getSearchApplication
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
+    note: GET /_application/search_applications/{name}
   getStreamsStatus:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatus
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
+    note: GET /_streams/status
   getStreamsStatusOptionsParams:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatusOptionsParams
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   getStreamsStatusWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getStreamsStatusWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
+    note: GET /_streams/status (with full options)
   getTermsEnum:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getTermsEnum
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
+    note: GET /{index}/_termsenum
   getTermsEnumWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:getTermsEnumWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-terms-enum.html
+    note: GET /{index}/_termsenum (with full options)
   inferMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:inferMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-infer-trained-model
+    note: POST /_ml/trained_models/{model_id}/_infer
   knnSearch:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:knnSearch
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/knn-search.html
+    note: POST /{index}/_knn_search (legacy path-based form)
   listSearchApplications:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:listSearchApplications
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
+    note: GET /_application/search_applications
   listSearchApplicationsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:listSearchApplicationsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-list
+    note: GET /_application/search_applications (with full options)
   migrateReindex:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:migrateReindex
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-migrate-reindex
+    note: POST /_migration/reindex
   migrateToDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:migrateToDataStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#migrate-to-data-stream
+    note: POST /_data_stream/_migrate/{index}
   mkMigrateReindexRequest:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:mkMigrateReindexRequest
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   modifyDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:modifyDataStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#modify-data-stream
+    note: POST /_data_stream/_modify
   openMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openMlAnomalyJob
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-open-job
+    note: POST /_ml/anomaly_detectors/{job_id}/_open
   openPointInTime:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTime
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
+    note: POST /{index}/_pit (single-index convenience wrapper)
   openPointInTimeWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTimeWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
+    note: POST /{indices}/_pit (multi-index list variant)
   openPointInTimeWithBody:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:openPointInTimeWithBody
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
+    note: POST /{indices}/_pit with body
   pitSearch:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:pitSearch
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html
+    note: "Convenience driver: opens a PIT, scrolls with search_after, closes. Not a distinct REST endpoint."
   previewMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:previewMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/_preview
   previewMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:previewMlDatafeed
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-preview-datafeed
+    note: GET /_ml/datafeeds/{feed_id}/_preview
   promoteDataStream:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:promoteDataStream
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-apis.html#promote-data-stream
+    note: POST /_data_stream/_promote/{name}
   putDataStreamLifecycle:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamLifecycle
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-stream-lifecycle
+    note: PUT /_data_stream/{name}/_lifecycle
   putDataStreamMappings:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamMappings
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings
+    note: PUT /_data_stream/{name}/_mappings
   putDataStreamMappingsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamMappingsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-mappings
+    note: PUT /_data_stream/{name}/_mappings (with full options)
   putDataStreamSettings:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamSettings
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings
+    note: PUT /_data_stream/{name}/_settings
   putDataStreamSettingsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamSettingsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-settings
+    note: PUT /_data_stream/{name}/_settings (with full options)
   putDataStreamsLifecycle:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putDataStreamsLifecycle
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/data-stream-lifecycle.html#put-data-streams-lifecycle
+    note: PUT /_data_stream/_lifecycle
   putESQLView:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putESQLView
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-esql-put-view
+    note: PUT /_query/views/{name}
   putGeoIpDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putGeoIpDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-geoip-database
+    note: PUT /_ingest/geoip/database/{id}
   putInferenceEndpoint:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putInferenceEndpoint
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
+    note: PUT /_inference/{task_type}/{inference_id}
   putInferenceEndpointWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putInferenceEndpointWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
+    note: PUT /_inference/{task_type}/{inference_id} (with full options)
   putIpLocationDatabase:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putIpLocationDatabase
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-ip-location-database
+    note: PUT /_ingest/ip_location/database/{id}
   putMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlAnomalyJob
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-job
+    note: PUT /_ml/anomaly_detectors/{job_id}
   putMlCalendar:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlCalendar
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-calendar
+    note: PUT /_ml/calendars/{calendar_id}
   putMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics
+    note: PUT /_ml/data_frame/analytics/{id}
   putMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDataFrameAnalyticsWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-data-frame-analytics
+    note: PUT /_ml/data_frame/analytics/{id} (with full options)
   putMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlDatafeed
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-datafeed
+    note: PUT /_ml/datafeeds/{feed_id}
   putMlFilter:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlFilter
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-filter
+    note: PUT /_ml/filters/{filter_id}
   putMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model
+    note: PUT /_ml/trained_models/{model_id}
   putMlTrainedModelWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putMlTrainedModelWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-put-trained-model
+    note: PUT /_ml/trained_models/{model_id} (with full options)
   putQueryRuleset:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putQueryRuleset
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/put-query-ruleset.html
+    note: PUT /_query_rules/{ruleset_id}
   putSearchApplication:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putSearchApplication
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
+    note: PUT /_application/search_applications/{name}
   putSearchApplicationWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:putSearchApplicationWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search-application-put
+    note: PUT /_application/search_applications/{name} (with full options)
   renderSearchApplicationQuery:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:renderSearchApplicationQuery
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-search-application-render-query
+    note: GET /_application/search_applications/{name}/_render_query
   resetFeatures:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resetFeatures
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features
+    note: POST /_features/_reset
   resetFeaturesWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resetFeaturesWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-features-reset-features
+    note: POST /_features/_reset (with full options)
   resolveCluster:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resolveCluster
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster
+    note: GET /_resolve/cluster[/{name}]
   resolveClusterWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:resolveClusterWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-resolve-cluster
+    note: GET /_resolve/cluster[/{name}] (with full options)
   revertMlModelSnapshot:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:revertMlModelSnapshot
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-revert-snapshot
+    note: POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert
   revertMlModelSnapshotWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:revertMlModelSnapshotWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-revert-snapshot
+    note: POST /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}/_revert (with full options)
   runInference:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:runInference
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
+    note: POST /_inference/{task_type}/{inference_id}
   runInferenceWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:runInferenceWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/inference-apis.html
+    note: POST /_inference/{task_type}/{inference_id} (with full options)
   searchApplication:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:searchApplication
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
+    note: POST /_application/search_applications/{name}/_search
   searchApplicationWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:searchApplicationWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/search-application-apis.html
+    note: POST /_application/search_applications/{name}/_search (with full options)
   setMlScheduledEvents:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:setMlScheduledEvents
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-post-calendar-event
+    note: POST /_ml/calendars/{calendar_id}/events
   simulateIngest:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngest
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest
+    note: POST /_ingest/_simulate
   simulateIngestIndex:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestIndex
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-simulate
+    note: POST /_ingest/{index}/_simulate
   simulateIngestIndexWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestIndexWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-simulate
+    note: POST /_ingest/{index}/_simulate (with full options)
   simulateIngestWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:simulateIngestWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest
+    note: POST /_ingest/_simulate (with full options)
   startMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_start
   startMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDataFrameAnalyticsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_start (with full options)
   startMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlDatafeed
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-datafeed
+    note: POST /_ml/datafeeds/{feed_id}/_start
   startMlTrainedModelDeployment:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlTrainedModelDeployment
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment
+    note: POST /_ml/trained_models/{model_id}/deployment/_start
   startMlTrainedModelDeploymentWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:startMlTrainedModelDeploymentWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-start-trained-model-deployment
+    note: POST /_ml/trained_models/{model_id}/deployment/_start (with full options)
   stopAsyncESQL:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopAsyncESQL
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/reference/elasticsearch/rest-apis/esql-async-api
+    note: POST /_query/async/{id}/stop
   stopMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_stop
   stopMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDataFrameAnalyticsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_stop (with full options)
   stopMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlDatafeed
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-datafeed
+    note: POST /_ml/datafeeds/{feed_id}/_stop
   stopMlTrainedModelDeployment:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlTrainedModelDeployment
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment
+    note: POST /_ml/trained_models/{model_id}/deployment/_stop
   stopMlTrainedModelDeploymentWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:stopMlTrainedModelDeploymentWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-stop-trained-model-deployment
+    note: POST /_ml/trained_models/{model_id}/deployment/_stop (with full options)
   streamChatCompletionInference:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamChatCompletionInference
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
+    note: POST /_inference/stream/chat_completion
   streamChatCompletionInferenceWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamChatCompletionInferenceWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-chat-completion-unified
+    note: POST /_inference/stream/chat_completion (with full options)
   streamCompletionInference:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamCompletionInference
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
+    note: POST /_inference/stream/completion
   streamCompletionInferenceWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamCompletionInferenceWith
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-stream-completion
+    note: POST /_inference/stream/completion (with full options)
   streamStatusFor:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:streamStatusFor
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status
+    note: Helper that projects a single stream status out of getStreamsStatusWith response.
   termsEnumOptionsParams:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:termsEnumOptionsParams
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: helper
+    doc_url: ~
+    note: ~
   testQueryRuleset:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:testQueryRuleset
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/test-query-ruleset.html
+    note: GET /_query_rules/_test
   undeployMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:undeployMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model
+    note: POST /_ml/trained_models/{model_id}/deployment/_undeploy
   undeployMlTrainedModelWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:undeployMlTrainedModelWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-undeploy-trained-model
+    note: POST /_ml/trained_models/{model_id}/deployment/_undeploy (with full options)
   updateDataStreamOptions:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateDataStreamOptions
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-put-data-stream-options
+    note: PUT /_data_stream/{name}/_options
   updateInferenceEndpoint:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateInferenceEndpoint
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-inference-update
+    note: PATCH /_inference/{task_type}/{inference_id}
   updateMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlAnomalyJob
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-job
+    note: POST /_ml/anomaly_detectors/{job_id}/_update
   updateMlDataFrameAnalytics:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDataFrameAnalytics
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_update
   updateMlDataFrameAnalyticsWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDataFrameAnalyticsWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-data-frame-analytics
+    note: POST /_ml/data_frame/analytics/{id}/_update (with full options)
   updateMlDatafeed:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlDatafeed
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-datafeed
+    note: POST /_ml/datafeeds/{feed_id}/_update
   updateMlModelSnapshot:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlModelSnapshot
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-snapshot
+    note: PUT /_ml/anomaly_detectors/{job_id}/_model_snapshots/{snapshot_id}
   updateMlTrainedModel:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlTrainedModel
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model
+    note: POST /_ml/trained_models/{model_id}/_update
   updateMlTrainedModelWith:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:updateMlTrainedModelWith
     tested: false
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-update-trained-model
+    note: POST /_ml/trained_models/{model_id}/_update (with full options)
   validateMlAnomalyJob:
     status: implemented
     location: Database.Bloodhound.ElasticSearch9.Client:validateMlAnomalyJob
     tested: true
-    doc_url: TODO
-    note: TODO
+    kind: endpoint
+    doc_url: https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ml-validate-job
+    note: POST /_ml/anomaly_detectors/_validate
