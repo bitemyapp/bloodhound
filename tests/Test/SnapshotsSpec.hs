@@ -161,6 +161,55 @@ spec = do
             Nothing -> return ()
         other -> expectationFailure ("expected singleton SnapshotInfo list, got " <> show other)
 
+  describe "CreateSnapshotResponse JSON parsing" $ do
+    -- wait_for_completion=false (the default): the server returns
+    -- {"acknowledged": <bool>}.
+    it "decodes the acknowledged shape (wait_for_completion=false)" $ do
+      let body = "{\"acknowledged\":true}"
+      case parseEither parseJSON =<< eitherDecode body :: Either String CreateSnapshotResponse of
+        Right (CreateSnapshotAcknowledged (Acknowledged ack)) -> ack `shouldBe` True
+        other ->
+          expectationFailure ("expected CreateSnapshotAcknowledged, got " <> show other)
+
+    -- wait_for_completion=true: the server returns a full snapshot
+    -- object {"snapshot": {…}} with the SnapshotInfo shape.
+    it "decodes the completed snapshot shape (wait_for_completion=true)" $ do
+      let body =
+            "{\"snapshot\":{\"snapshot\":\"snap-1\",\"uuid\":\"abc-123\",\
+            \\"state\":\"SUCCESS\",\
+            \\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\
+            \\"failures\":[],\"duration_in_millis\":50,\
+            \\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674411,\
+            \\"indices\":[]}}"
+      case parseEither parseJSON =<< eitherDecode body :: Either String CreateSnapshotResponse of
+        Right (CreateSnapshotCompleted (SnapshotResponse info)) -> do
+          snapInfoName info `shouldBe` SnapshotName "snap-1"
+          snapInfoUuid info `shouldBe` Just "abc-123"
+          snapInfoState info `shouldBe` SnapshotSuccess
+        other ->
+          expectationFailure ("expected CreateSnapshotCompleted, got " <> show other)
+
+    -- When both keys are present (ES never legitimately returns both),
+    -- the @"snapshot"@ key takes priority, matching the documented
+    -- wait_for_completion=true shape.
+    it "prefers the snapshot key when both snapshot and acknowledged are present" $ do
+      let body =
+            "{\"acknowledged\":true,\"snapshot\":{\"snapshot\":\"snap-1\",\"state\":\"SUCCESS\",\
+            \\"shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\
+            \\"failures\":[],\"duration_in_millis\":50,\
+            \\"end_time_in_millis\":1750452674461,\"start_time_in_millis\":1750452674411,\
+            \\"indices\":[]}}"
+      case parseEither parseJSON =<< eitherDecode body :: Either String CreateSnapshotResponse of
+        Right completed@(CreateSnapshotCompleted _) -> completed `seq` return ()
+        other ->
+          expectationFailure ("expected CreateSnapshotCompleted, got " <> show other)
+
+    it "rejects an object with neither acknowledged nor snapshot" $ do
+      let body = "{\"foo\":1}"
+      case parseEither parseJSON =<< eitherDecode body :: Either String CreateSnapshotResponse of
+        Right other -> expectationFailure ("expected parse failure, got " <> show other)
+        Left _ -> return ()
+
   describe "SnapshotSelectionOptions params" $ do
     it "defaultSnapshotSelectionOptions renders no query string" $
       snapshotSelectionOptionsParams defaultSnapshotSelectionOptions `shouldBe` []
@@ -668,7 +717,16 @@ withSnapshot srn sn = bracket_ alloc free
   where
     alloc = do
       resp <- performBHRequest $ createSnapshot srn sn createSettings
-      liftIO $ resp `shouldBe` Acknowledged True
+      liftIO $
+        case resp of
+          -- snapWaitForCompletion=True, so the server returns a full
+          -- snapshot object, not the {"acknowledged": true} envelope.
+          CreateSnapshotCompleted (SnapshotResponse info)
+            | snapInfoState info == SnapshotSuccess -> pure ()
+          _ ->
+            expectationFailure $
+              "expected CreateSnapshotCompleted with a successful snapshot, got: "
+                <> show resp
     -- We'll make this synchronous for testing purposes
     createSettings =
       defaultSnapshotCreateSettings

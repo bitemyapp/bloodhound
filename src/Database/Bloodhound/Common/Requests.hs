@@ -817,12 +817,19 @@ deleteSnapshotRepoWith ::
 deleteSnapshotRepoWith (SnapshotRepoName n) opts =
   delete (["_snapshot", n] `withQueries` snapshotMasterTimeoutOptionsParams opts)
 
--- | Create and start a snapshot
+-- | Create and start a snapshot. The response type
+-- 'CreateSnapshotResponse' reflects the 'snapWaitForCompletion'
+-- setting: when @false@ (the default) the server returns
+-- @{"acknowledged": <bool>}@ (decoded to
+-- 'CreateSnapshotAcknowledged'); when @true@ it returns a full
+-- snapshot object @{"snapshot": {…}}@ (decoded to
+-- 'CreateSnapshotCompleted' wrapping a 'SnapshotResponse'). See the
+-- create-snapshot API docs for the two response shapes.
 createSnapshot ::
   SnapshotRepoName ->
   SnapshotName ->
   SnapshotCreateSettings ->
-  BHRequest StatusIndependant Acknowledged
+  BHRequest StatusIndependant CreateSnapshotResponse
 createSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotCreateSettings {..} =
   put endpoint body
   where

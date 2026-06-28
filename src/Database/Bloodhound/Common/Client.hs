@@ -1238,13 +1238,18 @@ deleteSnapshotRepoWith ::
   m Acknowledged
 deleteSnapshotRepoWith repoName opts = performBHRequest $ Requests.deleteSnapshotRepoWith repoName opts
 
--- | Create and start a snapshot
+-- | Create and start a snapshot. Returns 'CreateSnapshotResponse',
+-- a sum type whose two arms decode the two response shapes the
+-- server emits: 'CreateSnapshotAcknowledged' for the default
+-- @wait_for_completion=false@ path (@{"acknowledged": <bool>}@) and
+-- 'CreateSnapshotCompleted' for @wait_for_completion=true@
+-- (@{"snapshot": {…}}@). See 'Requests.createSnapshot' for details.
 createSnapshot ::
   (MonadBH m) =>
   SnapshotRepoName ->
   SnapshotName ->
   SnapshotCreateSettings ->
-  m Acknowledged
+  m CreateSnapshotResponse
 createSnapshot repoName snapName settings = performBHRequest $ Requests.createSnapshot repoName snapName settings
 
 -- | Clone a snapshot within the same repository, copying a (partial or

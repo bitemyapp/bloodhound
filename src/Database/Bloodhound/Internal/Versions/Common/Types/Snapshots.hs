@@ -7,7 +7,8 @@
 {-# LANGUAGE UndecidableInstances #-}
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
-  ( FsSnapshotRepo (..),
+  ( CreateSnapshotResponse (..),
+    FsSnapshotRepo (..),
     GenericSnapshotRepo (..),
     GenericSnapshotRepoSettings (..),
     RRGroupRefNum (..),
@@ -30,6 +31,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     SnapshotRepoSelection (..),
     SnapshotRepoType (..),
     SnapshotRepoUpdateSettings (..),
+    SnapshotResponse (..),
     SnapshotRestoreSettings (..),
     SnapshotSelection (..),
     SnapshotSelectionOptions (..),
@@ -163,6 +165,7 @@ import qualified Data.Aeson.KeyMap as X
 import qualified Data.HashMap.Strict as HM
 import qualified Data.Text as T
 import Data.Word (Word32)
+import Database.Bloodhound.Internal.Client.BHRequest (Acknowledged (..))
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices
@@ -720,6 +723,49 @@ snapshotInfoDataStreamsLens = lens snapInfoDataStreams (\x y -> x {snapInfoDataS
 
 snapshotInfoFeatureStatesLens :: Lens' SnapshotInfo (Maybe [SnapshotFeatureState])
 snapshotInfoFeatureStatesLens = lens snapInfoFeatureStates (\x y -> x {snapInfoFeatureStates = y})
+
+-- | Wrapper for the @{"snapshot": <SnapshotInfo>}@ payload returned
+-- by create-snapshot when @wait_for_completion=true@. The inner
+-- object has the same shape as 'SnapshotInfo', so this just unwraps
+-- the single @"snapshot"@ key.
+newtype SnapshotResponse = SnapshotResponse
+  { snapshotResponseSnapshot :: SnapshotInfo
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SnapshotResponse where
+  parseJSON = withObject "SnapshotResponse" $ \o ->
+    SnapshotResponse <$> o .: "snapshot"
+
+-- | Response of 'Database.Bloodhound.Common.Requests.createSnapshot'.
+-- The Elasticsearch create-snapshot API returns one of two response
+-- shapes depending on the 'snapWaitForCompletion' setting:
+--
+--   * @wait_for_completion=false@ (the default): @{"acknowledged": <bool>}@,
+--     decoded to 'CreateSnapshotAcknowledged'.
+--   * @wait_for_completion=true@: a full snapshot object
+--     @{"snapshot": {…}}@, decoded to 'CreateSnapshotCompleted'.
+--
+-- The 'FromJSON' instance branches on the JSON shape (presence of the
+-- @"acknowledged"@ vs @"snapshot"@ key), so it decodes correctly
+-- whichever value of 'snapWaitForCompletion' the caller selected and
+-- is robust even if the flag and the returned shape ever disagree.
+data CreateSnapshotResponse
+  = CreateSnapshotAcknowledged Acknowledged
+  | CreateSnapshotCompleted SnapshotResponse
+  deriving stock (Eq, Show)
+
+instance FromJSON CreateSnapshotResponse where
+  parseJSON = withObject "CreateSnapshotResponse" $ \o ->
+    case X.lookup "snapshot" o of
+      Just _ -> CreateSnapshotCompleted <$> parseJSON (Object o)
+      Nothing ->
+        case X.lookup "acknowledged" o of
+          Just _ -> CreateSnapshotAcknowledged <$> parseJSON (Object o)
+          Nothing ->
+            fail $
+              "CreateSnapshotResponse: expected an \"acknowledged\" or \"snapshot\" field, got keys: "
+                <> show (X.keys o)
 
 -- | One feature state captured by a snapshot — an entry of the
 -- @feature_states@ array on 'SnapshotInfo' (ES 7.12+). The
