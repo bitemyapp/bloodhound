@@ -1,5 +1,7 @@
 packages: *.cabal, examples/*.cabal
 
+tests: True
+
 package bloodhound
 package bloodhound-examples
 
