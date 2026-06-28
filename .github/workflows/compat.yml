@@ -42,12 +42,11 @@ jobs:
       - name: git checkout
         uses: actions/checkout@v5
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@v22
         with:
           extra-conf: |
             system-features = nixos-test benchmark big-parallel kvm
             experimental-features = nix-command flakes
-      - uses: DeterminateSystems/magic-nix-cache-action@main
       - name: Launch docker
         run: |
           ${{ matrix.dockerCommand }}
@@ -71,7 +70,7 @@ jobs:
           echo "code-hash=$code_hash" >> "$GITHUB_OUTPUT"
       - name: Setup cache
         id: cache-build
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cabal/store
           key: compat-build-${{ steps.code-hash.outputs.code-hash}}
