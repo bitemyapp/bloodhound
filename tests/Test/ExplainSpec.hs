@@ -11,8 +11,8 @@ module Test.ExplainSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.Common.Requests as Common
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 

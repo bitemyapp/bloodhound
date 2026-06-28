@@ -2,7 +2,7 @@
 
 module Database.Bloodhound.Internal.Utils.StringlyTyped where
 
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- This whole module is a sin bucket to deal with Elasticsearch badness.

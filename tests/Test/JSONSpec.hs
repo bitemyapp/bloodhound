@@ -4,11 +4,11 @@
 
 module Test.JSONSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as BL8
-import qualified Data.List as L
-import qualified Data.List.NonEmpty as NE
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as BL8
+import Data.List qualified as L
+import Data.List.NonEmpty qualified as NE
+import Data.Text qualified as T
 import Optics (view)
 import TestsUtils.ApproxEq
 import TestsUtils.Generators

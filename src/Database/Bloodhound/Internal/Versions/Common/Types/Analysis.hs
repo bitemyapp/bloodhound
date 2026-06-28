@@ -2,8 +2,8 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Analysis where
 
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
+import Data.Map.Strict qualified as M
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes

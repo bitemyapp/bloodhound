@@ -180,10 +180,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
 where
 
 import Control.Monad.Catch
-import qualified Data.Aeson.Key as X
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.HashMap.Strict as HM
-import qualified Data.Text as T
+import Data.Aeson.Key qualified as X
+import Data.Aeson.KeyMap qualified as X
+import Data.HashMap.Strict qualified as HM
+import Data.Text qualified as T
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Client.BHRequest (Acknowledged (..))
 import Database.Bloodhound.Internal.Utils.Imports

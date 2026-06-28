@@ -3,7 +3,7 @@
 module Test.MultiGetOptionsSpec (spec) where
 
 import Data.List (sort)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Common.Types
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 

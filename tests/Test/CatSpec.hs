@@ -5,10 +5,10 @@ module Test.CatSpec (spec) where
 
 import Control.Monad.Catch (bracket_)
 import Data.Aeson.Key (fromText)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.Common.Client as Client
+import Database.Bloodhound.Common.Client qualified as Client
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

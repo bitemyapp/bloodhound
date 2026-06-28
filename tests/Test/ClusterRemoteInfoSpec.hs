@@ -2,10 +2,10 @@
 
 module Test.ClusterRemoteInfoSpec where
 
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as AKM
-import qualified Data.HashMap.Strict as HM
-import qualified Database.Bloodhound.Common.Requests as Common
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as AKM
+import Data.HashMap.Strict qualified as HM
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Import
 
 spec :: Spec

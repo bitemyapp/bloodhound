@@ -3,11 +3,11 @@
 module Test.MlTrainedModelsSpec (spec) where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KeyMap
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Scientific (Scientific)
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as Types
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as Types
 import TestsUtils.Import
 
 hasKey :: Key -> LBS.ByteString -> Bool

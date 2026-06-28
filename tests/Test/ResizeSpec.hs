@@ -4,9 +4,9 @@
 module Test.ResizeSpec where
 
 import Control.Exception (finally)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.List as L
-import qualified Database.Bloodhound.Common.Client as Client
+import Data.Aeson.KeyMap qualified as KM
+import Data.List qualified as L
+import Database.Bloodhound.Common.Client qualified as Client
 import Database.Bloodhound.Common.Requests as Requests
 import TestsUtils.Common
 import TestsUtils.Import

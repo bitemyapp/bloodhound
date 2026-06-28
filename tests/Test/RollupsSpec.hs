@@ -4,22 +4,22 @@
 module Test.RollupsSpec (spec) where
 
 import Control.Monad.Catch (bracket_)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Fixed (Pico)
 import Data.List (sort)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Time.Calendar (toGregorian)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Data.Time.LocalTime (TimeOfDay (..), timeToTimeOfDay)
-import qualified Database.Bloodhound.OpenSearch1.Client as OS1Client
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1Types
-import qualified Database.Bloodhound.OpenSearch2.Client as OS2Client
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Database.Bloodhound.OpenSearch1.Client qualified as OS1Client
+import Database.Bloodhound.OpenSearch1.Requests qualified as OS1Requests
+import Database.Bloodhound.OpenSearch1.Types qualified as OS1Types
+import Database.Bloodhound.OpenSearch2.Client qualified as OS2Client
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2Types
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import TestsUtils.Common
   ( os1OnlyIT,
     os2OnlyIT,

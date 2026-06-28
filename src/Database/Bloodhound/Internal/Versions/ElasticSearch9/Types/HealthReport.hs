@@ -67,8 +67,8 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
   )
 where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Map.Strict as M
+import Data.Aeson.KeyMap qualified as X
+import Data.Map.Strict qualified as M
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Units

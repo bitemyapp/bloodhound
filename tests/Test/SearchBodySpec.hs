@@ -10,8 +10,8 @@ import Data.Aeson
     toJSON,
     (.=),
   )
-import qualified Data.Aeson.Key as K
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as K
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (Object)
 import Data.HashMap.Strict (singleton)
 import Data.List (sort)

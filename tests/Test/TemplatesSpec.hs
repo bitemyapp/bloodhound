@@ -4,10 +4,10 @@
 module Test.TemplatesSpec (spec) where
 
 import Control.Exception (SomeException)
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as AKM
-import qualified Data.List as L
-import qualified Data.Text as T
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as AKM
+import Data.List qualified as L
+import Data.Text qualified as T
 import TestsUtils.Common
 import TestsUtils.Import
 

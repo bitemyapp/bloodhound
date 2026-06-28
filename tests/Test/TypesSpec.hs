@@ -2,7 +2,7 @@
 
 module Test.TypesSpec (spec) where
 
-import qualified Data.Text as T
+import Data.Text qualified as T
 import TestsUtils.Common
 import TestsUtils.Generators ()
 import TestsUtils.Import

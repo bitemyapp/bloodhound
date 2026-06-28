@@ -5,20 +5,20 @@ module Test.CCRSpec (spec) where
 
 import Control.Concurrent (threadDelay)
 import Control.Monad.Catch (bracket_)
-import qualified Data.ByteString.Char8 as BS
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.List as L
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.ByteString.Char8 qualified as BS
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.List qualified as L
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1Types
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch1.Requests qualified as OS1Requests
+import Database.Bloodhound.OpenSearch1.Types qualified as OS1Types
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2Types
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import System.Environment (lookupEnv)
 import TestsUtils.Common
 import TestsUtils.Import
@@ -677,7 +677,7 @@ instance Arbitrary LeaderStatsResponse where
       <*> pure (Map.fromList (zip keys vals))
   shrink (LeaderStatsResponse a b c d e f g h m) =
     [ LeaderStatsResponse a b c d e f g h (Map.fromList smaller)
-      | smaller <- shrinkList (const []) (Map.toList m)
+    | smaller <- shrinkList (const []) (Map.toList m)
     ]
 
 instance Arbitrary FollowerStatsResponse where
@@ -703,7 +703,7 @@ instance Arbitrary FollowerStatsResponse where
       <*> pure (Map.fromList (zip keys vals))
   shrink (FollowerStatsResponse a b c d e f g h i j k l m n o m') =
     [ FollowerStatsResponse a b c d e f g h i j k l m n o (Map.fromList smaller)
-      | smaller <- shrinkList (const []) (Map.toList m')
+    | smaller <- shrinkList (const []) (Map.toList m')
     ]
 
 instance Arbitrary ReplicationStatusResponse where
@@ -728,8 +728,8 @@ instance Arbitrary AutoFollowStatsResponse where
       <*> pure rules
   shrink (AutoFollowStatsResponse a b c f r) =
     [ AutoFollowStatsResponse a b c f' r
-      | f' <- shrinkList (const []) f
+    | f' <- shrinkList (const []) f
     ]
       ++ [ AutoFollowStatsResponse a b c f r'
-           | r' <- shrinkList (const []) r
+         | r' <- shrinkList (const []) r
          ]

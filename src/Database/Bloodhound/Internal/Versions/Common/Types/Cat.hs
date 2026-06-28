@@ -1058,7 +1058,7 @@ import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Maybe (catMaybes)
 import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports (parseReadText, readMay, showText)
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards

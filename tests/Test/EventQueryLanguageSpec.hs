@@ -5,20 +5,20 @@ module Test.EventQueryLanguageSpec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.HashMap.Strict (singleton)
 import Data.List (sortOn)
-import qualified Data.Text as T
-import qualified Data.Text as Text
+import Data.Text qualified as T
+import Data.Text qualified as Text
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
-import qualified Database.Bloodhound.ElasticSearch7.Requests as RequestsES7
-import qualified Database.Bloodhound.ElasticSearch7.Types as ES7Types
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import Database.Bloodhound.ElasticSearch7.Client qualified as ClientES7
+import Database.Bloodhound.ElasticSearch7.Requests qualified as RequestsES7
+import Database.Bloodhound.ElasticSearch7.Types qualified as ES7Types
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as RequestsES8
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
 import TestsUtils.Common
 import TestsUtils.Import
 

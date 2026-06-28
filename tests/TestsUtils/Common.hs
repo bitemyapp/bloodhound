@@ -7,14 +7,14 @@ module TestsUtils.Common where
 import Control.Exception (SomeException, try)
 import Data.Char (toLower)
 import Data.List (stripPrefix)
-import qualified Data.List as L
-import qualified Data.Map as M
-import qualified Data.Text as T
-import qualified Data.Versions as Versions
+import Data.List qualified as L
+import Data.Map qualified as M
+import Data.Text qualified as T
+import Data.Versions qualified as Versions
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Lens.Micro (toListOf)
-import qualified Network.HTTP.Types.Method as NHTM
-import qualified Network.HTTP.Types.Status as NHTS
+import Network.HTTP.Types.Method qualified as NHTM
+import Network.HTTP.Types.Status qualified as NHTS
 import System.Environment (lookupEnv)
 import TestsUtils.Import
 

@@ -56,8 +56,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ClusterStats
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as K
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as K
+import Data.Aeson.KeyMap qualified as KM
 import Data.Word (Word64)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Cluster (ClusterHealthStatus)
@@ -482,9 +482,9 @@ instance FromJSON ClusterStatsNodeCount where
     total <- o .:? "total" .!= 0
     let byRole =
           [ (K.toText k, n)
-            | (k, v) <- KM.toList o,
-              k /= "total",
-              Just n <- [toInt v]
+          | (k, v) <- KM.toList o,
+            k /= "total",
+            Just n <- [toInt v]
           ]
     pure $ ClusterStatsNodeCount total byRole
     where

@@ -3,11 +3,11 @@
 
 module Test.AsyncSearchSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (sort)
-import qualified Data.Map.Strict as M
-import qualified Database.Bloodhound.Common.Requests as Common
+import Data.Map.Strict qualified as M
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

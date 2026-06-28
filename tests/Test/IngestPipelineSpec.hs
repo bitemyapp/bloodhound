@@ -4,18 +4,18 @@ module Test.IngestPipelineSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), decode, encode, object, (.=))
-import qualified Data.Aeson.Key as K
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as K
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (parseMaybe)
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Map.Strict as Map
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
-import qualified Data.Text as Text
+import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.Common.Client as CommonClient
-import qualified Database.Bloodhound.Common.Requests as Common
+import Database.Bloodhound.Common.Client qualified as CommonClient
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

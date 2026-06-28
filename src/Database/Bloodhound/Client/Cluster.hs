@@ -32,9 +32,9 @@ where
 
 import Control.Monad.Catch
 import Control.Monad.Except
-import qualified Data.ByteString.Lazy.Char8 as L
+import Data.ByteString.Lazy.Char8 qualified as L
 import Data.Kind
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Bulk as ReexportCompat
@@ -43,8 +43,8 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Indices as ReexportCom
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes as ReexportCompat
 import Database.Bloodhound.Internal.Versions.Common.Types.Snapshots as ReexportCompat
 import Database.Bloodhound.Internal.Versions.Common.Types.Units as ReexportCompat
-import qualified Network.HTTP.Client as HTTP
-import qualified Network.URI as URI
+import Network.HTTP.Client qualified as HTTP
+import Network.URI qualified as URI
 
 -- | Common environment for Elasticsearch calls. Connections will be
 --   pipelined according to the provided HTTP connection manager.

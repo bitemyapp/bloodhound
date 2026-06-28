@@ -70,7 +70,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.AsyncSearch
 where
 
 import Data.Aeson
-import qualified Data.Map.Strict as Map
+import Data.Map.Strict qualified as Map
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation

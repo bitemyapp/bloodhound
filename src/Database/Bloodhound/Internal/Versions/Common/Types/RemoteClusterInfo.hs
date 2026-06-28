@@ -21,9 +21,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.RemoteClusterInfo
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.HashMap.Strict as HM
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.HashMap.Strict qualified as HM
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The top-level payload of @GET /_cluster/remote/info@ — an object

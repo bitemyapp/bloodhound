@@ -25,12 +25,12 @@ where
 
 import Data.Char (isDigit)
 import Data.Int
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Word
 import Database.Bloodhound.Internal.Utils.Imports
 import Text.Printf (printf)
 import Text.Read (Read (..))
-import qualified Text.Read as TR
+import Text.Read qualified as TR
 
 -- | A measure of bytes used for various configurations. You may want
 -- to use smart constructors like 'gigabytes' for larger values.

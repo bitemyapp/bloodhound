@@ -13,11 +13,11 @@ module Test.HybridQuerySpec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy qualified as LBS
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromJust)
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound.Types
   ( FieldName (..),
     HybridQuery (..),

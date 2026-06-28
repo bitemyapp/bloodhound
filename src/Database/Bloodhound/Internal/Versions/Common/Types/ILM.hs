@@ -102,7 +102,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.ILM
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName, unIndexName)
@@ -227,7 +227,7 @@ instance ToJSON ILMPolicies where
   toJSON (ILMPolicies ps) =
     Object . KM.fromList $
       [ (fromText (unILMPolicyId (ilmPolicyInfoId p)), toJSON p)
-        | p <- ps
+      | p <- ps
       ]
 
 -- Lenses
@@ -382,7 +382,7 @@ instance ToJSON ILMExplanations where
           .= Object
             ( KM.fromList
                 [ (fromText (unIndexName (ilmExplanationIndex e)), toJSON e)
-                  | e <- es
+                | e <- es
                 ]
             )
       ]

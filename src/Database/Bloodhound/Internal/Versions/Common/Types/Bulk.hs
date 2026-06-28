@@ -53,9 +53,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Bulk
   )
 where
 
-import qualified Data.Aeson as A
-import qualified Data.Aeson.Key as A
-import qualified Data.Aeson.Types as A
+import Data.Aeson qualified as A
+import Data.Aeson.Key qualified as A
+import Data.Aeson.Types qualified as A
 import Data.Word (Word64)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices

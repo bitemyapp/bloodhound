@@ -2,8 +2,8 @@
 
 module Test.MLControllersSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Map.Strict as M
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude

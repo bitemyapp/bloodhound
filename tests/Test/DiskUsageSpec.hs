@@ -4,8 +4,8 @@
 
 module Test.DiskUsageSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy qualified as LBS
 import Data.List (sort)
 import Database.Bloodhound.Common.Types
 import Optics (set, view)

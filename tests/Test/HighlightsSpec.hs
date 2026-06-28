@@ -2,7 +2,7 @@
 
 module Test.HighlightsSpec where
 
-import qualified Data.Map as M
+import Data.Map qualified as M
 import TestsUtils.Common
 import TestsUtils.Import
 

@@ -3,9 +3,9 @@
 module Test.AggregationSpec (spec) where
 
 import Control.Error (fmapL, note)
-import qualified Data.Map as M
-import qualified Data.Text as T
-import qualified Database.Bloodhound
+import Data.Map qualified as M
+import Data.Text qualified as T
+import Database.Bloodhound qualified
 import Database.Bloodhound.Types (BucketsPath)
 import TestsUtils.Common
 import TestsUtils.Import

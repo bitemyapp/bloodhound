@@ -2,7 +2,7 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Highlight where
 
-import qualified Data.Map.Strict as M
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Query

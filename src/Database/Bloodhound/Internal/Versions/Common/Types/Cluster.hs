@@ -114,7 +114,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Cluster
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices (ActiveShardCount)

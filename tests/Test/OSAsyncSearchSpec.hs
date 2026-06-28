@@ -3,13 +3,13 @@
 
 module Test.OSAsyncSearchSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (sort)
-import qualified Data.Map.Strict as Map
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Data.Map.Strict qualified as Map
+import Database.Bloodhound.OpenSearch1.Requests qualified as OS1Requests
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import TestsUtils.Import
 import Prelude
 

@@ -8,7 +8,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Commons
   )
 where
 
-import qualified Data.Aeson.KeyMap as X
+import Data.Aeson.KeyMap qualified as X
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import GHC.Generics

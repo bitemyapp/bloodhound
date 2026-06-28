@@ -1,7 +1,7 @@
 module Test.SearchAfterSpec (spec) where
 
 import Control.Concurrent (threadDelay)
-import qualified Data.Aeson as Aeson
+import Data.Aeson qualified as Aeson
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

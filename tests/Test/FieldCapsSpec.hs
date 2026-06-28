@@ -6,8 +6,8 @@ module Test.FieldCapsSpec (spec) where
 
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson.Key (fromText)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as BL8
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as BL8
 import TestsUtils.Common
 import TestsUtils.Import
 

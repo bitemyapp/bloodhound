@@ -60,7 +60,7 @@ import Data.Aeson
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( IndexName,
   )

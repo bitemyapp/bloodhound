@@ -30,7 +30,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.String (IsString)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage (AsyncESQLId (..))

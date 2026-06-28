@@ -7,7 +7,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
   )
 where
 
-import qualified Data.Map.Strict as Map
+import Data.Map.Strict qualified as Map
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema

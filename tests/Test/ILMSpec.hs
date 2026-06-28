@@ -5,15 +5,15 @@ module Test.ILMSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (parseMaybe)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (sort)
-import qualified Data.Text as Text
+import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.Common.Client as CommonClient
-import qualified Database.Bloodhound.Common.Requests as Common
+import Database.Bloodhound.Common.Client qualified as CommonClient
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

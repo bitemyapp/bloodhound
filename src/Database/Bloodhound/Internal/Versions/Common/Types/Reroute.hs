@@ -29,8 +29,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Reroute
 where
 
 import Data.Aeson
-import qualified Data.List.NonEmpty as NE
-import qualified Data.Text as T
+import Data.List.NonEmpty qualified as NE
+import Data.Text qualified as T
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes

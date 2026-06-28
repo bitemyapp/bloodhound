@@ -5,23 +5,23 @@ module Test.ISMSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), decode, eitherDecode, encode, object, (.=))
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (parseEither, parseJSON)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Either (isLeft)
 import Data.List (sort)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as Text
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.Bloodhound.Client.Cluster (BH)
-import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1.Types
-import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2.Types
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3.Types
+import Database.Bloodhound.OpenSearch1.Client qualified as OS1.Client
+import Database.Bloodhound.OpenSearch1.Types qualified as OS1.Types
+import Database.Bloodhound.OpenSearch2.Client qualified as OS2.Client
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2.Types
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3.Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3.Types
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

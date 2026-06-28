@@ -3,8 +3,8 @@
 
 module Test.ScriptSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Map as M
+import Data.Aeson.KeyMap qualified as X
+import Data.Map qualified as M
 import TestsUtils.Common
 import TestsUtils.Import
 

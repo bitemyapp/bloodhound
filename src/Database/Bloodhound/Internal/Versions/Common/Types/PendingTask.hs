@@ -19,8 +19,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.PendingTask
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | A single entry of the @tasks@ array returned by

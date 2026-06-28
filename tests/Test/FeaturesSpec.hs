@@ -3,12 +3,12 @@
 module Test.FeaturesSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Text as T
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as ES9
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as ES9
 import System.Environment (lookupEnv)
 import TestsUtils.Common
 import TestsUtils.Import

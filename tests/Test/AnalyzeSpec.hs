@@ -5,7 +5,7 @@ module Test.AnalyzeSpec (spec) where
 
 import Data.Aeson.Key (fromText)
 import Data.Aeson.Types (parseMaybe)
-import qualified Data.ByteString.Lazy.Char8 as BL8
+import Data.ByteString.Lazy.Char8 qualified as BL8
 import TestsUtils.Common
 import TestsUtils.Import
 

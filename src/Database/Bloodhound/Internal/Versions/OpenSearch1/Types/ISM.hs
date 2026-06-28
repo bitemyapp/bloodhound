@@ -6,10 +6,10 @@
 
 module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM where
 
-import qualified Data.Aeson.Key as AKey
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.Aeson.Key qualified as AKey
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Client.Doc (DocVersion)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
@@ -1253,8 +1253,8 @@ instance FromJSON ISMExplanation where
     ismExplanationTotalManagedIndices <- v .:? "total_managed_indices"
     let entryPairs =
           [ (AKey.toText k, val)
-            | (k, val) <- KM.toList v,
-              k /= "total_managed_indices"
+          | (k, val) <- KM.toList v,
+            k /= "total_managed_indices"
           ]
     ismExplanationEntries <-
       Map.fromList
@@ -1268,10 +1268,10 @@ instance ToJSON ISMExplanation where
     Object $
       KM.fromList $
         [ (AKey.fromText k, toJSON e)
-          | (k, e) <- Map.toList ismExplanationEntries
+        | (k, e) <- Map.toList ismExplanationEntries
         ]
           <> [ (AKey.fromText "total_managed_indices", toJSON n)
-               | Just n <- [ismExplanationTotalManagedIndices]
+             | Just n <- [ismExplanationTotalManagedIndices]
              ]
 
 -- | A single policy entry as returned by @GET /_plugins/_ism/policies[\/{id}]@.

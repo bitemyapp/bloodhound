@@ -7,9 +7,9 @@
 
 module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SnapshotManagement where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $overview

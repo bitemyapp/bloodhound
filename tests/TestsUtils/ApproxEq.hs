@@ -3,7 +3,7 @@
 
 module TestsUtils.ApproxEq where
 
-import qualified Data.List.NonEmpty as NE
+import Data.List.NonEmpty qualified as NE
 import Database.Bloodhound
 import TestsUtils.Import
 

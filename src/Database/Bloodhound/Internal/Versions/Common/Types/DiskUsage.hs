@@ -57,11 +57,11 @@ where
 
 import Data.Aeson
 import Data.Aeson.KeyMap (KeyMap)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens)
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
   ( ExpandWildcards,

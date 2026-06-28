@@ -3,9 +3,9 @@
 module Test.SuggestSpec (spec) where
 
 import Data.Aeson (decode, encode)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.Map.Strict as Map
+import Data.Map.Strict qualified as Map
 import TestsUtils.Common
 import TestsUtils.Import
 

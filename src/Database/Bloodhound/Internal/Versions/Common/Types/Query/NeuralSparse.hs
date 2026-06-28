@@ -56,9 +56,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.NeuralSparse
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as M
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import GHC.Generics

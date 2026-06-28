@@ -4,10 +4,10 @@
 module Test.RolloverSpec where
 
 import Control.Exception (finally)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
-import qualified Database.Bloodhound.Common.Client as Client
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as M
+import Data.Text qualified as T
+import Database.Bloodhound.Common.Client qualified as Client
 import TestsUtils.Common
 import TestsUtils.Import
 

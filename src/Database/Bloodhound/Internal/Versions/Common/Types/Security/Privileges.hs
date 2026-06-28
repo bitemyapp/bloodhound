@@ -595,11 +595,11 @@ instance ToJSON PrivilegesListResponse where
             Object
               ( KM.fromList
                   [ (fromText (unApplicationPrivilegeName n), toJSON info)
-                    | (n, info) <- namePairs
+                  | (n, info) <- namePairs
                   ]
               )
           )
-          | (app, namePairs) <- entries
+        | (app, namePairs) <- entries
         ]
 
 ------------------------------------------------------------------------------

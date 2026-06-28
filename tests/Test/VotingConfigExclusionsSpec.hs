@@ -2,11 +2,11 @@
 
 module Test.VotingConfigExclusionsSpec where
 
-import qualified Data.ByteString.Lazy.Char8 as BL
-import qualified Data.List as L
-import qualified Data.Text as T
+import Data.ByteString.Lazy.Char8 qualified as BL
+import Data.List qualified as L
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.Common.Requests as Common
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 

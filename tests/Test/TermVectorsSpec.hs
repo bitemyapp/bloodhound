@@ -6,8 +6,8 @@ module Test.TermVectorsSpec (spec) where
 import Data.Aeson (decode, encode, object, (.=))
 import Data.Aeson.Key (fromText)
 import Data.Aeson.Types (parseMaybe, withObject)
-import qualified Data.ByteString.Lazy.Char8 as BL8
-import qualified Data.HashMap.Strict as HM
+import Data.ByteString.Lazy.Char8 qualified as BL8
+import Data.HashMap.Strict qualified as HM
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import TestsUtils.Common

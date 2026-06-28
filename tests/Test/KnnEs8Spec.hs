@@ -4,8 +4,8 @@ module Test.KnnEs8Spec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Maybe (isJust)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Database.Bloodhound.ElasticSearch8.Client

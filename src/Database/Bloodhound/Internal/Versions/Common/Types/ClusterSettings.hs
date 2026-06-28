@@ -87,7 +87,7 @@ instance ToJSON ClusterSettings where
         "transient" .= clusterSettingsTransient
       ]
         ++ [ "defaults" .= defaults
-             | Just defaults <- [clusterSettingsDefaults]
+           | Just defaults <- [clusterSettingsDefaults]
            ]
 
 -- | The URI parameters accepted by @GET /_cluster/settings@ that are

@@ -53,8 +53,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Ingest
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as M
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | Identifies an ingest pipeline in the @\/_ingest\/pipeline\/{id}@ URL
@@ -148,7 +148,7 @@ instance ToJSON IngestPipelines where
   toJSON (IngestPipelines ps) =
     Object . KM.fromList $
       [ (fromText (unPipelineId (ingestPipelineInfoId p)), toJSON p)
-        | p <- ps
+      | p <- ps
       ]
 
 -- | Request body of @POST /_ingest/pipeline[\/{id}]\/_simulate@. The

@@ -4,7 +4,7 @@ module Test.ReindexOptionsSpec (spec) where
 
 import Data.List (sort)
 import Data.Scientific (Scientific)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Common.Types
 import Test.Hspec (Spec, describe, it, shouldBe)
 

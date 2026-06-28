@@ -5,7 +5,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Task where
 import Control.Monad (forM)
 import Data.Aeson
 import Data.Aeson.Key (toText)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Text (Text)
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Versions.Common.Types.Units (TimeUnits)

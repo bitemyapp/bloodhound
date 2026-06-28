@@ -8,7 +8,7 @@ import Data.Aeson
     encode,
   )
 import Data.Aeson.Types (parseEither, parseJSON)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Either (isLeft)
 import Data.Maybe (isJust)
 import Database.Bloodhound.Common.Types

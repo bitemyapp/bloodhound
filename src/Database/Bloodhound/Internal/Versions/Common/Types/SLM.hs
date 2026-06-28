@@ -64,7 +64,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.SLM
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( SnapshotName (..),
@@ -172,7 +172,7 @@ instance ToJSON SLMPolicies where
   toJSON (SLMPolicies ps) =
     Object . KM.fromList $
       [ (fromText (unSLMPolicyId (slmPolicyInfoId p)), toJSON p)
-        | p <- ps
+      | p <- ps
       ]
 
 -- | Response body of @POST /_slm/execute/{id}@. ES replies with a JSON

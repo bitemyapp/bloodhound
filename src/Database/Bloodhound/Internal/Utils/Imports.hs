@@ -33,7 +33,7 @@ import Control.Monad.State as X (MonadState)
 import Control.Monad.Writer as X (MonadWriter)
 import Data.Aeson as X
 import Data.Aeson.Key as X
-import qualified Data.Aeson.KeyMap as X
+import Data.Aeson.KeyMap qualified as X
 import Data.Aeson.Types as X
   ( Pair,
     Parser,
@@ -43,7 +43,7 @@ import Data.Aeson.Types as X
     typeMismatch,
   )
 import Data.Bifunctor as X (first)
-import qualified Data.ByteString.Lazy as BL
+import Data.ByteString.Lazy qualified as BL
 import Data.Char as X (isNumber)
 import Data.Hashable as X (Hashable)
 import Data.List as X (foldl', intercalate, nub)
@@ -57,13 +57,13 @@ import Data.Maybe as X
 import Data.Scientific as X (Scientific)
 import Data.Semigroup as X (Semigroup (..))
 import Data.Text as X (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Time.Calendar as X (Day (..), showGregorian)
 import Data.Time.Clock as X (NominalDiffTime, UTCTime)
 import Data.Time.Clock.POSIX as X
-import qualified Data.Traversable as DT
-import qualified Data.Vector as V
-import qualified Network.HTTP.Types.Method as NHTM
+import Data.Traversable qualified as DT
+import Data.Vector qualified as V
+import Network.HTTP.Types.Method qualified as NHTM
 import Optics.Core as X
   ( Lens',
     Prism',

@@ -3,8 +3,8 @@
 
 module Test.RenderTemplateSpec (spec) where
 
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as KM
 import TestsUtils.Import
 import Prelude
 

@@ -29,17 +29,17 @@ where
 
 import Data.Aeson
 import Data.Maybe (fromMaybe, listToMaybe)
-import qualified Data.Versions as Versions
+import Data.Versions qualified as Versions
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Types
-import qualified Database.Bloodhound.ElasticSearch7.Client as ClientES7
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.OpenSearch2.Client as ClientOS2
+import Database.Bloodhound.ElasticSearch7.Client qualified as ClientES7
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.OpenSearch2.Client qualified as ClientOS2
 import Database.Bloodhound.OpenSearch2.Types (PITInfo (pitInfoId, pitInfoKeepAlive))
-import qualified Database.Bloodhound.OpenSearch3.Client as ClientOS3
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Database.Bloodhound.OpenSearch3.Client qualified as ClientOS3
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import Lens.Micro (toListOf)
 import Prelude hiding (filter, head)
 

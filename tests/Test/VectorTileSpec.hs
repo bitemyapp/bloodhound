@@ -5,8 +5,8 @@
 module Test.VectorTileSpec (spec) where
 
 import Data.Aeson (decode, encode)
-import qualified Data.ByteString.Lazy.Char8 as BL8
-import qualified Database.Bloodhound.Common.Requests as Requests
+import Data.ByteString.Lazy.Char8 qualified as BL8
+import Database.Bloodhound.Common.Requests qualified as Requests
   ( searchVectorTile,
     searchVectorTileWith,
   )

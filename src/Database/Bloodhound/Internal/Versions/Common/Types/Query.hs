@@ -106,9 +106,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query
   )
 where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.HashMap.Strict as HM
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as X
+import Data.HashMap.Strict qualified as HM
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Query.CommonTerms as X

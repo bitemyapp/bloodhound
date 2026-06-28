@@ -40,8 +40,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Neural
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as KM
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import GHC.Generics

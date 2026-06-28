@@ -4,8 +4,8 @@
 module Test.NeuralSearchSpec (spec) where
 
 import Data.Aeson (Value)
-import qualified Database.Bloodhound.Common.Requests as Common
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.Common.Requests qualified as Common
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude

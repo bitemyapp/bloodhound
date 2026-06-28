@@ -5,8 +5,8 @@
 module Test.TasksSpec (spec) where
 
 import Control.Concurrent (threadDelay)
-import qualified Data.List as L
-import qualified Data.Text as T
+import Data.List qualified as L
+import Data.Text qualified as T
 import Numeric.Natural
 import TestsUtils.Common
 import TestsUtils.Import

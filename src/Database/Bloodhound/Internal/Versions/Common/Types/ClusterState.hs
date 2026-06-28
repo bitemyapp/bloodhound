@@ -36,7 +36,7 @@ where
 
 import Data.Aeson
 import Data.HashMap.Strict (HashMap)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Word (Word32, Word64)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes

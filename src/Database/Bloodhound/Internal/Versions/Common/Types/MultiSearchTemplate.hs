@@ -20,7 +20,7 @@ where
 
 import Data.Aeson
 import Data.ByteString.Builder (Builder, byteString, lazyByteString, toLazyByteString)
-import qualified Data.ByteString.Lazy as L
+import Data.ByteString.Lazy qualified as L
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Search

@@ -4,12 +4,12 @@
 module Test.MigrationReindexSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
-import qualified Database.Bloodhound.ElasticSearch8.Types as Types
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as RequestsES8
+import Database.Bloodhound.ElasticSearch8.Types qualified as Types
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
 import System.Environment (lookupEnv)
 import TestsUtils.Common
 import TestsUtils.Import

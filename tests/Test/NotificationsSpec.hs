@@ -5,17 +5,17 @@ module Test.NotificationsSpec (spec) where
 
 import Control.Concurrent (threadDelay)
 import Control.Monad.Catch (bracket_)
-import qualified Data.ByteString.Char8 as BS
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.List as L
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.ByteString.Char8 qualified as BS
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.List qualified as L
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import qualified Database.Bloodhound.OpenSearch2.Client as OS2Client
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch2.Client qualified as OS2Client
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2Types
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Common
 import TestsUtils.Import
@@ -1886,8 +1886,8 @@ instance Arbitrary DeleteNotificationConfigResponse where
         )
   shrink (DeleteNotificationConfigResponse m) =
     [ DeleteNotificationConfigResponse (Map.fromList smaller)
-      | smaller <- shrinkList (const []) (Map.toList m),
-        not (null smaller)
+    | smaller <- shrinkList (const []) (Map.toList m),
+      not (null smaller)
     ]
 
 -- Drives the NotificationFeaturesResponse round-trip property. The
@@ -1913,11 +1913,11 @@ instance Arbitrary NotificationFeaturesResponse where
         }
   shrink (NotificationFeaturesResponse types feats) =
     [ NotificationFeaturesResponse types' feats
-      | types' <- shrinkList (const []) types,
-        not (null types')
+    | types' <- shrinkList (const []) types,
+      not (null types')
     ]
       ++ [ NotificationFeaturesResponse types (Map.fromList smaller)
-           | smaller <- shrinkList (const []) (Map.toList feats)
+         | smaller <- shrinkList (const []) (Map.toList feats)
          ]
 
 -- Drives the TestNotificationDeliveryStatus round-trip property.
@@ -1976,5 +1976,5 @@ instance Arbitrary TestNotificationResponse where
         }
   shrink (TestNotificationResponse src statuses) =
     [ TestNotificationResponse src smaller
-      | smaller <- shrinkList (const []) statuses
+    | smaller <- shrinkList (const []) statuses
     ]

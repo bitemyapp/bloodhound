@@ -2,7 +2,7 @@
 
 module Test.SourceFilteringSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as X
+import Data.Aeson.KeyMap qualified as X
 import TestsUtils.Common
 import TestsUtils.Import
 

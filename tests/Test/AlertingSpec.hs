@@ -3,19 +3,19 @@
 
 module Test.AlertingSpec (spec) where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (isInfixOf, sortOn)
 import Data.Maybe (fromJust, isJust)
-import qualified Database.Bloodhound.OpenSearch1.Client as OS1.Client
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1A
-import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
+import Database.Bloodhound.OpenSearch1.Client qualified as OS1.Client
+import Database.Bloodhound.OpenSearch1.Requests qualified as OS1Requests
+import Database.Bloodhound.OpenSearch1.Types qualified as OS1A
+import Database.Bloodhound.OpenSearch2.Client qualified as OS2.Client
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2A
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3.Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3A
 import Numeric.Natural (Natural)
 import TestsUtils.Common
 import TestsUtils.Import

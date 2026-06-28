@@ -78,11 +78,11 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 where
 
 import Control.Exception (throwIO)
-import qualified Data.ByteString as BS
+import Data.ByteString qualified as BS
 import Data.Char (isLetter, isLower)
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as T
+import Data.Map.Strict qualified as M
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import GHC.Generics
 import Language.Haskell.TH

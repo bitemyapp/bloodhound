@@ -4,13 +4,13 @@ module Test.KnnOs3Spec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Maybe (fromJust, isJust)
 import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Database.Bloodhound.OpenSearch3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import TestsUtils.Common
 import TestsUtils.Import
 

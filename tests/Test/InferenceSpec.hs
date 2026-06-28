@@ -41,8 +41,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
 
     it "round-trips every known task type" $ do
       mapM_
-        ( \tt -> decode (encode tt) `shouldBe` Just tt
-        )
+        (\tt -> decode (encode tt) `shouldBe` Just tt)
         [ minBound
           .. maxBound :: Types.TaskType
         ]
@@ -50,8 +49,7 @@ spec = describe "Inference API (GET/PUT/POST/DELETE /_inference/{task_type}/{inf
   describe "Similarity JSON" $ do
     it "round-trips every valid similarity value" $ do
       mapM_
-        ( \s -> decode (encode s) `shouldBe` Just s
-        )
+        (\s -> decode (encode s) `shouldBe` Just s)
         [ Types.SimilarityCosine,
           Types.SimilarityDotProduct,
           Types.SimilarityL2Norm

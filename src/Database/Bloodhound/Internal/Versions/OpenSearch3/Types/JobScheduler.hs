@@ -17,8 +17,8 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.JobScheduler
   )
 where
 
-import qualified Data.Aeson.KeyMap as KeyMap
-import qualified Data.Map.Strict as Map
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Map.Strict qualified as Map
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $overview

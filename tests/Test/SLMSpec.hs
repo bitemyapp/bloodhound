@@ -3,8 +3,8 @@
 module Test.SLMSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.Common.Requests as Common
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Import
 import Prelude
 

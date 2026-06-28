@@ -22,7 +22,7 @@ where
 
 import Data.Char (isDigit)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
   ( FromJSON (..),

@@ -4,7 +4,7 @@
 module Test.ReindexResponseSpec (spec) where
 
 import Data.Aeson (decode, encode)
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Maybe (isJust)
 import Database.Bloodhound.Common.Types
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)

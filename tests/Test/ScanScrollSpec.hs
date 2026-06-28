@@ -1,6 +1,6 @@
 module Test.ScanScrollSpec (spec) where
 
-import qualified Database.Bloodhound.Client as Client (clearScroll, getInitialScroll)
+import Database.Bloodhound.Client qualified as Client (clearScroll, getInitialScroll)
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude

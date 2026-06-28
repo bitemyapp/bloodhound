@@ -3,8 +3,8 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Suggest where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Map.Strict as Map
+import Data.Aeson.KeyMap qualified as X
+import Data.Map.Strict qualified as Map
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Query, TemplateQueryKeyValuePairs)

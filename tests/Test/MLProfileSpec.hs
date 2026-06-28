@@ -2,8 +2,8 @@
 
 module Test.MLProfileSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Map.Strict as M
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude
@@ -54,9 +54,9 @@ spec = describe "ML Commons profile API" $ do
           let nodes = M.elems (mlProfileResponseNodes resp)
               deployedModels =
                 [ m
-                  | n <- nodes,
-                    m <- M.elems (mlProfileNodeModels n),
-                    mlProfileModelModelState m == Just ModelStateDeployed
+                | n <- nodes,
+                  m <- M.elems (mlProfileNodeModels n),
+                  mlProfileModelModelState m == Just ModelStateDeployed
                 ]
           case deployedModels of
             (m : _) ->

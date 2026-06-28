@@ -2,7 +2,7 @@
 
 module Test.MLMemorySpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Import
 import Prelude

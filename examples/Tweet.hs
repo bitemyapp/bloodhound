@@ -17,7 +17,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Time.Calendar (Day (..))
 import Data.Time.Clock (UTCTime (..), secondsToDiffTime)
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound
 import GHC.Generics (Generic)
 import Network.HTTP.Client (defaultManagerSettings)

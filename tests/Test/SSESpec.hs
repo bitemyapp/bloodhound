@@ -11,10 +11,10 @@
 module Test.SSESpec (spec) where
 
 import Data.ByteString (ByteString)
-import qualified Data.ByteString as BS
+import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.SSE
 import Network.HTTP.Client (BodyReader)
 import Test.Hspec

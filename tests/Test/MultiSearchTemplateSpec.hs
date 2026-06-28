@@ -3,10 +3,10 @@
 
 module Test.MultiSearchTemplateSpec where
 
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.Key as K
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LC
+import Data.Aeson qualified as Aeson
+import Data.Aeson.Key qualified as K
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LC
 import Data.Either (rights)
 import Data.List (sort)
 import Database.Bloodhound.Common.Types

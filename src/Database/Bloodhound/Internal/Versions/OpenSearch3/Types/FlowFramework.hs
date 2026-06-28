@@ -791,8 +791,7 @@ provisionOptionsParams ProvisionOptions {..} =
     [ (("wait_for_completion_timeout",) . Just) <$> provisionOptionsTimeout
     ]
     <> foldMap
-      ( map (\(k, v) -> (k, Just v)) . Map.toList
-      )
+      (map (\(k, v) -> (k, Just v)) . Map.toList)
       provisionOptionsSubstitutions
 
 -- =========================================================================

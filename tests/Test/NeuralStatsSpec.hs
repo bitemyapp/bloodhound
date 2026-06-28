@@ -3,13 +3,13 @@
 module Test.NeuralStatsSpec (spec) where
 
 import Control.Exception (SomeException)
-import qualified Data.ByteString.Char8 as BS
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Char8 qualified as BS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (isInfixOf, sortOn)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as Text
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as Text
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3.Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
 import Database.Bloodhound.OpenSearch3.Types
 import TestsUtils.Common
 import TestsUtils.Import

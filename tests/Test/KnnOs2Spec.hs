@@ -3,10 +3,10 @@
 
 module Test.KnnOs2Spec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
 import Database.Bloodhound.OpenSearch2.Types
-import qualified Network.HTTP.Types.Method as NHTM
+import Network.HTTP.Types.Method qualified as NHTM
 import TestsUtils.Import
 import Prelude
 

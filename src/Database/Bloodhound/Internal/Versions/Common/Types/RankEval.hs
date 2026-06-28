@@ -92,10 +92,10 @@ import Data.Aeson
 import Data.Aeson.KeyMap (KeyMap)
 import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as M
+import Data.Map.Strict qualified as M
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
   ( Lens',
     Parser,

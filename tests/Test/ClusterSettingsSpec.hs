@@ -3,13 +3,13 @@
 module Test.ClusterSettingsSpec where
 
 import Control.Monad.Catch (bracket_)
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as AKM
-import qualified Data.HashMap.Strict as HM
-import qualified Data.List as L
-import qualified Data.Text as T
-import qualified Database.Bloodhound.Common.Client as Client
-import qualified Database.Bloodhound.Common.Requests as Common
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as AKM
+import Data.HashMap.Strict qualified as HM
+import Data.List qualified as L
+import Data.Text qualified as T
+import Database.Bloodhound.Common.Client qualified as Client
+import Database.Bloodhound.Common.Requests qualified as Common
 import TestsUtils.Common
 import TestsUtils.Import
 

@@ -13,8 +13,8 @@ where
 
 import Data.Aeson (FromJSON (..), ToJSON (..), Value, object, withObject, (.:?), (.=))
 import Data.Aeson.Key (fromText, toText)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Map.Strict as M
+import Data.Aeson.KeyMap qualified as KM
+import Data.Map.Strict qualified as M
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (omitNulls)
 import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.MLModel

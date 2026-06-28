@@ -2,9 +2,9 @@
 
 module Test.ClusterStatsSpec where
 
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Text as T
-import qualified Database.Bloodhound.Common.Client as Client
+import Data.Aeson.KeyMap qualified as KM
+import Data.Text qualified as T
+import Database.Bloodhound.Common.Client qualified as Client
 import Database.Bloodhound.Common.Types
 import TestsUtils.Common
 import TestsUtils.Import
