@@ -48,6 +48,7 @@ module Database.Bloodhound.ElasticSearch8.Client
     defaultExplainDataStreamLifecycleOptions,
     knnSearch,
     pitSearch,
+    pitSearchWith,
     openPointInTime,
     openPointInTimeWith,
     openPointInTimeWithBody,
@@ -167,6 +168,11 @@ import Prelude hiding (filter, head)
 -- this may not be suitable for large result sets. In that case, the point in
 -- time API should be used directly with `openPointInTime` and `closePointInTime`.
 --
+-- This is a convenience wrapper around 'pitSearchWith' that lifts the
+-- single 'IndexName' into an 'IndexPattern'. To search across multiple
+-- comma-joined indices or a wildcard pattern, use 'pitSearchWith'
+-- directly with an 'IndexPattern'.
+--
 -- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
@@ -180,8 +186,26 @@ pitSearch ::
   KeepAlive ->
   Search ->
   m [Hit a]
-pitSearch indexName keepAlive search = do
-  openResp <- openPointInTime indexName keepAlive
+pitSearch indexName = pitSearchWith (IndexPattern (unIndexName indexName))
+
+-- | 'pitSearchWith' is the parameterized variant of 'pitSearch': it
+-- takes an 'IndexPattern' as the target, which may be a single index
+-- name, a comma-separated list of indices, or a wildcard pattern
+-- (e.g. @\"logs-*\"@, @\"logs-2024,logs-2025\"@). Otherwise behaves
+-- exactly like 'pitSearch'. See 'openPointInTimeWith' for the target
+-- rendering.
+--
+-- For more information see
+-- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
+pitSearchWith ::
+  forall a m.
+  (FromJSON a, MonadBH m, WithBackend ElasticSearch8 m) =>
+  IndexPattern ->
+  KeepAlive ->
+  Search ->
+  m [Hit a]
+pitSearchWith indexPattern keepAlive search = do
+  openResp <- openPointInTimeWith indexPattern keepAlive defaultPITOptions
   case openResp of
     Left e -> throwEsError e
     Right OpenPointInTimeResponse {..} -> do
@@ -233,7 +257,8 @@ openPointInTime ::
 openPointInTime indexName keepAlive = performBHRequest $ Requests7.openPointInTime indexName keepAlive
 
 -- | 'openPointInTimeWith' is the parameterized variant of
--- 'openPointInTime': it forwards the supplied 'PITOptions' as
+-- 'openPointInTime': it takes an 'IndexPattern' target (single name,
+-- comma-list, or wildcard) and forwards the supplied 'PITOptions' as
 -- query-string parameters in addition to the mandatory @keep_alive@.
 -- Delegates to the ES7 request builder because the wire format is
 -- identical across ES 7.x, 8.x and 9.x. See
@@ -244,32 +269,33 @@ openPointInTime indexName keepAlive = performBHRequest $ Requests7.openPointInTi
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
-  IndexName ->
+  IndexPattern ->
   KeepAlive ->
   PITOptions ->
   m (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWith indexName keepAlive opts =
-  performBHRequest $ Requests7.openPointInTimeWith indexName keepAlive opts
+openPointInTimeWith indexPattern keepAlive opts =
+  performBHRequest $ Requests7.openPointInTimeWith indexPattern keepAlive opts
 
 -- | 'openPointInTimeWithBody' is the body-carrying variant of
 -- 'openPointInTimeWith': it sends the supplied 'OpenPointInTimeBody' as
 -- the JSON request body (the only way to supply an @index_filter@
 -- query), in addition to the 'PITOptions' URI parameters and the
--- mandatory @keep_alive@. Delegates to the ES7 request builder because
--- the wire format is identical across ES 7.x, 8.x and 9.x. See
+-- mandatory @keep_alive@. The 'IndexPattern' target follows the same
+-- rules as 'openPointInTimeWith'. Delegates to the ES7 request builder
+-- because the wire format is identical across ES 7.x, 8.x and 9.x. See
 -- 'Database.Bloodhound.ElasticSearch7.Requests.openPointInTimeWithBody'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/point-in-time-api.html>.
 openPointInTimeWithBody ::
   (MonadBH m, WithBackend ElasticSearch8 m) =>
-  IndexName ->
+  IndexPattern ->
   KeepAlive ->
   OpenPointInTimeBody ->
   PITOptions ->
   m (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWithBody indexName keepAlive body opts =
-  performBHRequest $ Requests7.openPointInTimeWithBody indexName keepAlive body opts
+openPointInTimeWithBody indexPattern keepAlive body opts =
+  performBHRequest $ Requests7.openPointInTimeWithBody indexPattern keepAlive body opts
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

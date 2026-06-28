@@ -206,14 +206,15 @@ import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive ()
 import Prelude hiding (filter, head)
 
--- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
--- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@). Note
--- that the point in time should be closed with 'closePointInTime' as soon
--- as it is no longer needed.
+-- | 'openPointInTime' opens a point in time for a single index given an
+-- 'IndexName', using the supplied 'KeepAlive' duration (e.g.
+-- @keepAliveMinutes 1@). Note that the point in time should be closed
+-- with 'closePointInTime' as soon as it is no longer needed.
 --
--- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
--- optional URI parameters). See 'openPointInTimeWith' for the
--- parameterized variant (routing, preference, expand_wildcards).
+-- This is a convenience wrapper around 'openPointInTimeWith' that lifts
+-- the single 'IndexName' into an 'IndexPattern'. To target multiple
+-- comma-joined indices or a wildcard pattern (e.g. @\"logs-*,app-*\"@),
+-- use 'openPointInTimeWith' directly with an 'IndexPattern'.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
@@ -222,13 +223,16 @@ openPointInTime ::
   KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive =
-  openPointInTimeWith indexName keepAlive defaultPITOptions
+  openPointInTimeWith (IndexPattern (unIndexName indexName)) keepAlive defaultPITOptions
 
 -- | 'openPointInTimeWith' is the parameterized variant of
--- 'openPointInTime' on Elasticsearch 9: it forwards the supplied
--- 'PITOptions' as query-string parameters in addition to the mandatory
--- @keep_alive@. Only the parameters accepted by the Elasticsearch PIT
--- endpoint are emitted (@routing@, @preference@, @expand_wildcards@,
+-- 'openPointInTime' on Elasticsearch 9: it takes an 'IndexPattern' as
+-- the target, which may be a single index name, a comma-separated list
+-- of indices, or a wildcard pattern (e.g. @\"logs-*\"@,
+-- @\"logs-2024,logs-2025\"@). It forwards the supplied 'PITOptions' as
+-- query-string parameters in addition to the mandatory @keep_alive@.
+-- Only the parameters accepted by the Elasticsearch PIT endpoint are
+-- emitted (@routing@, @preference@, @expand_wildcards@,
 -- @ignore_unavailable@, @allow_partial_search_results@,
 -- @max_concurrent_shard_requests@); the OpenSearch-only
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.pitoAllowPartialPITCreation'
@@ -240,16 +244,16 @@ openPointInTime indexName keepAlive =
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 openPointInTimeWith ::
-  IndexName ->
+  IndexPattern ->
   KeepAlive ->
   PITOptions ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWith indexName keepAlive opts =
+openPointInTimeWith indexPattern keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
   where
     endpoint =
-      [unIndexName indexName, "_pit"]
+      [unIndexPattern indexPattern, "_pit"]
         `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : pitOptionsParams opts)
 
 -- | 'openPointInTimeWithBody' is the body-carrying variant of
@@ -258,23 +262,25 @@ openPointInTimeWith indexName keepAlive opts =
 -- 'openPointInTimeWith') and the mandatory @keep_alive@, it sends the
 -- supplied 'OpenPointInTimeBody' as the JSON request body. This is the
 -- only way to supply an @index_filter@ query, which filters indices out
--- of the PIT when it rewrites to @match_none@ on every shard. Pass
+-- of the PIT when it rewrites to @match_none@ on every shard. The
+-- 'IndexPattern' target follows the same rules as 'openPointInTimeWith'
+-- (single name, comma-list, or wildcard). Pass
 -- 'defaultOpenPointInTimeBody' to send an empty (@{}@) body.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html>.
 openPointInTimeWithBody ::
-  IndexName ->
+  IndexPattern ->
   KeepAlive ->
   OpenPointInTimeBody ->
   PITOptions ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWithBody indexName keepAlive body opts =
+openPointInTimeWithBody indexPattern keepAlive body opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint (encode body)
   where
     endpoint =
-      [unIndexName indexName, "_pit"]
+      [unIndexPattern indexPattern, "_pit"]
         `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : pitOptionsParams opts)
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.

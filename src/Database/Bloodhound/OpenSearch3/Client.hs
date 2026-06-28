@@ -15,6 +15,7 @@
 module Database.Bloodhound.OpenSearch3.Client
   ( module Reexport,
     pitSearch,
+    pitSearchWith,
     openPointInTime,
     openPointInTimeWith,
     closePointInTime,
@@ -280,6 +281,11 @@ import Prelude hiding (filter, head)
 -- result sets. In that case, the point in time API should be used directly
 -- with `openPointInTime` and `closePointInTime`.
 --
+-- This is a convenience wrapper around 'pitSearchWith' that lifts the
+-- single 'IndexName' into an 'IndexPattern'. To search across multiple
+-- comma-joined indices or a wildcard pattern, use 'pitSearchWith'
+-- directly with an 'IndexPattern'.
+--
 -- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
@@ -297,8 +303,26 @@ pitSearch ::
   KeepAlive ->
   Search ->
   m [Hit a]
-pitSearch indexName keepAlive search = do
-  openResp <- openPointInTime indexName keepAlive
+pitSearch indexName = pitSearchWith (IndexPattern (unIndexName indexName))
+
+-- | 'pitSearchWith' is the parameterized variant of 'pitSearch': it
+-- takes an 'IndexPattern' as the target (@target_indexes@ on the wire),
+-- which may be a single index name, a comma-separated list of indices,
+-- or a wildcard pattern (e.g. @\"logs-*\"@, @\"logs-2024,logs-2025\"@).
+-- Otherwise behaves exactly like 'pitSearch'. See
+-- 'openPointInTimeWith' for the target rendering.
+--
+-- For more information see
+-- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/>.
+pitSearchWith ::
+  forall a m.
+  (FromJSON a, MonadBH m, WithBackend OpenSearch3 m) =>
+  IndexPattern ->
+  KeepAlive ->
+  Search ->
+  m [Hit a]
+pitSearchWith indexPattern keepAlive search = do
+  openResp <- openPointInTimeWith indexPattern keepAlive defaultPITOptions
   case openResp of
     Left e -> throwEsError e
     Right OpenPointInTimeResponse {..} -> do
@@ -331,13 +355,10 @@ pitSearch indexName keepAlive search = do
                       }
               pitAccumulator newSearch (oldHits <> newHits)
 
--- | 'openPointInTime' opens a point in time for a single 'IndexName'
+-- | 'openPointInTime' opens a point in time for an index given an 'IndexName'
 -- and a 'KeepAlive' duration (e.g. @keepAliveMinutes 1@). Note that the point
 -- in time should be closed with 'closePointInTime' as soon as it is no longer
--- needed. It is the single-index convenience wrapper for
--- 'openPointInTimeWith'; to target multiple indices (the OpenSearch
--- create-PIT @target_indexes@ path segment accepts a comma-separated
--- list), use 'openPointInTimeWith' directly.
+-- needed.
 --
 -- Equivalent to 'openPointInTimeWith' with
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
@@ -353,25 +374,22 @@ openPointInTime ::
 openPointInTime indexName keepAlive = performBHRequest $ Requests.openPointInTime indexName keepAlive
 
 -- | 'openPointInTimeWith' is the parameterized variant of
--- 'openPointInTime': it forwards the supplied 'PITOptions' as
--- query-string parameters in addition to the mandatory @keep_alive@,
--- and accepts a non-empty list of 'IndexName's which is rendered as a
--- single comma-joined URL path segment (the create-PIT
--- @target_indexes@), enabling a point in time over several indices in
--- one request. See
--- 'Database.Bloodhound.OpenSearch3.Requests.openPointInTimeWith' for
--- which parameters are emitted.
+-- 'openPointInTime': it takes an 'IndexPattern' target (single name,
+-- comma-list, or wildcard) and forwards the supplied 'PITOptions' as
+-- query-string parameters in addition to the mandatory @keep_alive@.
+-- See 'Database.Bloodhound.OpenSearch3.Requests.openPointInTimeWith'
+-- for which parameters are emitted.
 --
 -- For more information see
 -- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
   (MonadBH m, WithBackend OpenSearch3 m) =>
-  NonEmpty IndexName ->
+  IndexPattern ->
   KeepAlive ->
   PITOptions ->
   m (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWith indexNames keepAlive opts =
-  performBHRequest $ Requests.openPointInTimeWith indexNames keepAlive opts
+openPointInTimeWith indexPattern keepAlive opts =
+  performBHRequest $ Requests.openPointInTimeWith indexPattern keepAlive opts
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.
 --

@@ -270,7 +270,7 @@ where
 
 import Data.Aeson
 import Data.ByteString.Lazy qualified as BL
-import Data.List.NonEmpty (NonEmpty (..), toList)
+import Data.List.NonEmpty (NonEmpty, toList)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, listToMaybe)
 import Data.Text (Text)
@@ -301,17 +301,15 @@ import Database.Bloodhound.OpenSearch3.Types
 import Network.HTTP.Client (responseBody)
 import Prelude hiding (filter, head)
 
--- | 'openPointInTime' opens a point in time for a single 'IndexName',
--- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@).
--- It is the single-index convenience wrapper for 'openPointInTimeWith';
--- for multiple indices use 'openPointInTimeWith' directly with a
--- non-empty list (the OpenSearch create-PIT endpoint accepts a
--- comma-separated @target_indexes@ path segment).
+-- | 'openPointInTime' opens a point in time for a single index given an
+-- 'IndexName', using the supplied 'KeepAlive' duration (e.g.
+-- @keepAliveMinutes 1@). Note that the point in time should be closed
+-- with 'closePointInTime' as soon as it is no longer needed.
 --
--- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
--- optional URI parameters). See 'openPointInTimeWith' for the
--- parameterized variant (routing, preference, expand_wildcards,
--- allow_partial_pit_creation).
+-- This is a convenience wrapper around 'openPointInTimeWith' that lifts
+-- the single 'IndexName' into an 'IndexPattern'. To target multiple
+-- comma-joined indices or a wildcard pattern (e.g. @\"logs-*,app-*\"@),
+-- use 'openPointInTimeWith' directly with an 'IndexPattern'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/>.
@@ -320,34 +318,35 @@ openPointInTime ::
   KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive =
-  openPointInTimeWith (indexName :| []) keepAlive defaultPITOptions
+  openPointInTimeWith (IndexPattern (unIndexName indexName)) keepAlive defaultPITOptions
 
 -- | 'openPointInTimeWith' is the parameterized variant of
--- 'openPointInTime' on OpenSearch 3: it forwards the supplied
--- 'PITOptions' as query-string parameters in addition to the mandatory
--- @keep_alive@. All four documented parameters are emitted (@routing@,
--- @preference@, @expand_wildcards@, @allow_partial_pit_creation@); the
--- last is OpenSearch-only and is silently dropped by the Elasticsearch
--- request builders. The non-empty list of 'IndexName's is rendered as a
--- single comma-joined URL path segment (the create-PIT
--- @target_indexes@), enabling a point in time over several indices in
--- one request. Pass
+-- 'openPointInTime' on OpenSearch 3: it takes an 'IndexPattern' as the
+-- target (@target_indexes@ on the wire), which may be a single index
+-- name, a comma-separated list of indices, or a wildcard pattern
+-- (e.g. @\"logs-*\"@, @\"logs-2024,logs-2025\"@). It forwards the
+-- supplied 'PITOptions' as query-string parameters in addition to the
+-- mandatory @keep_alive@. All four documented parameters are emitted
+-- (@routing@, @preference@, @expand_wildcards@,
+-- @allow_partial_pit_creation@); the last is OpenSearch-only and is
+-- silently dropped by the Elasticsearch request builders. The target is
+-- carried as a URL path segment (not a query parameter). Pass
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
 -- to reproduce the wire shape of 'openPointInTime'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/3.7/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
-  NonEmpty IndexName ->
+  IndexPattern ->
   KeepAlive ->
   PITOptions ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWith indexNames keepAlive opts =
+openPointInTimeWith indexPattern keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
   where
     endpoint =
-      [T.intercalate "," (map unIndexName (toList indexNames)), "_search", "point_in_time"]
+      [unIndexPattern indexPattern, "_search", "point_in_time"]
         `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : osPITOptionsParams opts)
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.

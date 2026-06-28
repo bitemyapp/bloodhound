@@ -22,6 +22,7 @@ module Database.Bloodhound.Dynamic.Client
     guessBackendType,
     withFetchedBackendType,
     pitSearch,
+    pitSearchWith,
     listAllPITs,
   )
 where
@@ -66,6 +67,11 @@ withFetchedBackendType f = do
 -- point in time API should be used directly with `openPointInTime` and
 -- `closePointInTime`.
 --
+-- This is a convenience wrapper around 'pitSearchWith' that lifts the
+-- single 'IndexName' into an 'IndexPattern'. To search across multiple
+-- comma-joined indices or a wildcard pattern, use 'pitSearchWith'
+-- directly with an 'IndexPattern'.
+--
 -- Note that 'pitSearch' utilizes the 'search_after' parameter under the hood,
 -- which requires a non-empty 'sortBody' field in the provided 'Search' value.
 -- Otherwise, 'pitSearch' will fail to return all matching documents.
@@ -81,13 +87,34 @@ pitSearch ::
   Search ->
   m [Hit a]
 pitSearch backend indexName keepAlive search =
+  pitSearchWith backend (IndexPattern (unIndexName indexName)) keepAlive search
+
+-- | 'pitSearchWith' is the parameterized variant of 'pitSearch': it
+-- takes an 'IndexPattern' as the target, which may be a single index
+-- name, a comma-separated list of indices, or a wildcard pattern
+-- (e.g. @\"logs-*\"@, @\"logs-2024,logs-2025\"@). Otherwise behaves
+-- exactly like 'pitSearch'. Requires Elasticsearch >=7.10 or OpenSearch
+-- >=2; OpenSearch 1 lacks a PIT API and throws. See
+-- 'openPointInTimeWith' for the target rendering.
+--
+-- For more information see
+-- <https://docs.opensearch.org/latest/search-plugins/point-in-time/>.
+pitSearchWith ::
+  forall a m backend.
+  (FromJSON a, MonadBH m) =>
+  SBackendType backend ->
+  IndexPattern ->
+  KeepAlive ->
+  Search ->
+  m [Hit a]
+pitSearchWith backend indexPattern keepAlive search =
   case backend of
-    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES7.pitSearch indexName keepAlive search
-    SElasticSearch8 -> unsafePerformBH @'ElasticSearch8 $ ClientES8.pitSearch indexName keepAlive search
-    SElasticSearch9 -> unsafePerformBH @'ElasticSearch9 $ ClientES9.pitSearch indexName keepAlive search
+    SElasticSearch7 -> unsafePerformBH @'ElasticSearch7 $ ClientES7.pitSearchWith indexPattern keepAlive search
+    SElasticSearch8 -> unsafePerformBH @'ElasticSearch8 $ ClientES8.pitSearchWith indexPattern keepAlive search
+    SElasticSearch9 -> unsafePerformBH @'ElasticSearch9 $ ClientES9.pitSearchWith indexPattern keepAlive search
     SOpenSearch1 -> throwEsError $ EsError Nothing "pitSearch is not supported by OpenSearch1"
-    SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearch indexName keepAlive search
-    SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearch indexName keepAlive search
+    SOpenSearch2 -> unsafePerformBH @'OpenSearch2 $ ClientOS2.pitSearchWith indexPattern keepAlive search
+    SOpenSearch3 -> unsafePerformBH @'OpenSearch3 $ ClientOS3.pitSearchWith indexPattern keepAlive search
 
 -- | 'listAllPITs' lists every currently-open point in time on the
 -- cluster, normalizing the OpenSearch response into a common
