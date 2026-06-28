@@ -163,6 +163,7 @@ library
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.BehavioralAnalytics
       Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Connectors
+      Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.EsQueryLanguage
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Features
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
       Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.PointInTime

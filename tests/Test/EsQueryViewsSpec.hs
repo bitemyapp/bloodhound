@@ -4,15 +4,15 @@ module Test.EsQueryViewsSpec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Maybe (isJust, isNothing)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch8.Types as ES8Types
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as ES9Types
+import Database.Bloodhound.ElasticSearch8.Types qualified as ES8Types
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as ES9Types
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -296,7 +296,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
         withTestEnv $ do
           -- Submit a long-running async query, then poll /_query/queries/{id}.
           let base =
-                ES8Types.ESQLRequest
+                ES9Types.ESQLRequest
                   { esqlQuery = "ROW x = 1",
                     esqlLocale = Nothing,
                     esqlTimeZone = Nothing,
@@ -309,9 +309,9 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                     esqlIncludeExecutionMetadata = Nothing
                   }
               areq =
-                (ES8Types.mkAsyncESQLRequest base)
-                  { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
-                    ES8Types.asyncESQLRequestKeepAlive = Just "5m"
+                (ES9Types.mkAsyncESQLRequest base)
+                  { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                    ES9Types.asyncESQLRequestKeepAlive = Just "5m"
                   }
           submitted <- ClientES9.esqlAsync areq
           case submitted of
@@ -342,7 +342,7 @@ spec = describe "ES|QL Views and running-query APIs" $ do
           -- Submit a long-running async query, then list /_query/queries
           -- and confirm the submitted query is among the running ones.
           let base =
-                ES8Types.ESQLRequest
+                ES9Types.ESQLRequest
                   { esqlQuery = "ROW x = 1",
                     esqlLocale = Nothing,
                     esqlTimeZone = Nothing,
@@ -355,9 +355,9 @@ spec = describe "ES|QL Views and running-query APIs" $ do
                     esqlIncludeExecutionMetadata = Nothing
                   }
               areq =
-                (ES8Types.mkAsyncESQLRequest base)
-                  { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
-                    ES8Types.asyncESQLRequestKeepAlive = Just "5m"
+                (ES9Types.mkAsyncESQLRequest base)
+                  { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                    ES9Types.asyncESQLRequestKeepAlive = Just "5m"
                   }
           submitted <- ClientES9.esqlAsync areq
           case submitted of

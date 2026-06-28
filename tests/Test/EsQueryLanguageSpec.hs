@@ -4,15 +4,16 @@ module Test.EsQueryLanguageSpec (spec) where
 
 import Data.Aeson
 import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Maybe (isJust, isNothing)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster (BackendType (..))
-import qualified Database.Bloodhound.ElasticSearch8.Client as ClientES8
-import qualified Database.Bloodhound.ElasticSearch8.Requests as RequestsES8
-import qualified Database.Bloodhound.ElasticSearch8.Types as ES8Types
-import qualified Database.Bloodhound.ElasticSearch9.Client as ClientES9
+import Database.Bloodhound.ElasticSearch8.Client qualified as ClientES8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as RequestsES8
+import Database.Bloodhound.ElasticSearch8.Types qualified as ES8Types
+import Database.Bloodhound.ElasticSearch9.Client qualified as ClientES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as ES9Types
 import TestsUtils.Common
 import TestsUtils.Import
 
@@ -26,6 +27,19 @@ hasKey k bs = case decode bs of
 minimalReq :: Text -> ES8Types.ESQLRequest
 minimalReq q =
   ES8Types.ESQLRequest
+    { esqlQuery = q,
+      esqlLocale = Nothing,
+      esqlFilter = Nothing,
+      esqlParams = Nothing,
+      esqlColumnar = Nothing,
+      esqlProfile = Nothing,
+      esqlTables = Nothing,
+      esqlIncludeCcsMetadata = Nothing
+    }
+
+minimalES9Req :: Text -> ES9Types.ESQLRequest
+minimalES9Req q =
+  ES9Types.ESQLRequest
     { esqlQuery = q,
       esqlLocale = Nothing,
       esqlTimeZone = Nothing,
@@ -66,18 +80,15 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             ES8Types.ESQLRequest
               { esqlQuery = "FROM logs | LIMIT 10",
                 esqlLocale = Just "en-US",
-                esqlTimeZone = Just "UTC",
                 esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
                 esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
                 esqlColumnar = Nothing,
                 esqlProfile = Nothing,
                 esqlTables = Nothing,
-                esqlIncludeCcsMetadata = Nothing,
-                esqlIncludeExecutionMetadata = Nothing
+                esqlIncludeCcsMetadata = Nothing
               }
       let json = encode req
       json `shouldSatisfy` hasKey "locale"
-      json `shouldSatisfy` hasKey "time_zone"
       json `shouldSatisfy` hasKey "filter"
       json `shouldSatisfy` hasKey "params"
 
@@ -86,21 +97,18 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             ES8Types.ESQLRequest
               { esqlQuery = "FROM logs | LIMIT 10",
                 esqlLocale = Nothing,
-                esqlTimeZone = Nothing,
                 esqlFilter = Nothing,
                 esqlParams = Nothing,
                 esqlColumnar = Just True,
                 esqlProfile = Just True,
                 esqlTables = Just (object ["colors" .= [object ["id" .= (1 :: Int), "name" .= ("red" :: Text)]]]),
-                esqlIncludeCcsMetadata = Just True,
-                esqlIncludeExecutionMetadata = Just True
+                esqlIncludeCcsMetadata = Just True
               }
       let json = encode req
       json `shouldSatisfy` hasKey "columnar"
       json `shouldSatisfy` hasKey "profile"
       json `shouldSatisfy` hasKey "tables"
       json `shouldSatisfy` hasKey "include_ccs_metadata"
-      json `shouldSatisfy` hasKey "include_execution_metadata"
 
     it "round-trips a minimal request through ToJSON/FromJSON" $ do
       let req = minimalReq "FROM logs | LIMIT 10"
@@ -111,16 +119,61 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             ES8Types.ESQLRequest
               { esqlQuery = "FROM logs | LIMIT 10",
                 esqlLocale = Just "en-US",
-                esqlTimeZone = Just "UTC",
                 esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
                 esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
                 esqlColumnar = Just True,
                 esqlProfile = Just False,
                 esqlTables = Just (object ["colors" .= [object ["id" .= (1 :: Int)]]]),
-                esqlIncludeCcsMetadata = Just True,
-                esqlIncludeExecutionMetadata = Just False
+                esqlIncludeCcsMetadata = Just True
               }
       decode (encode req) `shouldBe` Just req
+
+    describe "ES9 ESQLRequest JSON (time_zone + include_execution_metadata)" $ do
+      it "ES9: omits time_zone and include_execution_metadata when Nothing" $ do
+        let json = encode (minimalES9Req "FROM logs | LIMIT 10")
+        json `shouldNotSatisfy` hasKey "time_zone"
+        json `shouldNotSatisfy` hasKey "include_execution_metadata"
+        json `shouldSatisfy` hasKey "query"
+
+      it "ES9: emits time_zone when set" $ do
+        let req = (minimalES9Req "FROM x") {ES9Types.esqlTimeZone = Just "UTC"}
+        encode req `shouldSatisfy` hasKey "time_zone"
+
+      it "ES9: emits include_execution_metadata when set" $ do
+        let req = (minimalES9Req "FROM x") {ES9Types.esqlIncludeExecutionMetadata = Just True}
+        encode req `shouldSatisfy` hasKey "include_execution_metadata"
+
+      it "ES9: round-trips a fully-populated request through ToJSON/FromJSON" $ do
+        let req =
+              ES9Types.ESQLRequest
+                { esqlQuery = "FROM logs | LIMIT 10",
+                  esqlLocale = Just "en-US",
+                  esqlTimeZone = Just "UTC",
+                  esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
+                  esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
+                  esqlColumnar = Just True,
+                  esqlProfile = Just False,
+                  esqlTables = Just (object ["colors" .= [object ["id" .= (1 :: Int)]]]),
+                  esqlIncludeCcsMetadata = Just True,
+                  esqlIncludeExecutionMetadata = Just True
+                }
+        decode (encode req) `shouldBe` Just req
+
+      it "ES9: AsyncESQLRequest forwards time_zone and include_execution_metadata" $ do
+        let base =
+              (minimalES9Req "FROM logs | LIMIT 10")
+                { ES9Types.esqlTimeZone = Just "UTC",
+                  ES9Types.esqlIncludeExecutionMetadata = Just True
+                }
+            areq =
+              (ES9Types.mkAsyncESQLRequest base)
+                { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s"
+                }
+            json = encode areq
+        json `shouldSatisfy` hasKey "query"
+        json `shouldSatisfy` hasKey "time_zone"
+        json `shouldSatisfy` hasKey "include_execution_metadata"
+        json `shouldSatisfy` hasKey "wait_for_completion_timeout"
 
   describe "ESQLResult JSON" $ do
     it "decodes a complete synchronous response with all spec fields" $ do
@@ -481,12 +534,12 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
       it "returns rows from an indexed document" $
         withTestEnv $ do
           _ <- insertData
-          let req = minimalReq ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
           result <- do
             backend <- liftIO detectBackendType
+            let q = "FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5"
             if backend == Just ElasticSearch9
-              then ClientES9.esql req
-              else ClientES8.esql req
+              then ClientES9.esql (minimalES9Req q)
+              else ClientES8.esql (minimalReq q)
           case result of
             Left e -> liftIO $ expectationFailure $ "esql failed: " <> show e
             Right esqlResult -> liftIO $ do
@@ -531,14 +584,12 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
               ES8Types.ESQLRequest
                 { esqlQuery = "FROM logs | LIMIT 10",
                   esqlLocale = Nothing,
-                  esqlTimeZone = Nothing,
                   esqlFilter = Nothing,
                   esqlParams = Nothing,
                   esqlColumnar = Just True,
                   esqlProfile = Just True,
                   esqlTables = Nothing,
-                  esqlIncludeCcsMetadata = Just True,
-                  esqlIncludeExecutionMetadata = Nothing
+                  esqlIncludeCcsMetadata = Just True
                 }
             areq = ES8Types.mkAsyncESQLRequest base
             json = encode areq
@@ -551,14 +602,12 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
               ES8Types.ESQLRequest
                 { esqlQuery = "FROM logs | LIMIT 10",
                   esqlLocale = Just "en-US",
-                  esqlTimeZone = Just "UTC",
                   esqlFilter = Just (Filter (TermQuery (Term "user" "alice") Nothing)),
                   esqlParams = Just [toJSON ("foo" :: Text), toJSON (42 :: Int)],
                   esqlColumnar = Just True,
                   esqlProfile = Just True,
                   esqlTables = Nothing,
-                  esqlIncludeCcsMetadata = Just True,
-                  esqlIncludeExecutionMetadata = Nothing
+                  esqlIncludeCcsMetadata = Just True
                 }
             areq =
               (ES8Types.mkAsyncESQLRequest base)
@@ -765,19 +814,24 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
           withTestEnv $ do
             _ <- insertData
             backend <- liftIO detectBackendType
-            let base = minimalReq ("FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5")
-                -- wait_for_completion_timeout=5s + keep_on_completion=true so
-                -- the POST returns a completed result *and* stores it under
-                -- an id we can poll and delete.
-                areq =
-                  (ES8Types.mkAsyncESQLRequest base)
-                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
-                      ES8Types.asyncESQLRequestKeepOnCompletion = Just True
-                    }
+            let q = "FROM \"" <> unIndexName testIndex <> "\" | LIMIT 5"
+            -- wait_for_completion_timeout=5s + keep_on_completion=true so
+            -- the POST returns a completed result *and* stores it under
+            -- an id we can poll and delete.
             submitted <-
               if backend == Just ElasticSearch9
-                then ClientES9.esqlAsync areq
-                else ClientES8.esqlAsync areq
+                then
+                  ClientES9.esqlAsync $
+                    (ES9Types.mkAsyncESQLRequest (minimalES9Req q))
+                      { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                        ES9Types.asyncESQLRequestKeepOnCompletion = Just True
+                      }
+                else
+                  ClientES8.esqlAsync $
+                    (ES8Types.mkAsyncESQLRequest (minimalReq q))
+                      { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                        ES8Types.asyncESQLRequestKeepOnCompletion = Just True
+                      }
             case submitted of
               Left e ->
                 liftIO $ expectationFailure $ "esqlAsync failed: " <> show e
@@ -818,16 +872,20 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             -- whereas a malformed id would yield a 400. This exercises the
             -- real 'non-existent' path the 'StatusDependant' handler decodes.
             backend <- liftIO detectBackendType
-            let base = minimalReq "ROW x = 1"
-                areq =
-                  (ES8Types.mkAsyncESQLRequest base)
-                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
-                      ES8Types.asyncESQLRequestKeepOnCompletion = Just True
-                    }
             submitted <-
               if backend == Just ElasticSearch9
-                then ClientES9.esqlAsync areq
-                else ClientES8.esqlAsync areq
+                then
+                  ClientES9.esqlAsync $
+                    (ES9Types.mkAsyncESQLRequest (minimalES9Req "ROW x = 1"))
+                      { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                        ES9Types.asyncESQLRequestKeepOnCompletion = Just True
+                      }
+                else
+                  ClientES8.esqlAsync $
+                    (ES8Types.mkAsyncESQLRequest (minimalReq "ROW x = 1"))
+                      { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "5s",
+                        ES8Types.asyncESQLRequestKeepOnCompletion = Just True
+                      }
             case submitted of
               Left e
                 | endpointMissing e ->
@@ -864,17 +922,21 @@ spec = describe "ES|QL Query API (POST /_query)" $ do
             -- Submit a long-running async query (wait_for_completion_timeout=0ms
             -- forces the server to defer; keep_alive=5m retains the result under
             -- an id we can stop and then clean up).
-            let base = minimalReq "ROW x = 1"
-                areq =
-                  (ES8Types.mkAsyncESQLRequest base)
-                    { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
-                      ES8Types.asyncESQLRequestKeepAlive = Just "5m"
-                    }
             backend <- liftIO detectBackendType
             submitted <-
               if backend == Just ElasticSearch9
-                then ClientES9.esqlAsync areq
-                else ClientES8.esqlAsync areq
+                then
+                  ClientES9.esqlAsync $
+                    (ES9Types.mkAsyncESQLRequest (minimalES9Req "ROW x = 1"))
+                      { ES9Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                        ES9Types.asyncESQLRequestKeepAlive = Just "5m"
+                      }
+                else
+                  ClientES8.esqlAsync $
+                    (ES8Types.mkAsyncESQLRequest (minimalReq "ROW x = 1"))
+                      { ES8Types.asyncESQLRequestWaitForCompletionTimeout = Just "0ms",
+                        ES8Types.asyncESQLRequestKeepAlive = Just "5m"
+                      }
             case submitted of
               Left e
                 | endpointMissing e ->

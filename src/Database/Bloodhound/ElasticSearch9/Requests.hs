@@ -295,52 +295,80 @@ closePointInTime q =
     deleteWithBody @StatusDependant ["_pit"] (encode q)
 
 -- | 'esql' builds the 'BHRequest' for the ES|QL @POST /_query@ endpoint
--- (Elasticsearch 9.x). Re-uses the ES8 request and types because the wire
--- format is identical between ES8 and ES9.
+-- (Elasticsearch 9.x). The body is the encoded ES9 'ESQLRequest', which is a
+-- superset of the ES8 wire shape: it additionally carries the ES9-only
+-- @time_zone@ and @include_execution_metadata@ fields when set. The response
+-- is parsed into 'ESQLResult'.
+--
+-- Equivalent to @'esqlWith' req 'defaultESQLQueryOptions'@ — emits no
+-- query string.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-esql-query>.
 esql ::
   ESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
-esql = Requests8.esql
+esql = flip esqlWith defaultESQLQueryOptions
 
 -- | 'esqlWith' builds the 'BHRequest' for the ES|QL @POST /_query@
--- endpoint on Elasticsearch 9 with the documented URI query parameters.
--- The wire format is identical to ES8, so the ES8 request builder is
--- reused verbatim.
+-- endpoint on Elasticsearch 9 with the documented URI query parameters
+-- ('ESQLQueryOptions'). The body is the encoded ES9 'ESQLRequest'; the
+-- response is parsed into 'ESQLResult'.
+--
+-- Pass 'defaultESQLQueryOptions' to emit no query string (identical
+-- wire shape to 'esql').
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-rest.html>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-esql-query>.
 esqlWith ::
   ESQLRequest ->
   ESQLQueryOptions ->
   BHRequest StatusDependant (ParsedEsResponse ESQLResult)
-esqlWith = Requests8.esqlWith
+esqlWith req opts =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      mkEndpoint ["_query"]
+        `withQueries` esqlOptionsParams opts
 
 -- | 'esqlAsync' builds the 'BHRequest' for the async ES|QL
--- @POST /_query\/async@ endpoint on Elasticsearch 9. The wire format is
--- identical to ES8, so the ES8 request builder is reused verbatim.
+-- @POST /_query\/async@ endpoint on Elasticsearch 9. The body is the
+-- encoded 'AsyncESQLRequest' (an ES9 'ESQLRequest' plus the async-only
+-- @wait_for_completion_timeout@, @keep_alive@ and @keep_on_completion@
+-- body fields).
+--
+-- Equivalent to @'esqlAsyncWith' req 'defaultESQLQueryOptions'@ — emits
+-- no query string.
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-esql-async-query>.
 esqlAsync ::
   AsyncESQLRequest ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
-esqlAsync = Requests8.esqlAsync
+esqlAsync = flip esqlAsyncWith defaultESQLQueryOptions
 
 -- | 'esqlAsyncWith' builds the 'BHRequest' for the async ES|QL
 -- @POST /_query\/async@ endpoint on Elasticsearch 9 with the documented
--- URI query parameters. The wire format is identical to ES8, so the ES8
--- request builder is reused verbatim.
+-- URI query parameters. The body is the encoded 'AsyncESQLRequest'; the
+-- response is parsed into 'AsyncESQLResult'.
+--
+-- Pass 'defaultESQLQueryOptions' to emit no query string (identical
+-- wire shape to 'esqlAsync').
 --
 -- For more information see
--- <https://www.elastic.co/guide/en/elasticsearch/reference/current/esql-async.html>.
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-esql-async-query>.
 esqlAsyncWith ::
   AsyncESQLRequest ->
   ESQLQueryOptions ->
   BHRequest StatusDependant (ParsedEsResponse AsyncESQLResult)
-esqlAsyncWith = Requests8.esqlAsyncWith
+esqlAsyncWith req opts =
+  withBHResponseParsedEsResponse $
+    post @StatusDependant endpoint (encode req)
+  where
+    endpoint =
+      mkEndpoint ["_query", "async"]
+        `withQueries` esqlOptionsParams opts
 
 -- | 'getAsyncESQL' builds the 'BHRequest' for
 -- @GET /_query\/async\/{id}@ on Elasticsearch 9. The wire format is

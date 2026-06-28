@@ -26,14 +26,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
     EsqlProfileSection (..),
     esqlQueryLens,
     esqlLocaleLens,
-    esqlTimeZoneLens,
     esqlFilterLens,
     esqlParamsLens,
     esqlColumnarLens,
     esqlProfileLens,
     esqlTablesLens,
     esqlIncludeCcsMetadataLens,
-    esqlIncludeExecutionMetadataLens,
     esqlIsPartialLens,
     esqlAllColumnsLens,
     esqlClustersLens,
@@ -91,9 +89,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguag
   )
 where
 
-import qualified Data.Aeson.Key as K
+import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap (union)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
@@ -113,12 +111,16 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter)
 -- present in the current ES docs (deprecated\/removed); it has been
 -- dropped. Callers that previously set it can simply omit it.
 --
+-- The ES9-only body fields @time_zone@ (ES 9.4+) and
+-- @include_execution_metadata@ are not modelled here; they live on the
+-- ES9-specific request type in
+-- "Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.EsQueryLanguage".
+--
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-rest.html>.
 data ESQLRequest = ESQLRequest
   { esqlQuery :: Text,
     esqlLocale :: Maybe Text,
-    esqlTimeZone :: Maybe Text,
     esqlFilter :: Maybe Filter,
     esqlParams :: Maybe [Value],
     -- | @columnar@ — request columnar rather than row-oriented @values@
@@ -133,10 +135,7 @@ data ESQLRequest = ESQLRequest
     esqlTables :: Maybe Value,
     -- | @include_ccs_metadata@ — include cross-cluster search metadata in
     -- the response when applicable. Also honoured by the async endpoint.
-    esqlIncludeCcsMetadata :: Maybe Bool,
-    -- | @include_execution_metadata@ — attach execution metadata to the
-    -- response.
-    esqlIncludeExecutionMetadata :: Maybe Bool
+    esqlIncludeCcsMetadata :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -145,14 +144,12 @@ instance ToJSON ESQLRequest where
     omitNulls
       [ "query" .= esqlQuery,
         "locale" .= esqlLocale,
-        "time_zone" .= esqlTimeZone,
         "filter" .= esqlFilter,
         "params" .= esqlParams,
         "columnar" .= esqlColumnar,
         "profile" .= esqlProfile,
         "tables" .= esqlTables,
-        "include_ccs_metadata" .= esqlIncludeCcsMetadata,
-        "include_execution_metadata" .= esqlIncludeExecutionMetadata
+        "include_ccs_metadata" .= esqlIncludeCcsMetadata
       ]
 
 instance FromJSON ESQLRequest where
@@ -160,14 +157,12 @@ instance FromJSON ESQLRequest where
     ESQLRequest
       <$> o .: "query"
       <*> o .:? "locale"
-      <*> o .:? "time_zone"
       <*> o .:? "filter"
       <*> o .:? "params"
       <*> o .:? "columnar"
       <*> o .:? "profile"
       <*> o .:? "tables"
       <*> o .:? "include_ccs_metadata"
-      <*> o .:? "include_execution_metadata"
   parseJSON x = typeMismatch "ESQLRequest" x
 
 esqlQueryLens :: Lens' ESQLRequest Text
@@ -175,9 +170,6 @@ esqlQueryLens = lens esqlQuery (\x y -> x {esqlQuery = y})
 
 esqlLocaleLens :: Lens' ESQLRequest (Maybe Text)
 esqlLocaleLens = lens esqlLocale (\x y -> x {esqlLocale = y})
-
-esqlTimeZoneLens :: Lens' ESQLRequest (Maybe Text)
-esqlTimeZoneLens = lens esqlTimeZone (\x y -> x {esqlTimeZone = y})
 
 esqlFilterLens :: Lens' ESQLRequest (Maybe Filter)
 esqlFilterLens = lens esqlFilter (\x y -> x {esqlFilter = y})
@@ -197,10 +189,6 @@ esqlTablesLens = lens esqlTables (\x y -> x {esqlTables = y})
 esqlIncludeCcsMetadataLens :: Lens' ESQLRequest (Maybe Bool)
 esqlIncludeCcsMetadataLens =
   lens esqlIncludeCcsMetadata (\x y -> x {esqlIncludeCcsMetadata = y})
-
-esqlIncludeExecutionMetadataLens :: Lens' ESQLRequest (Maybe Bool)
-esqlIncludeExecutionMetadataLens =
-  lens esqlIncludeExecutionMetadata (\x y -> x {esqlIncludeExecutionMetadata = y})
 
 -- | Column descriptor in an 'ESQLResult'. The server emits a @type@ string
 -- such as @"long"@, @"keyword"@, @"text"@, @"double"@, @"date"@, etc.
@@ -337,8 +325,8 @@ esqlTookLens = lens esqlTook (\x y -> x {esqlTook = y})
 -- 'ESQLRequest'; set them there and they are forwarded automatically
 -- when the async builder encodes the merged body. Note that the encoder
 -- forwards /every/ base field verbatim, so fields not documented for the
--- async endpoint (e.g. 'esqlTables', 'esqlIncludeExecutionMetadata') are
--- the caller's responsibility — leave them 'Nothing' for async use.
+-- async endpoint (e.g. 'esqlTables') are the caller's responsibility —
+-- leave them 'Nothing' for async use.
 --
 -- For more information see
 -- <https://www.elastic.co/guide/en/elasticsearch/reference/8.17/esql-async.html>.
@@ -682,9 +670,10 @@ omitNullsKeyMap = foldr go mempty
 -- ------------------------------------------------------------------ --
 
 -- | The @_clusters@ object emitted by @POST /_query@ and
--- @GET /_query/async/{id}@ when the request set @include_ccs_metadata@ (or
--- @include_execution_metadata@) to @true@ /and/ a cross-cluster search was
--- actually performed.
+-- @GET /_query/async/{id}@ when the request set @include_ccs_metadata@
+-- (ES8\/ES9) or @include_execution_metadata@ (ES9 only) to @true@ /and/ a
+-- cross-cluster search was actually performed (or, for
+-- @include_execution_metadata@, even when it was not).
 --
 -- The Elasticsearch 9 OpenAPI spec marks the six counters and the
 -- @details@ map as required; real-world responses occasionally omit

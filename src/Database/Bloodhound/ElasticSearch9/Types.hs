@@ -903,13 +903,13 @@ import Database.Bloodhound.Common.Types as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream as Reexport
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
-import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.EsQueryViews
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Inference
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.MigrationReindex
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 import Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.SearchApplications
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
+import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.EsQueryLanguage
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Features
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.HealthReport
 import Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
