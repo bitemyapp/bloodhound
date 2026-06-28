@@ -177,8 +177,6 @@ module Database.Bloodhound.Common.Requests
     TemplateInfo (..),
     GetTemplatesResponse (..),
     getComponentTemplate,
-    IndexTemplateInfo (..),
-    GetIndexTemplatesResponse (..),
     ComponentTemplateInfo (..),
     GetComponentTemplatesResponse (..),
     TemplateNamePattern (..),

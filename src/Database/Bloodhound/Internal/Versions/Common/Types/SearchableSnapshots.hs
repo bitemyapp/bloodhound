@@ -87,14 +87,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.SearchableSnapshots
 where
 
 import Data.Aeson
-import Data.Aeson.Key (Key)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
-  ( IndexName (..),
+  ( IndexName,
   )
 
 -- | The request body for

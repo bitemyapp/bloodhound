@@ -46,13 +46,12 @@ where
 
 import Conduit (ConduitT, MonadResource, liftIO, yield)
 import Data.ByteString (ByteString)
-import qualified Data.ByteString as BS
-import Data.Char (chr)
+import Data.ByteString qualified as BS
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Network.HTTP.Client (BodyReader, brRead)
 import Numeric (readDec)
@@ -194,7 +193,7 @@ decodeUtf8Lenient = TE.decodeUtf8With lenientDecode
 
 parseRetry :: ByteString -> Maybe Int
 parseRetry v = case readDec (charStr v) of
-  [(n, _)] -> Just n
+  (n, _) : _ -> Just n
   [] -> Nothing
   where
     -- readDec works on String; convert losslessly.

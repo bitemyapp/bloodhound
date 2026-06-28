@@ -92,19 +92,18 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Retriever
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as KM
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as KM
 import Data.String (IsString)
-import qualified Data.Text as T
-import qualified Data.Vector as V
+import Data.Text qualified as T
+import Data.Vector qualified as V
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Aggregation (SearchAfterKey)
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn (KnnQueryVectorBuilder)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( DocId (..),
     FieldName (..),
-    IndexName (..),
+    IndexName,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Query (Filter, Query)
 

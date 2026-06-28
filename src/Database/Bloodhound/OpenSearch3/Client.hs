@@ -241,14 +241,12 @@ import Control.Monad
 import Control.Monad.IO.Class (MonadIO)
 import Data.Aeson
 import Data.Aeson.KeyMap qualified as KM
-import Data.Aeson.Text (encodeToLazyText)
 import Data.ByteString.Lazy qualified as BL
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (fromMaybe)
 import Data.Monoid
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
-import Data.Text.Lazy qualified as TL
 import Data.Word (Word64)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport hiding
@@ -265,14 +263,12 @@ import Database.Bloodhound.Common.Client as Reexport hiding
     updateTransform,
     updateTransformWith,
   )
-import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Utils.SSE (newSSEState, readSSEEvent, sseData)
 import Database.Bloodhound.Internal.Versions.Common.Types.Knn
 import Database.Bloodhound.Internal.Versions.Common.Types.Search
 import Database.Bloodhound.OpenSearch3.Requests qualified as Requests
 import Database.Bloodhound.OpenSearch3.Types
-import Network.HTTP.Client qualified as HTTP (responseBody, responseStatus)
-import Network.HTTP.Types.Status qualified as NHTS (statusCode)
+import Network.HTTP.Client qualified as HTTP (responseBody)
 import Prelude hiding (filter, head)
 
 -- | 'pitSearch' uses the point in time (PIT) API of OpenSearch, for a given
@@ -1035,10 +1031,10 @@ detectIsLast resp =
     checkOutput out =
       executeOutputName out == Just "response"
         && fromMaybe False (executeOutputDataAsMap out >>= boolField "is_last")
-    boolField key value =
+    boolField k value =
       case value of
         Object o ->
-          case KM.lookup key o of
+          case KM.lookup k o of
             Just (Bool b) -> Just b
             _ -> Nothing
         _ -> Nothing

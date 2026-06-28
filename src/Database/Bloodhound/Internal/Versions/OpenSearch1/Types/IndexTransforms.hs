@@ -33,11 +33,9 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.IndexTransforms
   )
 where
 
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
-import qualified Data.Vector as V
+import Data.Vector qualified as V
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema

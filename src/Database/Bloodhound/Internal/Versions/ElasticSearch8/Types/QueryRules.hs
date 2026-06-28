@@ -48,7 +48,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
     pinnedActionsIdsLens,
     queryRulesetInfoIdLens,
     queryRulesetInfoRulesLens,
-    queryRulesetPutResponseResultLens,
     queryRulesetTestMatchCriteriaLens,
     queryRulesetTestResponseTotalLens,
     queryRulesetTestResponseMatchedLens,
@@ -58,7 +57,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.QueryRules
 where
 
 import Data.Aeson
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.String (IsString)
 import Database.Bloodhound.Internal.Utils.Imports
@@ -166,7 +164,7 @@ instance ToJSON Rule where
         "actions" .= rActions
       ]
         ++ [ "priority" .= p
-             | Just p <- [rPriority]
+           | Just p <- [rPriority]
            ]
 
 instance FromJSON Rule where

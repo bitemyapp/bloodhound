@@ -36,8 +36,6 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.CCR
 where
 
 import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $ccrSchema

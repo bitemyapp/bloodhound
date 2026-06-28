@@ -131,15 +131,12 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.SecurityAnalytics
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as K (fromText)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as K (fromText)
+import Data.Aeson.KeyMap qualified as KM
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.OpenSearch3.Types.AnomalyDetection
-  ( DetectorId,
-  )
 
 -- $schema
 --

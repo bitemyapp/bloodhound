@@ -539,11 +539,11 @@ instance ToJSON HotThreadsDocType where
 instance FromJSON HotThreadsDocType where
   parseJSON = withText "HotThreadsDocType" parse
     where
-      parse t = case lookup t pairs of
+      parse t = case lookup t renderedPairs of
         Just d -> return d
         Nothing -> fail ("Unexpected hot threads doc type " <> T.unpack t)
         where
-          pairs = [(renderHotThreadsDocType d, d) | d <- allHotThreadsDocTypes]
+          renderedPairs = [(renderHotThreadsDocType d, d) | d <- allHotThreadsDocTypes]
 
 -- | Exhaustive list of the named 'HotThreadsDocType' constructors
 -- (excluding 'OtherHotThreadsDocType', which is open-ended). Used by
@@ -3016,11 +3016,11 @@ instance ToJSON NodeInfoMetric where
 instance FromJSON NodeInfoMetric where
   parseJSON = withText "NodeInfoMetric" parse
     where
-      parse t = case lookup t pairs of
+      parse t = case lookup t renderedPairs of
         Just m -> return m
         Nothing -> fail ("Unexpected node info metric " <> T.unpack t)
         where
-          pairs = [(renderNodeInfoMetric m, m) | m <- allNodeInfoMetrics]
+          renderedPairs = [(renderNodeInfoMetric m, m) | m <- allNodeInfoMetrics]
 
 instance ToJSON NodeStatsMetric where
   toJSON = toJSON . renderNodeStatsMetric
@@ -3028,11 +3028,11 @@ instance ToJSON NodeStatsMetric where
 instance FromJSON NodeStatsMetric where
   parseJSON = withText "NodeStatsMetric" parse
     where
-      parse t = case lookup t pairs of
+      parse t = case lookup t renderedPairs of
         Just m -> return m
         Nothing -> fail ("Unexpected node stats metric " <> T.unpack t)
         where
-          pairs = [(renderNodeStatsMetric m, m) | m <- allNodeStatsMetrics]
+          renderedPairs = [(renderNodeStatsMetric m, m) | m <- allNodeStatsMetrics]
 
 instance ToJSON NodeUsageMetric where
   toJSON = toJSON . renderNodeUsageMetric
@@ -3040,11 +3040,11 @@ instance ToJSON NodeUsageMetric where
 instance FromJSON NodeUsageMetric where
   parseJSON = withText "NodeUsageMetric" parse
     where
-      parse t = case lookup t pairs of
+      parse t = case lookup t renderedPairs of
         Just m -> return m
         Nothing -> fail ("Unexpected node usage metric " <> T.unpack t)
         where
-          pairs = [(renderNodeUsageMetric m, m) | m <- allNodeUsageMetrics]
+          renderedPairs = [(renderNodeUsageMetric m, m) | m <- allNodeUsageMetrics]
 
 -- | Exhaustive list of the named 'NodeUsageMetric' constructors
 -- (excluding 'OtherNodeUsageMetric', which is open-ended). Used by

@@ -80,11 +80,8 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlFiltersCalen
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Maybe (catMaybes)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.String (IsString)
-import Data.Text (Text)
-import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @<filter_id>@ path segment of @\/_ml\/filters\/<filter_id>@.

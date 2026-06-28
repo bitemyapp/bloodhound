@@ -6,9 +6,6 @@ module Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
   ( PointInTime (..),
     pointInTimeIdLens,
     pointInTimeKeepAliveLens,
-    PITSummary (..),
-    pitSummaryIdLens,
-    pitSummaryKeepAliveLens,
 
     -- * Summaries
     PITSummary (..),
@@ -37,7 +34,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.PointInTime
   )
 where
 
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.ExpandWildcards
   ( ExpandWildcards,

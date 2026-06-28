@@ -60,7 +60,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.SimulateIngest
 where
 
 import Data.Aeson
-import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @merge_type@ query parameter of the simulate-ingest endpoints,
@@ -167,12 +166,12 @@ instance ToJSON SimulateIngestRequest where
     object $
       "docs" .= sirDocs
         : [ pair
-            | pair <-
-                [ "component_template_substitutions" .= sirComponentTemplateSubstitutions,
-                  "index_template_substitutions" .= sirIndexTemplateSubstitutions,
-                  "mapping_addition" .= sirMappingAddition
-                ],
-              keep pair
+          | pair <-
+              [ "component_template_substitutions" .= sirComponentTemplateSubstitutions,
+                "index_template_substitutions" .= sirIndexTemplateSubstitutions,
+                "mapping_addition" .= sirMappingAddition
+              ],
+            keep pair
           ]
     where
       -- The @docs@ array is a required key, so it is emitted unconditionally
@@ -228,15 +227,15 @@ instance ToJSON SimulateIngestResponseInner where
     object $
       "executed_pipelines" .= siriExecutedPipelines
         : [ pair
-            | pair <-
-                [ "_id" .= siriId,
-                  "_index" .= siriIndex,
-                  "_source" .= siriSource,
-                  "ignored_fields" .= siriIgnoredFields,
-                  "error" .= siriError,
-                  "effective_mapping" .= siriEffectiveMapping
-                ],
-              keep pair
+          | pair <-
+              [ "_id" .= siriId,
+                "_index" .= siriIndex,
+                "_source" .= siriSource,
+                "ignored_fields" .= siriIgnoredFields,
+                "error" .= siriError,
+                "effective_mapping" .= siriEffectiveMapping
+              ],
+            keep pair
           ]
     where
       -- @executed_pipelines@ is emitted unconditionally (even when empty)

@@ -26,8 +26,7 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLAgent
   )
 where
 
-import Data.Aeson.Key (Key)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Int (Int64)
 import Database.Bloodhound.Internal.Utils.Imports
 

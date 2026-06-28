@@ -1,18 +1,19 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# OPTIONS_GHC -Wno-deprecations #-}
 
 module Database.Bloodhound.Internal.Utils.Requests where
 
 import Data.Aeson (FromJSON, eitherDecode)
-import qualified Data.ByteString.Lazy.Char8 as L
+import Data.ByteString.Lazy.Char8 qualified as L
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Network.HTTP.Client (responseBody, responseStatus)
-import qualified Network.HTTP.Types.Method as NHTM
-import qualified Network.HTTP.Types.Status as NHTS
+import Network.HTTP.Types.Method qualified as NHTM
+import Network.HTTP.Types.Status qualified as NHTS
 import Prelude hiding (filter, head)
 
 delete ::

@@ -71,10 +71,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security.ServiceAccoun
 where
 
 import Data.Aeson
-import Data.Aeson.Key (Key, fromText, toText)
+import Data.Aeson.Key (fromText, toText)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes)
 import Data.String (IsString)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens, omitNulls)
@@ -165,8 +165,8 @@ newtype ServiceAccountsListResponse = ServiceAccountsListResponse
 
 instance FromJSON ServiceAccountsListResponse where
   parseJSON = withObject "ServiceAccountsListResponse" $ \o -> do
-    let pairs = KM.toList o
-    entries <- traverse parseEntry pairs
+    let kvPairs = KM.toList o
+    entries <- traverse parseEntry kvPairs
     pure (ServiceAccountsListResponse entries)
     where
       parseEntry (k, v) = do

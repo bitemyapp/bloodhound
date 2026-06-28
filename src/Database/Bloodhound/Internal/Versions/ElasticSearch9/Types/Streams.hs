@@ -52,9 +52,7 @@ where
 
 import Data.Aeson
 import Data.Map.Strict qualified as M
-import Data.Maybe (catMaybes)
 import Data.String (IsString)
-import Data.Text (Text)
 import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Units

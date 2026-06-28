@@ -119,13 +119,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlDataFrameAna
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Maybe (catMaybes)
-import Data.Scientific (Scientific)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.String (IsString)
-import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Vector as V
+import Data.Text qualified as T
+import Data.Vector qualified as V
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @<id>@ path segment of

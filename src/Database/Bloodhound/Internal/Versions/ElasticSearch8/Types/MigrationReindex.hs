@@ -85,8 +85,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.MigrationReind
 where
 
 import Data.Aeson
-import Data.Maybe (catMaybes)
-import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( IndexName,

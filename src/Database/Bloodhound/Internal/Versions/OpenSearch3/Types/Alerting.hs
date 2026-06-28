@@ -132,10 +132,9 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Alerting
 where
 
 import Data.Aeson
-import qualified Data.Aeson.Key as K (fromText)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Key qualified as K (fromText)
+import Data.Aeson.KeyMap qualified as KM
 import Data.Int (Int64)
-import qualified Data.Text as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Numeric.Natural (Natural)
 
@@ -484,9 +483,9 @@ instance ToJSON Trigger where
         ]
       wrappedBodies o =
         [ (wk, v)
-          | k <- alertingTriggerWrapperKeys,
-            let wk = K.fromText k,
-            Just v <- [KM.lookup wk o]
+        | k <- alertingTriggerWrapperKeys,
+          let wk = K.fromText k,
+          Just v <- [KM.lookup wk o]
         ]
 
 instance FromJSON Trigger where
@@ -505,7 +504,7 @@ instance FromJSON Trigger where
           [] -> o
       mapMaybeWrapper o =
         [ KM.lookup (K.fromText k) o >>= (\case Object ob -> Just ob; _ -> Nothing)
-          | k <- alertingTriggerWrapperKeys
+        | k <- alertingTriggerWrapperKeys
         ]
 
 -- | The top-level 'Monitor' document. Typed fields cover every key the

@@ -62,7 +62,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security.Roles
 where
 
 import Data.Aeson
-import Data.Aeson.Key (Key, fromText, toText)
+import Data.Aeson.Key (fromText, toText)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
 import Data.Maybe (catMaybes, fromMaybe)
@@ -254,8 +254,8 @@ newtype RolesListResponse = RolesListResponse
 
 instance FromJSON RolesListResponse where
   parseJSON = withObject "RolesListResponse" $ \o -> do
-    let pairs = KM.toList o
-    entries <- traverse parseEntry pairs
+    let kvPairs = KM.toList o
+    entries <- traverse parseEntry kvPairs
     pure (RolesListResponse entries)
     where
       parseEntry (k, v) = do

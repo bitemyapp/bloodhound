@@ -119,14 +119,12 @@ import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Word (Word64)
 import Database.Bloodhound.Internal.Utils.Imports
-  ( Lens',
-    lens,
-    showText,
+  ( showText,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( DocId (..),
     FieldName (..),
-    IndexName (..),
+    IndexName,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.VersionType
   ( VersionType,

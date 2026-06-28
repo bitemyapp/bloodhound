@@ -140,7 +140,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Search
   )
 where
 
-import qualified Data.HashMap.Strict as HM
+import Data.HashMap.Strict qualified as HM
 import Data.Word (Word32)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Internal.Utils.Imports
@@ -154,10 +154,6 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Query
 import Database.Bloodhound.Internal.Versions.Common.Types.Retriever
 import Database.Bloodhound.Internal.Versions.Common.Types.Sort
 import Database.Bloodhound.Internal.Versions.Common.Types.Suggest
-import Database.Bloodhound.Internal.Versions.Common.Types.Units
-  ( TimeUnits (..),
-    timeUnitsSuffix,
-  )
 
 -- | 'unpackId' is a silly convenience function that gets used once.
 unpackId :: DocId -> Text

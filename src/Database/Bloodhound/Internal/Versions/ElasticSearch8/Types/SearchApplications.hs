@@ -73,7 +73,7 @@ where
 
 import Data.Aeson
 import Data.String (IsString)
-import Data.Word (Word, Word64)
+import Data.Word (Word64)
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Script (ScriptLanguage)

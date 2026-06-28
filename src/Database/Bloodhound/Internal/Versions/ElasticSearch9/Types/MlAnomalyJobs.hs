@@ -122,12 +122,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.MlAnomalyJobs
 where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Maybe (catMaybes)
-import Data.Scientific (Scientific)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.String (IsString)
-import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @<job_id>@ path segment of

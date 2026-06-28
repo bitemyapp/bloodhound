@@ -241,8 +241,6 @@ module Database.Bloodhound.OpenSearch3.Requests
     getAutoFollowStats,
     createAutoFollowPattern,
     deleteAutoFollowPattern,
-    searchDetectorTasks,
-    topAnomalies,
     createTransform,
     updateTransform,
     updateTransformWith,
@@ -253,16 +251,6 @@ module Database.Bloodhound.OpenSearch3.Requests
     explainTransform,
     previewTransform,
     deleteTransform,
-    searchDetectorTasks,
-    topAnomalies,
-    createRollup,
-    createRollupWith,
-    getRollup,
-    getAllRollups,
-    deleteRollup,
-    startRollup,
-    stopRollup,
-    explainRollup,
     getJobSchedulerJobs,
     getJobSchedulerLocks,
     getJobSchedulerLock,
@@ -297,7 +285,6 @@ import Database.Bloodhound.Common.Types hiding
   )
 import Database.Bloodhound.Internal.Utils.Imports (deleteSeveral, showText)
 import Database.Bloodhound.Internal.Utils.Requests
-import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive
 import Database.Bloodhound.OpenSearch3.Types
 import Network.HTTP.Client (responseBody)
 import Prelude hiding (filter, head)
@@ -1793,8 +1780,8 @@ listMemories mMaxResults mNextToken =
     get @StatusDependant endpoint
   where
     baseEndpoint = mkEndpoint ["_plugins", "_ml", "memory"]
-    endpoint = withQueries baseEndpoint pairs
-    pairs =
+    endpoint = withQueries baseEndpoint renderedPairs
+    renderedPairs =
       catMaybes
         [ fmap (\n -> ("max_results", Just (T.pack (show n)))) mMaxResults,
           fmap (\n -> ("next_token", Just (T.pack (show n)))) mNextToken

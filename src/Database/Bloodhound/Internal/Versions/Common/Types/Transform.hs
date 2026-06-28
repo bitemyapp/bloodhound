@@ -227,7 +227,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Indices
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( FieldName (..),
-    IndexName (..),
+    IndexName,
   )
 
 -- | Identifies a transform in the @\/_transform\/{transform_id}@ URL path.

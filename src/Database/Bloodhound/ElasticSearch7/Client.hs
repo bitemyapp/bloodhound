@@ -2,6 +2,7 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -Wno-deprecations #-}
 
 -- |
 -- Module      : Database.Bloodhound.ElasticSearch7.Client
@@ -55,7 +56,6 @@ where
 
 import Control.Monad
 import Data.Aeson
-import Data.ByteString.Lazy qualified as L
 import Data.Monoid
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster

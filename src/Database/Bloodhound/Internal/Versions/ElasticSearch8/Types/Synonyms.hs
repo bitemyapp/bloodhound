@@ -40,9 +40,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.Synonyms
 where
 
 import Data.Aeson
-import Data.Maybe (catMaybes)
 import Data.String (IsString)
-import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @<synonyms_set>@ path segment of

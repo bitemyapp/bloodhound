@@ -34,7 +34,6 @@ module Database.Bloodhound.ElasticSearch7.Requests
 where
 
 import Data.Aeson
-import Data.ByteString.Lazy qualified as L
 import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport

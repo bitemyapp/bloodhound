@@ -46,7 +46,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch8.Types.BehavioralAnal
     -- * Collection (GET response)
     AnalyticsCollection (..),
     AnalyticsCollectionsResponse (..),
-    unAnalyticsCollectionsResponse,
 
     -- * PUT response
     AnalyticsCollectionPutResponse (..),

@@ -79,7 +79,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Security.Users
 where
 
 import Data.Aeson
-import Data.Aeson.Key (Key, fromText, toText)
+import Data.Aeson.Key (fromText, toText)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
 import Data.Maybe (catMaybes, fromMaybe)
@@ -362,7 +362,7 @@ instance ToJSON HasPrivilegesRequest where
       indexPairs :: [Pair]
       indexPairs =
         [ fromText (unIndexPattern p) .= object ["privileges" .= ps]
-          | (p, ps) <- hprIndex
+        | (p, ps) <- hprIndex
         ]
       -- One object key per application, nesting one object per resource:
       -- @{app: {resource: {privileges: [...]}}}@.
@@ -371,9 +371,9 @@ instance ToJSON HasPrivilegesRequest where
         [ fromText (unApplicationName a)
             .= object
               [ fromText (unResourceName r) .= object ["privileges" .= ps]
-                | (r, ps) <- rss
+              | (r, ps) <- rss
               ]
-          | (a, rss) <- hprApplication
+        | (a, rss) <- hprApplication
         ]
 
 instance FromJSON HasPrivilegesRequest where
@@ -456,8 +456,8 @@ instance FromJSON HasPrivilegesIndexResult where
     pure $
       HasPrivilegesIndexResult
         [ (IndexPrivilegeName (toText k), b)
-          | (k, v) <- KM.toList o,
-            Just b <- [parseBool v]
+        | (k, v) <- KM.toList o,
+          Just b <- [parseBool v]
         ]
 
 instance ToJSON HasPrivilegesIndexResult where
@@ -465,7 +465,7 @@ instance ToJSON HasPrivilegesIndexResult where
     Object $
       KM.fromList
         [ fromText (unIndexPrivilegeName p) .= Bool b
-          | (p, b) <- ps
+        | (p, b) <- ps
         ]
 
 -- | The application privileges result for a single application: a
@@ -487,8 +487,8 @@ instance FromJSON HasPrivilegesApplicationResult where
             ( \o' ->
                 pure
                   [ (ApplicationPrivilegeName (toText k'), b)
-                    | (k', v') <- KM.toList o',
-                      Just b <- [parseBool v']
+                  | (k', v') <- KM.toList o',
+                    Just b <- [parseBool v']
                   ]
             )
             v
@@ -499,11 +499,11 @@ instance ToJSON HasPrivilegesApplicationResult where
     Object $
       KM.fromList
         [ fromText (unResourceName r) .= object privPairs
-          | (r, ps) <- rs,
-            let privPairs =
-                  [ fromText (unApplicationPrivilegeName p) .= Bool b
-                    | (p, b) <- ps
-                  ]
+        | (r, ps) <- rs,
+          let privPairs =
+                [ fromText (unApplicationPrivilegeName p) .= Bool b
+                | (p, b) <- ps
+                ]
         ]
 
 -- | Response of @POST /_security/user[/{username}]/_has_privileges@:
@@ -592,7 +592,7 @@ instance ToJSON HasPrivilegesResponse where
                 ( "index"
                     .= object
                       [ fromText (unIndexPattern p) .= toJSON (HasPrivilegesIndexResult ps)
-                        | (p, ps) <- hpIndex
+                      | (p, ps) <- hpIndex
                       ]
                 ),
           if null hpApplication
@@ -602,7 +602,7 @@ instance ToJSON HasPrivilegesResponse where
                 ( "application"
                     .= object
                       [ fromText (unApplicationName a) .= toJSON (HasPrivilegesApplicationResult rs)
-                        | (a, rs) <- hpApplication
+                      | (a, rs) <- hpApplication
                       ]
                 )
         ]

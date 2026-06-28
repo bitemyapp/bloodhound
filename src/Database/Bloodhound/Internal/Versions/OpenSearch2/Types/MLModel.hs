@@ -27,11 +27,10 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.MLModel
   )
 where
 
-import Data.Aeson.Key (fromText, toText)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Int (Int64)
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
+import Data.Map.Strict qualified as M
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema

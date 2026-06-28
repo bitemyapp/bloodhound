@@ -34,7 +34,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
     downsampleRequestSamplingMethodLens,
 
     -- * Rollup strategy (shared enum)
-    SamplingMethod (..),
+    SamplingMethod,
 
     -- * Response
     DownsampleResponse (..),

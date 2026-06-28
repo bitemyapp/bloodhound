@@ -33,10 +33,9 @@ module Database.Bloodhound.Internal.Versions.OpenSearch3.Types.Rollups
   )
 where
 
-import qualified Data.Aeson.KeyMap as KeyMap
-import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
-import qualified Data.Text as T
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema

@@ -70,9 +70,7 @@ where
 
 import Data.Aeson
 import Data.Map.Strict qualified as M
-import Data.Scientific (Scientific)
 import Data.String (IsString)
-import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- | The @<id>@ path segment of

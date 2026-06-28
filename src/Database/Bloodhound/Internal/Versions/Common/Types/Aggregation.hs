@@ -4,10 +4,10 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Aggregation where
 
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as X
+import Data.Map.Strict qualified as M
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Highlight (HitHighlight)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
@@ -537,7 +537,7 @@ instance ToJSON Aggregation where
               "missing" .= missing
             ]
       ]
-  toJSON (HistogramAgg (HistogramAggregation field interval missing minDocCount extendedBounds hardBounds offset keyed aggs)) =
+  toJSON (HistogramAgg (HistogramAggregation field interval missing minDocCount extendedBounds hardBounds offset keyed subAggs)) =
     omitNulls
       [ "histogram"
           .= omitNulls
@@ -550,21 +550,21 @@ instance ToJSON Aggregation where
               "offset" .= offset,
               "keyed" .= keyed
             ],
-        "aggs" .= aggs
+        "aggs" .= subAggs
       ]
   toJSON (RangeAgg a) =
     object
       [ "range" .= a
       ]
-  toJSON (NestedAgg (NestedAggregation path aggs)) =
+  toJSON (NestedAgg (NestedAggregation path subAggs)) =
     omitNulls
       [ "nested"
           .= omitNulls
             [ "path" .= path
             ],
-        "aggs" .= aggs
+        "aggs" .= subAggs
       ]
-  toJSON (PercentileAgg (PercentileAggregation field percents tdigest hdr missing keyed aggs)) =
+  toJSON (PercentileAgg (PercentileAggregation field percents tdigest hdr missing keyed subAggs)) =
     omitNulls
       [ "percentiles"
           .= omitNulls
@@ -575,7 +575,7 @@ instance ToJSON Aggregation where
               "missing" .= missing,
               "keyed" .= keyed
             ],
-        "aggs" .= aggs
+        "aggs" .= subAggs
       ]
   toJSON (AvgBucketAgg a) = object ["avg_bucket" .= a]
   toJSON (SumBucketAgg a) = object ["sum_bucket" .= a]

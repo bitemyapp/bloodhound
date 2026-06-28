@@ -58,7 +58,7 @@ import Data.Aeson
   )
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import Data.Word (Word, Word8)
+import Data.Word (Word8)
 import Database.Bloodhound.Internal.Utils.Imports (showText)
 import Optics.Lens
 

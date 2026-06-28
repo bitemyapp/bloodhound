@@ -1210,8 +1210,8 @@ listMemories mMaxResults mNextToken =
     get @StatusDependant endpoint
   where
     baseEndpoint = mkEndpoint ["_plugins", "_ml", "memory"]
-    endpoint = withQueries baseEndpoint pairs
-    pairs =
+    endpoint = withQueries baseEndpoint renderedPairs
+    renderedPairs =
       catMaybes
         [ fmap (\n -> ("max_results", Just (T.pack (show n)))) mMaxResults,
           fmap (\n -> ("next_token", Just (T.pack (show n)))) mNextToken

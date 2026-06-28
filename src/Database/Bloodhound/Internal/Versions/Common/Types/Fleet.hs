@@ -30,7 +30,6 @@
 module Database.Bloodhound.Internal.Versions.Common.Types.Fleet
   ( -- * Checkpoints
     GlobalCheckpoint (..),
-    unGlobalCheckpoint,
 
     -- * Get global checkpoints
     FleetGlobalCheckpointsResponse (..),

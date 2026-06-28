@@ -167,7 +167,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Rollup
 where
 
 import Data.Aeson
-import Data.Aeson.Key (Key, fromText, toText)
+import Data.Aeson.Key (fromText, toText)
 import Data.Aeson.KeyMap (KeyMap)
 import Data.Aeson.KeyMap qualified as KM
 import Data.Foldable (toList)
@@ -183,14 +183,13 @@ import Database.Bloodhound.Internal.Utils.Imports
     Parser,
     lens,
     omitNulls,
-    showText,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices
   ( IndexPattern (..),
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes
   ( FieldName (..),
-    IndexName (..),
+    IndexName,
   )
 
 -- | Identifies a rollup job in the @\/_rollup\/job\/{job_id}@ URL path.
@@ -902,11 +901,11 @@ newtype RollupCapabilitiesResponse = RollupCapabilitiesResponse
 
 instance FromJSON RollupCapabilitiesResponse where
   parseJSON = withObject "RollupCapabilitiesResponse" $ \o -> do
-    pairs <-
+    kvPairs <-
       traverse
         (\(k, v) -> (toText k,) <$> parseJSON v)
         (KM.toList o)
-    pure $ RollupCapabilitiesResponse (Map.fromList pairs)
+    pure $ RollupCapabilitiesResponse (Map.fromList kvPairs)
 
 instance ToJSON RollupCapabilitiesResponse where
   toJSON (RollupCapabilitiesResponse m) =

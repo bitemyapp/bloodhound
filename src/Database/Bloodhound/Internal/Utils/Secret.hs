@@ -33,7 +33,6 @@ module Database.Bloodhound.Internal.Utils.Secret
 where
 
 import Data.Aeson
-import Data.Aeson.Types (FromJSONKey, ToJSONKey)
 import Data.String (IsString)
 import Data.Text (Text)
 import Database.Bloodhound.Internal.Utils.Imports (Hashable)

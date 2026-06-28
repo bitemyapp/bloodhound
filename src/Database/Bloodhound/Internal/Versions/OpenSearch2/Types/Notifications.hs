@@ -45,12 +45,11 @@ module Database.Bloodhound.Internal.Versions.OpenSearch2.Types.Notifications
   )
 where
 
-import qualified Data.Aeson.Key as K (fromText)
-import qualified Data.Aeson.KeyMap as KM
-import Data.List.NonEmpty (NonEmpty)
+import Data.Aeson.Key qualified as K (fromText)
+import Data.Aeson.KeyMap qualified as KM
 import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
-import qualified Data.Text as T
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 import Numeric.Natural (Natural)
 

@@ -4,6 +4,7 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
+{-# OPTIONS_GHC -Wno-deprecations #-}
 
 -- |
 -- Module : Database.Bloodhound.Client
@@ -75,7 +76,6 @@ import Data.Monoid
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
-import Data.Typeable
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens)
 import GHC.Exts
@@ -451,7 +451,7 @@ data EsError = EsError
   { errorStatus :: Maybe Int,
     errorMessage :: Text
   }
-  deriving stock (Eq, Show, Typeable)
+  deriving stock (Eq, Show)
 
 {-# DEPRECATED errorStatus "deprecated since ElasticSearch 6.0" #-}
 

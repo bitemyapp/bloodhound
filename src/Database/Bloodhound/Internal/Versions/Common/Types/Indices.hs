@@ -434,7 +434,7 @@ import Data.Map.Strict qualified as M
 import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Traversable qualified as DT
-import Data.Word (Word, Word32, Word64)
+import Data.Word (Word32, Word64)
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Utils.StringlyTyped
@@ -734,11 +734,11 @@ parseByteSize t =
     then Nothing
     else do
       n <- readMay (T.unpack numStr) :: Maybe Integer
-      mult <- lookupMultiplier suffixStr
-      let product = n * toInteger mult
-      if product > toInteger (maxBound :: Int)
+      mult <- lookupMultiplier suffixStr :: Maybe Integer
+      let prod = n * toInteger mult
+      if prod > toInteger (maxBound :: Int)
         then Nothing
-        else Just (Bytes (fromInteger product))
+        else Just (Bytes (fromInteger prod))
   where
     isAsciiDigit c = c >= '0' && c <= '9'
     (numStr, suffixStr) = T.span isAsciiDigit t
@@ -1958,8 +1958,8 @@ newtype GetTemplatesResponse = GetTemplatesResponse
 
 instance FromJSON GetTemplatesResponse where
   parseJSON = withObject "GetTemplatesResponse" $ \o -> do
-    let pairs = X.toList o
-    templates <- forM pairs $ \(k, v) -> do
+    let kvPairs = X.toList o
+    templates <- forM kvPairs $ \(k, v) -> do
       info <- parseJSON v :: Parser TemplateInfo
       pure info {tiName = TemplateName (AK.toText k)}
     pure $ GetTemplatesResponse templates
