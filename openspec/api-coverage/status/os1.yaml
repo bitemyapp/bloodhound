@@ -254,15 +254,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#delete-an-index-rollup-job
     note: DELETE /_plugins/_rollup/jobs/{rollup_id}
 
-  deleteSMPolicy:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:deleteSMPolicy
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#delete-policy
-    note: ~
-
   deleteTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:deleteTransform
@@ -325,15 +316,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#explain-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}/_explain
-
-  explainSMPolicies:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:explainSMPolicies
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#explain-policy
-    note: ~
 
   explainSQL:
     status: implemented
@@ -596,24 +578,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#get-an-index-rollup-job
     note: GET /_plugins/_rollup/jobs/{rollup_id}
 
-  getSMPolicies:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:getSMPolicies
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policies
-    note: ~
-
-  getSMPolicy:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:getSMPolicy
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#get-policy
-    note: ~
-
   getSQLStats:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:getSQLStats
@@ -658,15 +622,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#pause-replication
     note: POST /_plugins/_replication/{follower-index}/_pause
-
-  postSMPolicy:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:postSMPolicy
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
-    note: ~
 
   pplQuery:
     status: implemented
@@ -738,15 +693,6 @@ endpoints:
     kind: endpoint
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
-    note: ~
-
-  putSMPolicyWith:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:putSMPolicyWith
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
 
   registerModel:
@@ -929,15 +875,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_start
 
-  startSMPolicy:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:startSMPolicy
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#start-policy
-    note: ~
-
   startTransform:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:startTransform
@@ -973,15 +910,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-rollups/rollup-api/#start-or-stop-an-index-rollup-job
     note: POST /_plugins/_rollup/jobs/{rollup_id}/_stop
-
-  stopSMPolicy:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:stopSMPolicy
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#stop-policy
-    note: ~
 
   stopTransform:
     status: implemented

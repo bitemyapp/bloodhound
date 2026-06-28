@@ -30,7 +30,7 @@ import Database.Bloodhound.Common.Types as Reexport hiding
     TransformId,
     TransformStats,
     User,
-    unTransformId
+    unTransformId,
   )
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.AnomalyDetection as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.ISM as Reexport
@@ -42,4 +42,3 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats as Reexpo
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats as Reexport
-import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SnapshotManagement as Reexport

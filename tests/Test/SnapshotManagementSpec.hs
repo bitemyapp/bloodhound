@@ -3,13 +3,12 @@
 module Test.SnapshotManagementSpec (spec) where
 
 import Data.Aeson (Value (..), decode, encode, object, (.=))
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.List (sort)
-import qualified Data.Map.Strict as Map
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3
+import Data.Map.Strict qualified as Map
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3
 import TestsUtils.Import
 import Prelude
 
@@ -19,12 +18,13 @@ import Prelude
 -- by the OS3 'Requests' module, or against JSON fixtures quoted verbatim
 -- from the SM API docs.
 --
--- The three OS 'Requests' modules produce byte-identical 'BHRequest's at
--- runtime (the SM type modules are byte-identical mirrors of each other).
--- Following the 'Test.OSAsyncSearchSpec' precedent we exercise OS3 for the
--- detailed shape assertions and add a cross-version equivalence check on
--- one representative endpoint ('getSMPolicies') to guard against
--- refactors that silently diverge the three modules.
+-- The OS2 and OS3 'Requests' modules produce byte-identical 'BHRequest's
+-- at runtime (the SM type modules are byte-identical mirrors of each
+-- other). The SM plugin was introduced in OpenSearch 2.1, so OS1 does not
+-- carry this surface; following the 'Test.OSAsyncSearchSpec' precedent we
+-- exercise OS3 for the detailed shape assertions and add a cross-version
+-- equivalence check on one representative endpoint ('getSMPolicies') to
+-- guard against refactors that silently diverge the two modules.
 --
 -- See <https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/>
 spec :: Spec
@@ -109,12 +109,10 @@ spec = describe "OpenSearch Snapshot Management (SM) API" $ do
       let req = OS3Requests.getSMPolicies (Just OS3.defaultGetSMPoliciesQuery)
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
 
-    it "produces the same path across OS1, OS2 and OS3 (path equivalence)" $ do
-      let path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.getSMPolicies Nothing))
-          path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getSMPolicies Nothing))
+    it "produces the same path across OS2 and OS3 (path equivalence)" $ do
+      let path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getSMPolicies Nothing))
           path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.getSMPolicies Nothing))
-      path1 `shouldBe` ["_plugins", "_sm", "policies"]
-      path1 `shouldBe` path2
+      path2 `shouldBe` ["_plugins", "_sm", "policies"]
       path2 `shouldBe` path3
 
   describe "deleteSMPolicy endpoint shape" $ do
