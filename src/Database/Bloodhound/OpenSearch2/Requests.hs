@@ -82,7 +82,6 @@ module Database.Bloodhound.OpenSearch2.Requests
     deleteAgent,
     searchAgents,
     executeAgent,
-    executeAgentAsync,
     warmupNeuralIndex,
     clearNeuralCache,
     warmupKnnIndex,
@@ -910,7 +909,10 @@ searchAgents mQuery = withBHResponseParsedEsResponse innerReq
 -- (opaque @parameters@ map and\/or polymorphic @input@).
 --
 -- For asynchronous execution (OpenSearch 3.0+; not available on OS 2.x)
--- use 'executeAgentAsync' on an OpenSearch 3 client.
+-- use 'Database.Bloodhound.OpenSearch3.Client.executeAgentAsync' on an
+-- OpenSearch 3 client. The asynchronous variant is intentionally not
+-- exposed on OpenSearch 2 because its @?async=true@ query parameter is
+-- rejected by OS 2.x servers.
 -- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
 executeAgent ::
   AgentId ->
@@ -921,27 +923,6 @@ executeAgent agentId req =
     post @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"]
-
--- | 'executeAgentAsync' is provided on OpenSearch 2 for API symmetry
--- with OpenSearch 3, but the @?async=true@ query parameter requires
--- OpenSearch 3.0+. On an OS 2.x cluster this request will be rejected
--- by the server. OpenSearch 2 callers should use 'executeAgent' (the
--- synchronous form); prefer the OpenSearch 3 client
--- ('Database.Bloodhound.OpenSearch3.Client.executeAgentAsync') when
--- targeting a 3.x cluster.
--- See <https://docs.opensearch.org/2.18/ml-commons-plugin/api/agent-apis/execute-agent/>
-executeAgentAsync ::
-  AgentId ->
-  ExecuteAgentRequest ->
-  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
-executeAgentAsync agentId req =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode req)
-  where
-    endpoint =
-      withQueries
-        (mkEndpoint ["_plugins", "_ml", "agents", unAgentId agentId, "_execute"])
-        [("async", Just "true")]
 
 -- | 'predict' invokes a deployed model. The path carries an
 -- @algorithm_name@ and a @model_id@; the request body and the response are

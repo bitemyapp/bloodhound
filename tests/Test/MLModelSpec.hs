@@ -4,23 +4,23 @@ module Test.MLModelSpec (spec) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), decode, eitherDecode, encode, object, (.=))
-import qualified Data.ByteString.Char8 as BS
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Char8 qualified as BS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Either (isLeft)
 import Data.HashMap.Strict (HashMap)
-import qualified Data.HashMap.Strict as HashMap
+import Data.HashMap.Strict qualified as HashMap
 import Data.Int (Int64)
-import qualified Data.Map.Strict as M
-import qualified Data.Text as Text
+import Data.Map.Strict qualified as M
+import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.Bloodhound.Client.Cluster (BH)
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1Types
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2Types
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3Types
+import Database.Bloodhound.OpenSearch1.Requests qualified as OS1Requests
+import Database.Bloodhound.OpenSearch1.Types qualified as OS1Types
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2Types
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3Types
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
@@ -993,8 +993,7 @@ spec = do
         typ `shouldBe` "FUTURE_EVENT"
       it "round-trips every documented variant" $
         mapM_
-          ( \ev -> (decode . encode) ev `shouldBe` Just (ev :: OS3Types.AgUIEvent)
-          )
+          (\ev -> (decode . encode) ev `shouldBe` Just (ev :: OS3Types.AgUIEvent))
           [ OS3Types.AgUIRunStarted 1 "t" "r",
             OS3Types.AgUITextMessageStart 2 "m" "assistant",
             OS3Types.AgUITextMessageContent 3 "m" "delta",
@@ -1525,26 +1524,6 @@ spec = do
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.executeAgent (OS3Types.AgentId "z") os3Req))
       os2 `shouldBe` ["_plugins", "_ml", "agents", "z", "_execute"]
       os3 `shouldBe` os2
-
-    it "OS2/OS3 build the same executeAgentAsync path + ?async=true (OS1 excluded)" $ do
-      let os2Req =
-            OS2Types.ExecuteAgentRequest
-              { OS2Types.executeAgentParameters = Nothing,
-                OS2Types.executeAgentInput = Nothing
-              }
-          os3Req =
-            OS3Types.ExecuteAgentRequest
-              { OS3Types.executeAgentParameters = Nothing,
-                OS3Types.executeAgentInput = Nothing
-              }
-          os2path = getRawEndpoint (bhRequestEndpoint (OS2Requests.executeAgentAsync (OS2Types.AgentId "z") os2Req))
-          os3path = getRawEndpoint (bhRequestEndpoint (OS3Requests.executeAgentAsync (OS3Types.AgentId "z") os3Req))
-          os2q = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.executeAgentAsync (OS2Types.AgentId "z") os2Req))
-          os3q = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.executeAgentAsync (OS3Types.AgentId "z") os3Req))
-      os2path `shouldBe` ["_plugins", "_ml", "agents", "z", "_execute"]
-      os3path `shouldBe` os2path
-      os2q `shouldBe` [("async", Just "true")]
-      os3q `shouldBe` os2q
 
     it "OS1/OS2/OS3 build the same registerModel path and ?deploy=true query" $ do
       let os1Req =
