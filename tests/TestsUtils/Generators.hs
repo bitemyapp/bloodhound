@@ -4,13 +4,13 @@
 
 module TestsUtils.Generators where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.List as L
-import qualified Data.List.NonEmpty as NE
-import qualified Data.Map as M
+import Data.Aeson.KeyMap qualified as X
+import Data.List qualified as L
+import Data.List.NonEmpty qualified as NE
+import Data.Map qualified as M
 import Data.Scientific (Scientific)
-import qualified Data.Text as T
-import qualified Data.Versions as Versions
+import Data.Text qualified as T
+import Data.Versions qualified as Versions
 import Database.Bloodhound
 import Generic.Random
 import TestsUtils.ApproxEq

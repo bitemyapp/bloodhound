@@ -19,7 +19,7 @@ import Control.Monad.Reader as X
 import Data.Aeson as X
 import Data.Aeson.TH as X
 import Data.Aeson.Types as X (parseEither)
-import qualified Data.List as L
+import Data.List qualified as L
 import Data.List.NonEmpty as X (NonEmpty (..))
 import Data.Maybe as X
 import Data.Monoid as X
