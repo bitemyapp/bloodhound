@@ -464,6 +464,8 @@ module Database.Bloodhound.Common.Client
     renderNodeInfoMetric,
     NodeStatsMetric (..),
     renderNodeStatsMetric,
+    NodeStatsLevel (..),
+    renderNodeStatsLevel,
     NodeUsageMetric (..),
     renderNodeUsageMetric,
 

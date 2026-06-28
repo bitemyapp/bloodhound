@@ -1052,7 +1052,8 @@ getNodesInfo sel = getNodesInfoWith sel defaultNodeInfoOptions
 
 -- | 'getNodesInfoWith' is the fully-parameterised form of
 -- 'getNodesInfo'. 'NodeInfoOptions' carries the @/{metrics}@ path
--- segment and the @master_timeout@ query parameter.
+-- segment and the @flat_settings@, @master_timeout@, and @timeout@
+-- query parameters.
 --
 -- Passing 'defaultNodeInfoOptions' yields a request byte-for-byte
 -- identical to 'getNodesInfo'.
@@ -1075,16 +1076,23 @@ getNodesInfoWith sel opts =
     selectionSeg = nodeSelectionSeg sel
     queries =
       catMaybes
-        [ ("master_timeout",) . Just . renderDuration <$> nioMasterTimeout opts
+        [ ("flat_settings",) . Just . renderBool <$> nioFlatSettings opts,
+          ("master_timeout",) . Just . renderDuration <$> nioMasterTimeout opts,
+          ("timeout",) . Just . renderDuration <$> nioTimeout opts
         ]
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 getNodesStats :: NodeSelection -> BHRequest StatusDependant NodesStats
 getNodesStats sel = getNodesStatsWith sel defaultNodeStatsOptions
 
 -- | 'getNodesStatsWith' is the fully-parameterised form of
 -- 'getNodesStats'. 'NodeStatsOptions' carries the @/{metrics}@ path
--- segment and the @master_timeout@ query parameter.
+-- segment and the documented query parameters (@completion_fields@,
+-- @fielddata_fields@, @fields@, @groups@, @level@, @types@,
+-- @master_timeout@, @timeout@, @include_segment_file_sizes@,
+-- @include_unloaded_segments@).
 --
 -- Passing 'defaultNodeStatsOptions' yields a request byte-for-byte
 -- identical to 'getNodesStats'.
@@ -1107,16 +1115,27 @@ getNodesStatsWith sel opts =
     selectionSeg = nodeSelectionSeg sel
     queries =
       catMaybes
-        [ ("master_timeout",) . Just . renderDuration <$> nsoMasterTimeout opts
+        [ ("completion_fields",) . Just <$> nsoCompletionFields opts,
+          ("fielddata_fields",) . Just <$> nsoFielddataFields opts,
+          ("fields",) . Just <$> nsoFields opts,
+          ("groups",) . Just <$> nsoGroups opts,
+          ("level",) . Just . renderNodeStatsLevel <$> nsoLevel opts,
+          ("types",) . Just <$> nsoTypes opts,
+          ("master_timeout",) . Just . renderDuration <$> nsoMasterTimeout opts,
+          ("timeout",) . Just . renderDuration <$> nsoTimeout opts,
+          ("include_segment_file_sizes",) . Just . renderBool <$> nsoIncludeSegmentFileSizes opts,
+          ("include_unloaded_segments",) . Just . renderBool <$> nsoIncludeUnloadedSegments opts
         ]
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
+    renderBool True = "true"
+    renderBool False = "false"
 
 getNodesUsage :: NodeSelection -> BHRequest StatusDependant NodesUsage
 getNodesUsage sel = getNodesUsageWith sel defaultNodeUsageOptions
 
 -- | 'getNodesUsageWith' is the fully-parameterised form of
 -- 'getNodesUsage'. 'NodeUsageOptions' carries the @/{metrics}@ path
--- segment and the @master_timeout@ query parameter.
+-- segment and the @master_timeout@ and @timeout@ query parameters.
 --
 -- Passing 'defaultNodeUsageOptions' yields a request byte-for-byte
 -- identical to 'getNodesUsage'.
@@ -1139,7 +1158,8 @@ getNodesUsageWith sel opts =
     selectionSeg = nodeSelectionSeg sel
     queries =
       catMaybes
-        [ ("master_timeout",) . Just . renderDuration <$> nuoMasterTimeout opts
+        [ ("master_timeout",) . Just . renderDuration <$> nuoMasterTimeout opts,
+          ("timeout",) . Just . renderDuration <$> nuoTimeout opts
         ]
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 

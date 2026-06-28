@@ -56,6 +56,8 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     NodeSelection (..),
     NodeSelector (..),
     NodeStats (..),
+    NodeStatsLevel (..),
+    renderNodeStatsLevel,
     NodeStatsMetric (..),
     renderNodeStatsMetric,
     NodeStatsOptions (..),
@@ -101,6 +103,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     nodesUsageClusterNameLens,
     nuoMetricsLens,
     nuoMasterTimeoutLens,
+    nuoTimeoutLens,
     nodeUsageFullIdLens,
     nodeUsageTimestampLens,
     nodeUsageSinceLens,
@@ -108,8 +111,19 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
     nodeUsageAggregationsLens,
     nioMetricsLens,
     nioMasterTimeoutLens,
+    nioFlatSettingsLens,
+    nioTimeoutLens,
     nsoMetricsLens,
     nsoMasterTimeoutLens,
+    nsoCompletionFieldsLens,
+    nsoFielddataFieldsLens,
+    nsoFieldsLens,
+    nsoGroupsLens,
+    nsoLevelLens,
+    nsoTypesLens,
+    nsoTimeoutLens,
+    nsoIncludeSegmentFileSizesLens,
+    nsoIncludeUnloadedSegmentsLens,
     htoThreadsLens,
     htoIntervalLens,
     htoSnapshotsLens,
@@ -426,12 +440,12 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Nodes
   )
 where
 
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.HashMap.Strict as HM
+import Data.Aeson.KeyMap qualified as X
+import Data.HashMap.Strict qualified as HM
 import Data.Map.Strict (Map)
-import qualified Data.Text as T
-import qualified Data.Vector as V
-import qualified Data.Versions as Versions
+import Data.Text qualified as T
+import Data.Vector qualified as V
+import Data.Versions qualified as Versions
 import Data.Word (Word32, Word64)
 import Database.Bloodhound.Internal.Client.BHRequest
 import Database.Bloodhound.Internal.Utils.Imports
@@ -795,12 +809,20 @@ nodesStatsClusterNameLens = lens nodesStatsClusterName (\x y -> x {nodesStatsClu
 --
 -- @nioMetrics@ becomes the @/{metrics}@ path segment (comma-joined,
 -- e.g. @"jvm,os"@); 'Nothing' or @'Just' []@ omits the segment.
--- @nioMasterTimeout@ becomes the @master_timeout@ query parameter
--- (the ES-accepted alias of @cluster_manager_timeout@; OS-specific
--- naming is tracked separately under param-completion).
+--
+-- The remaining fields are the documented query parameters
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-info.html>):
+--
+-- [@nioFlatSettings@] @flat_settings@ — render settings in flat format.
+-- [@nioMasterTimeout@] @master_timeout@ — the ES-accepted alias of
+--   @cluster_manager_timeout@ (OS-specific naming is tracked separately
+--   under param-completion).
+-- [@nioTimeout@] @timeout@ — period to wait for a response.
 data NodeInfoOptions = NodeInfoOptions
   { nioMetrics :: Maybe [NodeInfoMetric],
-    nioMasterTimeout :: Maybe (TimeUnits, Word32)
+    nioFlatSettings :: Maybe Bool,
+    nioMasterTimeout :: Maybe (TimeUnits, Word32),
+    nioTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
@@ -811,20 +833,70 @@ defaultNodeInfoOptions :: NodeInfoOptions
 defaultNodeInfoOptions =
   NodeInfoOptions
     { nioMetrics = Nothing,
-      nioMasterTimeout = Nothing
+      nioFlatSettings = Nothing,
+      nioMasterTimeout = Nothing,
+      nioTimeout = Nothing
     }
 
 nioMetricsLens :: Lens' NodeInfoOptions (Maybe [NodeInfoMetric])
 nioMetricsLens = lens nioMetrics (\x y -> x {nioMetrics = y})
 
+nioFlatSettingsLens :: Lens' NodeInfoOptions (Maybe Bool)
+nioFlatSettingsLens = lens nioFlatSettings (\x y -> x {nioFlatSettings = y})
+
 nioMasterTimeoutLens :: Lens' NodeInfoOptions (Maybe (TimeUnits, Word32))
 nioMasterTimeoutLens = lens nioMasterTimeout (\x y -> x {nioMasterTimeout = y})
 
+nioTimeoutLens :: Lens' NodeInfoOptions (Maybe (TimeUnits, Word32))
+nioTimeoutLens = lens nioTimeout (\x y -> x {nioTimeout = y})
+
+-- | @level@ URI parameter for the nodes-stats endpoint
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-stats.html>).
+-- Controls whether statistics are aggregated at the cluster, index, or
+-- shard level. Mirrors the cluster-health @level@ enum but kept distinct
+-- since the endpoints are different (the wire strings coincide: @cluster@,
+-- @indices@, @shards@).
+data NodeStatsLevel
+  = NodeStatsLevelCluster
+  | NodeStatsLevelIndices
+  | NodeStatsLevelShards
+  deriving stock (Eq, Show)
+
+-- | Render a 'NodeStatsLevel' to its wire string (@cluster@, @indices@,
+-- @shards@).
+renderNodeStatsLevel :: NodeStatsLevel -> Text
+renderNodeStatsLevel NodeStatsLevelCluster = "cluster"
+renderNodeStatsLevel NodeStatsLevelIndices = "indices"
+renderNodeStatsLevel NodeStatsLevelShards = "shards"
+
 -- | Optional parameters for @GET /_nodes/{nodes}/stats@. Same
 -- conventions as 'NodeInfoOptions'.
+--
+-- The query fields are the documented parameters
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-stats.html>):
+--
+-- [@nsoCompletionFields@] @completion_fields@ — fields to include in @fielddata@ and @suggest@ statistics.
+-- [@nsoFielddataFields@] @fielddata_fields@ — fields to include in @fielddata@ statistics.
+-- [@nsoFields@] @fields@ — field list for @fielddata@ and @completion@; used as the default unless @completion_fields@\/@fielddata_fields@ are set.
+-- [@nsoGroups@] @groups@ — search groups to include in @search@ statistics.
+-- [@nsoLevel@] @level@ — aggregation level (see 'NodeStatsLevel').
+-- [@nsoTypes@] @types@ — document types for the @indexing@ index metric.
+-- [@nsoMasterTimeout@] @master_timeout@.
+-- [@nsoTimeout@] @timeout@.
+-- [@nsoIncludeSegmentFileSizes@] @include_segment_file_sizes@.
+-- [@nsoIncludeUnloadedSegments@] @include_unloaded_segments@.
 data NodeStatsOptions = NodeStatsOptions
   { nsoMetrics :: Maybe [NodeStatsMetric],
-    nsoMasterTimeout :: Maybe (TimeUnits, Word32)
+    nsoCompletionFields :: Maybe Text,
+    nsoFielddataFields :: Maybe Text,
+    nsoFields :: Maybe Text,
+    nsoGroups :: Maybe Text,
+    nsoLevel :: Maybe NodeStatsLevel,
+    nsoTypes :: Maybe Text,
+    nsoMasterTimeout :: Maybe (TimeUnits, Word32),
+    nsoTimeout :: Maybe (TimeUnits, Word32),
+    nsoIncludeSegmentFileSizes :: Maybe Bool,
+    nsoIncludeUnloadedSegments :: Maybe Bool
   }
   deriving stock (Eq, Show)
 
@@ -835,14 +907,50 @@ defaultNodeStatsOptions :: NodeStatsOptions
 defaultNodeStatsOptions =
   NodeStatsOptions
     { nsoMetrics = Nothing,
-      nsoMasterTimeout = Nothing
+      nsoCompletionFields = Nothing,
+      nsoFielddataFields = Nothing,
+      nsoFields = Nothing,
+      nsoGroups = Nothing,
+      nsoLevel = Nothing,
+      nsoTypes = Nothing,
+      nsoMasterTimeout = Nothing,
+      nsoTimeout = Nothing,
+      nsoIncludeSegmentFileSizes = Nothing,
+      nsoIncludeUnloadedSegments = Nothing
     }
 
 nsoMetricsLens :: Lens' NodeStatsOptions (Maybe [NodeStatsMetric])
 nsoMetricsLens = lens nsoMetrics (\x y -> x {nsoMetrics = y})
 
+nsoCompletionFieldsLens :: Lens' NodeStatsOptions (Maybe Text)
+nsoCompletionFieldsLens = lens nsoCompletionFields (\x y -> x {nsoCompletionFields = y})
+
+nsoFielddataFieldsLens :: Lens' NodeStatsOptions (Maybe Text)
+nsoFielddataFieldsLens = lens nsoFielddataFields (\x y -> x {nsoFielddataFields = y})
+
+nsoFieldsLens :: Lens' NodeStatsOptions (Maybe Text)
+nsoFieldsLens = lens nsoFields (\x y -> x {nsoFields = y})
+
+nsoGroupsLens :: Lens' NodeStatsOptions (Maybe Text)
+nsoGroupsLens = lens nsoGroups (\x y -> x {nsoGroups = y})
+
+nsoLevelLens :: Lens' NodeStatsOptions (Maybe NodeStatsLevel)
+nsoLevelLens = lens nsoLevel (\x y -> x {nsoLevel = y})
+
+nsoTypesLens :: Lens' NodeStatsOptions (Maybe Text)
+nsoTypesLens = lens nsoTypes (\x y -> x {nsoTypes = y})
+
 nsoMasterTimeoutLens :: Lens' NodeStatsOptions (Maybe (TimeUnits, Word32))
 nsoMasterTimeoutLens = lens nsoMasterTimeout (\x y -> x {nsoMasterTimeout = y})
+
+nsoTimeoutLens :: Lens' NodeStatsOptions (Maybe (TimeUnits, Word32))
+nsoTimeoutLens = lens nsoTimeout (\x y -> x {nsoTimeout = y})
+
+nsoIncludeSegmentFileSizesLens :: Lens' NodeStatsOptions (Maybe Bool)
+nsoIncludeSegmentFileSizesLens = lens nsoIncludeSegmentFileSizes (\x y -> x {nsoIncludeSegmentFileSizes = y})
+
+nsoIncludeUnloadedSegmentsLens :: Lens' NodeStatsOptions (Maybe Bool)
+nsoIncludeUnloadedSegmentsLens = lens nsoIncludeUnloadedSegments (\x y -> x {nsoIncludeUnloadedSegments = y})
 
 -- | Top-level container returned by @GET /_nodes/usage@. Mirrors the
 -- shape of 'NodesInfo' \/ 'NodesStats': a list of per-node records and
@@ -914,9 +1022,16 @@ renderNodeUsageMetric (OtherNodeUsageMetric t) = t
 
 -- | Optional parameters for @GET /_nodes/{nodes}/usage@. Same
 -- conventions as 'NodeStatsOptions'.
+--
+-- The query fields are the documented parameters
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-nodes-usage.html>):
+--
+-- [@nuoMasterTimeout@] @master_timeout@.
+-- [@nuoTimeout@] @timeout@.
 data NodeUsageOptions = NodeUsageOptions
   { nuoMetrics :: Maybe [NodeUsageMetric],
-    nuoMasterTimeout :: Maybe (TimeUnits, Word32)
+    nuoMasterTimeout :: Maybe (TimeUnits, Word32),
+    nuoTimeout :: Maybe (TimeUnits, Word32)
   }
   deriving stock (Eq, Show)
 
@@ -927,7 +1042,8 @@ defaultNodeUsageOptions :: NodeUsageOptions
 defaultNodeUsageOptions =
   NodeUsageOptions
     { nuoMetrics = Nothing,
-      nuoMasterTimeout = Nothing
+      nuoMasterTimeout = Nothing,
+      nuoTimeout = Nothing
     }
 
 nuoMetricsLens :: Lens' NodeUsageOptions (Maybe [NodeUsageMetric])
@@ -935,6 +1051,9 @@ nuoMetricsLens = lens nuoMetrics (\x y -> x {nuoMetrics = y})
 
 nuoMasterTimeoutLens :: Lens' NodeUsageOptions (Maybe (TimeUnits, Word32))
 nuoMasterTimeoutLens = lens nuoMasterTimeout (\x y -> x {nuoMasterTimeout = y})
+
+nuoTimeoutLens :: Lens' NodeUsageOptions (Maybe (TimeUnits, Word32))
+nuoTimeoutLens = lens nuoTimeout (\x y -> x {nuoTimeout = y})
 
 data NodeStats = NodeStats
   { nodeStatsName :: NodeName,

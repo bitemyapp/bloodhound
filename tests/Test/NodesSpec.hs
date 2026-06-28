@@ -5,11 +5,11 @@ module Test.NodesSpec (spec) where
 
 import Data.Aeson (Value (..), decode, encode)
 import Data.Aeson.Key (toText)
-import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (parseMaybe, withObject, (.:))
-import qualified Data.ByteString.Lazy.Char8 as BL
+import Data.ByteString.Lazy.Char8 qualified as BL
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Test.Hspec (Spec, describe, it, shouldBe)
 import TestsUtils.Common
 import TestsUtils.Import
@@ -201,6 +201,7 @@ spec = do
   -- 'getNodesStatsWith' emit so the wire format cannot drift silently.
   describe "getNodesInfoWith endpoint shape" $ do
     let path req = getRawEndpoint (bhRequestEndpoint req)
+        queries req = getRawEndpointQueries (bhRequestEndpoint req)
 
     it "no metrics -> identical to getNodesInfo (LocalNode)" $
       path (getNodesInfoWith LocalNode defaultNodeInfoOptions)
@@ -249,8 +250,37 @@ spec = do
         )
         `shouldBe` ["_nodes", "_local", "info", "plugins,ingest,jvm"]
 
+    it "default options -> no query string" $
+      queries (getNodesInfoWith LocalNode defaultNodeInfoOptions) `shouldBe` []
+
+    it "flat_settings renders as lowercase bool" $
+      queries (getNodesInfoWith LocalNode defaultNodeInfoOptions {nioFlatSettings = Just True})
+        `shouldBe` [("flat_settings", Just "true")]
+
+    it "master_timeout renders as {n}{unit}" $
+      queries (getNodesInfoWith LocalNode defaultNodeInfoOptions {nioMasterTimeout = Just (TimeUnitSeconds, 5)})
+        `shouldBe` [("master_timeout", Just "5s")]
+
+    it "timeout renders as {n}{unit}" $
+      queries (getNodesInfoWith LocalNode defaultNodeInfoOptions {nioTimeout = Just (TimeUnitSeconds, 10)})
+        `shouldBe` [("timeout", Just "10s")]
+
+    it "all params together render in field order" $
+      let opts =
+            defaultNodeInfoOptions
+              { nioFlatSettings = Just True,
+                nioMasterTimeout = Just (TimeUnitSeconds, 5),
+                nioTimeout = Just (TimeUnitSeconds, 10)
+              }
+       in queries (getNodesInfoWith LocalNode opts)
+            `shouldBe` [ ("flat_settings", Just "true"),
+                         ("master_timeout", Just "5s"),
+                         ("timeout", Just "10s")
+                       ]
+
   describe "getNodesStatsWith endpoint shape" $ do
     let path req = getRawEndpoint (bhRequestEndpoint req)
+        queries req = getRawEndpointQueries (bhRequestEndpoint req)
 
     it "no metrics -> identical to getNodesStats (LocalNode)" $
       path (getNodesStatsWith LocalNode defaultNodeStatsOptions)
@@ -277,8 +307,83 @@ spec = do
       path (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMetrics = Just [OtherNodeStatsMetric "indexing_pressure"]})
         `shouldBe` ["_nodes", "_local", "stats", "indexing_pressure"]
 
+    it "default options -> no query string" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions) `shouldBe` []
+
+    it "completion_fields renders verbatim" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoCompletionFields = Just "text,*_suggest"})
+        `shouldBe` [("completion_fields", Just "text,*_suggest")]
+
+    it "fielddata_fields renders verbatim" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoFielddataFields = Just "text"})
+        `shouldBe` [("fielddata_fields", Just "text")]
+
+    it "fields renders verbatim" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoFields = Just "*"})
+        `shouldBe` [("fields", Just "*")]
+
+    it "groups renders verbatim" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoGroups = Just "g1,g2"})
+        `shouldBe` [("groups", Just "g1,g2")]
+
+    it "level renders via renderNodeStatsLevel" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoLevel = Just NodeStatsLevelShards})
+        `shouldBe` [("level", Just "shards")]
+
+    it "level=cluster renders via renderNodeStatsLevel" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoLevel = Just NodeStatsLevelCluster})
+        `shouldBe` [("level", Just "cluster")]
+
+    it "types renders verbatim" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoTypes = Just "_doc"})
+        `shouldBe` [("types", Just "_doc")]
+
+    it "master_timeout renders as {n}{unit}" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoMasterTimeout = Just (TimeUnitSeconds, 5)})
+        `shouldBe` [("master_timeout", Just "5s")]
+
+    it "timeout renders as {n}{unit}" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoTimeout = Just (TimeUnitSeconds, 10)})
+        `shouldBe` [("timeout", Just "10s")]
+
+    it "include_segment_file_sizes renders as lowercase bool" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoIncludeSegmentFileSizes = Just True})
+        `shouldBe` [("include_segment_file_sizes", Just "true")]
+
+    it "include_unloaded_segments renders as lowercase bool" $
+      queries (getNodesStatsWith LocalNode defaultNodeStatsOptions {nsoIncludeUnloadedSegments = Just True})
+        `shouldBe` [("include_unloaded_segments", Just "true")]
+
+    it "all params together render in field order" $
+      let opts =
+            defaultNodeStatsOptions
+              { nsoCompletionFields = Just "cf",
+                nsoFielddataFields = Just "fdf",
+                nsoFields = Just "f",
+                nsoGroups = Just "g",
+                nsoLevel = Just NodeStatsLevelIndices,
+                nsoTypes = Just "t",
+                nsoMasterTimeout = Just (TimeUnitSeconds, 5),
+                nsoTimeout = Just (TimeUnitSeconds, 10),
+                nsoIncludeSegmentFileSizes = Just True,
+                nsoIncludeUnloadedSegments = Just False
+              }
+       in queries (getNodesStatsWith LocalNode opts)
+            `shouldBe` [ ("completion_fields", Just "cf"),
+                         ("fielddata_fields", Just "fdf"),
+                         ("fields", Just "f"),
+                         ("groups", Just "g"),
+                         ("level", Just "indices"),
+                         ("types", Just "t"),
+                         ("master_timeout", Just "5s"),
+                         ("timeout", Just "10s"),
+                         ("include_segment_file_sizes", Just "true"),
+                         ("include_unloaded_segments", Just "false")
+                       ]
+
   describe "getNodesUsageWith endpoint shape" $ do
     let path req = getRawEndpoint (bhRequestEndpoint req)
+        queries req = getRawEndpointQueries (bhRequestEndpoint req)
 
     it "no metrics -> identical to getNodesUsage (LocalNode)" $
       path (getNodesUsageWith LocalNode defaultNodeUsageOptions)
@@ -304,6 +409,28 @@ spec = do
     it "OtherNodeUsageMetric renders verbatim" $
       path (getNodesUsageWith LocalNode defaultNodeUsageOptions {nuoMetrics = Just [OtherNodeUsageMetric "custom_metric"]})
         `shouldBe` ["_nodes", "_local", "usage", "custom_metric"]
+
+    it "default options -> no query string" $
+      queries (getNodesUsageWith LocalNode defaultNodeUsageOptions) `shouldBe` []
+
+    it "master_timeout renders as {n}{unit}" $
+      queries (getNodesUsageWith LocalNode defaultNodeUsageOptions {nuoMasterTimeout = Just (TimeUnitSeconds, 5)})
+        `shouldBe` [("master_timeout", Just "5s")]
+
+    it "timeout renders as {n}{unit}" $
+      queries (getNodesUsageWith LocalNode defaultNodeUsageOptions {nuoTimeout = Just (TimeUnitSeconds, 10)})
+        `shouldBe` [("timeout", Just "10s")]
+
+    it "all params together render in field order" $
+      let opts =
+            defaultNodeUsageOptions
+              { nuoMasterTimeout = Just (TimeUnitSeconds, 5),
+                nuoTimeout = Just (TimeUnitSeconds, 10)
+              }
+       in queries (getNodesUsageWith LocalNode opts)
+            `shouldBe` [ ("master_timeout", Just "5s"),
+                         ("timeout", Just "10s")
+                       ]
 
   -- Endpoint-shape tests for 'reloadSecureSettings'. Pure (no live ES)
   -- — they pin the HTTP method, URL path, query string and body so the
