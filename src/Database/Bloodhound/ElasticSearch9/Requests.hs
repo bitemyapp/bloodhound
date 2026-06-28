@@ -73,6 +73,7 @@ module Database.Bloodhound.ElasticSearch9.Requests
     getTermsEnum,
     getTermsEnumWith,
     getStreamsStatus,
+    getStreamsStatusWith,
     enableStream,
     enableStreamWith,
     disableStream,
@@ -1283,13 +1284,23 @@ getTermsEnumWith = Requests8.getTermsEnumWith
 -- returns the enabled state of every named stream (e.g. @logs@,
 -- @logs.otel@, @logs.ecs@). The response is decoded into a
 -- 'StreamsStatusResponse' (a 'Map' from stream name to 'StreamStatus').
+-- Equivalent to @'getStreamsStatusWith' 'defaultGetStreamsStatusOptions'@
+-- — emits no query string.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status>.
 getStreamsStatus ::
   BHRequest StatusDependant StreamsStatusResponse
-getStreamsStatus =
-  get @StatusDependant endpoint
+getStreamsStatus = getStreamsStatusWith defaultGetStreamsStatusOptions
+
+-- | 'getStreamsStatusWith' is the fully-parameterised variant of
+-- 'getStreamsStatus', forwarding the @master_timeout@ query parameter
+-- via 'GetStreamsStatusOptions'.
+getStreamsStatusWith ::
+  GetStreamsStatusOptions ->
+  BHRequest StatusDependant StreamsStatusResponse
+getStreamsStatusWith opts =
+  get @StatusDependant (endpoint `withQueries` getStreamsStatusOptionsParams opts)
   where
     endpoint = mkEndpoint ["_streams", "status"]
 

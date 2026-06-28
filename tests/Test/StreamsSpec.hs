@@ -3,9 +3,9 @@
 module Test.StreamsSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as Types
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as Types
 import TestsUtils.Import
 
 spec :: Spec
@@ -86,12 +86,44 @@ spec = describe "Streams API (/_streams/*)" $ do
       Types.streamsActionOptionsParams opts
         `shouldBe` [("timeout", Just "1m")]
 
+  describe "getStreamsStatusOptionsParams URI rendering" $ do
+    it "defaultGetStreamsStatusOptions emits no params" $
+      Types.getStreamsStatusOptionsParams Types.defaultGetStreamsStatusOptions
+        `shouldBe` []
+
+    it "renders master_timeout" $ do
+      let opts =
+            Types.defaultGetStreamsStatusOptions
+              { Types.gssoMasterTimeout = Just (TimeUnitSeconds, 30)
+              }
+      Types.getStreamsStatusOptionsParams opts
+        `shouldBe` [("master_timeout", Just "30s")]
+
+    it "renders a minute duration with the m suffix" $ do
+      let opts =
+            Types.defaultGetStreamsStatusOptions
+              { Types.gssoMasterTimeout = Just (TimeUnitMinutes, 1)
+              }
+      Types.getStreamsStatusOptionsParams opts
+        `shouldBe` [("master_timeout", Just "1m")]
+
   describe "endpoint shape" $ do
     it "GETs /_streams/status with no body" $ do
       let req = RequestsES9.getStreamsStatus
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` ["_streams", "status"]
       bhRequestBody req `shouldSatisfy` isNothing
+
+    it "getStreamsStatusWith appends master_timeout query param" $ do
+      let opts =
+            Types.defaultGetStreamsStatusOptions
+              { Types.gssoMasterTimeout = Just (TimeUnitSeconds, 30)
+              }
+          req = RequestsES9.getStreamsStatusWith opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["_streams", "status"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("master_timeout", Just "30s")]
 
     it "POSTs /_streams/<name>/_enable with an empty body" $ do
       let req = RequestsES9.enableStream "logs"

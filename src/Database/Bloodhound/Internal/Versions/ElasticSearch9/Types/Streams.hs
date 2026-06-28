@@ -35,6 +35,12 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
     streamsStatusResponseLens,
     streamStatusFor,
 
+    -- * Status options
+    GetStreamsStatusOptions (..),
+    defaultGetStreamsStatusOptions,
+    getStreamsStatusOptionsParams,
+    getStreamsStatusOptionsMasterTimeoutLens,
+
     -- * Enable/disable options
     StreamsActionOptions (..),
     defaultStreamsActionOptions,
@@ -45,11 +51,13 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Streams
 where
 
 import Data.Aeson
-import qualified Data.Map.Strict as M
+import Data.Map.Strict qualified as M
 import Data.Maybe (catMaybes)
 import Data.String (IsString)
 import Data.Text (Text)
+import Data.Word (Word32)
 import Database.Bloodhound.Internal.Utils.Imports
+import Database.Bloodhound.Internal.Versions.Common.Types.Units
 
 -- | The @<stream>@ path segment of @\/_streams\/<stream>\/_enable@ (or
 -- @_disable@). Elasticsearch 9 ships three built-in streams — @logs@,
@@ -100,6 +108,40 @@ streamsStatusResponseLens = lens ssrStreams (\x y -> x {ssrStreams = y})
 streamStatusFor :: StreamName -> StreamsStatusResponse -> Maybe StreamStatus
 streamStatusFor (StreamName name) (StreamsStatusResponse m) =
   M.lookup name m
+
+-- | URI parameters accepted by @GET /_streams/status@: only
+-- @master_timeout@ (the period to wait for a connection to the master
+-- node). Optional, so 'defaultGetStreamsStatusOptions' renders to no
+-- query string.
+--
+-- This is deliberately a separate type from 'StreamsActionOptions'
+-- (which also carries @timeout@): @GET /_streams/status@ does not
+-- accept @timeout@, and emitting it would be invalid. This mirrors the
+-- selective-param modelling precedent elsewhere in the codebase.
+newtype GetStreamsStatusOptions = GetStreamsStatusOptions
+  { gssoMasterTimeout :: Maybe (TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
+
+-- | 'GetStreamsStatusOptions' with @master_timeout@ set to 'Nothing'.
+-- Produces no query string.
+defaultGetStreamsStatusOptions :: GetStreamsStatusOptions
+defaultGetStreamsStatusOptions =
+  GetStreamsStatusOptions {gssoMasterTimeout = Nothing}
+
+-- | Render 'GetStreamsStatusOptions' as a list of @(key, value)@ pairs
+-- suitable for 'withQueries'. 'Nothing' is omitted.
+getStreamsStatusOptionsParams :: GetStreamsStatusOptions -> [(Text, Maybe Text)]
+getStreamsStatusOptionsParams opts =
+  catMaybes
+    [ ("master_timeout",) . Just . renderDuration <$> gssoMasterTimeout opts
+    ]
+  where
+    renderDuration (u, n) = showText n <> timeUnitsSuffix u
+
+getStreamsStatusOptionsMasterTimeoutLens :: Lens' GetStreamsStatusOptions (Maybe (TimeUnits, Word32))
+getStreamsStatusOptionsMasterTimeoutLens =
+  lens gssoMasterTimeout (\x y -> x {gssoMasterTimeout = y})
 
 -- | Optional URI query parameters for the @\/_streams\/<stream>\/_enable@
 -- and @_disable@ endpoints: @master_timeout@ and @timeout@ (both

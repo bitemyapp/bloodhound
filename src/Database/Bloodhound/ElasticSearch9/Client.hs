@@ -247,6 +247,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     termsEnumOptionsParams,
     TermsEnumResponse (..),
     getStreamsStatus,
+    getStreamsStatusWith,
     enableStream,
     enableStreamWith,
     disableStream,
@@ -257,6 +258,9 @@ module Database.Bloodhound.ElasticSearch9.Client
     StreamStatus (..),
     StreamsStatusResponse (..),
     streamStatusFor,
+    GetStreamsStatusOptions (..),
+    defaultGetStreamsStatusOptions,
+    getStreamsStatusOptionsParams,
     StreamsActionOptions (..),
     defaultStreamsActionOptions,
     getGeoIpStats,
@@ -1483,14 +1487,25 @@ getTermsEnumWith mIndices opts req =
 -- (e.g. @logs@, @logs.otel@, @logs.ecs@) via @GET /_streams/status@
 -- (Elasticsearch 9.1+, experimental). The result is a
 -- 'StreamsStatusResponse' map; use 'streamStatusFor' to look up a
--- specific stream.
+-- specific stream. Equivalent to
+-- @'getStreamsStatusWith' 'defaultGetStreamsStatusOptions'@.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-streams-status>.
 getStreamsStatus ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   m StreamsStatusResponse
-getStreamsStatus = performBHRequest Requests9.getStreamsStatus
+getStreamsStatus = getStreamsStatusWith defaultGetStreamsStatusOptions
+
+-- | 'getStreamsStatusWith' is the fully-parameterised variant of
+-- 'getStreamsStatus', forwarding the @master_timeout@ query parameter
+-- via 'GetStreamsStatusOptions'.
+getStreamsStatusWith ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  GetStreamsStatusOptions ->
+  m StreamsStatusResponse
+getStreamsStatusWith opts =
+  performBHRequest $ Requests9.getStreamsStatusWith opts
 
 -- | 'enableStream' enables a named stream via
 -- @POST /_streams/{name}/_enable@ (Elasticsearch 9.1+, experimental).
