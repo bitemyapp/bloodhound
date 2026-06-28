@@ -460,13 +460,18 @@ searchModels ::
   BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
 searchModels = searchModelsOn "_search"
 
--- | 'listModels' lists models via @POST /_plugins/_ml/models/_list@.
--- Shape-identical to 'searchModels'.
+-- | 'listModels' lists models via @POST /_plugins/_ml/models/_search@.
+-- Historically this hit an @_list@ path, but that path is not documented
+-- for ML Commons in any OS version (and OS 2.x removed POST from it,
+-- returning 405). The supported, documented listing endpoint is @_search@
+-- — the same one 'searchModels' uses. Kept as a separate function rather
+-- than aliased to 'searchModels' so callers and telemetry can distinguish
+-- the two call sites.
 -- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/search-model/>
 listModels ::
   Maybe Value ->
   BHRequest StatusDependant (ParsedEsResponse ModelSearchResponse)
-listModels = searchModelsOn "_list"
+listModels = searchModelsOn "_search"
 
 -- | Shared body of 'searchModels' and 'listModels'.
 searchModelsOn ::

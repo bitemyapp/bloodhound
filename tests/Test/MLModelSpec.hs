@@ -1479,17 +1479,16 @@ spec = do
       os2 `shouldBe` os1
       os3 `shouldBe` os1
 
-    it "OS2/OS3 listModels hit _search (OS1 keeps the legacy _list)" $ do
-      -- OS 2.x and 3.x removed POST from /_plugins/_ml/models/_list
-      -- (HTTP 405); the supported listing endpoint is _search. OS1
-      -- never gained _search and keeps _list (its live listModels
-      -- test is gated off).
+    it "all backends hit _search for listModels (documented endpoint)" $ do
+      -- The @_list@ path was never documented for ML Commons; OS 2.x
+      -- removed POST from it (HTTP 405). The supported listing endpoint
+      -- across all versions is @_search@.
       let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.listModels Nothing))
           os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.listModels Nothing))
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.listModels Nothing))
-      os1 `shouldBe` ["_plugins", "_ml", "models", "_list"]
-      os2 `shouldBe` ["_plugins", "_ml", "models", "_search"]
-      os3 `shouldBe` os2
+      os1 `shouldBe` ["_plugins", "_ml", "models", "_search"]
+      os2 `shouldBe` os1
+      os3 `shouldBe` os1
 
     it "OS2/OS3 build the same getAgent path (OS1 excluded: no ML agents)" $ do
       let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.getAgent (OS2Types.AgentId "z")))

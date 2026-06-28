@@ -347,7 +347,8 @@ searchModels ::
   m (ParsedEsResponse ModelSearchResponse)
 searchModels = performBHRequest . Requests.searchModels
 
--- | 'listModels' lists models via @/_list@. Shape-identical to 'searchModels'.
+-- | 'listModels' lists models via @POST /_plugins/_ml/models/_search@.
+-- Shape-identical to 'searchModels'.
 -- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/search-model/>
 listModels ::
   (MonadBH m, WithBackend OpenSearch1 m) =>
