@@ -12,15 +12,18 @@
 -- which rolls up an existing time-series index into a new, coarser-grained
 -- target index:
 --
--- * Request body @{"fixed_interval": ..., "wait_for_active_shards": ...?}@ —
+-- * Request body @{"fixed_interval": ..., "sampling_method": ...?}@ —
 --   'DownsampleRequest'.
 -- * Response @{"acknowledged": <bool>, "shards_acknowledged": <bool>}@ —
 --   'DownsampleResponse'.
 --
 -- The @fixed_interval@ is modelled with the shared 'FixedInterval' type
--- (rendered as e.g. @\"1h\"@), and the optional @wait_for_active_shards@
--- with the shared 'ActiveShardCount' (rendered as @"all"@ or a bare
--- number via its 'ToJSON' instance).
+-- (rendered as e.g. @\"1h\"@). The optional @sampling_method@ selects
+-- the rollup strategy via the shared 'SamplingMethod' enum (@aggregate@
+-- is the documented default; when 'Nothing' the field is omitted so the
+-- server applies its default). The optional @wait_for_active_shards@,
+-- @master_timeout@ and @timeout@ parameters are documented query-string
+-- parameters and live in 'DownsampleOptions', not the body.
 --
 -- See
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample>.
@@ -28,7 +31,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
   ( -- * Request
     DownsampleRequest (..),
     downsampleRequestFixedIntervalLens,
-    downsampleRequestWaitForActiveShardsLens,
+    downsampleRequestSamplingMethodLens,
+
+    -- * Rollup strategy (shared enum)
+    SamplingMethod (..),
 
     -- * Response
     DownsampleResponse (..),
@@ -39,6 +45,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.Downsample
     DownsampleOptions (..),
     defaultDownsampleOptions,
     downsampleOptionsParams,
+    downsampleOptionsWaitForActiveShardsLens,
     downsampleOptionsMasterTimeoutLens,
     downsampleOptionsTimeoutLens,
   )
@@ -48,18 +55,21 @@ import Data.Aeson
 import Database.Bloodhound.Internal.Utils.Imports
 import Database.Bloodhound.Internal.Versions.Common.Types.Indices
   ( ActiveShardCount,
+    SamplingMethod,
+    renderActiveShardCount,
   )
 import Database.Bloodhound.Internal.Versions.Common.Types.Units
   ( FixedInterval,
   )
 
 -- | Request body of @POST \/\<index\>\/_downsample\/\<target_index\>@. The @fixed_interval@
--- is the rollup granularity (a 'FixedInterval', e.g. one hour); the
--- @wait_for_active_shards@ is the optional number of shard copies that
--- must be active before the operation returns ('ActiveShardCount').
+-- is the rollup granularity (a 'FixedInterval', e.g. one hour). The
+-- optional @sampling_method@ selects the rollup strategy via the shared
+-- 'SamplingMethod' enum; when 'Nothing' the field is omitted and the
+-- server applies its documented default of @aggregate@.
 data DownsampleRequest = DownsampleRequest
   { downsampleRequestFixedInterval :: FixedInterval,
-    downsampleRequestWaitForActiveShards :: Maybe ActiveShardCount
+    downsampleRequestSamplingMethod :: Maybe SamplingMethod
   }
   deriving stock (Eq, Show)
 
@@ -67,22 +77,22 @@ instance ToJSON DownsampleRequest where
   toJSON DownsampleRequest {..} =
     omitNulls
       [ "fixed_interval" .= downsampleRequestFixedInterval,
-        "wait_for_active_shards" .= downsampleRequestWaitForActiveShards
+        "sampling_method" .= downsampleRequestSamplingMethod
       ]
 
 instance FromJSON DownsampleRequest where
   parseJSON = withObject "DownsampleRequest" $ \o ->
     DownsampleRequest
       <$> o .: "fixed_interval"
-      <*> o .:? "wait_for_active_shards"
+      <*> o .:? "sampling_method"
 
 downsampleRequestFixedIntervalLens :: Lens' DownsampleRequest FixedInterval
 downsampleRequestFixedIntervalLens =
   lens downsampleRequestFixedInterval (\x y -> x {downsampleRequestFixedInterval = y})
 
-downsampleRequestWaitForActiveShardsLens :: Lens' DownsampleRequest (Maybe ActiveShardCount)
-downsampleRequestWaitForActiveShardsLens =
-  lens downsampleRequestWaitForActiveShards (\x y -> x {downsampleRequestWaitForActiveShards = y})
+downsampleRequestSamplingMethodLens :: Lens' DownsampleRequest (Maybe SamplingMethod)
+downsampleRequestSamplingMethodLens =
+  lens downsampleRequestSamplingMethod (\x y -> x {downsampleRequestSamplingMethod = y})
 
 -- | Response body of @POST \/\<index\>\/_downsample\/\<target_index\>@, mirroring the shape
 -- returned by other index-mutating endpoints (e.g. create-index,
@@ -118,23 +128,31 @@ downsampleResponseShardsAcknowledgedLens =
   lens downsampleResponseShardsAcknowledged (\x y -> x {downsampleResponseShardsAcknowledged = y})
 
 -- | Optional URI query parameters for @POST \/\<index\>\/_downsample\/\<target_index\>@:
--- @master_timeout@ and @timeout@ (both time-value strings, e.g. @30s@).
--- Both are optional and modelled as 'Maybe' 'Text';
--- 'defaultDownsampleOptions' renders no query string.
+-- @wait_for_active_shards@ (the number of shard copies that must be
+-- active before the operation returns, rendered via
+-- 'renderActiveShardCount'), plus @master_timeout@ and @timeout@ (both
+-- time-value strings, e.g. @30s@). All are optional and modelled as
+-- 'Maybe'; 'defaultDownsampleOptions' renders no query string.
 data DownsampleOptions = DownsampleOptions
-  { downsampleOptionsMasterTimeout :: Maybe Text,
+  { downsampleOptionsWaitForActiveShards :: Maybe ActiveShardCount,
+    downsampleOptionsMasterTimeout :: Maybe Text,
     downsampleOptionsTimeout :: Maybe Text
   }
   deriving stock (Eq, Show)
 
--- | 'DownsampleOptions' with both fields set to 'Nothing'. Renders no
+-- | 'DownsampleOptions' with all fields set to 'Nothing'. Renders no
 -- query parameters.
 defaultDownsampleOptions :: DownsampleOptions
 defaultDownsampleOptions =
   DownsampleOptions
-    { downsampleOptionsMasterTimeout = Nothing,
+    { downsampleOptionsWaitForActiveShards = Nothing,
+      downsampleOptionsMasterTimeout = Nothing,
       downsampleOptionsTimeout = Nothing
     }
+
+downsampleOptionsWaitForActiveShardsLens :: Lens' DownsampleOptions (Maybe ActiveShardCount)
+downsampleOptionsWaitForActiveShardsLens =
+  lens downsampleOptionsWaitForActiveShards (\x y -> x {downsampleOptionsWaitForActiveShards = y})
 
 downsampleOptionsMasterTimeoutLens :: Lens' DownsampleOptions (Maybe Text)
 downsampleOptionsMasterTimeoutLens =
@@ -146,10 +164,12 @@ downsampleOptionsTimeoutLens =
 
 -- | Render 'DownsampleOptions' as a list of @(key, value)@ query
 -- parameters suitable for 'withQueries'. 'Nothing' fields are omitted,
--- so 'defaultDownsampleOptions' produces @[]@.
+-- so 'defaultDownsampleOptions' produces @[]@. @wait_for_active_shards@
+-- is rendered via 'renderActiveShardCount' (@\"all\"@ or a bare number).
 downsampleOptionsParams :: DownsampleOptions -> [(Text, Maybe Text)]
 downsampleOptionsParams DownsampleOptions {..} =
   catMaybes
-    [ ("master_timeout",) . Just <$> downsampleOptionsMasterTimeout,
+    [ ("wait_for_active_shards",) . Just . renderActiveShardCount <$> downsampleOptionsWaitForActiveShards,
+      ("master_timeout",) . Just <$> downsampleOptionsMasterTimeout,
       ("timeout",) . Just <$> downsampleOptionsTimeout
     ]

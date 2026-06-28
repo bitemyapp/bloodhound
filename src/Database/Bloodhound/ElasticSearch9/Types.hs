@@ -427,15 +427,17 @@ module Database.Bloodhound.ElasticSearch9.Types
     streamsActionOptionsTimeoutLens,
 
     -- * Downsample index (ES 9.x)
+    SamplingMethod (..),
     DownsampleRequest (..),
     downsampleRequestFixedIntervalLens,
-    downsampleRequestWaitForActiveShardsLens,
+    downsampleRequestSamplingMethodLens,
     DownsampleResponse (..),
     downsampleResponseAcknowledgedLens,
     downsampleResponseShardsAcknowledgedLens,
     DownsampleOptions (..),
     defaultDownsampleOptions,
     downsampleOptionsParams,
+    downsampleOptionsWaitForActiveShardsLens,
     downsampleOptionsMasterTimeoutLens,
     downsampleOptionsTimeoutLens,
 

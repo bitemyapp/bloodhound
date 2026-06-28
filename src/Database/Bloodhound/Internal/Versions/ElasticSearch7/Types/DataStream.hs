@@ -38,7 +38,7 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     DataStreamStat (..),
     DataStreamStats (..),
     DataStreamLifecycleDownsampling (..),
-    DataStreamLifecycleDownsamplingMethod (..),
+    SamplingMethod (..),
     DataStreamLifecycle (..),
     DataStreamLifecycleInfo (..),
     DataStreamGlobalRetention (..),
@@ -177,9 +177,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
 where
 
 import Data.Int (Int64)
-import qualified Data.Map.Strict as M
+import Data.Map.Strict qualified as M
 import Database.Bloodhound.Internal.Utils.Imports
-import Database.Bloodhound.Internal.Versions.Common.Types.Indices (TemplateName)
+import Database.Bloodhound.Internal.Versions.Common.Types.Indices (SamplingMethod (..), TemplateName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Newtypes (IndexName)
 import Database.Bloodhound.Internal.Versions.Common.Types.Nodes (ShardResult)
 import GHC.Generics
@@ -415,21 +415,10 @@ instance ToJSON DataStreamLifecycleDownsampling where
 
 -- | Downsampling method used when 'dataStreamLifecycleDownsampling' is
 -- defined. @aggregate@ is the default; @last_value@ requires the
--- downsampling array to be present.
-data DataStreamLifecycleDownsamplingMethod
-  = DslDownsamplingAggregate
-  | DslDownsamplingLastValue
-  deriving stock (Eq, Show, Generic)
-
-instance FromJSON DataStreamLifecycleDownsamplingMethod where
-  parseJSON = withText "DataStreamLifecycleDownsamplingMethod" $ \case
-    "aggregate" -> pure DslDownsamplingAggregate
-    "last_value" -> pure DslDownsamplingLastValue
-    _ -> fail "Invalid DataStreamLifecycleDownsamplingMethod (expected 'aggregate' or 'last_value')"
-
-instance ToJSON DataStreamLifecycleDownsamplingMethod where
-  toJSON DslDownsamplingAggregate = "aggregate"
-  toJSON DslDownsamplingLastValue = "last_value"
+-- downsampling array to be present. This is the shared 'SamplingMethod'
+-- enum from "Database.Bloodhound.Internal.Versions.Common.Types.Indices",
+-- re-exported here so callers of the ES7 data-stream lifecycle API can
+-- spell it next to 'DataStreamLifecycle'.
 
 -- | Lifecycle configuration for a data stream. Used both as the PUT
 -- request body (path carries the stream name) and as the @lifecycle@
@@ -442,7 +431,7 @@ data DataStreamLifecycle = DataStreamLifecycle
   { dataStreamLifecycleDataRetention :: Maybe Text,
     dataStreamLifecycleEnabled :: Maybe Bool,
     dataStreamLifecycleDownsampling :: Maybe [DataStreamLifecycleDownsampling],
-    dataStreamLifecycleDownsamplingMethod :: Maybe DataStreamLifecycleDownsamplingMethod,
+    dataStreamLifecycleDownsamplingMethod :: Maybe SamplingMethod,
     -- | Read-only field set by ES on GET responses. The effective
     -- retention actually applied to the stream, which may differ from
     -- 'dataStreamLifecycleDataRetention' when 'global_retention'
@@ -649,7 +638,7 @@ dataStreamLifecycleEnabledLens = lens dataStreamLifecycleEnabled (\x y -> x {dat
 dataStreamLifecycleDownsamplingLens :: Lens' DataStreamLifecycle (Maybe [DataStreamLifecycleDownsampling])
 dataStreamLifecycleDownsamplingLens = lens dataStreamLifecycleDownsampling (\x y -> x {dataStreamLifecycleDownsampling = y})
 
-dataStreamLifecycleDownsamplingMethodLens :: Lens' DataStreamLifecycle (Maybe DataStreamLifecycleDownsamplingMethod)
+dataStreamLifecycleDownsamplingMethodLens :: Lens' DataStreamLifecycle (Maybe SamplingMethod)
 dataStreamLifecycleDownsamplingMethodLens = lens dataStreamLifecycleDownsamplingMethod (\x y -> x {dataStreamLifecycleDownsamplingMethod = y})
 
 dataStreamLifecycleInfoNameLens :: Lens' DataStreamLifecycleInfo DataStreamName

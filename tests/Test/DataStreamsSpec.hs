@@ -3,13 +3,13 @@
 
 module Test.DataStreamsSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
+import Data.ByteString.Lazy.Char8 qualified as LBS
 import Data.Int (Int64)
 import Data.List (isInfixOf, sort)
-import qualified Data.Map.Strict as M
-import qualified Database.Bloodhound.ElasticSearch7.Requests as ES7
-import qualified Database.Bloodhound.ElasticSearch8.Requests as ES8
-import qualified Database.Bloodhound.ElasticSearch9.Requests as ES9
+import Data.Map.Strict qualified as M
+import Database.Bloodhound.ElasticSearch7.Requests qualified as ES7
+import Database.Bloodhound.ElasticSearch8.Requests qualified as ES8
+import Database.Bloodhound.ElasticSearch9.Requests qualified as ES9
 import TestsUtils.Import
 import Prelude
 
@@ -430,13 +430,13 @@ spec = describe "Data Streams API" $ do
       let value = DataStreamLifecycleDownsampling (Just "10d") Nothing
       encode value `shouldBe` "{\"after\":\"10d\"}"
 
-  describe "DataStreamLifecycleDownsamplingMethod JSON" $ do
-    it "decodes aggregate" $ decode "\"aggregate\"" `shouldBe` Just DslDownsamplingAggregate
-    it "decodes last_value" $ decode "\"last_value\"" `shouldBe` Just DslDownsamplingLastValue
-    it "rejects an unknown method" $ (decode "\"average\"" :: Maybe DataStreamLifecycleDownsamplingMethod) `shouldBe` Nothing
+  describe "SamplingMethod JSON (data-stream downsampling method)" $ do
+    it "decodes aggregate" $ decode "\"aggregate\"" `shouldBe` Just Aggregate
+    it "decodes last_value" $ decode "\"last_value\"" `shouldBe` Just LastValue
+    it "rejects an unknown method" $ (decode "\"average\"" :: Maybe SamplingMethod) `shouldBe` Nothing
     it "round-trips both variants" $ do
-      (decode . encode) DslDownsamplingAggregate `shouldBe` Just DslDownsamplingAggregate
-      (decode . encode) DslDownsamplingLastValue `shouldBe` Just DslDownsamplingLastValue
+      (decode . encode) Aggregate `shouldBe` Just Aggregate
+      (decode . encode) LastValue `shouldBe` Just LastValue
 
   describe "DataStreamLifecycle JSON" $ do
     it "decodes a fully-populated lifecycle" $ do
@@ -449,7 +449,7 @@ spec = describe "Data Streams API" $ do
       dataStreamLifecycleDataRetention decoded `shouldBe` Just "30d"
       dataStreamLifecycleEnabled decoded `shouldBe` Just True
       dataStreamLifecycleDownsampling decoded `shouldBe` Just [DataStreamLifecycleDownsampling (Just "10d") (Just "1h")]
-      dataStreamLifecycleDownsamplingMethod decoded `shouldBe` Just DslDownsamplingAggregate
+      dataStreamLifecycleDownsamplingMethod decoded `shouldBe` Just Aggregate
 
     it "decodes an empty object as the all-Nothing lifecycle" $ do
       let decoded = decode "{}" :: Maybe DataStreamLifecycle

@@ -11,7 +11,7 @@ import TestsUtils.Import
 spec :: Spec
 spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ do
   describe "DownsampleRequest JSON" $ do
-    it "encodes a minimal request (no wait_for_active_shards)" $ do
+    it "encodes a minimal request (no sampling_method)" $ do
       let req = Types.DownsampleRequest (FixedInterval 1 Hours) Nothing
       encode req `shouldBe` "{\"fixed_interval\":\"1h\"}"
 
@@ -19,60 +19,64 @@ spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ d
       let req = Types.DownsampleRequest (FixedInterval 1 Hours) Nothing
       decode (encode req) `shouldBe` Just req
 
-    it "encodes wait_for_active_shards: all as a JSON string" $ do
+    it "encodes sampling_method: aggregate as a JSON string" $ do
       let req =
             Types.DownsampleRequest
               (FixedInterval 1 Hours)
-              (Just AllActiveShards)
+              (Just Types.Aggregate)
       -- Inspect the wire form (order-independent via Object equality):
-      -- \"all\" must be a string, not a number.
+      -- \"aggregate\" must be a string.
       decode (encode req)
         `shouldBe` Just
           ( object
               [ "fixed_interval" .= String "1h",
-                "wait_for_active_shards" .= String "all"
+                "sampling_method" .= String "aggregate"
               ]
           )
 
-    it "encodes wait_for_active_shards: n as a bare JSON number" $ do
+    it "encodes sampling_method: last_value as a JSON string" $ do
       let req =
             Types.DownsampleRequest
               (FixedInterval 30 Minutes)
-              (Just (ActiveShards 2))
+              (Just Types.LastValue)
       decode (encode req)
         `shouldBe` Just
           ( object
               [ "fixed_interval" .= String "30m",
-                "wait_for_active_shards" .= Number 2
+                "sampling_method" .= String "last_value"
               ]
           )
 
-    it "round-trips a request with wait_for_active_shards" $ do
+    it "round-trips a request with sampling_method" $ do
       let req =
             Types.DownsampleRequest
               (FixedInterval 30 Minutes)
-              (Just (ActiveShards 2))
+              (Just Types.LastValue)
       decode (encode req) `shouldBe` Just req
 
     it "decodes a fully-populated request body" $ do
       let raw =
             LBS.pack
-              "{\"fixed_interval\":\"1h\",\"wait_for_active_shards\":\"all\"}"
+              "{\"fixed_interval\":\"1h\",\"sampling_method\":\"last_value\"}"
       case decode raw :: Maybe Types.DownsampleRequest of
         Just req -> do
-          Types.downsampleRequestWaitForActiveShards req
-            `shouldBe` Just AllActiveShards
+          Types.downsampleRequestSamplingMethod req
+            `shouldBe` Just Types.LastValue
         Nothing ->
           expectationFailure "failed to decode DownsampleRequest"
 
-    it "decodes a body without wait_for_active_shards" $ do
+    it "decodes a body without sampling_method (server default aggregate)" $ do
       let raw = LBS.pack "{\"fixed_interval\":\"1h\"}"
       case decode raw :: Maybe Types.DownsampleRequest of
         Just req ->
-          Types.downsampleRequestWaitForActiveShards req
-            `shouldBe` (Nothing :: Maybe ActiveShardCount)
+          Types.downsampleRequestSamplingMethod req
+            `shouldBe` (Nothing :: Maybe Types.SamplingMethod)
         Nothing ->
           expectationFailure "failed to decode DownsampleRequest"
+
+    it "rejects an unknown sampling_method value" $ do
+      let raw = LBS.pack "{\"fixed_interval\":\"1h\",\"sampling_method\":\"bogus\"}"
+      decode raw `shouldBe` (Nothing :: Maybe Types.DownsampleRequest)
 
   describe "DownsampleResponse JSON" $ do
     it "round-trips an acknowledged response" $ do
@@ -96,6 +100,22 @@ spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ d
       Types.downsampleOptionsParams Types.defaultDownsampleOptions
         `shouldBe` []
 
+    it "renders wait_for_active_shards: all as \"all\"" $ do
+      let opts =
+            Types.defaultDownsampleOptions
+              { Types.downsampleOptionsWaitForActiveShards = Just AllActiveShards
+              }
+      Types.downsampleOptionsParams opts
+        `shouldBe` [("wait_for_active_shards", Just "all")]
+
+    it "renders wait_for_active_shards: n as a bare number" $ do
+      let opts =
+            Types.defaultDownsampleOptions
+              { Types.downsampleOptionsWaitForActiveShards = Just (ActiveShards 2)
+              }
+      Types.downsampleOptionsParams opts
+        `shouldBe` [("wait_for_active_shards", Just "2")]
+
     it "renders master_timeout and timeout" $ do
       let opts =
             Types.defaultDownsampleOptions
@@ -112,6 +132,19 @@ spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ d
               }
       Types.downsampleOptionsParams opts
         `shouldBe` [("timeout", Just "5s")]
+
+    it "renders all three params together in canonical order" $ do
+      let opts =
+            Types.defaultDownsampleOptions
+              { Types.downsampleOptionsWaitForActiveShards = Just AllActiveShards,
+                Types.downsampleOptionsMasterTimeout = Just "10s",
+                Types.downsampleOptionsTimeout = Just "1m"
+              }
+      Types.downsampleOptionsParams opts
+        `shouldBe` [ ("wait_for_active_shards", Just "all"),
+                     ("master_timeout", Just "10s"),
+                     ("timeout", Just "1m")
+                   ]
 
   describe "endpoint shape" $ do
     let body = Types.DownsampleRequest (FixedInterval 1 Hours) Nothing
@@ -134,6 +167,17 @@ spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ d
         `shouldBe` ["metrics", "_downsample", "metrics-downsample"]
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("master_timeout", Just "10s")]
+
+    it "downsampleIndexWith forwards wait_for_active_shards as a query param" $ do
+      let opts =
+            Types.defaultDownsampleOptions
+              { Types.downsampleOptionsWaitForActiveShards = Just AllActiveShards
+              }
+          req = RequestsES9.downsampleIndexWith idx target body opts
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["metrics", "_downsample", "metrics-downsample"]
+      getRawEndpointQueries (bhRequestEndpoint req)
+        `shouldBe` [("wait_for_active_shards", Just "all")]
 
     it "the request body round-trips through the DownsampleRequest type" $ do
       let req = RequestsES9.downsampleIndex idx target body

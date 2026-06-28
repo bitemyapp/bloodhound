@@ -1545,7 +1545,7 @@ disableStreamWith name opts =
 -- @POST /{index}/_downsample/{target_index}@ (Elasticsearch 9.x). The
 -- @targetIndex@ names the new downsampled index (mandatory path
 -- segment). The 'DownsampleRequest' carries the rollup 'FixedInterval'
--- (and optionally @wait_for_active_shards@). Equivalent to
+-- and the optional @sampling_method@. Equivalent to
 -- @'downsampleIndexWith' index targetIndex body 'defaultDownsampleOptions'@.
 --
 -- For more information see
@@ -1560,8 +1560,8 @@ downsampleIndex index targetIndex body =
   performBHRequest $ Requests9.downsampleIndex index targetIndex body
 
 -- | 'downsampleIndexWith' is the fully-parameterised variant of
--- 'downsampleIndex', forwarding the @master_timeout@ \/ @timeout@ query
--- parameters via 'DownsampleOptions'.
+-- 'downsampleIndex', forwarding the @wait_for_active_shards@,
+-- @master_timeout@ and @timeout@ query parameters via 'DownsampleOptions'.
 downsampleIndexWith ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   IndexName ->

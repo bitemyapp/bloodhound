@@ -4,6 +4,7 @@
 
 module Database.Bloodhound.Internal.Versions.Common.Types.Indices
   ( ActiveShardCount (..),
+    SamplingMethod (..),
     AliasRouting (..),
     AllocationPolicy (..),
     CompoundFormat (..),
@@ -412,13 +413,13 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Indices
   )
 where
 
-import qualified Data.Aeson.Key as AK
-import qualified Data.Aeson.KeyMap as X
-import qualified Data.HashMap.Strict as HM
-import qualified Data.Map.Strict as M
+import Data.Aeson.Key qualified as AK
+import Data.Aeson.KeyMap qualified as X
+import Data.HashMap.Strict qualified as HM
+import Data.Map.Strict qualified as M
 import Data.Maybe (mapMaybe)
-import qualified Data.Text as T
-import qualified Data.Traversable as DT
+import Data.Text qualified as T
+import Data.Traversable qualified as DT
 import Data.Word (Word, Word32, Word64)
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports
@@ -855,7 +856,7 @@ attrFilterJSON :: NonEmpty NodeAttrFilter -> Value
 attrFilterJSON fs =
   object
     [ fromText n .= T.intercalate "," (toList vs)
-      | NodeAttrFilter (NodeAttrName n) vs <- toList fs
+    | NodeAttrFilter (NodeAttrName n) vs <- toList fs
     ]
 
 parseAttrFilter :: Value -> Parser (NonEmpty NodeAttrFilter)
@@ -2636,6 +2637,33 @@ instance ToJSON ActiveShardCount where
 instance FromJSON ActiveShardCount where
   parseJSON (String "all") = pure AllActiveShards
   parseJSON other = ActiveShards <$> (parseJSON other :: Parser Word)
+
+-- | Downsampling method shared by endpoints that roll up time-series
+-- data: @aggregate@ (the documented default) sums aggregated metrics
+-- over the interval, while @last_value@ takes the last sample in each
+-- bucket. Used by both the ES9 @POST \/\<index\>\/_downsample@ body
+-- (@sampling_method@) and the ES7 data-stream lifecycle
+-- (@downsampling_method@), which share the same wire enum.
+data SamplingMethod
+  = -- | Render as @"aggregate"@.
+    Aggregate
+  | -- | Render as @"last_value"@.
+    LastValue
+  deriving stock (Eq, Show, Generic)
+
+-- | Parses the wire form produced by 'ToJSON': @"aggregate"@ or
+-- @"last_value"@. Any other value fails, so 'SamplingMethod' does not
+-- round-trip through unknown strings.
+instance FromJSON SamplingMethod where
+  parseJSON = withText "SamplingMethod" $ \t -> case t of
+    "aggregate" -> pure Aggregate
+    "last_value" -> pure LastValue
+    _ -> fail "Invalid SamplingMethod (expected 'aggregate' or 'last_value')"
+
+-- | JSON encoding of 'SamplingMethod': @"aggregate"@ / @"last_value"@.
+instance ToJSON SamplingMethod where
+  toJSON Aggregate = "aggregate"
+  toJSON LastValue = "last_value"
 
 -- | 'CreateIndexOptions' is the full set of inputs accepted by the
 -- @PUT \/\<index\>@ (create-index) endpoint
