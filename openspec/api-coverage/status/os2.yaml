@@ -802,33 +802,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#get-policy
     note: ~
 
-  getJobSchedulerJobs:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:getJobSchedulerJobs
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
-    note: GET /_plugins/_job_scheduler/api/jobs
-
-  getJobSchedulerLock:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:getJobSchedulerLock
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
-    note: GET /_plugins/_job_scheduler/api/locks/{lock_id}
-
-  getJobSchedulerLocks:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch2.Client:getJobSchedulerLocks
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/monitoring-your-cluster/job-scheduler/
-    note: GET /_plugins/_job_scheduler/api/locks
-
   getKnnModel:
     status: implemented
     location: Database.Bloodhound.OpenSearch2.Client:getKnnModel
