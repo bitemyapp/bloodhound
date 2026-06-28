@@ -283,6 +283,10 @@ module Database.Bloodhound.ElasticSearch9.Client
     simulateIngestWith,
     simulateIngestIndex,
     simulateIngestIndexWith,
+    simulateIngestGet,
+    simulateIngestWithGet,
+    simulateIngestIndexGet,
+    simulateIngestIndexWithGet,
     SimulateIngestRequest (..),
     SimulateIngestDoc (..),
     SimulateIngestOptions (..),
@@ -1722,6 +1726,59 @@ simulateIngestIndexWith ::
   m SimulateIngestResponse
 simulateIngestIndexWith indexName body opts =
   performBHRequest $ Requests9.simulateIngestIndexWith indexName body opts
+
+-- | 'simulateIngestGet' is the GET-form counterpart of 'simulateIngest',
+-- running the simulate-ingest v2 pipeline resolution against the
+-- supplied documents via @GET /_ingest/_simulate@. The Elasticsearch
+-- operation documents both GET and POST for this path; they are
+-- semantically identical (the body is sent with the GET). Prefer
+-- 'simulateIngest' (POST) unless a GET is specifically required.
+-- Equivalent to @'simulateIngestWithGet' body 'defaultSimulateIngestOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest>.
+simulateIngestGet ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SimulateIngestRequest ->
+  m SimulateIngestResponse
+simulateIngestGet body =
+  performBHRequest $ Requests9.simulateIngestGet body
+
+-- | 'simulateIngestWithGet' is the fully-parameterised GET-form variant
+-- of 'simulateIngestGet', forwarding the @pipeline@ and @merge_type@
+-- query parameters via 'SimulateIngestOptions'.
+simulateIngestWithGet ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  m SimulateIngestResponse
+simulateIngestWithGet body opts =
+  performBHRequest $ Requests9.simulateIngestWithGet body opts
+
+-- | 'simulateIngestIndexGet' is the GET-form counterpart of
+-- 'simulateIngestIndex', running the index-scoped simulate-ingest v2
+-- resolution via @GET /_ingest/{index}/_simulate@. See
+-- 'simulateIngestGet' for the GET/POST equivalence note. Equivalent to
+-- @'simulateIngestIndexWithGet' indexName body 'defaultSimulateIngestOptions'@.
+simulateIngestIndexGet ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  SimulateIngestRequest ->
+  m SimulateIngestResponse
+simulateIngestIndexGet indexName body =
+  performBHRequest $ Requests9.simulateIngestIndexGet indexName body
+
+-- | 'simulateIngestIndexWithGet' is the fully-parameterised GET-form
+-- variant of 'simulateIngestIndexGet', forwarding the @pipeline@ and
+-- @merge_type@ query parameters via 'SimulateIngestOptions'.
+simulateIngestIndexWithGet ::
+  (MonadBH m, WithBackend ElasticSearch9 m) =>
+  IndexName ->
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  m SimulateIngestResponse
+simulateIngestIndexWithGet indexName body opts =
+  performBHRequest $ Requests9.simulateIngestIndexWithGet indexName body opts
 
 -- | 'resolveCluster' resolves the cluster-alias component of index
 -- expressions via @GET /_resolve/cluster[\/{name}]@ on Elasticsearch 9.

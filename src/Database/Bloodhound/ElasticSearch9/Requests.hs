@@ -98,6 +98,10 @@ module Database.Bloodhound.ElasticSearch9.Requests
     simulateIngestWith,
     simulateIngestIndex,
     simulateIngestIndexWith,
+    simulateIngestGet,
+    simulateIngestWithGet,
+    simulateIngestIndexGet,
+    simulateIngestIndexWithGet,
     resolveCluster,
     resolveClusterWith,
     getHealthReport,
@@ -1573,6 +1577,63 @@ simulateIngestIndexWith ::
   BHRequest StatusDependant SimulateIngestResponse
 simulateIngestIndexWith indexName body opts =
   post @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ingest", unIndexName indexName, "_simulate"]
+        `withQueries` simulateIngestOptionsParams opts
+
+-- | 'simulateIngestGet' is the GET-form counterpart of 'simulateIngest',
+-- building the 'BHRequest' for @GET /_ingest/_simulate@ (simulate-ingest
+-- v2). The Elasticsearch operation documents both GET and POST for this
+-- path; the two are semantically identical — the request body is sent
+-- with the GET (see 'getWithBody'). POST remains the canonical form, so
+-- prefer 'simulateIngest' unless a GET is specifically required.
+-- Equivalent to @'simulateIngestWithGet' body 'defaultSimulateIngestOptions'@.
+--
+-- For more information see
+-- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-simulate-ingest>.
+simulateIngestGet ::
+  SimulateIngestRequest ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestGet body =
+  simulateIngestWithGet body defaultSimulateIngestOptions
+
+-- | 'simulateIngestWithGet' is the fully-parameterised GET-form variant
+-- of 'simulateIngestGet', forwarding the @pipeline@ and @merge_type@
+-- query parameters via 'SimulateIngestOptions'.
+simulateIngestWithGet ::
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestWithGet body opts =
+  getWithBody @StatusDependant endpoint (encode body)
+  where
+    endpoint =
+      mkEndpoint ["_ingest", "_simulate"]
+        `withQueries` simulateIngestOptionsParams opts
+
+-- | 'simulateIngestIndexGet' is the GET-form counterpart of
+-- 'simulateIngestIndex', building the 'BHRequest' for the index-scoped
+-- @GET /_ingest/{index}/_simulate@. See 'simulateIngestGet' for the
+-- GET/POST equivalence note. Equivalent to
+-- @'simulateIngestIndexWithGet' indexName body 'defaultSimulateIngestOptions'@.
+simulateIngestIndexGet ::
+  IndexName ->
+  SimulateIngestRequest ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestIndexGet indexName body =
+  simulateIngestIndexWithGet indexName body defaultSimulateIngestOptions
+
+-- | 'simulateIngestIndexWithGet' is the fully-parameterised GET-form
+-- variant of 'simulateIngestIndexGet', forwarding the @pipeline@ and
+-- @merge_type@ query parameters via 'SimulateIngestOptions'.
+simulateIngestIndexWithGet ::
+  IndexName ->
+  SimulateIngestRequest ->
+  SimulateIngestOptions ->
+  BHRequest StatusDependant SimulateIngestResponse
+simulateIngestIndexWithGet indexName body opts =
+  getWithBody @StatusDependant endpoint (encode body)
   where
     endpoint =
       mkEndpoint ["_ingest", unIndexName indexName, "_simulate"]

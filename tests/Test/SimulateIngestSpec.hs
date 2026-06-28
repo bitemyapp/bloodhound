@@ -3,10 +3,10 @@
 module Test.SimulateIngestSpec (spec) where
 
 import Data.Aeson
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as Types
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as Types
 import TestsUtils.Import
 
 hasKey :: Key -> LBS.ByteString -> Bool
@@ -23,7 +23,7 @@ firstRespDoc r = case Types.sirResponseDocs r of
 
 spec :: Spec
 spec =
-  describe "Simulate ingest v2 API (POST /_ingest/_simulate, /_ingest/{index}/_simulate)" $ do
+  describe "Simulate ingest v2 API (GET/POST /_ingest/_simulate, /_ingest/{index}/_simulate)" $ do
     describe "SimulateIngestMergeType" $ do
       it "renders index/template as text" $ do
         Types.simulateIngestMergeTypeToText Types.SimulateIngestMergeIndex
@@ -239,6 +239,84 @@ spec =
                     }
                 req =
                   RequestsES9.simulateIngestIndexWith
+                    idx
+                    ( Types.SimulateIngestRequest
+                        { Types.sirDocs = [],
+                          Types.sirComponentTemplateSubstitutions = Nothing,
+                          Types.sirIndexTemplateSubstitutions = Nothing,
+                          Types.sirMappingAddition = Nothing
+                        }
+                    )
+                    opts
+            getRawEndpoint (bhRequestEndpoint req)
+              `shouldBe` ["_ingest", "my-index", "_simulate"]
+            getRawEndpointQueries (bhRequestEndpoint req)
+              `shouldBe` [("merge_type", Just "index")]
+
+      it "GETs /_ingest/_simulate with a body" $ do
+        let req =
+              RequestsES9.simulateIngestGet
+                ( Types.SimulateIngestRequest
+                    { Types.sirDocs = [],
+                      Types.sirComponentTemplateSubstitutions = Nothing,
+                      Types.sirIndexTemplateSubstitutions = Nothing,
+                      Types.sirMappingAddition = Nothing
+                    }
+                )
+        getRawEndpoint (bhRequestEndpoint req)
+          `shouldBe` ["_ingest", "_simulate"]
+        -- GET-form still carries the required docs body (getWithBody).
+        bhRequestBody req `shouldSatisfy` isJust
+        getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
+
+      it "simulateIngestWithGet appends pipeline/merge_type params" $ do
+        let opts =
+              Types.defaultSimulateIngestOptions
+                { Types.sioPipeline = Just "p"
+                }
+            req =
+              RequestsES9.simulateIngestWithGet
+                ( Types.SimulateIngestRequest
+                    { Types.sirDocs = [],
+                      Types.sirComponentTemplateSubstitutions = Nothing,
+                      Types.sirIndexTemplateSubstitutions = Nothing,
+                      Types.sirMappingAddition = Nothing
+                    }
+                )
+                opts
+        getRawEndpoint (bhRequestEndpoint req)
+          `shouldBe` ["_ingest", "_simulate"]
+        getRawEndpointQueries (bhRequestEndpoint req)
+          `shouldBe` [("pipeline", Just "p")]
+
+      it "GETs /_ingest/<index>/_simulate with a body" $
+        case mkIndexName "my-index" of
+          Left _ -> expectationFailure "mkIndexName rejected a valid name"
+          Right idx -> do
+            let req =
+                  RequestsES9.simulateIngestIndexGet
+                    idx
+                    ( Types.SimulateIngestRequest
+                        { Types.sirDocs = [],
+                          Types.sirComponentTemplateSubstitutions = Nothing,
+                          Types.sirIndexTemplateSubstitutions = Nothing,
+                          Types.sirMappingAddition = Nothing
+                        }
+                    )
+            getRawEndpoint (bhRequestEndpoint req)
+              `shouldBe` ["_ingest", "my-index", "_simulate"]
+            bhRequestBody req `shouldSatisfy` isJust
+
+      it "simulateIngestIndexWithGet appends pipeline/merge_type params" $
+        case mkIndexName "my-index" of
+          Left _ -> expectationFailure "mkIndexName rejected a valid name"
+          Right idx -> do
+            let opts =
+                  Types.defaultSimulateIngestOptions
+                    { Types.sioMergeType = Just Types.SimulateIngestMergeIndex
+                    }
+                req =
+                  RequestsES9.simulateIngestIndexWithGet
                     idx
                     ( Types.SimulateIngestRequest
                         { Types.sirDocs = [],
