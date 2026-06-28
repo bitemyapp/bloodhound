@@ -1392,13 +1392,11 @@ spec = do
       os2 `shouldBe` os1
       os3 `shouldBe` os1
 
-    it "OS1/OS2/OS3 build the same deployModel path" $ do
-      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.deployModel (OS1Types.ModelId "z") Nothing))
-          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deployModel (OS2Types.ModelId "z") Nothing))
+    it "OS2/OS3 build the same deployModel path (OS1 excluded: no register/deploy API in OS 1.3)" $ do
+      let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.deployModel (OS2Types.ModelId "z") Nothing))
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.deployModel (OS3Types.ModelId "z") Nothing))
-      os1 `shouldBe` ["_plugins", "_ml", "models", "z", "_deploy"]
-      os2 `shouldBe` os1
-      os3 `shouldBe` os1
+      os2 `shouldBe` ["_plugins", "_ml", "models", "z", "_deploy"]
+      os3 `shouldBe` os2
 
     it "OS1/OS2/OS3 build the same predict path" $ do
       let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.predict (OS1Types.AlgorithmName "remote") (OS1Types.ModelId "z") (object [])))
@@ -1416,29 +1414,14 @@ spec = do
       os2 `shouldBe` os1
       os3 `shouldBe` os1
 
-    it "OS1/OS2/OS3 build the same undeployModel path" $ do
-      let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.undeployModel (OS1Types.ModelId "z")))
-          os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.undeployModel (OS2Types.ModelId "z")))
+    it "OS2/OS3 build the same undeployModel path (OS1 excluded: no register/deploy API in OS 1.3)" $ do
+      let os2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.undeployModel (OS2Types.ModelId "z")))
           os3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.undeployModel (OS3Types.ModelId "z")))
-      os1 `shouldBe` ["_plugins", "_ml", "models", "z", "_undeploy"]
-      os2 `shouldBe` os1
-      os3 `shouldBe` os1
+      os2 `shouldBe` ["_plugins", "_ml", "models", "z", "_undeploy"]
+      os3 `shouldBe` os2
 
-    it "OS1/OS2/OS3 build the same updateModel path" $ do
-      let os1Req =
-            OS1Types.UpdateModelRequest
-              { OS1Types.updateModelName = Just "x",
-                OS1Types.updateModelDescription = Nothing,
-                OS1Types.updateModelIsEnabled = Nothing,
-                OS1Types.updateModelGroupId = Nothing,
-                OS1Types.updateModelConfig = Nothing,
-                OS1Types.updateModelConnectorId = Nothing,
-                OS1Types.updateModelConnector = Nothing,
-                OS1Types.updateModelRateLimiter = Nothing,
-                OS1Types.updateModelGuardrails = Nothing,
-                OS1Types.updateModelInterface = Nothing
-              }
-          os2Req =
+    it "OS2/OS3 build the same updateModel path (OS1 excluded: no register/deploy API in OS 1.3)" $ do
+      let os2Req =
             OS2Types.UpdateModelRequest
               { OS2Types.updateModelName = Just "x",
                 OS2Types.updateModelDescription = Nothing,
@@ -1464,12 +1447,10 @@ spec = do
                 OS3Types.updateModelGuardrails = Nothing,
                 OS3Types.updateModelInterface = Nothing
               }
-          path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.updateModel (OS1Types.ModelId "z") os1Req))
           path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.updateModel (OS2Types.ModelId "z") os2Req))
           path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.updateModel (OS3Types.ModelId "z") os3Req))
-      path1 `shouldBe` ["_plugins", "_ml", "models", "z"]
-      path2 `shouldBe` path1
-      path3 `shouldBe` path1
+      path2 `shouldBe` ["_plugins", "_ml", "models", "z"]
+      path3 `shouldBe` path2
 
     it "OS1/OS2/OS3 build the same searchModels path" $ do
       let os1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.searchModels Nothing))
@@ -1524,23 +1505,8 @@ spec = do
       os2 `shouldBe` ["_plugins", "_ml", "agents", "z", "_execute"]
       os3 `shouldBe` os2
 
-    it "OS1/OS2/OS3 build the same registerModel path and ?deploy=true query" $ do
-      let os1Req =
-            OS1Types.RegisterModelRequest
-              { OS1Types.registerModelName = "x",
-                OS1Types.registerModelVersion = Nothing,
-                OS1Types.registerModelDescription = Nothing,
-                OS1Types.registerModelFormat = Nothing,
-                OS1Types.registerModelFunctionName = Nothing,
-                OS1Types.registerModelContentHashValue = Nothing,
-                OS1Types.registerModelConfig = Nothing,
-                OS1Types.registerModelUrl = Nothing,
-                OS1Types.registerModelGroupId = Nothing,
-                OS1Types.registerModelConnectorId = Nothing,
-                OS1Types.registerModelConnector = Nothing,
-                OS1Types.registerModelIsEnabled = Nothing
-              }
-          os2Req =
+    it "OS2/OS3 build the same registerModel path and ?deploy=true query (OS1 excluded: no register/deploy API in OS 1.3)" $ do
+      let os2Req =
             OS2Types.RegisterModelRequest
               { OS2Types.registerModelName = "x",
                 OS2Types.registerModelVersion = Nothing,
@@ -1570,18 +1536,14 @@ spec = do
                 OS3Types.registerModelConnector = Nothing,
                 OS3Types.registerModelIsEnabled = Nothing
               }
-          path1 = getRawEndpoint (bhRequestEndpoint (OS1Requests.registerModel os1Req))
           path2 = getRawEndpoint (bhRequestEndpoint (OS2Requests.registerModel os2Req))
           path3 = getRawEndpoint (bhRequestEndpoint (OS3Requests.registerModel os3Req))
-          q1 = getRawEndpointQueries (bhRequestEndpoint (OS1Requests.registerModelWith True os1Req))
           q2 = getRawEndpointQueries (bhRequestEndpoint (OS2Requests.registerModelWith True os2Req))
           q3 = getRawEndpointQueries (bhRequestEndpoint (OS3Requests.registerModelWith True os3Req))
-      path1 `shouldBe` ["_plugins", "_ml", "models", "_register"]
-      path2 `shouldBe` path1
-      path3 `shouldBe` path1
-      q1 `shouldBe` [("deploy", Just "true")]
-      q2 `shouldBe` q1
-      q3 `shouldBe` q1
+      path2 `shouldBe` ["_plugins", "_ml", "models", "_register"]
+      path3 `shouldBe` path2
+      q2 `shouldBe` [("deploy", Just "true")]
+      q3 `shouldBe` q2
 
     it "OS2/OS3 build the same registerAgent path (OS1 excluded: agents shipped in OS 2.12)" $ do
       let os2Req =

@@ -17,11 +17,6 @@ module Database.Bloodhound.OpenSearch1.Requests
     getISMPolicies,
     getMLStats,
     getModel,
-    registerModel,
-    registerModelWith,
-    deployModel,
-    undeployModel,
-    updateModel,
     searchModels,
     listModels,
     deleteModel,
@@ -359,48 +354,6 @@ getModel modelId =
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
 
--- | 'registerModel' registers a model. Equivalent to 'registerModelWith'
--- with @deploy = False@. Registration is asynchronous; poll the returned
--- @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/register-model/>
-registerModel ::
-  RegisterModelRequest ->
-  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
-registerModel = registerModelWith False
-
--- | 'registerModelWith' registers a model with an optional @?deploy=true@
--- query flag that chains a deploy after successful registration.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/register-model/>
-registerModelWith ::
-  Bool ->
-  RegisterModelRequest ->
-  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
-registerModelWith deploy req =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode req)
-  where
-    baseEndpoint = mkEndpoint ["_plugins", "_ml", "models", "_register"]
-    endpoint =
-      if deploy
-        then withQueries baseEndpoint [("deploy", Just "true")]
-        else baseEndpoint
-
--- | 'deployModel' loads a registered model into memory on ML worker nodes.
--- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
--- 'DeployModelRequest' to restrict to a node list. Deployment is
--- asynchronous; poll the returned @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/deploy-model/>
-deployModel ::
-  ModelId ->
-  Maybe DeployModelRequest ->
-  BHRequest StatusDependant (ParsedEsResponse MLTaskAck)
-deployModel modelId mReq =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint body
-  where
-    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_deploy"]
-    body = maybe (encode (object [])) encode mReq
-
 -- | 'deleteModel' deletes a registered model by id. OpenSearch stores
 -- models as documents in @.plugins-ml-model@, so the response is the
 -- standard document-delete envelope (parsed here as 'IndexedDocument'),
@@ -415,37 +368,6 @@ deleteModel ::
 deleteModel modelId =
   withBHResponseParsedEsResponse $
     delete @StatusDependant endpoint
-  where
-    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
-
--- | 'undeployModel' unloads a deployed model from ML worker nodes
--- (the inverse of 'deployModel'). Unlike deploy, undeploy is
--- /synchronous/: the response is a node-keyed stats map
--- ('UndeployModelResponse'), not a task ack.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/undeploy-model/>
-undeployModel ::
-  ModelId ->
-  BHRequest StatusDependant (ParsedEsResponse UndeployModelResponse)
-undeployModel modelId =
-  withBHResponseParsedEsResponse $
-    post @StatusDependant endpoint (encode (object []))
-  where
-    endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId, "_undeploy"]
-
--- | 'updateModel' updates a subset of a registered model's metadata
--- via @PUT /_plugins/_ml/models/{model_id}@. The body is an
--- 'UpdateModelRequest' whose every field is 'Maybe'; only the
--- supplied fields are written. The response is the standard
--- document-update envelope ('IndexedDocument' with
--- @result = "updated"@).
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/update-model/>
-updateModel ::
-  ModelId ->
-  UpdateModelRequest ->
-  BHRequest StatusDependant (ParsedEsResponse IndexedDocument)
-updateModel modelId req =
-  withBHResponseParsedEsResponse $
-    put @StatusDependant endpoint (encode req)
   where
     endpoint = mkEndpoint ["_plugins", "_ml", "models", unModelId modelId]
 

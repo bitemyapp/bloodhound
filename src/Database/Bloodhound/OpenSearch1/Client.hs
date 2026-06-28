@@ -25,11 +25,6 @@ module Database.Bloodhound.OpenSearch1.Client
     getISMPolicies,
     getMLStats,
     getModel,
-    registerModel,
-    registerModelWith,
-    deployModel,
-    undeployModel,
-    updateModel,
     searchModels,
     listModels,
     deleteModel,
@@ -288,56 +283,6 @@ getModel ::
   ModelId ->
   m (ParsedEsResponse ModelInfo)
 getModel modelId = performBHRequest $ Requests.getModel modelId
-
--- | 'registerModel' registers a model. Registration is asynchronous; poll
--- the returned @task_id@ via the Get ML Task API. Equivalent to
--- 'registerModelWith' with @deploy = False@.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/register-model/>
-registerModel ::
-  (MonadBH m, WithBackend OpenSearch1 m) =>
-  RegisterModelRequest ->
-  m (ParsedEsResponse MLTaskAck)
-registerModel = performBHRequest . Requests.registerModel
-
--- | 'registerModelWith' registers a model with an optional @?deploy=true@
--- query flag that chains a deploy after successful registration.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/register-model/>
-registerModelWith ::
-  (MonadBH m, WithBackend OpenSearch1 m) =>
-  Bool ->
-  RegisterModelRequest ->
-  m (ParsedEsResponse MLTaskAck)
-registerModelWith deploy req = performBHRequest $ Requests.registerModelWith deploy req
-
--- | 'deployModel' loads a registered model into memory on ML worker nodes.
--- Pass 'Nothing' to let OpenSearch pick eligible nodes; pass a
--- 'DeployModelRequest' to restrict to a node list. Deployment is
--- asynchronous; poll the returned @task_id@ via the Get ML Task API.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/deploy-model/>
-deployModel ::
-  (MonadBH m, WithBackend OpenSearch1 m) =>
-  ModelId ->
-  Maybe DeployModelRequest ->
-  m (ParsedEsResponse MLTaskAck)
-deployModel modelId mReq = performBHRequest $ Requests.deployModel modelId mReq
-
--- | 'undeployModel' unloads a deployed model from ML worker nodes.
--- Synchronous; returns a node-keyed stats map.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/undeploy-model/>
-undeployModel ::
-  (MonadBH m, WithBackend OpenSearch1 m) =>
-  ModelId ->
-  m (ParsedEsResponse UndeployModelResponse)
-undeployModel modelId = performBHRequest $ Requests.undeployModel modelId
-
--- | 'updateModel' updates a subset of a registered model's metadata.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/update-model/>
-updateModel ::
-  (MonadBH m, WithBackend OpenSearch1 m) =>
-  ModelId ->
-  UpdateModelRequest ->
-  m (ParsedEsResponse IndexedDocument)
-updateModel modelId req = performBHRequest $ Requests.updateModel modelId req
 
 -- | 'searchModels' searches the model index.
 -- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/search-model/>

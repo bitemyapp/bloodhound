@@ -263,15 +263,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: DELETE /_plugins/_transform/{transform_id}
 
-  deployModel:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:deployModel
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/deploy-model/
-    note: ~
-
   executeMonitor:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:executeMonitor
@@ -695,24 +686,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#create-policy
     note: ~
 
-  registerModel:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:registerModel
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
-    note: GET /_plugins/_ml/tasks/{task_id}
-
-  registerModelWith:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:registerModelWith
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/register-model/
-    note: GET /_plugins/_ml/tasks/{task_id} (with full options)
-
   removeISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:removeISMPolicy
@@ -965,15 +938,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train (with full options)
 
-  undeployModel:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:undeployModel
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/undeploy-model/
-    note: ~
-
   updateComment:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:updateComment
@@ -1045,15 +1009,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#update-email-group
     note: ~
-
-  updateModel:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:updateModel
-    tested: true
-    kind: endpoint
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/update-model/
-    note: PUT /_plugins/_ml/models/{model_id}
 
   updateMonitor:
     status: implemented

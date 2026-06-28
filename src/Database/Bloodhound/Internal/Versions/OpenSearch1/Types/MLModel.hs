@@ -10,15 +10,6 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
     ModelState (..),
     ModelConfig (..),
     ModelInfo (..),
-    RegisterModelRequest (..),
-    MLTaskAck (..),
-    DeployModelRequest (..),
-    UndeployModelResponse (..),
-    ModelNodeUndeployStats (..),
-    UpdateModelRequest (..),
-    ModelRateLimiter (..),
-    ModelRateLimit (..),
-    ModelRateLimiterUnit (..),
     ModelSearchResponse (..),
     ModelShards (..),
     ModelTotal (..),
@@ -27,26 +18,19 @@ module Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLModel
   )
 where
 
-import Data.Aeson.Key (fromText, toText)
-import qualified Data.Aeson.KeyMap as KM
 import Data.Int (Int64)
-import qualified Data.Map.Strict as M
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
 -- $schema
 --
--- The ML Commons model APIs (see
+-- The ML Commons model APIs that OpenSearch 1.3 actually ships (see
 -- <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/>)
--- cover the lifecycle of a model: register (asynchronously store the model
--- metadata and content), deploy (load chunks into memory on ML worker
--- nodes), predict (invoke a deployed model), and get (read metadata).
---
--- Registration and deployment are asynchronous: the POST returns a task
--- acknowledgement carrying a @task_id@ that the caller polls via the
--- separate Get ML Task API (@GET /_plugins/_ml/tasks/{task_id}@). The
--- acknowledgement shape is shared by both endpoints, modelled here as
--- 'MLTaskAck'.
+-- are the read/invoke surface: get (read metadata), search/list
+-- (discover models), and predict (invoke a deployed model). The
+-- register/deploy/undeploy/update lifecycle endpoints were added in
+-- OpenSearch 2.3+ and are intentionally not modelled here -- they are
+-- carried by the OpenSearch2 and OpenSearch3 modules.
 --
 -- The predict request body and response are model-specific (the same
 -- endpoint serves classical algorithms like kmeans and remote connectors
@@ -55,7 +39,7 @@ import Database.Bloodhound.Internal.Utils.Imports
 -- decode the payload with their own model-specific parser.
 
 -- | A model ID for the @\/_plugins\/_ml\/models\/{model_id}@ path segment
--- and the @model_id@ field returned by register\/deploy. The value is
+-- and the @model_id@ field returned by get/search. The value is
 -- assigned by the server. Wrapped 'Text' so it round-trips as a bare JSON
 -- string but is distinct from 'PolicyId' \/ 'IndexName' at the type level.
 newtype ModelId = ModelId {unModelId :: Text}
@@ -72,10 +56,10 @@ newtype AlgorithmName = AlgorithmName {unAlgorithmName :: Text}
   deriving newtype (ToJSON, FromJSON)
 
 -- | The serialization format of a model's content. Used by the
--- @model_format@ field of 'RegisterModelRequest' and 'ModelInfo'.
--- OpenSearch currently documents two values; unknown values parse-fail so
--- a future plugin release adding a third surfaces as a deliberate error
--- rather than a silent drop.
+-- @model_format@ field of 'ModelInfo'. OpenSearch currently documents
+-- two values; unknown values parse-fail so a future plugin release
+-- adding a third surfaces as a deliberate error rather than a silent
+-- drop.
 data ModelFormat
   = ModelFormatTorchScript
   | ModelFormatOnnx
@@ -235,283 +219,6 @@ instance ToJSON ModelInfo where
         "last_uploaded_time" .= modelInfoLastUploadedTime,
         "last_loaded_time" .= modelInfoLastLoadedTime,
         "total_chunks" .= modelInfoTotalChunks
-      ]
-
--- | Request body for @POST /_plugins/_ml/models/_register@. The register
--- API documents four model-source variants (pretrained, custom local,
--- sparse, remote-connector); rather than a closed 4-way sum type that
--- would push variant selection onto the caller, this is one general
--- record whose optional fields cover every variant. The server validates
--- the combination and returns HTTP 400 for nonsensical request shapes
--- (e.g. supplying both @url@ and @connector_id@). The inline
--- @connector@ spec is opaque JSON because its sub-shape is large and
--- covered by the dedicated Connector API pages.
-data RegisterModelRequest = RegisterModelRequest
-  { registerModelName :: Text,
-    registerModelVersion :: Maybe Text,
-    registerModelDescription :: Maybe Text,
-    registerModelFormat :: Maybe ModelFormat,
-    registerModelFunctionName :: Maybe Text,
-    registerModelContentHashValue :: Maybe Text,
-    registerModelConfig :: Maybe ModelConfig,
-    registerModelUrl :: Maybe Text,
-    registerModelGroupId :: Maybe Text,
-    registerModelConnectorId :: Maybe Text,
-    registerModelConnector :: Maybe Value,
-    registerModelIsEnabled :: Maybe Bool
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON RegisterModelRequest where
-  parseJSON = withObject "RegisterModelRequest" $ \v -> do
-    registerModelName <- v .: "name"
-    registerModelVersion <- v .:? "version"
-    registerModelDescription <- v .:? "description"
-    registerModelFormat <- v .:? "model_format"
-    registerModelFunctionName <- v .:? "function_name"
-    registerModelContentHashValue <- v .:? "model_content_hash_value"
-    registerModelConfig <- v .:? "model_config"
-    registerModelUrl <- v .:? "url"
-    registerModelGroupId <- v .:? "model_group_id"
-    registerModelConnectorId <- v .:? "connector_id"
-    registerModelConnector <- v .:? "connector"
-    registerModelIsEnabled <- v .:? "is_enabled"
-    pure RegisterModelRequest {..}
-
-instance ToJSON RegisterModelRequest where
-  toJSON RegisterModelRequest {..} =
-    omitNulls
-      [ "name" .= registerModelName,
-        "version" .= registerModelVersion,
-        "description" .= registerModelDescription,
-        "model_format" .= registerModelFormat,
-        "function_name" .= registerModelFunctionName,
-        "model_content_hash_value" .= registerModelContentHashValue,
-        "model_config" .= registerModelConfig,
-        "url" .= registerModelUrl,
-        "model_group_id" .= registerModelGroupId,
-        "connector_id" .= registerModelConnectorId,
-        "connector" .= registerModelConnector,
-        "is_enabled" .= registerModelIsEnabled
-      ]
-
--- | Shared acknowledgement returned by @POST /_plugins/_ml/models/_register@
--- and @POST /_plugins/_ml/models/{model_id}/_deploy@. Both endpoints are
--- asynchronous: @task_id@ identifies the polling handle (passed to the
--- separate Get ML Task API), @status@ is the task status at submit time
--- (typically @CREATED@). Register additionally echoes the new @model_id@;
--- deploy instead echoes a @task_type@ (typically @DEPLOY_MODEL@). Each
--- field is 'Maybe' so the same parser covers both endpoint-specific
--- shapes without a sum type.
-data MLTaskAck = MLTaskAck
-  { mlTaskAckTaskId :: Maybe Text,
-    mlTaskAckStatus :: Maybe Text,
-    mlTaskAckModelId :: Maybe Text,
-    mlTaskAckTaskType :: Maybe Text
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON MLTaskAck where
-  parseJSON = withObject "MLTaskAck" $ \v -> do
-    mlTaskAckTaskId <- v .:? "task_id"
-    mlTaskAckStatus <- v .:? "status"
-    mlTaskAckModelId <- v .:? "model_id"
-    mlTaskAckTaskType <- v .:? "task_type"
-    pure MLTaskAck {..}
-
-instance ToJSON MLTaskAck where
-  toJSON MLTaskAck {..} =
-    omitNulls
-      [ "task_id" .= mlTaskAckTaskId,
-        "status" .= mlTaskAckStatus,
-        "model_id" .= mlTaskAckModelId,
-        "task_type" .= mlTaskAckTaskType
-      ]
-
--- | Optional request body for
--- @POST /_plugins/_ml/models/{model_id}/_deploy@. When 'Nothing' or when
--- 'deployModelRequestNodeIds' is @[]@ or 'Nothing', OpenSearch deploys to
--- every eligible ML worker node; supplying a non-empty list restricts
--- deployment to those node IDs.
-newtype DeployModelRequest = DeployModelRequest
-  { deployModelRequestNodeIds :: Maybe [Text]
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON DeployModelRequest where
-  parseJSON = withObject "DeployModelRequest" $ \v -> do
-    deployModelRequestNodeIds <- v .:? "node_ids"
-    pure DeployModelRequest {..}
-
-instance ToJSON DeployModelRequest where
-  toJSON (DeployModelRequest mNodeIds) =
-    omitNulls ["node_ids" .= mNodeIds]
-
--- | Response of @POST /_plugins/_ml/models/{model_id}/_undeploy@. Unlike
--- the other model lifecycle endpoints, undeploy is /synchronous/ and
--- returns a node-keyed stats map rather than a task ack: each ML
--- worker node that hosted chunks of the model reports the resulting
--- per-model state (typically @UNDEPLOYED@). The shape is therefore
--- @{"<node_id>": {"stats": {"<model_id>": "UNDEPLOYED"}}}@.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/undeploy-model/>.
-newtype UndeployModelResponse = UndeployModelResponse
-  { undeployModelResponseNodes :: M.Map Text ModelNodeUndeployStats
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON UndeployModelResponse where
-  parseJSON = withObject "UndeployModelResponse" $ \o ->
-    UndeployModelResponse . M.fromList
-      <$> traverse parseNodeEntry (KM.toList o)
-    where
-      parseNodeEntry (k, v) = (\parsed -> (toText k, parsed)) <$> parseJSON v
-
-instance ToJSON UndeployModelResponse where
-  toJSON (UndeployModelResponse m) =
-    object [(fromText k .= toJSON v) | (k, v) <- M.toList m]
-
--- | The per-node value of 'UndeployModelResponse':
--- @{"stats": {"<model_id>": "UNDEPLOYED"}}@.
-newtype ModelNodeUndeployStats = ModelNodeUndeployStats
-  { modelNodeUndeployStatsStats :: M.Map Text Text
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON ModelNodeUndeployStats where
-  parseJSON = withObject "ModelNodeUndeployStats" $ \v -> do
-    stats <- v .: "stats"
-    inner <- traverse parseModelEntry (KM.toList stats)
-    pure (ModelNodeUndeployStats (M.fromList inner))
-    where
-      parseModelEntry (k, v) = (\parsed -> (toText k, parsed)) <$> parseJSON v
-
-instance ToJSON ModelNodeUndeployStats where
-  toJSON (ModelNodeUndeployStats m) =
-    object [("stats" .= object [(fromText k .= toJSON v) | (k, v) <- M.toList m])]
-
--- | Request body for @PUT /_plugins/_ml/models/{model_id}@. Every
--- field is 'Maybe' because the update endpoint accepts a partial
--- body: only the supplied keys are written. The documented updatable
--- fields are @name@, @description@, @is_enabled@, @model_group_id@,
--- @model_config@, @connector@, @connector_id@, @rate_limiter@,
--- @guardrails@, and @interface@. The last four are opaque JSON
--- objects whose sub-shape is plugin-defined and forward-compat, so
--- they are typed as 'Value'.
--- See <https://docs.opensearch.org/1.3/ml-commons-plugin/api/model-apis/update-model/>.
-data UpdateModelRequest = UpdateModelRequest
-  { updateModelName :: Maybe Text,
-    updateModelDescription :: Maybe Text,
-    updateModelIsEnabled :: Maybe Bool,
-    updateModelGroupId :: Maybe Text,
-    updateModelConfig :: Maybe ModelConfig,
-    updateModelConnectorId :: Maybe Text,
-    updateModelConnector :: Maybe Value,
-    updateModelRateLimiter :: Maybe ModelRateLimiter,
-    updateModelGuardrails :: Maybe Value,
-    updateModelInterface :: Maybe Value
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON UpdateModelRequest where
-  parseJSON = withObject "UpdateModelRequest" $ \v -> do
-    updateModelName <- v .:? "name"
-    updateModelDescription <- v .:? "description"
-    updateModelIsEnabled <- v .:? "is_enabled"
-    updateModelGroupId <- v .:? "model_group_id"
-    updateModelConfig <- v .:? "model_config"
-    updateModelConnectorId <- v .:? "connector_id"
-    updateModelConnector <- v .:? "connector"
-    updateModelRateLimiter <- v .:? "rate_limiter"
-    updateModelGuardrails <- v .:? "guardrails"
-    updateModelInterface <- v .:? "interface"
-    pure UpdateModelRequest {..}
-
-instance ToJSON UpdateModelRequest where
-  toJSON UpdateModelRequest {..} =
-    omitNulls
-      [ "name" .= updateModelName,
-        "description" .= updateModelDescription,
-        "is_enabled" .= updateModelIsEnabled,
-        "model_group_id" .= updateModelGroupId,
-        "model_config" .= updateModelConfig,
-        "connector_id" .= updateModelConnectorId,
-        "connector" .= updateModelConnector,
-        "rate_limiter" .= updateModelRateLimiter,
-        "guardrails" .= updateModelGuardrails,
-        "interface" .= updateModelInterface
-      ]
-
--- | The @unit@ enum on the @rate_limiter@ sub-object. The ML Commons
--- plugin documents seven uppercase values matching Java
--- @TimeUnit@-style names.
-data ModelRateLimiterUnit
-  = ModelRateLimiterUnitDays
-  | ModelRateLimiterUnitHours
-  | ModelRateLimiterUnitMicroseconds
-  | ModelRateLimiterUnitMilliseconds
-  | ModelRateLimiterUnitMinutes
-  | ModelRateLimiterUnitNanoseconds
-  | ModelRateLimiterUnitSeconds
-  deriving stock (Eq, Show)
-
-instance FromJSON ModelRateLimiterUnit where
-  parseJSON = withText "ModelRateLimiterUnit" $ \case
-    "DAYS" -> pure ModelRateLimiterUnitDays
-    "HOURS" -> pure ModelRateLimiterUnitHours
-    "MICROSECONDS" -> pure ModelRateLimiterUnitMicroseconds
-    "MILLISECONDS" -> pure ModelRateLimiterUnitMilliseconds
-    "MINUTES" -> pure ModelRateLimiterUnitMinutes
-    "NANOSECONDS" -> pure ModelRateLimiterUnitNanoseconds
-    "SECONDS" -> pure ModelRateLimiterUnitSeconds
-    other -> fail ("unknown rate_limiter unit: " <> T.unpack other)
-
-instance ToJSON ModelRateLimiterUnit where
-  toJSON = \case
-    ModelRateLimiterUnitDays -> "DAYS"
-    ModelRateLimiterUnitHours -> "HOURS"
-    ModelRateLimiterUnitMicroseconds -> "MICROSECONDS"
-    ModelRateLimiterUnitMilliseconds -> "MILLISECONDS"
-    ModelRateLimiterUnitMinutes -> "MINUTES"
-    ModelRateLimiterUnitNanoseconds -> "NANOSECONDS"
-    ModelRateLimiterUnitSeconds -> "SECONDS"
-
--- | The @limit@ field on the @rate_limiter@ sub-object. The spec types
--- this as a @StringifiedDouble@: the server may emit it as a JSON number
--- or as a JSON string containing the decimal representation. Decoding
--- accepts both shapes; encoding always emits a JSON number.
-newtype ModelRateLimit = ModelRateLimit {unModelRateLimit :: Double}
-  deriving stock (Eq, Ord, Show)
-
-instance FromJSON ModelRateLimit where
-  parseJSON (Number n) = pure (ModelRateLimit (realToFrac n))
-  parseJSON (String s) = case readMay (T.unpack s) of
-    Just d -> pure (ModelRateLimit d)
-    Nothing -> fail ("invalid rate_limiter limit: " <> T.unpack s)
-  parseJSON v = typeMismatch "ModelRateLimit" v
-
-instance ToJSON ModelRateLimit where
-  toJSON (ModelRateLimit d) = toJSON d
-
--- | The @rate_limiter@ sub-object on 'UpdateModelRequest'. Documented
--- with two fields: @limit@ (number) and @unit@ (string). Both are
--- 'Maybe' so partial updates of one field round-trip cleanly.
-data ModelRateLimiter = ModelRateLimiter
-  { modelRateLimiterLimit :: Maybe ModelRateLimit,
-    modelRateLimiterUnit :: Maybe ModelRateLimiterUnit
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON ModelRateLimiter where
-  parseJSON = withObject "ModelRateLimiter" $ \v -> do
-    modelRateLimiterLimit <- v .:? "limit"
-    modelRateLimiterUnit <- v .:? "unit"
-    pure ModelRateLimiter {..}
-
-instance ToJSON ModelRateLimiter where
-  toJSON ModelRateLimiter {..} =
-    omitNulls
-      [ "limit" .= modelRateLimiterLimit,
-        "unit" .= modelRateLimiterUnit
       ]
 
 -- | The @hits.total.relation@ discriminator on a model search
