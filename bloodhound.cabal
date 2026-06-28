@@ -190,7 +190,6 @@ library
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLStats
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.MLTask
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Rollups
-      Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SnapshotManagement
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLPPL
       Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SQLStats

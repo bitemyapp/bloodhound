@@ -3,32 +3,34 @@
 
 module Test.SecurityAnalyticsSpec (spec) where
 
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Data.Map.Strict as M
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Data.Map.Strict qualified as M
 import Data.Maybe (fromJust, isJust)
-import qualified Database.Bloodhound.OpenSearch1.Requests as OS1Requests
-import qualified Database.Bloodhound.OpenSearch1.Types as OS1A
-import qualified Database.Bloodhound.OpenSearch2.Client as OS2.Client
-import qualified Database.Bloodhound.OpenSearch2.Requests as OS2Requests
-import qualified Database.Bloodhound.OpenSearch2.Types as OS2A
-import qualified Database.Bloodhound.OpenSearch3.Client as OS3.Client
-import qualified Database.Bloodhound.OpenSearch3.Requests as OS3Requests
-import qualified Database.Bloodhound.OpenSearch3.Types as OS3A
+import Database.Bloodhound.OpenSearch2.Client qualified as OS2.Client
+import Database.Bloodhound.OpenSearch2.Requests qualified as OS2Requests
+import Database.Bloodhound.OpenSearch2.Types qualified as OS2A
+import Database.Bloodhound.OpenSearch3.Client qualified as OS3.Client
+import Database.Bloodhound.OpenSearch3.Requests qualified as OS3Requests
+import Database.Bloodhound.OpenSearch3.Types qualified as OS3A
 import TestsUtils.Common
 import TestsUtils.Import
 import Prelude
 
 -- | Pure endpoint-shape and decoder tests for the Security Analytics
 -- plugin detector create\/get and rule search endpoints across
--- OpenSearch 1, 2, and 3. Mirrors 'Test.AlertingSpec' for the shape
+-- OpenSearch 2 and 3. Mirrors 'Test.AlertingSpec' for the shape
 -- tests and decoder-fixture pinning.
 --
 -- The detector 'SADetector' is modelled pragmatically (typed shell +
 -- opaque aeson 'Value' catch-alls) following the 'Monitor' precedent.
--- These tests pin (a) the endpoint shape per backend, (b) OS1\/OS2\/OS3
+-- These tests pin (a) the endpoint shape per backend, (b) OS2\/OS3
 -- cross-backend parity, (c) decoder round-trips for the documented
 -- wire fixtures (incl. the severity-as-string and actions-as-array
 -- gotchas), and (d) the rule-search envelope decoding.
+--
+-- OpenSearch 1.3 does not ship the Security Analytics plugin (it was
+-- introduced in OS 2.4), so the OS1 module deliberately does not
+-- expose these endpoints; see the changelog entry for bloodhound-364b.
 --
 -- The live round-trip is @pendingWith@'d: the CI docker-compose runs
 -- Elasticsearch clusters only, so the Security Analytics plugin
@@ -194,73 +196,8 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack body `shouldContain` "\"size\""
 
   -- =========================================================== --
-  -- Endpoint shape: OpenSearch 1 and 2 (path/method parity)      --
+  -- Endpoint shape: OpenSearch 2 (path/method parity)            --
   -- =========================================================== --
-  describe "endpoint shape (OpenSearch 1)" $ do
-    it "createSADetector POSTs to /_plugins/_security_analytics/detectors" $ do
-      let req = OS1Requests.createSADetector os1SampleDetector
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "detectors"]
-
-    it "getSADetector GETs /_plugins/_security_analytics/detectors/{id}" $ do
-      let req = OS1Requests.getSADetector (OS1A.DetectorId "os1-id")
-      bhRequestMethod req `shouldBe` "GET"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
-      bhRequestBody req `shouldBe` Nothing
-
-    it "searchSAPrePackagedRules POSTs with pre_packaged=true" $ do
-      let req = OS1Requests.searchSAPrePackagedRules Nothing
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpointQueries (bhRequestEndpoint req)
-        `shouldBe` [("pre_packaged", Just "true")]
-
-    it "searchSACustomRules POSTs with pre_packaged=false" $ do
-      let req = OS1Requests.searchSACustomRules Nothing
-      getRawEndpointQueries (bhRequestEndpoint req)
-        `shouldBe` [("pre_packaged", Just "false")]
-
-    it "createSACustomRule POSTs with category query param and raw YAML body" $ do
-      let req = OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpointQueries (bhRequestEndpoint req)
-        `shouldBe` [("category", Just "windows")]
-
-    it "updateSACustomRule PUTs with category and forced query params" $ do
-      let req = OS1Requests.updateSACustomRule (OS1A.RuleId "os1-id") OS1A.SADetectorTypeWindows True sampleSigmaYaml
-      bhRequestMethod req `shouldBe` "PUT"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "rules", "os1-id"]
-      getRawEndpointQueries (bhRequestEndpoint req)
-        `shouldContain` [("forced", Just "true")]
-
-    it "deleteSACustomRule DELETEs /_plugins/_security_analytics/rules/{id}" $ do
-      let req = OS1Requests.deleteSACustomRule (OS1A.RuleId "os1-id") False
-      bhRequestMethod req `shouldBe` "DELETE"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "rules", "os1-id"]
-      bhRequestBody req `shouldBe` Nothing
-
-    it "updateSADetector PUTs to /_plugins/_security_analytics/detectors/{id}" $ do
-      let req = OS1Requests.updateSADetector (OS1A.DetectorId "os1-id") os1SampleDetector
-      bhRequestMethod req `shouldBe` "PUT"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
-
-    it "deleteSADetector DELETEs /_plugins/_security_analytics/detectors/{id}" $ do
-      let req = OS1Requests.deleteSADetector (OS1A.DetectorId "os1-id")
-      bhRequestMethod req `shouldBe` "DELETE"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "detectors", "os1-id"]
-      bhRequestBody req `shouldBe` Nothing
-
-    it "searchSADetectors POSTs to /_plugins/_security_analytics/detectors/_search" $ do
-      let req = OS1Requests.searchSADetectors Nothing
-      bhRequestMethod req `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["_plugins", "_security_analytics", "detectors", "_search"]
-
   describe "endpoint shape (OpenSearch 2)" $ do
     it "createSADetector POSTs to /_plugins/_security_analytics/detectors" $ do
       let req = OS2Requests.createSADetector os2SampleDetector
@@ -325,42 +262,33 @@ spec = describe "Security Analytics detector and rule APIs" $ do
         `shouldBe` ["_plugins", "_security_analytics", "detectors", "_search"]
 
   -- =========================================================== --
-  -- Cross-backend parity (OS1, OS2, OS3 emit identical requests) --
+  -- Cross-backend parity (OS2, OS3 emit identical requests)      --
   -- =========================================================== --
-  describe "cross-backend parity" $ do
-    let did1 = OS1A.DetectorId "shared-id"
-        did2 = OS2A.DetectorId "shared-id"
+  describe "cross-backend parity (OS2/OS3)" $ do
+    let did2 = OS2A.DetectorId "shared-id"
         did3 = OS3A.DetectorId "shared-id"
 
-    it "createSADetector: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.createSADetector os1SampleDetector))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createSADetector os2SampleDetector))
+    it "createSADetector: OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.createSADetector os2SampleDetector))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSADetector os3SampleDetector))
-      bhRequestMethod (OS1Requests.createSADetector os1SampleDetector)
+      bhRequestMethod (OS2Requests.createSADetector os2SampleDetector)
         `shouldBe` bhRequestMethod (OS3Requests.createSADetector os3SampleDetector)
 
-    it "createSADetector: OS1, OS2, OS3 attach identical body bytes" $ do
-      let b1 = bhRequestBody (OS1Requests.createSADetector os1SampleDetector)
-          b2 = bhRequestBody (OS2Requests.createSADetector os2SampleDetector)
+    it "createSADetector: OS2, OS3 attach identical body bytes" $ do
+      let b2 = bhRequestBody (OS2Requests.createSADetector os2SampleDetector)
           b3 = bhRequestBody (OS3Requests.createSADetector os3SampleDetector)
-      b1 `shouldBe` b2
       b2 `shouldBe` b3
 
-    it "getSADetector: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSADetector did1))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSADetector did2))
+    it "getSADetector: OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.getSADetector did2))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSADetector did3))
-      bhRequestMethod (OS1Requests.getSADetector did1)
+      bhRequestMethod (OS2Requests.getSADetector did2)
         `shouldBe` bhRequestMethod (OS3Requests.getSADetector did3)
 
-    it "searchSAPrePackagedRules: OS1, OS2, OS3 produce the same path and queries" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchSAPrePackagedRules Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSAPrePackagedRules Nothing))
+    it "searchSAPrePackagedRules: OS2, OS3 produce the same path and queries" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSAPrePackagedRules Nothing))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.searchSAPrePackagedRules Nothing))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.searchSAPrePackagedRules Nothing))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
 
     it "pre_packaged vs custom: same path, distinct query value" $ do
@@ -369,80 +297,63 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSAPrePackagedRules Nothing))
         `shouldNotBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSACustomRules Nothing))
 
-    it "updateSADetector: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSADetector did1 os1SampleDetector))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSADetector did2 os2SampleDetector))
+    it "updateSADetector: OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSADetector did2 os2SampleDetector))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSADetector did3 os3SampleDetector))
-      bhRequestMethod (OS1Requests.updateSADetector did1 os1SampleDetector)
+      bhRequestMethod (OS2Requests.updateSADetector did2 os2SampleDetector)
         `shouldBe` bhRequestMethod (OS3Requests.updateSADetector did3 os3SampleDetector)
 
-    it "updateSADetector: OS1, OS2, OS3 attach identical body bytes" $ do
-      let b1 = bhRequestBody (OS1Requests.updateSADetector did1 os1SampleDetector)
-          b2 = bhRequestBody (OS2Requests.updateSADetector did2 os2SampleDetector)
+    it "updateSADetector: OS2, OS3 attach identical body bytes" $ do
+      let b2 = bhRequestBody (OS2Requests.updateSADetector did2 os2SampleDetector)
           b3 = bhRequestBody (OS3Requests.updateSADetector did3 os3SampleDetector)
-      b1 `shouldBe` b2
       b2 `shouldBe` b3
 
-    it "deleteSADetector: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteSADetector did1))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSADetector did2))
+    it "deleteSADetector: OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSADetector did2))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteSADetector did3))
-      bhRequestMethod (OS1Requests.deleteSADetector did1)
+      bhRequestMethod (OS2Requests.deleteSADetector did2)
         `shouldBe` bhRequestMethod (OS3Requests.deleteSADetector did3)
 
-    it "searchSADetectors: OS1, OS2, OS3 produce the same path and queries" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchSADetectors Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSADetectors Nothing))
+    it "searchSADetectors: OS2, OS3 produce the same path and queries" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.searchSADetectors Nothing))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.searchSADetectors Nothing))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.searchSADetectors Nothing))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.searchSADetectors Nothing))
 
-    let rid1 = OS1A.RuleId "shared-rule-id"
-        rid2 = OS2A.RuleId "shared-rule-id"
+    let rid2 = OS2A.RuleId "shared-rule-id"
         rid3 = OS3A.RuleId "shared-rule-id"
 
-    it "createSACustomRule: OS1, OS2, OS3 produce the same path, method, and queries" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml))
+    it "createSACustomRule: OS2, OS3 produce the same path, method, and queries" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml))
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml))
-      bhRequestMethod (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml)
+      bhRequestMethod (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml)
         `shouldBe` bhRequestMethod (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml)
 
-    it "createSACustomRule: OS1, OS2, OS3 attach identical body bytes" $ do
-      let b1 = bhRequestBody (OS1Requests.createSACustomRule OS1A.SADetectorTypeWindows sampleSigmaYaml)
-          b2 = bhRequestBody (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml)
+    it "createSACustomRule: OS2, OS3 attach identical body bytes" $ do
+      let b2 = bhRequestBody (OS2Requests.createSACustomRule OS2A.SADetectorTypeWindows sampleSigmaYaml)
           b3 = bhRequestBody (OS3Requests.createSACustomRule OS3A.SADetectorTypeWindows sampleSigmaYaml)
-      b1 `shouldBe` b2
       b2 `shouldBe` b3
 
-    it "updateSACustomRule: OS1, OS2, OS3 produce the same path, method, and queries" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSACustomRule rid1 OS1A.SADetectorTypeWindows True sampleSigmaYaml))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSACustomRule rid2 OS2A.SADetectorTypeWindows True sampleSigmaYaml))
+    it "updateSACustomRule: OS2, OS3 produce the same path, method, and queries" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSACustomRule rid2 OS2A.SADetectorTypeWindows True sampleSigmaYaml))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSACustomRule rid3 OS3A.SADetectorTypeWindows True sampleSigmaYaml))
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.updateSACustomRule rid1 OS1A.SADetectorTypeWindows True sampleSigmaYaml))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.updateSACustomRule rid2 OS2A.SADetectorTypeWindows True sampleSigmaYaml))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.updateSACustomRule rid3 OS3A.SADetectorTypeWindows True sampleSigmaYaml))
 
-    it "deleteSACustomRule: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteSACustomRule rid1 False))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSACustomRule rid2 False))
+    it "deleteSACustomRule: OS2, OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteSACustomRule rid2 False))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteSACustomRule rid3 False))
-      bhRequestMethod (OS1Requests.deleteSACustomRule rid1 False)
+      bhRequestMethod (OS2Requests.deleteSACustomRule rid2 False)
         `shouldBe` bhRequestMethod (OS3Requests.deleteSACustomRule rid3 False)
 
     it "deleteSACustomRule: forced flag produces the same query across backends" $ do
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.deleteSACustomRule rid1 True))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.deleteSACustomRule rid2 True))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.deleteSACustomRule rid3 True))
 
   -- =========================================================== --
-  -- Decoder tests (OS3 types — identical instances across OS1-3) --
+  -- Decoder tests (OS3 types — identical instances across OS2-3) --
   -- =========================================================== --
   describe "SADetectorResponse decoding (create fixture)" $ do
     -- Verbatim from the OS docs create-detector response example.
@@ -816,37 +727,6 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       LBS.unpack body `shouldContain` "\"field\""
       LBS.unpack body `shouldContain` "\"alias\""
 
-  describe "Mappings API endpoint shape (OpenSearch 1)" $ do
-    it "getSAMappingsView GETs .../mappings/view" $ do
-      let r = OS1Requests.getSAMappingsView (OS1A.SAMappingsViewRequest "windows" "windows")
-      bhRequestMethod r `shouldBe` "GET"
-      getRawEndpoint (bhRequestEndpoint r)
-        `shouldBe` ["_plugins", "_security_analytics", "mappings", "view"]
-
-    it "createSAMappings POSTs to .../mappings" $ do
-      let r =
-            OS1Requests.createSAMappings
-              ( OS1A.SACreateMappingsRequest
-                  "windows"
-                  "windows"
-                  Nothing
-                  (OS1A.SAMappingsBody mempty Null)
-              )
-      bhRequestMethod r `shouldBe` "POST"
-      getRawEndpoint (bhRequestEndpoint r)
-        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
-
-    it "getSAMappings GETs with the index_name query" $ do
-      let r = OS1Requests.getSAMappings "windows"
-      getRawEndpointQueries (bhRequestEndpoint r)
-        `shouldBe` [("index_name", Just "windows")]
-
-    it "updateSAMappings PUTs to .../mappings" $ do
-      let r = OS1Requests.updateSAMappings (OS1A.SAUpdateMappingsRequest "windows" "CommandLine" "alias")
-      bhRequestMethod r `shouldBe` "PUT"
-      getRawEndpoint (bhRequestEndpoint r)
-        `shouldBe` ["_plugins", "_security_analytics", "mappings"]
-
   describe "Mappings API endpoint shape (OpenSearch 2)" $ do
     it "getSAMappingsView GETs .../mappings/view" $ do
       let r = OS2Requests.getSAMappingsView (OS2A.SAMappingsViewRequest "windows" "windows")
@@ -863,38 +743,30 @@ spec = describe "Security Analytics detector and rule APIs" $ do
       let r = OS2Requests.updateSAMappings (OS2A.SAUpdateMappingsRequest "windows" "CommandLine" "alias")
       bhRequestMethod r `shouldBe` "PUT"
 
-  describe "Mappings API cross-backend parity" $ do
-    let viewReq1 = OS1A.SAMappingsViewRequest "windows" "windows"
-        viewReq2 = OS2A.SAMappingsViewRequest "windows" "windows"
+  describe "Mappings API cross-backend parity (OS2/OS3)" $ do
+    let viewReq2 = OS2A.SAMappingsViewRequest "windows" "windows"
         viewReq3 = OS3A.SAMappingsViewRequest "windows" "windows"
-        updReq1 = OS1A.SAUpdateMappingsRequest "windows" "f" "a"
         updReq2 = OS2A.SAUpdateMappingsRequest "windows" "f" "a"
         updReq3 = OS3A.SAUpdateMappingsRequest "windows" "f" "a"
 
-    it "getSAMappingsView: OS1/OS2/OS3 produce the same path, method, and queries" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSAMappingsView viewReq1))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappingsView viewReq2))
+    it "getSAMappingsView: OS2/OS3 produce the same path, method, and queries" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappingsView viewReq2))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAMappingsView viewReq3))
-      bhRequestMethod (OS1Requests.getSAMappingsView viewReq1)
+      bhRequestMethod (OS2Requests.getSAMappingsView viewReq2)
         `shouldBe` bhRequestMethod (OS3Requests.getSAMappingsView viewReq3)
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.getSAMappingsView viewReq1))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.getSAMappingsView viewReq2))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getSAMappingsView viewReq3))
 
-    it "getSAMappings: OS1/OS2/OS3 produce the same path and index_name query" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.getSAMappings "windows"))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappings "windows"))
+    it "getSAMappings: OS2/OS3 produce the same path and index_name query" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.getSAMappings "windows"))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.getSAMappings "windows"))
-      getRawEndpointQueries (bhRequestEndpoint (OS1Requests.getSAMappings "windows"))
+      getRawEndpointQueries (bhRequestEndpoint (OS2Requests.getSAMappings "windows"))
         `shouldBe` getRawEndpointQueries (bhRequestEndpoint (OS3Requests.getSAMappings "windows"))
 
-    it "updateSAMappings: OS1/OS2/OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateSAMappings updReq1))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSAMappings updReq2))
+    it "updateSAMappings: OS2/OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.updateSAMappings updReq2))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateSAMappings updReq3))
-      bhRequestMethod (OS1Requests.updateSAMappings updReq1)
+      bhRequestMethod (OS2Requests.updateSAMappings updReq2)
         `shouldBe` bhRequestMethod (OS3Requests.updateSAMappings updReq3)
 
   describe "SAMappingsViewResponse decoding (view fixture)" $ do
@@ -1625,13 +1497,11 @@ spec = describe "Security Analytics detector and rule APIs" $ do
   -- live-verified on OS 2.19.5 and 3.7.0 (bead bloodhound-z5j).  --
   --                                                              --
   -- The DELETE-detector response shape is version-dependent: OS    --
-  -- 2.x/3.x return only @{_id,_version}@. OS 1.3.x does not ship   --
-  -- the Security Analytics plugin, so the live round-trip cannot   --
-  -- run there. The detector input requires a pre-existing index,    --
-  -- so @windows@ is created in setup.                              --
+  -- 2.x/3.x return only @{_id,_version}@. The detector input       --
+  -- requires a pre-existing index, so @windows@ is created in      --
+  -- setup.                                                         --
   -- =========================================================== --
   describe "deleteSADetector live round-trip (version-dependent shape)" $ do
-    os1It <- runIO os1OnlyIT
     os2It <- runIO os2OnlyIT
     os3It <- runIO os3OnlyIT
 
@@ -1643,12 +1513,6 @@ spec = describe "Security Analytics detector and rule APIs" $ do
                     (IndexSettings (ShardCount 1) (ReplicaCount 0) defaultIndexMappingsLimits)
                     [qqIndexName|windows|]
             )
-
-    os1It "OS1: Security Analytics plugin is not installed on OS 1.3.x" $
-      pendingWith $
-        "OS 1.3.x does not ship the opensearch-security-analytics plugin. \
-        \The /_plugins/_security_analytics/detectors endpoint is only \
-        \available on OS 2.x and 3.x."
 
     os2It "OS2: create -> delete returns the minimal {_id,_version} body" $
       withTestEnv $ do
@@ -1677,7 +1541,7 @@ spec = describe "Security Analytics detector and rule APIs" $ do
           OS3A.deleteSADetectorResponseResult del `shouldBe` Nothing
 
 -- ---------------------------------------------------------------- --
--- Sample fixtures (structurally identical across OS1/OS2/OS3;      --
+-- Sample fixtures (structurally identical across OS2/OS3;          --
 -- nominally distinct types, so one per backend).                  --
 -- ---------------------------------------------------------------- --
 
@@ -1714,41 +1578,6 @@ os3SampleDetector =
             }
         ],
       OS3A.saDetectorOther = Null
-    }
-
-os1SampleDetector :: OS1A.SADetector
-os1SampleDetector =
-  OS1A.SADetector
-    { OS1A.saDetectorName = "test-detector",
-      OS1A.saDetectorType = OS1A.SADetectorTypeWindows,
-      OS1A.saDetectorKind = Just "detector",
-      OS1A.saDetectorEnabled = Just True,
-      OS1A.saDetectorSchedule =
-        OS1A.PeriodSASchedule (OS1A.SASchedulePeriod 1 "MINUTES"),
-      OS1A.saDetectorInputs =
-        [ OS1A.SADetectorInput
-            { OS1A.saDetectorInputDescription = Just "windows detector for security analytics",
-              OS1A.saDetectorInputIndices = ["windows"],
-              OS1A.saDetectorInputCustomRules = [],
-              OS1A.saDetectorInputPrePackagedRules =
-                [OS1A.SARuleReference "06724a9a-52fc-11ed-bdc3-0242ac120002"],
-              OS1A.saDetectorInputOther = Null
-            }
-        ],
-      OS1A.saDetectorTriggers =
-        [ OS1A.SATrigger
-            { OS1A.saTriggerId = Just "test-trigger-id",
-              OS1A.saTriggerName = "test-trigger",
-              OS1A.saTriggerSeverity = "1",
-              OS1A.saTriggerIds = [],
-              OS1A.saTriggerTypes = [],
-              OS1A.saTriggerTags = ["attack.defense_evasion"],
-              OS1A.saTriggerSevLevels = [],
-              OS1A.saTriggerActions = [],
-              OS1A.saTriggerOther = Null
-            }
-        ],
-      OS1A.saDetectorOther = Null
     }
 
 os2SampleDetector :: OS2A.SADetector

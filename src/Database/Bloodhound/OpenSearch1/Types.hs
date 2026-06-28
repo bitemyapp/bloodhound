@@ -224,7 +224,7 @@ import Database.Bloodhound.Common.Types as Reexport hiding
     TransformId,
     TransformStats,
     User,
-    unTransformId
+    unTransformId,
   )
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Alerting as Reexport
@@ -232,4 +232,3 @@ import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.CCR as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.IndexTransforms as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.JobScheduler as Reexport
 import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.Rollups as Reexport
-import Database.Bloodhound.Internal.Versions.OpenSearch1.Types.SecurityAnalytics as Reexport
