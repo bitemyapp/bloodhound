@@ -63,26 +63,26 @@ module Database.Bloodhound.Internal.Client.BHRequest
   )
 where
 
-import qualified Blaze.ByteString.Builder as BB
+import Blaze.ByteString.Builder qualified as BB
 import Control.Applicative as A
 import Control.Monad
 import Control.Monad.Catch
 import Data.Aeson
-import qualified Data.ByteString as BS
-import qualified Data.ByteString.Lazy as BL
+import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
 import Data.Ix
 import Data.Monoid
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as T
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
 import Data.Typeable
 import Database.Bloodhound.Internal.Client.Doc
 import Database.Bloodhound.Internal.Utils.Imports (Lens', lens)
 import GHC.Exts
 import Network.HTTP.Client
-import qualified Network.HTTP.Types.Method as NHTM
-import qualified Network.HTTP.Types.Status as NHTS
-import qualified Network.HTTP.Types.URI as NHTU
+import Network.HTTP.Types.Method qualified as NHTM
+import Network.HTTP.Types.Status qualified as NHTS
+import Network.HTTP.Types.URI qualified as NHTU
 import Prelude hiding (filter, head)
 
 -- | 'Server' is used with the client functions to point at the ES instance
@@ -464,26 +464,50 @@ instance Monoid EsError where
   mempty = EsError Nothing "Monoid value, shouldn't happen"
 
 instance FromJSON EsError where
-  parseJSON (Object v) = p1 <|> p2 <|> p3
+  parseJSON (Object v) = p1 <|> p2 <|> p3 <|> p4
     where
+      -- Shape: {"status": <int>, "error": "<string>"}
       p1 =
         EsError
           <$> v .:? "status"
           <*> v .: "error"
-      p2 =
-        EsError
-          <$> v .:? "status"
-          <*> (v .: "error" >>= (.: "reason"))
+      -- Shape: {"status": <int>, "error": {"reason": ..., "type": ...}}
+      -- The reason field is fetched loosely because some servers (e.g.
+      -- OpenSearch 1.3 on @GET /_script_language@) emit a 500 with
+      -- @reason: null@ for an internal null_pointer_exception; we fall
+      -- back to @type@, then a placeholder, so the decode yields a
+      -- proper 'EsError' rather than an 'EsProtocolException'.
+      p2 = do
+        status <- v .:? "status"
+        err <- v .: "error"
+        reason <- err .:? "reason"
+        typ <- err .:? "type"
+        return $ EsError status $ case (reason, typ) of
+          (Just r, _) -> r
+          (Nothing, Just t) -> t
+          _ -> "unknown error"
+      -- Shape: {"failures": [{"status": <int>, "cause": {...}}]}
+      -- Same null-tolerant treatment of @cause.reason@, falling back
+      -- to @cause.type@.
       p3 = do
         failures <- v .: "failures"
         -- This is a bit imprecise: We're only using the first error, ignoring
         -- all others.
         case failures of
-          (failure : _) ->
-            EsError
-              <$> failure .:? "status"
-              <*> (failure .: "cause" >>= (.: "reason"))
+          (failure : _) -> do
+            status <- failure .:? "status"
+            cause <- failure .: "cause"
+            reason <- cause .:? "reason"
+            typ <- cause .:? "type"
+            return $ EsError status $ case (reason, typ) of
+              (Just r, _) -> r
+              (Nothing, Just t) -> t
+              _ -> "unknown failure"
           [] -> fail "could not find field `failure`"
+      -- Catch-all so that future/unknown error shapes still surface as
+      -- a proper 'EsError' rather than bubbling up as an
+      -- 'EsProtocolException' from 'parseEsResponse'.
+      p4 = EsError <$> v .:? "status" <*> pure "unrecognised error body"
   parseJSON _ = empty
 
 -- | 'EsProtocolException' will be thrown if Bloodhound cannot parse a response

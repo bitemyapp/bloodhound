@@ -234,12 +234,26 @@ spec =
             createResp <- tryEsError (ClientES8.createConnector body)
             case createResp of
               Left e
-                | errorStatus e == Just 403
-                    || "privilege" `T.isInfixOf` T.toLower (errorMessage e) ->
+                | errorStatus e == Just 403 ->
                     liftIO $
                       pendingWith
                         "connectors API requires the edit_connectors \
                         \cluster privilege; skip on locked-down clusters"
+                | "privilege" `T.isInfixOf` T.toLower (errorMessage e) ->
+                    liftIO $
+                      pendingWith
+                        "connectors API rejected the request for missing \
+                        \privilege on this cluster"
+                | errorStatus e == Just 404 ->
+                    liftIO $
+                      pendingWith
+                        "connectors API returned 404 on POST /_connector; \
+                        \feature not provisioned on this cluster"
+                | "not found" `T.isInfixOf` T.toLower (errorMessage e) ->
+                    liftIO $
+                      pendingWith
+                        "connectors API reported 'not found' on create; \
+                        \endpoint unavailable on this cluster"
               Left e ->
                 liftIO $
                   expectationFailure ("unexpected POST error: " <> show e)

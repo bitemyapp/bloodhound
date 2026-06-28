@@ -55,3 +55,52 @@ spec = do
     -- surfaced in this spec.
     it "eitherDecode \"null\" succeeds for Acknowledged (mirrors parseEsResponse's normalisation)" $ do
       eitherDecode "null" `shouldBe` (Right (Acknowledged True) :: Either String Acknowledged)
+
+  -- Regression coverage for the 'EsError' 'FromJSON' instance. The OS
+  -- 1.3 server bug on @GET /_script_language@ returns HTTP 500 with a
+  -- body of
+  -- @{"error":{"root_cause":[{"type":"null_pointer_exception","reason":null}],"type":"null_pointer_exception","reason":null},"status":500}@.
+  -- The historical parser required @error.reason@ to be a non-null
+  -- 'Text' and so rejected this body, which left 'parseEsResponse'
+  -- unable to surface the failure as an 'EsError' and instead threw
+  -- 'EsProtocolException'. The instance is now null-tolerant: it
+  -- falls back to @error.type@, then a placeholder, and finally to a
+  -- catch-all parser so any future/unknown shape still yields an
+  -- 'EsError' rather than a protocol exception.
+  describe "EsError FromJSON null-tolerant reason" $ do
+    it "falls back to error.type when error.reason is null" $ do
+      decode
+        "{\"error\":{\"type\":\"null_pointer_exception\",\"reason\":null},\"status\":500}"
+        `shouldBe` Just (EsError (Just 500) "null_pointer_exception")
+
+    it "uses error.reason when it is a string" $ do
+      decode
+        "{\"error\":{\"type\":\"some_type\",\"reason\":\"boom\"},\"status\":400}"
+        `shouldBe` Just (EsError (Just 400) "boom")
+
+    it "falls back to error.type when error.reason is missing" $ do
+      decode
+        "{\"error\":{\"type\":\"illegal_argument_exception\"},\"status\":400}"
+        `shouldBe` Just (EsError (Just 400) "illegal_argument_exception")
+
+    it "uses placeholder when neither reason nor type is present" $ do
+      decode "{\"error\":{},\"status\":500}"
+        `shouldBe` Just (EsError (Just 500) "unknown error")
+
+    it "still parses the bare-string error shape" $ do
+      decode "{\"error\":\"something went wrong\",\"status\":500}"
+        `shouldBe` Just (EsError (Just 500) "something went wrong")
+
+    it "falls back to cause.type when failures[].cause.reason is null" $ do
+      decode
+        "{\"failures\":[{\"status\":400,\"cause\":{\"type\":\"x\",\"reason\":null}}]}"
+        `shouldBe` Just (EsError (Just 400) "x")
+
+    it "uses cause.reason when it is a string in the failures-array shape" $ do
+      decode
+        "{\"failures\":[{\"status\":422,\"cause\":{\"type\":\"y\",\"reason\":\"nope\"}}]}"
+        `shouldBe` Just (EsError (Just 422) "nope")
+
+    it "catch-all surfaces unrecognised shapes as EsError rather than failing" $ do
+      decode "{\"weird\":\"shape\",\"status\":418}"
+        `shouldBe` Just (EsError (Just 418) "unrecognised error body")
