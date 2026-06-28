@@ -50,9 +50,19 @@ instance Arbitrary Day where
   shrink =
     (ModifiedJulianDay <$>) . shrink . toModifiedJulianDay
 
-#if !MIN_VERSION_QuickCheck(2,9,0)
+#if MIN_VERSION_QuickCheck(2,10,0) && !MIN_VERSION_QuickCheck(2,17,0)
+-- QuickCheck dropped its 'Arbitrary (NonEmpty a)' instance in 2.10 and
+-- re-added it in 2.17 (see 'Test.QuickCheck.Arbitrary'). Define our own
+-- only for the versions in between; otherwise it would duplicate
+-- QuickCheck's.
+qcNonEmptyToNonEmpty :: NonEmptyList a -> NonEmpty a
+qcNonEmptyToNonEmpty (NonEmpty (a : xs)) = (a :| xs)
+qcNonEmptyToNonEmpty (NonEmpty []) = error "NonEmpty was empty!"
+
 instance Arbitrary a => Arbitrary (NonEmpty a) where
-  arbitrary = liftA2 (:|) arbitrary arbitrary
+  arbitrary =
+        qcNonEmptyToNonEmpty
+    <$> arbitrary
 #endif
 
 arbitraryScore :: Gen Score
@@ -132,18 +142,6 @@ instance Arbitrary FieldName where
       . T.pack
       <$> listOf1 arbitraryAlphaNum
 
-#if MIN_VERSION_base(4,10,0)
--- Test.QuickCheck.Modifiers
-
-qcNonEmptyToNonEmpty :: NonEmptyList a -> NonEmpty a
-qcNonEmptyToNonEmpty (NonEmpty (a : xs)) = (a :| xs)
-qcNonEmptyToNonEmpty (NonEmpty []) = error "NonEmpty was empty!"
-
-instance Arbitrary a => Arbitrary (NonEmpty a) where
-  arbitrary =
-        qcNonEmptyToNonEmpty
-    <$> arbitrary
-#endif
 instance Arbitrary ScriptFields where
   arbitrary =
     pure $
