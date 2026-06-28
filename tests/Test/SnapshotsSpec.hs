@@ -239,25 +239,25 @@ spec = do
           req = createSnapshot repo snap settings
       lookup "master_timeout" (getRawEndpointQueries (bhRequestEndpoint req)) `shouldBe` Just (Just "500ms")
 
-    it "omits metadata and feature_state from the body when Nothing" $ do
+    it "omits metadata and feature_states from the body when Nothing" $ do
       let req = createSnapshot repo snap defaultSnapshotCreateSettings
       case decode =<< bhRequestBody req :: Maybe Object of
         Just o -> do
           X.lookup "metadata" o `shouldBe` Nothing
-          X.lookup "feature_state" o `shouldBe` Nothing
+          X.lookup "feature_states" o `shouldBe` Nothing
         Nothing -> expectationFailure "expected a JSON object body"
 
-    it "includes metadata and feature_state in the body when set" $ do
+    it "includes metadata and feature_states in the body when set" $ do
       let settings =
             defaultSnapshotCreateSettings
               { snapMetadata = Just (X.singleton "created_by" (String "backup-job")),
-                snapFeatureState = Just ("data_streams" :| ["templates"])
+                snapFeatureStates = Just ("data_streams" :| ["templates"])
               }
           req = createSnapshot repo snap settings
       case decode =<< bhRequestBody req :: Maybe Object of
         Just o -> do
           X.lookup "metadata" o `shouldBe` Just (object ["created_by" .= ("backup-job" :: Text)])
-          X.lookup "feature_state" o `shouldBe` Just (toJSON (["data_streams", "templates"] :: [Text]))
+          X.lookup "feature_states" o `shouldBe` Just (toJSON (["data_streams", "templates"] :: [Text]))
         Nothing -> expectationFailure "expected a JSON object body"
 
     it "serializes snapIncludeGlobalState under include_global_state (regression: was ignore_global_state)" $ do

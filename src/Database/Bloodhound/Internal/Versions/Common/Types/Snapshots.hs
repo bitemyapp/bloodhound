@@ -88,7 +88,7 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Snapshots
     snapshotCreateSettingsPartialLens,
     snapshotCreateSettingsMasterTimeoutLens,
     snapshotCreateSettingsMetadataLens,
-    snapshotCreateSettingsFeatureStateLens,
+    snapshotCreateSettingsFeatureStatesLens,
     snapshotInfoShardsLens,
     snapshotInfoFailuresLens,
     snapshotInfoDurationLens,
@@ -521,7 +521,7 @@ data SnapshotCreateSettings = SnapshotCreateSettings
     -- feature state and @"none"@ captures none. 'Nothing' (the
     -- default) lets the server pick its default (currently
     -- @["none"]@ for a snapshot that names specific indices).
-    snapFeatureState :: Maybe (NonEmpty Text)
+    snapFeatureStates :: Maybe (NonEmpty Text)
   }
   deriving stock (Eq, Show)
 
@@ -546,8 +546,8 @@ snapshotCreateSettingsMasterTimeoutLens = lens snapMasterTimeout (\x y -> x {sna
 snapshotCreateSettingsMetadataLens :: Lens' SnapshotCreateSettings (Maybe Object)
 snapshotCreateSettingsMetadataLens = lens snapMetadata (\x y -> x {snapMetadata = y})
 
-snapshotCreateSettingsFeatureStateLens :: Lens' SnapshotCreateSettings (Maybe (NonEmpty Text))
-snapshotCreateSettingsFeatureStateLens = lens snapFeatureState (\x y -> x {snapFeatureState = y})
+snapshotCreateSettingsFeatureStatesLens :: Lens' SnapshotCreateSettings (Maybe (NonEmpty Text))
+snapshotCreateSettingsFeatureStatesLens = lens snapFeatureStates (\x y -> x {snapFeatureStates = y})
 
 -- | Reasonable defaults for snapshot creation
 --
@@ -558,7 +558,7 @@ snapshotCreateSettingsFeatureStateLens = lens snapFeatureState (\x y -> x {snapF
 -- * snapPartial False
 -- * snapMasterTimeout Nothing
 -- * snapMetadata Nothing
--- * snapFeatureState Nothing
+-- * snapFeatureStates Nothing
 defaultSnapshotCreateSettings :: SnapshotCreateSettings
 defaultSnapshotCreateSettings =
   SnapshotCreateSettings
@@ -569,7 +569,7 @@ defaultSnapshotCreateSettings =
       snapPartial = False,
       snapMasterTimeout = Nothing,
       snapMetadata = Nothing,
-      snapFeatureState = Nothing
+      snapFeatureStates = Nothing
     }
 
 data SnapshotSelection

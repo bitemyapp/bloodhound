@@ -840,7 +840,7 @@ createSnapshot (SnapshotRepoName repoName) (SnapshotName snapName) SnapshotCreat
           Just ("include_global_state" .= snapIncludeGlobalState),
           Just ("partial" .= snapPartial),
           ("metadata" .=) <$> snapMetadata,
-          ("feature_state" .=) . toList <$> snapFeatureState
+          ("feature_states" .=) . toList <$> snapFeatureStates
         ]
     renderDuration (u, n) = showText n <> timeUnitsSuffix u
 
