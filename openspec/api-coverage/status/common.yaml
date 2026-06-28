@@ -1,8 +1,19 @@
 version: "1.0"
-last_updated: "2026-02-18T12:00:00Z"
+last_updated: "2026-06-28T00:00:00Z"
 
-# Coverage analysis for Common (shared) endpoints
-# These are implemented in src/Database/Bloodhound/Common/
+# Coverage analysis for Common (shared) endpoints.
+# These are implemented in src/Database/Bloodhound/Common/.
+#
+# This file is hand-curated: it inventories the major shared APIs (search,
+# indices, documents, cluster, snapshots, reindex, templates, scripts) at
+# a coarse granularity. It is not an exhaustive list of every export in
+# Database.Bloodhound.Common.Client -- the version-specific YAMLs
+# (es7/es8/es9/os1/os2/os3.yaml) are auto-generated and exhaustive for the
+# version-specific delta; together they cover the full public surface.
+#
+# Version-specific endpoints such as Point In Time (PIT), data streams,
+# ESQL/EQL, inference, query rules, etc. live in the version-specific
+# modules, not Common, so they are intentionally absent here.
 
 endpoints:
   search:
@@ -319,13 +330,23 @@ endpoints:
 
   scripts:
     put-script:
+      status: missing
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html
+      note: Not implemented in Bloodhound. Tracked separately.
+
+    get-script:
+      status: missing
+      doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html
+      note: Not implemented in Bloodhound. Tracked separately.
+
+    get-script-contexts:
       status: implemented
-      location: Database.Bloodhound.Common.Client:putScript
+      location: Database.Bloodhound.Common.Client:getScriptContexts
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html
 
-    get-script:
+    get-script-languages:
       status: implemented
-      location: Database.Bloodhound.Common.Client:getScript
+      location: Database.Bloodhound.Common.Client:getScriptLanguages
       tested: true
       doc_url: https://www.elastic.co/guide/en/elasticsearch/reference/current/modules-scripting.html

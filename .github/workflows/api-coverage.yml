@@ -1,0 +1,51 @@
+name: api-coverage
+
+# Verifies that openspec/api-coverage/status/*.yaml stays in sync with the
+# actual module exports. Drift detection only -- the manual doc_url/note
+# fields are not diffed.
+#
+# Triggers only when the relevant inputs change, to avoid running on
+# every docs-only or unrelated-source edit.
+
+on:
+  push:
+    paths:
+      - 'src/Database/Bloodhound/ElasticSearch7/**'
+      - 'src/Database/Bloodhound/ElasticSearch8/**'
+      - 'src/Database/Bloodhound/ElasticSearch9/**'
+      - 'src/Database/Bloodhound/OpenSearch1/**'
+      - 'src/Database/Bloodhound/OpenSearch2/**'
+      - 'src/Database/Bloodhound/OpenSearch3/**'
+      - 'openspec/api-coverage/status/**'
+      - 'scripts/generate-api-coverage.hs'
+      - '.github/workflows/api-coverage.yml'
+  pull_request:
+    paths:
+      - 'src/Database/Bloodhound/ElasticSearch7/**'
+      - 'src/Database/Bloodhound/ElasticSearch8/**'
+      - 'src/Database/Bloodhound/ElasticSearch9/**'
+      - 'src/Database/Bloodhound/OpenSearch1/**'
+      - 'src/Database/Bloodhound/OpenSearch2/**'
+      - 'src/Database/Bloodhound/OpenSearch3/**'
+      - 'openspec/api-coverage/status/**'
+      - 'scripts/generate-api-coverage.hs'
+      - '.github/workflows/api-coverage.yml'
+
+jobs:
+  drift-check:
+    name: YAML inventory matches module exports
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Haskell
+        uses: haskell-actions/setup@v2.11.0
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.14'
+
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
+      - name: Verify coverage YAMLs
+        run: runghc scripts/generate-api-coverage.hs check
