@@ -232,7 +232,7 @@ where
 
 import Data.Aeson
 import Data.ByteString.Lazy qualified as BL
-import Data.List.NonEmpty (NonEmpty, toList)
+import Data.List.NonEmpty (NonEmpty (..), toList)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, listToMaybe)
 import Data.Text (Text)
@@ -259,10 +259,14 @@ import Database.Bloodhound.OpenSearch2.Types
 import Network.HTTP.Client (responseBody)
 import Prelude hiding (filter, head)
 
--- | 'openPointInTime' opens a point in time for an index given an 'IndexName',
+-- | 'openPointInTime' opens a point in time for a single 'IndexName',
 -- using the supplied 'KeepAlive' duration (e.g. @keepAliveMinutes 1@). Note
 -- that the point in time should be closed with 'closePointInTime' as soon
--- as it is no longer needed.
+-- as it is no longer needed. It is the single-index convenience wrapper
+-- for 'openPointInTimeWith'; for multiple indices use
+-- 'openPointInTimeWith' directly with a non-empty list (the OpenSearch
+-- create-PIT endpoint accepts a comma-separated @target_indexes@ path
+-- segment).
 --
 -- Equivalent to 'openPointInTimeWith' with 'defaultPITOptions' (no
 -- optional URI parameters). See 'openPointInTimeWith' for the
@@ -276,7 +280,7 @@ openPointInTime ::
   KeepAlive ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
 openPointInTime indexName keepAlive =
-  openPointInTimeWith indexName keepAlive defaultPITOptions
+  openPointInTimeWith (indexName :| []) keepAlive defaultPITOptions
 
 -- | 'openPointInTimeWith' is the parameterized variant of
 -- 'openPointInTime' on OpenSearch 2: it forwards the supplied
@@ -284,24 +288,26 @@ openPointInTime indexName keepAlive =
 -- @keep_alive@. All four documented parameters are emitted (@routing@,
 -- @preference@, @expand_wildcards@, @allow_partial_pit_creation@); the
 -- last is OpenSearch-only and is silently dropped by the Elasticsearch
--- request builders. The 'IndexName' is carried as a URL path segment
--- (not a query parameter). Pass
+-- request builders. The non-empty list of 'IndexName's is rendered as a
+-- single comma-joined URL path segment (the create-PIT
+-- @target_indexes@), enabling a point in time over several indices in
+-- one request. Pass
 -- 'Database.Bloodhound.Internal.Versions.Common.Types.PointInTime.defaultPITOptions'
 -- to reproduce the wire shape of 'openPointInTime'.
 --
 -- For more information see
 -- <https://docs.opensearch.org/2.18/api-reference/search-apis/point-in-time-api/#create-a-pit>.
 openPointInTimeWith ::
-  IndexName ->
+  NonEmpty IndexName ->
   KeepAlive ->
   PITOptions ->
   BHRequest StatusDependant (ParsedEsResponse OpenPointInTimeResponse)
-openPointInTimeWith indexName keepAlive opts =
+openPointInTimeWith indexNames keepAlive opts =
   withBHResponseParsedEsResponse $
     post @StatusDependant endpoint emptyBody
   where
     endpoint =
-      [unIndexName indexName, "_search", "point_in_time"]
+      [T.intercalate "," (map unIndexName (toList indexNames)), "_search", "point_in_time"]
         `withQueries` (("keep_alive", Just (keepAliveToText keepAlive)) : osPITOptionsParams opts)
 
 -- | 'closePointInTime' closes a point in time given a 'ClosePointInTime'.

@@ -1,3 +1,5 @@
+{-# LANGUAGE QuasiQuotes #-}
+
 module Test.PointInTimeSpec (spec) where
 
 import Data.List (sortOn)
@@ -130,6 +132,66 @@ spec = do
         `shouldBe` [unIndexName testIndex, "_search", "point_in_time"]
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("keep_alive", Just "5m")]
+
+  -- Regression for bloodhound-6pcg: the OpenSearch create-PIT endpoint
+  -- models target_indexes (plural) as a comma-separated list in the URL
+  -- path. openPointInTimeWith must render a non-empty IndexName list as a
+  -- single comma-joined path segment, so callers no longer need to
+  -- hand-join. The single-index convenience wrapper (openPointInTime) is
+  -- covered by the cases above. (Wildcard pattern elements are not
+  -- exercised here: the IndexName smart constructors reject '*', so a
+  -- wildcard cannot be built via the public API -- a pre-existing gap
+  -- that also affects searchByIndices, tracked separately.)
+  describe "openPointInTimeWith multi-index endpoint shape" $ do
+    it "OS2 comma-joins a multi-index list into one path segment" $ do
+      let ix1 = [qqIndexName|logs-2026|]
+          ix2 = [qqIndexName|logs-2025|]
+          ix3 = [qqIndexName|archive|]
+          req =
+            OS2Requests.openPointInTimeWith
+              (ix1 :| [ix2, ix3])
+              (keepAliveMinutes 1)
+              defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["logs-2026,logs-2025,archive", "_search", "point_in_time"]
+
+    it "OS3 comma-joins a multi-index list into one path segment" $ do
+      let ix1 = [qqIndexName|logs-2026|]
+          ix2 = [qqIndexName|logs-2025|]
+          ix3 = [qqIndexName|archive|]
+          req =
+            OS3Requests.openPointInTimeWith
+              (ix1 :| [ix2, ix3])
+              (keepAliveMinutes 1)
+              defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["logs-2026,logs-2025,archive", "_search", "point_in_time"]
+
+    -- Order preservation matters: the comma-joined segment must follow
+    -- the supplied NonEmpty order (no sorting/deduplication), matching
+    -- the searchByIndices rendering semantics so callers see exactly
+    -- what they passed.
+    it "OS2 preserves order across a longer index list" $ do
+      let req =
+            OS2Requests.openPointInTimeWith
+              ( [qqIndexName|alpha|]
+                  :| [[qqIndexName|beta|], [qqIndexName|gamma|], [qqIndexName|delta|]]
+              )
+              (keepAliveMinutes 2)
+              defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["alpha,beta,gamma,delta", "_search", "point_in_time"]
+
+    it "OS3 preserves order across a longer index list" $ do
+      let req =
+            OS3Requests.openPointInTimeWith
+              ( [qqIndexName|alpha|]
+                  :| [[qqIndexName|beta|], [qqIndexName|gamma|], [qqIndexName|delta|]]
+              )
+              (keepAliveMinutes 2)
+              defaultPITOptions
+      getRawEndpoint (bhRequestEndpoint req)
+        `shouldBe` ["alpha,beta,gamma,delta", "_search", "point_in_time"]
 
   describe "listAllPITs endpoint shape" $ do
     -- ES7/ES8/ES9 have no list-all-PITs endpoint: @GET /_pit@ returns
@@ -623,7 +685,7 @@ spec = do
                 pitoAllowPartialSearchResults = Just False,
                 pitoMaxConcurrentShardRequests = Just 16
               }
-          req = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+          req = OS2Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 1) opts
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("keep_alive", Just "1m")]
 
     it "OS3 does NOT emit the ES-only params" $ do
@@ -632,7 +694,7 @@ spec = do
               { pitoIgnoreUnavailable = Just True,
                 pitoMaxConcurrentShardRequests = Just 16
               }
-          req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+          req = OS3Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 1) opts
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` [("keep_alive", Just "1m")]
 
     it "OS2 forwards all four params (including allow_partial_pit_creation)" $ do
@@ -643,7 +705,7 @@ spec = do
                 pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
                 pitoAllowPartialPITCreation = Just True
               }
-          req = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+          req = OS2Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 1) opts
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` [unIndexName testIndex, "_search", "point_in_time"]
       sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
@@ -663,7 +725,7 @@ spec = do
                 pitoExpandWildcards = Just (ExpandWildcardsOpen :| []),
                 pitoAllowPartialPITCreation = Just False
               }
-          req = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 1) opts
+          req = OS3Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 1) opts
       getRawEndpoint (bhRequestEndpoint req)
         `shouldBe` [unIndexName testIndex, "_search", "point_in_time"]
       sortPairs (getRawEndpointQueries (bhRequestEndpoint req))
@@ -677,7 +739,7 @@ spec = do
 
     it "OS2 with defaultPITOptions is byte-identical to openPointInTime" $ do
       let simpleReq = OS2Requests.openPointInTime testIndex (keepAliveMinutes 5)
-          withReq = OS2Requests.openPointInTimeWith testIndex (keepAliveMinutes 5) defaultPITOptions
+          withReq = OS2Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 5) defaultPITOptions
       getRawEndpoint (bhRequestEndpoint simpleReq)
         `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
       getRawEndpointQueries (bhRequestEndpoint simpleReq)
@@ -685,7 +747,7 @@ spec = do
 
     it "OS3 with defaultPITOptions is byte-identical to openPointInTime" $ do
       let simpleReq = OS3Requests.openPointInTime testIndex (keepAliveMinutes 5)
-          withReq = OS3Requests.openPointInTimeWith testIndex (keepAliveMinutes 5) defaultPITOptions
+          withReq = OS3Requests.openPointInTimeWith (testIndex :| []) (keepAliveMinutes 5) defaultPITOptions
       getRawEndpoint (bhRequestEndpoint simpleReq)
         `shouldBe` getRawEndpoint (bhRequestEndpoint withReq)
       getRawEndpointQueries (bhRequestEndpoint simpleReq)
