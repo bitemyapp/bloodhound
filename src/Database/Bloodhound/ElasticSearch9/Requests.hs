@@ -187,15 +187,15 @@ module Database.Bloodhound.ElasticSearch9.Requests
 where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy as L
+import Data.ByteString.Lazy qualified as L
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import qualified Data.Text as T
+import Data.Text qualified as T
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Requests as Reexport
 import Database.Bloodhound.Common.Types
-import qualified Database.Bloodhound.ElasticSearch8.Requests as Requests8
+import Database.Bloodhound.ElasticSearch8.Requests qualified as Requests8
 import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Database.Bloodhound.Internal.Versions.Common.Types.KeepAlive ()
@@ -1348,34 +1348,38 @@ disableStreamWith name opts =
         `withQueries` streamsActionOptionsParams opts
 
 -- | 'downsampleIndex' builds the 'BHRequest' for
--- @POST /{index}/_downsample@ (Elasticsearch 9.x), which rolls up an
--- existing time-series index into a new, coarser-grained index at the
--- supplied 'FixedInterval'. Equivalent to
--- @'downsampleIndexWith' index body 'defaultDownsampleOptions'@ — emits
--- no query string. Returns 'DownsampleResponse' on success.
+-- @POST /{index}/_downsample/{target_index}@ (Elasticsearch 9.x), which
+-- rolls up an existing time-series index into a new, coarser-grained
+-- index at the supplied 'FixedInterval'. The @targetIndex@ is the name
+-- of the new downsampled index and is a mandatory path segment.
+-- Equivalent to
+-- @'downsampleIndexWith' index targetIndex body 'defaultDownsampleOptions'@
+-- — emits no query string. Returns 'DownsampleResponse' on success.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample>.
 downsampleIndex ::
   IndexName ->
+  IndexName ->
   DownsampleRequest ->
   BHRequest StatusDependant DownsampleResponse
-downsampleIndex index body =
-  downsampleIndexWith index body defaultDownsampleOptions
+downsampleIndex index targetIndex body =
+  downsampleIndexWith index targetIndex body defaultDownsampleOptions
 
 -- | 'downsampleIndexWith' is the fully-parameterised variant of
 -- 'downsampleIndex', forwarding the @master_timeout@ \/ @timeout@ query
 -- parameters via 'DownsampleOptions'.
 downsampleIndexWith ::
   IndexName ->
+  IndexName ->
   DownsampleRequest ->
   DownsampleOptions ->
   BHRequest StatusDependant DownsampleResponse
-downsampleIndexWith index body opts =
+downsampleIndexWith index targetIndex body opts =
   post @StatusDependant endpoint (encode body)
   where
     endpoint =
-      mkEndpoint [unIndexName index, "_downsample"]
+      mkEndpoint [unIndexName index, "_downsample", unIndexName targetIndex]
         `withQueries` downsampleOptionsParams opts
 
 -- | 'getGeoIpStats' builds the 'BHRequest' for

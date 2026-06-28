@@ -305,14 +305,14 @@ where
 
 import Control.Monad
 import Data.Aeson
-import qualified Data.ByteString.Lazy as L
+import Data.ByteString.Lazy qualified as L
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Database.Bloodhound.Client.Cluster
 import Database.Bloodhound.Common.Client as Reexport
 import Database.Bloodhound.Common.Requests as Requests
-import qualified Database.Bloodhound.ElasticSearch7.Requests as Requests7
-import qualified Database.Bloodhound.ElasticSearch9.Requests as Requests9
+import Database.Bloodhound.ElasticSearch7.Requests qualified as Requests7
+import Database.Bloodhound.ElasticSearch9.Requests qualified as Requests9
 import Database.Bloodhound.ElasticSearch9.Types
 import Database.Bloodhound.Internal.Utils.Requests
 import Prelude hiding (filter, head)
@@ -1541,20 +1541,23 @@ disableStreamWith name opts =
   performBHRequest $ Requests9.disableStreamWith name opts
 
 -- | 'downsampleIndex' rolls up an existing time-series index into a new,
--- coarser-grained index via @POST /{index}/_downsample@ (Elasticsearch
--- 9.x). The 'DownsampleRequest' carries the rollup 'FixedInterval' (and
--- optionally @wait_for_active_shards@). Equivalent to
--- @'downsampleIndexWith' index body 'defaultDownsampleOptions'@.
+-- coarser-grained index via
+-- @POST /{index}/_downsample/{target_index}@ (Elasticsearch 9.x). The
+-- @targetIndex@ names the new downsampled index (mandatory path
+-- segment). The 'DownsampleRequest' carries the rollup 'FixedInterval'
+-- (and optionally @wait_for_active_shards@). Equivalent to
+-- @'downsampleIndexWith' index targetIndex body 'defaultDownsampleOptions'@.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-indices-downsample>.
 downsampleIndex ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   IndexName ->
+  IndexName ->
   DownsampleRequest ->
   m DownsampleResponse
-downsampleIndex index body =
-  performBHRequest $ Requests9.downsampleIndex index body
+downsampleIndex index targetIndex body =
+  performBHRequest $ Requests9.downsampleIndex index targetIndex body
 
 -- | 'downsampleIndexWith' is the fully-parameterised variant of
 -- 'downsampleIndex', forwarding the @master_timeout@ \/ @timeout@ query
@@ -1562,11 +1565,12 @@ downsampleIndex index body =
 downsampleIndexWith ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   IndexName ->
+  IndexName ->
   DownsampleRequest ->
   DownsampleOptions ->
   m DownsampleResponse
-downsampleIndexWith index body opts =
-  performBHRequest $ Requests9.downsampleIndexWith index body opts
+downsampleIndexWith index targetIndex body opts =
+  performBHRequest $ Requests9.downsampleIndexWith index targetIndex body opts
 
 -- | 'getGeoIpStats' returns GeoIP downloader statistics via
 -- @GET /_ingest/geoip/stats@: aggregate download counts plus the

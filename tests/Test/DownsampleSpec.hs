@@ -3,13 +3,13 @@
 module Test.DownsampleSpec (spec) where
 
 import Data.Aeson
-import qualified Data.ByteString.Lazy.Char8 as LBS
-import qualified Database.Bloodhound.ElasticSearch9.Requests as RequestsES9
-import qualified Database.Bloodhound.ElasticSearch9.Types as Types
+import Data.ByteString.Lazy.Char8 qualified as LBS
+import Database.Bloodhound.ElasticSearch9.Requests qualified as RequestsES9
+import Database.Bloodhound.ElasticSearch9.Types qualified as Types
 import TestsUtils.Import
 
 spec :: Spec
-spec = describe "Downsample index API (/{index}/_downsample)" $ do
+spec = describe "Downsample index API (/{index}/_downsample/{target_index})" $ do
   describe "DownsampleRequest JSON" $ do
     it "encodes a minimal request (no wait_for_active_shards)" $ do
       let req = Types.DownsampleRequest (FixedInterval 1 Hours) Nothing
@@ -116,11 +116,12 @@ spec = describe "Downsample index API (/{index}/_downsample)" $ do
   describe "endpoint shape" $ do
     let body = Types.DownsampleRequest (FixedInterval 1 Hours) Nothing
         Right idx = mkIndexName "metrics"
+        Right target = mkIndexName "metrics-downsample"
 
-    it "POSTs /<index>/_downsample with a body" $ do
-      let req = RequestsES9.downsampleIndex idx body
+    it "POSTs /<index>/_downsample/<target_index> with a body" $ do
+      let req = RequestsES9.downsampleIndex idx target body
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["metrics", "_downsample"]
+        `shouldBe` ["metrics", "_downsample", "metrics-downsample"]
       bhRequestBody req `shouldSatisfy` isJust
 
     it "downsampleIndexWith appends timeout query params" $ do
@@ -128,14 +129,14 @@ spec = describe "Downsample index API (/{index}/_downsample)" $ do
             Types.defaultDownsampleOptions
               { Types.downsampleOptionsMasterTimeout = Just "10s"
               }
-          req = RequestsES9.downsampleIndexWith idx body opts
+          req = RequestsES9.downsampleIndexWith idx target body opts
       getRawEndpoint (bhRequestEndpoint req)
-        `shouldBe` ["metrics", "_downsample"]
+        `shouldBe` ["metrics", "_downsample", "metrics-downsample"]
       getRawEndpointQueries (bhRequestEndpoint req)
         `shouldBe` [("master_timeout", Just "10s")]
 
     it "the request body round-trips through the DownsampleRequest type" $ do
-      let req = RequestsES9.downsampleIndex idx body
+      let req = RequestsES9.downsampleIndex idx target body
       case bhRequestBody req of
         Just bs -> case decode bs :: Maybe Types.DownsampleRequest of
           Just decoded ->

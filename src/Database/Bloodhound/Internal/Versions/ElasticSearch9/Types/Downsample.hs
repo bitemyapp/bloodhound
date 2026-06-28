@@ -8,8 +8,8 @@
 --
 -- Defines the request and response shapes for the Elasticsearch 9
 -- downsample index endpoint
--- (@POST \/{index}\\/_downsample@, operation-indices-downsample), which
--- rolls up an existing time-series index into a new, coarser-grained
+-- (@POST \/{index}\\/_downsample\\/\\{target_index\\}@, operation-indices-downsample),
+-- which rolls up an existing time-series index into a new, coarser-grained
 -- target index:
 --
 -- * Request body @{"fixed_interval": ..., "wait_for_active_shards": ...?}@ —
@@ -53,7 +53,7 @@ import Database.Bloodhound.Internal.Versions.Common.Types.Units
   ( FixedInterval,
   )
 
--- | Request body of @POST \/\<index\>\/_downsample@. The @fixed_interval@
+-- | Request body of @POST \/\<index\>\/_downsample\/\<target_index\>@. The @fixed_interval@
 -- is the rollup granularity (a 'FixedInterval', e.g. one hour); the
 -- @wait_for_active_shards@ is the optional number of shard copies that
 -- must be active before the operation returns ('ActiveShardCount').
@@ -84,7 +84,7 @@ downsampleRequestWaitForActiveShardsLens :: Lens' DownsampleRequest (Maybe Activ
 downsampleRequestWaitForActiveShardsLens =
   lens downsampleRequestWaitForActiveShards (\x y -> x {downsampleRequestWaitForActiveShards = y})
 
--- | Response body of @POST \/\<index\>\/_downsample@, mirroring the shape
+-- | Response body of @POST \/\<index\>\/_downsample\/\<target_index\>@, mirroring the shape
 -- returned by other index-mutating endpoints (e.g. create-index,
 -- rollover): @acknowledged@ reports that the request was received by the
 -- cluster, @shards_acknowledged@ that the requisite shard copies were
@@ -117,7 +117,7 @@ downsampleResponseShardsAcknowledgedLens :: Lens' DownsampleResponse Bool
 downsampleResponseShardsAcknowledgedLens =
   lens downsampleResponseShardsAcknowledged (\x y -> x {downsampleResponseShardsAcknowledged = y})
 
--- | Optional URI query parameters for @POST \/\<index\>\/_downsample@:
+-- | Optional URI query parameters for @POST \/\<index\>\/_downsample\/\<target_index\>@:
 -- @master_timeout@ and @timeout@ (both time-value strings, e.g. @30s@).
 -- Both are optional and modelled as 'Maybe' 'Text';
 -- 'defaultDownsampleOptions' renders no query string.
