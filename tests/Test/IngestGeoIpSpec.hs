@@ -37,29 +37,25 @@ spec =
         decode (encode c) `shouldBe` Just c
 
     describe "GeoIpDatabasePutBody JSON" $ do
-      it "encodes a maxmind-only body, omitting ipinfo" $ do
+      it "always encodes name and maxmind (required for GeoIP)" $ do
         let body =
               Types.GeoIpDatabasePutBody
                 { Types.gipbName = "GeoLite2-City.mmdb",
-                  Types.gipbMaxmind = Just (Types.GeoIpMaxmindConfig "acct"),
-                  Types.gipbIpInfo = Nothing
+                  Types.gipbMaxmind = Types.GeoIpMaxmindConfig "acct"
                 }
-        hasKey "ipinfo" (encode body) `shouldBe` False
         hasKey "maxmind" (encode body) `shouldBe` True
+        hasKey "ipinfo" (encode body) `shouldBe` False
         decode (encode body) `shouldBe` Just body
 
-      it "omits maxmind when Nothing" $ do
+      it "round-trips a fully-populated body" $ do
         let body =
               Types.GeoIpDatabasePutBody
                 { Types.gipbName = "db",
-                  Types.gipbMaxmind = Nothing,
-                  Types.gipbIpInfo = Nothing
+                  Types.gipbMaxmind = Types.GeoIpMaxmindConfig "k"
                 }
-        hasKey "maxmind" (encode body) `shouldBe` False
-        hasKey "ipinfo" (encode body) `shouldBe` False
         decode (encode body) `shouldBe` Just body
 
-      it "decodes a full body" $ do
+      it "decodes a documented body verbatim" $ do
         let raw =
               LBS.pack
                 "{\"name\":\"GeoLite2-City.mmdb\",\"maxmind\":{\"account_id\":\"acct\"}}"
@@ -67,8 +63,78 @@ spec =
           Just b -> do
             Types.gipbName b `shouldBe` ("GeoLite2-City.mmdb" :: Text)
             Types.gipbMaxmind b
-              `shouldBe` Just (Types.GeoIpMaxmindConfig "acct")
+              `shouldBe` Types.GeoIpMaxmindConfig "acct"
           Nothing -> expectationFailure "failed to decode GeoIpDatabasePutBody"
+
+      it "rejects a body missing the required maxmind field" $
+        decode (LBS.pack "{\"name\":\"GeoLite2-City.mmdb\"}")
+          `shouldBe` (Nothing :: Maybe Types.GeoIpDatabasePutBody)
+
+    describe "IpLocationDatabasePutBody JSON" $ do
+      it "encodes a maxmind-only body, omitting ipinfo" $ do
+        let body =
+              Types.IpLocationDatabasePutBody
+                { Types.ilpbName = "GeoLite2-City.mmdb",
+                  Types.ilpbMaxmind = Just (Types.GeoIpMaxmindConfig "acct"),
+                  Types.ilpbIpInfo = Nothing
+                }
+        hasKey "ipinfo" (encode body) `shouldBe` False
+        hasKey "maxmind" (encode body) `shouldBe` True
+        decode (encode body) `shouldBe` Just body
+
+      it "encodes an ipinfo-only body, omitting maxmind" $ do
+        let body =
+              Types.IpLocationDatabasePutBody
+                { Types.ilpbName = "ipinfo-db",
+                  Types.ilpbMaxmind = Nothing,
+                  Types.ilpbIpInfo = Just (object ["token" .= ("t" :: Text)])
+                }
+        hasKey "maxmind" (encode body) `shouldBe` False
+        hasKey "ipinfo" (encode body) `shouldBe` True
+        decode (encode body) `shouldBe` Just body
+
+      it "omits both providers when Nothing" $ do
+        let body =
+              Types.IpLocationDatabasePutBody
+                { Types.ilpbName = "db",
+                  Types.ilpbMaxmind = Nothing,
+                  Types.ilpbIpInfo = Nothing
+                }
+        hasKey "maxmind" (encode body) `shouldBe` False
+        hasKey "ipinfo" (encode body) `shouldBe` False
+        decode (encode body) `shouldBe` Just body
+
+      it "encodes both providers when both are set (caller's responsibility)" $ do
+        let body =
+              Types.IpLocationDatabasePutBody
+                { Types.ilpbName = "db",
+                  Types.ilpbMaxmind = Just (Types.GeoIpMaxmindConfig "acct"),
+                  Types.ilpbIpInfo = Just (object ["token" .= ("t" :: Text)])
+                }
+        hasKey "maxmind" (encode body) `shouldBe` True
+        hasKey "ipinfo" (encode body) `shouldBe` True
+        decode (encode body) `shouldBe` Just body
+
+      it "decodes an ipinfo-only body" $ do
+        let raw =
+              LBS.pack
+                "{\"name\":\"ipinfo-db\",\"ipinfo\":{\"token\":\"t\"}}"
+        case decode raw :: Maybe Types.IpLocationDatabasePutBody of
+          Just b -> do
+            Types.ilpbName b `shouldBe` ("ipinfo-db" :: Text)
+            Types.ilpbMaxmind b `shouldBe` Nothing
+          Nothing -> expectationFailure "failed to decode ipinfo-only body"
+
+      it "decodes a full body" $ do
+        let raw =
+              LBS.pack
+                "{\"name\":\"GeoLite2-City.mmdb\",\"maxmind\":{\"account_id\":\"acct\"}}"
+        case decode raw :: Maybe Types.IpLocationDatabasePutBody of
+          Just b -> do
+            Types.ilpbName b `shouldBe` ("GeoLite2-City.mmdb" :: Text)
+            Types.ilpbMaxmind b
+              `shouldBe` Just (Types.GeoIpMaxmindConfig "acct")
+          Nothing -> expectationFailure "failed to decode IpLocationDatabasePutBody"
 
     describe "GeoIpDatabaseInfo JSON" $ do
       it "decodes a documented GET entry verbatim" $ do
@@ -195,8 +261,7 @@ spec =
         let body =
               Types.GeoIpDatabasePutBody
                 { Types.gipbName = "GeoLite2-City.mmdb",
-                  Types.gipbMaxmind = Just (Types.GeoIpMaxmindConfig "acct"),
-                  Types.gipbIpInfo = Nothing
+                  Types.gipbMaxmind = Types.GeoIpMaxmindConfig "acct"
                 }
             req = RequestsES9.putGeoIpDatabase "mydb" body
         getRawEndpoint (bhRequestEndpoint req)
@@ -222,10 +287,10 @@ spec =
 
       it "PUTs /_ingest/ip_location/database/<id> with a body" $ do
         let body =
-              Types.GeoIpDatabasePutBody
-                { Types.gipbName = "ipinfo-db",
-                  Types.gipbMaxmind = Nothing,
-                  Types.gipbIpInfo = Just (object ["token" .= ("t" :: Text)])
+              Types.IpLocationDatabasePutBody
+                { Types.ilpbName = "ipinfo-db",
+                  Types.ilpbMaxmind = Nothing,
+                  Types.ilpbIpInfo = Just (object ["token" .= ("t" :: Text)])
                 }
             req = RequestsES9.putIpLocationDatabase "ipdb" body
         getRawEndpoint (bhRequestEndpoint req)

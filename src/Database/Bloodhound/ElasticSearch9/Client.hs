@@ -275,6 +275,7 @@ module Database.Bloodhound.ElasticSearch9.Client
     deleteIpLocationDatabase,
     GeoIpDatabaseId (..),
     GeoIpDatabasePutBody (..),
+    IpLocationDatabasePutBody (..),
     GeoIpMaxmindConfig (..),
     GeoIpDatabasesResponse (..),
     GeoIpDatabaseInfo (..),
@@ -1651,7 +1652,8 @@ getGeoIpDatabase = performBHRequest . Requests9.getGeoIpDatabase
 
 -- | 'putGeoIpDatabase' creates or updates a GeoIP database configuration
 -- via @PUT /_ingest/geoip/database/{id}@. The 'GeoIpDatabasePutBody'
--- should carry a @maxmind@ provider. Returns 'Acknowledged' on success.
+-- carries the required @maxmind@ provider. Returns 'Acknowledged' on
+-- success.
 putGeoIpDatabase ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   GeoIpDatabaseId ->
@@ -1688,12 +1690,12 @@ getIpLocationDatabase = performBHRequest . Requests9.getIpLocationDatabase
 
 -- | 'putIpLocationDatabase' creates or updates an IP-location database
 -- configuration via @PUT /_ingest/ip_location/database/{id}@. The
--- 'GeoIpDatabasePutBody' should carry exactly one of @maxmind@ or
+-- 'IpLocationDatabasePutBody' should carry exactly one of @maxmind@ or
 -- @ipinfo@. Returns 'Acknowledged' on success.
 putIpLocationDatabase ::
   (MonadBH m, WithBackend ElasticSearch9 m) =>
   GeoIpDatabaseId ->
-  GeoIpDatabasePutBody ->
+  IpLocationDatabasePutBody ->
   m Acknowledged
 putIpLocationDatabase dbId body =
   performBHRequest $ Requests9.putIpLocationDatabase dbId body

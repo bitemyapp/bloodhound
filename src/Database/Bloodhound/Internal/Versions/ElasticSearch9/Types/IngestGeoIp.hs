@@ -16,7 +16,7 @@
 -- * @PUT /_ingest/geoip/database/{id}@ — body 'GeoIpDatabasePutBody'.
 -- * @DELETE /_ingest/geoip/database/{id}@ — returns 'Acknowledged'.
 -- * @GET /_ingest/ip_location/database[/{id}]@ — 'GeoIpDatabasesResponse'.
--- * @PUT /_ingest/ip_location/database/{id}@ — body 'GeoIpDatabasePutBody'.
+-- * @PUT /_ingest/ip_location/database/{id}@ — body 'IpLocationDatabasePutBody'.
 -- * @DELETE /_ingest/ip_location/database/{id}@ — returns 'Acknowledged'.
 --
 -- The GET response's @database@ object is the stored configuration; like
@@ -38,7 +38,10 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch9.Types.IngestGeoIp
     GeoIpDatabasePutBody (..),
     geoIpDatabasePutBodyNameLens,
     geoIpDatabasePutBodyMaxmindLens,
-    geoIpDatabasePutBodyIpInfoLens,
+    IpLocationDatabasePutBody (..),
+    ipLocationDatabasePutBodyNameLens,
+    ipLocationDatabasePutBodyMaxmindLens,
+    ipLocationDatabasePutBodyIpInfoLens,
 
     -- * GET response
     GeoIpDatabaseInfo (..),
@@ -105,44 +108,80 @@ geoIpMaxmindConfigAccountIdLens =
   lens gimcAccountId (\x y -> x {gimcAccountId = y})
 
 -- | The PUT request body for
--- @PUT \/_ingest\/(geoip|ip_location)\/database\/{id}@. The @name@ field
--- is the database file name (e.g. @"GeoLite2-City.mmdb"@). Exactly one
--- provider is required: @maxmind@ for GeoIP databases, and either
--- @maxmind@ or @ipinfo@ for IP-location databases. Encoding omits a
--- 'Nothing' provider so the caller selects which to send.
+-- @PUT \/_ingest\/geoip\/database\/{id}@. The @name@ field is the
+-- database file name (e.g. @"GeoLite2-City.mmdb"@); the @maxmind@
+-- provider is required for GeoIP databases — a request without it is
+-- rejected by the server, so it is carried as a plain (non-'Maybe')
+-- 'GeoIpMaxmindConfig' to make the invalid state unrepresentable.
 data GeoIpDatabasePutBody = GeoIpDatabasePutBody
   { gipbName :: Text,
-    gipbMaxmind :: Maybe GeoIpMaxmindConfig,
-    gipbIpInfo :: Maybe Value
+    gipbMaxmind :: GeoIpMaxmindConfig
   }
   deriving stock (Eq, Show)
 
 instance ToJSON GeoIpDatabasePutBody where
   toJSON GeoIpDatabasePutBody {..} =
-    omitNulls
+    object
       [ "name" .= gipbName,
-        "maxmind" .= gipbMaxmind,
-        "ipinfo" .= gipbIpInfo
+        "maxmind" .= gipbMaxmind
       ]
 
 instance FromJSON GeoIpDatabasePutBody where
   parseJSON = withObject "GeoIpDatabasePutBody" $ \o ->
     GeoIpDatabasePutBody
       <$> o .: "name"
-      <*> o .:? "maxmind"
-      <*> o .:? "ipinfo"
+      <*> o .: "maxmind"
 
 geoIpDatabasePutBodyNameLens :: Lens' GeoIpDatabasePutBody Text
 geoIpDatabasePutBodyNameLens =
   lens gipbName (\x y -> x {gipbName = y})
 
-geoIpDatabasePutBodyMaxmindLens :: Lens' GeoIpDatabasePutBody (Maybe GeoIpMaxmindConfig)
+geoIpDatabasePutBodyMaxmindLens :: Lens' GeoIpDatabasePutBody GeoIpMaxmindConfig
 geoIpDatabasePutBodyMaxmindLens =
   lens gipbMaxmind (\x y -> x {gipbMaxmind = y})
 
-geoIpDatabasePutBodyIpInfoLens :: Lens' GeoIpDatabasePutBody (Maybe Value)
-geoIpDatabasePutBodyIpInfoLens =
-  lens gipbIpInfo (\x y -> x {gipbIpInfo = y})
+-- | The PUT request body for
+-- @PUT \/_ingest\/ip_location\/database\/{id}@. The @name@ field is the
+-- database file name (e.g. @"GeoLite2-City.mmdb"@). Exactly one provider
+-- is required: either @maxmind@ or @ipinfo@. Since the two are
+-- interchangeable at the type level, both are 'Maybe' and encoding omits
+-- a 'Nothing' provider so the caller selects which to send. Note: the
+-- type cannot enforce single-selection; setting both to 'Just' or both
+-- to 'Nothing' will produce a body the server rejects — the caller is
+-- responsible for setting exactly one.
+data IpLocationDatabasePutBody = IpLocationDatabasePutBody
+  { ilpbName :: Text,
+    ilpbMaxmind :: Maybe GeoIpMaxmindConfig,
+    ilpbIpInfo :: Maybe Value
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON IpLocationDatabasePutBody where
+  toJSON IpLocationDatabasePutBody {..} =
+    omitNulls
+      [ "name" .= ilpbName,
+        "maxmind" .= ilpbMaxmind,
+        "ipinfo" .= ilpbIpInfo
+      ]
+
+instance FromJSON IpLocationDatabasePutBody where
+  parseJSON = withObject "IpLocationDatabasePutBody" $ \o ->
+    IpLocationDatabasePutBody
+      <$> o .: "name"
+      <*> o .:? "maxmind"
+      <*> o .:? "ipinfo"
+
+ipLocationDatabasePutBodyNameLens :: Lens' IpLocationDatabasePutBody Text
+ipLocationDatabasePutBodyNameLens =
+  lens ilpbName (\x y -> x {ilpbName = y})
+
+ipLocationDatabasePutBodyMaxmindLens :: Lens' IpLocationDatabasePutBody (Maybe GeoIpMaxmindConfig)
+ipLocationDatabasePutBodyMaxmindLens =
+  lens ilpbMaxmind (\x y -> x {ilpbMaxmind = y})
+
+ipLocationDatabasePutBodyIpInfoLens :: Lens' IpLocationDatabasePutBody (Maybe Value)
+ipLocationDatabasePutBodyIpInfoLens =
+  lens ilpbIpInfo (\x y -> x {ilpbIpInfo = y})
 
 -- | A single entry in the @databases@ array of the GET
 -- @\/_ingest\/(geoip|ip_location)\/database[\/{id}]@ response. The

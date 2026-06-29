@@ -1476,8 +1476,8 @@ getGeoIpDatabase dbId =
 
 -- | 'putGeoIpDatabase' builds the 'BHRequest' for
 -- @PUT /_ingest/geoip/database/{id}@, creating or updating a GeoIP
--- database configuration. The 'GeoIpDatabasePutBody' should carry a
--- @maxmind@ provider. Returns 'Acknowledged' on success.
+-- database configuration. The 'GeoIpDatabasePutBody' carries the
+-- required @maxmind@ provider. Returns 'Acknowledged' on success.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-geoip-database>.
@@ -1534,15 +1534,15 @@ getIpLocationDatabase dbId =
 
 -- | 'putIpLocationDatabase' builds the 'BHRequest' for
 -- @PUT /_ingest/ip_location/database/{id}@, creating or updating an
--- IP-location database configuration. The 'GeoIpDatabasePutBody' should
--- carry exactly one of @maxmind@ or @ipinfo@. Returns 'Acknowledged' on
--- success.
+-- IP-location database configuration. The 'IpLocationDatabasePutBody'
+-- should carry exactly one of @maxmind@ or @ipinfo@. Returns
+-- 'Acknowledged' on success.
 --
 -- For more information see
 -- <https://www.elastic.co/docs/api/doc/elasticsearch/v9/operation/operation-ingest-put-ip-location-database>.
 putIpLocationDatabase ::
   GeoIpDatabaseId ->
-  GeoIpDatabasePutBody ->
+  IpLocationDatabasePutBody ->
   BHRequest StatusDependant Acknowledged
 putIpLocationDatabase dbId body =
   put @StatusDependant endpoint (encode body)
