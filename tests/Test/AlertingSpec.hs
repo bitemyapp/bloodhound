@@ -1412,7 +1412,6 @@ spec = describe "Alerting monitor CRUD API" $ do
     let did1 = OS1A.DestinationId "shared-dest"
         did2 = OS2A.DestinationId "shared-dest"
         did3 = OS3A.DestinationId "shared-dest"
-        cid1 = OS1A.CommentId "shared-comment"
         cid2 = OS2A.CommentId "shared-comment"
         cid3 = OS3A.CommentId "shared-comment"
 
@@ -1440,44 +1439,34 @@ spec = describe "Alerting monitor CRUD API" $ do
       bhRequestMethod (OS1Requests.searchEmailGroups Nothing)
         `shouldBe` bhRequestMethod (OS3Requests.searchEmailGroups Nothing)
 
-    it "searchFindings: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchFindings Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchFindings Nothing))
+    it "searchFindings: OS2 and OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.searchFindings Nothing))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchFindings Nothing))
-      bhRequestMethod (OS1Requests.searchFindings Nothing)
+      bhRequestMethod (OS2Requests.searchFindings Nothing)
         `shouldBe` bhRequestMethod (OS3Requests.searchFindings Nothing)
 
-    it "createComment: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.createComment "x" (OS1A.CreateCommentRequest "c")))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.createComment "x" (OS2A.CreateCommentRequest "c")))
+    it "createComment: OS2 and OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.createComment "x" (OS2A.CreateCommentRequest "c")))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.createComment "x" (OS3A.CreateCommentRequest "c")))
-      bhRequestMethod (OS1Requests.createComment "x" (OS1A.CreateCommentRequest "c"))
+      bhRequestMethod (OS2Requests.createComment "x" (OS2A.CreateCommentRequest "c"))
         `shouldBe` bhRequestMethod (OS3Requests.createComment "x" (OS3A.CreateCommentRequest "c"))
 
-    it "updateComment: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.updateComment cid1 (OS1A.UpdateCommentRequest "c")))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.updateComment cid2 (OS2A.UpdateCommentRequest "c")))
+    it "updateComment: OS2 and OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.updateComment cid2 (OS2A.UpdateCommentRequest "c")))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.updateComment cid3 (OS3A.UpdateCommentRequest "c")))
-      bhRequestMethod (OS1Requests.updateComment cid1 (OS1A.UpdateCommentRequest "c"))
+      bhRequestMethod (OS2Requests.updateComment cid2 (OS2A.UpdateCommentRequest "c"))
         `shouldBe` bhRequestMethod (OS3Requests.updateComment cid3 (OS3A.UpdateCommentRequest "c"))
 
-    it "searchComments: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.searchComments Nothing))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.searchComments Nothing))
+    it "searchComments: OS2 and OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.searchComments Nothing))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.searchComments Nothing))
-      bhRequestMethod (OS1Requests.searchComments Nothing)
+      bhRequestMethod (OS2Requests.searchComments Nothing)
         `shouldBe` bhRequestMethod (OS3Requests.searchComments Nothing)
 
-    it "deleteComment: OS1, OS2, OS3 produce the same path and method" $ do
-      getRawEndpoint (bhRequestEndpoint (OS1Requests.deleteComment cid1))
-        `shouldBe` getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteComment cid2))
+    it "deleteComment: OS2 and OS3 produce the same path and method" $ do
       getRawEndpoint (bhRequestEndpoint (OS2Requests.deleteComment cid2))
         `shouldBe` getRawEndpoint (bhRequestEndpoint (OS3Requests.deleteComment cid3))
-      bhRequestMethod (OS1Requests.deleteComment cid1)
+      bhRequestMethod (OS2Requests.deleteComment cid2)
         `shouldBe` bhRequestMethod (OS3Requests.deleteComment cid3)
 
   -- =========================================================== --

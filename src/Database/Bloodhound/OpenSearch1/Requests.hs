@@ -69,11 +69,6 @@ module Database.Bloodhound.OpenSearch1.Requests
     getDestination,
     searchEmailAccounts,
     searchEmailGroups,
-    searchFindings,
-    createComment,
-    updateComment,
-    searchComments,
-    deleteComment,
     createDetector,
     getDetector,
     previewDetector,
@@ -1469,62 +1464,6 @@ searchEmailGroups mQuery =
   where
     endpoint = mkEndpoint ["_plugins", "_alerting", "destinations", "email_groups", "_search"]
     body = encode (maybe defaultEmailGroupSearchQuery id mQuery)
-
--- | 'searchFindings' searches the findings index. See
--- 'Database.Bloodhound.OpenSearch2.Requests.searchFindings'.
-searchFindings ::
-  Maybe FindingsSearchOptions ->
-  BHRequest StatusDependant (ParsedEsResponse SearchFindingsResponse)
-searchFindings mOpts =
-  withBHResponseParsedEsResponse $
-    get @StatusDependant endpoint
-  where
-    endpoint =
-      mkEndpoint ["_plugins", "_alerting", "findings", "_search"]
-        `withQueries` findingsSearchOptionsParams opts
-    opts = maybe defaultFindingsSearchOptions id mOpts
-
--- | 'createComment' adds a comment to an alert. See
--- 'Database.Bloodhound.OpenSearch2.Requests.createComment'.
-createComment ::
-  Text ->
-  CreateCommentRequest ->
-  BHRequest StatusDependant CommentResponse
-createComment alertId req =
-  post @StatusDependant endpoint (encode req)
-  where
-    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", alertId]
-
--- | 'updateComment' modifies a comment. See
--- 'Database.Bloodhound.OpenSearch2.Requests.updateComment'.
-updateComment ::
-  CommentId ->
-  UpdateCommentRequest ->
-  BHRequest StatusDependant CommentResponse
-updateComment (CommentId cid) req =
-  put @StatusDependant endpoint (encode req)
-  where
-    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", cid]
-
--- | 'searchComments' searches comments. See
--- 'Database.Bloodhound.OpenSearch2.Requests.searchComments'.
-searchComments ::
-  Maybe CommentSearchQuery ->
-  BHRequest StatusDependant (ParsedEsResponse SearchCommentsResponse)
-searchComments mQuery =
-  withBHResponseParsedEsResponse $
-    getWithBody @StatusDependant endpoint body
-  where
-    endpoint = mkEndpoint ["_plugins", "_alerting", "comments", "_search"]
-    body = encode (maybe defaultCommentSearchQuery id mQuery)
-
--- | 'deleteComment' removes a comment. See
--- 'Database.Bloodhound.OpenSearch2.Requests.deleteComment'.
-deleteComment ::
-  CommentId ->
-  BHRequest StatusDependant DeleteCommentResponse
-deleteComment (CommentId cid) =
-  delete (mkEndpoint ["_plugins", "_alerting", "comments", cid])
 
 -- =========================================================================
 -- Anomaly Detection plugin
