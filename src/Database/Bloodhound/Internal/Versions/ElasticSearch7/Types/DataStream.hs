@@ -60,6 +60,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.DataStream
     dataStreamTemplateLens,
     dataStreamIlmPolicyLens,
     dataStreamHiddenLens,
+    dataStreamSystemLens,
+    dataStreamReplicatedLens,
+    dataStreamMetaLens,
     dataStreamStatNameLens,
     dataStreamStatBackingIndicesLens,
     dataStreamStatStoreSizeBytesLens,
@@ -255,7 +258,32 @@ data DataStream = DataStream
     dataStreamStatus :: DataStreamStatus,
     dataStreamTemplate :: TemplateName,
     dataStreamIlmPolicy :: Maybe Text,
-    dataStreamHidden :: Bool
+    -- NB: @hidden@ is strict 'Bool' because ES documents it as
+    -- always-present on the @GET /_data_stream@ response; the
+    -- @system@\/@replicated@ flags below are documented as optional
+    -- informational fields and are therefore 'Maybe'.
+    dataStreamHidden :: Bool,
+    -- | @system@ (Boolean). If @true@ the stream is created and managed
+    -- by an Elastic stack component and cannot be modified through
+    -- normal user interaction. Informational, response-only; emitted by
+    -- ES on the @GET /_data_stream@ response and parsed as 'Nothing'
+    -- when the server omits it (older ES 7.x patch releases).
+    dataStreamSystem :: Maybe Bool,
+    -- | @replicated@ (Boolean). If @true@ the stream is created and
+    -- managed by cross-cluster replication and the local cluster cannot
+    -- write into it or change its mappings. Informational,
+    -- response-only; 'Nothing' when the server omits it.
+    dataStreamReplicated :: Maybe Bool,
+    -- | @_meta@ (object). Custom metadata copied from the @_meta@ object
+    -- of the stream's matching index template. Per the ES docs this
+    -- property is omitted by the server when empty, so it is decoded as
+    -- 'Nothing' in that case (and when explicitly @null@). Typed as
+    -- 'Object' (not 'Value') to match both the documented \"(object)\"
+    -- wire type and the closest existing precedent
+    -- 'ComponentTemplate.cpMeta' — the index-template @_meta@ is the
+    -- exact source of this field, so a non-object payload would be a
+    -- server bug we surface as a decode failure rather than paper over.
+    dataStreamMeta :: Maybe Object
   }
   deriving stock (Eq, Show, Generic)
 
@@ -270,6 +298,9 @@ instance FromJSON DataStream where
       <*> o .: "template"
       <*> o .:? "ilm_policy"
       <*> o .: "hidden"
+      <*> o .:? "system"
+      <*> o .:? "replicated"
+      <*> o .:? "_meta"
 
 instance ToJSON DataStream where
   toJSON DataStream {..} =
@@ -281,7 +312,10 @@ instance ToJSON DataStream where
         "status" .= dataStreamStatus,
         "template" .= dataStreamTemplate,
         "ilm_policy" .= dataStreamIlmPolicy,
-        "hidden" .= dataStreamHidden
+        "hidden" .= dataStreamHidden,
+        "system" .= dataStreamSystem,
+        "replicated" .= dataStreamReplicated,
+        "_meta" .= dataStreamMeta
       ]
 
 -- | Convenience alias for 'DataStream' matching the @GET /_data_stream@
@@ -587,6 +621,15 @@ dataStreamIlmPolicyLens = lens dataStreamIlmPolicy (\x y -> x {dataStreamIlmPoli
 
 dataStreamHiddenLens :: Lens' DataStream Bool
 dataStreamHiddenLens = lens dataStreamHidden (\x y -> x {dataStreamHidden = y})
+
+dataStreamSystemLens :: Lens' DataStream (Maybe Bool)
+dataStreamSystemLens = lens dataStreamSystem (\x y -> x {dataStreamSystem = y})
+
+dataStreamReplicatedLens :: Lens' DataStream (Maybe Bool)
+dataStreamReplicatedLens = lens dataStreamReplicated (\x y -> x {dataStreamReplicated = y})
+
+dataStreamMetaLens :: Lens' DataStream (Maybe Object)
+dataStreamMetaLens = lens dataStreamMeta (\x y -> x {dataStreamMeta = y})
 
 dataStreamStatNameLens :: Lens' DataStreamStat DataStreamName
 dataStreamStatNameLens = lens dataStreamStatName (\x y -> x {dataStreamStatName = y})

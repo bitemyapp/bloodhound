@@ -133,6 +133,43 @@ spec = describe "Data Streams API" $ do
       let Just decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"hidden\": false }" :: Maybe DataStream
       (decode . encode) decoded `shouldBe` Just decoded
 
+    it "decodes system/replicated/_meta when present" $ do
+      let decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"hidden\": false, \"system\": true, \"replicated\": false, \"_meta\": { \"my-meta-field\": \"foo\" } }" :: Maybe DataStream
+          expectedMeta = decode "{ \"my-meta-field\": \"foo\" }" :: Maybe Object
+      dataStreamSystem <$> decoded `shouldBe` Just (Just True)
+      dataStreamReplicated <$> decoded `shouldBe` Just (Just False)
+      dataStreamMeta <$> decoded `shouldBe` Just expectedMeta
+
+    it "rejects a non-object _meta (object is the documented wire type)" $ do
+      let decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"hidden\": false, \"_meta\": \"not-an-object\" }" :: Maybe DataStream
+      decoded `shouldBe` Nothing
+
+    it "decodes absent system/replicated/_meta as Nothing" $ do
+      let decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"hidden\": false }" :: Maybe DataStream
+      dataStreamSystem <$> decoded `shouldBe` Just Nothing
+      dataStreamReplicated <$> decoded `shouldBe` Just Nothing
+      dataStreamMeta <$> decoded `shouldBe` Just Nothing
+
+    it "decodes explicit null system/replicated/_meta as Nothing" $ do
+      let decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"hidden\": false, \"system\": null, \"replicated\": null, \"_meta\": null }" :: Maybe DataStream
+      dataStreamSystem <$> decoded `shouldBe` Just Nothing
+      dataStreamReplicated <$> decoded `shouldBe` Just Nothing
+      dataStreamMeta <$> decoded `shouldBe` Just Nothing
+
+    it "round-trips a fully-populated stream through ToJSON/FromJSON" $ do
+      let Just decoded = decode "{ \"name\": \"ds\", \"timestamp_field\": { \"name\": \"@timestamp\" }, \"indices\": [], \"generation\": 1, \"status\": \"GREEN\", \"template\": \"tpl\", \"ilm_policy\": \"my-policy\", \"hidden\": false, \"system\": true, \"replicated\": false, \"_meta\": { \"my-meta-field\": \"foo\" } }" :: Maybe DataStream
+      (decode . encode) decoded `shouldBe` Just decoded
+
+    it "preserves system/replicated/_meta as Nothing on the existing two-stream fixture" $ do
+      let Just decoded = decode sampleListResponse :: Maybe GetDataStreamsResponse
+          [s1, s2] = dataStreams decoded
+      dataStreamSystem s1 `shouldBe` Nothing
+      dataStreamReplicated s1 `shouldBe` Nothing
+      dataStreamMeta s1 `shouldBe` Nothing
+      dataStreamSystem s2 `shouldBe` Nothing
+      dataStreamReplicated s2 `shouldBe` Nothing
+      dataStreamMeta s2 `shouldBe` Nothing
+
     it "rejects a body missing the required 'name' field" $ do
       let decoded = decode "{ \"generation\": 1 }" :: Maybe DataStream
       decoded `shouldBe` Nothing
