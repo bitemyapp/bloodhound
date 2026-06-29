@@ -1089,7 +1089,7 @@ spec = do
                 liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
                 stopResp <- stopDetectorWithRetry (OS1Client.stopDetector detectorId False)
                 liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
-                delResp <- OS1Client.deleteDetector detectorId
+                delResp <- deleteDetectorWithRetry (OS1Client.deleteDetector detectorId)
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os2It <- runIO os2OnlyIT
@@ -1176,7 +1176,7 @@ spec = do
                 liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
                 stopResp <- stopDetectorWithRetry (OS2Client.stopDetector detectorId False)
                 liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
-                delResp <- OS2Client.deleteDetector detectorId
+                delResp <- deleteDetectorWithRetry (OS2Client.deleteDetector detectorId)
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
     os3It <- runIO os3OnlyIT
@@ -1263,7 +1263,7 @@ spec = do
                 liftIO $ expectationFailureOnLeft startResp "startDetector failed:"
                 stopResp <- stopDetectorWithRetry (OS3Client.stopDetector detectorId False)
                 liftIO $ expectationFailureOnLeft stopResp "stopDetector failed:"
-                delResp <- OS3Client.deleteDetector detectorId
+                delResp <- deleteDetectorWithRetry (OS3Client.deleteDetector detectorId)
                 liftIO $ expectationFailureOnLeft delResp "deleteDetector failed:"
 
 -- | Create the target index, seed it with one document, and refresh.
@@ -1346,5 +1346,27 @@ stopDetectorWithRetry stop = go (0 :: Int)
       case r of
         Left e
           | "Fail to stop detector" `T.isInfixOf` errorMessage e && n < 10 ->
+              liftIO (threadDelay 1000000) >> go (n + 1)
+        _ -> pure r
+
+-- | Tolerate the Anomaly Detection plugin's stop\/delete race:
+-- 'stopDetector' returns as soon as it acknowledges the stop, but the
+-- real-time job document is removed from
+-- @.opendistro-anomaly-detector-jobs@ asynchronously, so an immediate
+-- 'deleteDetector' can transiently receive "Failed to delete all tasks"
+-- from the server (observed on OpenSearch 3.7.0). Retry only that
+-- specific error, bounded so a genuine failure still surfaces. Mirrors
+-- 'stopDetectorWithRetry'.
+deleteDetectorWithRetry ::
+  (MonadIO m) =>
+  m (Either EsError a) ->
+  m (Either EsError a)
+deleteDetectorWithRetry del = go (0 :: Int)
+  where
+    go n = do
+      r <- del
+      case r of
+        Left e
+          | "Failed to delete all tasks" `T.isInfixOf` errorMessage e && n < 15 ->
               liftIO (threadDelay 1000000) >> go (n + 1)
         _ -> pure r
