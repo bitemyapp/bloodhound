@@ -1,9 +1,9 @@
 cabal-version:  3.4
 
 name:           bloodhound
-version:        0.26.0.0
-synopsis:       Elasticsearch client library for Haskell
-description:    Elasticsearch made awesome for Haskell hackers
+version:        1.0.0.0
+synopsis:       Elasticsearch and OpenSearch client library for Haskell
+description:    Elasticsearch and OpenSearch client and query DSL for Haskell. Provides per-backend, type-safe modules for Elasticsearch 7/8/9 and OpenSearch 1/2/3, a shared Common layer, and runtime dynamic backend dispatch.
 category:       Database, Search
 homepage:       https://github.com/bitemyapp/bloodhound.git#readme
 bug-reports:    https://github.com/bitemyapp/bloodhound.git/issues

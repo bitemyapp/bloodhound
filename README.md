@@ -8,8 +8,8 @@ Bloodhound
 
 ![Bloodhound (dog)](./bloodhound.jpg)
 
-Elasticsearch client and query DSL for Haskell
-==============================================
+Elasticsearch and OpenSearch client and query DSL for Haskell
+=============================================================
 
 Why?
 ----
@@ -26,11 +26,37 @@ Endorsements
 Version compatibility
 ---------------------
 
-See the [Github compatibility workflow](./.github/workflows/compat.yml) for a
-listing of Elasticsearch and OpenSearch versions we test against.
+Bloodhound supports and is continuously tested against the following
+Elasticsearch and OpenSearch releases (see the
+[compat workflow](./.github/workflows/compat.yml) and the
+[CI runs](https://github.com/bitemyapp/bloodhound/actions/workflows/compat.yml)):
 
-The workflow executions can be seen in the [Github actions
-view](https://github.com/bitemyapp/bloodhound/actions/workflows/compat.yml).
+| Backend       | CI-tested version |
+|---------------|-------------------|
+| Elasticsearch | 7.17.25           |
+| Elasticsearch | 8.19.16           |
+| Elasticsearch | 9.4.2             |
+| OpenSearch    | 1.3.19            |
+| OpenSearch    | 2.19.5            |
+| OpenSearch    | 3.7.0             |
+
+Backends
+--------
+
+Each backend is exposed as its own type-safe module set, so only the
+endpoints that actually exist on that version are available:
+
+* `Database.Bloodhound.ElasticSearch7.*`
+* `Database.Bloodhound.ElasticSearch8.*`
+* `Database.Bloodhound.ElasticSearch9.*`
+* `Database.Bloodhound.OpenSearch1.*`
+* `Database.Bloodhound.OpenSearch2.*`
+* `Database.Bloodhound.OpenSearch3.*`
+
+A shared `Database.Bloodhound.Common.*` layer carries the cross-backend
+surface, and `Database.Bloodhound.Dynamic.*` dispatches to the right
+backend at runtime (detected from the server). Use
+`StaticBH backend m a` for type-safe, backend-specific code.
 
 
 Stability
@@ -190,11 +216,6 @@ Span Queries
 
 Beginning here: <https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-span-first-query.html>
 
-Function Score Query
---------------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-function-score-query.html>
-
 Node discovery and failover
 ---------------------------
 
@@ -215,45 +236,10 @@ GeoShapeQuery
 
 <https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-geo-shape-query.html>
 
-GeoShapeFilter
---------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-geo-shape-filter.html>
-
-Geohash cell filter
--------------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-geohash-cell-filter.html>
-
-HasChild Filter
----------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-has-child-filter.html>
-
-HasParent Filter
-----------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-has-parent-filter.html>
-
-Indices Filter
---------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-indices-filter.html>
-
-Query Filter
-------------
-
-<https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-query-filter.html>
-
 Script based sorting
 --------------------
 
 <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-request-sort.html#_script_based_sorting>
-
-Collapsing redundantly nested and/or structures
------------------------------------------------
-
-The Seminearring instance, if deeply nested can possibly produce nested structure that is redundant. Depending on how this affects ES performance, reducing this structure might be valuable.
 
 Runtime checking for cycles in data structures
 ----------------------------------------------
