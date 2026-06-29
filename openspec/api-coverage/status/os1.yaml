@@ -51,14 +51,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#create-replication-rule
     note: POST /_plugins/_replication/_autofollow
 
-  createComment:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:createComment
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#create-comment
-    note: POST /_plugins/_alerting/comments/{alert-id}
-
   createDestination:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:createDestination
@@ -130,14 +122,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#delete-replication-rule
     note: DELETE /_plugins/_replication/_autofollow
-
-  deleteComment:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:deleteComment
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#delete-comment
-    note: DELETE /_plugins/_alerting/comments/{comment-id}
 
   deleteDestination:
     status: implemented
@@ -635,14 +619,6 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#retry-failed-index
     note: ~
 
-  searchComments:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:searchComments
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-comment
-    note: GET /_plugins/_alerting/comments/_search
-
   searchDetectorResults:
     status: implemented
     location: Database.Bloodhound.OpenSearch1.Client:searchDetectorResults
@@ -682,14 +658,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-email-group
     note: POST /_plugins/_alerting/destinations/email_groups/_search
-
-  searchFindings:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:searchFindings
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#search-the-findings-index
-    note: GET /_plugins/_alerting/findings/_search
 
   searchKnnModels:
     status: implemented
@@ -834,14 +802,6 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/vector-search/api/knn/#train-a-model
     note: POST /_plugins/_knn/models/{model_id}/_train (with full options)
-
-  updateComment:
-    status: implemented
-    location: Database.Bloodhound.OpenSearch1.Client:updateComment
-    tested: true
-    kind: endpoint
-    doc_url: https://docs.opensearch.org/2.18/observing-your-data/alerting/api/#update-comment
-    note: PUT /_plugins/_alerting/comments/{comment-id}
 
   updateDestination:
     status: implemented
