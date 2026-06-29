@@ -104,9 +104,9 @@ spec = do
 
   describe "Terms Enum endpoint shape" $ do
     -- Pure checks against the BHRequest shape; no live backend needed.
-    it "POSTs /{index}/_terms_enum with a body" $ do
+    it "GETs /{index}/_terms_enum with a body" $ do
       let req = Requests.getTermsEnum (Just [[qqIndexName|twitter|]]) (FieldName "user") Nothing
-      bhRequestMethod req `shouldBe` "POST"
+      bhRequestMethod req `shouldBe` "GET"
       getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["twitter", "_terms_enum"]
       bhRequestBody req `shouldSatisfy` isJust
 

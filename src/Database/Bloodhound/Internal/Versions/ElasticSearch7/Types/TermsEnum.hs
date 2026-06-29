@@ -4,7 +4,7 @@
 -- |
 -- Module : Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.TermsEnum
 --
--- Request and response types for the @POST \/{index}\/_terms_enum@
+-- Request and response types for the @GET \/{index}\/_terms_enum@
 -- endpoint, which returns a list of terms in a field for auto-complete
 -- use cases. The endpoint was introduced in Elasticsearch 7.10 and the
 -- wire format is identical across ES 7.x, 8.x and 9.x, so the types
@@ -78,7 +78,7 @@ newtype TermValue = TermValue {unTermValue :: Text}
   deriving stock (Eq, Show, Ord)
   deriving newtype (ToJSON, FromJSON)
 
--- | Body of @POST /{index}/_terms_enum@. Only @field@ is required; every
+-- | Body of @GET /{index}/_terms_enum@. Only @field@ is required; every
 -- other field is optional and omitted from the encoded body when
 -- 'Nothing'. The @string@ prefix distinguishes 'Nothing' (the key is
 -- omitted entirely) from @'Just' ""@ (the key is sent as

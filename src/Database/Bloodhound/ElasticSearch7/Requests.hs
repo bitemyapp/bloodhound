@@ -464,17 +464,17 @@ deleteEQLSearch (EQLSearchId i) =
 -- $termsEnum
 --
 -- /Terms Enum/ (Elasticsearch >= 7.10) returns the terms of a field
--- for auto-complete use cases. The endpoint is @POST \/{index}\/_terms_enum@
+-- for auto-complete use cases. The endpoint is @GET \/{index}\/_terms_enum@
 -- and carries its parameters (the @field@ to inspect, an optional
 -- @string@ prefix, @size@, @timeout@, @case_insensitive@, @index_filter@,
--- @search_after@) in the request body — see 'post'. The wire format is identical across
+-- @search_after@) in the request body — see 'getWithBody'. The wire format is identical across
 -- ES 7.x, 8.x and 9.x, so the request builders live here and are
 -- re-exported by the ES8 and ES9 client modules.
 
 -- | 'getTermsEnum' returns a list of terms in @field@ for
 -- auto-complete use cases. Pass a non-empty index list (or a single
 -- index) to target; @'Nothing'@ or @'Just' []@ produces the bare
--- @POST /_terms_enum@ path, which Elasticsearch rejects because a
+-- @GET /_terms_enum@ path, which Elasticsearch rejects because a
 -- @<target>@ path segment is mandatory — callers should therefore
 -- always pass a non-empty list. The optional 'Text' is the @string@
 -- prefix to match (auto-complete seed); 'Nothing' asks for any term
@@ -514,7 +514,7 @@ getTermsEnumWith ::
   TermsEnumRequest ->
   BHRequest StatusDependant TermsEnumResponse
 getTermsEnumWith mIndices opts req =
-  post @StatusDependant endpoint (encode req)
+  getWithBody @StatusDependant endpoint (encode req)
   where
     endpoint = path `withQueries` termsEnumOptionsParams opts
     path =

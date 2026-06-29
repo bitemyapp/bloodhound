@@ -411,7 +411,7 @@ deleteEQLSearch ::
 deleteEQLSearch = performBHRequest . Requests.deleteEQLSearch
 
 -- | 'getTermsEnum' returns a list of terms in a field for auto-complete
--- use cases via @POST \/{index}\/_terms_enum@ (Elasticsearch >= 7.10).
+-- use cases via @GET \/{index}\/_terms_enum@ (Elasticsearch >= 7.10).
 -- Pass a non-empty index list to target; the optional 'Text' is the
 -- @string@ prefix to match (auto-complete seed).
 --
