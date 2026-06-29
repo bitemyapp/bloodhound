@@ -26,7 +26,7 @@ import Data.HashMap.Strict qualified as HM
 import Data.Text qualified as T
 import Database.Bloodhound.Internal.Utils.Imports
 
--- | The top-level payload of @GET /_cluster/remote/info@ — an object
+-- | The top-level payload of @GET /_remote/info@ — an object
 -- keyed by remote-cluster alias, each value describing one configured
 -- remote cluster. A cluster with no remotes configured returns an
 -- empty object (@{}@); 'remoteClustersInfoClusters' will then be
@@ -38,7 +38,7 @@ newtype RemoteClustersInfo = RemoteClustersInfo
   }
   deriving stock (Eq, Show)
 
--- | One entry of the @GET /_cluster/remote/info@ response — the
+-- | One entry of the @GET /_remote/info@ response — the
 -- connection state of a single configured remote cluster. The typed
 -- fields mirror the universally-present keys of the ES response;
 -- anything else the server reports (e.g. @initial_connect_timeout@,

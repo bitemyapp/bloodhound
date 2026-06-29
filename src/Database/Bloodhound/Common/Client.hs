@@ -1419,7 +1419,7 @@ explainAllocation ::
 explainAllocation = performBHRequest . Requests.explainAllocation
 
 -- | Fetch connection state for every configured remote cluster
--- (@GET /_cluster/remote/info@). Returns an alias-keyed
+-- (@GET /_remote/info@). Returns an alias-keyed
 -- 'RemoteClustersInfo'; an empty object on a cluster with no remotes
 -- configured. Elasticsearch-only — OpenSearch does not expose this
 -- endpoint. See 'Requests.getRemoteClusterInfo'.

@@ -5,7 +5,9 @@ module Test.ClusterRemoteInfoSpec where
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as AKM
 import Data.HashMap.Strict qualified as HM
+import Database.Bloodhound.Client.Cluster (BackendType (..))
 import Database.Bloodhound.Common.Requests qualified as Common
+import TestsUtils.Common
 import TestsUtils.Import
 
 spec :: Spec
@@ -208,30 +210,25 @@ spec = do
   -- updateClusterSettings shape tests in Test.ClusterSettingsSpec.    --
   -- ---------------------------------------------------------------- --
   describe "getRemoteClusterInfo endpoint shape" $ do
-    it "GETs /_cluster/remote/info with no queries and no body" $ do
+    it "GETs /_remote/info with no queries and no body" $ do
       let req = Common.getRemoteClusterInfo
-      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_cluster", "remote", "info"]
+      getRawEndpoint (bhRequestEndpoint req) `shouldBe` ["_remote", "info"]
       getRawEndpointQueries (bhRequestEndpoint req) `shouldBe` []
       bhRequestBody req `shouldBe` Nothing
 
   -- ---------------------------------------------------------------- --
-  -- Live integration: SKIPPED with explicit pendingWith so the        --
-  -- deferral surfaces in the cabal test report (alongside the other  --
-  -- 59 pending tests) and gives the CI-on-ES-8 engineer a grep       --
-  -- target.                                                           --
-  --                                                                    --
-  -- The URL @/_cluster/remote/info@ is the ES 8+ canonical path; ES   --
-  -- 7.x exposes the same payload at @/_remote/info@ (no @_cluster@    --
-  -- prefix). The CI test cluster is currently ES 7.17, so a live       --
-  -- round-trip on the canonical URL returns HTTP 404 (ES 7.x parses    --
-  -- the unknown @_cluster@ prefix as an index name). The decoder      --
-  -- shape is pinned by the pure JSON tests above; live coverage on    --
-  -- ES 8+ should be added when the CI matrix moves to ES 8 or ES 9.   --
+  -- Live integration: gated via 'backendSpecific' so it runs only     --
+  -- against the Elasticsearch backends that expose @/_remote/info@    --
+  -- (OpenSearch has no such endpoint — it 404s). Auto-skips (pending) --
+  -- when no server is reachable, keeping the local @cabal test@ gate  --
+  -- green. On a fresh cluster with no remote clusters configured the  --
+  -- server returns @{}@, which decodes to 'RemoteClustersInfo'        --
+  -- 'HM.empty'. The path @/_remote/info@ is the documented URL on     --
+  -- every supported ES version (7.x / 8.x / 9.x).                    --
   -- ---------------------------------------------------------------- --
   describe "getRemoteClusterInfo live" $
-    it "returns an empty map on a fresh cluster" $
-      pendingWith $
-        "Live round-trip is ES 8+ only — the URL /_cluster/remote/info "
-          <> "was introduced in ES 8.0; ES 7.x exposes the same payload at "
-          <> "/_remote/info. CI is currently ES 7.17 (404 on the canonical "
-          <> "URL). Re-enable when CI moves to ES 8."
+    backendSpecific [ElasticSearch7, ElasticSearch8, ElasticSearch9] $
+      it "returns an empty map on a fresh cluster" $
+        withTestEnv $ do
+          info <- performBHRequest Common.getRemoteClusterInfo
+          liftIO $ info `shouldBe` RemoteClustersInfo HM.empty

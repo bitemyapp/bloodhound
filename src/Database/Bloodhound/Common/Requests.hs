@@ -1506,27 +1506,22 @@ explainAllocation (Just body) =
   post ["_cluster", "allocation", "explain"] (encode body)
 
 -- | 'getRemoteClusterInfo' fetches connection state for every
--- configured remote cluster — the @GET /_cluster/remote/info@
--- endpoint. The response is keyed by remote-cluster alias; a cluster
--- with no remotes configured returns an empty
--- 'RemoteClustersInfo' (i.e. @{}@ on the wire).
+-- configured remote cluster — the @GET /_remote/info@ endpoint. The
+-- response is keyed by remote-cluster alias; a cluster with no remotes
+-- configured returns an empty 'RemoteClustersInfo' (i.e. @{}@ on the
+-- wire).
 --
 -- Note: this endpoint is Elasticsearch-only — OpenSearch does not
 -- surface remote-cluster info at this path. Calls against an
 -- OpenSearch cluster will return HTTP 404.
 --
--- /Version caveat/: the URL moved in ES 8.0. ES 7.x exposes the
--- same payload at @GET /_remote/info@ (no @_cluster@ prefix); the
--- @/_cluster/remote/info@ path was introduced in 8.0. The CI test
--- cluster is currently ES 7.17, so the live round-trip on the
--- canonical URL returns 404 (ES 7.x parses @/_cluster@ as an index
--- name); pure decoder tests cover the response shape. Callers
--- targeting ES 7.x should hit @GET /_remote/info@ directly via the
--- lower-level client rather than this builder.
+-- The @/_remote/info@ path is the documented URL on every supported
+-- Elasticsearch version (7.x, 8.x, 9.x); no @_cluster@ prefix is
+-- involved.
 --
 -- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/cluster-remote-info.html>)
 getRemoteClusterInfo :: BHRequest StatusDependant RemoteClustersInfo
-getRemoteClusterInfo = get ["_cluster", "remote", "info"]
+getRemoteClusterInfo = get ["_remote", "info"]
 
 -- | 'updateVotingConfigExclusions' is the @POST
 -- /_cluster/voting_config_exclusions@ endpoint — manually adds
