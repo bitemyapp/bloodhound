@@ -86,11 +86,11 @@ fullRequest =
     }
 
 -- | EQL async response body carrying an @id@: the search is still
--- running, so no @hits@/@total@/@pits@ are present.
+-- running, so no @hits@/@total@ are present.
 sampleAsyncResponseWithId :: LBS.ByteString
 sampleAsyncResponseWithId =
   LBS.pack
-    "{\"id\":\"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\"is_running\":true,\"did_timeout\":false,\"timed_out\":false,\"took\":1}"
+    "{\"id\":\"FmRleEctRXJtaVNZQ1I2UkJoTDJfQkEAAAAAAAAUX0Q2UkRLNEVBYlhVZ19VUUZmeld3Zw==\",\"is_running\":true,\"timed_out\":false,\"took\":1}"
 
 spec :: Spec
 spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
@@ -302,13 +302,11 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
     it "decodes a complete synchronous response with one event" $ do
       let raw =
             LBS.pack
-              "{\"is_running\":false,\"did_timeout\":false,\"timed_out\":false,\"took\":3,\"total\":{\"value\":1,\"relation\":\"eq\"},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"events\":[{\"_index\":\"logs-1\",\"_id\":\"1\",\"_source\":{\"event\":{\"category\":\"process\"}},\"_version\":1,\"_seq_no\":0,\"_primary_term\":1}]}}"
+              "{\"is_running\":false,\"timed_out\":false,\"took\":3,\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"events\":[{\"_index\":\"logs-1\",\"_id\":\"1\",\"_source\":{\"event\":{\"category\":\"process\"}},\"_version\":1,\"_seq_no\":0,\"_primary_term\":1}]}}"
       let Just (result :: ES7Types.EQLResult Value) = decode raw
       ES7Types.eqlIsRunning result `shouldBe` Just False
       ES7Types.eqlTimedOut result `shouldBe` Just False
       ES7Types.eqlTook result `shouldBe` Just 3
-      ES7Types.eqlTotal result
-        `shouldBe` Just (ES7Types.EQLTotal 1 ES7Types.EQLTotalEq)
       let Just hits = ES7Types.eqlHits result
       ES7Types.eqlHitsTotal hits
         `shouldBe` Just (ES7Types.EQLTotal 1 ES7Types.EQLTotalEq)
@@ -320,12 +318,11 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       ES7Types.eqlHitSeqNo event `shouldBe` Just 0
       ES7Types.eqlHitPrimaryTerm event `shouldBe` Just 1
 
-    it "decodes a still-running async response (no hits/pits)" $ do
-      let raw = LBS.pack "{\"is_running\":true,\"did_timeout\":false,\"timed_out\":false,\"took\":1}"
+    it "decodes a still-running async response (no hits)" $ do
+      let raw = LBS.pack "{\"is_running\":true,\"timed_out\":false,\"took\":1}"
       let Just (result :: ES7Types.EQLResult Value) = decode raw
       ES7Types.eqlIsRunning result `shouldBe` Just True
       ES7Types.eqlHits result `shouldSatisfy` isNothing
-      ES7Types.eqlPits result `shouldSatisfy` isNothing
       -- When the search completes synchronously the server omits the
       -- @id@ key entirely; the new 'eqlId' field must decode as Nothing
       -- so existing eqlSearch callers keep their pre-async semantics.
@@ -339,22 +336,27 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
       -- GET, so pin its decoder shape here.
       let raw =
             LBS.pack
-              "{\"id\":\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\",\"is_running\":true,\"did_timeout\":false,\"timed_out\":false,\"took\":1}"
+              "{\"id\":\"FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==\",\"is_running\":true,\"timed_out\":false,\"took\":1}"
       let Just (result :: ES7Types.EQLResult Value) = decode raw
       ES7Types.eqlId result
         `shouldBe` Just (ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA==")
       ES7Types.eqlIsRunning result `shouldBe` Just True
       ES7Types.eqlHits result `shouldSatisfy` isNothing
 
-    it "decodes a response with pits array (async with keep_on_completion)" $ do
+    it "ignores undocumented keys (total/did_timeout/pits from later ES versions)" $ do
+      -- ES 7.17 does not document top-level @total@, @did_timeout@, or
+      -- @pits@; later ES versions emit them. They must be silently
+      -- ignored so the documented fields still decode.
       let raw =
             LBS.pack
-              "{\"is_running\":false,\"took\":2,\"pits\":[{\"id\":\"46ToAwMDaWR5fdfdfdf==\",\"keep_alive\":\"1m\"}]}"
+              "{\"is_running\":false,\"timed_out\":false,\"took\":2,\"did_timeout\":false,\"total\":{\"value\":1,\"relation\":\"eq\"},\"pits\":[{\"id\":\"x\",\"keep_alive\":\"1m\"}]}"
       let Just (result :: ES7Types.EQLResult Value) = decode raw
-      let Just pits = ES7Types.eqlPits result
-      length pits `shouldBe` 1
-      ES7Types.eqlPitId (head pits) `shouldBe` "46ToAwMDaWR5fdfdfdf=="
-      ES7Types.eqlPitKeepAlive (head pits) `shouldBe` Just "1m"
+      ES7Types.eqlId result `shouldBe` Nothing
+      ES7Types.eqlIsRunning result `shouldBe` Just False
+      ES7Types.eqlIsPartial result `shouldBe` Nothing
+      ES7Types.eqlTimedOut result `shouldBe` Just False
+      ES7Types.eqlTook result `shouldBe` Just 2
+      ES7Types.eqlHits result `shouldSatisfy` isNothing
 
   describe "small types JSON" $ do
     it "round-trips EQLTotal through ToJSON/FromJSON" $ do
@@ -366,10 +368,6 @@ spec = describe "EQL Search API (POST /{index}/_eql/search)" $ do
     it "round-trips EQLResultPosition through ToJSON/FromJSON" $ do
       decode (encode ES7Types.EQLHead) `shouldBe` Just ES7Types.EQLHead
       decode (encode ES7Types.EQLTail) `shouldBe` Just ES7Types.EQLTail
-
-    it "round-trips EQLPit through ToJSON/FromJSON" $ do
-      let pit = ES7Types.EQLPit "abc" (Just "30s")
-      decode (encode pit) `shouldBe` Just pit
 
     it "round-trips EQLSearchId through ToJSON/FromJSON as a bare string" $ do
       let sid = ES7Types.EQLSearchId "FmRleEctMW5TY2utc0MtOFk4AAAAAAAAAA=="

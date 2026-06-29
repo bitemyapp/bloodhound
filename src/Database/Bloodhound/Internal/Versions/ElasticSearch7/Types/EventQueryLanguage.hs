@@ -11,7 +11,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     EQLTotal (..),
     EQLTotalRelation (..),
     EQLResultPosition (..),
-    EQLPit (..),
     EQLSearchId (..),
     EQLStatus (..),
     EQLSearchOptions (..),
@@ -48,12 +47,9 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlIdLens,
     eqlIsRunningLens,
     eqlIsPartialLens,
-    eqlDidTimeoutLens,
     eqlTimedOutLens,
     eqlTookLens,
-    eqlTotalLens,
     eqlHitsLens,
-    eqlPitsLens,
     eqlHitsTotalLens,
     eqlHitsEventsLens,
     eqlHitsSequencesLens,
@@ -69,8 +65,6 @@ module Database.Bloodhound.Internal.Versions.ElasticSearch7.Types.EventQueryLang
     eqlHitFieldsLens,
     eqlTotalValueLens,
     eqlTotalRelationLens,
-    eqlPitIdLens,
-    eqlPitKeepAliveLens,
     eqlSearchIdLens,
     eqlStatusIdLens,
     eqlStatusIsRunningLens,
@@ -593,35 +587,6 @@ eqlSequenceEventsLens = lens eqlSequenceEvents (\x y -> x {eqlSequenceEvents = y
 eqlSequenceJoinKeysLens :: Lens' (EQLSequence a) (Maybe [Value])
 eqlSequenceJoinKeysLens = lens eqlSequenceJoinKeys (\x y -> x {eqlSequenceJoinKeys = y})
 
--- | Point-in-time handle attached to an async EQL response when
--- @keep_on_completion@ is @true@.
-data EQLPit = EQLPit
-  { eqlPitId :: Text,
-    eqlPitKeepAlive :: Maybe Text
-  }
-  deriving stock (Eq, Show)
-
-instance FromJSON EQLPit where
-  parseJSON (Object v) =
-    EQLPit
-      <$> v .: "id"
-      <*> v .:? "keep_alive"
-  parseJSON x = typeMismatch "EQLPit" x
-
-instance ToJSON EQLPit where
-  toJSON EQLPit {..} =
-    omitNulls
-      [ "id" .= eqlPitId,
-        "keep_alive" .= eqlPitKeepAlive
-      ]
-
-eqlPitIdLens :: Lens' EQLPit Text
-eqlPitIdLens = lens eqlPitId (\x y -> x {eqlPitId = y})
-
-eqlPitKeepAliveLens :: Lens' EQLPit (Maybe Text)
-eqlPitKeepAliveLens =
-  lens eqlPitKeepAlive (\x y -> x {eqlPitKeepAlive = y})
-
 -- | Server-assigned identifier for an async EQL search. Returned in the
 -- initial 'EQLResult' when 'eqlWaitForCompletionTimeout' elapses before
 -- the search finishes; pass it to 'getEQLSearch' (and the status/delete
@@ -640,24 +605,25 @@ eqlSearchIdLens = lens unEQLSearchId (\x y -> x {unEQLSearchId = y})
 
 -- | Response body for the EQL @POST /{index}/_eql/search@ API.
 --
--- Synchronous responses omit 'eqlIsRunning' and 'eqlPits'; async
--- responses (when @wait_for_completion_timeout@ elapses) carry them,
--- populate 'eqlId' so the deferred results can be fetched with
--- @GET /_eql/search\/{id}@, and leave 'eqlHits' empty until that
--- follow-up call. 'eqlIsPartial' is set by the GET endpoint when a
--- search returned partial results (e.g. after a shard failure or a
--- timeout); callers polling for completion should treat @Just True@ as
--- terminal rather than retrying.
+-- Parses exactly the fields the ES 7.17 EQL search response documents
+-- (<https://www.elastic.co/guide/en/elasticsearch/reference/7.17/eql-search-api.html>):
+-- @id@, @is_partial@, @is_running@, @took@, @timed_out@, and @hits@
+-- (which nests @total@, @events@, @sequences@). Every field is optional:
+-- synchronous responses omit @id@\/@is_running@, while async responses
+-- (when @wait_for_completion_timeout@ elapses) populate 'eqlId' and leave
+-- 'eqlHits' empty until the follow-up @GET /_eql/search\/{id}@.
+-- 'eqlIsPartial' is set by the GET endpoint when a search returned partial
+-- results (e.g. after a shard failure or a timeout); callers polling for
+-- completion should treat @'Just' 'True'@ as terminal rather than
+-- retrying. Top-level @total@, @did_timeout@, and @pits@ keys (emitted by
+-- later ES versions) are intentionally not modelled here.
 data EQLResult a = EQLResult
   { eqlId :: Maybe EQLSearchId,
     eqlIsRunning :: Maybe Bool,
     eqlIsPartial :: Maybe Bool,
-    eqlDidTimeout :: Maybe Bool,
     eqlTimedOut :: Maybe Bool,
     eqlTook :: Maybe Int,
-    eqlTotal :: Maybe EQLTotal,
-    eqlHits :: Maybe (EQLHits a),
-    eqlPits :: Maybe [EQLPit]
+    eqlHits :: Maybe (EQLHits a)
   }
   deriving stock (Eq, Show)
 
@@ -667,12 +633,9 @@ instance (FromJSON a) => FromJSON (EQLResult a) where
       <$> v .:? "id"
       <*> v .:? "is_running"
       <*> v .:? "is_partial"
-      <*> v .:? "did_timeout"
       <*> v .:? "timed_out"
       <*> v .:? "took"
-      <*> v .:? "total"
       <*> v .:? "hits"
-      <*> v .:? "pits"
   parseJSON x = typeMismatch "EQLResult" x
 
 eqlIdLens :: Lens' (EQLResult a) (Maybe EQLSearchId)
@@ -685,23 +648,14 @@ eqlIsRunningLens = lens eqlIsRunning (\x y -> x {eqlIsRunning = y})
 eqlIsPartialLens :: Lens' (EQLResult a) (Maybe Bool)
 eqlIsPartialLens = lens eqlIsPartial (\x y -> x {eqlIsPartial = y})
 
-eqlDidTimeoutLens :: Lens' (EQLResult a) (Maybe Bool)
-eqlDidTimeoutLens = lens eqlDidTimeout (\x y -> x {eqlDidTimeout = y})
-
 eqlTimedOutLens :: Lens' (EQLResult a) (Maybe Bool)
 eqlTimedOutLens = lens eqlTimedOut (\x y -> x {eqlTimedOut = y})
 
 eqlTookLens :: Lens' (EQLResult a) (Maybe Int)
 eqlTookLens = lens eqlTook (\x y -> x {eqlTook = y})
 
-eqlTotalLens :: Lens' (EQLResult a) (Maybe EQLTotal)
-eqlTotalLens = lens eqlTotal (\x y -> x {eqlTotal = y})
-
 eqlHitsLens :: Lens' (EQLResult a) (Maybe (EQLHits a))
 eqlHitsLens = lens eqlHits (\x y -> x {eqlHits = y})
-
-eqlPitsLens :: Lens' (EQLResult a) (Maybe [EQLPit])
-eqlPitsLens = lens eqlPits (\x y -> x {eqlPits = y})
 
 -- | Response body for the EQL status API
 -- @GET /_eql/search/status\/{id}@ (Elasticsearch >= 7.10).
