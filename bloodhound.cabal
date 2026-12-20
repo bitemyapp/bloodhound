@@ -50,6 +50,8 @@ library
       Database.Bloodhound.OpenSearch2.Requests
       Database.Bloodhound.OpenSearch2.Types
         Database.Bloodhound.OpenSearch3.Client
+        Database.Bloodhound.OpenSearch3.Index
+        Database.Bloodhound.OpenSearch3.Search
         Database.Bloodhound.OpenSearch3.Requests
         Database.Bloodhound.OpenSearch3.Types
         Database.Bloodhound.Internal.Utils.SSE
@@ -283,6 +285,7 @@ test-suite bloodhound-tests
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      Test.OpenSearch3TypedSpec
       Test.AggregationSpec
       Test.AlertingSpec
       Test.AnalyzeSpec
