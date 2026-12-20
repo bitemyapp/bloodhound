@@ -8,6 +8,9 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
     MultiMatchQueryType (..),
     mkMatchQuery,
     mkMultiMatchQuery,
+    MultiMatchOptions (..),
+    defaultMultiMatchOptions,
+    multiMatchWith,
 
     -- * Optics
     matchQueryFieldLens,
@@ -328,34 +331,56 @@ multiMatchQueryMaxExpansionsLens = lens multiMatchQueryMaxExpansions (\x y -> x 
 multiMatchQueryLenientLens :: Lens' MultiMatchQuery (Maybe Lenient)
 multiMatchQueryLenientLens = lens multiMatchQueryLenient (\x y -> x {multiMatchQueryLenient = y})
 
+-- | Optional parameters for multi_match. Kept separate so the original
+-- positional constructor and its wire representation remain compatible.
+data MultiMatchOptions = MultiMatchOptions
+  { mmFuzziness :: Maybe Fuzziness,
+    mmPrefixLength :: Maybe PrefixLength,
+    mmFuzzyTranspositions :: Maybe Bool,
+    mmBoost :: Maybe Boost
+  }
+  deriving stock (Eq, Show)
+
+defaultMultiMatchOptions :: MultiMatchOptions
+defaultMultiMatchOptions = MultiMatchOptions Nothing Nothing Nothing Nothing
+
 instance ToJSON MultiMatchQuery where
-  toJSON
-    ( MultiMatchQuery
-        fields
-        (QueryString query)
-        boolOp
-        ztQ
-        tb
-        mmqt
-        cf
-        analyzer
-        maxEx
-        lenient
-      ) =
-      object ["multi_match" .= omitNulls base]
-      where
-        base =
-          [ "fields" .= fmap toJSON fields,
-            "query" .= query,
-            "operator" .= boolOp,
-            "zero_terms_query" .= ztQ,
-            "tie_breaker" .= tb,
-            "type" .= mmqt,
-            "cutoff_frequency" .= cf,
-            "analyzer" .= analyzer,
-            "max_expansions" .= maxEx,
-            "lenient" .= lenient
-          ]
+  toJSON = multiMatchWith defaultMultiMatchOptions
+
+-- | Encode a multi_match clause with optional fuzzy matching or boosting.
+multiMatchWith :: MultiMatchOptions -> MultiMatchQuery -> Value
+multiMatchWith
+  opts
+  ( MultiMatchQuery
+      fields
+      (QueryString query)
+      boolOp
+      ztQ
+      tb
+      mmqt
+      cf
+      analyzer
+      maxEx
+      lenient
+    ) =
+    object ["multi_match" .= omitNulls base]
+    where
+      base =
+        [ "fields" .= fmap toJSON fields,
+          "query" .= query,
+          "operator" .= boolOp,
+          "zero_terms_query" .= ztQ,
+          "tie_breaker" .= tb,
+          "type" .= mmqt,
+          "cutoff_frequency" .= cf,
+          "analyzer" .= analyzer,
+          "max_expansions" .= maxEx,
+          "lenient" .= lenient,
+          "fuzziness" .= mmFuzziness opts,
+          "prefix_length" .= mmPrefixLength opts,
+          "fuzzy_transpositions" .= mmFuzzyTranspositions opts,
+          "boost" .= mmBoost opts
+        ]
 
 instance FromJSON MultiMatchQuery where
   parseJSON = withObject "MultiMatchQuery" parse
@@ -397,6 +422,7 @@ data MultiMatchQueryType
   | MultiMatchCrossFields
   | MultiMatchPhrase
   | MultiMatchPhrasePrefix
+  | MultiMatchBoolPrefix
   deriving stock (Eq, Show, Generic)
 
 instance ToJSON MultiMatchQueryType where
@@ -405,6 +431,7 @@ instance ToJSON MultiMatchQueryType where
   toJSON MultiMatchCrossFields = "cross_fields"
   toJSON MultiMatchPhrase = "phrase"
   toJSON MultiMatchPhrasePrefix = "phrase_prefix"
+  toJSON MultiMatchBoolPrefix = "bool_prefix"
 
 instance FromJSON MultiMatchQueryType where
   parseJSON = withText "MultiMatchPhrasePrefix" parse
@@ -414,4 +441,5 @@ instance FromJSON MultiMatchQueryType where
       parse "cross_fields" = pure MultiMatchCrossFields
       parse "phrase" = pure MultiMatchPhrase
       parse "phrase_prefix" = pure MultiMatchPhrasePrefix
+      parse "bool_prefix" = pure MultiMatchBoolPrefix
       parse t = fail ("Unexpected MultiMatchPhrasePrefix: " <> show t)

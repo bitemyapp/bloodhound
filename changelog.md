@@ -1,3 +1,8 @@
+Unreleased
+==========
+- Add OpenSearch 3 search and index builders, versioned hits, index creation receipts and index-scoped bulk requests. Bulk requests now use `application/x-ndjson`.
+- Add `MultiMatchBoolPrefix` and optional fuzzy matching and boost parameters via `multiMatchWith`.
+
 1.0.0.0
 =======
 - @blackheaven
