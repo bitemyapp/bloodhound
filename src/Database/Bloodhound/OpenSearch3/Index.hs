@@ -2,16 +2,19 @@
 
 -- | Typed OpenSearch 3 index definitions, ingestion and bulk requests.
 module Database.Bloodhound.OpenSearch3.Index
-  ( Dynamic (..),
+  ( DynamicMapping (..),
     Property (..),
     Properties,
     IndexOptions (..),
     Durability (..),
     Definition (..),
-    FixedCharLength (..),
+    FixedCharLength,
+    mkFixedCharLength,
     textChunkingPipeline,
     CreateIndexReceipt (..),
-    createIndex,
+    CreateIndexParams (..),
+    defaultCreateIndexParams,
+    createIndexWithDefinition,
     PhysicalIndex (..),
     physicalIndexSettings,
     bulkByIndex,
@@ -19,6 +22,7 @@ module Database.Bloodhound.OpenSearch3.Index
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.Types (parseMaybe)
@@ -26,17 +30,26 @@ import Data.ByteString.Lazy qualified as L
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Vector qualified as V
+import Data.Word (Word32)
 import Database.Bloodhound.OpenSearch3.Requests qualified as R
 import Database.Bloodhound.OpenSearch3.Types qualified as OS
 
-data Dynamic = DynamicEnabled | DynamicDisabled | Strict deriving stock (Eq, Show)
+-- | @dynamic@ setting of a mapping.
+--
+-- @since 1.1.0.0
+data DynamicMapping = DynamicEnabled | DynamicDisabled | Strict
+  deriving stock (Eq, Show)
 
-instance ToJSON Dynamic where
+instance ToJSON DynamicMapping where
   toJSON DynamicEnabled = Bool True
   toJSON DynamicDisabled = Bool False
   toJSON Strict = String "strict"
 
-data IndexOptions = Docs | Frequencies | Positions | Offsets deriving stock (Eq, Show)
+-- | @index_options@ of a text field.
+--
+-- @since 1.1.0.0
+data IndexOptions = Docs | Frequencies | Positions | Offsets
+  deriving stock (Eq, Show)
 
 instance ToJSON IndexOptions where
   toJSON Docs = "docs"
@@ -44,8 +57,15 @@ instance ToJSON IndexOptions where
   toJSON Positions = "positions"
   toJSON Offsets = "offsets"
 
+-- | Field name to 'Property'.
+--
+-- @since 1.1.0.0
 type Properties = Map Text Property
 
+-- | A mapping property. 'TextField' takes the analyzer, @store@,
+-- @index_options@ and multi-fields, in that order.
+--
+-- @since 1.1.0.0
 data Property
   = Keyword
   | Wildcard
@@ -54,9 +74,9 @@ data Property
   | IntegerField
   | LongField (Maybe Bool)
   | DateField (Maybe Text)
-  | TextField {analyzer :: Maybe Text, stored :: Maybe Bool, indexOptions :: Maybe IndexOptions, multiFields :: Properties}
-  | ObjectField Dynamic Properties
-  | NestedField Dynamic Properties
+  | TextField (Maybe Text) (Maybe Bool) (Maybe IndexOptions) Properties
+  | ObjectField DynamicMapping Properties
+  | NestedField DynamicMapping Properties
   | CustomProperty Value
   deriving stock (Eq, Show)
 
@@ -84,51 +104,80 @@ instance ToJSON Property where
       field kind attrs = object (("type" .= (kind :: Text)) : attrs)
       container kind dyn children = field kind (["dynamic" .= dyn] <> ["properties" .= children | not (null children)])
 
-data Durability = Request | Async deriving stock (Eq, Show)
+-- | @index.translog.durability@.
+--
+-- @since 1.1.0.0
+data Durability = Request | Async
+  deriving stock (Eq, Show)
 
 instance ToJSON Durability where
   toJSON Request = "request"
   toJSON Async = "async"
 
--- | Submit settings and mappings in the same request. Duration fields use
--- OpenSearch time units, e.g. @"1s"@ and @"1h"@.
+-- | Submit settings, mappings and aliases in the same request. Duration
+-- fields use OpenSearch time units, e.g. @"1s"@ and @"1h"@.
+--
+-- @since 1.1.0.0
 data Definition = Definition
-  { shards :: OS.ShardCount,
-    replicas :: OS.ReplicaCount,
-    refreshInterval :: Maybe Text,
-    deleteRetention :: Maybe Text,
-    translogDurability :: Maybe Durability,
-    defaultPipeline :: Maybe OS.PipelineId,
-    dynamic :: Dynamic,
-    sourceExcludes :: [Text],
-    metadata :: Maybe Object,
-    properties :: Properties
+  { defShards :: OS.ShardCount,
+    defReplicas :: OS.ReplicaCount,
+    defRefreshInterval :: Maybe Text,
+    defDeleteRetention :: Maybe Text,
+    defTranslogDurability :: Maybe Durability,
+    defDefaultPipeline :: Maybe OS.PipelineId,
+    defDynamic :: DynamicMapping,
+    defSourceExcludes :: [Text],
+    -- | Top-level @aliases@ object: alias name to (possibly empty) alias body.
+    defAliases :: Maybe Object,
+    defMetadata :: Maybe Object,
+    defProperties :: Properties
   }
   deriving stock (Eq, Show)
 
 instance ToJSON Definition where
   toJSON d =
     object
-      [ "settings"
-          .= object
-            ( ["number_of_shards" .= shards d, "number_of_replicas" .= replicas d]
-                <> ["refresh_interval" .= v | Just v <- [refreshInterval d]]
-                <> ["index.gc_deletes" .= v | Just v <- [deleteRetention d]]
-                <> ["index.translog.durability" .= v | Just v <- [translogDurability d]]
-                <> ["index.default_pipeline" .= v | Just v <- [defaultPipeline d]]
-            ),
-        "mappings"
-          .= object
-            ( ["dynamic" .= dynamic d, "properties" .= properties d]
-                <> ["_source" .= object ["excludes" .= sourceExcludes d] | not (null (sourceExcludes d))]
-                <> ["_meta" .= v | Just v <- [metadata d]]
-            )
-      ]
+      ( [ "settings"
+            .= object
+              ( ["number_of_shards" .= defShards d, "number_of_replicas" .= defReplicas d]
+                  <> ["refresh_interval" .= v | Just v <- [defRefreshInterval d]]
+                  <> ["index.gc_deletes" .= v | Just v <- [defDeleteRetention d]]
+                  <> ["index.translog.durability" .= v | Just v <- [defTranslogDurability d]]
+                  <> ["index.default_pipeline" .= v | Just v <- [defDefaultPipeline d]]
+              ),
+          "mappings"
+            .= object
+              ( ["dynamic" .= defDynamic d, "properties" .= defProperties d]
+                  <> ["_source" .= object ["excludes" .= defSourceExcludes d] | not (null (defSourceExcludes d))]
+                  <> ["_meta" .= v | Just v <- [defMetadata d]]
+              )
+        ]
+          <> ["aliases" .= v | Just v <- [defAliases d]]
+      )
 
--- | Fixed-size character chunks. A max_chunk_limit of -1 disables the cap.
+-- | Parameters of the @fixed_char_length@ algorithm of the @text_chunking@
+-- processor. Build with 'mkFixedCharLength'. A max_chunk_limit of -1
+-- disables the cap.
+--
+-- @since 1.1.0.0
 data FixedCharLength = FixedCharLength {charLimit :: Int, overlapRate :: Double, maxChunkLimit :: Int}
   deriving stock (Eq, Show)
 
+-- | Validate @char_limit ≥ 1@ and @0 ≤ overlap_rate ≤ 0.5@ as the server
+-- does, so invalid pipelines fail client-side.
+--
+-- @since 1.1.0.0
+mkFixedCharLength :: Int -> Double -> Int -> Either Text FixedCharLength
+mkFixedCharLength charLimit overlapRate maxChunkLimit
+  | charLimit < 1 = Left "fixed_char_length: char_limit must be at least 1"
+  | not (0 <= overlapRate && overlapRate <= 0.5) =
+      Left "fixed_char_length: overlap_rate must be between 0 and 0.5"
+  | otherwise = Right FixedCharLength {charLimit, overlapRate, maxChunkLimit}
+
+-- | Ingest pipeline splitting the given text fields into fixed-size character
+-- chunks.
+--
+-- @since 1.1.0.0
 textChunkingPipeline :: Map Text Text -> FixedCharLength -> Bool -> OS.IngestPipeline
 textChunkingPipeline fields opts ignoreMissing =
   OS.IngestPipeline $
@@ -147,32 +196,102 @@ textChunkingPipeline fields opts ignoreMissing =
              ]
       ]
 
+-- | Acknowledgement of a create-index request.
+--
+-- @since 1.1.0.0
 data CreateIndexReceipt = CreateIndexReceipt {acknowledged :: Bool, shardsAcknowledged :: Bool, createdIndex :: Text}
   deriving stock (Eq, Show)
 
 instance FromJSON CreateIndexReceipt where
   parseJSON = withObject "CreateIndexReceipt" $ \o -> CreateIndexReceipt <$> o .: "acknowledged" <*> o .: "shards_acknowledged" <*> o .: "index"
 
--- | Use the query parameters from CreateIndexOptions. The supplied definition
--- owns the entire request body, including mappings, settings and aliases.
-createIndex :: (ToJSON a) => OS.CreateIndexOptions -> OS.IndexName -> a -> OS.BHRequest OS.StatusDependant CreateIndexReceipt
-createIndex opts index = OS.mkFullRequest "PUT" (OS.mkEndpoint [OS.unIndexName index] `OS.withQueries` R.createIndexOptionsParams opts) . encode
+-- | URI parameters of @PUT /{index}@. The request body is owned entirely by
+-- the 'Definition', so unlike 'OS.CreateIndexOptions' there are no body fields.
+--
+-- @since 1.1.0.0
+data CreateIndexParams = CreateIndexParams
+  { cipWaitForActiveShards :: Maybe OS.ActiveShardCount,
+    cipMasterTimeout :: Maybe (OS.TimeUnits, Word32),
+    cipTimeout :: Maybe (OS.TimeUnits, Word32)
+  }
+  deriving stock (Eq, Show)
 
+-- | 'CreateIndexParams' with every field 'Nothing' (server defaults).
+--
+-- @since 1.1.0.0
+defaultCreateIndexParams :: CreateIndexParams
+defaultCreateIndexParams = CreateIndexParams Nothing Nothing Nothing
+
+-- | @PUT /{index}@ with a typed 'Definition' as the whole body. Decodes the
+-- server's acknowledgement into 'CreateIndexReceipt'.
+--
+-- @since 1.1.0.0
+createIndexWithDefinition :: CreateIndexParams -> OS.IndexName -> Definition -> OS.BHRequest OS.StatusDependant CreateIndexReceipt
+createIndexWithDefinition params index def =
+  OS.mkFullRequest
+    "PUT"
+    (OS.mkEndpoint [OS.unIndexName index] `OS.withQueries` R.createIndexOptionsParams opts)
+    (encode def)
+  where
+    opts =
+      OS.defaultCreateIndexOptions
+        { OS.cioWaitForActiveShards = cipWaitForActiveShards params,
+          OS.cioMasterTimeout = cipMasterTimeout params,
+          OS.cioTimeout = cipTimeout params
+        }
+
+-- | Identity of the physical index behind a name, never an alias.
+--
+-- @since 1.1.0.0
 data PhysicalIndex = PhysicalIndex {indexUUID :: Text, indexGCDeletes :: Maybe Text}
   deriving stock (Eq, Show)
 
--- | Read the exact index key in a flat settings response, never an alias
--- or the first entry in the response.
+-- | Read the exact index key in a get-settings response, in the default
+-- nested shape or the flat @flat_settings=true@ shape. Never an alias.
+--
+-- @since 1.1.0.0
 physicalIndexSettings :: Text -> Value -> Maybe PhysicalIndex
 physicalIndexSettings index = parseMaybe $ withObject "index settings" $ \o -> do
   target <- o .: Key.fromText index
   settings <- target .: "settings"
-  PhysicalIndex <$> settings .: "index.uuid" <*> settings .:? "index.gc_deletes"
+  uuid <- (settings .: "index" >>= (.: "uuid")) <|> settings .: "index.uuid"
+  gc <- (settings .: "index" >>= (.:? "gc_deletes")) <|> settings .:? "index.gc_deletes"
+  pure (PhysicalIndex uuid gc)
 
-bulkByIndex :: OS.IndexName -> OS.BulkSettings -> V.Vector OS.BulkOperation -> OS.BHRequest OS.StatusDependant OS.BulkResponse
-bulkByIndex index opts = bulkByIndexEncoded index opts . R.encodeBulkOperations
+-- | @POST /{index}/_bulk@ with every operation forced onto @index@. An
+-- operation that targets another index is rejected with 'Left' instead of
+-- being sent, because the server lets a per-operation @_index@ win over the
+-- path.
+--
+-- @since 1.1.0.0
+bulkByIndex :: OS.IndexName -> OS.BulkSettings -> V.Vector OS.BulkOperation -> Either Text (OS.BHRequest OS.StatusDependant OS.BulkResponse)
+bulkByIndex index opts ops = case V.find ((/= index) . bulkOperationIndex) ops of
+  Just op ->
+    Left
+      ( "bulkByIndex: operation targets index \""
+          <> OS.unIndexName (bulkOperationIndex op)
+          <> "\" instead of \""
+          <> OS.unIndexName index
+          <> "\""
+      )
+  Nothing -> Right (bulkByIndexEncoded index opts (R.encodeBulkOperations ops))
+
+bulkOperationIndex :: OS.BulkOperation -> OS.IndexName
+bulkOperationIndex op = case op of
+  OS.BulkIndex i _ _ _ -> i
+  OS.BulkIndexAuto i _ _ -> i
+  OS.BulkIndexEncodingAuto i _ _ -> i
+  OS.BulkCreate i _ _ _ -> i
+  OS.BulkCreateEncoding i _ _ _ -> i
+  OS.BulkDelete i _ _ -> i
+  OS.BulkUpdate i _ _ _ -> i
+  OS.BulkUpsert i _ _ _ -> i
 
 -- | For callers that already partitioned operations by encoded byte size.
--- The NDJSON payload must include the final newline.
+-- The NDJSON payload must include the final newline. The payload is sent
+-- as-is; make sure every action line's @_index@ matches the path index
+-- (see 'bulkByIndex').
+--
+-- @since 1.1.0.0
 bulkByIndexEncoded :: OS.IndexName -> OS.BulkSettings -> L.ByteString -> OS.BHRequest OS.StatusDependant OS.BulkResponse
 bulkByIndexEncoded index opts = OS.mkFullRequest "POST" (OS.mkEndpoint [OS.unIndexName index, "_bulk"] `OS.withQueries` OS.bulkSettingsParams opts)

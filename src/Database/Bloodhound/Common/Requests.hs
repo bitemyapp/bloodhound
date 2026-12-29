@@ -253,6 +253,7 @@ module Database.Bloodhound.Common.Requests
     searchByIndexTemplate,
     searchByIndicesTemplate,
     getInitialScroll,
+    getInitialScrollWith,
     getInitialSortedScroll,
     advanceScroll,
     advanceScrollWith,
@@ -5252,6 +5253,30 @@ getInitialScroll indexName search' =
   withBHResponseParsedEsResponse $ dispatchSearch endpoint search
   where
     endpoint = [unIndexName indexName, "_search"] `withQueries` [("scroll", Just "1m")]
+    sorting = Just [DefaultSortSpec $ mkSort (FieldName "_doc") Descending]
+    search = search' {sortBody = sorting}
+
+-- | 'getInitialScroll' with a caller-chosen keep-alive and 'SearchOptions'.
+-- Like 'getInitialScroll' it sorts by @_doc@ for efficient scrolling and wraps
+-- the response in 'ParsedEsResponse', so a failed first page is a 'Left'
+-- rather than an exception. See 'advanceScroll' for the keep-alive semantics.
+--
+-- @since 1.1.0.0
+getInitialScrollWith ::
+  (FromJSON a) =>
+  IndexName ->
+  SearchOptions ->
+  -- | How long the scroll snapshot is kept alive; literals are seconds.
+  NominalDiffTime ->
+  Search ->
+  BHRequest StatusDependant (ParsedEsResponse (SearchResult a))
+getInitialScrollWith indexName opts keepAlive search' =
+  withBHResponseParsedEsResponse $ dispatchSearchWith endpoint opts search
+  where
+    endpoint = [unIndexName indexName, "_search"] `withQueries` [("scroll", Just scrollTime)]
+    secs :: Integer
+    secs = round keepAlive
+    scrollTime = showText secs <> "s"
     sorting = Just [DefaultSortSpec $ mkSort (FieldName "_doc") Descending]
     search = search' {sortBody = sorting}
 

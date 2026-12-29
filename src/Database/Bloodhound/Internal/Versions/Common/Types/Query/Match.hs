@@ -47,6 +47,10 @@ module Database.Bloodhound.Internal.Versions.Common.Types.Query.Match
     multiMatchQueryAnalyzerLens,
     multiMatchQueryMaxExpansionsLens,
     multiMatchQueryLenientLens,
+    mmFuzzinessLens,
+    mmPrefixLengthLens,
+    mmFuzzyTranspositionsLens,
+    mmBoostLens,
   )
 where
 
@@ -333,21 +337,51 @@ multiMatchQueryLenientLens = lens multiMatchQueryLenient (\x y -> x {multiMatchQ
 
 -- | Optional parameters for multi_match. Kept separate so the original
 -- positional constructor and its wire representation remain compatible.
+--
+-- @since 1.1.0.0
 data MultiMatchOptions = MultiMatchOptions
-  { mmFuzziness :: Maybe Fuzziness,
+  { -- | @fuzziness@, e.g. 'FuzzinessAuto'.
+    mmFuzziness :: Maybe Fuzziness,
+    -- | @prefix_length@.
     mmPrefixLength :: Maybe PrefixLength,
+    -- | @fuzzy_transpositions@.
     mmFuzzyTranspositions :: Maybe Bool,
+    -- | @boost@.
     mmBoost :: Maybe Boost
   }
   deriving stock (Eq, Show)
 
+-- | Every option 'Nothing'.
+--
+-- @since 1.1.0.0
 defaultMultiMatchOptions :: MultiMatchOptions
 defaultMultiMatchOptions = MultiMatchOptions Nothing Nothing Nothing Nothing
+
+-- | @since 1.1.0.0
+mmFuzzinessLens :: Lens' MultiMatchOptions (Maybe Fuzziness)
+mmFuzzinessLens = lens mmFuzziness (\x y -> x {mmFuzziness = y})
+
+-- | @since 1.1.0.0
+mmPrefixLengthLens :: Lens' MultiMatchOptions (Maybe PrefixLength)
+mmPrefixLengthLens = lens mmPrefixLength (\x y -> x {mmPrefixLength = y})
+
+-- | @since 1.1.0.0
+mmFuzzyTranspositionsLens :: Lens' MultiMatchOptions (Maybe Bool)
+mmFuzzyTranspositionsLens = lens mmFuzzyTranspositions (\x y -> x {mmFuzzyTranspositions = y})
+
+-- | @since 1.1.0.0
+mmBoostLens :: Lens' MultiMatchOptions (Maybe Boost)
+mmBoostLens = lens mmBoost (\x y -> x {mmBoost = y})
 
 instance ToJSON MultiMatchQuery where
   toJSON = multiMatchWith defaultMultiMatchOptions
 
 -- | Encode a multi_match clause with optional fuzzy matching or boosting.
+-- Keys are only added on encoding; 'FromJSON' 'MultiMatchQuery' ignores
+-- @fuzziness@, @prefix_length@, @fuzzy_transpositions@ and @boost@, so
+-- decoding an encoded value yields the base 'MultiMatchQuery'.
+--
+-- @since 1.1.0.0
 multiMatchWith :: MultiMatchOptions -> MultiMatchQuery -> Value
 multiMatchWith
   opts
@@ -422,7 +456,10 @@ data MultiMatchQueryType
   | MultiMatchCrossFields
   | MultiMatchPhrase
   | MultiMatchPhrasePrefix
-  | MultiMatchBoolPrefix
+  | -- | @bool_prefix@.
+    --
+    -- @since 1.1.0.0
+    MultiMatchBoolPrefix
   deriving stock (Eq, Show, Generic)
 
 instance ToJSON MultiMatchQueryType where
