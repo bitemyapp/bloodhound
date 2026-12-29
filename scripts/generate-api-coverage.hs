@@ -11,10 +11,13 @@
 --
 -- Versions: es7, es8, es9, os1, os2, os3
 --
--- The generator parses the export list of each version's @Client.hs@ and
--- @Requests.hs@, skips @module Reexport@ (which re-exports
+-- The generator parses the export list of each version's @Client.hs@,
+-- @Requests.hs@ and version side modules (@OpenSearch3.Search@ and
+-- @OpenSearch3.Index@, which hold request builders outside Client.hs and
+-- Requests.hs), skips @module Reexport@ (which re-exports
 -- "Database.Bloodhound.Common"), skips uppercase-initial type exports, and
--- emits one YAML entry per remaining (function) export. The @doc_url@ and
+-- emits one YAML entry per remaining (function) export. Client wins over
+-- Requests, Requests over side modules. The @doc_url@ and
 -- @note@ fields start as @TODO@ and are hand-curated afterwards. The
 -- @tested@ field is derived by grepping @tests/Test/@ for the identifier.
 --
@@ -94,6 +97,17 @@ versionRequestsPath v =
 versionFullModule :: Version -> String -> String
 versionFullModule v sub =
   "Database.Bloodhound." ++ versionModulePath v ++ "." ++ sub
+
+-- | Version-specific side modules whose exported functions count as that
+-- version's endpoints: request builders living outside Client.hs and
+-- Requests.hs. Client wins over Requests, Requests over side modules.
+versionSideModules :: Version -> [String]
+versionSideModules VOS3 = ["Search", "Index"]
+versionSideModules _ = []
+
+versionSideModulePath :: Version -> String -> String
+versionSideModulePath v sub =
+  "src/Database/Bloodhound/" ++ versionModulePath v ++ "/" ++ sub ++ ".hs"
 
 ------------------------------------------------------------------------------
 -- Parsing export lists
@@ -235,20 +249,31 @@ trim = reverse . dropWhile isSpace . reverse . dropWhile isSpace
 ------------------------------------------------------------------------------
 
 -- | @(function, module-it-is-exported-from)@ for one version's new (non
--- Common) exports. Client module wins over Requests on duplicates.
+-- Common) exports. Client module wins over Requests, Requests over side
+-- modules on duplicates.
 versionFunctionExports :: Version -> IO [(String, String)]
 versionFunctionExports v = do
   client <- parseExports (versionClientPath v)
   requests <- parseExports (versionRequestsPath v)
+  sides <- mapM (\sub -> (,) sub <$> parseExports (versionSideModulePath v sub)) (versionSideModules v)
   let clientFns = [n | ExpFunction n <- client]
       requestFns = [n | ExpFunction n <- requests]
+      sideFns = [(n, sub) | (sub, exs) <- sides, ExpFunction n <- exs]
       clientMod = versionFullModule v "Client"
       requestsMod = versionFullModule v "Requests"
       clientSet = S.fromList clientFns
+      requestsSet = S.fromList requestFns
       requestsOnly = filter (\n -> not (n `S.member` clientSet)) requestFns
+      sideOnly =
+        [ (n, versionFullModule v sub)
+        | (n, sub) <- sideFns,
+          not (n `S.member` clientSet),
+          not (n `S.member` requestsSet)
+        ]
   pure
     ( [(n, clientMod) | n <- clientFns]
         ++ [(n, requestsMod) | n <- requestsOnly]
+        ++ sideOnly
     )
 
 ------------------------------------------------------------------------------

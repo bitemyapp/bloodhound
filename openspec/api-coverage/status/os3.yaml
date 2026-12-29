@@ -43,6 +43,38 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/ism/api/#add-policy
     note: ~
 
+  allOf:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:allOf
+    tested: false
+    kind: helper
+    doc_url: ~
+    note: bool.must clause holding the given clauses.
+
+  anyOf:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:anyOf
+    tested: false
+    kind: helper
+    doc_url: ~
+    note: bool.should clause requiring at least one match; empty list is match_none.
+
+  bulkByIndex:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:bulkByIndex
+    tested: true
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/latest/api-reference/document-apis/bulk/
+    note: POST /{index}/_bulk; rejects operations whose _index differs from the path index.
+
+  bulkByIndexEncoded:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:bulkByIndexEncoded
+    tested: false
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/latest/api-reference/document-apis/bulk/
+    note: POST /{index}/_bulk with a pre-encoded NDJSON payload.
+
   changeISMPolicy:
     status: implemented
     location: Database.Bloodhound.OpenSearch3.Client:changeISMPolicy
@@ -98,6 +130,14 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/sql-and-ppl/sql-and-ppl-api/index/#cursor-and-paginating-results
     note: POST /_plugins/_sql/close
+
+  completeSearch:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:completeSearch
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: True when no shard timed out, terminated early, failed or was unallocated; skipped shards count as complete.
 
   createAutoFollowPattern:
     status: implemented
@@ -162,6 +202,14 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/1.3/observing-your-data/alerting/api/#create-email-group
     note: POST /_plugins/_alerting/destinations/email_groups
+
+  createIndexWithDefinition:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:createIndexWithDefinition
+    tested: true
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/latest/api-reference/index-apis/create-index/
+    note: PUT /{index} with a typed Definition (settings, mappings, aliases) as the body.
 
   createMemory:
     status: implemented
@@ -282,6 +330,14 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/automating-configurations/api/create-workflow/
     note: POST /_plugins/_flow_framework/workflow (with full options)
+
+  defaultCreateIndexParams:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:defaultCreateIndexParams
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: CreateIndexParams with every field Nothing (server defaults).
 
   deleteAgent:
     status: implemented
@@ -539,6 +595,14 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/automating-configurations/api/deprovision-workflow/
     note: POST /_plugins/_flow_framework/workflow/{workflow_id}/_deprovision (with full options)
 
+  emptyBool:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:emptyBool
+    tested: false
+    kind: helper
+    doc_url: ~
+    note: BoolClauses with no clauses.
+
   executeAgent:
     status: implemented
     location: Database.Bloodhound.OpenSearch3.Client:executeAgent
@@ -659,6 +723,22 @@ endpoints:
     doc_url: https://docs.opensearch.org/3.7/im-plugin/index-transforms/transforms-apis/
     note: GET /_plugins/_transform/{transform_id}/_explain
 
+  fieldSort:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:fieldSort
+    tested: false
+    kind: helper
+    doc_url: ~
+    note: Sort specification on fields, in order of precedence.
+
+  filtered:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:filtered
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: bool.filter clause holding the given clauses.
+
   findSACorrelation:
     status: implemented
     location: Database.Bloodhound.OpenSearch3.Client:findSACorrelation
@@ -666,6 +746,14 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/latest/security-analytics/api-tools/correlation-eng/#find-correlation
     note: GET /_plugins/_security_analytics/findings/correlate
+
+  fragments:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:fragments
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: Unified highlighter fields with fragment size and count.
 
   getAgent:
     status: implemented
@@ -1195,6 +1283,14 @@ endpoints:
     doc_url: https://docs.opensearch.org/latest/automating-configurations/api/get-workflow-steps/
     note: GET /_plugins/_flow_framework/workflow/_steps (with full options)
 
+  insensitiveTerm:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:insensitiveTerm
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: term lookup with case_insensitive.
+
   knnSearch:
     status: implemented
     location: Database.Bloodhound.OpenSearch3.Client:knnSearch
@@ -1234,6 +1330,30 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/model-apis/search-model/
     note: POST /_plugins/_ml/models/_list
+
+  mkFixedCharLength:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:mkFixedCharLength
+    tested: true
+    kind: helper
+    doc_url: https://docs.opensearch.org/latest/ingest-pipelines/processors/text-chunking/
+    note: Validating constructor for fixed_char_length chunking parameters.
+
+  named:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:named
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: Adds _name to a single-key object clause; Nothing for shorthand or multi-key input.
+
+  nested:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:nested
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: nested query on a path.
 
   neuralSearch:
     status: implemented
@@ -1282,6 +1402,14 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/tuning-your-cluster/replication-plugin/api/#pause-replication
     note: POST /_plugins/_replication/{follower-index}/_pause
+
+  physicalIndexSettings:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:physicalIndexSettings
+    tested: true
+    kind: helper
+    doc_url: https://docs.opensearch.org/latest/api-reference/index-apis/get-settings/
+    note: Reads the UUID and gc_deletes of the exact index key of a get-settings response (nested or flat_settings shape).
 
   pitSearch:
     status: implemented
@@ -1395,6 +1523,14 @@ endpoints:
     doc_url: https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/sm-api/#create-or-update-policy
     note: ~
 
+  queryOnly:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:queryOnly
+    tested: false
+    kind: helper
+    doc_url: ~
+    note: Wraps a query in a top-level query key.
+
   registerAgent:
     status: implemented
     location: Database.Bloodhound.OpenSearch3.Client:registerAgent
@@ -1458,6 +1594,22 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/ml-commons-plugin/api/agent-apis/search-agent/
     note: POST /_plugins/_ml/agents/_search
+
+  searchBody:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:searchBody
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: Merges a Search with extra top-level DSL fields; strips implicit from 0 and track_scores false.
+
+  searchByIndex:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:searchByIndex
+    tested: true
+    kind: endpoint
+    doc_url: https://docs.opensearch.org/latest/api-reference/search/
+    note: Search request (GET or POST /{index}/_search) with a caller-composed body and a caller-chosen response type.
 
   searchComments:
     status: implemented
@@ -1770,6 +1922,22 @@ endpoints:
     kind: endpoint
     doc_url: https://docs.opensearch.org/3.7/search-plugins/async/index/#submit
     note: POST /_plugins/_asynchronous_search
+
+  term:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Search:term
+    tested: true
+    kind: helper
+    doc_url: ~
+    note: term lookup with a literal, boolean, integer or raw value.
+
+  textChunkingPipeline:
+    status: implemented
+    location: Database.Bloodhound.OpenSearch3.Index:textChunkingPipeline
+    tested: true
+    kind: helper
+    doc_url: https://docs.opensearch.org/latest/ingest-pipelines/processors/text-chunking/
+    note: Builds an ingest pipeline with a fixed_char_length text_chunking processor.
 
   topAnomalies:
     status: implemented
