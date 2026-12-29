@@ -204,11 +204,10 @@ data SearchMethod = SearchGET | SearchPOST
 
 -- | Compose a search with additional top-level DSL fields. Explicit fields
 -- win, including an explicit offset. A default @from@ of @0@ and
--- @track_scores@ of @false@ are omitted, for scroll and for callers that
--- distinguish absent keys from zero. 'OS.Search' cannot tell an explicit
--- @0@ or @False@ from its defaults, so those are stripped too; pass
--- @("from", Number 0)@ or @("track_scores", Bool False)@ in @extra@ to force
--- the key.
+-- @track_scores@ of @false@ are omitted for callers that distinguish absent
+-- keys from zero. 'OS.Search' cannot tell an explicit @0@ or @False@ from its
+-- defaults, so those are stripped too; pass @("from", Number 0)@ or
+-- @("track_scores", Bool False)@ in @extra@ to force the key.
 --
 -- @since 1.1.0.0
 searchBody :: OS.Search -> Object -> Value
