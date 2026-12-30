@@ -375,6 +375,7 @@ test-suite bloodhound-tests
       Test.RollupSpec
       Test.SearchApplicationsSpec
       Test.SearchableSnapshotsSpec
+      Test.SecretRedactionSpec
       Test.SecurityApiKeysSpec
       Test.SecurityAuthenticateSpec
       Test.SecurityPrivilegesSpec
