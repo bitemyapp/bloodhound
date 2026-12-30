@@ -1,3 +1,20 @@
+Unreleased
+==========
+- @vcombey
+
+  **Breaking**
+  - `MultiMatchQueryType` gains `MultiMatchBoolPrefix`; exhaustive matches on it need a new case.
+
+  **New API surfaces**
+  - `Database.Bloodhound.OpenSearch3.Search`: boolean composition, literal and raw terms, keyed filters with an other bucket, unified highlights, GET/POST searches with caller-chosen response decoding (`searchByIndex`, `VersionedSearchResult`) and shard-completeness checks.
+  - `Database.Bloodhound.OpenSearch3.Index`: typed mappings and index definitions with aliases, creation receipts (`createIndexWithDefinition`), validated fixed-length text chunking and index-scoped bulk writes (`bulkByIndex`).
+  - `getInitialScrollWith` (all backends): `getInitialScroll` with a keep-alive and `SearchOptions`.
+  - `MultiMatchOptions`, `multiMatchWith`, `mm*Lens`: optional fuzziness, transpositions and boost on `multi_match` queries.
+
+  **Infrastructure and robustness**
+  - Bulk requests send `application/x-ndjson` (what the bulk API specifies) on every backend; other endpoints keep `application/json`.
+  - `scripts/generate-api-coverage.hs` also tracks exports of version side modules (`OpenSearch3.Search`, `OpenSearch3.Index`).
+
 1.0.0.0
 =======
 - @blackheaven
