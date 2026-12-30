@@ -179,15 +179,10 @@ mkHttpRequest env request = do
         initReq
           { HTTP.method = bhRequestMethod request,
             HTTP.requestHeaders =
-              ("Content-Type", contentType) : HTTP.requestHeaders initReq,
+              ("Content-Type", bhRequestContentType request) : HTTP.requestHeaders initReq,
             HTTP.requestBody = HTTP.RequestBodyLBS $ fromMaybe emptyBody $ bhRequestBody request
           }
   where
-    -- Bulk operations use newline-delimited JSON on both the global
-    -- and the index-scoped endpoint. Hooks may still override the header.
-    contentType = case reverse (getRawEndpoint (bhRequestEndpoint request)) of
-      "_bulk" : _ -> "application/x-ndjson"
-      _ -> "application/json"
     endpointText = getEndpoint (bhServer env) (bhRequestEndpoint request)
 
 parseUrl' :: (MonadThrow m) => Text -> m HTTP.Request

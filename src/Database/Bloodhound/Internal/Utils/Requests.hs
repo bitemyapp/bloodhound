@@ -70,6 +70,17 @@ post ::
   BHRequest contextualized body
 post = mkFullRequest NHTM.methodPost
 
+-- | 'post' for endpoints whose body is newline-delimited JSON
+-- (@_bulk@, @_msearch@, @_msearch/template@, @_fleet/_fleet_msearch@):
+-- the request sends @application/x-ndjson@. Internal twin of 'post',
+-- built on 'mkNDJSONRequest'.
+postNDJSON ::
+  (ParseBHResponse contextualized, FromJSON body) =>
+  Endpoint ->
+  L.ByteString ->
+  BHRequest contextualized body
+postNDJSON = mkNDJSONRequest NHTM.methodPost
+
 -- | 'postNoBody' is a POST request that carries no request body. Most
 -- Elasticsearch\/OpenSearch POST endpoints expect a body (and 'post' for
 -- those), but a handful — notably the Alerting plugin
@@ -100,6 +111,7 @@ getText endpoint =
       bhRequestEndpoint = endpoint,
       bhRequestBody = Nothing,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = parseTextBody
     }
 
@@ -156,6 +168,7 @@ getByteStringWithBody endpoint body =
       bhRequestEndpoint = endpoint,
       bhRequestBody = Just body,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = parseByteStringBody
     }
 
@@ -175,6 +188,7 @@ postRaw endpoint body =
       bhRequestEndpoint = endpoint,
       bhRequestBody = Just body,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = parseByteStringBody
     }
 

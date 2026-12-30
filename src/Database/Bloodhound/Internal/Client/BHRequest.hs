@@ -22,6 +22,7 @@ module Database.Bloodhound.Internal.Client.BHRequest
     StatusDependant,
     mkFullRequest,
     mkSimpleRequest,
+    mkNDJSONRequest,
     ParsedEsResponse,
     ParseBHResponse (..),
     Server (..),
@@ -128,6 +129,15 @@ data BHRequest parsingContext responseBody = BHRequest
     bhRequestEndpoint :: Endpoint,
     bhRequestBody :: Maybe BL.ByteString,
     bhRequestQueryStrings :: [(BS.ByteString, Maybe BS.ByteString)],
+    -- | Media type sent in the @Content-Type@ header with the body.
+    -- 'mkFullRequest' and 'mkSimpleRequest' set @application/json@;
+    -- 'mkNDJSONRequest' (and the @postNDJSON@ helper built on it) sets
+    -- @application/x-ndjson@ for newline-delimited bodies: @_bulk@,
+    -- @_msearch@, @_msearch/template@ and @_fleet/_fleet_msearch@.
+    -- @bhRequestHook@ can still override the header.
+    --
+    -- @since 1.1.0.0
+    bhRequestContentType :: BS.ByteString,
     bhRequestParser :: BHResponse parsingContext responseBody -> Either EsProtocolException (ParsedEsResponse responseBody)
   }
 
@@ -152,6 +162,7 @@ mkFullRequest method' endpoint body =
       bhRequestEndpoint = endpoint,
       bhRequestBody = Just body,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = parseBHResponse
     }
 
@@ -163,8 +174,18 @@ mkSimpleRequest method' endpoint =
       bhRequestEndpoint = endpoint,
       bhRequestBody = Nothing,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = parseBHResponse
     }
+
+-- | 'mkFullRequest' for a newline-delimited JSON body (@_bulk@,
+-- @_msearch@, @_msearch/template@, @_fleet/_fleet_msearch@): the request
+-- sends @application/x-ndjson@ instead of @application/json@.
+--
+-- @since 1.1.0.0
+mkNDJSONRequest :: (ParseBHResponse parsingContext, FromJSON responseBody) => NHTM.Method -> Endpoint -> BL.ByteString -> BHRequest parsingContext responseBody
+mkNDJSONRequest method' endpoint body =
+  (mkFullRequest method' endpoint body) {bhRequestContentType = "application/x-ndjson"}
 
 class ParseBHResponse parsingContext where
   parseBHResponse ::

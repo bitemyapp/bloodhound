@@ -4401,7 +4401,7 @@ bulkWith ::
   V.Vector BulkOperation ->
   BHRequest contextualized BulkResponse
 bulkWith opts =
-  post (["_bulk"] `withQueries` bulkSettingsParams opts) . encodeBulkOperations
+  postNDJSON (["_bulk"] `withQueries` bulkSettingsParams opts) . encodeBulkOperations
 
 -- | 'encodeBulkOperations' is a convenience function for dumping a vector of 'BulkOperation'
 --  into an 'L.ByteString'
@@ -4575,6 +4575,7 @@ getDocumentSourceWith opts indexName (DocId docId) =
           `withQueries` getDocumentSourceOptionsParams opts,
       bhRequestBody = Nothing,
       bhRequestQueryStrings = [],
+      bhRequestContentType = "application/json",
       bhRequestParser = getDocumentSourceParser
     }
 
@@ -4991,7 +4992,7 @@ dispatchMultiSearch ::
   NonEmpty MultiSearchItem ->
   BHRequest StatusDependant (MultiSearchResponse a)
 dispatchMultiSearch endpoint opts items =
-  post endpoint' (encodeMultiSearchItems items)
+  postNDJSON endpoint' (encodeMultiSearchItems items)
   where
     -- The URI-level @search_type@ parameter is omitted by
     -- 'searchOptionsParams' under 'SearchTypeQueryThenFetch' (the server
@@ -5070,7 +5071,7 @@ dispatchMultiSearchTemplate ::
   NonEmpty MultiSearchTemplateItem ->
   BHRequest StatusDependant (MultiSearchResponse a)
 dispatchMultiSearchTemplate endpoint opts items =
-  post endpoint' (encodeMultiSearchTemplateItems items)
+  postNDJSON endpoint' (encodeMultiSearchTemplateItems items)
   where
     -- Same URI plumbing as 'dispatchMultiSearch': the URI-level
     -- @search_type@ is omitted under 'SearchTypeQueryThenFetch' (the
@@ -8195,7 +8196,7 @@ fleetMultiSearchWith ::
   NonEmpty MultiSearchItem ->
   BHRequest StatusDependant (MultiSearchResponse a)
 fleetMultiSearchWith indexName opts items =
-  post url' (encodeMultiSearchItems items)
+  postNDJSON url' (encodeMultiSearchItems items)
   where
     url' =
       [unIndexName indexName, "_fleet", "_fleet_msearch"]

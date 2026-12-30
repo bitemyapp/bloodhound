@@ -12,8 +12,18 @@ Unreleased
   - `MultiMatchOptions`, `multiMatchWith`, `mm*Lens`: optional fuzziness, transpositions and boost on `multi_match` queries.
 
   **Infrastructure and robustness**
-  - Bulk requests send `application/x-ndjson` (what the bulk API specifies) on every backend; other endpoints keep `application/json`.
+  - Bulk requests send `application/x-ndjson` (what the bulk API specifies) on every backend; endpoints taking one JSON object keep `application/json`.
   - `scripts/generate-api-coverage.hs` also tracks exports of version side modules (`OpenSearch3.Search`, `OpenSearch3.Index`).
+- @blackheaven
+
+  **Breaking**
+  - `BHRequest` gains `bhRequestContentType`, the `Content-Type` header sent with the body. Requests built positionally need the new field; `mkFullRequest`, `mkSimpleRequest` and the verb helpers are unchanged.
+
+  **New API surfaces**
+  - `mkNDJSONRequest`: `mkFullRequest` with `application/x-ndjson`.
+
+  **Infrastructure and robustness**
+  - `_msearch`, `/{index}/_msearch`, `_msearch/template` and `/{index}/_fleet/_fleet_msearch` send `application/x-ndjson` (what the Elasticsearch and OpenSearch docs specify) instead of `application/json`. `_mget` keeps `application/json`: its body is one JSON object.
 
 1.0.0.0
 =======

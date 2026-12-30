@@ -294,4 +294,4 @@ bulkOperationIndex op = case op of
 --
 -- @since 1.1.0.0
 bulkByIndexEncoded :: OS.IndexName -> OS.BulkSettings -> L.ByteString -> OS.BHRequest OS.StatusDependant OS.BulkResponse
-bulkByIndexEncoded index opts = OS.mkFullRequest "POST" (OS.mkEndpoint [OS.unIndexName index, "_bulk"] `OS.withQueries` OS.bulkSettingsParams opts)
+bulkByIndexEncoded index opts = OS.mkNDJSONRequest "POST" (OS.mkEndpoint [OS.unIndexName index, "_bulk"] `OS.withQueries` OS.bulkSettingsParams opts)

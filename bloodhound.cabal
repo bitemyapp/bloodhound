@@ -367,6 +367,7 @@ test-suite bloodhound-tests
       Test.QueryRulesSpec
       Test.RankEvalSpec
       Test.RenderTemplateSpec
+      Test.RequestContentTypeSpec
       Test.RerouteSpec
       Test.ReloadSearchAnalyzersSpec
       Test.RepositoriesMeteringSpec
