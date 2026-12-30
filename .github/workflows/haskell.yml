@@ -9,6 +9,8 @@ env:
 jobs:
   approval:
     runs-on: ubuntu-24.04
+    permissions:
+      issues: write
     steps:
       - if: ${{ github.event_name != 'push' }}
         uses: trstringer/manual-approval@v1

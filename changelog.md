@@ -24,6 +24,7 @@ Unreleased
 
   **Infrastructure and robustness**
   - `_msearch`, `/{index}/_msearch`, `_msearch/template` and `/{index}/_fleet/_fleet_msearch` send `application/x-ndjson` (what the Elasticsearch and OpenSearch docs specify) instead of `application/json`. `_mget` keeps `application/json`: its body is one JSON object.
+  - CI: the `approval` job gets `issues: write`, so `trstringer/manual-approval` can open its approval issue (it failed with a 403 on every pull request).
 
 1.0.0.0
 =======
