@@ -96,6 +96,18 @@ spec = describe "OpenSearch 3 typed requests" $ do
     lookup "wait_for_active_shards" (OS.getRawEndpointQueries (OS.bhRequestEndpoint req)) `shouldBe` Just (Just "all")
     lookup "master_timeout" (OS.getRawEndpointQueries (OS.bhRequestEndpoint req)) `shouldBe` Just (Just "1m")
     decode "{\"acknowledged\":true,\"shards_acknowledged\":false,\"index\":\"library\"}" `shouldBe` Just (I.CreateIndexReceipt True False "library")
+  it "encodes the numeric, ip, geo_point, binary and knn_vector field types" $ do
+    let props :: I.Properties
+        props =
+          Map.fromList
+            [ ("f", I.FloatField Nothing),
+              ("d", I.DoubleField (Just False)),
+              ("ip", I.IpField),
+              ("pin", I.GeoPointField),
+              ("blob", I.BinaryField),
+              ("vec", I.KnnVectorField 4)
+            ]
+    Just (toJSON props) `shouldBe` decode "{\"f\":{\"type\":\"float\"},\"d\":{\"type\":\"double\",\"coerce\":false},\"ip\":{\"type\":\"ip\"},\"pin\":{\"type\":\"geo_point\"},\"blob\":{\"type\":\"binary\"},\"vec\":{\"type\":\"knn_vector\",\"dimension\":4}}"
   it "looks up settings by the exact key in nested and flat shapes" $ do
     let nested = object ["library" .= object ["settings" .= object ["index" .= object ["uuid" .= String "id", "gc_deletes" .= String "1h"]]]]
         flat = object ["library" .= object ["settings" .= object ["index.uuid" .= String "id", "index.gc_deletes" .= String "1h"]]]

@@ -63,7 +63,10 @@ instance ToJSON IndexOptions where
 type Properties = Map Text Property
 
 -- | A mapping property. 'TextField' takes the analyzer, @store@,
--- @index_options@ and multi-fields, in that order.
+-- @index_options@ and multi-fields, in that order. `LongField`,
+-- `FloatField` and `DoubleField` take an optional @coerce@ flag;
+-- `KnnVectorField` takes the vector @dimension@ and sends nothing else
+-- (a @method@ block still needs `CustomProperty`).
 --
 -- @since 1.1.0.0
 data Property
@@ -73,7 +76,13 @@ data Property
   | BooleanField
   | IntegerField
   | LongField (Maybe Bool)
+  | FloatField (Maybe Bool)
+  | DoubleField (Maybe Bool)
   | DateField (Maybe Text)
+  | IpField
+  | GeoPointField
+  | BinaryField
+  | KnnVectorField Int
   | TextField (Maybe Text) (Maybe Bool) (Maybe IndexOptions) Properties
   | ObjectField DynamicMapping Properties
   | NestedField DynamicMapping Properties
@@ -88,7 +97,13 @@ instance ToJSON Property where
     BooleanField -> field "boolean" []
     IntegerField -> field "integer" []
     LongField c -> field "long" ["coerce" .= v | Just v <- [c]]
+    FloatField c -> field "float" ["coerce" .= v | Just v <- [c]]
+    DoubleField c -> field "double" ["coerce" .= v | Just v <- [c]]
     DateField fmt -> field "date" ["format" .= v | Just v <- [fmt]]
+    IpField -> field "ip" []
+    GeoPointField -> field "geo_point" []
+    BinaryField -> field "binary" []
+    KnnVectorField d -> field "knn_vector" ["dimension" .= d]
     TextField a st opts fields ->
       field
         "text"

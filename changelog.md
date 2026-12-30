@@ -18,9 +18,11 @@ Unreleased
 
   **Breaking**
   - `BHRequest` gains `bhRequestContentType`, the `Content-Type` header sent with the body. Requests built positionally need the new field; `mkFullRequest`, `mkSimpleRequest` and the verb helpers are unchanged.
+  - `OpenSearch3.Index.Property` gains `FloatField`, `DoubleField`, `IpField`, `GeoPointField`, `BinaryField` and `KnnVectorField`; exhaustive matches need the new cases.
 
   **New API surfaces**
   - `mkNDJSONRequest`: `mkFullRequest` with `application/x-ndjson`.
+  - `OpenSearch3.Index.Property`: `FloatField` and `DoubleField` (optional `coerce`), `IpField`, `GeoPointField`, `BinaryField`, `KnnVectorField` (`dimension`).
 
   **Infrastructure and robustness**
   - `_msearch`, `/{index}/_msearch`, `_msearch/template` and `/{index}/_fleet/_fleet_msearch` send `application/x-ndjson` (what the Elasticsearch and OpenSearch docs specify) instead of `application/json`. `_mget` keeps `application/json`: its body is one JSON object.

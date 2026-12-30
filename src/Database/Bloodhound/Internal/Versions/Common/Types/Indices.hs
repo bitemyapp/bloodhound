@@ -1273,7 +1273,7 @@ data IndexInfo = IndexInfo
     iiAliases :: [IndexAliasSummary],
     -- | The @mappings@ block is kept as an opaque 'Value' for now,
     -- matching the existing 'IndexTemplate' pattern; a typed Mapping
-    -- model is tracked as a separate epic.
+    -- model is tracked as @bloodhound-ppf5@.
     iiMappings :: Value,
     iiFixedSettings :: IndexSettings,
     iiUpdateableSettings :: [UpdatableIndexSetting]
@@ -2707,7 +2707,7 @@ instance ToJSON SamplingMethod where
 -- /Note/: @mappings@ and @aliases@ are deliberately typed as an opaque
 -- 'Value' / 'Object' here. They are user-supplied JSON blobs the same
 -- way 'templateMappings' is on 'IndexTemplate' — full schema-typed
--- modelling is tracked as a separate epic.
+-- modelling is tracked as @bloodhound-ppf5@.
 data CreateIndexOptions = CreateIndexOptions
   { -- | Index settings (shards, replicas, mapping limits, ...). When
     -- 'Nothing' the @settings@ key is omitted entirely and the server
